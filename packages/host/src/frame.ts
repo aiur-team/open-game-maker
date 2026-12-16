@@ -12,6 +12,8 @@ import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js'
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
 import { observedInput, wireInput } from './frame-input.js';
+import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
+import { frameCloser } from './frame-close.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -29,7 +31,6 @@ type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
 type GamePayload<T extends GameType> = Extract<GameToHost, { t: T }>['payload'];
 type AudioRelayPayload = Extract<GameToHost, { t: 'audio.relay' }>['payload'];
-
 export type GameLoadEvent =
   | Pick<Extract<GameToHost, { t: 'load.progress' }>, 't' | 'payload'>
   | Pick<Extract<GameToHost, { t: 'load.done' }>, 't' | 'payload'>
@@ -90,6 +91,7 @@ export type GameFrameOptions = GameFrameSource & {
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
+  onExternalRequest?: (request: ExternalRequest) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
   /** Play the game's sound on this AudioContext instead of inside the frame (#1636, #1668: on iPhone a game frame's own
    * Web Audio cannot start without a tap inside it). The games host's injected audio-output script mirrors the game's
@@ -320,7 +322,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload: {} });
   };
-
   let disposed = false;
   let closeTextEntry: ((value: string | null) => void) | undefined;
   let textEntryUsed = false;
@@ -338,8 +339,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads.stop();
     overlay.dispose();
     viewport.dispose();
-    bridge.close();
-    wrapper.remove();
+    closeFrame.close();
   };
   const bridge = new HostBridge({
     iframe,
@@ -373,6 +373,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       tier: options.tier,
     },
   });
+  const closeFrame = frameCloser(bridge, wrapper);
   reportAuthenticatedProgress = () => bridge.noteAuthenticatedBootProgress();
   const recorder = options.replay
     ? new ReplayRecorder(
@@ -528,8 +529,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
-
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
+    closeFrame.ready(manifest.asyncSaves === true);
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -557,8 +558,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     settings.resend();
     options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
   });
-  bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
-  bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));
+  wireFrameEvents(bridge, haptics, options);
   bridge.on('event', ({ kind, payload }) => {
     if (recorder) recorder.event(recorder.latestTick, kind, payload);
     options.onEvent?.(kind, payload);
