@@ -95,6 +95,19 @@ describe('licence table', () => {
     });
   });
 
+  it('keeps the Black Friday non-commercial and AI-training limits in the licence ceilings', () => {
+    expect(licenseFor('LicenseRef-bdragon-free-noncommercial')?.ceiling).toMatchObject({
+      audience: 'private',
+      redistribution: 'none',
+    });
+    expect(licenseFor('LicenseRef-untiedgames')?.ceiling).toEqual({
+      uses: ['in-game', 'placeholder', 'derive-layout', 'vision-input'],
+      audience: 'public',
+      redistribution: 'in-build',
+      attribution: 'Super Pixel Effects Gigapack - Will Tice / unTied Games',
+    });
+  });
+
   it('has unconfirmed Creative Commons rows for the Black Friday packs, with credit and no derivatives under ND', () => {
     const all = ['in-game', 'placeholder', 'derive-layout', 'style-reference', 'vision-input'];
     for (const [id, uses] of [
