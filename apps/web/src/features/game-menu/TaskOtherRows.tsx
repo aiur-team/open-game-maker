@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import { GlassMenuItem, GlassOrb } from '../../components/glass';
 import { reviewCards, firstQuestion, decisionSub } from './model';
@@ -15,6 +16,7 @@ export function TaskDecisionRow({
   onOpen(command: CreatorCommand): void;
   onDismiss(command: CreatorCommand): void;
 }) {
+  const gameDescription = useId();
   const key = `${command.game_id}:${command.decision_id}`;
   const swiping = shared.swipe?.key === key;
   const title = firstQuestion(command.question, 'Review this question');
@@ -34,9 +36,15 @@ export function TaskDecisionRow({
         className="game-menu-rev"
         disabled={shared.busy}
         style={swiping ? { transform: `translateX(${shared.swipe!.offset}px)` } : undefined}
-        aria-label={[title, game, command.title, command.ticket ? `ticket ${command.ticket}` : undefined]
+        aria-label={[
+          title,
+          shared.multipleGames ? game : undefined,
+          command.title,
+          command.ticket ? `ticket ${command.ticket}` : undefined,
+        ]
           .filter(Boolean)
           .join(', ')}
+        aria-describedby={game && !shared.multipleGames ? gameDescription : undefined}
         onClick={() => onOpen(command)}
       >
         <ReviewThumbnail
@@ -47,7 +55,7 @@ export function TaskDecisionRow({
         <span className="game-menu-rev-text">
           <span className="game-menu-rev-title">{title}</span>
           <span className="game-menu-rev-sub">
-            {game && <span>{game}</span>}
+            {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={reviewAge(command.opened_at, shared.now)} />
             {decisionSub(command)}
           </span>
@@ -78,6 +86,7 @@ export function TaskSessionRow({
   onOpen(session: QuestionSession): void;
   onDismiss(session: QuestionSession): void;
 }) {
+  const gameDescription = useId();
   const key = `session:${session.game_id}`;
   const swiping = shared.swipe?.key === key;
   const game =
@@ -95,14 +104,17 @@ export function TaskSessionRow({
         className="game-menu-rev"
         disabled={shared.busy}
         style={swiping ? { transform: `translateX(${shared.swipe!.offset}px)` } : undefined}
-        aria-label={['Quick voice chat', game, `${session.count} questions`].filter(Boolean).join(', ')}
+        aria-label={['Quick voice chat', shared.multipleGames ? game : undefined, `${session.count} questions`]
+          .filter(Boolean)
+          .join(', ')}
+        aria-describedby={game && !shared.multipleGames ? gameDescription : undefined}
         onClick={() => onOpen(session)}
       >
         <TaskThumbnail cover={shared.gameCovers.get(session.game_id)} fallbackIcon="mic" />
         <span className="game-menu-rev-text">
           <span className="game-menu-rev-title">Quick voice chat</span>
           <span className="game-menu-rev-sub">
-            {game && <span>{game}</span>}
+            {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={reviewAge(session.opened_at, shared.now)} />
             {session.count} questions
           </span>

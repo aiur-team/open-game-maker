@@ -4,6 +4,7 @@ import type { TaskImage } from './taskImages';
 
 export type TaskRowShared = {
   scope: TaskScope;
+  multipleGames: boolean;
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers: ReadonlyMap<string, string | null | undefined>;
   taskImages: ReadonlyMap<string, TaskImage>;

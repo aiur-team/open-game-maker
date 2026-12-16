@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { GlassMenuItem, GlassOrb } from '../../components/glass';
 import { ReviewThumbnail } from './ReviewThumbnail';
 import { reviewAge } from './review-age';
@@ -38,6 +39,7 @@ export function TaskReviewRow({
   onOpen(card: ReviewCard, opener: HTMLButtonElement): void;
   onDismiss(card: ReviewCard): void;
 }) {
+  const gameDescription = useId();
   const gameId = taskCardGame(card);
   const game = shared.scope === 'all' ? taskGameName(gameId, shared.gameTitles) : undefined;
   const age = cardAge(card, shared.now);
@@ -62,7 +64,8 @@ export function TaskReviewRow({
         className="game-menu-rev"
         style={style}
         disabled={shared.busy}
-        aria-label={cardLabel(card, age, game)}
+        aria-label={cardLabel(card, age, shared.multipleGames ? game : undefined)}
+        aria-describedby={game && !shared.multipleGames ? gameDescription : undefined}
         data-selected={selected || undefined}
         onClick={(event) => onOpen(card, event.currentTarget)}
       >
@@ -74,7 +77,7 @@ export function TaskReviewRow({
         <span className="game-menu-rev-text">
           <span className="game-menu-rev-title">{card.title}</span>
           <span className="game-menu-rev-sub">
-            {game && <span>{game}</span>}
+            {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={age} />
             {card.sub}
           </span>

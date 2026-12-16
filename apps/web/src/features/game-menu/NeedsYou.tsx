@@ -72,7 +72,6 @@ export function NeedsYou({
   onContextChange,
   onScopeChange,
   onVisibleTicketsChange,
-  onUnmount,
   authorizedGames = [],
   sessionId,
   canReadLedger = false,
@@ -114,7 +113,6 @@ export function NeedsYou({
   onContextChange?(context: TaskContext): void;
   onScopeChange?(scope: TaskScope): void;
   onVisibleTicketsChange?(tickets: Ticket[]): void;
-  onUnmount?(): void;
   authorizedGames?: readonly string[];
   sessionId?: string;
   canReadLedger?: boolean;
@@ -139,9 +137,6 @@ export function NeedsYou({
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [swipe, setSwipe] = useState<{ key: string; offset: number }>();
-  const unmount = useRef(onUnmount);
-  unmount.current = onUnmount;
-  useEffect(() => () => unmount.current?.(), []);
   useEffect(() => {
     if (open) onScopeChange?.(scope);
   }, [open, scope, onScopeChange]);
@@ -363,6 +358,14 @@ export function NeedsYou({
   };
   const rowShared = {
     scope,
+    multipleGames:
+      open &&
+      scope === 'all' &&
+      new Set([
+        ...cards.map(taskCardGame),
+        ...visibleDecisions.map((item) => item.game_id),
+        ...visibleSessions.map((item) => item.game_id),
+      ]).size > 1,
     gameTitles,
     gameCovers,
     taskImages,

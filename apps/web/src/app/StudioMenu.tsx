@@ -78,9 +78,8 @@ import { useWorkerFinishes, type FinishedWorker } from '../features/worker-build
 import { usePastTickets } from '../features/worker-builds/usePastTickets';
 import { EditMenu } from '../features/game-menu/EditMenu';
 import { BugComposer } from '../features/game-menu/BugComposer';
-import { NeedsYou } from '../features/game-menu/NeedsYou';
 import { reviewCards } from '../features/game-menu/model';
-import { useTaskListData } from '../features/game-menu/useTaskListData';
+import { TaskListEntry } from '../features/game-menu/TaskListEntry';
 import {
   buildPercent,
   closeTaskMenuOnPhone,
@@ -278,27 +277,6 @@ export function StudioMenu() {
     decisions.sessions,
     reviewCommandsAll,
   );
-  const taskList = useTaskListData({
-    gameId,
-    creatorId: reviewPrincipal,
-    commandPrincipal,
-    editorGameId: controls?.editorGameId === gameId ? gameId : undefined,
-    games:
-      admin.data?.capability === 'player' && !adminReviewGames.data ? [] : (adminReviewGames.data?.games ?? ownedGames),
-    ownedGames,
-    linked: Boolean(tasksLink),
-    jobs: visibleJobs,
-    reviews,
-    workers,
-    gameReview,
-    coreReview: allCore,
-    decisions,
-    scopeReady: reviewScopeReady,
-    sessionGames,
-    error: reviewError || gameReview.error || coreReview.error,
-    incomplete:
-      builds.isLoading || workersLoading || reviewsLoading || gameReview.loading || coreReview.loading || workerError,
-  });
   const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
@@ -735,22 +713,45 @@ export function StudioMenu() {
   }
 
   const reviewEntry = (
-    <NeedsYou
-      key={reviewPrincipal ? `${reviewViewKey}:${gameId ?? 'all'}` : 'no-review'}
+    <TaskListEntry
+      key={reviewPrincipal ? JSON.stringify([reviewViewKey, gameId]) : 'no-review'}
+      input={{
+        gameId,
+        creatorId: reviewPrincipal,
+        commandPrincipal,
+        editorGameId: controls?.editorGameId === gameId ? gameId : undefined,
+        games:
+          admin.data?.capability === 'player' && !adminReviewGames.data
+            ? []
+            : (adminReviewGames.data?.games ?? ownedGames),
+        ownedGames,
+        linked: Boolean(tasksLink),
+        jobs: visibleJobs,
+        reviews,
+        workers,
+        gameReview,
+        coreReview: allCore,
+        decisions,
+        scopeReady: reviewScopeReady,
+        sessionGames,
+        error: reviewError || gameReview.error || coreReview.error,
+        incomplete:
+          builds.isLoading ||
+          workersLoading ||
+          reviewsLoading ||
+          gameReview.loading ||
+          coreReview.loading ||
+          workerError,
+      }}
       creatorId={reviewPrincipal}
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
       initialCard={tasksLink && tasksLink.creatorId === reviewPrincipal ? tasksLink.card : undefined}
-      onOpenChange={(next) => {
-        taskList.onOpenChange(next);
-        if (!next) setTasksLink(undefined);
-      }}
-      onUnmount={() => taskList.onOpenChange(false)}
+      onCloseList={() => setTasksLink(undefined)}
       onCardLinked={() => setTasksLink((link) => link && { creatorId: link.creatorId })}
       gameTitles={gameTitles}
       gameCovers={new Map((gamesForCovers.data ?? []).map((item) => [item.id, item.coverUrl]))}
       menuProgress={menuProgress}
       menuBadge={badge}
-      {...taskList.props}
       directCommands={decisions.commands}
       readOnlyReviewGames={readOnlyReviewGames}
       executor={
@@ -771,7 +772,6 @@ export function StudioMenu() {
       }}
     />
   );
-
   const tray = (
     <div
       className={`studio-menu-tray${!libraryMenu && !inPause ? ' is-global' : ''}`}

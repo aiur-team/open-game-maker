@@ -52,7 +52,6 @@ export function useTaskListData(input: Input) {
     ...input.gameReview.commands.map((command) => command.game_id),
   ]);
   const context = selected && permitted.has(selected.gameId) ? selected : undefined;
-  useEffect(() => setChosen(undefined), [input.gameId, input.creatorId]);
   useEffect(() => {
     if (chosen && !permitted.has(chosen.gameId)) setChosen(undefined);
   }, [chosen, [...permitted].sort().join('\0')]);

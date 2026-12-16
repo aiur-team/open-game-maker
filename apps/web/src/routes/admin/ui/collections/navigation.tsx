@@ -1,5 +1,5 @@
 import { Icon } from '../../../../components/Icon';
-import { GlassLoadingRows, GlassMenuProgressOrb, GlassOrb } from '../../../../components/glass';
+import { GlassOrb } from '../../../../components/glass';
 import { USER_LIST_ENTRY } from '../canvas-catalogue';
 import { GLASS_ROW_ENTRY, PINNED_NAV_ENTRY } from '../navigation-catalogue';
 import { POINTER_ENTRY } from '../pointer-catalogue';
@@ -40,40 +40,6 @@ export const NAVIGATION_COLLECTION: Collection = {
             <Icon name="menu" />
           </GlassOrb>
         </div>
-      ),
-    },
-    {
-      id: 'loading-rows',
-      name: 'Loading rows',
-      status: 'preferred',
-      rule: 'Preserve the shape of a list while its content is loading.',
-      importLine: lib('GlassLoadingRows'),
-      exports: ['GlassLoadingRows'],
-      material: 'flat',
-      demo: () => <GlassLoadingRows label="Loading tasks…" />,
-    },
-    {
-      id: 'menu-progress-orb',
-      name: 'Menu progress orb',
-      status: 'preferred',
-      rule: 'Keep the menu available with its current progress and task badge.',
-      importLine: lib('GlassMenuProgressOrb'),
-      exports: ['GlassMenuProgressOrb'],
-      material: 'glass',
-      demo: () => <GlassMenuProgressOrb aria-label="Menu" percent={55} badge={1} />,
-    },
-    {
-      id: 'quiet-orb',
-      name: 'Quiet icon action',
-      status: 'preferred',
-      rule: 'Use the quiet 44 px orb for a secondary action inside a content row.',
-      importLine: lib('GlassOrb'),
-      exports: [],
-      material: 'flat',
-      demo: () => (
-        <GlassOrb tone="quiet" aria-label="Dismiss">
-          <Icon name="close" />
-        </GlassOrb>
       ),
     },
     POINTER_ENTRY,
