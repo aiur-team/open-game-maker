@@ -2,190 +2,297 @@
 <html data-proto="SettingsModels2158" lang="en">
 <head>
 <meta charset="utf-8">
-<title>Settings: model usage (#2158)</title>
+<title>Model, class and effort by page (#2158)</title>
 <script src="./support.js"></script>
 <script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
 </head>
 <body>
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* Where this sits (#2158, Kevin 2026-12-14): top-level Settings, the screen behind the app menu's Settings item.
-   Resources (by game, task and admin context) stays as its own screen; Settings adds the model-specific usage
-   and the account-wide model and effort default for new tickets. */
+/* Where this sits (#2158, round 2, Kevin 2026-12-16): no new long page. Each setting goes on the page that already
+   exists for it: Settings (new-ticket default), Resources (usage by model), the ticket chat pane (this ticket's model),
+   Admin > Resources (aiur priority order and accounts). The `page` prop picks which one this board draws. */
 .sm-h{height:72px;align-items:center;padding:12px 14px 0}
 .sm-h .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none}
-.sm-h .acts{display:flex;align-items:center;gap:8px}
 .sm-h .orb.hm{width:44px;height:44px}
-.sm-usd{font:800 18px/1 var(--display)}
-.sm-usd[aria-pressed="true"]{background:var(--gas-2);color:#10160c}
 .sm-body{position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-bottom:24px}
+.sm-col{display:flex;flex-direction:column;gap:16px;min-height:0;flex:none}
 .sm-ic{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font:700 18px var(--display);color:#1d1b16}
 .sm-av{border-radius:50%;background:var(--gloss),#a95bd1}
 .sm-res{background:color-mix(in srgb,#f0a63a 22%,transparent);color:#f0c25a}
 .sm-claude{background:#d9825b}
 .sm-codex{background:#e9e4d6}
-.sm-chips{display:flex;gap:10px;margin-top:4px}
-.sm-chips span{display:inline-flex;align-items:center;gap:5px;font:700 14px/1 var(--display)}
-.sm-chips img{width:16px;height:16px;object-fit:contain}
+/* every percentage carries its bar (Kevin 12-16) */
+.sm-pb{display:grid;grid-template-columns:18px minmax(0,1fr) 40px;align-items:center;gap:8px;font:700 13px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.sm-pb img{width:16px;height:16px;object-fit:contain}
+.sm-pb .n{text-align:right}
+.sm-pb.txt{grid-template-columns:64px minmax(0,1fr) 40px;font:700 12px/1 var(--body);color:var(--muted)}
+.sm-pb.txt .n{color:var(--ink-2);font:700 13px/1 var(--display)}
+.bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
+.bar.gas>b{background:linear-gradient(90deg,var(--gas-1),var(--gas-3))}
+.bar.unk{background:repeating-linear-gradient(135deg,rgba(242,234,214,.14) 0 6px,transparent 6px 12px)}
+.sm-res-row{align-items:flex-start}
+.sm-res-row .grow{display:flex;flex-direction:column;gap:7px}
 .sm-mod{flex-direction:column;align-items:stretch;gap:8px}
 .sm-mod .hd{display:flex;align-items:center;gap:12px}
 .sm-mod .pct{margin-left:auto;text-align:right;font:700 22px/1 var(--display);font-variant-numeric:tabular-nums}
 .sm-mod .pct small{display:block;font:700 11px/1.3 var(--body);color:var(--muted)}
-.sm-mod .bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
-.sm-mod .bar.unk{background:repeating-linear-gradient(135deg,rgba(242,234,214,.14) 0 6px,transparent 6px 12px)}
 .sm-rs{display:flex;justify-content:space-between;gap:10px;font:700 12px/1.3 var(--body);color:var(--muted)}
 .sm-rs .unk{color:#f0c25a}
-.sm-acct{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;background:rgba(15,14,22,.45)}
-.sm-acct div{display:flex;justify-content:space-between;font:700 12px/1.3 var(--body);color:var(--ink-2)}
-.sm-acct div span:last-child{font-variant-numeric:tabular-nums}
-.sm-def{flex-direction:column;align-items:stretch;gap:10px}
-.sm-def .lbl{font:800 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.sm-def .seg button small{display:block;font:700 10px/1.1 var(--body);opacity:.75}
-.sm-def .seg button{height:auto;min-height:44px;padding:4px 6px}
+.sm-pick{flex-direction:column;align-items:stretch;gap:10px}
+.sm-pick .lbl{font:800 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sm-pick .seg{flex-wrap:wrap;border-radius:22px}
+.sm-pick .seg button{height:auto;min-height:40px;padding:4px 10px;flex:1 1 auto}
 .sm-sum{font:700 13px/1.35 var(--body);color:var(--ink-2)}
 .sm-sum b{color:var(--ink)}
-.chev{flex:none}
-.phone.sm-ph{height:1180px}
-.sm-ph .sm-col{flex:none}
-/* desktop: settings on the left, usage and defaults on the right */
+.sm-src{font:700 11px/1.35 var(--body);color:var(--muted);padding:0 6px}
+.sm-src code{font:700 11px/1 ui-monospace,monospace;color:var(--ink-2)}
+.sm-dim{opacity:.55}
+.sm-pri{display:flex;align-items:flex-start;gap:12px;padding:12px 14px}
+.sm-pri+.sm-pri{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
+.sm-pri .k{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#393643;font:800 13px var(--body);flex:none}
+.sm-pri .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sm-pri .t{display:flex;justify-content:space-between;gap:8px;font:600 16px/1.2 var(--display)}
+.sm-pri .t small{font:700 12px/1.3 var(--body);color:var(--ink-2);white-space:nowrap}
+.sm-pri .s{font:700 12px/1.2 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-ro{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#393643;color:var(--ink-2);font:800 10px/1 var(--body);letter-spacing:.06em}
+/* ticket pane: the chip under the work card opens this ticket's picker */
+.sm-chip{position:absolute;left:66px;top:86px;z-index:6;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--rule);background:rgba(15,14,22,.6);color:var(--ink);font:700 13px/1 var(--body)}
+.sm-chip[aria-expanded="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.sm-sheet{top:auto;padding:16px 14px 18px;gap:12px;background:var(--card-gloss),#1c1a26;border:1px solid var(--rule);z-index:8}
+.sm-sheet .hd{display:flex;align-items:center;justify-content:space-between;font:700 18px/1 var(--display)}
+/* desktop: two columns, same sections */
 .wide.sm-desk{width:1440px;height:900px}
 .sm-desk .sm-h{height:96px;padding:24px 40px 0}
 .sm-desk .sm-h .ttl{top:30px}
-.sm-desk .sm-body{inset:104px 40px 32px;display:grid;grid-template-columns:440px minmax(0,1fr);gap:32px;overflow:hidden;padding:0}
-.sm-col{display:flex;flex-direction:column;gap:16px;min-height:0}
+.sm-desk .sm-body{inset:104px 40px 32px;display:grid;grid-template-columns:560px minmax(0,1fr);gap:32px;overflow:hidden;padding:0}
 .sm-desk .sm-col.r{overflow-y:auto}
 .sm-desk .sm-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sm-desk .sm-mods .row{border-radius:18px;margin:0;border-color:rgba(242,234,214,.08)}
 </style>
 </helmet>
-<div class="g {{rootCls}}" data-role="{{role}}" data-usd="{{usdOn}}">
+<div class="g {{rootCls}}" style="{{rootStyle}}" data-page="{{page}}" data-role="{{role}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<div class="top sm-h pinned-nav">
-<a class="orb sm back" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<h1 class="ttl">Settings</h1>
-<div class="sp"></div>
-<div class="acts">
-<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}"><button class="orb sm sm-usd" aria-label="Show dollars" aria-pressed="{{usdOn}}" onClick="{{toggleUsd}}">$</button></sc-if>
-<a class="orb hm" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+
+<sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
+<div class="top pinned-nav" style="height:auto">
+<a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="row wk pic" style="flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding-top:8px;padding-bottom:8px"><img class="wk-img" src="/_blob/872297a93885b712cae462724579bd64" alt="">
+<div class="wk-t" style="display:flex;align-items:baseline;gap:8px"><span class="h3 t" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Forest road</span><span class="num" style="color:#74c8ed;font-size:18px">55%</span></div>
+<div class="bar thin"><b style="width:55%"></b></div>
 </div>
+<a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
 </div>
-<div class="sm-body">
-<div class="sm-col l">
-<a class="row" href="Account.dc.html" style="min-height:68px"><span class="sm-ic sm-av">K</span><div class="grow"><div class="t">Kim</div><div class="s">{{roleLine}} · kim@example.com</div></div><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
-<div class="sec"><div class="cap">GitHub</div>
-<a class="row" href="ProdConnectGithub.dc.html"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.7 9.7 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"></path></svg><div class="grow"><div class="t" style="font-size:16px">Connected as @kim</div></div><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<button class="sm-chip" data-part="ticket-chip" aria-expanded="{{sheetOpen}}" onClick="{{toggleSheet}}">{{chipTxt}}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div class="thread" style="position:absolute;left:14px;right:14px;top:140px;bottom:96px;overflow:hidden;justify-content:flex-end">
+<div class="msg sys">Started from the plan · step 4 of 11</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Laid the road from the approved forest set</div>
+<div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
+<div class="msg me">Make the bend wider near the camp</div>
+<div class="step"><span class="pulse" style="width:8px;height:8px;background:#74c8ed;box-shadow:none"></span>Placing tree clusters</div>
 </div>
-<sc-if value="{{isDesk}}" hint-placeholder-val="{{ false }}">
-<div class="sec"><div class="cap">Display and controls</div>
-<div class="row"><span class="t grow" style="font-size:16px">Light mode</span><button class="switch" role="switch" aria-checked="false" aria-label="Light mode"></button></div>
+<div style="position:absolute;left:12px;right:12px;bottom:18px">
+<dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
 </div>
-<div class="sec"><div class="cap">More</div>
-<a class="row" href="ImportDrop.dc.html"><div class="grow"><div class="t">Devices</div><div class="s">None paired</div></div></a>
-<a class="row" href="Activity.dc.html"><div class="grow"><div class="t">Activity</div><div class="s">3 working</div></div></a>
-<a class="row" href="Main.dc.html"><div class="grow"><div class="t">Sign out</div></div></a>
+<sc-if value="{{isSheetOpen}}" hint-placeholder-val="{{ true }}">
+<div class="scrim" style="z-index:7;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(15,14,22,.45)" onClick="{{toggleSheet}}"></div>
+<div class="sheet sm-sheet" role="dialog" aria-label="Model for this ticket" data-part="ticket-sheet">
+<div class="hd"><span>This ticket</span><button class="orb sm" aria-label="Close" onClick="{{toggleSheet}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="sm-pick">
+<span class="lbl" id="tk-model">Model</span>
+<div class="seg" role="group" aria-labelledby="tk-model"><sc-for list="{{modelOpts}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<span class="lbl" id="tk-class">Class</span>
+<div class="seg" role="group" aria-labelledby="tk-class"><sc-for list="{{classOpts}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<span class="lbl" id="tk-effort">Effort</span>
+<div class="seg" role="group" aria-labelledby="tk-effort"><sc-for list="{{effortOpts}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<div class="sm-sum" data-part="ticket-summary">Forest road runs on <b>{{sumTxt}}</b>. Your Settings default is {{defTxt}}.</div>
+<div class="sm-src">Options are what aiur config lists for each model.</div>
+</div>
 </div>
 </sc-if>
+</sc-if>
+
+<sc-if value="{{notTicket}}" hint-placeholder-val="{{ true }}">
+<div class="top sm-h pinned-nav">
+<a class="orb sm back" href="{{backHref}}" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="ttl">{{title}}</h1>
+<div class="sp"></div>
+<a class="orb hm" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+<div class="sm-body">
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ true }}">
+<div class="sm-col l">
+<a class="row" href="Account.dc.html" style="min-height:68px"><span class="sm-ic sm-av">K</span><div class="grow"><div class="t">Kim</div><div class="s">{{roleLine}} · kim@example.com</div></div></a>
+<div class="sec"><div class="cap">GitHub</div>
+<a class="row" href="ProdConnectGithub.dc.html"><div class="grow"><div class="t" style="font-size:16px">Connected as @kim</div></div></a>
+</div>
+<div class="sec" data-part="usage"><div class="cap">Usage</div>
+<a class="row sm-res-row" href="Resources.dc.html" data-part="resources"><span class="sm-ic sm-res"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><div class="grow"><div class="t">Resources</div>
+<div class="sm-pb"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals"><div class="bar thin min" role="meter" aria-label="Minerals left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><b style="width:62%"></b></div><span class="n">62%</span></div>
+<div class="sm-pb"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas"><div class="bar thin gas" role="meter" aria-label="Gas left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><b style="width:40%"></b></div><span class="n">40%</span></div>
+<div class="s">By model, game and task</div></div></a>
+</div>
 </div>
 <div class="sm-col r">
-<div class="sec" data-part="usage"><div class="cap">Usage</div>
-<a class="row" href="Resources.dc.html" data-part="resources"><span class="sm-ic sm-res"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><div class="grow"><div class="t">Resources</div><div class="sm-chips"><span><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">62%</span><span><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{gasTxt}}</span></div><div class="s">By game and task</div></div><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<div class="sec" data-part="defaults"><div class="cap">New tickets</div>
+<div class="row sm-pick">
+<span class="lbl" id="sm-model">Model</span>
+<div class="seg" role="group" aria-labelledby="sm-model"><sc-for list="{{modelOpts}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<span class="lbl" id="sm-class">Class</span>
+<div class="seg" role="group" aria-labelledby="sm-class"><sc-for list="{{classOpts}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<span class="lbl" id="sm-effort">Effort</span>
+<div class="seg" role="group" aria-labelledby="sm-effort"><sc-for list="{{effortOpts}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<div class="sm-sum" data-part="summary">Your next ticket runs on <b>{{sumTxt}}</b>. Each ticket can change its own in the ticket chat.</div>
 </div>
-<div class="sec" data-part="models"><div class="cap">Models · Minerals</div>
+<div class="sm-src">Options are what aiur config lists for each model.</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isResources}}" hint-placeholder-val="{{ false }}">
+<div class="sm-col l">
+<div class="meter"><div class="hd"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="" style="width:20px;height:20px">Minerals<b>62% left</b></div><div class="bar min"><b style="width:62%"></b></div><div class="r">Resets Thu 17 Dec, 9:00 AM PST · Weekly</div></div>
+<div class="meter"><div class="hd"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="" style="width:20px;height:20px">Gas<b>40% left</b></div><div class="bar gas"><b style="width:40%"></b></div><div class="r">Resets Fri 1 Jan, 12:00 AM PST · Monthly</div></div>
+</div>
+<div class="sm-col r">
+<div class="sec" data-part="models"><div class="cap">Minerals by model</div>
 <div class="sm-mods rows">
 <sc-for list="{{models}}" as="m" hint-placeholder-count="2">
 <div class="row sm-mod" data-model="{{m.id}}">
-<div class="hd"><span class="sm-ic {{m.icCls}}">{{m.ini}}</span><div style="min-width:0"><div class="t">{{m.name}}</div><div class="s">{{m.sub}}</div></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
+<div class="hd"><span class="sm-ic {{m.icCls}}">{{m.ini}}</span><div style="min-width:0"><div class="t">{{m.name}}</div><div class="s">{{m.classTxt}}</div></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
 <div class="bar thin {{m.barCls}}" role="meter" aria-label="{{m.name}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.left}}"><b style="{{m.barStyle}}"></b></div>
 <div class="sm-rs"><span class="{{m.resetCls}}">{{m.resetTxt}}</span><span>{{m.period}}</span></div>
-<sc-if value="{{m.showAccts}}" hint-placeholder-val="{{ false }}"><div class="sm-acct" data-part="accounts">
-<sc-for list="{{m.accts}}" as="a" hint-placeholder-count="2"><div><span>{{a.name}}</span><span>{{a.val}}</span></div></sc-for>
-</div></sc-if>
 </div>
 </sc-for>
 </div>
 </div>
-<div class="sec" data-part="defaults"><div class="cap">New tickets</div>
-<div class="row sm-def">
-<span class="lbl" id="sm-model">Model</span>
-<div class="seg" role="group" aria-labelledby="sm-model">
-<sc-for list="{{modelOpts}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}<small>{{o.sub}}</small></button></sc-for>
+<div class="row sm-dim"><div class="grow"><div class="t" style="font-size:15px">This game · Working now · Previous work</div><div class="s">Unchanged from the Resources board</div></div></div>
 </div>
-<span class="lbl" id="sm-effort">Effort</span>
-<div class="seg" role="group" aria-labelledby="sm-effort">
-<sc-for list="{{effortOpts}}" as="e" hint-placeholder-count="4"><button aria-pressed="{{e.on}}" onClick="{{e.pick}}">{{e.name}}</button></sc-for>
+</sc-if>
+
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<div class="sm-col l">
+<div class="seg" role="tablist" aria-label="Admin sections"><button aria-pressed="false">People</button><button aria-pressed="true">Resources</button><button aria-pressed="false">Work</button><button aria-pressed="false">Intake</button></div>
+<div class="sec" data-part="priority"><div class="cap">Priority order <span class="sm-ro">READ-ONLY</span></div>
+<div class="ulist">
+<sc-for list="{{priority}}" as="p" hint-placeholder-count="3">
+<div class="sm-pri" data-route="{{p.route}}"><span class="k">{{p.n}}</span><div class="grow"><div class="t"><span>{{p.name}}</span><small>{{p.plan}}</small></div><div class="s">{{p.route}}</div>
+<div class="sm-pb txt"><span>Minerals</span><div class="bar thin {{p.barCls}}" role="meter" aria-label="{{p.route}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{p.left}}"><b style="{{p.barStyle}}"></b></div><span class="n">{{p.pctTxt}}</span></div></div></div>
+</sc-for>
 </div>
-<div class="sm-sum" data-part="summary">Your next ticket runs on <b>{{sumModel}}</b> at <b>{{sumEffort}}</b> effort. A ticket can still pick its own.</div>
+<div class="sm-src">From <code>agent.priority</code> in aiur config; the daemon reloads it live. Change it there, not here. Work goes to the first route with Minerals left.</div>
 </div>
 </div>
-<sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
-<div class="sec"><div class="cap">Display and controls</div>
-<div class="row"><span class="t grow" style="font-size:16px">Light mode</span><button class="switch" role="switch" aria-checked="false" aria-label="Light mode"></button></div>
+<div class="sm-col r">
+<div class="sec" data-part="models"><div class="cap">Minerals by model</div>
+<div class="sm-mods rows">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="2">
+<div class="row sm-mod" data-model="{{m.id}}">
+<div class="hd"><span class="sm-ic {{m.icCls}}">{{m.ini}}</span><div style="min-width:0"><div class="t">{{m.name}}</div><div class="s">{{m.classTxt}}</div></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
+<div class="bar thin {{m.barCls}}" role="meter" aria-label="{{m.name}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.left}}"><b style="{{m.barStyle}}"></b></div>
+<div class="sm-rs"><span class="{{m.resetCls}}">{{m.resetTxt}}</span><span>{{m.period}}</span></div>
 </div>
-<div class="sec"><div class="cap">More</div>
-<a class="row" href="ImportDrop.dc.html"><div class="grow"><div class="t">Devices</div><div class="s">None paired</div></div></a>
-<a class="row" href="Activity.dc.html"><div class="grow"><div class="t">Activity</div><div class="s">3 working</div></div></a>
-<a class="row" href="Main.dc.html"><div class="grow"><div class="t">Sign out</div></div></a>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
 </div>
 </sc-if>
 </div>
-</div>
-</div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"role":{"editor":"enum","options":["maker","admin"],"default":"maker"},"dollars":{"editor":"enum","options":["off","on"],"default":"off"},"$preview":{"width":390,"height":1180}}'>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["settings","resources","ticket","admin"],"default":"settings"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"role":{"editor":"enum","options":["maker","admin"],"default":"maker"},"sheet":{"editor":"enum","options":["open","closed"],"default":"open"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { usd: null, model: 'codex', effort: 'medium' };
+    /* def = the Settings default; tk = the pick the user made for this ticket in the sample */
+    this.state = { def: { model: 'codex', cls: 'gpt-6.1-terra', effort: 'medium' }, tk: { model: 'claude', cls: 'Opus 5.5', effort: 'high' }, sheet: null };
   }
   renderVals() {
     var self = this, st = this.state;
+    var page = this.props.page || 'settings';
     var desk = this.props.layout === 'desktop';
     var admin = this.props.role === 'admin';
-    /* non-admins never get dollar fields; the API does not send them (#1532) */
-    var usd = admin && (st.usd === null ? this.props.dollars === 'on' : st.usd);
-    /* Minerals readings per model (aiur usage + capacity, observed 2026-12-08); null = unknown */
-    var MODELS = [
-      { id: 'claude', name: 'Claude', sub: 'Opus 5.5', ini: 'C', icCls: 'sm-claude', left: 74,
-        reset: 'Resets Thu 17 Dec, 9:00 AM PST', period: 'Weekly',
-        accts: [['default', 58, '$200 / mo'], ['second', 90, '$200 / mo']] },
-      { id: 'codex', name: 'Codex', sub: 'gpt-6.1-terra', ini: 'X', icCls: 'sm-codex', left: 50,
-        reset: null, period: 'Reading 10 min old',
-        accts: [['gamebuilder', 50, '$200 / mo']] }
-    ];
-    var EFFORT = { claude: ['low', 'medium', 'high', 'max'], codex: ['low', 'medium', 'high', 'xhigh'] };
-    var models = MODELS.map(function (m) {
-      var known = m.left !== null;
+    /* Options come from aiur config, never a list in the app: the API returns each backend in agent.priority with the
+       classes (models) and efforts that backend accepts. Sample response, 2026-12-16. left null = no reading yet. */
+    var CONFIG = {
+      models: [
+        { id: 'claude', name: 'Claude', ini: 'C', icCls: 'sm-claude',
+          classes: ['Opus 5.5', 'Fable', 'Sonnet 5'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+          left: 74, reset: 'Resets Thu 17 Dec, 9:00 AM PST', period: 'Weekly' },
+        { id: 'codex', name: 'Codex', ini: 'X', icCls: 'sm-codex',
+          classes: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'],
+          left: 50, reset: null, period: 'Reading 10 min old' }
+      ],
+      /* agent.priority, in order (admins only) */
+      priority: [
+        { route: 'claude@second', model: 'claude', left: 90, plan: '$200 / mo' },
+        { route: 'codex@gamebuilder', model: 'codex', left: 50, plan: '$200 / mo' },
+        { route: 'claude@default', model: 'claude', left: 58, plan: '$200 / mo' },
+        { route: 'openrouter:anthropic/claude-sonnet-5', model: 'claude', left: null, plan: 'Pay per use' }
+      ]
+    };
+    var byId = function (id) { return CONFIG.models.filter(function (m) { return m.id === id; })[0]; };
+    var pct = function (left) {
+      var known = left !== null;
+      return { left: known ? left : '', pctTxt: known ? left + '%' : '?', barCls: known ? 'min' : 'unk', barStyle: 'width:' + (known ? left : 0) + '%' };
+    };
+    var label = function (p) { return byId(p.model).name + ' ' + p.cls + ' · ' + p.effort; };
+    /* one picker for Settings and the ticket pane: the class and effort lists follow the model */
+    var picker = function (cur, save) {
+      var m = byId(cur.model);
       return {
-        id: m.id, name: m.name, sub: m.sub, ini: m.ini, icCls: m.icCls, left: known ? m.left : '',
-        pctTxt: known ? m.left + '%' : '?', pctLbl: known ? 'left' : 'unknown',
-        barCls: known ? 'min' : 'unk', barStyle: 'width:' + (known ? m.left : 0) + '%',
-        resetTxt: m.reset || 'Reset time unknown', resetCls: m.reset ? '' : 'unk', period: m.period,
-        showAccts: usd,
-        accts: m.accts.map(function (a) { return { name: a[0] + ' · ' + a[1] + '%', val: a[2] }; })
+        modelOpts: CONFIG.models.map(function (o) {
+          return { name: o.name, on: String(o.id === cur.model), pick: function () {
+            /* keep the effort step when the new model has fewer steps (Claude max becomes Codex xhigh) */
+            var i = Math.min(m.efforts.indexOf(cur.effort), o.efforts.length - 1);
+            save({ model: o.id, cls: o.classes[0], effort: o.efforts[Math.max(0, i)] });
+          } };
+        }),
+        classOpts: m.classes.map(function (c) {
+          return { name: c, on: String(c === cur.cls), pick: function () { save({ model: cur.model, cls: c, effort: cur.effort }); } };
+        }),
+        effortOpts: m.efforts.map(function (e) {
+          return { name: e, on: String(e === cur.effort), pick: function () { save({ model: cur.model, cls: cur.cls, effort: e }); } };
+        })
       };
+    };
+    var ticket = page === 'ticket';
+    var cur = ticket ? (st.tk || st.def) : st.def;
+    var pk = picker(cur, function (v) { self.setState(ticket ? { tk: v } : { def: v }); });
+    var sheetOpen = st.sheet === null ? this.props.sheet !== 'closed' : st.sheet;
+    var models = CONFIG.models.map(function (m) {
+      var p = pct(m.left);
+      return { id: m.id, name: m.name, ini: m.ini, icCls: m.icCls, classTxt: m.classes.join(' · '),
+        left: p.left, pctTxt: p.pctTxt, pctLbl: m.left !== null ? 'left' : 'unknown', barCls: p.barCls, barStyle: p.barStyle,
+        resetTxt: m.reset || 'Reset time unknown', resetCls: m.reset ? '' : 'unk', period: m.period };
     });
-    var cur = MODELS.filter(function (m) { return m.id === st.model; })[0];
-    var effs = EFFORT[st.model];
-    var modelOpts = MODELS.map(function (m) {
-      return { name: m.name, sub: m.sub, on: String(m.id === st.model), pick: function () {
-        /* keep the same step when the new model names it differently (max vs xhigh) */
-        var i = EFFORT[st.model].indexOf(st.effort);
-        self.setState({ model: m.id, effort: EFFORT[m.id][Math.max(0, i)] });
-      } };
+    var priority = CONFIG.priority.map(function (r, i) {
+      var p = pct(r.left);
+      return { n: i + 1, route: r.route, name: byId(r.model).name, plan: r.plan,
+        left: p.left, pctTxt: p.pctTxt, barCls: p.barCls, barStyle: p.barStyle };
     });
-    var effortOpts = effs.map(function (e) {
-      return { name: e, on: String(e === st.effort), pick: function () { self.setState({ effort: e }); } };
-    });
+    var TITLES = { settings: 'Settings', resources: 'Resources', admin: 'Admin' };
+    var BACK = { settings: 'Games.dc.html', resources: 'ProdSettings.dc.html', admin: 'Games.dc.html' };
     return {
-      rootCls: desk ? 'wide sm-desk' : 'phone sm-ph', isDesk: desk, isPhone: !desk,
-      isAdmin: admin, role: admin ? 'admin' : 'maker', roleLine: admin ? 'Admin' : 'Maker',
-      usdOn: String(usd), toggleUsd: function () { self.setState({ usd: !usd }); },
-      gasTxt: usd ? '$2.00 left' : '40%',
-      models: models, modelOpts: modelOpts, effortOpts: effortOpts,
-      sumModel: cur.name + ' (' + cur.sub + ')', sumEffort: st.effort
+      rootCls: desk ? 'wide sm-desk' : ticket ? 'phone rim chat' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
+      page: page, role: admin ? 'admin' : 'maker', roleLine: admin ? 'Admin' : 'Maker',
+      isTicket: ticket, notTicket: !ticket, isSettings: page === 'settings', isResources: page === 'resources',
+      /* Admin > Resources is admin-only; a maker never gets the priority order or plan costs */
+      isAdmin: page === 'admin' && admin,
+      title: TITLES[page] || '', backHref: BACK[page] || 'Games.dc.html',
+      modelOpts: pk.modelOpts, classOpts: pk.classOpts, effortOpts: pk.effortOpts,
+      sumTxt: label(cur), defTxt: label(st.def), chipTxt: label(cur),
+      sheetOpen: String(sheetOpen), isSheetOpen: sheetOpen,
+      toggleSheet: function () { self.setState({ sheet: !sheetOpen }); },
+      models: models, priority: priority
     };
   }
 }
