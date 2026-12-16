@@ -1,9 +1,9 @@
 import { posix } from 'node:path';
 
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
-import { isScaledImageFilename } from './asset-filenames.js';
+import { isAssetFilename } from './asset-filenames.js';
 
-const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu;
+const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9])/iu;
 
 function reservedPath(path: string, actor: 'agent' | 'platform'): string | undefined {
   const normalized = path.replaceAll('\\', '/');
@@ -35,7 +35,7 @@ function personalFilename(path: string, profileNames: string[]): boolean {
   const basename = posix.basename(path.replaceAll('\\', '/'));
   const folded = basename.toLocaleLowerCase();
   return (
-    (email.test(basename) && !isScaledImageFilename(basename)) ||
+    (email.test(basename) && !isAssetFilename(basename)) ||
     profileNames.some((term) => term.trim().length > 1 && folded.includes(term.trim().toLocaleLowerCase()))
   );
 }
