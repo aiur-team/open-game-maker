@@ -1,0 +1,12 @@
+{
+  "source": "game",
+  "daemon": "game-daemon",
+  "repo": "games/example",
+  "ticket": "42",
+  "command_id": "dec_c864948069f8a1f4",
+  "game_id": "g_00000000-0000-4000-8000-000000000002",
+  "action": {
+    "job_id": "j_00000000-0000-4000-8000-000000000003",
+    "local_alias": "cp_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  }
+}
