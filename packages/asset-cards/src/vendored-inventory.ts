@@ -241,7 +241,8 @@ async function validatePack(root: string, expected: number): Promise<void> {
     manifest = await readFile(join(root, 'hash-manifest.txt'), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    if ((await countFiles(extracted)) !== expected) throw new Error('library extraction is incomplete');
+    if ((await countFiles(extracted)) !== expected)
+      throw new Error('library extraction is incomplete', { cause: error });
     return;
   }
   const lines = manifest.split(/\r?\n/u).filter(Boolean);
