@@ -3,6 +3,56 @@ import { expect, it, vi } from 'vitest';
 import { KeyboardInput } from '../../input/keyboard.js';
 import { alternateKeyCode, createKeyInput, normalizeKeyCode } from './keys.js';
 
+it('preserves explicitly requested keypad codes independently from arrow codes', () => {
+  const target = new EventTarget();
+  const events: string[] = [];
+  for (const type of ['keydown', 'keyup']) {
+    target.addEventListener(type, (event) => {
+      const key = event as KeyboardEvent;
+      events.push(`${type}:${key.code}:${key.keyCode}`);
+    });
+  }
+  const input = createKeyInput(
+    [
+      { action: 'arrow', code: 'ArrowUp', key: 'ArrowUp', keyCode: 38, preserveCode: true },
+      { action: 'numpad', code: 'Numpad8', key: '8', keyCode: 104, preserveCode: true },
+    ],
+    { now: () => 0 },
+    window,
+    target,
+  );
+  input.setPaused(false);
+  input.dispatch({ playerIndex: 0, tick: 1, source: 'gamepad', actions: { arrow: true, numpad: true } });
+  input.dispatch({ playerIndex: 0, tick: 2, source: 'gamepad', actions: { arrow: false, numpad: true } });
+  expect(events).toEqual(['keydown:ArrowUp:38', 'keydown:Numpad8:104', 'keyup:ArrowUp:38']);
+  input.dispose();
+});
+
+it('includes the legacy key code consumed by Emscripten on synthetic edges', () => {
+  const target = new EventTarget();
+  const events: number[][] = [];
+  for (const type of ['keydown', 'keyup']) {
+    target.addEventListener(type, (event) => {
+      const key = event as KeyboardEvent;
+      events.push([key.keyCode, key.which]);
+    });
+  }
+  const input = createKeyInput(
+    [{ action: 'jump', code: 'Space', key: ' ', keyCode: 32 }],
+    { now: () => 0 },
+    window,
+    target,
+  );
+  input.setPaused(false);
+  input.dispatch({ playerIndex: 0, tick: 1, source: 'gamepad', actions: { jump: true } });
+  input.dispatch({ playerIndex: 0, tick: 2, source: 'gamepad', actions: { jump: false } });
+  expect(events).toEqual([
+    [32, 32],
+    [32, 32],
+  ]);
+  input.dispose();
+});
+
 it.each([
   ['Numpad8', 'ArrowUp'],
   ['Numpad2', 'ArrowDown'],

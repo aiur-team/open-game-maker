@@ -29,6 +29,7 @@ export class ExternalSession {
   release = () => {};
   cleanup = () => {};
   flushMenuResume = () => {};
+  flushSave: ((acknowledge: () => void) => void) | undefined;
   attachCanvas: (canvas?: HTMLCanvasElement) => void = () => {};
   private frameObserved = false;
   private firstFrameSignaled = false;
@@ -64,6 +65,9 @@ export class ExternalSession {
         build: this.build,
         headless: true,
         relayFaults: true,
+        onSaveFlushReady: (flush) => {
+          this.flushSave = flush;
+        },
         ...(this.storage ? { testTextState: this.probeState } : {}),
       });
     } catch (error) {
@@ -108,10 +112,10 @@ export class ExternalSession {
     return runtime;
   }
 
-  reportFailure(error: unknown) {
+  reportFailure(error: unknown, code: 'runtime_failed' | 'runtime-out-of-memory' = 'runtime_failed') {
     if (this.disposed) return;
     const send = this.runtime.send as (type: string, payload: unknown) => void;
-    send('error', { code: 'runtime_failed', message: String(error).slice(0, 500) });
+    send('error', { code, message: String(error).slice(0, 500) });
     try {
       this.runtime.dispose();
     } catch {
@@ -157,7 +161,7 @@ export class ExternalSession {
       signal: this.abort.signal,
       attachCanvas: (canvas) => this.attachCanvas(canvas),
       isPaused: () => this.paused || this.restoring,
-      fail: (error) => this.reportFailure(error),
+      fail: (error, code) => this.reportFailure(error, code),
       checkpoint: () => {
         if (this.disposed) return;
         if (this.initialized) this.runtime.host.events.emit('checkpoint', {});

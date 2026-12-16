@@ -1,6 +1,6 @@
 # Emscripten and SDL3 shim
 
-Use `@gm/sdk/shim-emscripten` for an asset-pinned Emscripten game with one SDL3 window and a main-thread `emscripten_set_main_loop`. The game's entry point and content stay in its standalone game repository. The SDK supplies the hosted lifecycle and the native bridge. [Packaged shim standard](shim-standard.md) · [Pinned Emscripten research](https://github.com/its-everdred/open-game-maker/blob/213718f42af2f85135f2ef697c5abe135e118af1/docs/research/2631.md#emscripten-and-sdl)
+Use `@gm/sdk/shim-emscripten` for an asset-pinned Emscripten game with one canvas and a main-thread loop. The game's entry point and content stay in its standalone game repository. The SDK supplies the hosted lifecycle for either the native bridge or a prebuilt classic-script factory. [Packaged shim standard](shim-standard.md) · [Pinned Emscripten research](https://github.com/its-everdred/open-game-maker/blob/213718f42af2f85135f2ef697c5abe135e118af1/docs/research/2631.md#emscripten-and-sdl)
 
 ## Build and stage a game
 
@@ -56,6 +56,55 @@ SDL key bindings inject event edges. A title that reads `SDL_GetKeyboardState` i
 
 If the standalone bootstrap uses classic Zod contract validators, set `z.config({ jitless: true })` before dynamically importing the game boot module. This prevents a code-generation probe under the draft CSP.
 
+## Prebuilt classic-script profile
+
+For a prebuilt runtime, omit `files` and set `runtime.kind` to `prebuilt`. Set `glue` and `wasm` to their paths under
+`stage.sourceDir`, `factoryGlobal` to the classic script's global factory, and `payloads` to the staged input files
+and their absolute MEMFS destinations. `saveRoot` must match `save.memfs.root` when saves are enabled. Declare each
+keyboard action as `{ kind: 'key', code: 'Space', key: ' ', keyCode: 32 }` using the engine's intended key; Escape
+remains reserved. The other common fields, pinning, manifest setup and external boot are the same as above.
+Use `EmscriptenPrebuiltConfigV1` for a prebuilt configuration or `EmscriptenRuntimeConfigV1` and
+`emscriptenRuntimeConfigV1Schema` for either profile. The existing `EmscriptenConfigV1` and
+`emscriptenConfigV1Schema` retain their native-bridge contract.
+
+For example, the profile-specific fields can be:
+
+```ts
+runtime: {
+  kind: 'prebuilt',
+  glue: 'engine.js',
+  wasm: 'engine.wasm',
+  factoryGlobal: 'Engine',
+  patches: [{ anchor: 'original hook', replacement: 'updated hook', what: 'engine hook' }],
+  pause: 'pauseMainLoop',
+  saveRoot: '/game-saves',
+  payloads: [{ path: '/game.data', file: 'game.data' }],
+},
+```
+
+The factory must accept Emscripten `preRun`, `locateFile`, `onRuntimeInitialized` and `onAbort` options. By `preRun`
+it must expose `FS`, `addRunDependency`, `removeRunDependency`, and the selected pause and resume methods: either
+`pauseMainLoop`/`resumeMainLoop` or `Browser.mainLoop.pause`/`resume`. It must also expose
+`ogmResetFrameTime()` so the shim can reset the game-specific clock before resuming; the runtime's scheduler resume
+alone does not guarantee this. Its `ogmDispose()` hook must release engine resources at teardown. A preset must add
+the needed exports through its declared stage patches. The factory must recheck run dependencies after `preRun` before
+starting main, invoke `onRuntimeInitialized` before its result resolves, and return or resolve to the same `Module`
+object passed to `preRun`. Do not set an upstream `setStatus` callback that defers main after the startup dependency
+check.
+
+The loader maps only declared files, loads the classic script through the frame transport, fetches payloads, and
+attaches restored storage before main. The input target selector is passed as `ogmKeyboardElement`; the preset must
+route the engine's keyboard listener to that private element. Physical gamepad polling and connection events are
+masked while the session runs. New Web Audio contexts use the shared volume and pause controller. Declared save files
+are checkpointed after writes, closes, renames or deletions and on page hide or backgrounding. Stage patches are
+applied after input pin verification; the stage inventory reports the patched output digest. Missing or repeated
+anchors fail before the output is published.
+
+The first-frame observer currently requires a visible, non-uniform WebGL draw on the configured canvas. A prebuilt
+runtime that only renders to Canvas 2D or displays a static frame needs an additional supported observation path.
+The LÖVE preset and its upstream-specific patches are separate work; the generic fixture does not prove a real LÖVE
+game or its audio behavior.
+
 ## Synthetic proof
 
 Build the original fixture from a writable playground with the pinned Emscripten toolchain available. Set `OGM_SDK_SOURCE` to the SDK package source root. The fixture generates its own shapes and tone and preloads the short `seed.txt` file. It has no upstream game assets.
@@ -69,6 +118,12 @@ GM Verify's browser lane runs the opaque adapter scenarios with this command.
 
 ```sh
 pnpm --filter @ogm/gm-verify exec vitest run --config vitest.browser.config.ts test/shim-emscripten.browser.test.ts
+```
+
+The prebuilt profile also has a synthetic test inside the real games-host frame runtime and production CSP:
+
+```sh
+GM_VERIFY_SOFTWARE_GL=1 pnpm --filter @ogm/gm-verify exec vitest run --config vitest.browser.config.ts test/shim-emscripten-prebuilt.browser.test.ts
 ```
 
 This test stages an original WASM counter and a synthetic factory, then uses the actual SDK bridge in a sandboxed frame. It measures host actions, first render, WebAudio submissions, staged-file rejection and binary MEMFS capture and startup restore. The native C fixture adds the SDL and OpenAL proof on the Emscripten host.

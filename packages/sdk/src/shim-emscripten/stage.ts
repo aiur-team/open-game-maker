@@ -1,13 +1,19 @@
 import { createHash } from 'node:crypto';
 import { constants, createWriteStream } from 'node:fs';
-import { lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
 import type { ShimStageFileV1, ShimStageV1 } from '../shim-core/stage.js';
-import { emscriptenConfigV1Schema, emscriptenFiles, type EmscriptenConfigV1 } from './config.js';
+import { replaceOnce } from '../shim-core/stage-patch.js';
+import {
+  emscriptenRuntimeConfigV1Schema,
+  emscriptenFiles,
+  PREBUILT_MAX_PAYLOAD_BYTES,
+  type EmscriptenRuntimeConfigV1,
+} from './config.js';
 
 /** C sources and CMake profile shipped with the SDK's Node stage. */
 export const emscriptenNativeDir = fileURLToPath(new URL('./native/', import.meta.url));
@@ -18,11 +24,11 @@ export function emscriptenArtifactDigest(files: readonly ShimStageFileV1[]): str
   return createHash('sha256').update(entries.join('')).digest('hex');
 }
 
-export const emscriptenStage: ShimStageV1<EmscriptenConfigV1> = {
+export const emscriptenStage: ShimStageV1<EmscriptenRuntimeConfigV1> = {
   family: 'emscripten',
   protocolVersion: 1,
   async stage(raw, pins) {
-    const config = emscriptenConfigV1Schema.parse(raw);
+    const config = emscriptenRuntimeConfigV1Schema.parse(raw);
     const { sourceDir, publicDir } = config.stage;
     const outputDir = `${publicDir}/${config.mount}`;
     if (config.sourceRevision !== pins.upstreamVersion)
@@ -45,13 +51,22 @@ export const emscriptenStage: ShimStageV1<EmscriptenConfigV1> = {
     await ensurePlainDirectory(root, dirname(outputDir));
     const scratch = await mkdtemp(join(dirname(output), '.emscripten-stage-'));
     try {
+      const payloadFiles = new Set(
+        config.runtime?.kind === 'prebuilt' ? config.runtime.payloads.map(({ file }) => file) : [],
+      );
+      let remainingPayloadBytes = PREBUILT_MAX_PAYLOAD_BYTES;
       for (const { path, sha256 } of entries) {
         const input = join(source, path);
         await requirePlainFile(input);
+        if (payloadFiles.has(path)) {
+          remainingPayloadBytes -= (await lstat(input)).size;
+          if (remainingPayloadBytes < 0) throw new Error('Prebuilt payloads exceed the byte limit');
+        }
         const target = join(scratch, path);
         await mkdir(dirname(target), { recursive: true });
         await verifyFile(input, path, sha256, target);
       }
+      const outputs = await patchPrebuilt(config, scratch, entries);
       try {
         await rename(scratch, output);
       } catch (error) {
@@ -61,25 +76,40 @@ export const emscriptenStage: ShimStageV1<EmscriptenConfigV1> = {
         const contents = await readdir(output, { recursive: true, withFileTypes: true });
         if (
           contents.some((entry) => entry.isSymbolicLink()) ||
-          contents.filter((entry) => !entry.isDirectory()).length !== entries.length
+          contents.filter((entry) => !entry.isDirectory()).length !== outputs.length
         ) {
           throw new Error(`Emscripten output directory is already populated: ${outputDir}`, { cause: error });
         }
-        for (const { path, sha256 } of entries) {
+        for (const { path, sha256 } of outputs) {
           const target = join(output, path);
           await requirePlainFile(target);
           await verifyFile(target, path, sha256);
         }
       }
+      return {
+        upstreamVersion: config.sourceRevision,
+        outputs: outputs.map(({ path, sha256 }) => ({ path: `${outputDir}/${path}`, sha256 })),
+      };
     } finally {
       await rm(scratch, { recursive: true, force: true });
     }
-    return {
-      upstreamVersion: config.sourceRevision,
-      outputs: entries.map(({ path, sha256 }) => ({ path: `${outputDir}/${path}`, sha256 })),
-    };
   },
 };
+
+async function patchPrebuilt(config: EmscriptenRuntimeConfigV1, scratch: string, entries: ShimStageFileV1[]) {
+  if (config.runtime?.kind !== 'prebuilt') return entries;
+  const { glue, patches } = config.runtime;
+  const path = join(scratch, glue);
+  if ((await lstat(path)).size > 16 * 1024 * 1024) throw new Error('Emscripten glue exceeds the stage size limit');
+  if (!patches.length) return entries;
+  let text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(path));
+  for (const patch of patches) text = replaceOnce(text, patch.anchor, patch.replacement, patch.what);
+  const bytes = Buffer.from(text, 'utf8');
+  if (bytes.byteLength > 16 * 1024 * 1024) throw new Error('Emscripten glue exceeds the stage size limit');
+  await writeFile(path, bytes);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return entries.map((entry) => (entry.path === glue ? { path: glue, sha256 } : entry));
+}
 
 async function requirePlainDirectory(path: string) {
   if ((await realpath(path)) !== path || !(await lstat(path)).isDirectory()) {

@@ -71,6 +71,47 @@ it('reports a failed Emscripten factory once through the host startup failure pa
   expect(runtime.hooks.ready).toBe(false);
 });
 
+it('reports a prebuilt allocation failure as out of memory to the host', async () => {
+  const prebuilt = {
+    version: 1 as const,
+    sourceRevision: testConfig.sourceRevision,
+    artifactSha256: testConfig.artifactSha256,
+    mount: testConfig.mount,
+    stage: testConfig.stage,
+    canvasId: testConfig.canvasId,
+    viewport: testConfig.viewport,
+    audio: 'openal' as const,
+    input: {},
+    runtime: {
+      kind: 'prebuilt' as const,
+      glue: 'fixture.js',
+      wasm: 'fixture.wasm',
+      factoryGlobal: 'FixtureFactory',
+      patches: [],
+      pause: 'pauseMainLoop' as const,
+      saveRoot: '/save',
+      payloads: [],
+    },
+  };
+  const canvas = document.createElement('canvas');
+  canvas.id = prebuilt.canvasId;
+  document.body.append(canvas);
+  onTestFinished(() => canvas.remove());
+  const configured = emscriptenAdapter.configureManifest({ ...manifest(), inputs: { actions: {} } }, prebuilt);
+  const adapter = createEmscriptenExternalAdapter(prebuilt, (raw, host, options) =>
+    bootEmscripten(raw, host, {
+      ...options,
+      loadClassic: async () => {
+        throw new RangeError('WebAssembly.Memory(): could not allocate memory');
+      },
+    }),
+  );
+  const runtime = await launch(adapter, false, configured);
+  onTestFinished(() => runtime.dispose());
+  await vi.waitFor(() => expect(errors()).toHaveLength(1));
+  expect(errors()[0].payload).toMatchObject({ code: 'runtime-out-of-memory' });
+});
+
 it('reports an abort even when the factory is pending and disposes a later module', async () => {
   const canvas = document.createElement('canvas');
   canvas.id = config.canvasId;

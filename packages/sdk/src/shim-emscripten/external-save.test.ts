@@ -130,6 +130,19 @@ it('captures only closed checkpoint bytes while a later save is being written', 
   expect(await bytesFromWrite(2)).toEqual([9, 10, 11]);
 });
 
+it('finishes an in-flight save before pagehide disposes the external session', async () => {
+  const { adapter, fs, checkpoint } = fixture();
+  const runtime = await launch(adapter, true, declared);
+  onTestFinished(() => runtime.dispose());
+  message('lifecycle.resume', {});
+  expect(await bytesFromWrite(0)).toEqual([4, 5, 6]);
+  fs.writeFile(path, Uint8Array.of(7, 8, 9));
+  checkpoint();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(await bytesFromWrite(1)).toEqual([7, 8, 9]);
+  await vi.waitFor(() => expect(bridge.close).toHaveBeenCalledOnce());
+});
+
 it('reports an unsafe checkpoint without closing the game and can save again', async () => {
   const { adapter, fs, checkpoint } = fixture();
   const runtime = await launch(adapter, true, declared);
