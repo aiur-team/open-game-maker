@@ -251,7 +251,7 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    return c.json(rebindOperatorGame(c.get('deps').db, c.req.param('slug'), body));
+    return c.json(rebindOperatorGame(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',

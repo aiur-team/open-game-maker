@@ -63,8 +63,9 @@ export async function stagePublishAssets(
   visibility: 'public' | 'private' = 'public',
   authorizedBlobs: ReadonlyMap<string, PublishBlobGrant> = new Map(),
   cacheRoot: string | null = null,
+  inventoryRoot = game,
 ): Promise<void> {
-  const { lock } = await readPublishInventory(game);
+  const { lock } = await readPublishInventory(inventoryRoot);
   await mkdir(join(destination, 'packs'), { recursive: true });
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
@@ -113,10 +114,9 @@ export async function stagePublishAssets(
         `asset ${entry.id} cannot be used in a published build: ${refusals.map((item) => item.rule).join(', ')}`,
       );
   }
-  // in-build licences are allowed here: only this game's pinned files enter its build sandbox.
+  // Stage only this game's pinned files, their cards, and the associated collection metadata.
   const plan = await planUsed([{ id: 'publish', dir: game, lock }], assetsRoot, blobRoot, index, true, false);
   if (plan.missing.length) throw new Error(`cannot stage assets: ${plan.missing.join('; ')}`);
-  // Do not copy other assets' cards from a shared pack. Write only locked cards and their collection metadata.
   const writeCard = async (target: string, card: ResolvedCard) => {
     const raw = Object.fromEntries(
       Object.entries(card).filter(([key]) => key !== 'resolved' && key !== 'library_root'),

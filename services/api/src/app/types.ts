@@ -47,6 +47,7 @@ export interface AppDeps {
     artifactReleaseGate?: boolean;
     gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
+    instanceAudience?: 'public' | 'private';
     allowLegacyFrameAssets?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;

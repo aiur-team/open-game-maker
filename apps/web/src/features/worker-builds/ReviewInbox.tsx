@@ -11,12 +11,17 @@ import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { ReviewInboxAnswers, sentSummary } from './ReviewInboxAnswers';
+import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
 import type { WorkerReview } from './useWorkerReviews';
-import { useAnsweredReviews, type AnsweredCommand, type SessionAnsweredCommand } from './useAnsweredReviews';
+import {
+  useAnsweredReviews,
+  type AnsweredScope,
+  type AnsweredCommand,
+  type SessionAnsweredCommand,
+} from './useAnsweredReviews';
 import type { WorkerBuild } from './BuildTracker';
 import '../build-chat/conversation-modal.css';
 import '../commands-inbox/review-deck.css';
@@ -40,7 +45,9 @@ export function ReviewInbox({
   initialTarget,
   embedded = false,
   onBusyChange,
+  onCurrentChange,
   creatorId,
+  answerScope,
 }: {
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
@@ -55,7 +62,9 @@ export function ReviewInbox({
   initialTarget?: ReviewTarget;
   embedded?: boolean;
   onBusyChange?(busy: boolean): void;
+  onCurrentChange?(review?: WorkerReview, command?: ReviewCommand, target?: ReviewTarget): void;
   creatorId?: string;
+  answerScope?: AnsweredScope;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
@@ -76,7 +85,7 @@ export function ReviewInbox({
   );
   const busy = sending;
   const [target, setTarget] = useState<ReviewTarget | undefined>(initialTarget);
-  const answeredReviewData = useAnsweredReviews(reviews, commands);
+  const answeredReviewData = useAnsweredReviews(reviews, commands, answerScope);
   const { savedCommands, sessionAnsweredCommands, rememberCommand } = answeredReviewData;
   const answeredReviews = reviews.filter((review) => answered.has(keyOf(review)));
   const answeredCommands = commands.filter((item) => answered.has(commandKey(item)));
@@ -96,35 +105,7 @@ export function ReviewInbox({
       key: `target:${targetSource(item)}:${item.ticket}`,
     })),
   ];
-  const answerRows = [
-    ...answeredReviews.map((item) => ({ kind: 'review' as const, item, key: `answered-review:${keyOf(item)}` })),
-    ...answeredCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
-    ...savedCommands
-      .filter(
-        (item) =>
-          !answeredCommands.some(
-            (command) => commandSource(command) === item.gameId && command.decision_id === item.review.decision_id,
-          ),
-      )
-      .map((item) => ({ kind: 'saved-command' as const, item, key: `saved-command:${item.review.id}` })),
-    ...sessionAnsweredCommands
-      .filter(
-        ({ command: item }) =>
-          !answeredCommands.some(
-            (answeredCommand) =>
-              commandSource(answeredCommand) === commandSource(item) &&
-              answeredCommand.decision_id === item.decision_id,
-          ) &&
-          !savedCommands.some(
-            (saved) => saved.gameId === commandSource(item) && saved.review.decision_id === item.decision_id,
-          ),
-      )
-      .map((item) => ({
-        kind: 'session-command' as const,
-        item,
-        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}`,
-      })),
-  ];
+  const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
   const missingPaths = [
     ...pendingReviews.flatMap((review) =>
       !readOnlyReviewGames.includes(review.gameId) &&
@@ -159,6 +140,11 @@ export function ReviewInbox({
         ? `target:${targetSource(target)}:${target.ticket}`
         : undefined;
   const show = (entry: (typeof queue)[number] | (typeof answerRows)[number] | undefined) => {
+    onCurrentChange?.(
+      entry?.kind === 'review' ? entry.item : undefined,
+      entry?.kind === 'command' ? entry.item : undefined,
+      entry?.kind === 'target' ? entry.item : undefined,
+    );
     setCurrent(entry?.kind === 'review' ? entry.item : undefined);
     setCommand(
       entry?.kind === 'command'
@@ -526,16 +512,8 @@ export function ReviewInbox({
   );
 }
 
-function keyOf(review: WorkerReview): string {
-  return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}`;
-}
-
 function revisionKeyOf(review: WorkerReview): string {
   return review.kind === 'preview' ? `${keyOf(review)}:${review.round.id}` : keyOf(review);
-}
-
-function commandKey(command: ReviewCommand): string {
-  return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
 }
 
 const hiddenReportHeading: NonNullable<ComponentProps<typeof GlassDialog>['renderHeading']> = (title, id) => (

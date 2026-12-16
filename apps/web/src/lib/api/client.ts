@@ -2,7 +2,12 @@
 
 import { apiUrl } from './origin';
 
-export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean; maxResponseBytes?: number };
+export type ApiInit = RequestInit & {
+  json?: unknown;
+  reauthenticate?: boolean;
+  maxResponseBytes?: number;
+  expectedUserId?: string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -26,9 +31,10 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
 
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
   requireApiPath(path);
-  const { json, reauthenticate = false, ...requestInit } = init;
+  const { json, reauthenticate = false, expectedUserId, ...requestInit } = init;
   delete requestInit.maxResponseBytes;
   const headers = new Headers(requestInit.headers);
+  if (expectedUserId) headers.set('x-ogm-expected-user-id', expectedUserId);
   const webBuild = import.meta.env.VITE_WEB_BUILD_SHA as string | undefined;
   if (webBuild && /^[0-9a-f]{40}$/u.test(webBuild)) headers.set('x-ogm-web-build', webBuild);
   let body = requestInit.body;
@@ -59,6 +65,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     }
   }
   const userId = response.headers.get('x-ogm-user-id');
+  if (expectedUserId && response.ok && userId !== expectedUserId) throw new ApiError(409, { error: 'account_changed' });
   const capability = response.headers.get('x-ogm-capability');
   const platformRole = response.headers.get('x-ogm-platform-role');
   if (

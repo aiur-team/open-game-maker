@@ -1,0 +1,16 @@
+{
+  "id": "private-instance-publishing",
+  "date": "2026-12-16",
+  "quote": "all publishing within this instance is private",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3177",
+  "scope": "all",
+  "topic": "owned-asset-use.publish-audience",
+  "value": "private-instance",
+  "owner_ticket": 3177,
+  "check": {
+    "kind": "review-only",
+    "reason": "Verify host configuration."
+  },
+  "status": "active",
+  "compatible_with": ["owned-assets-private-use", "private-app-preview"]
+}

@@ -13,6 +13,7 @@ import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
+import './glass-quiet-orb.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -89,7 +90,7 @@ export function GlassButton({
 type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   'aria-label': string;
   ref?: Ref<HTMLButtonElement>;
-  tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live';
+  tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live' | 'quiet';
   size?: Size | 'fab';
   badge?: ReactNode;
   /** Set false to keep the fill without the coloured action shadow. */

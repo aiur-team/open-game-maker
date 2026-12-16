@@ -3,6 +3,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
+import { catalogueAssetAccess } from '../games/listing.js';
 import { currentReleaseSource } from '../releases/source-sha.js';
 
 export function publishContext(c: Context<ApiBindings>, admitted: { jobId: string; repo: string }) {
@@ -12,7 +13,8 @@ export function publishContext(c: Context<ApiBindings>, admitted: { jobId: strin
       id: schema.games.id,
       releaseId: schema.games.publishedReleaseId,
       path: schema.games.githubPath,
-      visibility: schema.games.repoVisibility,
+      visibility: schema.games.visibility,
+      repoVisibility: schema.games.repoVisibility,
       slug: schema.games.slug,
     })
     .from(schema.jobs)
@@ -24,7 +26,11 @@ export function publishContext(c: Context<ApiBindings>, admitted: { jobId: strin
   const published = currentReleaseSource(deps, game.id, game.releaseId);
   return c.json({
     path: game.path,
-    visibility: game.visibility,
+    visibility: game.repoVisibility,
+    assetVisibility:
+      game.visibility === 'listed' && catalogueAssetAccess(deps.config.instanceAudience) === 'signed-in'
+        ? 'private'
+        : game.repoVisibility,
     slug: game.slug,
     repositoryHash,
     publishedSha: published?.sha ?? null,

@@ -22,7 +22,11 @@ function detail(entry: LockEntry, rule: string): BoundaryReason {
   return { code: 'rights', path: entry.path, detail: `${entry.id}: ${rule}` };
 }
 
-function entryReasons(entry: LockEntry, input: Parameters<BoundaryRule>[0]): BoundaryReason[] {
+function entryReasons(
+  entry: LockEntry,
+  input: Parameters<BoundaryRule>[0],
+  sourceHashes?: ReadonlySet<string>,
+): BoundaryReason[] {
   const reasons: BoundaryReason[] = [];
   const hasInGame = entry.rights.uses.includes('in-game');
   const draftPlaceholder = input.mode === 'diff' && input.draft && entry.rights.uses.includes('placeholder');
@@ -33,6 +37,17 @@ function entryReasons(entry: LockEntry, input: Parameters<BoundaryRule>[0]): Bou
         input.mode === 'tree' ? 'placeholder-only assets cannot be published' : 'rights do not allow in-game use',
       ),
     );
+  }
+  if (
+    sourceHashes !== undefined &&
+    !inRepo(entry) &&
+    input.lockfile?.audience !== 'public' &&
+    entry.rights.audience === 'private' &&
+    entry.rights.redistribution === 'none' &&
+    !sourceHashes.has(entry.sha256) &&
+    !entry.files?.some(({ sha256 }) => sourceHashes.has(sha256))
+  ) {
+    return reasons;
   }
   /* A private game's builds are served only behind login; vendored.ts still keeps its bytes out of the repo. */
   const privateGame = input.lockfile?.audience !== 'public' && input.visibility === 'private';
@@ -64,6 +79,11 @@ export const rightsRule: BoundaryRule = (input) => {
       .filter((file) => file.status !== 'removed')
       .map((file) => [gameRelative(file.path, input.gamePath), file]),
   );
+  // A public source tree must contain neither the locked asset nor its companions.
+  const sourceHashes =
+    input.visibility === 'public' && input.privateInstance === true
+      ? new Set(input.files.filter((file) => file.status !== 'removed').map((file) => file.sha256))
+      : undefined;
   const reasons: BoundaryReason[] = [];
   const checked = new Set<string>();
 
@@ -81,7 +101,7 @@ export const rightsRule: BoundaryRule = (input) => {
   const checkWholeLock = input.mode === 'tree' || files.has('assets.lock.json');
   if (checkWholeLock) {
     for (const entry of input.lockfile.assets) {
-      if (!checked.has(entry.id)) reasons.push(...entryReasons(entry, input));
+      if (!checked.has(entry.id)) reasons.push(...entryReasons(entry, input, sourceHashes));
     }
     if (input.mode === 'tree') {
       for (const [path, locked] of repoFiles) {
