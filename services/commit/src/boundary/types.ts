@@ -20,6 +20,8 @@ export type BoundaryInput = {
   mode: BoundaryMode;
   actor: BoundaryActor;
   visibility: 'private' | 'public';
+  // A release for a private instance may reference restricted assets stored outside the repository.
+  privateInstance?: true;
   draft: boolean;
   files: BoundaryFile[];
   lockfile: AssetsLock | null;

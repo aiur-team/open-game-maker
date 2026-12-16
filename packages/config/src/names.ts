@@ -17,7 +17,6 @@ export const OGM_ENV_UNITS = [
   'core-bump',
 ] as const;
 export type EnvUnit = (typeof OGM_ENV_UNITS)[number] | 'shared';
-
 export type EnvName = {
   readonly name: string;
   readonly unit: EnvUnit;
@@ -380,6 +379,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'deny public game and blob URLs; require scoped game grants (default true)',
   },
+  { name: 'OGM_INSTANCE_AUDIENCE', unit: 'api', kind: 'string', doc: 'listed publishing: public (default) or private' },
   {
     name: 'OGM_ENFORCE_FRAME_ASSET_AUTH',
     unit: 'shared',

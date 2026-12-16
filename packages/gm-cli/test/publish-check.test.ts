@@ -21,9 +21,12 @@ function fixture(visibility: 'private' | 'public' = 'private') {
   writeFileSync(join(envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${data}\n`);
   writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
-  db.exec(
-    'CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT); CREATE TABLE user (name TEXT, email TEXT)',
-  );
+  db.exec(`
+    CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT);
+    CREATE TABLE user (name TEXT, email TEXT);
+    CREATE TABLE allowed_users (email TEXT PRIMARY KEY, role TEXT, added_by TEXT NOT NULL, added_at TEXT);
+    CREATE TABLE qa_users (email TEXT PRIMARY KEY REFERENCES allowed_users(email));
+  `);
   db.prepare('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?)').run(
     'g_blobs',
     'blobs',
@@ -82,6 +85,23 @@ describe('gm publish --check', () => {
     const result = await f.check();
     expect(result.code).toBe(0);
     expect(network).not.toHaveBeenCalled();
+  });
+
+  it('accepts QA media references and still reports real addresses', async () => {
+    const f = fixture();
+    const notes = join(f.game, 'docs', 'decisions.md');
+    const reference =
+      '[QA capture](assets-local/review/blobs/996-clip/ee908d0b/jiggle/page@22f4a9c7bd192fec4eff27eef7870701.webm)';
+    writeFileSync(notes, reference);
+    f.commit();
+    expect(await f.check()).toMatchObject({ code: 0, err: [] });
+
+    writeFileSync(notes, `${reference} Contact qa@example.org.`);
+    f.commit();
+    expect(await f.check()).toMatchObject({
+      code: 1,
+      err: ['games/blobs/docs/decisions.md: personal information (email address) at line 1'],
+    });
   });
 
   it('reports the publish message for a token in a game document', async () => {
@@ -143,6 +163,56 @@ describe('gm publish --check', () => {
     const result = await f.check();
     expect(result.code).toBe(75);
     expect(result.err.join('\n')).toContain('blocklist unavailable');
+  });
+});
+
+describe('gm publish --check profile terms', () => {
+  it('accepts QA role labels in browser instructions and still rejects protected names and addresses', async () => {
+    const f = fixture('public');
+    const playerEmail = 'qa-player@example.invalid';
+    const makerEmail = 'qa-maker@example.invalid';
+    const db = new DatabaseSync(join(f.data, 'ogm.sqlite3'));
+    const insertUser = db.prepare('INSERT INTO user VALUES (?, ?)');
+    const addUser = db.prepare('INSERT INTO allowed_users (email, role, added_by) VALUES (?, ?, ?)');
+    insertUser.run('QA Player', playerEmail);
+    addUser.run(playerEmail, 'player', 'u-admin:qa:old-run');
+    insertUser.run('QA Maker', makerEmail);
+    addUser.run(makerEmail, 'maker', 'u-admin');
+    db.prepare('INSERT INTO qa_users VALUES (?)').run(makerEmail);
+
+    const notes = join(f.game, 'docs', 'acceptance.md');
+    const instructions = [
+      'Use two isolated browser contexts with the QA Maker and QA Player accounts.',
+      'As QA Player, follow the link in the other browser window. On either profile, resume the match.',
+    ].join('\n');
+    writeFileSync(notes, instructions);
+    f.commit();
+    try {
+      expect(await f.check()).toMatchObject({ code: 0, err: [] });
+
+      writeFileSync(notes, `${instructions}\nAs QA Player, contact Sample Name or ${playerEmail}.`);
+      f.commit();
+      expect(await f.check()).toMatchObject({
+        code: 1,
+        err: [
+          'games/blobs/docs/acceptance.md: personal information (profile term) at line 3',
+          'games/blobs/docs/acceptance.md: personal information (email address) at line 3',
+        ],
+      });
+
+      insertUser.run('QA Player', 'human-player@example.invalid');
+      writeFileSync(notes, instructions);
+      f.commit();
+      expect(await f.check()).toMatchObject({
+        code: 1,
+        err: [
+          'games/blobs/docs/acceptance.md: personal information (profile term) at line 1',
+          'games/blobs/docs/acceptance.md: personal information (profile term) at line 2',
+        ],
+      });
+    } finally {
+      db.close();
+    }
   });
 });
 

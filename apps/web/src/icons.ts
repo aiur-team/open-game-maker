@@ -85,6 +85,9 @@ const artwork: Record<string, string> = {
   ),
   'ng-other': newGame('<path d="M12 5v14M5 12h14"/>'),
   menu: line('<path d="M40 72h176M40 128h176M40 184h176"/>'),
+  picture: line(
+    '<rect x="32" y="40" width="192" height="176" rx="24"/><circle cx="88" cy="96" r="16"/><path d="m44 188 56-56 28 28 36-40 48 68"/>',
+  ),
   activityBuildOrder: newGame('<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>'),
   activityExternal: newGame('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),

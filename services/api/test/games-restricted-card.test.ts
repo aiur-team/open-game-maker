@@ -12,6 +12,7 @@ it.each(['assets.lock.json', 'loading-assets.json', 'host-media/assets.lock.json
   async (manifest) => {
     const { deps, source } = setup();
     deps.config.requireGameGrants = true;
+    deps.config.instanceAudience = 'private';
     const playerId = 'u_00000000-0000-4000-8000-000000000088';
     installUsers(deps, [
       {

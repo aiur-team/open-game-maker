@@ -134,6 +134,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       sha: Sha,
       semver: Identifier,
       changelog: z.string(),
+      // The API derives this from the instance's audience after checking the release artifact.
+      privateInstance: z.literal(true).optional(),
     })
     .strict(),
   // Restores one game's folder from an earlier commit and leaves every other folder untouched.

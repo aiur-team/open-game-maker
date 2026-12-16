@@ -47,6 +47,8 @@ import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
     db.execute('CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT)')
     db.execute('CREATE TABLE user (name TEXT, email TEXT)')
+    db.execute('CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT NOT NULL)')
+    db.execute('CREATE TABLE qa_users (email TEXT PRIMARY KEY REFERENCES allowed_users(email))')
     db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private')")
     db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private')")
     db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private')")
