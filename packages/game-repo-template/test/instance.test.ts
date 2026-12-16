@@ -41,7 +41,9 @@ describe('renderInstanceTemplate', () => {
       packageManager: 'pnpm@10.33.0',
     });
   });
+});
 
+describe('instance ignore rules', () => {
   it('allows game-owned assets and review evidence while ignoring local and generated files', () => {
     const root = mkdtempSync(join(tmpdir(), 'instance-ignore-'));
     execFileSync('git', ['init', '-q'], { cwd: root });
@@ -86,7 +88,9 @@ describe('renderInstanceTemplate', () => {
     }
     expect(file('games/README.md')).toContain('assets.lock.json');
   });
+});
 
+describe('instance workflow', () => {
   it('runs only changed workspace packages on pull requests', () => {
     const workflow = parse(file('.github/workflows/ci.yml')) as {
       jobs: { required: { steps: Array<{ run?: string }> } };

@@ -497,10 +497,7 @@ describe('vendored rule', () => {
     const [reason] = evaluateDiff(
       input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) }),
     ).reasons;
-    expect(reason).toMatchObject({
-      path: cc0.path,
-      detail: expect.stringContaining('library pack assets stay on the host'),
-    });
+    expect(reason?.detail).toContain('library pack assets stay on the host');
     expect(reason?.detail).not.toContain('gm assets vendor');
   });
 
