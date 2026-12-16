@@ -26,6 +26,7 @@ the candidate CI environment.
 | `CORE_BATCH_PC_RUNNER` | Absolute path to an alternative executable that reserves a PC CI slot when available. Overrides the bundled sender. |
 | `CORE_BATCH_NUC_RUNNER` | Absolute path to an alternative isolated NUC runner that uses the host's heavy gate. The default runs through `heavy-run.sh`. |
 | `CORE_BATCH_PNPM_STORE` | Absolute path to a prefilled pnpm store on a runner. Defaults to `pnpm store path` from its trusted checkout. |
+| `CORE_BATCH_RESTACK` | Set to `1` after the [stacked PR rollout](restack.md) to rebase already-retargeted stacks during the core batch pass. Defaults off. |
 
 ### Runner setup
 
