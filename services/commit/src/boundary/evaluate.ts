@@ -27,7 +27,7 @@ export function evaluateBoundary(
 ): BoundaryVerdict {
   const allReasons = rules.flatMap((rule) => rule(input));
   const reasons =
-    allReasons.length <= 50
+    input.mode === 'tree' || allReasons.length <= 50
       ? allReasons
       : [...allReasons.slice(0, 50), { code: 'denylist' as const, detail: `… and ${allReasons.length - 50} more` }];
   return { allowed: reasons.length === 0, reasons };

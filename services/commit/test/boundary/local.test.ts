@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { checkLocalBoundary } from '../../src/boundary/local.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
-import { contextWith, fakeRequest } from '../helpers.js';
+import { contextWith } from '../helpers.js';
+import { committedGitTree } from '../publish-gate/git-tree-fixture.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -31,24 +32,7 @@ it('matches the publish gate for the same committed game tree', async () => {
   git('init', '-q');
   git('add', '-A');
   git('commit', '-qm', 'fixture');
-  const sha = git('rev-parse', 'HEAD').toString().trim();
-  const tree = git('ls-tree', '-rz', '--full-tree', sha)
-    .toString('utf8')
-    .split('\0')
-    .filter(Boolean)
-    .map((entry) => {
-      const [, mode, type, blob, path] = /^(\d+) (\w+) ([0-9a-f]+)\t([\s\S]+)$/u.exec(entry)!;
-      return { mode, type, sha: blob, path };
-    });
-  const request = fakeRequest(({ route, parameters }) => {
-    if (route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha } };
-    if (route.endsWith('/git/trees/{tree_sha}')) return { truncated: false, tree };
-    if (route.endsWith('/git/blobs/{file_sha}')) {
-      const raw = git('cat-file', 'blob', String(parameters.file_sha));
-      return { content: raw.toString('base64'), encoding: 'base64', size: raw.length };
-    }
-    throw new Error(`unexpected request: ${route}`);
-  }).request;
+  const { sha, request } = committedGitTree(repo, 'HEAD');
   const gate = new RealBoundaryGate({
     app: contextWith(request).app,
     api: { activeRepositories: async () => [], piiTerms: async () => [] },
