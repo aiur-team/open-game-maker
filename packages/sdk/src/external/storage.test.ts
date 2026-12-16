@@ -255,6 +255,55 @@ describe('frame-local imported storage', () => {
   });
 });
 
+describe('restored local storage validation', () => {
+  it('validates restored local values before changing any storage backend', async () => {
+    expect(() => create({ ...base, indexedDB: storageConfig.indexedDB, validateLocalStorage: () => true })).toThrow(
+      /localStorage validator/i,
+    );
+    const config = { ...base, localStorage: ['save'], memfs: storageConfig.memfs };
+    const source = create(config);
+    const sourceFs = makeMemfs();
+    source.attachMemfs(sourceFs);
+    source.localStorage!.setItem('save', 'invalid');
+    sourceFs.writeFile('/home/player/profile.dat', Uint8Array.of(9));
+    const invalid = await source.capture();
+
+    const target = create({
+      ...config,
+      validateLocalStorage(values: ReadonlyMap<string, string>) {
+        return values.get('save') === 'valid';
+      },
+    });
+    const targetFs = makeMemfs();
+    target.attachMemfs(targetFs);
+    target.localStorage!.setItem('save', 'prior');
+    targetFs.writeFile('/home/player/profile.dat', Uint8Array.of(7));
+    target.checkpointMemfs();
+    targetFs.writeFile('/home/player/profile.dat', Uint8Array.of(8));
+    await expect(target.restore(invalid)).rejects.toThrow('Invalid restored localStorage');
+    expect(target.localStorage!.getItem('save')).toBe('prior');
+    expect(targetFs.readFile('/home/player/profile.dat')).toEqual(Uint8Array.of(8));
+    expect(
+      (await unpackImportedSave((await target.capture()).data)).files.find((file) => file.path === 'memfs/profile.dat')!
+        .bytes,
+    ).toEqual(Uint8Array.of(7));
+    const asyncValidator = create({
+      ...config,
+      validateLocalStorage: () => Promise.resolve(true) as unknown as boolean,
+    });
+    await expect(asyncValidator.restore(invalid)).rejects.toThrow('Invalid restored localStorage');
+
+    source.localStorage!.setItem('save', 'valid');
+    await target.restore(await source.capture());
+    expect(target.localStorage!.getItem('save')).toBe('valid');
+    expect(targetFs.readFile('/home/player/profile.dat')).toEqual(Uint8Array.of(9));
+    expect(
+      (await unpackImportedSave((await target.capture()).data)).files.find((file) => file.path === 'memfs/profile.dat')!
+        .bytes,
+    ).toEqual(Uint8Array.of(9));
+  });
+});
+
 describe('frame-local imported storage', () => {
   it('rolls back attached MEMFS if IndexedDB aborts while applying the restore', async () => {
     const storage = create();
