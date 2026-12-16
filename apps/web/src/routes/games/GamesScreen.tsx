@@ -43,6 +43,12 @@ const NO_GAMES: GameSummary[] = [];
 let gamesApiRegistered = false;
 const gamesTestSnapshot: { selected: string | null; tiles: string[] } = { selected: null, tiles: [] };
 
+type SpotlightState = {
+  autoSpotlight?: unknown;
+  spotlightDismissed?: unknown;
+  scrollToSpotlight?: unknown;
+};
+
 export function GamesScreen({
   editLoading = false,
   editSnapshot,
@@ -56,11 +62,7 @@ export function GamesScreen({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const spotlightState = location.state as {
-    autoSpotlight?: unknown;
-    spotlightDismissed?: unknown;
-    scrollToSpotlight?: unknown;
-  } | null;
+  const spotlightState = location.state as SpotlightState | null;
   const spotlightDismissed = spotlightState?.spotlightDismissed === true;
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
