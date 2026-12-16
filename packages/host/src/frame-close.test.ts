@@ -37,6 +37,7 @@ it('keeps an async-save game bridge alive for the final close flush', async () =
   expect(suspend).toHaveBeenCalledWith({ closing: true });
   expect(close).not.toHaveBeenCalled();
   expect(container.querySelector('iframe')).not.toBeNull();
+  expect(container.querySelector('iframe[title="Game"]')).toBeNull();
   receiver.receive({
     v: 1,
     id: 'final',

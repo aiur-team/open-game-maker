@@ -14,6 +14,7 @@ export function frameCloser(bridge: HostBridge, wrapper: HTMLElement) {
       };
       if (!asyncSaves) return finish();
       wrapper.hidden = true;
+      wrapper.querySelector('iframe')?.setAttribute('title', 'Closing game');
       void bridge
         .suspend({ closing: true })
         .catch(() => undefined)
