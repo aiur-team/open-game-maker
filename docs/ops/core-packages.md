@@ -39,10 +39,11 @@ package whose published bytes match and stops on one whose bytes differ.
 
 ## Open Games typecheck in core CI
 
-Changes to game-facing packages, including the SDK, contracts and host controller layer, trigger the Open Games
-typecheck job. It vendors the tested core commit using the same scripts as a core bump and runs each game's typecheck
-with those packages. The `ci / required` check fails if any game fails. Public logs show the game and the compiler's file,
-line, column and error code.
+Changes to game-facing packages, including the SDK, contracts and host controller layer, and changes to publish
+privacy checks trigger the Open Games typecheck job. It vendors the tested core commit using the same scripts as a core
+bump, checks committed files with the CLI and hosted publish gates for every active game, and runs each game's typecheck
+with the candidate packages. Dusk Helm is on hold and is excluded from the publish checks. The `ci / required` check
+fails if either check fails. Public logs show all publish finding codes with file paths and source text redacted.
 
 Everyone who can push core branches must also be allowed to read the private games repository. To provision or rotate
 access, register a dedicated read-only SSH deploy key on `its-everdred/open-games` and store its private half in the core

@@ -34,4 +34,28 @@ describe('JsonlAuditWriter', () => {
     expect(JSON.parse(lines[0] ?? '')).toEqual(entry);
     expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
+
+  it('summarizes complete release findings in the audit without mutating the verdict', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'ogm-commit-audit-'));
+    temporaryDirectories.push(directory);
+    const audit = new JsonlAuditWriter(directory);
+    const verdict = {
+      allowed: false,
+      reasons: Array.from({ length: 55 }, (_, index) => ({ code: 'secret' as const, detail: `finding ${index + 1}` })),
+    };
+    await audit.append({
+      at: '2026-11-01T00:00:00.000Z',
+      op: 'release',
+      gameId: 'game-1',
+      repo: 'alice/gm-game-1',
+      result: 'refused',
+      verdict,
+      actor: 'api',
+    });
+
+    const entry = JSON.parse(await readFile(path.join(directory, 'commit', 'audit.jsonl'), 'utf8'));
+    expect(entry.verdict.reasons).toHaveLength(51);
+    expect(entry.verdict.reasons.at(-1)?.detail).toBe('… and 5 more');
+    expect(verdict.reasons).toHaveLength(55);
+  });
 });

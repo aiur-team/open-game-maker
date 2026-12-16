@@ -65,16 +65,15 @@ export async function checkLocalBoundary(options: {
   };
   const blocklist = await createBlocklistLoader(options.blocklistFile).load();
   try {
-    const verdict = evaluateBoundary(
-      await buildTreeInput({
-        request,
-        repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
-        sha: commit,
-        gamePath,
-        blocklist,
-        profileNames: options.profileNames,
-      }),
-    );
+    const tree = await buildTreeInput({
+      request,
+      repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
+      sha: commit,
+      gamePath,
+      blocklist,
+      profileNames: options.profileNames,
+    });
+    const verdict = evaluateBoundary({ ...tree, reportAllFindings: true });
     return { verdict, blocklistUnavailable: blocklist === null };
   } catch (error) {
     // Malformed committed locks are deterministic release refusals, not transient host failures.
