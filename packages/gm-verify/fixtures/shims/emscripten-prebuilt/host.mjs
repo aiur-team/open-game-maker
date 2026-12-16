@@ -123,7 +123,7 @@ globalThis.ogmEmscriptenFixtureHost = {
       },
       hello: msg('hello', {
         protocol: 1,
-        capabilities: ['host.pause', 'host.menuResume'],
+        capabilities: ['host.pause', 'host.menuResume', 'host.pointerControls.v1', 'host.pointerTouch.v1'],
         mode: 'play',
         build: 'test',
         playerIndex: 0,
@@ -151,7 +151,7 @@ globalThis.ogmEmscriptenFixtureHost = {
     const packed = await packImportedSave({
       saveSchemaVersion: sample.format,
       compatibility: saveConfig.compatibility,
-      files: [{ path: 'memfs/checkpoint.dat', bytes: Uint8Array.from(sample.bytes) }],
+      files: [{ path: `memfs/${saveConfig.memfs.files[0]}`, bytes: Uint8Array.from(sample.bytes) }],
     });
     const r = await request('save.restore', { saveSchemaVersion: sample.format, data: packed });
     if (r.t !== 'save.restored') return false;
@@ -159,8 +159,8 @@ globalThis.ogmEmscriptenFixtureHost = {
     signals.push({ kind: 'restore', time: now() });
     return true;
   },
-  async capture() {
-    const r = await request('save.capture', {});
+  async capture(options = {}) {
+    const r = await request('save.capture', options);
     if (r.t !== 'save.captured' || !(r.payload.save.data instanceof Uint8Array))
       throw new Error('Expected binary capture: ' + JSON.stringify(r));
     const decoded = await unpackImportedSave(r.payload.save.data);
@@ -173,6 +173,31 @@ globalThis.ogmEmscriptenFixtureHost = {
   async checkpoint() {
     const packet = await wait(() =>
       incoming.find((value) => value.t === 'save.write' && value.payload.reason === 'checkpoint'),
+    );
+    return decodeWrite(packet);
+  },
+  async pagehideSave() {
+    await command('pagehide');
+    const packet = await wait(() =>
+      incoming.find((value) => value.t === 'save.write' && value.payload.reason === 'hidden'),
+    );
+    return decodeWrite(packet);
+  },
+  async closeSave(kind) {
+    if (kind === 'message') send('lifecycle.dispose', {});
+    else await command('dispose');
+    const packet = await wait(() =>
+      incoming.find((value) => value.t === 'save.write' && value.payload.reason === 'hidden'),
+    );
+    return decodeWrite(packet);
+  },
+  async suspendCloseSave() {
+    const pending = request('lifecycle.suspend', { closing: true });
+    send('lifecycle.resume', {});
+    const result = await pending;
+    if (result.t !== 'lifecycle.suspend.ack') throw new Error('Closing suspend was not acknowledged');
+    const packet = await wait(() =>
+      incoming.find((value) => value.t === 'save.write' && value.payload.reason === 'hidden'),
     );
     return decodeWrite(packet);
   },
@@ -190,6 +215,11 @@ globalThis.ogmEmscriptenFixtureHost = {
     });
     await flush();
   },
+  touch: async (touches) => {
+    send('input.frame', { playerIndex: 0, tick: ++sequence, source: 'touch', actions: {}, touches });
+    await flush();
+  },
+  externalRequests: () => incoming.filter((value) => value.t.startsWith('host.external.')),
   async advance(count, disposed = false) {
     if (!disposed) await flush();
     if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));

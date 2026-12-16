@@ -1037,6 +1037,7 @@ export function GameScreen({
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const {
     checkpoint: persistNativeBeforeClose,
+    finishClose: finishNativeClose,
     checkpointing,
     inProgress: checkpointInProgress,
   } = useFinalNativeCheckpoint({
@@ -1056,6 +1057,7 @@ export function GameScreen({
   const reloadWhenSolo = useReloadWhenSolo(roomId, setFrameAttempt);
   const returnToRoot = useReturnToRoot({
     checkpoint: persistNativeBeforeClose,
+    finishClose: finishNativeClose,
     suppressMenuStart,
     setMenuOpen,
     resetSaveScope,
@@ -1170,7 +1172,6 @@ export function GameScreen({
     return { container, generation, snapshot, framePreview, frameStage, replayEnabled, replayFrameSeed, params };
   };
   type PreparedFrame = NonNullable<ReturnType<typeof prepareFrame>>;
-
   const createFrame = (
     { container, generation, snapshot, framePreview, frameStage, replayEnabled, params }: PreparedFrame,
     {
@@ -1264,7 +1265,6 @@ export function GameScreen({
             onAudioStart: () => setAudioStartedAttempt(frameAttempt),
           });
   };
-
   const finishFrame = (
     controller: GameFrameController,
     { generation, snapshot, framePreview, replayFrameSeed }: PreparedFrame,
@@ -1611,7 +1611,7 @@ export function GameScreen({
       void requestMode('play');
     else setEditorPlaying(true);
   }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
-  const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate);
+  const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
   const creatorId = filesBugAsOwner ? session?.user.id : undefined;
@@ -2323,8 +2323,8 @@ export function GameScreen({
             onRestart={
               roomId === undefined && !scenePreviewActive
                 ? () =>
-                    void persistNativeBeforeClose().then((saved) => {
-                      if (!saved) return;
+                    void persistNativeBeforeClose().then(async (saved) => {
+                      if (!saved || !(await finishNativeClose())) return;
                       suppressMenuStart.current = true;
                       setMenuOpen(false);
                       resetAway();
