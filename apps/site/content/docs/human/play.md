@@ -8,7 +8,8 @@ pair: publishing
 ---
 ## Play anywhere
 
-Play on phones, tablets and computers with touch controls and cross-device saves. Find settings in the game menu.
+Play on phones, tablets and computers with touch controls and cross-device saves. In supported imports, recover saves
+from **Menu → More → Saves**.
 
 ## Bring your own game files
 

@@ -125,6 +125,69 @@ it('keeps a different imported namespace as a conflict unless an explicit migrat
   expect(await wrongBranch.json()).toMatchObject({ error: 'save_branch_mismatch' });
 });
 
+it('shows incompatible retained saves in History on the selected branch', async () => {
+  const { app } = await setup();
+  await lease(app);
+  const experiment = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const revisions = [
+    [ids.branch, 2],
+    [experiment, 3],
+    [ids.branch, 4],
+    [ids.branch, 3],
+    [experiment, 3],
+  ] as const;
+  for (const [index, [branch, schemaVersion]] of revisions.entries()) {
+    const revision = index + 1;
+    const body = gzipSync(
+      await packImportedSave({
+        saveSchemaVersion: schemaVersion,
+        compatibility: {
+          upstream: 'u1',
+          engine: 'e1',
+          game: 'g1',
+          mods: [],
+          shim: 's1',
+          format: 'f1',
+          namespace: 'main',
+        },
+        files: [{ path: 'world', bytes: new Uint8Array([revision]) }],
+      }),
+    );
+    const response = await app.request(`${base}/auto`, {
+      method: 'PUT',
+      headers: {
+        ...saveHeaders(revision, index),
+        'x-save-branch': branch,
+        'x-save-format': 'ogm-imported-v1',
+        'x-save-schema': String(schemaVersion),
+        ...(index === 0 ? {} : { 'x-save-reason': 'migration', 'x-save-migrated-from': String(index) }),
+      },
+      body,
+    });
+    expect(response.status).toBe(200);
+  }
+
+  const historyPath = `${base}?historyFor=auto&schema=3&migratesFrom=2`;
+  const history = await app.request(historyPath, { headers: { ...asUser(ids.user), 'x-save-branch': ids.branch } });
+  expect(history.status).toBe(200);
+  expect(await history.json()).toMatchObject({
+    slots: [
+      {
+        headRevision: 4,
+        status: 'ok',
+        earlierRevisions: [
+          { revision: 3, status: 'incompatible_after_rollback' },
+          { revision: 1, status: 'needs_migration' },
+        ],
+      },
+    ],
+  });
+  const globalList = await app.request(historyPath, { headers: asUser(ids.user) });
+  expect(await globalList.json()).toMatchObject({
+    slots: [{ headRevision: 5, earlierRevisions: [{ revision: 4 }, { revision: 2 }, { revision: 1 }] }],
+  });
+});
+
 it('rejects a queued save bound to a different signed-in account', async () => {
   const { app } = await setup();
   await lease(app);

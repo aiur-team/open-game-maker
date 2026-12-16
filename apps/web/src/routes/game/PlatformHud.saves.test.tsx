@@ -117,7 +117,8 @@ describe('PlatformHud manual saves', () => {
       const old = { saveSchemaVersion: 1, data };
       const migrated = { saveSchemaVersion: 2, data };
       vi.mocked(test.frame.restoreSave).mockResolvedValue(migrated);
-      const write = vi.fn().mockResolvedValue(undefined);
+      const write = vi.fn();
+      const writeForFrame = vi.fn().mockResolvedValue(undefined);
       const onResume = vi.fn();
       const slots = [
         { slotId: 'auto', headRevision: 3, status },
@@ -137,20 +138,38 @@ describe('PlatformHud manual saves', () => {
             list: vi.fn().mockResolvedValue({ available: true, value: { slots } }),
             read: vi.fn().mockResolvedValue(old),
             write,
+            writeForFrame,
           }}
         />,
       );
       await openSettingsSection('Saves');
       fireEvent.click(await screen.findByRole('button', { name: 'Load Slot 1' }));
       await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
-      expect(write).toHaveBeenCalledWith('game', 'auto', { ...migrated, reason: autoReason }, 3, saveContext);
-      expect(write).toHaveBeenCalledWith('game', '1', { ...migrated, reason: 'migration' }, 7, {
-        ...saveContext,
-        migratedFromRevision: 7,
-      });
+      expect(write).not.toHaveBeenCalled();
+      expect(writeForFrame).toHaveBeenCalledWith(
+        test.frame,
+        undefined,
+        'game',
+        'auto',
+        { ...migrated, reason: autoReason },
+        3,
+        saveContext,
+      );
+      expect(writeForFrame).toHaveBeenCalledWith(
+        test.frame,
+        undefined,
+        'game',
+        '1',
+        { ...migrated, reason: 'migration' },
+        7,
+        {
+          ...saveContext,
+          migratedFromRevision: 7,
+        },
+      );
       if (kind === 'imported') {
         await act(async () => test.saveWrite({ ...migrated, reason: 'migration' }));
-        expect(write).toHaveBeenCalledTimes(2);
+        expect(writeForFrame).toHaveBeenCalledTimes(2);
       }
     },
   );

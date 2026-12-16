@@ -1,13 +1,7 @@
-import {
-  IMPORTED_SAVE_MAX_BYTES,
-  isSaveBytes,
-  savesPath,
-  unpackImportedSave,
-  type SaveData,
-} from '@ogm/contracts/browser';
+import { isSaveBytes, savesPath, unpackImportedSave, type SaveData } from '@ogm/contracts/browser';
 
 import { cachedSaveKey, type LocalSaveCopy, type OutboxEntry, type SaveSlotId } from './outbox.js';
-import { decodeJson, sameSave } from './codec.js';
+import { decodeJson, decodeLocalSave, sameSave, type SaveCopyInfo } from './codec.js';
 import type { PortableSaveRecord } from './local-store.js';
 import type { ListedSlot, LoadContext, LoadResult, LocalSaveOptions, SaveInput } from './client-types.js';
 import { SaveClientSync } from './client-sync.js';
@@ -15,7 +9,6 @@ import { SaveClientSync } from './client-sync.js';
 export type { SaveClientOptions, SaveInput, PutResult, LoadResult } from './client-types.js';
 
 const SAVE_TRANSFER_TIMEOUT_MS = 55_000;
-const MAX_LOCAL_JSON_BYTES = 64 * 1024 * 1024;
 
 export class SaveClient<S> extends SaveClientSync<S> {
   /** The newest unsynced local copy for this account and game, including a preserved conflict. */
@@ -86,8 +79,9 @@ export class SaveClient<S> extends SaveClientSync<S> {
         copy.headers?.['x-save-user'] === this.cloud.options.userId &&
         copy.headers?.['x-save-branch'] === this.cloud.options.branchId,
     );
-    const conflicts = copies.filter((copy) => copy.kind !== 'cache');
-    const selected = copyKey === undefined ? conflicts : conflicts.filter((copy) => copy.key === copyKey);
+    const conflicts = copies.filter((copy) => copy.kind === undefined);
+    const selected =
+      copyKey === undefined ? conflicts : copies.filter((copy) => copy.kind !== 'cache' && copy.key === copyKey);
     if (copyKey !== undefined && selected.length === 0) throw new Error('local copy not found');
     const items = [
       ...(copyKey === undefined ? pending : []).map((entry) => ({ ...entry, state: 'queued' as const })),
@@ -95,39 +89,7 @@ export class SaveClient<S> extends SaveClientSync<S> {
     ].sort((a, b) => a.createdAt - b.createdAt);
     const latest = items.at(-1) ?? (copyKey === undefined ? copies.find((copy) => copy.kind === 'cache') : undefined);
     if (!latest) return undefined;
-    const reader = new Response(new Uint8Array(latest.body).buffer)
-      .body!.pipeThrough(new DecompressionStream('gzip'))
-      .getReader();
-    const chunks: Uint8Array[] = [];
-    let length = 0;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      const maximum =
-        latest.headers['x-save-format'] === 'ogm-imported-v1' ? IMPORTED_SAVE_MAX_BYTES : MAX_LOCAL_JSON_BYTES;
-      if (length > maximum) {
-        await reader.cancel();
-        throw new Error('local save too large');
-      }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    let save: SaveData<S>;
-    if (latest.headers['x-save-format'] === 'ogm-imported-v1') {
-      const bundle = await unpackImportedSave(bytes);
-      if (String(bundle.saveSchemaVersion) !== latest.headers['x-save-schema']) throw new Error('save schema mismatch');
-      save = { saveSchemaVersion: bundle.saveSchemaVersion, data: bytes as S };
-    } else {
-      save = decodeJson<S>(bytes);
-      if (!Number.isSafeInteger(save.saveSchemaVersion) || save.saveSchemaVersion < 0 || !('data' in save))
-        throw new Error('invalid local save');
-    }
+    const save = await decodeLocalSave<S>(latest.body, latest.headers);
     if (expected && !sameSave(save, expected)) throw new Error('local save changed during restore');
     if (conflicts.length) this.transition(slotId, 'conflict');
     if (adopt) {
@@ -148,7 +110,12 @@ export class SaveClient<S> extends SaveClientSync<S> {
     if (!Number.isSafeInteger(headRevision) || headRevision < 0) throw new Error('invalid local save revision');
     if (adopt && this.heads.get(slotId) === previousHead) this.heads.set(slotId, headRevision);
     return {
-      state: conflicts.length ? 'conflict' : 'kind' in latest && latest.kind === 'cache' ? 'cached' : 'queued',
+      state:
+        conflicts.length || copyKey !== undefined
+          ? 'conflict'
+          : 'kind' in latest && latest.kind === 'cache'
+            ? 'cached'
+            : 'queued',
       save,
       headRevision,
     };
@@ -156,6 +123,11 @@ export class SaveClient<S> extends SaveClientSync<S> {
 
   /** Remember an already validated cloud save for an offline launch. */
   async cacheCloud(slotId: SaveSlotId, save: SaveData<S>, revision: number): Promise<void> {
+    await this.cloud.options.outbox.cacheSnapshot(await this.cloudSnapshot(slotId, save, revision));
+    this.adoptRevision(slotId, revision);
+  }
+
+  private async cloudSnapshot(slotId: SaveSlotId, save: SaveData<S>, revision: number): Promise<LocalSaveCopy> {
     const body = await this.cloud.encode(save);
     const headers: Record<string, string> = {
       'x-save-user': this.cloud.options.userId,
@@ -164,7 +136,7 @@ export class SaveClient<S> extends SaveClientSync<S> {
       'if-match': String(revision),
     };
     if (isSaveBytes(save.data)) headers['x-save-format'] = 'ogm-imported-v1';
-    await this.cloud.options.outbox.cacheSnapshot({
+    return {
       key: cachedSaveKey(this.scope(), slotId),
       ...this.scope(),
       slotId,
@@ -173,25 +145,78 @@ export class SaveClient<S> extends SaveClientSync<S> {
       body,
       headers,
       createdAt: this.createdAt(),
-    });
-    this.heads.set(slotId, revision);
-    this.restoredKeys.delete(slotId);
-    this.lineageKeys.delete(slotId);
+    };
   }
 
   /** Enumerate preserved conflict files only within this account, game, and branch. */
   async conflictCopies(slotId: SaveSlotId): Promise<Array<{ key: string; label: string; createdAt: number }>> {
-    return (await this.cloud.options.outbox.localCopies(this.scope()))
-      .filter(
-        (copy) =>
-          copy.kind !== 'cache' &&
-          copy.userId === this.cloud.options.userId &&
-          copy.gameId === this.cloud.options.gameId &&
-          copy.slotId === slotId &&
-          copy.headers?.['x-save-user'] === this.cloud.options.userId &&
-          copy.headers?.['x-save-branch'] === this.cloud.options.branchId,
-      )
+    return (await this.cloud.options.outbox.recoveryCopySummaries(this.scope(), slotId))
+      .filter((copy) => copy.conflict)
       .map(({ key, label, createdAt }) => ({ key, label, createdAt }));
+  }
+
+  async recoveryCopies(slotId: SaveSlotId): Promise<Array<SaveCopyInfo & { conflict: boolean }>> {
+    return (await this.cloud.options.outbox.recoveryCopySummaries(this.scope(), slotId)).map(
+      ({ key, createdAt, saveSchemaVersion, conflict }) => ({
+        key,
+        createdAt,
+        conflict,
+        ...(saveSchemaVersion === undefined ? {} : { saveSchemaVersion }),
+      }),
+    );
+  }
+
+  legacyCopies(slotId: SaveSlotId): Promise<SaveCopyInfo[]> {
+    return this.cloud.options.outbox.legacyCopySummaries(this.scope(), slotId);
+  }
+
+  async readLegacyCopy(slotId: SaveSlotId, key: string): Promise<SaveData<S>> {
+    const record = await this.cloud.options.outbox.legacyCopy(this.scope(), slotId, key);
+    if (!record) throw new Error('older save not found');
+    return decodeLocalSave<S>(record.body, 'headers' in record ? record.headers : undefined, true);
+  }
+
+  async keepRecoveryCopy(
+    slotId: SaveSlotId,
+    save: SaveData<S>,
+    options: { key?: string; createdAt?: number; legacyKey?: string } = {},
+  ): Promise<void> {
+    const scope = this.scope();
+    const body = await this.cloud.encode(save);
+    if (this.disposed) throw new Error('save client closed');
+    const headers: Record<string, string> = {
+      'x-save-user': scope.userId,
+      'x-save-branch': scope.branchId,
+      'x-save-schema': String(save.saveSchemaVersion),
+      'if-match': '0',
+    };
+    if (isSaveBytes(save.data)) headers['x-save-format'] = 'ogm-imported-v1';
+    await this.cloud.options.outbox.storeRecoveryCopy(
+      scope,
+      {
+        ...scope,
+        slotId,
+        key: options.key ?? crypto.randomUUID(),
+        kind: 'recovery',
+        label: '',
+        body,
+        headers,
+        createdAt: options.createdAt ?? this.createdAt(),
+      },
+      options.legacyKey,
+    );
+  }
+
+  async acceptRecoveryCloud(slotId: SaveSlotId, save: SaveData<S>, revision: number): Promise<boolean> {
+    return this.enqueueExclusive(async () => {
+      const snapshot = await this.cloudSnapshot(slotId, save, revision);
+      if (this.disposed) throw new Error('save client closed');
+      const accepted = await this.cloud.options.outbox.acceptRecoveryCloud(this.scope(), snapshot);
+      if (!accepted) return false;
+      this.adoptRevision(slotId, revision);
+      if (this.state(slotId) === 'conflict') this.transition(slotId, 'idle');
+      return true;
+    });
   }
 
   /** An explicit discard leaves the cloud head intact. Export the selected copy with `loadLocal(slot, key)` first. */
@@ -207,7 +232,8 @@ export class SaveClient<S> extends SaveClientSync<S> {
     )
       throw new Error('local copy not found');
     await this.cloud.options.outbox.removeLocalCopy(key);
-    if ((await this.conflictCopies(copy.slotId)).length === 0) this.transition(copy.slotId, 'idle');
+    if (this.state(copy.slotId) === 'conflict' && (await this.conflictCopies(copy.slotId)).length === 0)
+      this.transition(copy.slotId, 'idle');
   }
 
   /** Retry after storage or access has been corrected; conflicts require an explicit choice. */

@@ -154,18 +154,18 @@ saves.get('/', (c) => {
   const { principal, gameId } = playableGame(c);
   requireSaveUser(c, principal);
   const query = parseQuery(c, listQuery);
+  // Recovery lists exact revisions for the running branch without changing the upload head.
+  const branchId = c.req.header('x-save-branch') === undefined ? undefined : branchHeader(c, gameId);
   const { sqlite } = c.get('deps');
-  const slots = listSaveSlots(sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
+  const slots = listSaveSlots(sqlite, principal.userId, gameId, branchId).map(({ headSchema, ...slot }) => {
     const schema = query.schema ?? headSchema;
-    const revisions = listSaveRevisionSummaries(
-      sqlite,
-      principal.userId,
-      gameId,
-      slot.slotId,
-      query.historyFor === slot.slotId
-        ? { before: slot.headRevision, schema, migratesFrom: query.migratesFrom }
-        : undefined,
-    );
+    const revisions = listSaveRevisionSummaries(sqlite, principal.userId, gameId, slot.slotId, {
+      branchId,
+      previews:
+        query.historyFor === slot.slotId
+          ? { before: slot.headRevision, schema, migratesFrom: query.migratesFrom }
+          : undefined,
+    });
     return {
       ...slot,
       releaseVersion: revisions.find((revision) => revision.revision === slot.headRevision)?.releaseVersion,
@@ -174,7 +174,8 @@ saves.get('/', (c) => {
       olderCompatible: revisions.filter((revision) => revision.saveSchemaVersion <= schema).map((row) => row.revision),
       earlierRevisions: revisions.flatMap(({ saveSchemaVersion, ...revision }) => {
         const status = deriveSaveStatus(saveSchemaVersion, schema, query.migratesFrom);
-        return revision.revision < slot.headRevision && (status === 'ok' || status === 'needs_migration')
+        return revision.revision < slot.headRevision &&
+          (branchId !== undefined || status === 'ok' || status === 'needs_migration')
           ? [{ ...revision, status }]
           : [];
       }),

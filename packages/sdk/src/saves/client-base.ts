@@ -130,7 +130,7 @@ export abstract class SaveClientBase<S> {
     if (this.settings.mode === 'local' || this.disposed) return;
     for (const copy of await this.cloud.options.outbox.localCopies(this.scope())) {
       if (
-        copy.kind !== 'cache' &&
+        copy.kind === undefined &&
         copy.userId === this.cloud.options.userId &&
         copy.gameId === this.cloud.options.gameId &&
         copy.headers?.['x-save-branch'] === this.cloud.options.branchId

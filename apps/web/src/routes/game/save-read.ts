@@ -1,0 +1,100 @@
+import {
+  isSaveBytes,
+  sameImportedSaveCompatibility,
+  unpackImportedSave,
+  type GameManifest,
+  type SaveData,
+  type SaveListQuery,
+} from '@ogm/contracts/browser';
+
+import { getOptionalSaves, getSaveWithRevision } from '../../features/editor/api';
+
+export const IMPORTED_SAVE_READ_TIMEOUT_MS = 30_000;
+
+export type SaveManifest = Pick<
+  GameManifest,
+  'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom' | 'saveSchema'
+>;
+type ReadScope = { gameId: string; userId: string; branch: string };
+
+export async function assertImportedSaveCompatible(
+  save: SaveData<unknown>,
+  manifest: Pick<GameManifest, 'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom'>,
+  allowMigration = true,
+): Promise<void> {
+  if (!isSaveBytes(save.data)) return;
+  const bundle = await unpackImportedSave(save.data);
+  const current = manifest.importedSave && sameImportedSaveCompatibility(bundle.compatibility, manifest.importedSave);
+  const predecessor =
+    allowMigration &&
+    save.saveSchemaVersion === manifest.migratesFrom &&
+    manifest.importedSaveMigratesFrom?.some((expected) =>
+      sameImportedSaveCompatibility(bundle.compatibility, expected),
+    );
+  if (bundle.saveSchemaVersion !== save.saveSchemaVersion || (!current && !predecessor))
+    throw new Error('imported save incompatible');
+}
+
+export async function assertRecoverableSave(
+  save: SaveData<unknown>,
+  manifest: SaveManifest,
+  allowMigration = true,
+): Promise<void> {
+  const schema = save.saveSchemaVersion;
+  const migrates = allowMigration && schema !== manifest.saveSchema && schema === manifest.migratesFrom;
+  if (
+    !manifest.importedSave ||
+    (manifest.saveSchema !== undefined && schema !== manifest.saveSchema && !migrates) ||
+    (!isSaveBytes(save.data) && !migrates)
+  )
+    throw new Error('save incompatible');
+  await assertImportedSaveCompatible(save, manifest, allowMigration);
+}
+
+export async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs = 5_000): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work(controller.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('save request timed out'));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export function listImportedSaveSlots({ gameId, userId, branch }: ReadScope, query: SaveListQuery) {
+  return boundedRead((signal) => getOptionalSaves(gameId, query, userId, signal, branch));
+}
+
+export async function readImportedCloudRevision(
+  scope: ReadScope,
+  manifest: SaveManifest,
+  requestedRevision: number,
+): Promise<SaveData<unknown>> {
+  if (!Number.isSafeInteger(requestedRevision) || requestedRevision <= 0) throw new Error('invalid save revision');
+  const listed = await listImportedSaveSlots(scope, {
+    schema: manifest.saveSchema,
+    migratesFrom: manifest.migratesFrom,
+  });
+  const slot = listed.available ? listed.value.slots.find((candidate) => candidate.slotId === 'auto') : undefined;
+  const row =
+    slot?.headRevision === requestedRevision
+      ? slot
+      : slot?.earlierRevisions?.find((candidate) => candidate.revision === requestedRevision);
+  if (row?.status !== 'ok' && row?.status !== 'needs_migration') throw new Error('save revision unavailable');
+  const { gameId, userId, branch } = scope;
+  const { save, revision } = await boundedRead(
+    (signal) =>
+      getSaveWithRevision(gameId, 'auto', userId, branch, signal, requestedRevision, IMPORTED_SAVE_READ_TIMEOUT_MS),
+    IMPORTED_SAVE_READ_TIMEOUT_MS,
+  );
+  if (revision !== requestedRevision) throw new Error('save revision changed');
+  return save;
+}

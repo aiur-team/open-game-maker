@@ -32,3 +32,36 @@ it('refuses new snapshots before an offline branch outbox grows without bound', 
   outbox.close();
   await Outbox.deleteDatabase(name);
 });
+
+it('shares the branch quota between queued snapshots and retained recovery copies', async () => {
+  const name = `save-recovery-quota-${crypto.randomUUID()}`;
+  const outbox = await Outbox.open(name);
+  try {
+    const scope = { userId: 'user', gameId: 'game', branchId: 'main' };
+    const base: OutboxEntry = {
+      ...scope,
+      key: 'queued',
+      slotId: 'auto',
+      headers: { 'if-match': '0' },
+      body: new Uint8Array(16 * 1024 * 1024),
+      attempts: 0,
+      nextAttemptAt: 0,
+      createdAt: 0,
+    };
+    const copy = { ...base, key: 'local', kind: 'recovery' as const, label: '' };
+    await outbox.enqueue(base);
+    await outbox.storeRecoveryCopy(scope, copy);
+    const body = new Uint8Array(1);
+    await expect(outbox.storeRecoveryCopy(scope, { ...copy, key: 'another-copy', body })).rejects.toMatchObject({
+      name: 'QuotaExceededError',
+    });
+    await expect(
+      outbox.queue({ ...base, key: 'another-write', body }, scope, undefined, new Set(), new Set(), false),
+    ).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect(await outbox.localCopies(scope)).toHaveLength(1);
+    expect(await outbox.pending(scope)).toHaveLength(1);
+  } finally {
+    outbox.close();
+    await Outbox.deleteDatabase(name);
+  }
+});

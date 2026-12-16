@@ -29,6 +29,17 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return responseBody as T;
 }
 
+export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+
+export async function optionalApi<T>(path: string, init?: ApiInit): Promise<OptionalCapability<T>> {
+  try {
+    return { available: true, value: await api<T>(path, init) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { available: false };
+    throw error;
+  }
+}
+
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
   requireApiPath(path);
   const { json, reauthenticate = false, expectedUserId, ...requestInit } = init;

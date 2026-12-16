@@ -90,7 +90,8 @@ export function useAutomaticSaveWrites({
               .then(async () => {
                 if (!(await acceptsWrite(saveApi, payload, frame, generation))) return;
                 // A confirmed restore or a newer manual Auto save supersedes these queued snapshots.
-                if (load?.phase === 'restored' || autoCapture?.phase === 'persisted') return;
+                if (load?.phase === 'restarting' || load?.phase === 'restored' || autoCapture?.phase === 'persisted')
+                  return;
                 const currentSlots = slotsRef.current ?? [];
                 const currentHead = autoHead(currentSlots);
                 const expectedHead = autoCapture?.expectedAutoHead;
