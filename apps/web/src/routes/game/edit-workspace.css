@@ -1,8 +1,8 @@
 /* The game fills the page under the top bar; the chat opens over its bottom from a bubble. */
 .edit-workspace {
   --edit-bar: calc(var(--safe-t) + 70px);
-  /* Space the fixed play and menu buttons take from the right edge. */
-  --edit-fixed-controls: calc(max(76px, var(--safe-r) + 60px) + 58px);
+  /* Menu orb plus the Play/Edit toggle (#2521). */
+  --edit-fixed-controls: calc(max(76px, var(--safe-r) + 60px) + 106px);
   --edit-bubble-gap: 16px;
   /* The highest the bubble may sit: its bottom edge, from the page bottom, with the bubble still under the top bar. */
   --edit-bubble-ceiling: calc(100cqh - var(--edit-bar) - 58px);
@@ -198,4 +198,10 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   margin-top: -48px;
   max-height: none;
   padding-top: 56px;
+}
+
+/* Play/Edit toggle (#2521): touch-size segments. */
+.editor-play-zone .ogm-glass-segmented > button {
+  width: 44px;
+  height: 44px;
 }

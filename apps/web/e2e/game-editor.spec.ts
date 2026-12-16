@@ -13,7 +13,13 @@ type GameHook = {
   readOnly: boolean;
 };
 
-type FixtureHook = { mode: string; messages: Array<{ t: string; payload: unknown }> };
+type FixtureHook = {
+  mode: string;
+  liveMode: string;
+  instance: string;
+  applies: unknown[];
+  messages: Array<{ t: string; payload: unknown }>;
+};
 
 // eslint-disable-next-line no-restricted-properties
 const bridgePort = process.env.OGM_WEB_BRIDGE_PORT ?? '10001';
@@ -108,6 +114,38 @@ test('runs the cross-origin editor transaction, undo, and mode flow', async ({ p
       bridgeState: 'ready',
       mode: 'play',
     });
+});
+
+test('toggles a live-edit game between Play and Edit in the same frame without a pause overlay', async ({ page }) => {
+  test.slow();
+  await installAuthRoutes(page, { signedIn: true });
+  const api = await installGameApi(page);
+  // Opt the fixture game into the live-edit bridge (#2521); init scripts also run in the game frame.
+  await page.addInitScript(() => Object.assign(window, { __fixtureLiveEdit: true }));
+  await page.goto('/g/game?mode=edit&test');
+  await page.getByLabel('Game editor').click();
+  await expect.poll(() => fixtureState(page).then((state) => state?.mode)).toBe('play');
+  const { instance } = (await fixtureState(page))!;
+  const mode = page.getByRole('group', { name: 'Mode' });
+  await expect(mode.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+
+  await mode.getByRole('button', { name: 'Edit' }).click();
+  await expect.poll(() => fixtureState(page).then((state) => state?.liveMode)).toBe('edit');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Skeleton' }).click();
+  await Promise.all([api.transactionStreamReady, page.getByLabel('Editor canvas').waitFor()]);
+  const applies = (await fixtureState(page))!.applies.length;
+  await page.getByLabel('Editor canvas').click({ force: true, position: { x: 180, y: 120 } });
+  await expect.poll(() => api.transactions.length).toBe(1);
+  await expect.poll(() => fixtureState(page).then((state) => state!.applies.length)).toBeGreaterThan(applies);
+
+  await mode.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => fixtureState(page).then((state) => state?.liveMode)).toBe('play');
+  const after = (await fixtureState(page))!;
+  expect(after.instance).toBe(instance);
+  expect(after.messages.map(({ t }) => t)).not.toContain('lifecycle.pause');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('replays one conflict and becomes read-only on lease loss', async ({ page }, testInfo) => {
@@ -223,5 +261,18 @@ async function playFrameState(page: Page): Promise<{ attached: boolean; bridgeSt
     return { attached: true, bridgeState: game?.bridgeState, mode: fixture.mode };
   } catch {
     return { attached: false };
+  }
+}
+
+async function fixtureState(page: Page): Promise<FixtureHook | undefined> {
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
+  if (!frame || frame.isDetached()) return undefined;
+  try {
+    return await frame.evaluate(() => {
+      const { mode, liveMode, instance, applies, messages } = (window as Window & { __fixture: FixtureHook }).__fixture;
+      return { mode, liveMode, instance, applies, messages };
+    });
+  } catch {
+    return undefined;
   }
 }
