@@ -339,7 +339,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads.stop();
     overlay.dispose();
     viewport.dispose();
-    closeFrame();
+    closeFrame.close();
   };
   const bridge = new HostBridge({
     iframe,
@@ -529,8 +529,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
-
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
+    closeFrame.ready(manifest.asyncSaves === true);
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
