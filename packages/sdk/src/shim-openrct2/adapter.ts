@@ -34,6 +34,7 @@ export interface OpenRCT2V1Config {
   port: OpenRCT2V1Port;
 }
 
+// Native parks may embed player-owned objects; path isolation alone cannot make their bytes safe to export.
 const capabilities = { input: true, audio: true, saves: false } as const;
 export type OpenRCT2V1Runtime = ShimRuntimeV1<never, typeof capabilities> & { readonly startup: Promise<void> };
 type PortEvent =
@@ -52,7 +53,8 @@ function prepare(config: OpenRCT2V1Config, host: ShimHostV1<never>): OwnedDataFi
     ) {
       throw new Error('Invalid OpenRCT2 owned-data pack');
     }
-    if (host.startupRestore) throw new Error('OpenRCT2 save restore is not enabled');
+    if (host.startupRestore)
+      throw new Error('OpenRCT2 save restore is disabled because parks can contain packed objects');
     return config.files.map(({ path, blob }) => ({ path, blob }));
   } catch (error) {
     try {
@@ -77,6 +79,7 @@ class OpenRCT2Session implements OpenRCT2V1Runtime {
   private rendered = false;
   private started = false;
   private reportingReady = false;
+  private readyReported = false;
   private paused = false;
   private volume: PlayerSettings | undefined;
   private readonly events: PortEvent[] = [];
@@ -175,11 +178,15 @@ class OpenRCT2Session implements OpenRCT2V1Runtime {
       this.paused
     )
       return;
-    this.reportingReady = true;
     try {
-      this.progress?.finish();
-      this.host.ready();
-      if (this.disposed) return;
+      if (!this.readyReported) {
+        this.reportingReady = true;
+        this.progress?.finish();
+        this.host.ready();
+        this.readyReported = true;
+        this.reportingReady = false;
+      }
+      if (this.disposed || this.paused) return;
       this.started = true;
       this.resolveStartup();
     } catch (error) {

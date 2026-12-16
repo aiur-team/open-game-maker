@@ -74,6 +74,41 @@ describe('OpenRCT2 private data and park saves', () => {
     expect(() => data.capturePark()).toThrow();
   });
 
+  it('canonicalizes known original-game directory names after rejecting ambiguous paths', () => {
+    vi.stubGlobal('FileReaderSync', class {});
+    const fixture = filesystem();
+    const blob = new Blob(['synthetic']);
+    const files = [
+      'data/G1.DAT',
+      'objdata/object.dat',
+      'landscapes/a.sc6',
+      'saved games/b.sv6',
+      'scenarios/c.sc6',
+      'tracks/d.td6',
+    ].map((path) => ({ path, blob }));
+    const data = mountOpenRCT2OwnedData(fixture.fs, workerFs, files);
+    expect(fixture.fs.mount).toHaveBeenCalledWith(
+      workerFs,
+      {
+        blobs: [
+          'Data/G1.DAT',
+          'ObjData/object.dat',
+          'Landscapes/a.sc6',
+          'Saved Games/b.sv6',
+          'Scenarios/c.sc6',
+          'Tracks/d.td6',
+        ].map((name) => ({ name, data: blob })),
+      },
+      '/RCT',
+    );
+    data.dispose();
+    const ambiguous = filesystem();
+    expect(() =>
+      mountOpenRCT2OwnedData(ambiguous.fs, workerFs, [files[0]!, { path: 'Data/other.dat', blob }]),
+    ).toThrow();
+    expect(ambiguous.fs.mount).not.toHaveBeenCalled();
+  });
+
   it('rejects a missing marker, save aliases, and non-MEMFS mounts before touching the pack', () => {
     vi.stubGlobal('FileReaderSync', class {});
     const missing = filesystem();

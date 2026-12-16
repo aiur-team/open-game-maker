@@ -1,14 +1,36 @@
 # OpenRCT2 worker proof
 
-The experimental `@gm/sdk/shim-openrct2` entry provides a V1 lifecycle for a **reviewed worker port** and a helper for
-mounting player-owned files in read-only WORKERFS. It does not launch an engine by itself. Do not approve this proof as a
-playable private build: the concrete worker, input, audio, native save bridge, and hosted activation are still missing.
+The experimental `@gm/sdk/shim-openrct2` entry connects the V1 lifecycle to a worker transport and an Emscripten native
+port. It mounts the player's files and the engine's runtime resources in separate read-only WORKERFS mounts. A game must
+supply a reviewed worker bootstrap, engine factory and bytes, genuine first-frame observer, input implementation, and
+audio bridge. This proof is not yet approved for private play.
 
 The adapter waits for a real first frame before reporting readiness and forwards pause, input and audio to the port.
 It disables host saves and restore until the engine prevents original game content from being copied into a park. The
 SDK helper mounts the `rct2` pack at `/RCT` and limits local capture and restore to
 `/persistent/ogm.park` on a separate non-persistent filesystem. Both calls recheck isolation and reject symlinks and
 oversized saves. This guard cannot prevent engine code from explicitly copying game data into the park.
+
+## Worker and host
+
+Use `createOpenRCT2WorkerPort` with a trusted worker and a transferred `OffscreenCanvas`, pass that port to
+`openRCT2V1Adapter`, and use `createOpenRCT2ExternalAdapter` with the configured manifest for the existing external-game
+host. In the worker, `connectOpenRCT2Worker` connects the transport to a `createOpenRCT2NativePort` instance. The native
+port starts the supplied Emscripten factory, mounts the player's files at `/RCT` and engine resources at `/OpenRCT2`,
+and stops the native main loop while paused. Teardown requests worker cleanup and terminates the worker after its
+acknowledgement or a one-second timeout.
+Known original-game directory names are normalized to the casing expected by the Linux-based engine after the input
+paths are checked for collisions.
+
+The factory and WASM bytes are supplied by the game and are **not** fetched or integrity-checked by these helpers.
+Verify them and the worker bootstrap before offering any private files. The frame observer must signal a genuinely
+visible frame; the input provider must map host actions, release held controls on pause, and suppress native readers.
+The audio provider must own a worker-compatible context and apply volume, mute and pause. If no context can be created,
+OpenRCT2 uses its dummy audio context. Browsers do not generally expose `AudioContext` in workers, so audible output
+still needs a reviewed bridge. The emulated worker document only creates offscreen canvases and leaves the host's
+default cursor in place; it does not implement browser file pickers.
+The game must also handle viewport changes; this proof does not resize the transferred canvas or forward subsequent
+rendered-frame notifications to SDK listeners.
 
 ## Source proof
 
@@ -103,15 +125,22 @@ no-arguments boot with the same synthetic marker, run:
 node packages/sdk/test/openrct2-worker-smoke.mjs <build-directory> --boot-probe
 ```
 
-The current build fails this probe in the worker before reaching the data check because `screen` is undefined. It also
-reports that no audio context is available. A successful call alone would still not prove that a first frame was drawn.
+The probe uses generated blank sprite tables and language strings, transfers a canvas to the worker, and checks WebGL
+draw calls, pause, resume, input forwarding and the read-only data mount. It also exercises the supplied-context and
+silent-fallback paths with `--fake-audio` and `--failing-audio`. These fixtures do not establish audible output, a
+non-uniform visible game frame, genuine controls, or gameplay with the player's files.
+
+Use `--host-probe` to run the same synthetic engine through the external adapter and worker transport. The host probe
+checks first-frame readiness, input forwarding, pause and resume, the read-only player mount, and disabled saves; its
+input provider only counts calls and does not map controls into OpenRCT2.
 
 ## Activation gates
 
-- Implement a concrete port that verifies all executable and WASM bytes, opens the private asset channel, mounts before
-  native main, and tears down the worker. The upstream browser code still assumes `screen`, `window` and file-picker APIs.
-- Replace upstream save and load callbacks, prevent packed objects and other owned bytes from entering saves, and prove
-  checkpoint, restore, pause and teardown with the actual worker. Implement and verify host pointer input and audio.
+- Verify executable and WASM bytes and the worker bootstrap before connecting the private asset channel. Implement and
+  verify the game-specific visible-frame observer, input mapping, viewport changes and audible audio bridge; audit worker
+  DOM assumptions and forward subsequent rendered-frame notifications if the game needs SDK frame listeners.
+- Replace or constrain upstream save and load callbacks, prevent packed objects and other owned bytes from entering
+  saves, and prove checkpoint, restore, pause and teardown with the actual worker before enabling saves.
 - Stage and audit an immutable build, its source, notices, executable hashes and network behavior; run the synthetic
   private-frame and account/navigation checks described in [player-owned data](owned-game-data.md).
 - Kevin must provide his own legally obtained RCT2 files locally for an end-to-end gameplay/save check, test the desired

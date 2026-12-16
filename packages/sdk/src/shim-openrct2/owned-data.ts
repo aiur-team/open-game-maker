@@ -1,6 +1,7 @@
 import { IMPORTED_SAVE_MAX_BYTES } from '@ogm/contracts/browser';
 
 import { createMemfsStorage, type ExternalMemfs } from '../external/storage/memfs.js';
+import { validOwnedDataFiles } from '../owned-data/validation.js';
 import {
   assertOwnedDataSaveIsolation,
   mountOwnedData,
@@ -12,6 +13,9 @@ const mount = '/RCT';
 const saveRoot = '/persistent';
 const parkFile = 'ogm.park';
 const maxPackBytes = 8 * 1024 ** 3;
+const gameDirectories = new Map(
+  ['Data', 'ObjData', 'Landscapes', 'Saved Games', 'Scenarios', 'Tracks'].map((name) => [name.toLowerCase(), name]),
+);
 type OpenRCT2Fs = OwnedDataWorkerFs & ExternalMemfs & { filesystems: { MEMFS: unknown } };
 
 function requireSaveRoot(fs: OpenRCT2Fs, workerFs: unknown): void {
@@ -32,11 +36,22 @@ function requireSaveRoot(fs: OpenRCT2Fs, workerFs: unknown): void {
 
 /** Mount the player's files inside an engine worker and limit save access to its native park file. */
 export function mountOpenRCT2OwnedData(fs: OpenRCT2Fs, workerFs: unknown, files: readonly OwnedDataFile[]) {
-  if (!Array.isArray(files) || !files.some((file) => file?.path?.toLowerCase() === 'data/g1.dat')) {
+  if (!validOwnedDataFiles(files, maxPackBytes) || !files.some((file) => file.path.toLowerCase() === 'data/g1.dat')) {
     throw new Error('OpenRCT2 needs the player-owned Data/g1.dat');
   }
   requireSaveRoot(fs, workerFs);
-  const unmount = mountOwnedData(fs, { workerFs, mount, files, maxBytes: maxPackBytes, savePaths: [saveRoot] });
+  const normalized = files.map(({ path, blob }) => {
+    const slash = path.indexOf('/');
+    const name = slash < 0 ? undefined : gameDirectories.get(path.slice(0, slash).toLowerCase());
+    return { path: name ? name + path.slice(slash) : path, blob };
+  });
+  const unmount = mountOwnedData(fs, {
+    workerFs,
+    mount,
+    files: normalized,
+    maxBytes: maxPackBytes,
+    savePaths: [saveRoot],
+  });
   const storage = createMemfsStorage(saveRoot, [parkFile], IMPORTED_SAVE_MAX_BYTES);
   storage.attach(fs);
   let disposed = false;

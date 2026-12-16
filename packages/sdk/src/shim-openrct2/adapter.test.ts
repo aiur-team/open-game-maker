@@ -58,7 +58,9 @@ describe('OpenRCT2 V1 adapter', () => {
     const engine = port();
     const app = host();
     Object.assign(app, { startupRestore: { kind: 'pending', wait: () => Promise.resolve(undefined) } });
-    expect(() => openRCT2V1Adapter.boot({ files, sourceRevision: revision, port: engine }, app)).toThrow('restore');
+    expect(() => openRCT2V1Adapter.boot({ files, sourceRevision: revision, port: engine }, app)).toThrow(
+      'packed objects',
+    );
     expect(engine.start).not.toHaveBeenCalled();
     expect(engine.dispose).toHaveBeenCalledOnce();
   });
@@ -111,6 +113,26 @@ describe('OpenRCT2 worker lifecycle', () => {
     vi.mocked(app.ready).mockImplementation(() => runtime.setPaused(false));
     await vi.waitFor(() => expect(engine.setPaused).toHaveBeenCalled());
     engine.start.mock.calls[0]![0].firstFrame();
+    await runtime.startup;
+    expect(app.ready).toHaveBeenCalledOnce();
+    runtime.dispose();
+  });
+
+  it('waits for resume when the host pauses during its ready callback', async () => {
+    const engine = port();
+    const app = host();
+    const runtime = openRCT2V1Adapter.boot({ files, sourceRevision: revision, port: engine }, app);
+    vi.mocked(app.ready).mockImplementation(() => runtime.setPaused(true));
+    await vi.waitFor(() => expect(engine.setPaused).toHaveBeenCalled());
+    engine.start.mock.calls[0]![0].firstFrame();
+    await vi.waitFor(() => expect(app.ready).toHaveBeenCalledOnce());
+    let started = false;
+    void runtime.startup.then(() => {
+      started = true;
+    });
+    await Promise.resolve();
+    expect(started).toBe(false);
+    runtime.setPaused(false);
     await runtime.startup;
     expect(app.ready).toHaveBeenCalledOnce();
     runtime.dispose();
