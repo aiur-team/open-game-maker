@@ -4,6 +4,7 @@ import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-cor
 import { games } from './accounts.js';
 import { branches } from './design.js';
 import { mergePlans } from './merges.js';
+import { builds } from './releases.js';
 
 /**
  * A change a fork's maker offers back to the game it was copied from: a range of one of the copy's versions. The
@@ -21,6 +22,10 @@ export const forkOffers = sqliteTable(
       .references(() => branches.id, { onDelete: 'cascade' }),
     fromRev: integer('from_rev').notNull(),
     toRev: integer('to_rev').notNull(),
+    sourceBaseBuildId: text('source_base_build_id').references(() => builds.id, { onDelete: 'set null' }),
+    sourceBaseGitSha: text('source_base_git_sha'),
+    sourceBuildId: text('source_build_id').references(() => builds.id, { onDelete: 'set null' }),
+    sourceGitSha: text('source_git_sha'),
     targetGameId: text('target_game_id')
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),

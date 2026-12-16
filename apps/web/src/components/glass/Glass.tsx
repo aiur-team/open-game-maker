@@ -2,7 +2,6 @@ import type {
   ButtonHTMLAttributes,
   ComponentPropsWithRef,
   HTMLAttributes,
-  InputHTMLAttributes,
   ReactNode,
   Ref,
   TextareaHTMLAttributes,
@@ -319,7 +318,7 @@ export function GlassSwitch({ checked, onCheckedChange, className, type = 'butto
   );
 }
 
-type GlassInputProps = InputHTMLAttributes<HTMLInputElement> & { variant?: 'glass' | 'flat' };
+type GlassInputProps = ComponentPropsWithRef<'input'> & { variant?: 'glass' | 'flat' };
 
 export function GlassInput({ variant = 'glass', className, ...props }: GlassInputProps) {
   return <input {...props} className={classes('ogm-glass-input', variant === 'flat' && 'ogm-input-flat', className)} />;
