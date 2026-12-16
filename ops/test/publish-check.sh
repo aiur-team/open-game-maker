@@ -454,4 +454,4 @@ grep -Fq 'games/beta/docs/token.md: token-like string at line 1' "$CALLS"
 grep -q '^publish alpha$' "$CALLS"
 reject_match '^publish beta$' "$CALLS"
 
-source "$root/ops/test/publish-check-single.sh"
+source "$root/ops/test/fixtures/publish-check/single.sh"
