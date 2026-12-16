@@ -12,4 +12,4 @@ After the core change merges, run `pnpm install --frozen-lockfile` in the stack 
 
 ## Check
 
-On local fixtures, a token-like value in `games/<slug>/docs` and an unregistered image over 32 KiB must each stop CI with the release message. The merge logs show `release gate` for a checked game and `release FAIL` for a refusal. After installation, inspect the `og-publish` lines for 48 hours; that observation is still needed to close #2882.
+On local fixtures, a token-like value in `games/<slug>/docs` and an unregistered image over 32 KiB must each stop CI with the release message. The merge logs show `release gate` for a checked game and `release FAIL` for a refusal. CI runs the critical merge-path checks within the shared shell-test timeout; run `OGM_PUBLISH_CHECK_EXTENDED=1 bash ops/test/publish-check.sh` for the complete fault matrix even when `CI=true`. After installation, inspect the `og-publish` lines for 48 hours; that observation is still needed to close #2882.

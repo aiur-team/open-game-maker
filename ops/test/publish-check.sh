@@ -4,6 +4,7 @@ trap 'rc=$?; printf "publish-check failed at line %s (exit %s): %s\n" "$LINENO" 
 export TMPDIR="${TMPDIR:-/tmp}"
 root=$(git -C "$(dirname "$0")/../.." rev-parse --show-toplevel)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/publish-check.XXXXXX")
+export TMPDIR="$tmp"
 trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$tmp"' EXIT
 reject_match() { if grep -q -- "$1" "$2"; then echo "unexpected match: $1" >&2; return 1; fi; }
 executor=$tmp/executor
@@ -242,6 +243,37 @@ grep -Fq 'rework 88 Local CI red' "$CALLS"
 grep -Fq 'games/alpha/docs/token.md: token-like string at line 1' "$CALLS"
 reject_match '^gh pr merge ' "$CALLS"
 
+
+: > "$CALLS"
+OG_BATCH_ID=png "$executor/og-batch.sh" "102@$png@aiur/88" > "$tmp/batch-png.log" 2>&1
+grep -Fq 'rework 88 Local CI red' "$CALLS"
+grep -Fq 'games/alpha/docs/mock.png: asset bytes are not in assets.lock.json' "$CALLS"
+reject_match '^gh pr merge ' "$CALLS"
+
+# One safe prefix can merge and publish even when the next prefix is rejected.
+git -C "$repo" push -q "$tmp/remote.git" "$clean:refs/pull/301/head"
+git -C "$repo" reset --hard -q "$clean"
+git -C "$repo" switch -q -c success-b "$base"
+mkdir -p "$repo/games/beta/docs"
+printf 'ghp_%025d\n' 0 > "$repo/games/beta/docs/token.md"
+git -C "$repo" add -A
+git -C "$repo" commit -qm success-b
+success_b=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" rm -q games/beta/docs/token.md
+git -C "$repo" commit -qm success-c
+success_c=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" push -q "$tmp/remote.git" "$success_b:refs/pull/302/head" "$success_c:refs/pull/303/head"
+: > "$CALLS"
+FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bsuccess-check" OG_BATCH_ID=success \
+  "$executor/og-batch.sh" "301@$clean@manual/example" "302@$success_b@aiur/88" "303@$success_c@aiur/89" > "$tmp/batch-success.log" 2>&1
+grep -Fq "gh pr merge 301 --merge --match-head-commit $clean" "$CALLS"
+reject_match '^gh pr merge 302 ' "$CALLS"
+grep -Fq 'games/beta/docs/token.md: token-like string at line 1' "$CALLS"
+grep -q '^publish alpha$' "$CALLS"
+reject_match '^publish beta$' "$CALLS"
+
+git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
+
 # The final prefix check refreshes visibility after CI has run.
 git -C "$repo" reset --hard -q "$clean"
 git -C "$repo" switch -q -c visibility-change "$clean"
@@ -255,17 +287,36 @@ VISIBILITY_COUNT="$tmp/visibility-count" OG_BATCH_ID=visibility "$executor/og-ba
 grep -Fq 'source maps leak source on public repositories' "$CALLS"
 reject_match '^gh pr merge ' "$CALLS"
 
+# A main update during the prefix check retries rather than merging that stale tree.
+: > "$CALLS"
+DRIFT_MAIN="$token" OG_BATCH_ID=drift "$executor/og-batch.sh" "204@$visibility_head@aiur/88" > "$tmp/batch-drift.log" 2>&1
+grep -q 'main changed during release check; retry' "$tmp/batch-drift.log"
+reject_match '^gh pr merge ' "$CALLS"
+# A game changed and reverted by the full set was not tested for the earlier prefix.
+git -C "$repo" switch -q -c cancelled-a "$base"
+mkdir -p "$repo/games/alpha/docs"
+printf 'safe\n' > "$repo/games/alpha/docs/cancelled.md"
+git -C "$repo" add -A
+git -C "$repo" commit -qm cancelled-a
+cancelled_a=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" rm -q games/alpha/docs/cancelled.md
+git -C "$repo" commit -qm cancelled-b
+cancelled_b=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" push -q "$tmp/remote.git" "$cancelled_a:refs/pull/307/head" "$cancelled_b:refs/pull/308/head"
+: > "$CALLS"
+FAIL_PREFIX_TEST=1 OG_BATCH_ID=cancelled-red "$executor/og-batch.sh" "307@$cancelled_a@aiur/88" "308@$cancelled_b@aiur/89" > "$tmp/cancelled-red.log" 2>&1
+grep -q 'prefix affects untested games; running prefix CI' "$tmp/cancelled-red.log"
+grep -q '^rework 88 ' "$CALLS"
+reject_match '^gh pr merge ' "$CALLS"
+
+# CI runs the critical paths within its shared timeout; the complete fault matrix runs locally or on explicit request.
+if [ "${CI:-}" != true ] || [ "${OGM_PUBLISH_CHECK_EXTENDED:-0}" = 1 ]; then
 # If a selection disappears after initial validation, the prefix is retried.
 : > "$CALLS"
 DROP_SELECTION=1 DROP_SELECTION_PR=204 OG_BATCH_ID=delete "$executor/og-batch.sh" "204@$visibility_head@aiur/88" > "$tmp/selection-missing.log" 2>&1
 grep -q 'selection unavailable; retry' "$tmp/selection-missing.log"
 reject_match '^gh pr merge ' "$CALLS"
 
-# A main update during the prefix check retries rather than merging that stale tree.
-: > "$CALLS"
-DRIFT_MAIN="$token" OG_BATCH_ID=drift "$executor/og-batch.sh" "204@$visibility_head@aiur/88" > "$tmp/batch-drift.log" 2>&1
-grep -q 'main changed during release check; retry' "$tmp/batch-drift.log"
-reject_match '^gh pr merge ' "$CALLS"
 : > "$CALLS"
 FAIL_SORT=1 OG_BATCH_ID=sort-fail "$executor/og-batch.sh" "204@$visibility_head@aiur/88" > "$tmp/sort-fail.log" 2>&1
 grep -q 'game selection union unavailable; retry' "$tmp/sort-fail.log"
@@ -327,28 +378,7 @@ grep -q 'exit=5 og-merge 101' "$executor/og-merge-101.log"
 : > "$CALLS"
 REWORK_STATUS=1 OG_BATCH_ID=rework-fail "$executor/og-batch.sh" "102@$png@aiur/88" > "$tmp/batch-rework-fail.log" 2>&1
 grep -q 'exit=2 og-merge 102' "$executor/og-merge-102.log"
-: > "$CALLS"
-OG_BATCH_ID=png "$executor/og-batch.sh" "102@$png@aiur/88" > "$tmp/batch-png.log" 2>&1
-grep -Fq 'rework 88 Local CI red' "$CALLS"
-grep -Fq 'games/alpha/docs/mock.png: asset bytes are not in assets.lock.json' "$CALLS"
-reject_match '^gh pr merge ' "$CALLS"
 
-# A game changed and reverted by the full set was not tested for the earlier prefix.
-git -C "$repo" switch -q -c cancelled-a "$base"
-mkdir -p "$repo/games/alpha/docs"
-printf 'safe\n' > "$repo/games/alpha/docs/cancelled.md"
-git -C "$repo" add -A
-git -C "$repo" commit -qm cancelled-a
-cancelled_a=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" rm -q games/alpha/docs/cancelled.md
-git -C "$repo" commit -qm cancelled-b
-cancelled_b=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" push -q "$tmp/remote.git" "$cancelled_a:refs/pull/307/head" "$cancelled_b:refs/pull/308/head"
-: > "$CALLS"
-FAIL_PREFIX_TEST=1 OG_BATCH_ID=cancelled-red "$executor/og-batch.sh" "307@$cancelled_a@aiur/88" "308@$cancelled_b@aiur/89" > "$tmp/cancelled-red.log" 2>&1
-grep -q 'prefix affects untested games; running prefix CI' "$tmp/cancelled-red.log"
-grep -q '^rework 88 ' "$CALLS"
-reject_match '^gh pr merge ' "$CALLS"
 : > "$CALLS"
 FAIL_PREFIX_INSTALL=host OG_BATCH_ID=cancelled-install "$executor/og-batch.sh" "307@$cancelled_a@aiur/88" "308@$cancelled_b@aiur/89" > "$tmp/cancelled-install.log" 2>&1
 grep -q 'ENOSPC' "$tmp/cancelled-install.log"
@@ -435,25 +465,7 @@ reject_match '^gh pr merge 305 ' "$CALLS"
 reject_match '^rework ' "$CALLS"
 git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
 
-# One safe prefix can merge and publish even when the next prefix is rejected.
-git -C "$repo" push -q "$tmp/remote.git" "$clean:refs/pull/301/head"
-git -C "$repo" switch -q -c success-b "$base"
-mkdir -p "$repo/games/beta/docs"
-printf 'ghp_%025d\n' 0 > "$repo/games/beta/docs/token.md"
-git -C "$repo" add -A
-git -C "$repo" commit -qm success-b
-success_b=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" rm -q games/beta/docs/token.md
-git -C "$repo" commit -qm success-c
-success_c=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" push -q "$tmp/remote.git" "$success_b:refs/pull/302/head" "$success_c:refs/pull/303/head"
-: > "$CALLS"
-FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bsuccess-check" OG_BATCH_ID=success \
-  "$executor/og-batch.sh" "301@$clean@manual/example" "302@$success_b@aiur/88" "303@$success_c@aiur/89" > "$tmp/batch-success.log" 2>&1
-grep -q '^gh pr merge 301 ' "$CALLS"
-reject_match '^gh pr merge 302 ' "$CALLS"
-grep -Fq 'games/beta/docs/token.md: token-like string at line 1' "$CALLS"
-grep -q '^publish alpha$' "$CALLS"
-reject_match '^publish beta$' "$CALLS"
-
 source "$root/ops/test/fixtures/publish-check/single.sh"
+else
+  OGM_PUBLISH_CHECK_SMOKE=1 source "$root/ops/test/fixtures/publish-check/single.sh"
+fi

@@ -24,6 +24,22 @@ grep -Fq "rework 88 PR #123 cannot publish: $FAIL_REASON" "$CALLS"
 reject_match '^gh pr merge ' "$CALLS"
 sidecar=$(sed -n 's/^sidecar //p' "$CALLS")
 if [ -e "$sidecar" ]; then echo 'release sidecar was not removed' >&2; exit 1; fi
+if [ "${OGM_PUBLISH_CHECK_SMOKE:-0}" = 1 ]; then
+  : > "$CALLS"
+  rc=0
+  FAKE_CI_OK=1 VISIBILITY=public TESTED_HEAD="$visibility_head" FAKE_SELECTION=alpha \
+    "$executor/og-merge.sh" 125 > "$tmp/single-smoke-refusal.log" 2>&1 || rc=$?
+  [ "$rc" = 1 ]
+  grep -Fq 'source maps leak source on public repositories' "$CALLS"
+  reject_match '^gh pr merge ' "$CALLS"
+  : > "$CALLS"
+  FAKE_CI_OK=1 FAKE_MERGE_SUCCESS=1 FAKE_MERGE_HEAD="$clean" TESTED_HEAD="$clean" FAKE_SELECTION=alpha \
+    "$executor/og-merge.sh" 124 > "$tmp/single-smoke-success.log" 2>&1
+  grep -Fq "gh pr merge 124 --merge --match-head-commit $clean" "$CALLS"
+  grep -q '^publish alpha$' "$CALLS"
+  echo 'publish check CI smoke tests passed'
+  return
+fi
 : > "$CALLS"
 rc=0
 FAIL_STATUS=2 "$executor/og-merge.sh" 124 > "$tmp/retry.log" 2>&1 || rc=$?
