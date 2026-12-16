@@ -10,10 +10,13 @@ afterEach(() => {
   for (const repo of scratch.splice(0)) rmSync(repo, { recursive: true, force: true });
 });
 
-function repoFixture() {
+function repoFixture({ unreadableLockfile = false } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'ogm-release-note-guard-'));
   scratch.push(repo);
   const git = (args: string[]) => {
+    if (unreadableLockfile && args[0] === 'show' && args[1]?.endsWith(':pnpm-lock.yaml')) {
+      return { ok: false, out: '', err: 'unavailable blob' };
+    }
     const result = spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
     return { ok: result.status === 0, out: result.stdout ?? '', err: result.stderr ?? '' };
   };
@@ -121,6 +124,14 @@ it('requires a note per game when shared player-facing files change', () => {
   write('packages/engine/src/main.ts');
   note('cellar');
   expect(check()).toEqual([expect.stringContaining('games/blobs/release-notes/42.json')]);
+});
+
+it('reports a Git read failure when a modified lockfile blob is unavailable', () => {
+  const { write, note, check } = repoFixture({ unreadableLockfile: true });
+  write('games/cellar/package.json', '{}');
+  write('pnpm-lock.yaml', '{"importers":{"games/blobs":{},"games/cellar":{"dependencies":{"phaser":"4.1.0"}}}}');
+  note('cellar');
+  expect(check).toThrow('Could not read the changed lockfile for release notes.');
 });
 
 it('allows an executor core bump limited to generated core pins', () => {

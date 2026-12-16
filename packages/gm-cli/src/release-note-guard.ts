@@ -5,17 +5,19 @@ import {
   isCoreBumpRelease,
   isGameScopedReleaseLockfile,
   isInternalReleasePath,
+  type ReleaseFileChange,
 } from './release-note-paths.js';
 
 const gamePath = /^games\/([a-z0-9][a-z0-9-]*)\/(.+)$/su;
 const ticketNote = /^release-notes\/[1-9][0-9]*\.json$/u;
 
-function hasSharedChanges(git: ReleaseGit, base: string, head: string, paths: string[]): boolean {
+function hasSharedChanges(git: ReleaseGit, base: string, head: string, changes: ReleaseFileChange[]): boolean {
+  const paths = changes.map(({ path }) => path);
   return (
     paths.some(
       (path) => path === 'packages' || path.startsWith('packages/') || path === 'vendor' || path.startsWith('vendor/'),
     ) ||
-    (paths.includes('pnpm-lock.yaml') && !isGameScopedReleaseLockfile(git, base, head, paths))
+    (paths.includes('pnpm-lock.yaml') && !isGameScopedReleaseLockfile(git, base, head, changes))
   );
 }
 
@@ -46,7 +48,7 @@ export function releaseNoteProblems({
   if (branch === 'executor/core-bump' && isCoreBumpRelease(paths)) return [];
 
   const ticket = /^aiur\/([1-9][0-9]*)(?:$|[-/])/u.exec(branch)?.[1];
-  const required = new Set(hasSharedChanges(git, base, head, paths) ? sharedGames(git, head) : []);
+  const required = new Set(hasSharedChanges(git, base, head, changes) ? sharedGames(git, head) : []);
   const classified = new Set<string>();
   const invalid = new Set<string>();
   const problems: string[] = [];

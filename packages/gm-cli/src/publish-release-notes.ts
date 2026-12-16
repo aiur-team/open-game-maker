@@ -32,7 +32,7 @@ function relevantFiles(git: ReleaseGit, sha: string, subject: string, repoPath: 
   const changedPaths = files.map(({ path }) => path);
   if (/^Merge pull request #\d+ from [^/]+\/executor\/core-bump$/u.test(subject) && isCoreBumpRelease(changedPaths))
     return [];
-  const gameScopedLockfile = isGameScopedReleaseLockfile(git, `${sha}^`, sha, changedPaths);
+  const gameScopedLockfile = isGameScopedReleaseLockfile(git, `${sha}^`, sha, files);
   return files.filter(
     ({ path }) =>
       !(gameScopedLockfile && path === 'pnpm-lock.yaml') &&

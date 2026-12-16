@@ -26,9 +26,9 @@ diff or unavailable check retries without sending a PR to rework.
 1. After this core PR merges, update the publisher's trusted core checkout and build
    `@ogm/gm-cli` there. Confirm the checkout configured in the host scripts has
    `packages/gm-cli/dist/release-note-guard-helper.js`.
-2. With the game merge workers drained, copy the host's `og-batch.sh` and `og-local-ci.sh`
-   to a scratch directory. Apply `og-release-note-guard.patch` there with
-   `patch --batch --fuzz=0 -p0` and run `bash -n` on both scripts. Stage the replacements
+2. With the game merge workers drained, copy the host's `og-batch.sh`, `og-local-ci.sh` and
+   `og-rework.sh` to a scratch directory. Apply `og-release-note-guard.patch` there with
+   `patch --batch --fuzz=0 -p0` and run `bash -n` on all three scripts. Stage the replacements
    beside their live paths, preserve modes, then rename into place.
 3. Apply `og-release-note-prompt.patch` with the same patch flags from the root of a scratch
    copy of Open-Games containing `.aiur/prompt.md`, then install that prompt for new worker runs.

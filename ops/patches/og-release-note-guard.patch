@@ -55,3 +55,14 @@
 +fi
  echo "$want" > "$(dirname "$(readlink -f "$0")")/.og-ci-$P.sha"   # og-merge merges only this tested head (2026-11-13)
  fi
+--- og-rework.sh
++++ og-rework.sh
+@@ -11,6 +11,6 @@
+ # c40 2026-12-06: fall back on anything that is not a confirmed rework (og#1410 at 20:53Z: an unrecognised result left it in human-review, unreworked).
+ case "$o" in *resumed*|*queued*|*recorded*|*'reads the reason'*|*decision=allow*) ;; *)   # aiur refuses rework at a full fleet (reported 2026-11-15): leave the reason as a comment and requeue
+-  timeout 60 gh issue comment "$1" -R $R --body "Executor (host-steps): $2" >/dev/null 2>&1
+-  timeout 60 gh issue edit "$1" -R $R --remove-label agent:human-review --remove-label agent:in-progress --remove-label agent:ci-wait --remove-label agent:ci-red --add-label agent:rework >/dev/null 2>&1
++  timeout 60 gh issue comment "$1" -R $R --body "Executor (host-steps): $2" >/dev/null 2>&1 || { [ ! -e "$D/.aiur-paused" ] || exit 2; }
++  timeout 60 gh issue edit "$1" -R $R --remove-label agent:human-review --remove-label agent:in-progress --remove-label agent:ci-wait --remove-label agent:ci-red --add-label agent:rework >/dev/null 2>&1 || { [ ! -e "$D/.aiur-paused" ] || exit 2; }
+   [ -e "$D/.aiur-paused" ] && exit 0
+   q=$(cd "$HOME/games/open-games" && timeout 100 "$D/retry.sh" --todo "$1" 2>&1 | tail -1); echo "$q"

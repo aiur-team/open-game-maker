@@ -1,11 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { CommandError } from './command.js';
 import type { ReleaseGit } from './publish-history.js';
 
 const internalDirectories = new Set(['qa', 'docs', 'review', 'tests']);
 
 const gamePackage = /^games\/[a-z0-9][a-z0-9-]*\/package\.json$/u;
+export type ReleaseFileChange = { status: string; path: string };
 
 const lockEntries = z.record(z.string(), z.unknown());
 const releaseLockfile = z.looseObject({
@@ -19,7 +21,7 @@ export function changedReleaseFiles(git: ReleaseGit, base: string, head: string)
   const diff = git(['diff', '--no-renames', '--name-status', '-z', base, head, '--']);
   if (!diff.ok) return;
   const fields = diff.out.split('\0').slice(0, -1);
-  const changes: { status: string; path: string }[] = [];
+  const changes: ReleaseFileChange[] = [];
   for (let index = 0; index < fields.length; index += 2) {
     const status = fields[index];
     const path = fields[index + 1];
@@ -38,8 +40,14 @@ export function isInternalReleasePath(path: string, repoPath: string): boolean {
 }
 
 /** Scope an importer update only when shared settings and existing package resolutions are unchanged. */
-export function isGameScopedReleaseLockfile(git: ReleaseGit, base: string, head: string, paths: string[]): boolean {
-  if (!paths.includes('pnpm-lock.yaml')) return false;
+export function isGameScopedReleaseLockfile(
+  git: ReleaseGit,
+  base: string,
+  head: string,
+  changes: ReleaseFileChange[],
+): boolean {
+  if (!changes.some(({ path, status }) => path === 'pnpm-lock.yaml' && status === 'M')) return false;
+  const paths = changes.map(({ path }) => path);
   const gameImporters = new Set(
     paths.filter((path) => gamePackage.test(path)).map((path) => path.slice(0, path.lastIndexOf('/'))),
   );
@@ -51,7 +59,7 @@ export function isGameScopedReleaseLockfile(git: ReleaseGit, base: string, head:
   }
   const readLock = (revision: string) => {
     const blob = git(['show', `${revision}:pnpm-lock.yaml`]);
-    if (!blob.ok) return;
+    if (!blob.ok) throw new CommandError('Could not read the changed lockfile for release notes.');
     try {
       return releaseLockfile.safeParse(parse(blob.out)).data;
     } catch {
