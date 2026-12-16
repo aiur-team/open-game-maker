@@ -29,6 +29,11 @@ it('loads compatible saves directly from their rows and explains the consequence
   expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('PlayView.dc.html?save=current');
   expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('PlayView.dc.html?save=previous');
   expect(rows[2].querySelector('[disabled]')?.textContent).toContain('Load');
+  expect(rows.map((row) => row.querySelector('a, button')?.getAttribute('aria-label'))).toEqual([
+    'Load the save from today at 09:10',
+    'Load the save from yesterday at 21:44',
+    'Load the save from yesterday at 18:02',
+  ]);
   expect(text(rows[2])).toContain('Newer version');
   expect(text(rows[1])).toContain('Updates on load');
   expect(text(history)).toContain('Loading replaces unsaved progress');
@@ -64,6 +69,12 @@ it.each(['landscape', 'desktop'])('keeps %s layout and returns from history to t
   const back = new URL(history.querySelector('a[aria-label="Back"]').getAttribute('href'), 'https://preview.test/project/SavesRecovery1386.dc.html');
   expect(back.searchParams.get('state')).toBe('conflict');
   expect(back.searchParams.get('layout')).toBe(layout);
+  const load = history.querySelector('.sr-row a');
+  const target = new URL(load.getAttribute('href'), 'https://preview.test/project/SavesRecovery1386.dc.html');
+  expect(target.pathname.split('/').pop()).toBe(layout === 'landscape' ? 'CellarPlayLandscape.dc.html' : 'ProdPlayGcDesktop.dc.html');
+  expect(target.searchParams.get('save')).toBe('current');
+  const play = preview(target.pathname.split('/').pop() + target.search);
+  expect(play.querySelector('div').style.width).toBe(layout === 'landscape' ? '844px' : '1440px');
 });
 
 it('checks a copy against the game and account and requires explicit legacy attribution', () => {

@@ -36,7 +36,6 @@ body{margin:0;background:#0f0e16}
 .sr-identity+.sr-identity{border-top:1px solid var(--rule)}
 .sr-identity span{color:var(--muted)}
 .sr-identity strong{font-weight:800;text-align:right}
-.sr-history .u{min-height:76px}
 .sr-history .sr-row.off{opacity:.58}
 .sr-history .act:disabled{opacity:.6;cursor:default}
 .sr-plain{padding:4px 2px;color:var(--ink-2);line-height:1.45}
@@ -60,7 +59,7 @@ body{margin:0;background:#0f0e16}
 <div class="u sr-row"><img class="shot" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 14:32</span><span class="s">Not synced · v14</span></div><a class="act" href="SavesRecovery1386.dc.html?state=copy">Review</a></div>
 </div></section>
 <section class="sec"><h2 class="cap">Cloud</h2><div class="ulist">
-<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">Synced · v14</span></div><a class="act go" href="PlayView.dc.html?save=cloud">Load</a></div>
+<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">Synced · v14</span></div><a class="act go" href="PlayView.dc.html?save=cloud" aria-label="Load the cloud save from today at 09:10">Load</a></div>
 </div></section>
 <div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=choose">Import copy</a><a class="act" href="SavesRecovery1386.dc.html?state=history">History</a></div>
 </sc-if>
@@ -68,18 +67,18 @@ body{margin:0;background:#0f0e16}
 <sc-if value="{{copy}}" hint-placeholder-val="{{false}}">
 <p class="sub">This copy is on this device and has not synced. Loading replaces unsaved progress.</p>
 <div class="ulist"><div class="u sr-row"><img class="shot" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 14:32</span><span class="s">This device · v14</span></div></div></div>
-<div class="sr-actions"><a class="act go" href="PlayView.dc.html?save=local">Load copy</a><a class="act" href="SavesRecovery1386.dc.html?state=export">Export copy</a></div>
+<div class="sr-actions"><a class="act go" href="PlayView.dc.html?save=local" aria-label="Load the copy from today at 14:32">Load copy</a><a class="act" href="SavesRecovery1386.dc.html?state=export">Export copy</a></div>
 <div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=discard">Discard copy</a></div>
 </sc-if>
 
 <sc-if value="{{history}}" hint-placeholder-val="{{false}}">
 <p class="sub">Loading replaces unsaved progress.</p>
 <section class="sec"><h2 class="cap">Current</h2><div class="ulist sr-history">
-<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">v14 · revision 6</span></div><a class="act go" href="PlayView.dc.html?save=current">Load</a></div>
+<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">v14 · revision 6</span></div><a class="act go" href="PlayView.dc.html?save=current" aria-label="Load the save from today at 09:10">Load</a></div>
 </div></section>
 <section class="sec"><h2 class="cap">Earlier</h2><div class="ulist sr-history">
-<div class="u sr-row"><img class="shot" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 21:44</span><span class="s">v13 · Updates on load</span></div><a class="act go" href="PlayView.dc.html?save=previous">Load</a></div>
-<div class="u sr-row off"><img class="shot" src="/_blob/61ce756c37a2d33cfa09b46f8efab54c" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 18:02</span><span class="s">v15 · Newer version</span></div><button class="act" type="button" disabled>Load</button></div>
+<div class="u sr-row"><img class="shot" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 21:44</span><span class="s">v13 · Updates on load</span></div><a class="act go" href="PlayView.dc.html?save=previous" aria-label="Load the save from yesterday at 21:44">Load</a></div>
+<div class="u sr-row off"><img class="shot" src="/_blob/61ce756c37a2d33cfa09b46f8efab54c" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 18:02</span><span class="s">v15 · Newer version</span></div><button class="act" type="button" aria-label="Load the save from yesterday at 18:02" disabled>Load</button></div>
 </div></section>
 </sc-if>
 
@@ -149,6 +148,8 @@ class Component extends DCLogic {
         var href = link.getAttribute('href');
         if (href.indexOf('?state=') === 0 || href.indexOf('SavesRecovery1386.dc.html?state=') === 0)
           link.setAttribute('href', href + '&layout=' + layout);
+        else if (href.indexOf('PlayView.dc.html?save=') === 0 && layout !== 'phone')
+          link.setAttribute('href', href.replace('PlayView.dc.html', layout === 'desktop' ? 'ProdPlayGcDesktop.dc.html' : 'CellarPlayLandscape.dc.html'));
         else if (href === 'Saves.dc.html' && layout !== 'phone')
           link.setAttribute('href', layout === 'desktop' ? 'SavesDesktop.dc.html' : 'SavesLandscape.dc.html');
         else if (href === 'PauseMenu.dc.html' && layout === 'landscape')
