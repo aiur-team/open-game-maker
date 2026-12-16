@@ -9,7 +9,7 @@ import {
   swipeDeckFailures,
 } from '../../../packages/gm-cli/src/qa-review-checks';
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
 import { capturePhone } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
@@ -239,14 +239,14 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   });
   await page.route(/\/review-rounds\/r1\/answer$/, (route) => {
     roundAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.route(/\/review-rounds\/r1\/status$/, (route) =>
     json(route, { status: roundAnswer ? 'sent' : 'pending' }),
   );
   await page.route(/\/commands\/d\/answer$/, (route) => {
     choiceAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.goto('/all');
   // The prod review E2E's own step (#891): if this path changes, the prod run would break, so CI fails here first.
@@ -513,15 +513,15 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-deck-1');
   await page.getByRole('button', { name: 'Pastel' }).click();
   await page.getByRole('button', { name: 'Next decision' }).click();
-
   await expect(page.getByRole('dialog', { name: 'Jump feel' })).toBeVisible();
   await page.getByRole('button', { name: 'Snappy' }).click();
   await capturePhone(page, testInfo, 'decisions-deck-next');
   await page.getByRole('button', { name: 'Next decision' }).click();
-
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toBeVisible();
-  await page.getByRole('button', { name: 'One minute' }).click();
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toHaveCount(0);
+  const lastDecision = page.getByRole('dialog', { name: 'Level length' });
+  await lastDecision.getByRole('button', { name: 'One minute' }).click();
+  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('Picked One minute');
+  await lastDecision.getByRole('button', { name: 'Close' }).click();
+  await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([
     { decision: 'd_blobs_1', option: 'o2' },
     { decision: 'd_blobs_2', option: 'o2' },
@@ -634,7 +634,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
         open.findIndex((candidate) => candidate.decision_id === answer[1]),
         1,
       );
-      return json(route, { status: 'answered', decision_id: answer[1], option_id: option });
+      return authenticatedJson(route, { status: 'answered', decision_id: answer[1], option_id: option });
     }
     if (url.pathname === '/api/v1/notifications/stream') {
       return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' });

@@ -6,6 +6,7 @@ import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { CommandReviewCard } from './CommandReviewCard';
 import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { ledgerChoice, ledgerSummary } from './decision-choice';
 import { useWorkerReviews } from './useWorkerReviews';
 import './review-inbox.css';
 import '../commands-inbox/review-deck.css';
@@ -135,11 +136,8 @@ export function ConversationReviews({
             <AnsweredReviewCard
               key={`answered:${entry.item.id}`}
               title={entry.item.title}
-              summary={[
-                ...entry.item.likes.map((item) => `Liked ${item.label}`),
-                ...entry.item.dislikes.map((item) => `Disliked ${item.label}${item.reason ? `: ${item.reason}` : ''}`),
-                ...(entry.item.notes ? [entry.item.notes] : []),
-              ].join(' · ')}
+              choice={ledgerChoice(entry.item)}
+              summary={ledgerSummary(entry.item)}
             />
           );
         if (entry.kind === 'answered-round')
@@ -147,6 +145,15 @@ export function ConversationReviews({
             <AnsweredReviewCard
               key={`answered-round:${entry.item.id}`}
               title={entry.item.question ?? `Ticket ${ticket}`}
+              choice={
+                entry.item.verdict === 'approved'
+                  ? 'Looks right'
+                  : entry.item.verdict === 'needs_work'
+                    ? 'Needs work'
+                    : entry.item.verdict === 'kill'
+                      ? 'Stopped'
+                      : undefined
+              }
               summary={
                 entry.item.verdict === 'approved'
                   ? 'Approved'
@@ -164,11 +171,18 @@ export function ConversationReviews({
           );
         const review = entry.item;
         return review.kind === 'round' ? (
-          <RoundCard key={`round:${review.round.id}`} gameId={gameId} round={review.round} onAnswered={onAnswered} />
+          <RoundCard
+            key={`round:${review.round.id}`}
+            gameId={gameId}
+            round={review.round}
+            creatorId={creatorId}
+            onAnswered={onAnswered}
+          />
         ) : (
           <PreviewCard
             key={`preview:${review.preview.buildId}`}
             gameId={gameId}
+            creatorId={creatorId}
             preview={review.preview}
             onAnswered={onAnswered}
             {...(review.kind === 'preview' ? { roundId: review.round.id, media: review.round.media } : {})}
