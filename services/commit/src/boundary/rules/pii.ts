@@ -15,6 +15,9 @@ const MIXED_NUMERIC_TOKEN = /(?<![\w.-])\d+(?:[.-]\d+)+(?![\w-]|\.\d)/gu;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const STREET =
   /\b\d{1,6}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,3}\s+(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|court|ct)\b/iu;
+const TECHNICAL_PROFILE_PREFIX = String.raw`\b(?:browser|performance|colou?r)\s+`;
+const TECHNICAL_PROFILE_TERM = new RegExp(`^${TECHNICAL_PROFILE_PREFIX}profiles?$`, 'iu');
+const GENERIC_PROFILE_TERM = /^profiles?$/iu;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -33,8 +36,12 @@ export const piiRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   const profilePatterns = input.profileNames
     .map((term) => term.trim())
-    .filter((term) => term.length > 1)
-    .map((term) => new RegExp(`\\b${escapeRegex(term)}\\b`, 'iu'));
+    .filter((term) => term.length > 1 && !TECHNICAL_PROFILE_TERM.test(term))
+    .map((term) => {
+      // Exempt only the technical occurrence so a personal term on the same line still matches.
+      const prefix = GENERIC_PROFILE_TERM.test(term) ? `(?<!${TECHNICAL_PROFILE_PREFIX})` : '';
+      return new RegExp(`${prefix}\\b${escapeRegex(term)}\\b`, 'iu');
+    });
 
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || file.binary) continue;

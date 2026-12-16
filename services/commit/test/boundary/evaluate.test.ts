@@ -49,6 +49,43 @@ describe('boundary evaluator', () => {
     expect(evaluateTree({ ...clean, draft: false })).toEqual({ allowed: true, reasons: [] });
   });
 
+  it.each([
+    { terms: ['profile', 'profiles'], label: 'generic terms' },
+    {
+      terms: ['Browser Profile', 'Browser Profiles', 'Performance Profile', 'Color Profile'],
+      label: 'complete phrases',
+    },
+  ])('allows technical profile descriptions with $label in the profile list', ({ terms }) => {
+    const content = [
+      'Run with isolated browser profiles.',
+      'Check the other Browser Profile, the performance profile, and the color profile.',
+    ].join('\n');
+    const notes = {
+      path: 'qa/acceptance.md',
+      status: 'added' as const,
+      bytes: Buffer.byteLength(content),
+      sha256: 'a'.repeat(64),
+      binary: false,
+      content,
+    };
+    const release = input({ draft: false, profileNames: [...terms, 'Alice Example'], files: [notes] });
+    expect(evaluateTree(release)).toEqual({ allowed: true, reasons: [] });
+
+    const withPersonalDetails = `${content}\nBrowser profile for player profile: Alice Example (alice@example.com).`;
+    expect(
+      evaluateTree({
+        ...release,
+        files: [{ ...notes, content: withPersonalDetails, bytes: Buffer.byteLength(withPersonalDetails) }],
+      }),
+    ).toEqual({
+      allowed: false,
+      reasons: [
+        { code: 'pii', path: notes.path, detail: 'personal information (profile term) at line 3' },
+        { code: 'pii', path: notes.path, detail: 'personal information (email address) at line 3' },
+      ],
+    });
+  });
+
   it('runs every rule without short-circuiting', () => {
     const verdict = evaluateTree(
       input({
