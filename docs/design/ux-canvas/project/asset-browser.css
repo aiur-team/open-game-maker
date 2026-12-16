@@ -150,7 +150,12 @@
 .ab-pack-thumb{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;overflow:hidden;background:#1a1824;color:var(--muted)}
 .ab-pack-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1a1824}
 .ab-pack-thumb img.px{image-rendering:pixelated}.ab-pack-thumb img.cover{object-fit:cover}.ab-pack-thumb img[hidden]{display:none}
+.ab-pack-thumb.stack{overflow:visible;background:transparent}
+.ab-pack-thumb.stack img{inset:auto;width:32px;height:32px;border-radius:7px;background:#302b39;outline:1px solid rgba(242,234,214,.45)}
+.ab-pack-thumb.stack img:first-of-type{left:-8px;bottom:0}
+.ab-pack-thumb.stack img:nth-of-type(2){right:0;top:0}
 .ab-rail .ab-pack-thumb{width:36px;height:36px}
+.ab-rail .ab-pack-thumb.stack img{width:26px;height:26px}
 .ab-ck .nm{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .ab-ck .cnt{flex:none}
 .ab-filter-sheet{max-height:calc(100% - 20px);z-index:10}

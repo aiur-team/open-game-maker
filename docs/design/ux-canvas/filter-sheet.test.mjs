@@ -58,6 +58,46 @@ it('shows matching catalogue images for pack filters on phone and desktop', () =
   expect(row.querySelector('.ab-pack-thumb img')?.getAttribute('src')).toContain('2f990f2e76e5e08942d756e1a93294e8');
 });
 
+it('stacks item previews for multi-item packs on phone and desktop', () => {
+  const phone = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/characters' });
+  button(phone, 'Filter by pack').click();
+  const pack = button(sheet(phone), 'SSI 2D Character Pack 2');
+  const sources = Array.from(pack.querySelectorAll('.ab-pack-thumb img'), (image) => image.getAttribute('src'));
+  expect(sources).toEqual([
+    expect.stringContaining('2f990f2e76e5e08942d756e1a93294e8'),
+    expect.stringContaining('be6decd04f7619f238e27410fe00f9cd'),
+  ]);
+  const extra = pack.querySelectorAll('.ab-pack-thumb img')[1];
+  extra.dispatchEvent(new Event('error'));
+  expect(extra.hidden).toBe(true);
+  extra.dispatchEvent(new Event('load'));
+  expect(extra.hidden).toBe(false);
+  const crossCategory = button(sheet(phone), 'SSI Fantasy Tileset Isometric');
+  expect(Array.from(crossCategory.querySelectorAll('.ab-pack-thumb img'), (image) => image.getAttribute('src'))).toEqual([
+    expect.stringContaining('5e13d91aba568994ed4a0c4657ed2c51'),
+    expect.stringContaining('119c33ececd311531eabf0650a0cc0f8'),
+  ]);
+  expect(button(sheet(phone), 'SSI 2D Character Knight').querySelectorAll('.ab-pack-thumb img')).toHaveLength(1);
+  pack.click();
+  expect(button(sheet(phone), 'SSI 2D Character Pack 2').querySelectorAll('.ab-pack-thumb img')).toHaveLength(1);
+  expect(button(sheet(phone), 'SSI Fantasy Tileset Isometric').querySelectorAll('.ab-pack-thumb img')).toHaveLength(1);
+
+  const desktop = preview('AssetBrowser.dc.html', { wide: true, game: true, start: 'visual/pixel/ssi/characters' });
+  button(desktop, 'All assets').click();
+  expect(button(desktop.querySelector('.ab-rail'), 'SSI 2D Character Pack 2').querySelectorAll('.ab-pack-thumb img'))
+    .toHaveLength(2);
+
+  const monsters = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/monsters' });
+  button(monsters, 'Filter by pack').click();
+  expect(button(sheet(monsters), 'SSI 2D HD Undead Pack 1').querySelectorAll('.ab-pack-thumb img')).toHaveLength(2);
+
+  const audio = preview('AssetBrowser.dc.html', { start: 'audio/music/chip/abschip' });
+  button(audio, 'Filter by pack').click();
+  const covers = Array.from(button(sheet(audio), 'Abstraction: Chiptune').querySelectorAll('.ab-pack-thumb img'));
+  expect(covers).toHaveLength(2);
+  expect(covers[0].getAttribute('src')).toBe(covers[1].getAttribute('src'));
+});
+
 it('keeps a selected pack image after its assets leave scope and uses a placeholder for example packs', () => {
   const allowlist = preview('AssetBrowser.dc.html', {
     surface: 'allowlist',
