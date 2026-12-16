@@ -42,14 +42,7 @@ describe('renderInstanceTemplate', () => {
     });
   });
 
-  it('keeps asset bytes out of git while retaining asset references', () => {
-    const ignore = file('.gitignore').split('\n');
-    expect(ignore).toEqual(expect.arrayContaining(['*.glb', '*.mp3', '*.png', '!**/assets.lock.json']));
-    expect(file('games/README.md')).toContain('assets.lock.json');
-  });
-
-  // Review evidence a PR links must be committable, or it lives only in the worker's workspace and dies with it.
-  it('lets review sheets be committed while other images stay ignored', () => {
+  it('allows game-owned assets and review evidence while ignoring local and generated files', () => {
     const root = mkdtempSync(join(tmpdir(), 'instance-ignore-'));
     execFileSync('git', ['init', '-q'], { cwd: root });
     writeFileSync(join(root, '.gitignore'), file('.gitignore'));
@@ -61,9 +54,28 @@ describe('renderInstanceTemplate', () => {
         return false;
       }
     };
-    expect(ignored('games/blobs/review/208/sheet-390x844.png')).toBe(false);
-    expect(ignored('games/blobs/shots/tablet/t2.png')).toBe(true);
-    expect(ignored('assets-local/review/blobs/208/sheet-390x844.png')).toBe(true);
+    for (const path of [
+      'games/blobs/assets/sprites/hero.png',
+      'games/blobs/public/music/theme.mp3',
+      'games/blobs/models/hero.glb',
+      'games/blobs/review/208/sheet-390x844.png',
+      'games/blobs/assets.lock.json',
+    ]) {
+      expect(ignored(path), path).toBe(false);
+    }
+    for (const path of [
+      'games/blobs/shots/tablet/t2.png',
+      'games/blobs/node_modules/dependency/icon.png',
+      'games/blobs/dist/sprite.png',
+      'games/blobs/.gm/cache/icon.png',
+      'games/blobs/.pnpm-store/cache.tar',
+      'assets-local/review/blobs/208/sheet-390x844.png',
+      'games/blobs/assets-local/private.png',
+      'other/library/sprite.png',
+    ]) {
+      expect(ignored(path), path).toBe(true);
+    }
+    expect(file('games/README.md')).toContain('assets.lock.json');
   });
 
   it('runs only changed workspace packages on pull requests', () => {

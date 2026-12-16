@@ -1,9 +1,4 @@
-node_modules/
-.pnpm-store/
-.gm/
-dist/
-
-# Current guard: common asset types are ignored, including game-owned assets.
+# Library and other assets outside games stay local; game-owned assets may be tracked.
 *.aac
 *.flac
 *.gif
@@ -19,7 +14,15 @@ dist/
 *.webm
 *.webp
 !**/assets.lock.json
+!games/*/**
+
+# Local caches, build output and temporary captures must not be committed.
+node_modules/
+.pnpm-store/
+.gm/
+dist/
+assets-local/
+shots/
 
 # Sheets, stills and clips a pull request links are review evidence, not game assets: commit them under
 # games/<game>/review/<ticket>/ so they outlive the worker's workspace (`gm look evidence`).
-!games/*/review/**
