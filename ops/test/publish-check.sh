@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; printf "publish-check failed at line %s (exit %s): %s\n" "$LINENO" "$rc" "$BASH_COMMAND" >&2' ERR
+export TMPDIR="${TMPDIR:-/tmp}"
 root=$(git -C "$(dirname "$0")/../.." rev-parse --show-toplevel)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/publish-check.XXXXXX")
 trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$tmp"' EXIT
