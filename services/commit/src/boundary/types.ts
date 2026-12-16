@@ -36,6 +36,8 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** Publish checks return every finding so one run can diagnose the whole game. */
+  reportAllFindings?: boolean;
 };
 
 export type BoundaryRule = (input: BoundaryInput) => BoundaryReason[];

@@ -128,9 +128,12 @@ export class RealBoundaryGate implements BoundaryGate {
         profileNames,
         ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
       });
-      return evaluateBoundary(
-        input.kind === 'release' && input.privateInstance === true ? { ...tree, privateInstance: true } : tree,
-      );
+      if (input.kind !== 'release') return evaluateBoundary(tree);
+      return evaluateBoundary({
+        ...tree,
+        ...(input.privateInstance === true ? { privateInstance: true } : {}),
+        reportAllFindings: true,
+      });
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
       return gateError(error);

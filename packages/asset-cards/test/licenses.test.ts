@@ -134,3 +134,16 @@ it('keeps the owned Warfare expansion private and available for local game use',
   });
   expect(license?.ceiling.uses).toContain('in-game');
 });
+
+it('keeps the Black Friday non-commercial and AI-training limits in the licence ceilings', () => {
+  expect(licenseFor('LicenseRef-bdragon-free-noncommercial')?.ceiling).toMatchObject({
+    audience: 'private',
+    redistribution: 'none',
+  });
+  expect(licenseFor('LicenseRef-untiedgames')?.ceiling).toEqual({
+    uses: ['in-game', 'placeholder', 'derive-layout', 'vision-input'],
+    audience: 'public',
+    redistribution: 'in-build',
+    attribution: 'Super Pixel Effects Gigapack - Will Tice / unTied Games',
+  });
+});

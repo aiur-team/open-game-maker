@@ -119,7 +119,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   runtime.attachInput({ mapping: { keyboard: {}, touch: 'tap', gamepad: {}, pointerLock: false } });
   runtime.onStep((_dt, frames) => {
     if (!ejs.EJS_emulator?.gameManager) return;
-    for (const frame of frames) input?.accept(frame);
+    input?.step(frames);
   });
   const root = document.querySelector<HTMLElement>(selector);
   if (!root) throw new Error(`Missing emulator root ${selector}`);

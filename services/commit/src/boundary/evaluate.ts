@@ -1,5 +1,6 @@
 import type { BoundaryVerdict } from '@ogm/contracts';
 
+import { summarizeBoundaryVerdict } from '../result.js';
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
 import { pathRule } from './rules/path.js';
@@ -25,12 +26,9 @@ export function evaluateBoundary(
   input: BoundaryInput,
   rules: readonly BoundaryRule[] = boundaryRules,
 ): BoundaryVerdict {
-  const allReasons = rules.flatMap((rule) => rule(input));
-  const reasons =
-    allReasons.length <= 50
-      ? allReasons
-      : [...allReasons.slice(0, 50), { code: 'denylist' as const, detail: `… and ${allReasons.length - 50} more` }];
-  return { allowed: reasons.length === 0, reasons };
+  const reasons = rules.flatMap((rule) => rule(input));
+  const verdict = { allowed: reasons.length === 0, reasons };
+  return input.reportAllFindings ? verdict : summarizeBoundaryVerdict(verdict);
 }
 
 export function evaluateDiff(input: Omit<BoundaryInput, 'mode'>): BoundaryVerdict {
