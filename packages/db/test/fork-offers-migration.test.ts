@@ -45,6 +45,8 @@ it.each([false, true])('renames offers and preserves existing foreign key violat
       '20261215205305_game_imports.sql',
       '20261215205306_game_conversation.sql',
       '20261216133619_fork_offer_source.sql',
+      '20261216150929_fork_merge_gate.sql',
+      '20261216152656_fork_offer_repository.sql',
     ]);
     expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(
       oldRows.map((row) => ({
@@ -53,6 +55,9 @@ it.each([false, true])('renames offers and preserves existing foreign key violat
         source_base_git_sha: null,
         source_build_id: null,
         source_git_sha: null,
+        source_owner: null,
+        source_repo: null,
+        source_path: null,
       })),
     );
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'variant_offers%'").all()).toEqual([]);

@@ -1,10 +1,42 @@
-import type { DesignDoc, MergeConflict, Patch, SideDelta } from '@ogm/contracts';
+import type { DesignDoc, MergeConflict, Patch, SideDelta, Transaction } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 import { PatchTooLargeError, applyResolutions, buildSwitchFrom, sideDelta, validatePatches } from '@ogm/design-log';
 
 import { readChain } from '../design/store.js';
+import { EMPTY_BUILD_ID } from '../design/snapshot.js';
 
 export class UnsafeOfferDelta extends Error {}
+
+function trustedSwitch(transaction: Transaction) {
+  const markers = transaction.commands.filter(
+    (command) => command.op === 'invoke' && command.command === 'build.switch',
+  );
+  if (markers.length === 0) return undefined;
+  const switched = buildSwitchFrom(transaction);
+  if (
+    markers.length !== 1 ||
+    !switched ||
+    transaction.kind !== 'system' ||
+    transaction.actor !== 'system:builder' ||
+    switched.from === switched.to ||
+    transaction.baseBuildId !== switched.to
+  )
+    throw new UnsafeOfferDelta();
+  return switched;
+}
+
+/** Check all switches used to rewind a source build, including those after the offered range. */
+export function assertOfferBuildHistory(sqlite: Sqlite, branchId: string, baseRevision: number): void {
+  const leaf = readChain(sqlite, branchId).at(-1)!;
+  let current = leaf.branch.latestBuildId ?? EMPTY_BUILD_ID;
+  for (const transaction of [...leaf.txs].sort((left, right) => right.rev - left.rev)) {
+    if (transaction.rev <= baseRevision) break;
+    const switched = trustedSwitch(transaction);
+    if (!switched) continue;
+    if (switched.to !== current) throw new UnsafeOfferDelta();
+    current = switched.from;
+  }
+}
 
 function valueAt(doc: DesignDoc, path: Patch['path']): unknown {
   let value: unknown = doc;
@@ -78,13 +110,27 @@ export function offerSideDelta(
   sqlite: Sqlite,
   _base: DesignDoc,
   end: DesignDoc,
-  input: { branchId: string; fromRev: number; toRev: number; buildId: string },
+  input: { branchId: string; fromRev: number; toRev: number; buildId: string; baseBuildId?: string | null },
 ) {
   const chain = readChain(sqlite, input.branchId);
   const history = chain.at(-1)!.txs.filter((transaction) => transaction.rev <= input.toRev);
   const offered = history.filter((transaction) => transaction.rev >= input.fromRev);
-  if (offered.some((transaction) => buildSwitchFrom(transaction))) throw new UnsafeOfferDelta();
-  const active = offered.filter((transaction) => transaction.baseBuildId === input.buildId);
+  const hasSwitch = offered.some((transaction) =>
+    transaction.commands.some((command) => command.op === 'invoke' && command.command === 'build.switch'),
+  );
+  if (hasSwitch && input.baseBuildId === undefined) throw new UnsafeOfferDelta();
+  let current = input.baseBuildId ?? EMPTY_BUILD_ID;
+  const active = offered.filter((transaction) => {
+    const switched = trustedSwitch(transaction);
+    if (switched) {
+      if (switched.from !== current) throw new UnsafeOfferDelta();
+      current = switched.to;
+      return false;
+    }
+    if (hasSwitch && transaction.baseBuildId !== current) throw new UnsafeOfferDelta();
+    return hasSwitch || transaction.baseBuildId === input.buildId;
+  });
+  if (hasSwitch && current !== input.buildId) throw new UnsafeOfferDelta();
   const patches = active.flatMap((transaction) => transaction.patches);
   if (
     patches.some(
@@ -99,6 +145,22 @@ export function offerSideDelta(
   for (const patch of patches) {
     const after = valueAt(end, patch.path);
     if (typeof after === 'object' && after !== null) throw new UnsafeOfferDelta();
+  }
+  if (hasSwitch) {
+    // A build switch can reapply older private overrides. Only explicit writes in this offer may leave the source.
+    // If a rebase changed or dropped one, fail instead of substituting a value from outside the offered range.
+    const latest = new Map(patches.map((patch) => [JSON.stringify(patch.path), patch]));
+    for (const patch of latest.values()) {
+      let parent: unknown = end;
+      for (const part of patch.path.slice(0, -1)) {
+        if (typeof parent !== 'object' || parent === null || Array.isArray(parent) || !Object.hasOwn(parent, part))
+          throw new UnsafeOfferDelta();
+        parent = (parent as Record<string | number, unknown>)[part];
+      }
+      if (typeof parent !== 'object' || parent === null || Array.isArray(parent)) throw new UnsafeOfferDelta();
+      const after = valueAt(end, patch.path);
+      if (patch.op === 'remove' ? after !== undefined : !Object.is(after, patch.value)) throw new UnsafeOfferDelta();
+    }
   }
   return sideDelta(end, active, end, { preserveChunks: true });
 }

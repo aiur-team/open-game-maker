@@ -40,6 +40,7 @@ const gatedKinds = [
   'update_asset_allowlist',
   'lock_slot_assets',
   'merge',
+  'promote_fork_stage',
   'release',
   'restore_game',
   'set_visibility',
@@ -75,6 +76,51 @@ export class RealBoundaryGate implements BoundaryGate {
       }
 
       const github = await this.#app.forOwner(input.repository.owner);
+
+      if (input.kind === 'promote_fork_stage') {
+        const sha = required(input.sha, 'sha');
+        const baseSha = required(input.baseSha, 'baseSha');
+        const compared = await github.request<{
+          status: string;
+          files?: { filename: string; status: string; sha: string; previous_filename?: string }[];
+        }>('GET /repos/{owner}/{repo}/compare/{basehead}', {
+          ...input.repository,
+          repo: input.repository.name,
+          basehead: `${baseSha}...${sha}`,
+        });
+        if (compared.data.status !== 'ahead' || !compared.data.files || compared.data.files.length >= 300)
+          return {
+            allowed: false,
+            reasons: [{ code: 'denylist', detail: 'fork staging diff is unavailable or too large' }],
+          };
+        const changed = compared.data.files.flatMap((file) =>
+          file.previous_filename
+            ? [{ filename: file.previous_filename, status: 'removed', sha: file.sha }, file]
+            : [file],
+        );
+        const built = await buildDiffInput({
+          request: github.request,
+          repository: input.repository,
+          prNumber: 0,
+          pull: { number: 0, headSha: sha, draft: false },
+          changed,
+          blocklist,
+          profileNames,
+          gamePath: required(input.gamePath, 'gamePath'),
+        });
+        const diff = evaluateBoundary(built.input);
+        if (!diff.allowed) return diff;
+        return evaluateBoundary(
+          await buildTreeInput({
+            request: github.request,
+            repository: input.repository,
+            sha,
+            blocklist,
+            profileNames,
+            gamePath: required(input.gamePath, 'gamePath'),
+          }),
+        );
+      }
 
       if (
         input.kind === 'fold_design' ||

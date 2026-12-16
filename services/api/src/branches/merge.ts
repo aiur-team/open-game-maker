@@ -17,6 +17,9 @@ import { assertLeaseForWrite } from '../design/lease.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { appendTransaction, findTransaction, readTransactions, resolveBranch, stableId } from '../design/store.js';
 import { setStatus } from './service.js';
+import { failOfferDesign, finishOfferDesign, ForkMergePending } from '../forks/merge-gate.js';
+import { offerCommands } from './offer-commands.js';
+export { ForkMergePending } from '../forks/merge-gate.js';
 
 type Resolution = NonNullable<MergeConflict['resolution']>;
 type MergeLease = { actor: string; sessionId: string; token: number };
@@ -61,6 +64,16 @@ export class MergeBuildMissing extends Error {
     super('merge target has no build');
     this.name = 'MergeBuildMissing';
   }
+}
+
+function assertNotForkPromotion(sqlite: Sqlite, gameId: string, source: Branch, target: Branch): void {
+  if (target.name !== 'main') return;
+  const offer = sqlite
+    .prepare<[string, string], { id: string }>(
+      "SELECT id FROM fork_offers WHERE target_game_id = ? AND target_branch_id = ? AND status = 'taken' LIMIT 1",
+    )
+    .get(gameId, source.id);
+  if (offer) throw new ForkMergePending();
 }
 
 function emptyManifest(): GameManifest {
@@ -180,6 +193,7 @@ export async function createMergePlan(
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.gameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
+  assertNotForkPromotion(sqlite, input.gameId, sourceBranch, targetBranch);
   if (sourceBranch.id === targetBranch.id) throw new InvalidBranchPair();
   const fork = directFork(sourceBranch, targetBranch);
   const [{ doc: baseDoc }, oursManifest, theirsManifest] = await Promise.all([
@@ -350,6 +364,8 @@ export async function landMergePlan(
         now,
       );
       const sourceBranch = sourceBranchOf(sqlite, currentPlan);
+      assertNotForkPromotion(sqlite, gameId, sourceBranch, currentTarget);
+      const carriedCommands = currentPlan.sourceGameId ? offerCommands(prepared.patches) : [];
       const transaction = appendTransaction(
         sqlite,
         {
@@ -361,7 +377,7 @@ export async function landMergePlan(
           kind: 'merge',
           label: `Merged ${sourceBranch.name} into ${currentTarget.name}`,
           baseBuildId: currentTarget.latestBuildId!,
-          commands: [{ op: 'invoke', command: 'merge.land', args: { planId } }],
+          commands: [{ op: 'invoke', command: 'merge.land', args: { planId } }, ...(carriedCommands ?? [])],
           patches: prepared.patches,
           inverse: prepared.inverse,
         },
@@ -370,6 +386,7 @@ export async function landMergePlan(
       currentPlan.status = 'landed';
       writePlan(sqlite, currentPlan);
       sqlite.prepare('UPDATE merge_plans SET landed_tx_id = ? WHERE id = ?').run(transaction.id, planId);
+      finishOfferDesign(sqlite, currentPlan, transaction.id, now, carriedCommands !== null);
       if (currentTarget.name === 'main') setStatus(sqlite, sourceBranch.id, 'merged');
       return transaction;
     })
@@ -377,11 +394,16 @@ export async function landMergePlan(
 }
 
 export function abandonMergePlan(sqlite: Sqlite, gameId: string, planId: string): MergePlan {
-  const plan = getMergePlan(sqlite, gameId, planId);
-  assertMutable(plan);
-  plan.status = 'abandoned';
-  writePlan(sqlite, plan);
-  return plan;
+  return sqlite
+    .transaction(() => {
+      const plan = getMergePlan(sqlite, gameId, planId);
+      assertMutable(plan);
+      plan.status = 'abandoned';
+      writePlan(sqlite, plan);
+      failOfferDesign(sqlite, plan, 'design_abandoned');
+      return plan;
+    })
+    .immediate();
 }
 
 export function rollbackMergePlan(
@@ -433,6 +455,7 @@ export function rollbackMergePlan(
         { now },
       );
       sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(transaction.id, planId);
+      failOfferDesign(sqlite, plan, 'design_rolled_back', now);
       return transaction;
     })
     .immediate();

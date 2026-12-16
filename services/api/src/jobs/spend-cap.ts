@@ -7,6 +7,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppEvents } from '../app/events.js';
 import { recordAdjustment, releaseReservation } from '../budget/ledger.js';
 import { getBudgetSettings, type BudgetDefaults } from '../budget/settings.js';
+import { finishOfferCode } from '../forks/merge-gate.js';
 import { findJob, findJobRow } from './repo.js';
 import { SLOT_STATES, transition } from './state.js';
 
@@ -165,6 +166,7 @@ export function markTerminal(
           .where(eq(schema.jobs.id, jobId))
           .run();
       }
+      finishOfferCode(deps.sqlite, jobId, terminal, at);
       if (!options.deferRelease) {
         const settings = getBudgetSettings(deps.db, deps.defaults);
         const release = deps.db

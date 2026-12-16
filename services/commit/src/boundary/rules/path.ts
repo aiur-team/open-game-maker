@@ -24,11 +24,13 @@ function reservedPath(path: string, actor: 'agent' | 'platform'): string | undef
   return undefined;
 }
 
-function escapingSymlink(file: BoundaryFile): boolean {
-  if (file.mode !== '120000' || file.content === undefined) return false;
-  const target = file.content.trim();
+function escapingSymlink(file: BoundaryFile, gamePath?: string): boolean {
+  if (file.mode !== '120000') return false;
+  const target = file.content;
+  if (!target || target.includes('\u0000')) return true;
+  const root = posix.resolve('/repo', gamePath ?? '');
   const resolved = posix.resolve('/repo', posix.dirname(file.path.replaceAll('\\', '/')), target);
-  return resolved !== '/repo' && !resolved.startsWith('/repo/');
+  return resolved !== root && !resolved.startsWith(`${root}/`);
 }
 
 function personalFilename(path: string, profileNames: string[]): boolean {
@@ -50,7 +52,8 @@ export const pathRule: BoundaryRule = (input) => {
     if (file.status === 'removed') continue;
     const reserved = reservedPath(file.path, input.actor);
     if (reserved !== undefined) reasons.push(reason(file.path, reserved));
-    else if (escapingSymlink(file)) reasons.push(reason(file.path, 'symbolic link escapes the game repository'));
+    else if (escapingSymlink(file, input.gamePath))
+      reasons.push(reason(file.path, 'symbolic link escapes the game repository'));
     else if (personalFilename(file.path, input.profileNames)) {
       reasons.push(reason(file.path, 'file name contains personal information'));
     }

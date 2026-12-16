@@ -3,7 +3,7 @@ import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { ChatJob, ChatJobDirectory } from '../app/registry.js';
-import { daemonRowForGame, daemonRowForRepo } from '../jobs/daemons.js';
+import { daemonRowForJob, daemonRowForRepo } from '../jobs/daemons.js';
 
 const ACTIVE_CHAT_STATES: JobState[] = ['filed', 'running', 'paused_budget'];
 
@@ -32,8 +32,7 @@ function toChatJob(row: ChatJobRow): ChatJob {
 }
 
 export function createChatJobDirectory(db: Db): ChatJobDirectory {
-  // The daemon a job talks to is its game's daemon (`daemonRowForGame`): its own row, or the registered daemon its
-  // repository shares, never another game's in the same repository.
+  // A staging job has a dedicated daemon even when its game shares a regular daemon.
   const selection = {
     jobId: schema.jobs.id,
     gameId: schema.jobs.gameId,
@@ -45,7 +44,7 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
 
   const withDaemon = (row: Omit<ChatJobRow, 'daemonSlug'>): ChatJobRow => ({
     ...row,
-    daemonSlug: daemonRowForGame(db, row.gameId)?.slug ?? null,
+    daemonSlug: daemonRowForJob(db, row.jobId)?.slug ?? null,
   });
 
   return {

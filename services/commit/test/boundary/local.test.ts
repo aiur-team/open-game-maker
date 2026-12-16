@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -61,6 +61,39 @@ it('matches the publish gate for the same committed game tree', async () => {
       'token-like string at line 1',
       expect.stringContaining('asset bytes are not in assets.lock.json'),
     ]),
+  );
+});
+
+it('checks binary-named symlinks in a local committed tree', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'local-boundary-links-'));
+  roots.push(root);
+  const repo = join(root, 'repo');
+  const game = join(repo, 'games', 'alpha');
+  mkdirSync(game, { recursive: true });
+  writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
+  writeFileSync(join(game, 'inside.js'), 'export {};');
+  symlinkSync('inside.js', join(game, 'safe.png'));
+  symlinkSync('../../../private', join(game, 'escape.png'));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', repo, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args]);
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'fixture');
+  const blocklistFile = join(root, 'blocklist.txt');
+  writeFileSync(blocklistFile, '');
+  const result = await checkLocalBoundary({
+    checkout: repo,
+    ref: 'HEAD',
+    gamePath: 'games/alpha',
+    visibility: 'private',
+    blocklistFile,
+    profileNames: [],
+  });
+  expect(result.verdict.reasons).toContainEqual(
+    expect.objectContaining({ code: 'path', path: 'games/alpha/escape.png' }),
+  );
+  expect(result.verdict.reasons).not.toContainEqual(
+    expect.objectContaining({ code: 'path', path: 'games/alpha/safe.png' }),
   );
 });
 

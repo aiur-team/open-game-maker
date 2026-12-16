@@ -145,7 +145,7 @@ const routes = new Hono<ApiBindings>()
     requireRead(c, row.gameId);
     c.header('Cache-Control', 'private, no-store');
     try {
-      const client = await storedDaemonFor(deps, row.gameId);
+      const client = await storedDaemonFor(deps, row.gameId, row.id);
       const configured = await client?.configuredModelRoutes(AbortSignal.timeout(5000));
       return c.json<JobModelSettings>({
         configuredRoutes:
@@ -190,7 +190,8 @@ const routes = new Hono<ApiBindings>()
     requireAuthorization(authorize(actorFromPrincipal(principal), 'admin.budget.set', {}));
     if (row.aiurRepo === null) throw new HttpError(409, 'job_not_filed');
     const { amountMicroUsd } = await parseBody(c, raiseBody);
-    const aiur = await deps.aiurClientForGame(row.gameId);
+    const aiur = await storedDaemonFor(deps, row.gameId, row.id);
+    if (!aiur) throw new HttpError(503, 'daemon_unavailable');
     return c.json(
       await raiseCap(
         { db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults: defaults(deps) },

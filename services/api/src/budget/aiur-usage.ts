@@ -29,8 +29,8 @@ export type UsageReconcilerDeps = {
   sqlite: Sqlite;
   events: AppEvents;
   defaults: BudgetDefaults;
-  // The game's daemon: usage is read from the daemon that runs the game's builds.
-  daemonFor: (gameId: string) => Promise<Pick<AiurClient, 'usage'> | null>;
+  // A staging job can run on a daemon separate from the game's main daemon.
+  daemonFor: (gameId: string, jobId: string) => Promise<Pick<AiurClient, 'usage'> | null>;
   applyUsage: ApplyUsage;
   now?: () => Date;
   log?: (line: LogLine) => void;
@@ -83,7 +83,7 @@ export async function reconcileJob(
   if (job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'job_not_filed' };
   const { aiurRepo, aiurIssueNumber } = job;
   const ticketNumber = String(aiurIssueNumber);
-  const client = await deps.daemonFor(job.gameId);
+  const client = await deps.daemonFor(job.gameId, job.id);
   if (client === null) return { skipped: 'daemon_unavailable' };
 
   let usage: TicketUsage;

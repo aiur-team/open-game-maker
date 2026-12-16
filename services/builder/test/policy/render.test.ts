@@ -24,6 +24,14 @@ describe('renderAiurConfig', () => {
     expect(renderAiurConfig(workedInput)).toContain('accounts:\n    codex: []\n');
   });
 
+  it('allows only a pinned fork staging ref as an alternative to main', () => {
+    const branch = 'branch/b_01K8Z6Y7X8P9Q0R1S2T3V4W5XF';
+    expect(renderAiurConfig({ ...workedInput, baseBranch: branch })).toContain(`base_branch: ${branch}`);
+    for (const unsafe of ['develop', 'branch/../../main', 'branch/b_not-an-id']) {
+      expect(() => renderAiurConfig({ ...workedInput, baseBranch: unsafe })).toThrow(ZodError);
+    }
+  });
+
   it('rejects an unsupported concurrency value', () => {
     expect(() => renderAiurConfig({ ...workedInput, maxConcurrentAgents: 3 as never })).toThrow(ZodError);
   });

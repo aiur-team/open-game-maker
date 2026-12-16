@@ -105,6 +105,7 @@ async function fetchBlob(
   sha: string,
   path: string,
   cache: BlobFactCache = sharedBlobFacts,
+  symlink = false,
 ): Promise<BoundaryFile> {
   const key = `${repository.owner}/${repository.name}@${sha}`.toLocaleLowerCase();
   let facts = cache.get(key);
@@ -133,7 +134,7 @@ async function fetchBlob(
     sha256: facts.sha256,
     binary,
     ...(facts.privateCatalogueTile ? { privateCatalogueTile: true } : {}),
-    ...(facts.text !== undefined && !binary ? { content: facts.text } : {}),
+    ...(facts.text !== undefined && (!binary || symlink) ? { content: facts.text } : {}),
   };
 }
 
@@ -156,13 +157,18 @@ export async function pullChangedFiles(
   }
 }
 
-async function readLockfile(request: GitHubRequest, repository: Repository, ref: string): Promise<AssetsLock | null> {
+async function readLockfile(
+  request: GitHubRequest,
+  repository: Repository,
+  ref: string,
+  gamePath?: string,
+): Promise<AssetsLock | null> {
   let response;
   try {
     response = await request<Content>('GET /repos/{owner}/{repo}/contents/{path}', {
       ...repository,
       repo: repository.name,
-      path: 'assets.lock.json',
+      path: gamePath === undefined ? 'assets.lock.json' : gameSourcePath(gamePath, 'assets.lock.json'),
       ref,
     });
   } catch (error) {
@@ -237,7 +243,7 @@ export async function buildDiffInput(options: {
       status,
     };
   });
-  const lockfile = await readLockfile(options.request, options.repository, pull.headSha);
+  const lockfile = await readLockfile(options.request, options.repository, pull.headSha, options.gamePath);
   return {
     headSha: pull.headSha,
     input: baseInput({
@@ -287,7 +293,14 @@ export async function buildTreeInput(options: {
       (options.gamePath === undefined || entry.path.startsWith(gameSourcePrefix(normalizeGamePath(options.gamePath)))),
   );
   const files = await mapConcurrent(blobs, 8, async (entry): Promise<BoundaryFile> => ({
-    ...(await fetchBlob(options.request, options.repository, entry.sha, entry.path, options.blobCache)),
+    ...(await fetchBlob(
+      options.request,
+      options.repository,
+      entry.sha,
+      entry.path,
+      options.blobCache,
+      entry.mode === '120000',
+    )),
     status: 'added',
     mode: entry.mode,
   }));
@@ -332,7 +345,7 @@ export async function buildInlineDiffInput(options: {
     blocklist: options.blocklist,
     draft: false,
     files,
-    lockfile: await readLockfile(options.request, options.repository, options.baseSha),
+    lockfile: await readLockfile(options.request, options.repository, options.baseSha, options.gamePath),
     profileNames: options.profileNames,
     visibility: options.repository.visibility,
     mode: 'diff',

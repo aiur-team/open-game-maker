@@ -6,6 +6,7 @@ import type { ApiBindings } from '../app/types.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { BranchNotFound, resolveBranch } from '../design/store.js';
+import { daemonRowForJob } from '../jobs/daemons.js';
 import type { HookIdentityResolver } from './bundle.js';
 
 /** A daemon receives only the effective design of its own game's ticket. */
@@ -25,7 +26,8 @@ export function agentDesignRoutes(opts: { identityForSecret: HookIdentityResolve
       .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
       .where(eq(schema.jobs.id, job.jobId))
       .get();
-    if (!row || row.gameId !== job.gameId || row.slug !== identity.slug) {
+    const allowedSlug = row?.branchId === 'main' ? row.slug : daemonRowForJob(deps.db, job.jobId)?.slug;
+    if (!row || row.gameId !== job.gameId || allowedSlug !== identity.slug) {
       return c.json({ error: { code: 'not_found' } }, 404);
     }
     try {

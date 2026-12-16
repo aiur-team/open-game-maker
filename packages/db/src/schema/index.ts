@@ -44,6 +44,7 @@ export * from './publish-checks.js';
 export * from './release-tag-reservations.js';
 export * from './game-health-events.js';
 export * from './fork-offers.js';
+export * from './fork-merge-gates.js';
 export * from './play-snapshots.js';
 export * from './devices.js';
 export * from './game-imports.js';

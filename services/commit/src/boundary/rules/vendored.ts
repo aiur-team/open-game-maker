@@ -7,10 +7,16 @@ export const MAX_UNVENDORED_BINARY_BYTES = 32 * 1024;
 
 const RULE = 'library pack assets stay on the host; small game-owned assets may be vendored when supported';
 
-function isAssetBytes(file: BoundaryFile): boolean {
+function relativePath(path: string, gamePath?: string): string {
+  const normalized = path.replaceAll('\\', '/');
+  const prefix = gamePath ? `${gamePath.replace(/\/+$/u, '')}/` : '';
+  return prefix && normalized.startsWith(prefix) ? normalized.slice(prefix.length) : normalized;
+}
+
+function isAssetBytes(file: BoundaryFile, gamePath?: string): boolean {
   if (file.status === 'removed') return false;
   return (
-    file.path.replaceAll('\\', '/').startsWith('assets/') || (file.binary && file.bytes > MAX_UNVENDORED_BINARY_BYTES)
+    relativePath(file.path, gamePath).startsWith('assets/') || (file.binary && file.bytes > MAX_UNVENDORED_BINARY_BYTES)
   );
 }
 
@@ -61,11 +67,14 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
 
   const reasons: BoundaryReason[] = [];
-  for (const file of input.files.filter(isAssetBytes)) {
+  for (const file of input.files.filter((candidate) => isAssetBytes(candidate, input.gamePath))) {
     const entries = bySha.get(file.sha256) ?? [];
     if (entries.some((entry) => isVendored(entry) && vendorable(entry))) continue;
     /* The rights rule names a hash mismatch for an otherwise valid vendored repo path; do not duplicate it. */
-    if (file.path.replaceAll('\\', '/').startsWith('assets/') && vendoredPaths.has(file.path.replaceAll('\\', '/'))) {
+    if (
+      relativePath(file.path, input.gamePath).startsWith('assets/') &&
+      vendoredPaths.has(relativePath(file.path, input.gamePath))
+    ) {
       continue;
     }
     reasons.push(refusal(file, entries));

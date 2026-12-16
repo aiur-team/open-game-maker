@@ -15,6 +15,7 @@ const GUARDED_PATHS = [
   'agent.accounts',
   'instance',
   'workspace.root',
+  'tracker.base_branch',
   'tracker.github.repo',
   'tracker.github.label_prefix',
   'tracker.github.allowed_users',

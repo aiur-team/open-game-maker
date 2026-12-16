@@ -39,6 +39,128 @@ function dependencies(request: GitHubRequest): { app: GitHubApp; api: BoundaryAp
 }
 
 describe('RealBoundaryGate', () => {
+  it('checks a staged fork diff and rejects changes outside the target game', async () => {
+    const request = fakeRequest((call) => {
+      if (call.route.includes('/compare/'))
+        return { status: 'ahead', files: [{ filename: 'games/other/main.ts', status: 'modified', sha: 'blob' }] };
+      if (call.route.includes('/git/blobs/')) return { ...encoded('safe content'), size: 12 };
+      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    await expect(
+      gate.evaluate({
+        kind: 'promote_fork_stage',
+        gameId: 'game-1',
+        repository,
+        baseSha: 'base',
+        sha: 'head',
+        gamePath: 'games/castle-game',
+      }),
+    ).resolves.toMatchObject({ allowed: false });
+  });
+
+  it('rejects unregistered asset bytes inside the target game folder', async () => {
+    const request = fakeRequest((call) => {
+      if (call.route.includes('/compare/'))
+        return {
+          status: 'ahead',
+          files: [{ filename: 'games/castle-game/assets/private.png', status: 'added', sha: 'blob' }],
+        };
+      if (call.route.includes('/git/blobs/')) return { ...encoded('small image'), size: 11 };
+      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    await expect(
+      gate.evaluate({
+        kind: 'promote_fork_stage',
+        gameId: 'game-1',
+        repository,
+        baseSha: 'base',
+        sha: 'head',
+        gamePath: 'games/castle-game',
+      }),
+    ).resolves.toMatchObject({ allowed: false, reasons: [expect.objectContaining({ code: 'rights' })] });
+  });
+
+  it('reads the target game lock when checking staged asset rights', async () => {
+    const asset: LockEntry = {
+      id: 't1:private/asset@1.0',
+      sha256,
+      path: 'assets/private.png',
+      source: 'vendored',
+      license: 'private',
+      rights: { uses: ['in-game'], audience: 'private', redistribution: 'none', attribution: null },
+      added: '2026-11-01',
+    };
+    const content = JSON.stringify(lock([asset]));
+    const request = fakeRequest((call) => {
+      if (call.route.includes('/compare/'))
+        return {
+          status: 'ahead',
+          files: [{ filename: 'games/castle-game/assets.lock.json', status: 'modified', sha: 'rights-blob' }],
+        };
+      if (call.route.includes('/git/blobs/')) return encoded(content);
+      if (call.route.endsWith('/contents/{path}')) {
+        expect(call.parameters.path).toBe('games/castle-game/assets.lock.json');
+        return encoded(content);
+      }
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    await expect(
+      gate.evaluate({
+        kind: 'promote_fork_stage',
+        gameId: 'game-1',
+        repository: { ...repository, visibility: 'public' },
+        baseSha: 'base',
+        sha: 'head',
+        gamePath: 'games/castle-game',
+      }),
+    ).resolves.toMatchObject({
+      allowed: false,
+      reasons: expect.arrayContaining([expect.objectContaining({ code: 'rights' })]),
+    });
+  });
+
+  it('checks symbolic link targets even when the filename has a binary extension', async () => {
+    const request = fakeRequest((call) => {
+      if (call.route.includes('/compare/'))
+        return {
+          status: 'ahead',
+          files: [{ filename: 'games/castle-game/link.png', status: 'added', sha: 'link-blob' }],
+        };
+      if (call.route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: 'tree' } };
+      if (call.route.endsWith('/git/trees/{tree_sha}'))
+        return {
+          truncated: false,
+          tree: [
+            { path: 'games/castle-game/link.png', mode: '120000', type: 'blob', sha: 'link-blob' },
+            { path: 'games/castle-game/assets.lock.json', mode: '100644', type: 'blob', sha: 'lock-blob' },
+          ],
+        };
+      if (call.route.includes('/git/blobs/'))
+        return encoded(call.parameters.file_sha === 'link-blob' ? '../../../etc/passwd' : JSON.stringify(lock()));
+      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    await expect(
+      gate.evaluate({
+        kind: 'promote_fork_stage',
+        gameId: 'game-1',
+        repository,
+        baseSha: 'base',
+        sha: 'head',
+        gamePath: 'games/castle-game',
+      }),
+    ).resolves.toMatchObject({
+      allowed: false,
+      reasons: expect.arrayContaining([expect.objectContaining({ code: 'path' })]),
+    });
+  });
+
   it('propagates rate limits so callers can report a retryable failure', async () => {
     const request = vi.fn<GitHubRequest>().mockRejectedValue(new GitHubRateLimitError());
     const gate = new RealBoundaryGate(dependencies(request));

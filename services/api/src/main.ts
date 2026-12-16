@@ -41,7 +41,8 @@ import { createDraftScopeAssistant } from './new-game/draft-assistant.js';
 import { startDraftCleanup } from './game-drafts/cleanup.js';
 import { finishRun, startBuildSweep } from './builds/publish.js';
 import { plannerBaseVerifier } from './previews/planner-base.js';
-import { createDaemonDirectory, daemonRowForGame } from './jobs/daemons.js';
+import { createDaemonDirectory, daemonRowForJob } from './jobs/daemons.js';
+import { forkDaemonTarget } from './jobs/fork-daemon.js';
 import { recordDaemonReadTokenStatus } from './job-commands/health.js';
 import { activeJobs, activeJobsForSlug, byTicket, findJobRow } from './jobs/repo.js';
 import { applyAiurEvent, applyIssueSnapshot, applyProgress, reconcileFiledTickets } from './jobs/projection.js';
@@ -85,6 +86,7 @@ log({ event: 'migrated', ...migrate({ sqlite }) });
 const home = homedir();
 const fleet = createFleet({
   store: createDbDaemonStore(db),
+  forkTargetFor: async (row) => forkDaemonTarget(db, row.slug),
   activeJobs: async (gameSlug) => activeJobsForSlug(db, gameSlug),
   env: {
     home,
@@ -170,6 +172,7 @@ const deps: AppDeps = {
   events: createAppEvents(log),
   registry: createRegistry(),
   aiurClientForGame: withQaAiur(db, qaAiur, daemonDirectory.clientForGame),
+  aiurClientForJob: daemonDirectory.clientForJob,
   version: readGitVersion(),
   startedAtMs: Date.now(),
   log,
@@ -271,7 +274,7 @@ const intake = createIntake({
   onJobChanged: (event) => {
     deps.events.emit('job.changed', event);
     if (event.state === 'filed') {
-      const daemon = daemonRowForGame(db, event.gameId);
+      const daemon = daemonRowForJob(db, event.jobId);
       const job = findJobRow(db, event.jobId);
       if (daemon && job.aiurIssueNumber !== null)
         reconcileFiledTickets(projectionDeps, daemon.slug, String(job.aiurIssueNumber));
@@ -356,8 +359,8 @@ const stopBriefingPush =
     : () => {};
 const usageReconciler = startUsageReconciler({
   ...lifecycleDeps,
-  daemonFor: async (gameId) => {
-    const row = daemonRowForGame(db, gameId);
+  daemonFor: async (_gameId, jobId) => {
+    const row = daemonRowForJob(db, jobId);
     return row ? ((await fleet.daemonFor(row.slug))?.client ?? null) : null;
   },
   applyUsage: createApplyUsage(lifecycleDeps),

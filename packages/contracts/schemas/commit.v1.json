@@ -2027,6 +2027,10 @@
         },
         "changelog": {
           "type": "string"
+        },
+        "privateInstance": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -2180,6 +2184,123 @@
         "gameId",
         "branch",
         "sha"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "ensure_fork_stage"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^branch\\/b_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "baseSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "owner",
+            "name",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "branch",
+        "baseSha",
+        "repository"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "promote_fork_stage"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^branch\\/b_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "baseSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "stageSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "testedSha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "owner",
+            "name",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "offerId",
+        "branch",
+        "baseSha",
+        "stageSha",
+        "testedSha",
+        "repository"
       ],
       "additionalProperties": false
     }

@@ -17,7 +17,7 @@ import { parseBody } from '../app/validate.js';
 import { isCurrentGameEditor } from '../games/authorize.js';
 import { getGameAccess, requireGameVisibility } from '../games/games.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
-import { daemonRowForGame } from './daemons.js';
+import { daemonRowForGame, daemonRowForJob } from './daemons.js';
 import { findJob, findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
@@ -41,14 +41,22 @@ const decideBody = z
   });
 
 export type ControlsServices = {
-  daemonFor: (deps: AppDeps, gameId: string) => Promise<AiurClient | null>;
+  daemonFor: (deps: AppDeps, gameId: string, jobId: string) => Promise<AiurClient | null>;
   issues: (deps: AppDeps) => IssueStateWriter | null;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
 };
 
 // A job's daemon is its game's daemon, so the game id on the job row is the lookup key.
-export async function storedDaemonFor(deps: AppDeps, gameId: string): Promise<AiurClient | null> {
+export async function storedDaemonFor(deps: AppDeps, gameId: string, jobId?: string): Promise<AiurClient | null> {
+  if (jobId) {
+    const job = findJobRow(deps.db, jobId);
+    if (job.gameId !== gameId) return null;
+    if (job.branchId !== 'main') {
+      if (!daemonRowForJob(deps.db, jobId) || !deps.aiurClientForJob) return null;
+      return deps.aiurClientForJob(jobId);
+    }
+  }
   const daemon = daemonRowForGame(deps.db, gameId);
   return daemon ? deps.aiurClientForGame(gameId) : null;
 }
@@ -124,8 +132,8 @@ function controlError(error: unknown): never {
   throw error;
 }
 
-async function requireDaemon(services: ControlsServices, deps: AppDeps, gameId: string): Promise<AiurClient> {
-  const client = await services.daemonFor(deps, gameId);
+async function requireDaemon(services: ControlsServices, deps: AppDeps, row: JobRow): Promise<AiurClient> {
+  const client = await services.daemonFor(deps, row.gameId, row.id);
   if (client === null) throw new HttpError(503, 'daemon_unavailable');
   return client;
 }
@@ -195,7 +203,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
 
         const linkedTickets = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, row.id)).all();
         if (linkedTickets.length > 1) {
-          const client = await services.daemonFor(deps, row.gameId);
+          const client = await services.daemonFor(deps, row.gameId, row.id);
           for (const linked of linkedTickets) {
             if (linked.terminalState !== null) continue;
             if (client === null) throw new HttpError(503, 'cancel_unconfirmed');
@@ -242,7 +250,8 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
           try {
             const issues = services.issues(deps);
             if (issues === null) throw new Error('issue state writer unavailable');
-            const daemon = daemonRowForGame(deps.db, row.gameId);
+            const daemon = daemonRowForJob(deps.db, row.id);
+            if (!daemon && row.branchId !== 'main') throw new Error('staging daemon label prefix unavailable');
             if (
               !daemon &&
               (row.kind === 'new_game' || (row.idempotencyKey ?? '').startsWith('planner:')) &&
@@ -266,7 +275,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
         if (row.state === 'queued') return labelFallback();
         let client: AiurClient | null;
         try {
-          client = await services.daemonFor(deps, row.gameId);
+          client = await services.daemonFor(deps, row.gameId, row.id);
         } catch (error) {
           if (error instanceof HttpError && error.code === 'daemon_credentials_unavailable') return labelFallback();
           throw error;
@@ -304,7 +313,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
       if (row.state === 'paused_budget') throw new HttpError(409, 'job_budget_paused');
       const deps = c.get('deps');
       const filed = ticket(row);
-      const client = await requireDaemon(services, deps, row.gameId);
+      const client = await requireDaemon(services, deps, row);
       try {
         await client.pause(String(filed.issue));
       } catch (error) {
@@ -329,7 +338,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
       if (row.state === 'paused_budget') throw new HttpError(409, 'job_budget_paused');
       const deps = c.get('deps');
       const filed = ticket(row);
-      const client = await requireDaemon(services, deps, row.gameId);
+      const client = await requireDaemon(services, deps, row);
       try {
         await client.resume(String(filed.issue));
       } catch (error) {
@@ -348,7 +357,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
       const body = await parseBody(c, messageBody);
       const deps = c.get('deps');
       const filed = ticket(row);
-      const client = await requireDaemon(services, deps, row.gameId);
+      const client = await requireDaemon(services, deps, row);
       try {
         return c.json(await client.message(String(filed.issue), body.text, body.messageId), 202);
       } catch (error) {
@@ -370,7 +379,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
       if (command.status !== 'open') throw new HttpError(409, 'command_not_open');
       // A job that was never filed has no daemon ticket to decide on; `ticket` throws 409 as on the other routes.
       ticket(row);
-      const client = await requireDaemon(services, deps, row.gameId);
+      const client = await requireDaemon(services, deps, row);
 
       try {
         await client.decide(command.decisionId, {

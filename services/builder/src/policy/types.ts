@@ -21,7 +21,9 @@ const denyReadPath = z
 export const RenderInputSchema = z
   .object({
     repo: z.string().regex(repositoryPattern, 'must be an owner/name repository'),
-    baseBranch: z.literal('main').default('main'),
+    baseBranch: z
+      .union([z.literal('main'), z.string().regex(/^branch\/b_[0-7][0-9A-HJKMNP-TV-Z]{25}$/u)])
+      .default('main'),
     workspaceRoot: absolutePath.refine(
       (value) => value !== '/tmp' && !value.startsWith('/tmp/'),
       'must not be under /tmp',

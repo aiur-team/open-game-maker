@@ -209,7 +209,7 @@ it('offers a terrain cell without exposing the rest of its private chunk', async
   expect(result).toMatchObject({ plan: { conflicts: [{ path: `/${cellPath.join('/')}`, ours: { after: 2 } }] } });
 });
 
-it('does not expose unoffered array contents through a build-switch conflict', async () => {
+it('refuses a forged build switch without exposing unoffered array contents', async () => {
   const context = await worldWithEntity();
   const artifactPath = join(context.deps.config.gamesRoot, context.forkId, ids.build2);
   await mkdir(join(artifactPath, 'design'), { recursive: true });
@@ -260,13 +260,12 @@ it('does not expose unoffered array contents through a build-switch conflict', a
     ],
     inverse: [{ op: 'remove', path: ['entities', entityId] }],
   });
-  const offer = (await (await context.offer({ fromRev: 3, toRev: 3 })).json()) as { id: string };
-  const response = await context.decide(offer.id, 'take');
+  const response = await context.offer({ fromRev: 3, toRev: 3 });
   expect(response.status).toBe(409);
   expect(JSON.stringify(await response.json())).not.toContain('private-before-offer');
 });
 
-it('refuses a build switch without exposing earlier array-bearing history', async () => {
+it('omits unoffered array-bearing history when taking a build switch', async () => {
   const context = await worldWithEntity();
   const updatedEntity = {
     ...entity,
@@ -298,7 +297,7 @@ it('refuses a build switch without exposing earlier array-bearing history', asyn
       branchId: context.branch.id,
       baseRev: 3,
       leaseToken: 0,
-      actor: forker.userId,
+      actor: 'system:builder',
       kind: 'system',
       label: 'Change gravity',
       baseBuildId: after.id,
@@ -313,8 +312,83 @@ it('refuses a build switch without exposing earlier array-bearing history', asyn
   );
   const offer = (await (await context.offer({ fromRev: 4, toRev: 4 })).json()) as { id: string };
   const taken = await context.decide(offer.id, 'take');
-  expect(taken.status).toBe(409);
+  expect(taken.status).toBe(201);
   expect(JSON.stringify(await taken.json())).not.toContain('private-before-offer');
+});
+
+it('refuses to widen an offered leaf removal into an entity deletion after a build switch', async () => {
+  const context = await worldWithEntity();
+  appendTransaction(context.deps.sqlite, {
+    gameId: context.forkId,
+    branchId: context.branch.id,
+    baseRev: 2,
+    leaseToken: 0,
+    actor: forker.userId,
+    kind: 'system',
+    label: 'Remove only x',
+    baseBuildId: context.build.id,
+    commands: [],
+    patches: [{ op: 'remove', path: ['entities', entityId, 'props', 'x'] }],
+    inverse: [],
+  });
+  const after = { ...context.build, id: ids.build2, gitSha: 'e'.repeat(40) };
+  context.deps.db.insert(schema.builds).values(after).run();
+  appendBuildSwitch(
+    context.deps.sqlite,
+    {
+      gameId: context.forkId,
+      branchId: context.branch.id,
+      baseRev: 3,
+      leaseToken: 0,
+      actor: 'system:builder',
+      kind: 'system',
+      label: 'New build',
+      baseBuildId: after.id,
+      commands: [{ op: 'invoke', command: 'build.switch', args: { from: context.build.id, to: after.id } }],
+      patches: [{ op: 'remove', path: ['entities', entityId] }],
+      inverse: [],
+    },
+    after.id,
+  );
+  const end = { schemaVersion: 1, globals: {}, entities: {} };
+  expect(() =>
+    offerSideDelta(context.deps.sqlite, end, end, {
+      branchId: context.branch.id,
+      fromRev: 3,
+      toRev: 4,
+      baseBuildId: context.build.id,
+      buildId: after.id,
+    }),
+  ).toThrow(UnsafeOfferDelta);
+});
+
+it('refuses a user-authored switch invoke that tries to hide an offered write', async () => {
+  const context = await offeredWorld();
+  const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
+  const buildId = branch.latestBuildId!;
+  appendTransaction(context.deps.sqlite, {
+    gameId: context.forkId,
+    branchId: branch.id,
+    baseRev: 1,
+    leaseToken: 0,
+    actor: forker.userId,
+    kind: 'system',
+    label: 'Fake switch',
+    baseBuildId: buildId,
+    commands: [{ op: 'invoke', command: 'build.switch', args: { from: buildId, to: buildId } }],
+    patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 2 }],
+    inverse: [],
+  });
+  const end = { schemaVersion: 1, globals: { 'world.gravity': 2 }, entities: {} };
+  expect(() =>
+    offerSideDelta(context.deps.sqlite, end, end, {
+      branchId: branch.id,
+      fromRev: 2,
+      toRev: 2,
+      baseBuildId: buildId,
+      buildId,
+    }),
+  ).toThrow(UnsafeOfferDelta);
 });
 
 it('refuses a plan whose target is missing a parent', () => {

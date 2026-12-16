@@ -1,5 +1,6 @@
 import type { Branch } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
+import { assertBranchNotPromoting } from '../forks/merge-gate.js';
 
 import {
   BranchArchived,
@@ -151,6 +152,7 @@ export function setStatus(sqlite: Sqlite, branchId: string, status: Branch['stat
 
 export function archiveBranch(sqlite: Sqlite, gameId: string, branchRef: string): Branch {
   const branch = resolveBranch(sqlite, gameId, branchRef);
+  assertBranchNotPromoting(sqlite, gameId, branch.id);
   if (branch.name === 'main') throw new MainImmutable();
   if (branch.status === 'archived') return branch;
   return setStatus(sqlite, branch.id, 'archived');

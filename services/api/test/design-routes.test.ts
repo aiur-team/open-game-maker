@@ -18,6 +18,22 @@ async function readUntil(
 }
 
 describe('design log routes', () => {
+  it('refuses a user-authored build-switch marker in a manual transaction', async () => {
+    const { app } = await setup();
+    const lease = await acquire(app, 'browser-one');
+    const response = await app.request(`${branchUrl}/transactions`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        ...transaction(0, lease.body.token, 'browser-one', 2),
+        commands: [{ op: 'invoke', command: 'build.switch', args: { from: ids.build, to: ids.build } }],
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'reserved_command' });
+    const listed = await app.request(`${branchUrl}/transactions?after=0&format=json`, { headers: asUser(ids.creator) });
+    expect(await listed.json()).toEqual([]);
+  });
   it('fences manual writes and reports stale heads without inserting a row', async () => {
     const { app } = await setup();
     const firstLease = await acquire(app, 'browser-one');

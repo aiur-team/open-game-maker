@@ -14,20 +14,25 @@ import type { DaemonRow, FleetEnv, JobKind } from './types.js';
 
 export type DaemonFiles = { hooks: string; prompt: string };
 export type DaemonFilesProvider = (row: DaemonRow) => Promise<DaemonFiles>;
+export type ForkDaemonTarget = { branchId: string; gameSlug: string | null; repo: string };
+export type ForkDaemonTargetProvider = (row: DaemonRow) => Promise<ForkDaemonTarget | undefined>;
 
 // Each daemon renders its own game's hook and prompt: the hook checks the instance repo out sparsely (this game's
 // folder plus `packages/` and the root config) and the prompt carries the game-scope rules.
-export function gameRepoDaemonFiles(env: FleetEnv): DaemonFilesProvider {
+export function gameRepoDaemonFiles(env: FleetEnv, forkTargetFor?: ForkDaemonTargetProvider): DaemonFilesProvider {
   const helper = fileURLToPath(new URL('../../../../packages/gm-cli/dist/publish-assets-helper.js', import.meta.url));
-  return async (row) =>
-    renderDaemonFiles({
-      gameSlug: row.slug,
+  return async (row) => {
+    const target = await forkTargetFor?.(row);
+    const gameSlug = target ? target.gameSlug : row.slug;
+    return renderDaemonFiles({
+      ...(gameSlug ? { gameSlug } : {}),
       publishHost: {
         helper,
         assetsRoot: env.assetsLocalDir,
         blobRoot: env.blobRoot ?? join(env.home, '.local/share/ogm/blobs'),
       },
     });
+  };
 }
 
 function physicalPath(path: string): string {
@@ -56,6 +61,7 @@ export function renderInputFor(
   env: FleetEnv,
   kind: JobKind,
   rows: DaemonRow[],
+  forkTarget?: ForkDaemonTarget,
 ): RenderInput {
   const stores = [env.assetsLocalDir, env.blobRoot ?? join(env.home, '.local/share/ogm/blobs')];
   const workspaceRoots = [resolve(paths.workspaces), resolve(physicalPath(paths.workspaces))];
@@ -71,6 +77,7 @@ export function renderInputFor(
   }
   return {
     repo: row.repo,
+    baseBranch: forkTarget ? `branch/${forkTarget.branchId}` : 'main',
     // A game daemon's label prefix is its game slug, so aiur only reads and transitions this game's labels.
     labelPrefix: row.slug,
     workspaceRoot: paths.workspaces,

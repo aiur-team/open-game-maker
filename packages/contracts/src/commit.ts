@@ -13,6 +13,9 @@ import { lockEntrySchema } from './assets.js';
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
+const GitSha = z.string().regex(/^[0-9a-f]{40}$/u);
+const ForkStageRef = z.string().regex(/^branch\/b_[0-7][0-9A-HJKMNP-TV-Z]{25}$/u);
+const PinnedRepository = z.object({ owner: Identifier, name: Identifier, path: z.string() }).strict();
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
 const Slug = z
   .string()
@@ -183,6 +186,27 @@ export const CommitOp = z.discriminatedUnion('kind', [
       gameId: Identifier,
       branch: Identifier,
       sha: Sha,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('ensure_fork_stage'),
+      gameId: Identifier,
+      branch: ForkStageRef,
+      baseSha: GitSha,
+      repository: PinnedRepository,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('promote_fork_stage'),
+      gameId: Identifier,
+      offerId: Identifier,
+      branch: ForkStageRef,
+      baseSha: GitSha,
+      stageSha: GitSha,
+      testedSha: GitSha,
+      repository: PinnedRepository,
     })
     .strict(),
 ]);

@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 
 import type { AiurClient } from '@ogm/aiur-client';
 import { daemonPaths, isRegisteredDaemon, type FeedFleet } from '@ogm/builder';
+import { forkMergeDaemonSlug } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { asc, eq, sql } from 'drizzle-orm';
 
@@ -49,6 +50,52 @@ export function daemonRowForGame(
   return registered.length === 1 ? registered[0] : undefined;
 }
 
+/** Resolve the daemon from the job's durable staging gate; never fall back to main for a staged job. */
+export function daemonSlugForJob(db: Db, jobId: string): string | undefined {
+  const job = db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+  if (!job) return undefined;
+  const gates = db.select().from(schema.forkMergeGates).where(eq(schema.forkMergeGates.jobId, jobId)).all();
+  if (gates.length > 1) return undefined;
+  const gate = gates[0];
+  if (gate) {
+    const game = db.select().from(schema.games).where(eq(schema.games.id, job.gameId)).get();
+    if (
+      gate.gameId !== job.gameId ||
+      gate.stagingBranchId !== job.branchId ||
+      !gate.targetOwner ||
+      !gate.targetRepo ||
+      game?.githubOwner !== gate.targetOwner ||
+      game.githubRepo !== gate.targetRepo ||
+      game.githubPath !== gate.targetPath
+    )
+      return undefined;
+    try {
+      return forkMergeDaemonSlug(gate.stagingBranchId);
+    } catch {
+      return undefined;
+    }
+  }
+  if (job.branchId !== 'main') return undefined;
+  return (
+    daemonRowForGame(db, job.gameId)?.slug ??
+    db.select({ slug: schema.games.slug }).from(schema.games).where(eq(schema.games.id, job.gameId)).get()?.slug ??
+    undefined
+  );
+}
+
+export function daemonRowForJob(db: Db, jobId: string): typeof schema.gameDaemons.$inferSelect | undefined {
+  const slug = daemonSlugForJob(db, jobId);
+  if (!slug) return undefined;
+  const job = db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+  if (!job) return undefined;
+  if (job.branchId === 'main') return daemonRowForGame(db, job.gameId);
+  const gate = db.select().from(schema.forkMergeGates).where(eq(schema.forkMergeGates.jobId, jobId)).get();
+  const row = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, slug)).get();
+  return row && gate && row.repo.toLowerCase() === `${gate.targetOwner}/${gate.targetRepo}`.toLowerCase()
+    ? row
+    : undefined;
+}
+
 // Drafts have no game yet; use an operator-registered daemon, which the fleet will not stop when idle.
 export function daemonRowForRepo(db: Db, repo: string): typeof schema.gameDaemons.$inferSelect | undefined {
   const matches = db
@@ -79,6 +126,11 @@ export function createDaemonDirectory(db: Db, fleet: Pick<FeedFleet, 'daemonFor'
     // A game's daemon, reached from the game id every job and route carries. Throws when the game has none.
     async clientForGame(gameId: string): Promise<AiurClient> {
       const row = daemonRowForGame(db, gameId);
+      if (!row) throw new HttpError(409, 'daemon_not_found');
+      return clientFor(row);
+    },
+    async clientForJob(jobId: string): Promise<AiurClient> {
+      const row = daemonRowForJob(db, jobId);
       if (!row) throw new HttpError(409, 'daemon_not_found');
       return clientFor(row);
     },

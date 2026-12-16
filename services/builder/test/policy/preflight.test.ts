@@ -29,6 +29,7 @@ describe('preflight', () => {
     ['agent.accounts', 'agent.accounts', {}],
     ['instance', 'instance', {}],
     ['workspace.root', 'workspace.root', '/tmp/other-workspace'],
+    ['tracker.base_branch', 'tracker.base_branch', 'other-branch'],
     ['tracker.github.repo', 'tracker.github.repo', 'other/repository'],
     ['tracker.github.allowed_users', 'tracker.github.allowed_users', []],
     ['hooks_file', 'hooks_file', 'other-hooks'],

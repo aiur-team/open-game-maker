@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ApiError } from '@ogm/contracts';
 
 import type { ApiBindings } from './types.js';
+import { ForkMergePending, ForkPromotionInProgress } from '../forks/merge-gate.js';
 
 // Every context throws this; the error handler turns it into the `ApiError` JSON envelope.
 export class HttpError extends Error {
@@ -19,6 +20,8 @@ export class HttpError extends Error {
 }
 
 export function onError(error: Error, c: Context<ApiBindings>): Response {
+  if (error instanceof ForkPromotionInProgress) return c.json({ error: 'fork_promotion_in_progress' }, 409);
+  if (error instanceof ForkMergePending) return c.json({ error: 'fork_merge_pending' }, 409);
   if (error instanceof HttpError) {
     const body: ApiError = { error: error.code };
     if (error.message !== error.code) body.message = error.message;

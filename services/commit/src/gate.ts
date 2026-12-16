@@ -8,6 +8,7 @@ export type GateInput = {
   files?: { path: string; content: string; mode?: string }[];
   prNumber?: number;
   sha?: string;
+  baseSha?: string;
   privateInstance?: true;
   // The game's folder in the instance repository; set for every change inside it.
   gamePath?: string;

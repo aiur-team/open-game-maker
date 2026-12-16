@@ -1,6 +1,7 @@
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { createAiurClient, type AiurClient } from '@ogm/aiur-client';
+import { forkMergeDaemonSlug, isForkMergeDaemonSlug } from '@ogm/contracts';
 
 import { preflight } from '../policy/preflight.js';
 import { readDaemonLabelPrefix } from './label-prefix.js';
@@ -13,6 +14,7 @@ import {
   materializeCodexHome,
   renderInputFor,
   type DaemonFilesProvider,
+  type ForkDaemonTargetProvider,
 } from './daemon-dir.js';
 import { createMissCounter, passes, realSleep, waitHealthy, type Sleep } from './health.js';
 import { writeRegistry } from './registry.js';
@@ -57,6 +59,7 @@ export type FleetDeps = {
   runner?: Runner;
   systemctl?: Systemctl;
   files?: DaemonFilesProvider;
+  forkTargetFor?: ForkDaemonTargetProvider;
   fetch?: typeof fetch;
   sleep?: Sleep;
   now?: () => Date;
@@ -70,7 +73,7 @@ export function createFleet(deps: FleetDeps) {
   const { store, activeJobs, env } = deps;
   const runner = deps.runner ?? nodeRunner;
   const systemctl = deps.systemctl ?? createSystemctl(runner);
-  const files = deps.files ?? gameRepoDaemonFiles(env);
+  const files = deps.files ?? gameRepoDaemonFiles(env, forkTargetFor);
   const sleep = deps.sleep ?? realSleep;
   const now = deps.now ?? (() => new Date());
   const portFree = deps.portFree ?? probePort;
@@ -100,6 +103,19 @@ export function createFleet(deps: FleetDeps) {
   // An operator-registered daemon (`gm games register`) runs from its own checkout under its own unit; the fleet only
   // renders, starts and stops the daemons it made under its own directory.
   const isRegistered = (row: DaemonRow) => isRegisteredDaemon(env.home, row);
+
+  async function forkTargetFor(row: DaemonRow) {
+    if (!isForkMergeDaemonSlug(row.slug)) return undefined;
+    const target = await deps.forkTargetFor?.(row);
+    if (
+      !target ||
+      forkMergeDaemonSlug(target.branchId) !== row.slug ||
+      target.repo.toLowerCase() !== row.repo.toLowerCase() ||
+      (target.gameSlug !== null && daemonSlugFor(target.gameSlug) !== target.gameSlug)
+    )
+      throw new Error('fork staging daemon has no valid branch binding');
+    return target;
+  }
 
   function clientFor(row: DaemonRow, token: string): AiurClient {
     return createAiurClient({ baseUrl: `http://127.0.0.1:${row.port}`, token }, deps.fetch);
@@ -143,6 +159,12 @@ export function createFleet(deps: FleetDeps) {
     const repo = key.repo.toLowerCase();
     const existing = await store.bySlug(slug);
     if (existing) {
+      if (isForkMergeDaemonSlug(slug)) {
+        if (isRegistered(existing) || existing.repo.toLowerCase() !== repo)
+          throw new Error('fork staging daemon identity is already in use');
+        await forkTargetFor(existing);
+        return existing;
+      }
       if (existing.repo === repo) return existing;
       // A managed daemon picks up a repository change the next time its config is rendered.
       if (!isRegistered(existing)) return store.update(slug, { repo });
@@ -151,10 +173,10 @@ export function createFleet(deps: FleetDeps) {
     const rows = await store.list();
     // After a move, the original registered daemon still serves the games that share its checkout.
     const registered = rows.filter((row) => row.repo.toLowerCase() === repo && isRegistered(row));
-    if (registered.length > 1) {
+    if (registered.length > 1 && !isForkMergeDaemonSlug(slug)) {
       throw new Error(`${repo} has ${registered.length} registered daemons; cannot choose one for ${slug}`);
     }
-    if (registered[0]) return registered[0];
+    if (registered[0] && !isForkMergeDaemonSlug(slug)) return registered[0];
     if (existing) throw new Error(`${repo} has no registered daemon for ${slug}`);
     const paths = daemonPaths(env.home, slug);
     const row: DaemonRow = {
@@ -172,6 +194,7 @@ export function createFleet(deps: FleetDeps) {
       maxConcurrentAgents: 1,
       createdAt: now().toISOString(),
     };
+    await forkTargetFor(row);
     await store.insert(row);
     return row;
   }
@@ -186,7 +209,7 @@ export function createFleet(deps: FleetDeps) {
 
   async function render(row: DaemonRow, kind: JobKind, rows: DaemonRow[]) {
     const paths = daemonPaths(env.home, row.slug);
-    const input = renderInputFor(row, paths, env, kind, rows);
+    const input = renderInputFor(row, paths, env, kind, rows, await forkTargetFor(row));
     await materialize(paths, input, await files(row), codexAuthFor(env));
     return { paths, input };
   }
@@ -205,7 +228,7 @@ export function createFleet(deps: FleetDeps) {
         if (reasons.length) throw new FleetPreflightError(reasons.map((reason) => `${row.slug}: ${reason}`));
         continue;
       }
-      const input = renderInputFor(row, paths, env, 'feature', rows);
+      const input = renderInputFor(row, paths, env, 'feature', rows, await forkTargetFor(row));
       if (row.slug !== currentSlug) await materializeCodexHome(input, codexAuthFor(env));
       const verdict = await checkPolicy(paths.dir, input);
       if (!verdict.ok) {
@@ -225,7 +248,10 @@ export function createFleet(deps: FleetDeps) {
   async function refreshManagedHook(row: DaemonRow, rows: DaemonRow[]): Promise<void> {
     if (isRegistered(row)) return;
     const paths = daemonPaths(env.home, row.slug);
-    await materializeCodexHome(renderInputFor(row, paths, env, 'feature', rows), codexAuthFor(env));
+    await materializeCodexHome(
+      renderInputFor(row, paths, env, 'feature', rows, await forkTargetFor(row)),
+      codexAuthFor(env),
+    );
     await writeAtomic(join(paths.dir, '.aiur/hooks'), (await files(row)).hooks, 0o600);
   }
 
@@ -321,6 +347,8 @@ export function createFleet(deps: FleetDeps) {
   }
 
   async function ensure(key: DaemonKey, kind: JobKind): Promise<EnsureResult> {
+    if (isForkMergeDaemonSlug(key.slug.trim().toLowerCase()))
+      return { status: 'stopped', reasons: ['local fork staging runner is unavailable'] };
     let claimed: Claim;
     try {
       claimed = await locked(() => claim(key, kind));

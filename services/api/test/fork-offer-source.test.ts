@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { appendBuildSwitch, appendTransaction, resolveBranch } from '../src/design/store.js';
+import { offerSideDelta } from '../src/branches/offer-delta.js';
 import { buildReferences } from '../src/releases/gc.js';
 import { forker, manifest, offeredWorld } from './forks-offer-fixtures.js';
 import { ids } from './release-fixtures.js';
@@ -36,7 +37,7 @@ it('checks and plans the offered build even if the fork receives a later build',
       branchId: sourceBranch.id,
       baseRev: sourceBranch.headRev,
       leaseToken: 0,
-      actor: forker.userId,
+      actor: 'system:builder',
       kind: 'system',
       label: 'Switched to a later build',
       baseBuildId: newerBuild.id,
@@ -56,6 +57,30 @@ it('checks and plans the offered build even if the fork receives a later build',
   expect(await taken.json()).toMatchObject({ plan: { sourceHeadRev: 1, sourceBuildId: offeredBuild.id } });
 });
 
+it('refuses a forged later switch when pinning an earlier offered revision', async () => {
+  const context = await offeredWorld();
+  const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
+  const actual = context.deps.db.select().from(schema.builds).where(eq(schema.builds.id, branch.latestBuildId!)).get()!;
+  const unrelated = { ...actual, id: ids.build2, gitSha: 'e'.repeat(40) };
+  context.deps.db.insert(schema.builds).values(unrelated).run();
+  appendTransaction(context.deps.sqlite, {
+    gameId: context.forkId,
+    branchId: branch.id,
+    baseRev: branch.headRev,
+    leaseToken: 0,
+    actor: forker.userId,
+    kind: 'system',
+    label: 'Forged old marker',
+    baseBuildId: actual.id,
+    commands: [{ op: 'invoke', command: 'build.switch', args: { from: unrelated.id, to: actual.id } }],
+    patches: [],
+    inverse: [],
+  });
+  const response = await context.offer({ fromRev: 1, toRev: 1 });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: 'offer_build_untrusted' });
+});
+
 it('captures both source builds when an offered range crosses a build change', async () => {
   const context = await offeredWorld();
   const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
@@ -73,7 +98,7 @@ it('captures both source builds when an offered range crosses a build change', a
       branchId: branch.id,
       baseRev: branch.headRev,
       leaseToken: 0,
-      actor: forker.userId,
+      actor: 'system:builder',
       kind: 'system',
       label: 'Switched to a later build',
       baseBuildId: after.id,
@@ -109,8 +134,45 @@ it('captures both source builds when an offered range crosses a build change', a
   });
   expect(buildReferences(context.deps, before.id)).toContain('fork offer');
   const taken = await context.decide(offer.id, 'take');
-  expect(taken.status).toBe(409);
-  expect(await taken.json()).toEqual({ error: 'offer_merge_unavailable' });
+  expect(taken.status).toBe(201);
+  const result = await taken.json();
+  expect(result).toMatchObject({ plan: { sourceHeadRev: 2, sourceBuildId: after.id, auto: [], conflicts: [] } });
+  expect(JSON.stringify(result)).not.toContain('Earlier gravity');
+});
+
+it('keeps an explicitly offered edit across a trusted builder switch', async () => {
+  const context = await offeredWorld();
+  const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
+  const before = context.deps.db.select().from(schema.builds).where(eq(schema.builds.id, branch.latestBuildId!)).get()!;
+  const after = { ...before, id: ids.build2, gitSha: 'e'.repeat(40) };
+  context.deps.db.insert(schema.builds).values(after).run();
+  appendBuildSwitch(
+    context.deps.sqlite,
+    {
+      gameId: context.forkId,
+      branchId: branch.id,
+      baseRev: 1,
+      leaseToken: 0,
+      actor: 'system:builder',
+      kind: 'system',
+      label: 'New build',
+      baseBuildId: after.id,
+      commands: [{ op: 'invoke', command: 'build.switch', args: { from: before.id, to: after.id } }],
+      patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 4 }],
+      inverse: [],
+    },
+    after.id,
+  );
+  const end = { schemaVersion: 1, globals: { 'world.gravity': 4 }, entities: {} };
+  expect(
+    offerSideDelta(context.deps.sqlite, end, end, {
+      branchId: branch.id,
+      fromRev: 1,
+      toRev: 2,
+      baseBuildId: before.id,
+      buildId: after.id,
+    }),
+  ).toMatchObject({ '/globals/world.gravity': { after: 4 } });
 });
 
 it.each(['building', 'failed'] as const)('refuses to pin a %s source build', async (status) => {
@@ -135,7 +197,7 @@ it('rejects an offer whose historical base build was already collected', async (
       branchId: branch.id,
       baseRev: branch.headRev,
       leaseToken: 0,
-      actor: forker.userId,
+      actor: 'system:builder',
       kind: 'system',
       label: 'New build',
       baseBuildId: after.id,

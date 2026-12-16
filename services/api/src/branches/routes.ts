@@ -14,6 +14,7 @@ import type { GameRow } from '../games/games.js';
 import { InvalidResolution, PatchTooLargeError, UnresolvedConflict } from '@ogm/design-log';
 import {
   InvalidBranchPair,
+  ForkMergePending,
   MergeBuildMissing,
   MergePlanNotFound,
   TargetMoved,
@@ -80,6 +81,7 @@ function mergeError(c: Context<ApiBindings>, error: unknown): Response {
   if (error instanceof TargetMoved) return c.json({ error: 'target_moved' }, 409);
   if (error instanceof WrongMergeStatus) return c.json({ error: 'wrong_status', status: error.status }, 409);
   if (error instanceof InvalidBranchPair) return c.json({ error: 'invalid_branch_pair' }, 409);
+  if (error instanceof ForkMergePending) return c.json({ error: 'fork_merge_pending' }, 409);
   if (error instanceof MergePlanNotFound) return c.json({ error: 'merge_plan_not_found' }, 404);
   if (error instanceof MergeBuildMissing) return c.json({ error: 'merge_build_missing' }, 409);
   if (error instanceof PatchTooLargeError) throw new HttpError(413, 'patch_too_large');

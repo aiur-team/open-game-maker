@@ -39,6 +39,7 @@ export async function prepareOfferMergePlan(
     fromRev: input.fromRev,
     toRev: input.toRev,
     buildId: input.sourceBuildId,
+    baseBuildId: input.sourceBaseBuildId,
   });
   assertOfferTargetSafe(targetDoc, ours);
   const now = options.now ?? new Date();

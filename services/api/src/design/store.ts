@@ -4,6 +4,7 @@ import type { Branch, Transaction } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
 import { assertLeaseForWrite, LeaseMismatch } from './lease.js';
+import { assertBranchNotPromoting } from '../forks/merge-gate.js';
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -219,6 +220,7 @@ function appendTransactionRow(
   const now = options.now;
   const branch = findBranch(sqlite, input.gameId, input.branchId);
   if (!branch) throw new BranchNotFound();
+  assertBranchNotPromoting(sqlite, input.gameId, input.branchId);
   if (branch.status !== 'active') throw new BranchArchived();
   if (input.baseRev !== branch.headRev) throw new StaleBaseRev(branch.headRev);
 

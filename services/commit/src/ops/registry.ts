@@ -34,6 +34,10 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await setVisibility(op, context);
       case 'create_branch':
         return await createBranch(op, context);
+      case 'ensure_fork_stage':
+        return refused('denylist', 'private fork staging is unavailable');
+      case 'promote_fork_stage':
+        return refused('denylist', 'fork promotion authorization is unavailable');
       case 'file_issue':
         return await fileIssue(op, context);
     }

@@ -85,6 +85,7 @@ export interface AppDeps {
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.
   aiurClientForGame: (gameId: string) => Promise<AiurClient>;
+  aiurClientForJob?: (jobId: string) => Promise<AiurClient>;
   /** Configured only for a verified ticketless answer transport. */
   gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
   version: string;

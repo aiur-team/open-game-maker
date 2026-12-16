@@ -100,6 +100,13 @@ function setup(input: { usage?: () => Promise<TicketUsage>; applyUsage?: ApplyUs
 }
 
 describe('aiur usage reconciliation', () => {
+  it('resolves the daemon for the individual job when reconciling usage', async () => {
+    const { deps, usageCall } = setup();
+    const daemonFor = vi.fn(async () => ({ usage: usageCall }) as unknown as AiurClient);
+    deps.daemonFor = daemonFor;
+    await reconcileJob(deps, 'j_1');
+    expect(daemonFor).toHaveBeenCalledWith('g_1', 'j_1');
+  });
   it('upserts each run and stores the exact aggregate', async () => {
     const { base, deps, applyUsage } = setup();
 

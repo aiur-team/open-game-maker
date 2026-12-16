@@ -26,6 +26,9 @@ export const forkOffers = sqliteTable(
     sourceBaseGitSha: text('source_base_git_sha'),
     sourceBuildId: text('source_build_id').references(() => builds.id, { onDelete: 'set null' }),
     sourceGitSha: text('source_git_sha'),
+    sourceOwner: text('source_owner'),
+    sourceRepo: text('source_repo'),
+    sourcePath: text('source_path'),
     targetGameId: text('target_game_id')
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),

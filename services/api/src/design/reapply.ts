@@ -16,6 +16,7 @@ import { reduce, reapply, type ReapplyResult } from '@ogm/design-log';
 import type { BaseDocSource } from './base-doc.js';
 import { EMPTY_BUILD_ID } from './snapshot.js';
 import { appendBuildSwitch, appendTransaction, readChain, StaleBaseRev } from './store.js';
+import { assertBuildNotStagedForMain } from '../forks/merge-gate.js';
 
 type ReportRow = {
   report_json: string;
@@ -397,6 +398,7 @@ export async function switchBranchBuild(
   toBuildId: string,
   lease: ReapplyLease,
 ): Promise<{ transaction: Transaction; report: ReapplyReport }> {
+  assertBuildNotStagedForMain(sqlite, branch.gameId, branch.name, toBuildId);
   let status: Awaited<ReturnType<NonNullable<BaseDocSource['status']>>> | 'tested';
   try {
     status = (await source.status?.(branch.gameId, toBuildId)) ?? 'tested';

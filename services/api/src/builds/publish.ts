@@ -9,9 +9,9 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
-import { switchBranchBuild } from '../design/reapply.js';
 import { getDesignRuntime } from '../design/routes.js';
-import { resolveBranch, StaleBaseRev } from '../design/store.js';
+import { forkBuildPublishState } from '../forks/merge-gate.js';
+import { resolveBranch } from '../design/store.js';
 import { isTerminal } from '../jobs/state.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
@@ -35,12 +35,10 @@ import {
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
 import { PublishFailure } from './publish-failure.js';
+import { switchToBuild } from './switch-to-build.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
-
-const SYSTEM_ACTOR = 'system:builder';
-const SWITCH_ATTEMPTS = 3;
 
 // `.staging` never matches the games-host id pattern, so nothing under it is ever served.
 const stagingRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.staging');
@@ -136,7 +134,11 @@ export const isPublishing = (jobId: string) => publishing.has(jobId);
 // the job's branch to it, mark it tested, then finish the job. A failure before the switch removes the build and fails
 // the job; once the switch has committed, the branch points at the build, so it is kept and only the failure is logged.
 export async function publishStaged(deps: AppDeps, jobId: string): Promise<PublishOutcome> {
-  return withJobLock(jobId, () => publishStagedLocked(deps, jobId));
+  return withJobLock(jobId, () => {
+    const state = forkBuildPublishState(deps.sqlite, jobId);
+    if (state === 'failed' && awaitsBuild(deps, jobId)) settle(deps, jobId, 'failed', ['fork_design_failed']);
+    return state === 'ready' ? publishStagedLocked(deps, jobId) : Promise.resolve(null);
+  });
 }
 
 async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<PublishOutcome> {
@@ -459,24 +461,6 @@ async function publishDisplayImages(
     await rm(temporary, { force: true });
   }
   return images;
-}
-
-// A creator's edit landing while the switch computes moves the branch head; recompute against the new head.
-async function switchToBuild(
-  deps: AppDeps,
-  design: ReturnType<typeof getDesignRuntime>,
-  gameId: string,
-  branchId: string,
-  buildId: string,
-) {
-  for (let attempt = 1; ; attempt += 1) {
-    const branch = resolveBranch(deps.sqlite, gameId, branchId);
-    try {
-      return await switchBranchBuild(deps.sqlite, design.source, branch, buildId, { actor: SYSTEM_ACTOR, token: 0 });
-    } catch (error) {
-      if (!(error instanceof StaleBaseRev) || attempt === SWITCH_ATTEMPTS) throw error;
-    }
-  }
 }
 
 // The Aiur feed's terminal verdict for a run. A build job is done only once its merged build is playable, so a

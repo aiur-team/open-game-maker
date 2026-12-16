@@ -484,6 +484,8 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:gameId/branches/:branch/transactions', async (c) => {
     const principal = requirePrincipal(c, ['user', 'service']);
     const body = await parseBody(c, transactionBody);
+    if (body.commands.some((command) => command.op === 'invoke' && command.command === 'build.switch'))
+      throw new HttpError(400, 'reserved_command');
     const deps = c.get('deps');
     let gameId = routeParam(c, 'gameId');
     let actor: string;

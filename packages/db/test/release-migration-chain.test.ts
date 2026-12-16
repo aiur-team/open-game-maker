@@ -14,6 +14,8 @@ const remainingMigrations = [
   '20261215205305_game_imports.sql',
   '20261215205306_game_conversation.sql',
   '20261216133619_fork_offer_source.sql',
+  '20261216150929_fork_merge_gate.sql',
+  '20261216152656_fork_offer_repository.sql',
 ];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
@@ -82,6 +84,9 @@ it('upgrades a database already on the test flag and preserves offers and QA tag
         source_base_git_sha: null,
         source_build_id: null,
         source_git_sha: null,
+        source_owner: null,
+        source_repo: null,
+        source_path: null,
       })),
     );
     expect(sqlite.prepare("SELECT test FROM games WHERE id = 'original'").pluck().get()).toBe(1);
@@ -117,6 +122,8 @@ it('upgrades from game imports without changing existing imports', () => {
     expect(migrate({ sqlite }).applied).toEqual([
       '20261215205306_game_conversation.sql',
       '20261216133619_fork_offer_source.sql',
+      '20261216150929_fork_merge_gate.sql',
+      '20261216152656_fork_offer_repository.sql',
     ]);
     expect(sqlite.prepare('SELECT id, revision FROM game_imports').all()).toEqual([{ id: 'import', revision: 0 }]);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get()).toBeTruthy();
@@ -182,6 +189,8 @@ it('preserves turns written by the earlier unmerged conversation migration', () 
       '20261215205305_game_imports.sql',
       '20261215205306_game_conversation.sql',
       '20261216133619_fork_offer_source.sql',
+      '20261216150929_fork_merge_gate.sql',
+      '20261216152656_fork_offer_repository.sql',
     ]);
     expect(sqlite.prepare('SELECT message, reply FROM game_conversation_turns WHERE id = ?').get('turn')).toEqual({
       message: 'Hi',
