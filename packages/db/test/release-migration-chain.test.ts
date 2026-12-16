@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ const remainingMigrations = [
   '20261215000001_release_changelog.sql',
   '20261215000002_release_changelog_backfills.sql',
   '20261215205305_game_imports.sql',
+  '20261215205306_game_conversation.sql',
 ];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
@@ -26,10 +27,17 @@ it('chains the changelog snapshots after the game test flag without reverting ea
   const testFlag = snapshot('20261215000000');
   const changelog = snapshot('20261215000001');
   const backfills = snapshot('20261215000002');
+  const imports = snapshot('20261215205305');
+  const conversation = snapshot('20261215205306');
 
   expect(testFlag.prevId).toBe(fork.id);
   expect(changelog.prevId).toBe(testFlag.id);
   expect(backfills.prevId).toBe(changelog.id);
+  expect(imports.prevId).toBe(backfills.id);
+  expect(conversation.prevId).toBe(imports.id);
+  expect(conversation.tables.game_imports).toEqual(imports.tables.game_imports);
+  expect(conversation.tables).toHaveProperty('game_conversation_turns');
+  expect(conversation.tables).toHaveProperty('game_conversation_changes');
   for (const next of [changelog, backfills]) {
     expect(next.tables.fork_offers).toEqual(fork.tables.fork_offers);
     expect(next.tables.games).toEqual(testFlag.tables.games);
@@ -74,6 +82,134 @@ it('upgrades a database already on the test flag and preserves offers and QA tag
     ).toBeTruthy();
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
     expect(migrate({ sqlite }).applied).toEqual([]);
+  } finally {
+    sqlite.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('upgrades from game imports without changing existing imports', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-import-chain-'));
+  const { sqlite } = openDb(':memory:');
+  try {
+    for (const file of readdirSync(MIGRATIONS_DIR).filter(
+      (name) => name.endsWith('.sql') && name <= '20261215205305_game_imports.sql',
+    )) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    migrate({ sqlite, dir });
+    sqlite.exec(`
+      INSERT INTO game_imports (id, requested_by, idempotency_key, request, view, revision)
+      VALUES ('import', 'user', 'key', '{}', '{}', 0);
+    `);
+
+    expect(migrate({ sqlite }).applied).toEqual(['20261215205306_game_conversation.sql']);
+    expect(sqlite.prepare('SELECT id, revision FROM game_imports').all()).toEqual([{ id: 'import', revision: 0 }]);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get()).toBeTruthy();
+    sqlite.exec(`
+      INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
+        VALUES ('game', 'user', 'Game', 'private', 'private', 't');
+      INSERT INTO game_conversation_turns (id, game_id, user_id, scope, request_id, message, sent_at)
+        VALUES ('turn', 'game', 'user', 'edit:main', 'request', 'Hi', 't');
+    `);
+    const cursor = () =>
+      sqlite.prepare('SELECT seq FROM game_conversation_changes WHERE turn_id = ?').pluck().get('turn');
+    const initial = cursor() as number;
+    expect(() =>
+      sqlite.transaction(() => {
+        sqlite.prepare('UPDATE game_conversation_turns SET reply = ? WHERE id = ?').run('Hi back', 'turn');
+        throw new Error('rollback');
+      })(),
+    ).toThrow('rollback');
+    expect(cursor()).toBe(initial);
+    sqlite.prepare('UPDATE game_conversation_turns SET reply = ? WHERE id = ?').run('Hi back', 'turn');
+    expect(cursor()).toBeGreaterThan(initial);
+    sqlite.prepare('DELETE FROM games WHERE id = ?').run('game');
+    expect(cursor()).toBeUndefined();
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+    expect(migrate({ sqlite }).applied).toEqual([]);
+  } finally {
+    sqlite.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('preserves turns written by the earlier unmerged conversation migration', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-conversation-upgrade-'));
+  const { sqlite } = openDb(':memory:');
+  try {
+    for (const file of readdirSync(MIGRATIONS_DIR).filter(
+      (name) => name.endsWith('.sql') && name <= '20261215000002_release_changelog_backfills.sql',
+    )) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    writeFileSync(
+      join(dir, '20261215144259_game_conversation.sql'),
+      `CREATE TABLE game_conversation_turns (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, id TEXT NOT NULL, game_id TEXT NOT NULL,
+        user_id TEXT NOT NULL, scope TEXT NOT NULL, request_id TEXT NOT NULL, message TEXT NOT NULL,
+        sent_at TEXT NOT NULL, reply TEXT, replied_at TEXT, proposal_json TEXT, job_id TEXT, admission_error TEXT,
+        FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+      );
+      CREATE UNIQUE INDEX game_conversation_turns_id_unique ON game_conversation_turns (id);
+      CREATE UNIQUE INDEX game_conversation_request ON game_conversation_turns (game_id, user_id, scope, request_id);
+      CREATE INDEX game_conversation_history ON game_conversation_turns (game_id, user_id, scope, seq);`,
+    );
+    migrate({ sqlite, dir });
+    sqlite.exec(`
+      INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
+        VALUES ('game', 'user', 'Game', 'private', 'private', 't');
+      INSERT INTO game_conversation_turns (seq, id, game_id, user_id, scope, request_id, message, sent_at, reply)
+        VALUES (10, 'turn', 'game', 'user', 'edit:main', 'request', 'Hi', 't', 'Hello'),
+          (50, 'later-turn', 'game', 'user', 'edit:main', 'later-request', 'Later', 't', 'Later reply');
+    `);
+
+    expect(migrate({ sqlite }).applied).toEqual([
+      '20261215205305_game_imports.sql',
+      '20261215205306_game_conversation.sql',
+    ]);
+    expect(sqlite.prepare('SELECT message, reply FROM game_conversation_turns WHERE id = ?').get('turn')).toEqual({
+      message: 'Hi',
+      reply: 'Hello',
+    });
+    expect(sqlite.prepare('SELECT seq, turn_id FROM game_conversation_changes ORDER BY seq').all()).toEqual([
+      { seq: 10, turn_id: 'turn' },
+      { seq: 50, turn_id: 'later-turn' },
+    ]);
+    expect(sqlite.prepare('SELECT turn_id FROM game_conversation_changes WHERE seq > ?').all(10)).toEqual([
+      { turn_id: 'later-turn' },
+    ]);
+    sqlite.prepare('UPDATE game_conversation_turns SET reply = ? WHERE id = ?').run('Updated', 'turn');
+    expect(sqlite.prepare('SELECT seq FROM game_conversation_changes WHERE turn_id = ?').pluck().get('turn')).toBe(51);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+    expect(migrate({ sqlite }).applied).toEqual([]);
+  } finally {
+    sqlite.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('refuses an unexpected cursor table and rolls back the conversation migration', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-cursor-collision-'));
+  const { sqlite } = openDb(':memory:');
+  try {
+    for (const file of readdirSync(MIGRATIONS_DIR).filter(
+      (name) => name.endsWith('.sql') && name <= '20261215205305_game_imports.sql',
+    )) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    migrate({ sqlite, dir });
+    sqlite.exec(`
+      CREATE TABLE game_conversation_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, turn_id TEXT NOT NULL);
+      CREATE UNIQUE INDEX game_conversation_changes_turn_id_unique ON game_conversation_changes (turn_id);
+    `);
+    expect(() => migrate({ sqlite })).toThrow(/game_conversation_changes.*already exists/);
+    expect(
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get(),
+    ).toBeUndefined();
+    expect(
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_changes'").get(),
+    ).toBeTruthy();
   } finally {
     sqlite.close();
     rmSync(dir, { recursive: true, force: true });
