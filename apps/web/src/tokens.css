@@ -275,7 +275,6 @@
   );
   --new-logo-checkerboard: repeating-conic-gradient(#2b2836 0 25%, #1f1d28 0 50%);
   --new-logo-rim: linear-gradient(#ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
-  --new-logo-top-scrim: rgba(15, 14, 22, 0.28);
   --glass-fill: rgb(24 22 32 / 0.55);
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);

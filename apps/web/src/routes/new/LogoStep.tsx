@@ -8,6 +8,7 @@ import {
   GlassLogoOption,
   GlassLogoPreview,
   GlassOrb,
+  GlassPinnedNav,
   GlassStepDots,
 } from '../../components/glass';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
@@ -62,7 +63,7 @@ export function LogoStep({
   return (
     <section className="new-logo-step">
       <GlowBackdrop presentation="canvas" />
-      <header className="new-logo-head" data-part="logo-head" inert={choosingFonts}>
+      <GlassPinnedNav className="new-logo-head" data-part="logo-head" inert={choosingFonts}>
         <GlassOrb className="new-logo-back" size="sm" aria-label="Back" onClick={onBack}>
           <CatalogueIcon name="logoBack" size={20} />
         </GlassOrb>
@@ -70,7 +71,7 @@ export function LogoStep({
           <h1>Logo</h1>
           <GlassStepDots step={step} total={total} />
         </div>
-      </header>
+      </GlassPinnedNav>
       <div className="new-logo-layout" inert={choosingFonts}>
         <GlassLogoPreview
           className="new-logo-preview"
