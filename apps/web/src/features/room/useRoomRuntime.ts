@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { apply, type DesignDoc, type Patch } from '@ogm/design-log/browser';
-import type { Envelope, ServerMessage } from '@ogm/contracts';
+import type { AuthorityMode, Envelope, ServerMessage } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
 import { createRoomConnection, type RoomConnection } from '../../net';
@@ -11,7 +11,6 @@ import { fromRoomClient, type RoomSession, type RoomSessionSnapshot } from './se
 import { fakeSession, type FakeRoomSession } from './testing/fake-session';
 import { handleGameRoomRequest } from './game-room-request';
 import type { CreatedRoom } from './InviteButton';
-import type { AuthorityMode } from '@ogm/contracts';
 
 type RoomFrame = Pick<GameFrameController, 'sendRoomMessage'> & Partial<Pick<GameFrameController, 'state'>>;
 
@@ -19,6 +18,7 @@ type UseRoomRuntimeOptions = {
   frame?: RoomFrame;
   roomId?: string;
   testMode: boolean;
+  canInspect?: boolean;
   gameId?: string;
   branchId?: string;
   buildId?: string;
@@ -41,7 +41,7 @@ const missingGrantSnapshot: RoomSessionSnapshot = {
 };
 
 export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
-  const { frame, roomId, testMode } = options;
+  const { frame, roomId, testMode, canInspect } = options;
   const latest = useRef(options);
   latest.current = options;
   const roomRequestPending = useRef(false);
@@ -179,6 +179,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
     const connection = createRoomConnection({
       roomsUrl: grant.roomsUrl,
       bridge: { send: (envelope) => frame.sendRoomMessage(envelope) },
+      syncDesign: canInspect === true || grant.initialPhase !== 'playing',
     });
     const nextSession = fromRoomClient(roomId, connection.client);
     connectionRef.current = connection;
@@ -191,7 +192,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
       /* A frame can remount on the same URL. Keep its seat eligible to reconnect. */
       void connection.destroy(!mounted.current || latest.current.roomId !== roomId).catch(() => undefined);
     };
-  }, [frame, grantVersion, options.buildId, roomId, testMode]);
+  }, [canInspect, frame, grantVersion, options.buildId, roomId, testMode]);
 
   useEffect(() => {
     if (session === undefined) return;
@@ -216,7 +217,6 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
     publish();
     return session.subscribe(publish);
   }, [session]);
-
   return { session, snapshot, handleGameMessage };
 }
 

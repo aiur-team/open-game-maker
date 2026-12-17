@@ -8,18 +8,22 @@ import { validateReviewClip } from '@ogm/gm-verify';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { AmbiguousGameError, gameDir, hasRootGame, workspaceRoot } from '../../outbox.js';
 import { verifyImageProvenance } from '../../image-provenance.js';
-import { submitReviewRelay } from '../../review-relay.js';
-import { putBlob } from '../../blobs.js';
+import { submitDaemonReview, submitReviewRelay } from '../../review-relay.js';
 import { buildComposites } from '../../review-composites.js';
 import { reviewAudioType, validateReviewAudio } from '../../review-audio.js';
 import { previewGame } from '../../preview-game.js';
+import { verifyReviewSubmissionComparisons } from '../../review-approval-evidence.js';
 
 export const command: GmCommand = {
   name: 'review post',
   summary: 'post a review round from a JSON submission',
-  usage: '<submission.json> [--allow-long-clip] [--game <slug>]',
+  usage: '<submission.json> [--allow-long-clip] [--game <slug>] [--screen <id>]',
   flags: {
     game: { type: 'string', help: 'registered slug for a standalone game without a scoped token' },
+    screen: {
+      type: 'string',
+      help: 'name the screen being reviewed when the track or build scenario does not identify it',
+    },
     'allow-long-clip': {
       type: 'boolean',
       default: false,
@@ -94,6 +98,18 @@ export const command: GmCommand = {
         throw new CommandError(`game_mismatch: token game ${slug}, current game ${cwdGame}`);
       scopedSlug = slug;
     }
+    const localGame = gameDir(ctx.cwd, root);
+    const namedGame = scopedSlug ?? (typeof flags.game === 'string' ? flags.game : undefined);
+    const nestedGame = namedGame && /^[a-z0-9_-]+$/iu.test(namedGame) ? join(root, 'games', namedGame) : undefined;
+    const reviewGame =
+      localGame === root && nestedGame && !hasRootGame(root) && existsSync(nestedGame) ? nestedGame : localGame;
+    const comparisonStills = await verifyReviewSubmissionComparisons(
+      root,
+      reviewGame,
+      ctx.cwd,
+      parsed.data,
+      typeof flags.screen === 'string' ? flags.screen : undefined,
+    );
     for (const media of parsed.data.media) {
       if (media.kind !== 'still' || !media.ref.startsWith('file:')) continue;
       const candidate = resolve(ctx.cwd, media.ref.slice(5));
@@ -164,7 +180,9 @@ export const command: GmCommand = {
       ];
       const viewportOrder = (media: (typeof parsed.data.media)[number]) =>
         media.kind === 'still' && media.viewport ? order.indexOf(media.viewport) : order.length;
-      return viewportOrder(a) - viewportOrder(b);
+      return (
+        Number(comparisonStills.has(b.ref)) - Number(comparisonStills.has(a.ref)) || viewportOrder(a) - viewportOrder(b)
+      );
     });
     const attachments: { index: number; bytes: Buffer; mime: string }[] = [];
     for (const [index, media] of parsed.data.media.entries()) {
@@ -218,30 +236,9 @@ export const command: GmCommand = {
       ctx.out(await submitReviewRelay(root, scopedSlug, scoped.token, parsed.data, attachments));
       return EXIT.ok;
     }
-    const game = gameDir(ctx.cwd, root);
-    const slug = typeof flags.game === 'string' ? previewGame(root, game, undefined, flags.game) : basename(game);
-    if (parsed.data.media.some((media) => media.kind === 'audio'))
-      throw new CommandError('mock audio requires a ticket-scoped preview credential');
-    if (!ctx.blobApi)
-      throw new UsageError('no daemon upload configuration', 'run inside a configured worker workspace');
-    for (const attachment of attachments) {
-      const media = parsed.data.media[attachment.index]!;
-      await putBlob(ctx, attachment.bytes, media.ref.slice(7), attachment.mime);
-    }
-    const secret = readFileSync(ctx.blobApi.secretFile, 'utf8').trim();
-    if (!secret) throw new CommandError('daemon hook secret is empty');
-    const response = await fetch(
-      `${ctx.blobApi.url.replace(/\/+$/, '')}/internal/games/${encodeURIComponent(slug)}/review-rounds`,
-      {
-        method: 'POST',
-        headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-        body: JSON.stringify(parsed.data),
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
-    const body = await response.text();
-    if (!response.ok) throw new CommandError(`review post failed (HTTP ${response.status}): ${body}`);
-    ctx.out(body);
+    const slug =
+      typeof flags.game === 'string' ? previewGame(root, localGame, undefined, flags.game) : basename(localGame);
+    ctx.out(await submitDaemonReview(ctx, slug, parsed.data, attachments));
     return EXIT.ok;
   },
 };

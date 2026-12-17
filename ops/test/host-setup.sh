@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "50" "$unit_count" "installer should render all unit files"
+assert_eq "52" "$unit_count" "installer should render all unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -193,6 +193,10 @@ assert_grep 'EnvironmentFile=%h/.config/ogm/env/netlify-bandwidth-watch.env' "$n
 assert_grep "ExecStart=$repo/ops/bin/ogm-netlify-bandwidth-watch" "$netlify_service"
 assert_grep 'NoNewPrivileges=yes' "$netlify_service"
 assert_grep 'UMask=0077' "$netlify_service"
+assert_grep 'OnCalendar=hourly' "$unit_dir/ogm-asset-cdn-report.timer"
+cdn_service=$unit_dir/ogm-asset-cdn-report.service
+assert_grep 'EnvironmentFile=%h/.config/ogm/env/asset-cdn.env' "$cdn_service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-asset-cdn report --target-dir \${OGM_ASSET_CDN_DIR}" "$cdn_service"
 
 node_dir=$(dirname -- "$(type -P node)")
 for file in "$unit_dir"/*.service; do

@@ -1,0 +1,15 @@
+{
+  "id": "review-answers-latest-ask",
+  "date": "2026-12-16",
+  "quote": "i asked for cliff bake off with different styles, this looks bad. i dont need to see it in every location until we land on a design. this mountain is too small and has a hole in the top above door",
+  "source": "https://github.com/its-everdred/open-games/issues/1910#issuecomment-7788311296",
+  "scope": "all",
+  "topic": "review-answers-latest-ask",
+  "value": "quote-the-latest-creator-ask-and-show-the-response-for-each-request",
+  "owner_ticket": 3259,
+  "check": {
+    "kind": "review-only",
+    "reason": "gm review card-check verifies the quotes and their source. The Executor checks whether the evidence answers each request."
+  },
+  "status": "active"
+}

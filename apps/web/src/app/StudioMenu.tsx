@@ -73,7 +73,7 @@ import { useAdminReviewGames } from '../features/worker-builds/useAdminReviewGam
 import { useWorkerFinishes, type FinishedWorker } from '../features/worker-builds/useWorkerFinishes';
 import { usePastTickets } from '../features/worker-builds/usePastTickets';
 import { EditMenu } from '../features/game-menu/EditMenu';
-import { BugComposer } from '../features/game-menu/BugComposer';
+import { MenuBugReportSheet } from '../features/game-menu/BugReportSheet';
 import { reviewCards } from '../features/game-menu/model';
 import { TaskListEntry } from '../features/game-menu/TaskListEntry';
 import { useTasks } from '../features/game-menu/useTasks';
@@ -557,13 +557,7 @@ export function StudioMenu() {
   } else if (sheet === 'bug') {
     // A report that finishes after another circle was tapped must not close that circle's sheet.
     sheetContent = controls?.bug ? (
-      <BugComposer
-        fileBug={controls.bug.file}
-        log={controls.bug.readLog()}
-        captureStills={controls.bug.captureStills}
-        captureReplay={controls.bug.captureReplay}
-        onBack={() => setSheet(undefined)}
-      />
+      <MenuBugReportSheet bug={controls.bug} onBack={() => setSheet(undefined)} />
     ) : (
       <BugSheet draft={bugDraft} close={() => setSheet((current) => (current === 'bug' ? undefined : current))} />
     );

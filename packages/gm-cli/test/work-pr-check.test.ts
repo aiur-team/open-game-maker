@@ -67,8 +67,11 @@ it('warns about all missing related work while retaining the ticket link gate', 
   expect(errors.join('\n')).toContain('No trusted overlap-review note for #10');
   expect(errors.join('\n')).toContain('No feature label is projected on linked ticket #10');
   writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "GitHub unavailable" >&2\nexit 1\n');
-  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(1);
+  expect(errors.join('\n')).toContain('Could not check the closing tickets for real-path proof');
   expect(errors.join('\n')).toContain('gh failed: GitHub unavailable');
+  writeFileSync(join(root, 'pr.md'), body.replace('Closes', 'Refs'));
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
 });
 
 it('requires a ticket link for documentation-only PRs without reading GitHub', async () => {

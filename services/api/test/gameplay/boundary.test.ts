@@ -1,4 +1,4 @@
-import { savesPath } from '@ogm/contracts';
+import { savesPath, type VoiceTarget } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
@@ -10,6 +10,19 @@ type App = Awaited<ReturnType<typeof seededApp>>['app'];
 
 const GAMES = 'https://games.example.test';
 const APP = 'https://app.example.test';
+const PREVIEW = 'https://preview.example.test:8444';
+const editVoice = {
+  kind: 'edit',
+  game_id: X.game,
+  creator_id: X.creator.userId,
+  session_id: '29000000-0000-4000-8000-000000000001',
+} satisfies VoiceTarget;
+const newGameVoice = {
+  kind: 'scope',
+  game_id: 'new-draft',
+  session_id: 'new-draft',
+  creator_id: X.creator.userId,
+} satisfies VoiceTarget;
 
 // The creator renders narration for their own game; `headers` says where the browser says the request came from.
 function narrate(app: App, headers: Record<string, string> = {}) {
@@ -100,6 +113,40 @@ describe('metered-service boundary', () => {
     expect(response.status).toBe(403);
     expect(await code(response)).toBe('paid_apis_off_during_gameplay');
   });
+
+  it.each([
+    { kind: 'token', target: editVoice },
+    { kind: 'dictation-token', target: editVoice },
+    { kind: 'dictation-token', target: newGameVoice },
+  ])(
+    'allows $target.kind voice $kind from the trusted preview with gameplay paid APIs off',
+    async ({ kind, target }) => {
+      const { app, deps } = await seededApp();
+      deps.config.previewOrigins = [PREVIEW, GAMES];
+      deps.config.voiceTokenSecret = 'ogm-test-secret-0123456789abcdef0123';
+      deps.config.voiceWsUrl = 'wss://voice.example.test/ws/voice';
+      const request = (origin: string, referer = `${origin}/all`) =>
+        app.request(`/api/v1/voice/${kind}`, {
+          method: 'POST',
+          headers: { ...asUser(X.creator.userId), 'content-type': 'application/json', origin, referer },
+          body: JSON.stringify({ target }),
+        });
+
+      const preview = await request(PREVIEW);
+      expect(preview.status).toBe(200);
+      expect(await preview.json()).toMatchObject({ token: expect.any(String) });
+
+      for (const response of await Promise.all([
+        request(GAMES),
+        request('null', `${GAMES}/g/${X.game}/`),
+        request('https://other.example.test'),
+        request(PREVIEW, `${GAMES}/g/${X.game}/`),
+      ])) {
+        expect(response.status).toBe(403);
+        expect(await code(response)).toBe('paid_apis_off_during_gameplay');
+      }
+    },
+  );
 });
 
 describe('creation Energy and play', () => {

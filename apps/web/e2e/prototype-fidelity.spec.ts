@@ -106,8 +106,11 @@ for (const scenario of scenarios) {
         const expectedVoiceFallback =
           response.url().endsWith('/api/v1/voice/token') && [404, 503].includes(response.status());
         const pathname = new URL(response.url()).pathname;
+        // The asset broker asks every build for its optional hash manifest (#3009).
         const expectedMissingGameResource =
-          response.status() === 404 && ['/api/v1/games/game/published', '/api/v1/games/game/saves'].includes(pathname);
+          response.status() === 404 &&
+          (['/api/v1/games/game/published', '/api/v1/games/game/saves'].includes(pathname) ||
+            pathname.endsWith('/assets/cache-plan.json'));
         const expectedThreadRefusal = response.status() === 403 && pathname === '/api/v1/me/executor/thread';
         // A pagehide beacon can bypass the route stub; telemetry failures are silent in the app by design.
         const telemetry = pathname === '/api/v1/telemetry/client-events';

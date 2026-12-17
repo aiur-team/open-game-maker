@@ -7,6 +7,7 @@ import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { insertNotification } from '../notify/store.js';
 import { isQaGame } from '../qa/state.js';
+import { createCreatorEditRounds } from '../game-conversation/live-rounds.js';
 import { latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { REVIEW_NOTIFICATION_COOLDOWN_MS } from './notification-cooldown.js';
 import { isTaskRetired } from './task-links.js';
@@ -117,6 +118,9 @@ function linkedRoundKeys(
   return rounds;
 }
 
+// Creator-edit rounds come from OGM's own creator ticket, which has no aiur Command to link (#2973).
+const creatorEditRound = (track: string) => track.startsWith('creator-edit-');
+
 function readyCandidates(
   deps: AppDeps,
   games: readonly GameRow[],
@@ -134,7 +138,8 @@ function readyCandidates(
     for (const round of rounds) {
       if (round.gameId !== game.id) continue;
       if (isTaskRetired(deps.db, game.id, 'round', round.id)) continue;
-      if (!linkedRounds.has(JSON.stringify([game.id, round.id, round.ticket]))) continue;
+      if (!creatorEditRound(round.track) && !linkedRounds.has(JSON.stringify([game.id, round.id, round.ticket])))
+        continue;
       let latestId: string | undefined;
       if (round.track === 'prototype-publish') {
         if (!publishedLoaded) {
@@ -269,6 +274,7 @@ export function createReadyReviewNotifier(
     canNotify?: CanNotify;
     deliver(notification: Notification): Promise<void>;
     now?: () => Date;
+    raiseRounds?: () => Promise<boolean>;
   },
 ) {
   let running = false;
@@ -290,9 +296,13 @@ export function createReadyReviewNotifier(
       if (unavailable) throw new Error('game_commands_unavailable');
       return result;
     });
-  return async () => {
+  const raiseRounds = options.raiseRounds ?? createCreatorEditRounds(deps);
+  // Set when a new round lands during a pass that may have scanned before it.
+  let repass = false;
+  const notify = async (): Promise<void> => {
     if (running) return;
     running = true;
+    repass = false;
     try {
       const games = deps.db.select().from(schema.games).all();
       const commandsByGame = new Map<string, readonly CommandRef[]>();
@@ -337,6 +347,18 @@ export function createReadyReviewNotifier(
     } finally {
       running = false;
     }
+    if (repass) await notify();
+  };
+  // A still capture can take minutes: raise creator-edit rounds beside the scan, then push as soon as one is posted.
+  return async () => {
+    void raiseRounds()
+      .then((posted) => {
+        if (!posted) return;
+        repass = true;
+        return notify();
+      })
+      .catch((error: unknown) => deps.log({ event: 'creator_edit_rounds_error', error: (error as Error).name }));
+    await notify();
   };
 }
 

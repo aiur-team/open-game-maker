@@ -60,7 +60,9 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 ## Live workspace prototype
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
-the live pointer only after the build succeeds. A signed-in reviewer can open
+the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
+instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
+staging); standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build
@@ -88,7 +90,8 @@ Standalone npm build recipes are described in the [operator runbook](../ops/runb
 ## Post a review round
 
 ```text
-gm review post <submission.json> [--allow-long-clip] [--game <slug>]
+gm review post <submission.json> [--allow-long-clip] [--game <slug>] [--screen <id>]
+gm review card-check <card.json> [--games-root <Open-Games checkout>]
 ```
 
 In a configured worker workspace, the submission uses that ticket's scoped relay credential. For a standalone host
@@ -98,8 +101,15 @@ For a live gameplay round, run `gm live-build` first and use a build media item 
 
 After applying clear notes from an unchecked Re-review verdict, run `gm review changed <ticket> <round-id-or-preview-id> <commit-sha> <pr-number>` from the ticket workspace. Keep the PR limited to those notes, include `Changed per notes: <round-id>` in its body, and reference only that ticket. The PR head must match the commit; the review settles after the PR merges. If the notes are ambiguous or Re-review was checked, post another round instead.
 
-Host merge tools can call `gm review close-check <game> <ticket> <sha>` before closing a ticket. It exits successfully
-only when the API confirms that the ticket's review phases permit closure; missing configuration and API errors refuse it.
+`gm review card-check` checks a staged PR-look card's creator quotes, response coverage and comparison evidence. The
+host relay passes a trusted Open-Games checkout to resolve locked screens. `gm review post` checks comparison receipts
+against its game inventory and uploads the matching stills first. The Executor confirms the responses answer Kevin's
+requests before relaying the card.
+
+Host merge tools use `gm review close-check <game> <ticket> <sha>` to confirm that review phases permit closure. A
+ticket marked `Real-path proof required: <flow>` uses `Refs` in its PR. Before closing it, watch the recording from the
+signed-in preview or phone and pass `--closing-comment <file>` to `gm review close-check`. The file must include
+`Real-path proof: <HTTPS recording link>`. Use that same text in the closing comment.
 
 A review Command can also be tied to the round with `gm decide --key <round-id> --choice-kind verdict` and the explicit
 option IDs `approved`, `needs_work`, and `kill`, each carrying the same preview. Only the game owner's answer is applied to the round.
@@ -177,9 +187,10 @@ required read fails, a screen shows an error, or a screen never finishes loading
 Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
 
-`gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
-and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
-owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
+`gm qa voice-e2e --target build|executor` checks voice on the tailnet preview. The default `build` target exercises New
+Game and ticket chat and saves stills and a clip. The optional `--sha` pins the expected web build. The command checks
+the deployed SHA before and after the run. The `executor` target exercises text, dictation and live voice in the pinned
+chat with an isolated owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-preview) for the session and fixtures.
 
 The post-publish check runs through `ops/bin/ogm-qa-review-hook`; it also plays the published game in the production
 shell with `gm qa play-check <game id> <build id> --out <dir>` in iPhone-size WebKit (first frame, first tap path, one input, and a 60-second crash watch; see the ops
@@ -270,6 +281,8 @@ gm check portable [--profile <profile>] [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
+gm check approved-state [--game <slug>] [--base <ref>] [--dist <dir>] [--out <dir>] [--screen <id>]
+gm check approved-state --capture-reference <capture.json> --out <dir>
 gm check audio --file <audio-file> [--json]
 gm images compose
 gm images record <composite> --from <image-record.json>
@@ -283,6 +296,8 @@ gm design app-build
 gm design parity --game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]
 gm design parity --app --screen <id> [--dist <dir>] [--sizes 390x844,844x390] [--out <dir>]
 gm design gate <ticket> [--repo <owner/name>] [--issue <issue.json>]
+gm design port <board.dc.html> [--check <file>...]
+gm design compare (--sheet <png> | --board <png> --build <png>) --differences <file> --out <dir>
 gm design changed <base> [--app]
 gm look sheet <screen> --still <png> [--target <png>]
 gm look check [--changed [<base>] | --all] [--screen <id> ...] [--phase mock|prototype|build|polish] [--json]
@@ -408,6 +423,11 @@ with `--quote` (their words, verbatim) and `--source` (a link to the message), o
 it may answer an `open` entry and refuses an `answered` one. `gm decisions sync` reads answered review maps from the local
 Aiur API and records likes and notes for raised decisions in `decisions.json`.
 
+Use `gm decisions answer <id> --quote <text> --source <link> --approval <record.json>` to record an approved screen
+or media asset. `gm check approved-state` reads the trusted base, checks preserved media bytes, and compares approved
+screen regions with a new capture from the built game. `--capture-reference` captures a baseline with the same
+renderer and writes its hash. See the [decision inventory fields](../../skills/gm-core/references/decision-inventory.md#approved-state-and-media).
+
 `gm check boot` serves the build and checks readiness and visible frames at phone and landscape sizes. Frames with
 more than 98% of pixels near one color fail, unless the largest canvas (covering at least a fifth of the viewport)
 passes on its own, so a dark title letterboxed on a page of the same color still counts as drawn. Each size waits
@@ -525,6 +545,8 @@ output directory (default `design-spec`) must not exist.
 checks, pixel-art QA and the SmallScaleInt crispness metric. It writes the sheet-QC report and image, pixel-QA report
 and review sheet under the output directory. A failing check returns exit 1; inspect the review sheet before accepting
 the animation because the metrics do not assess readability or motion quality. The output directory must not exist.
+
+`gm design port <board>` prints the line ranges of a Claude Design board's CSS and screen markup, the stylesheets it links, the boards it imports and the classes on its screen markup; `--check <file>` (repeatable) returns 1 when a ported file set lacks any of those classes. `gm design compare` checks a board render against a build capture at the same viewport, shell included: every 32 px tile must meet the parity limits below, so a matching background cannot average a differing control away. `--sheet` reads a board | build | diff sheet of three equal panels (`--gutter`, default 20 px). `--differences` is the worker's list of each visible difference, one per line; a missing list fails, and "none" fails unless every tile passes. It writes `compare.json` and `compare-sheet.png` (failing regions outlined) under `--out` and returns 1 on any failure. Rule: `skills/gm-core/references/design-port.md`.
 
 `gm design parity` compares a screen's approved mock, HTML design source, and game at matching WebKit viewport sizes. Record `target`, `source`, and an optional `scenario` under the screen in `review/decisions.json`, mark the design's parts with unique `data-part` names, and expose matching game-frame CSS bounds with `reportParts` from the SDK. The live page runs on a paused clock that the command advances until the game's first frame, then by the screen's optional `settleMs` (whole milliseconds, at most 60000), so a screen designed after a countdown records how long the countdown takes; a slow renderer cannot hold the game's clock back. The design renders on the same paused clock, advanced by the same `settleMs`, and both sides freeze their CSS and Web Animations there (looping ones at `settleMs` of their own time, finite ones at their end), so sprites show the same frame. An artboard drawn at a fixed width names it in its viewport meta (`<meta name="viewport" content="width=390">`), one file per orientation; requested sizes of another width are listed under `notDesigned` in `parity.json`, printed as `skipped, not-designed` and are never captured or failed, and a run where no requested size matches fails. A failed comparison prints each off-design size with its failing parts (`off design: 390x844 next, board-p2`; `frame` is the whole-image score). A source without a fixed width is compared at every size. Design sources must mark their drawing of the OGM host layer (menu button, back button, touch pads) with `data-host` on each element or on a wrapper around them: image scores compare the design with those elements and everything inside them hidden against the live game frame with everything the host draws outside it hidden, `data-part` names inside the host layer are not asked of the game, and the sheets show both whole. Host-owned screens (pause, settings, save, bug report, leave) are never game screens: a `review/decisions.json` that lists one fails here, in the `gm look` commands and in `gm decisions check`. The command writes labelled sheets and `parity.json` under `look/parity/<screen>/`; `--out` also copies them to the requested directory. A part may differ by at most 2 CSS pixels; image scores require SSIM of at least 0.99 and mean per-channel colour difference at most 3. `gm look check` warns, without failing, on a screen with a source that has no passing report for the current clean Git head and unchanged design assets. Artboards can load workspace files and `assets-local`; external requests are blocked. Published capture checks the build's source revision using the configured app origin and signed-in QA storage, through `GET /api/v1/games/<gameId>/builds/<buildId>/provenance`, which answers anyone who can play that build, not only its owner. For a local dist, the command rebuilds from an isolated source archive using offline dependencies and requires matching build bytes; unverifiable evidence fails.
 

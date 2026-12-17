@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { buildGamesCacheReport } from '../src/qa-games-cache.js';
 
-it('accepts a cached games-origin cover beside a no-store logo and redacts the card token', () => {
+it('fails a no-store logo that downloads again beside a cached cover, and redacts the card token', () => {
   const logoUrl = 'https://app.example.test/logo.png';
   const thumbnailUrl = 'https://games.example.test/m/g/build/secret/media/thumbnail.png';
   const base = { status: 200, duration: 1 };
@@ -21,6 +21,7 @@ it('accepts a cached games-origin cover beside a no-store logo and redacts the c
     resources: [logo, thumbnail],
     firstResources: [logo, { ...thumbnail, transferSize: 100, cache: 'network' as const }],
   });
-  expect(report.ok).toBe(true);
+  expect(report.thumbnail).toMatchObject({ transferSize: 0, cache: 'cache (memory/disk unknown)' });
+  expect(report.ok).toBe(false);
   expect(JSON.stringify(report)).not.toContain('secret');
 });

@@ -553,12 +553,6 @@
       "function describe('executor thread')": 455
     }
   },
-  "apps/web/src/features/game-menu/BugComposer.test.tsx": {
-    "lines": 158,
-    "spans": {
-      "function describe('File a bug (#1326)')": 139
-    }
-  },
   "apps/web/src/features/game-menu/EditMenu.test.tsx": {
     "lines": 300,
     "spans": {

@@ -10,7 +10,7 @@ import { EditorChrome } from '../features/editor/EditorChrome';
 import type { EditorSessionState } from '../features/editor/session';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
-import { enterComposerText } from '../features/build-chat/composer.testing';
+import { enterReportText } from '../features/game-menu/bug-report.testing';
 
 import { useDeckDraft, useReviewDraft } from '../features/commands-inbox/drafts';
 import { GameMenuProvider, useGameMenu, useGameMenuControls, type GameMenuControls } from './GameMenu';
@@ -676,7 +676,7 @@ describe('StudioMenu', () => {
     await waitFor(() => expect(screen.getByTestId('global-menu-state')).toHaveTextContent('false'));
   });
 
-  it('uses the game bug composer and sends its log from the player menu', async () => {
+  it('opens the play sheet for Report a bug before the game is ready and sends its log', async () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
     const file = vi.fn().mockResolvedValue({});
@@ -698,11 +698,11 @@ describe('StudioMenu', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    expect(screen.getByText(/game\.log/)).toBeVisible();
-    const send = enterComposerText('The gate froze');
-    await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(within(screen.getByRole('dialog', { name: 'Report a bug' })).getByText('Logs')).toBeVisible();
+    const send = enterReportText('The gate froze');
+    await waitFor(() => expect(send).toBeEnabled());
     fireEvent.click(send);
-    await waitFor(() => expect(file).toHaveBeenCalledWith('The gate froze', 'frame log', expect.any(String), []));
+    await waitFor(() => expect(file.mock.calls[0]?.slice(0, 2)).toEqual(['The gate froze', 'frame log']));
   });
 
   it('opens a sheet on the title with a report entry and no signed-in links', () => {

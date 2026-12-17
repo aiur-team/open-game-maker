@@ -62,7 +62,7 @@ import { reviewClientForGame } from './review-rounds/daemon.js';
 import { getNotifyRuntime } from './notify/routes.js';
 import { queueEnergyReminders } from './energy/reminders.js';
 import { createExecutorNotifier } from './executor-thread/notify.js';
-import { createReviewIssues } from './review-rounds/issues.js';
+import { registerReviewIssues } from './review-rounds/issues.js';
 import { createWaitTickets } from './decision-waits/tickets.js';
 import { createTicketTitleReader, createWorkpadReader } from './worker-progress/workpad.js';
 import { createTrackerReader } from './worker-progress/tracker.js';
@@ -218,9 +218,7 @@ deps.registry.trackerTicket = createTicketLookup(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.reviewEpisode = createReviewEpisodeReader(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.ticketConversation = createTicketConversationReader(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.issueStateWriter = issues;
-deps.registry.fidelityWriter = createReviewIssues(env.OGM_INTAKE_GITHUB_TOKEN);
-deps.registry.reviewHold = createReviewIssues(env.OGM_INTAKE_GITHUB_TOKEN).held;
-deps.registry.reviewLabels = createReviewIssues(env.OGM_INTAKE_GITHUB_TOKEN).labels!;
+const reviewIssues = registerReviewIssues(deps.registry, env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.plannerBaseVerifier = plannerBaseVerifier(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.ticketJobResolver = ticketJobResolver(db);
 startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));
@@ -313,7 +311,7 @@ const syncReviewRounds = createReviewSync({
   settlePreviewDismissal: (gameId, ticket, buildId, at) => settlePreviewDismissal(deps, gameId, ticket, buildId, at),
   backgroundDeliveries: true,
   ...reviewDeliveryGuards(deps),
-  issues: createReviewIssues(env.OGM_INTAKE_GITHUB_TOKEN),
+  issues: reviewIssues,
   log,
 });
 const decisionWaits = createDecisionWaitPoller({
