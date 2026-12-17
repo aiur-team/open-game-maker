@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
 import type { ReviewCard } from './model';
 
-it('shows a linked round’s ticket and canonical Command in its row and accessible label', () => {
+it('shows a linked round’s ticket without exposing its Command ids', () => {
   const command: CreatorCommand = {
     game_id: 'g_00000000-0000-4000-8000-000000000002',
     game_title: 'Game',
@@ -35,8 +35,10 @@ it('shows a linked round’s ticket and canonical Command in its row and accessi
   };
   const onReview = vi.fn();
   render(<EditMenuTaskRows cards={[card]} decisions={[]} onReview={onReview} onDecision={vi.fn()} />);
-  const row = screen.getByRole('button', { name: /Which sky\?.*ticket 42.*Command dec_0123456789abcdef/i });
-  expect(row).toHaveTextContent('Ticket 42 · Command dec_0123456789abcdef');
+  const row = screen.getByRole('button', { name: /Which sky\?.*ticket 42/i });
+  expect(row).toHaveTextContent('Round 1 · Ticket 42');
+  expect(row).not.toHaveTextContent('dec_0123456789abcdef');
+  expect(row).not.toHaveAccessibleName(/dec_0123456789abcdef/);
   expect(row).not.toHaveTextContent('cp_01ARZ3NDEKTSV4RRFFQ69G5FAV');
   fireEvent.click(row);
   expect(onReview).toHaveBeenCalledWith(card);

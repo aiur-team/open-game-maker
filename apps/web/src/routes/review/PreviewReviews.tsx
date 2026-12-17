@@ -201,11 +201,7 @@ export function PreviewCard({
   }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
   const content = (
     <>
-      {taskCommand && (
-        <p>
-          Ticket {taskCommand.ticket} · Command {taskCommand.decision_id}
-        </p>
-      )}
+      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
       <RoundMedia
         media={media}
         playable={

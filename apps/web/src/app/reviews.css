@@ -232,10 +232,8 @@
 .studio-task-history .ogm-glass-status {
   align-self: flex-start;
   max-width: 100%;
-  height: auto;
-  min-height: 24px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-reviews-page[data-task-scope='all'] .studio-review-row .game-menu-rev {

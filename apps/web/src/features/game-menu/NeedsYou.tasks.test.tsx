@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { NeedsYou } from './NeedsYou';
 import type { TaskQuestion } from './taskFeedRows';
 
-it('names the ticket and Command on a question and opens its existing voice session', () => {
+it('shows a question’s ticket without exposing its Command id and opens its voice session', () => {
   const session = { game_id: 'g1', game_title: 'Blobs', count: 5, snapshot: 'snapshot' };
   const command: TaskQuestion = {
     game_id: 'g1',
@@ -44,9 +44,10 @@ it('names the ticket and Command on a question and opens its existing voice sess
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
-  const row = screen.getByRole('button', { name: /Which palette\?.*ticket 42.*Command dec_0000000000000001/i });
-  expect(row).toHaveTextContent('Ticket 42');
-  expect(row).toHaveTextContent('Command dec_0000000000000001');
+  const row = screen.getByRole('button', { name: /Which palette\?.*ticket 42/i });
+  expect(row).toHaveTextContent('2 options · Ticket 42');
+  expect(row).not.toHaveTextContent(command.decision_id);
+  expect(row).not.toHaveAccessibleName(new RegExp(command.decision_id));
   fireEvent.click(row);
   expect(onQuestions).toHaveBeenCalledWith(session);
   expect(onDecision).not.toHaveBeenCalled();

@@ -50,6 +50,7 @@ const item = (id: string) =>
 const round = {
   id: 'round-1',
   ticket: '42',
+  round: 2,
   question: 'How is it?',
   media: [{ kind: 'still' as const, url: '/fixture.png' }],
 };
@@ -105,7 +106,13 @@ function HistoryTasks({ tasks, available }: { tasks: TaskItem[]; available: Work
 it('keeps sibling reviews independently selectable and answers their own Commands', async () => {
   api.mockResolvedValue({ status: 'answered', reviews: [] });
   showTasks();
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`Command ${ids[1]}`) }));
+  const siblings = screen.getAllByRole('button', { name: /^How is it\?/ });
+  expect(siblings[0]).toHaveTextContent('Round 2 · Ticket 42');
+  for (const row of siblings) {
+    expect(row).not.toHaveTextContent(/dec_000000000000000/);
+    expect(row).not.toHaveAccessibleName(/dec_000000000000000/);
+  }
+  fireEvent.click(siblings[1]!);
   expect(screen.getByRole('img')).toHaveAttribute('src', '/fixture.png');
   expect(screen.getByText('2 left')).toBeVisible();
   vi.useFakeTimers();
@@ -135,7 +142,7 @@ it('dismisses one sibling Command without dismissing its round or sibling', asyn
     path.endsWith('/dismiss') ? { id: 'dismissal', remainingMs: 10000 } : { reviews: [] },
   );
   showTasks();
-  const row = screen.getByRole('button', { name: new RegExp(`Command ${ids[0]}`) }).closest('.studio-review-row');
+  const row = screen.getAllByRole('button', { name: /^How is it\?/ })[0]!.closest('.studio-review-row');
   expect(row).not.toBeNull();
   fireEvent.click(within(row as HTMLElement).getByRole('button', { name: /Dismiss:/ }));
   await waitFor(() =>
@@ -144,8 +151,7 @@ it('dismisses one sibling Command without dismissing its round or sibling', asyn
       expect.objectContaining({ method: 'POST', json: { version: 1 } }),
     ),
   );
-  expect(screen.queryByRole('button', { name: new RegExp(`Command ${ids[0]}`) })).toBeNull();
-  expect(screen.getByRole('button', { name: new RegExp(`Command ${ids[1]}`) })).toBeVisible();
+  expect(screen.getAllByRole('button', { name: /^How is it\?/ })).toHaveLength(1);
 });
 
 it('keeps a remaining sibling actionable after the round is answered and Tasks refresh', async () => {
@@ -162,7 +168,7 @@ it('keeps a remaining sibling actionable after the round is answered and Tasks r
   );
   const view = render(renderTasks(initial, [{ kind: 'round', gameId: game, round }]));
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 2 open/ }));
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`Command ${ids[0]}`) }));
+  fireEvent.click(screen.getAllByRole('button', { name: /^How is it\?/ })[0]!);
   vi.useFakeTimers();
   fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
   await act(async () => {
@@ -176,12 +182,12 @@ it('keeps a remaining sibling actionable after the round is answered and Tasks r
     expect(api).toHaveBeenCalledWith(`/games/${game}/review-rounds?includeGameplay=1&historyTicket=42`),
   );
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: new RegExp(`Command ${ids[1]}`) }).querySelector('img')).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^How is it\?/ }).querySelector('img')).toHaveAttribute(
       'src',
       '/fixture.png',
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`Command ${ids[1]}`) }));
+  fireEvent.click(screen.getByRole('button', { name: /^How is it\?/ }));
   expect(screen.getByRole('img')).toHaveAttribute('src', '/fixture.png');
   vi.useFakeTimers();
   fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));

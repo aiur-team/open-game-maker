@@ -46,6 +46,8 @@ it('answers a live sibling Command even if the shared preview has an earlier pen
       />
     </QueryClientProvider>,
   );
+  expect(screen.getByText('Ticket 42')).toBeVisible();
+  expect(document.body).not.toHaveTextContent(command.decision_id);
   expect(screen.getByRole('button', { name: 'Looks right' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
   await waitFor(() =>

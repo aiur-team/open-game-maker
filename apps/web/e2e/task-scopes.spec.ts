@@ -217,6 +217,8 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   const scope = list.getByRole('group', { name: 'Tasks scope' });
   await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
   await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /^Which road/ })).toContainText('Round 2 · Ticket 41');
+  await expect(list.getByRole('button', { name: /^Which road/ })).not.toContainText(taskCommandId(1));
   const pendingRow = list.getByRole('button', { name: /^Which road/ }).locator('..');
   await expect(pendingRow).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
@@ -230,7 +232,7 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   await expect(list.getByText('Earlier road')).toBeVisible();
   await expect(list.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   const answer = list.locator('.studio-task-history').filter({ hasText: 'Road choice' });
-  const choice = answer.getByText('Picked Golden path');
+  const choice = answer.getByText('Golden path', { exact: true });
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
@@ -303,13 +305,18 @@ test('shows the pending and answered states when a task decision is made', async
   await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
   const row = tasks.getByRole('button', { name: /^Which forest/ });
+  await expect(row).toContainText('2 options · Ticket 41');
+  await expect(row).not.toContainText(forestId);
+  await expect(row).not.toHaveAttribute('aria-label', new RegExp(forestId));
   await expect(row.locator('..')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await row.click();
   const decision = page.getByRole('dialog', { name: 'Forest color' });
+  await expect(decision).not.toContainText(forestId);
   await expect(decision.locator('.decision-deck-body')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await decision.getByRole('button', { name: 'Blue forest' }).click();
-  const choice = decision.getByText('Picked Blue forest');
+  const choice = decision.locator('.ogm-status-done');
   await expect(choice).toBeVisible();
+  await expect(choice).toHaveText('Blue forest');
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(decision.locator('.decision-deck-body')).not.toHaveAttribute('data-decision-pending');
   expect(picked).toBe('b');
@@ -318,5 +325,5 @@ test('shows the pending and answered states when a task decision is made', async
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Tasks' }).getByText('Picked Blue forest')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Tasks' }).getByText('Blue forest', { exact: true })).toBeVisible();
 });

@@ -187,11 +187,7 @@ export function RoundCard({
         </div>
       ) : null}
       {round.question ? <p>{round.question}</p> : null}
-      {taskCommand && (
-        <p>
-          Ticket {taskCommand.ticket} · Command {taskCommand.decision_id}
-        </p>
-      )}
+      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
       {round.playUrl ? (
         <p>
           {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}

@@ -124,7 +124,10 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await expect(page.getByRole('alert')).toHaveText('The review did not send. Try again.');
   await page.getByRole('button', { name: 'Send B' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await expect(page.getByText('Picked cooler dusk')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(page.locator('.ogm-status-done').filter({ hasText: 'cooler dusk' })).toHaveCSS(
+    'background-color',
+    'rgb(148, 215, 66)',
+  );
   expect(answers).toEqual(
     Array.from({ length: 2 }, () => ({
       option_id: 'dusk',

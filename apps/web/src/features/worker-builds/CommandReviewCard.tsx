@@ -12,7 +12,7 @@ import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented, GlassSta
 import { Icon } from '../../components/Icon';
 import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
 import { ReviewOptionMedia } from './ReviewOptionMedia';
-import { commandChoice } from './decision-choice';
+import { choiceLabel, commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
 import { ReviewImageZoom } from './ReviewImageZoom';
 import { ReviewPhases, RUNG_LABEL } from './ReviewPhases';
@@ -263,11 +263,7 @@ export function CommandReviewCard({
     >
       {command.phase && <ReviewPhases phase={command.phase} />}
       <p>{withoutLinks(command.question)}</p>
-      {command.ticket && (
-        <p>
-          Ticket {command.ticket} · Command {command.decision_id}
-        </p>
-      )}
+      {command.ticket && <p>Ticket {command.ticket}</p>}
       {!('source' in command) && command.ticket && <TicketScenes gameId={command.game_id} ticket={command.ticket} />}
       {command.recommend ? (
         <p className="worker-review-recommendation">
@@ -445,8 +441,8 @@ export function CommandReviewCard({
       )}
       {saved && (
         <p role="status">
-          {savedChoice && <GlassStatus tone="done">{savedChoice}</GlassStatus>} Saved · sent to agent · Ticket state:{' '}
-          {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
+          {savedChoice && <GlassStatus tone="done">{choiceLabel(savedChoice)}</GlassStatus>} Saved · sent to agent ·
+          Ticket state: {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
       {error && <p role="alert">{error}</p>}

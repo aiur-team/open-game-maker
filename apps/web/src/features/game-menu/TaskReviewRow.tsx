@@ -20,15 +20,7 @@ function cardAge(card: ReviewCard, now: number) {
 
 function cardLabel(card: ReviewCard, age: string | undefined, game?: string) {
   const ticket = taskCardTicket(card);
-  const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
-  return [
-    card.title,
-    game,
-    card.sub,
-    ticket ? `ticket ${ticket}` : undefined,
-    command ? `Command ${command.decision_id}` : undefined,
-    age ? `waiting ${age}` : undefined,
-  ]
+  return [card.title, game, card.sub, ticket ? `ticket ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
     .filter(Boolean)
     .join(', ');
 }
@@ -89,12 +81,7 @@ export function TaskReviewRow({
           <span className="game-menu-rev-sub">
             {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={age} />
-            {card.sub}
-            {command?.ticket && (
-              <span>
-                Ticket {command.ticket} · Command {command.decision_id}
-              </span>
-            )}
+            {[card.sub, command?.ticket ? `Ticket ${command.ticket}` : undefined].filter(Boolean).join(' · ')}
           </span>
         </span>
       </GlassMenuItem>

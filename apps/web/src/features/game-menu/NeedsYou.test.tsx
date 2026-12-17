@@ -83,7 +83,9 @@ it('switches from this conversation to its game and all games, keeping earlier v
           ['g2:1', { part: 'World', section: 'Looks' }],
         ])
       }
-      history={[{ id: 'old', title: 'Earlier road', summary: 'Approved · Round 1', at: '' }]}
+      history={[
+        { id: 'old', title: 'Earlier road', choice: 'Picked Golden path', summary: 'Approved · Round 1', at: '' },
+      ]}
       gameTitles={
         new Map([
           ['g1', 'Helm'],
@@ -103,6 +105,8 @@ it('switches from this conversation to its game and all games, keeping earlier v
   expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
   expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
   expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
+  expect(within(list).getByText('Golden path')).toHaveClass('ogm-status-done');
+  expect(within(list).queryByText('Picked Golden path')).toBeNull();
   fireEvent.click(within(list).getByRole('button', { name: 'Helm' }));
   expect(within(list).getByRole('region', { name: 'World' })).toHaveTextContent('Forest road');
   expect(within(list).getByRole('region', { name: 'Characters' })).toHaveTextContent('Knight');

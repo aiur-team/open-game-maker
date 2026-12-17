@@ -158,10 +158,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   const list = page.getByRole('dialog', { name: 'Tasks' });
   await expect(list).toContainText('3h');
   await expect(list).toContainText('2d');
-  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute(
-    'aria-label',
-    new RegExp(`ticket 41.*Command ${taskCommandId(101)}`, 'i'),
-  );
+  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute('aria-label', /ticket 41/i);
+  await expect(list.getByRole('button', { name: /^Where should/ })).not.toContainText(taskCommandId(101));
   await expect(list).not.toContainText('#41');
   for (const viewport of [
     { width: 390, height: 844 },
@@ -488,7 +486,7 @@ test('counts the open decisions and walks through each one from the menu', async
   await page.getByRole('button', { name: 'Next decision' }).click();
   const lastDecision = page.getByRole('dialog', { name: 'Level length' });
   await lastDecision.getByRole('button', { name: 'One minute' }).click();
-  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('Picked One minute');
+  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('One minute');
   await lastDecision.getByRole('button', { name: 'Close' }).click();
   await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([

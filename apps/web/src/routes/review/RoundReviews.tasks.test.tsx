@@ -37,7 +37,8 @@ it('answers the real linked Command when a creator gives a round verdict', async
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByText('Ticket 42 · Command dec_0000000000000001')).toBeVisible();
+  expect(screen.getByText('Ticket 42')).toBeVisible();
+  expect(document.body).not.toHaveTextContent(command.decision_id);
   fireEvent.click(screen.getByRole('button', { name: 'Needs work' }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(

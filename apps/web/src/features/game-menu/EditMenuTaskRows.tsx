@@ -23,14 +23,13 @@ export function EditMenuTaskRows({
             key={card.key}
             className="game-menu-rev"
             onClick={() => onReview(card)}
-            aria-label={command ? `${card.title}, ticket ${command.ticket}, Command ${command.decision_id}` : undefined}
+            aria-label={command?.ticket ? `${card.title}, ticket ${command.ticket}` : undefined}
           >
             {card.image ? <img src={card.image} alt="" /> : <span className="game-menu-rev-blank" />}
             <span className="game-menu-rev-text">
               <span className="game-menu-rev-title">{card.title}</span>
               <span className="game-menu-rev-sub">
-                {card.sub}
-                {command && ` · Ticket ${command.ticket} · Command ${command.decision_id}`}
+                {[card.sub, command?.ticket ? `Ticket ${command.ticket}` : undefined].filter(Boolean).join(' · ')}
               </span>
             </span>
             <span className="game-menu-rev-go ogm-glass-button ogm-tone-warn ogm-size-sm">Review</span>
@@ -41,7 +40,9 @@ export function EditMenuTaskRows({
         <GlassMenuItem
           key={`decision:${command.decision_id}`}
           className="game-menu-rev"
-          aria-label={`${command.summary || command.title}, ticket ${command.ticket}, Command ${command.decision_id}`}
+          aria-label={[command.summary || command.title, command.ticket ? `ticket ${command.ticket}` : undefined]
+            .filter(Boolean)
+            .join(', ')}
           onClick={() => onDecision(command)}
         >
           <span className="game-menu-rev-blank">
@@ -50,7 +51,9 @@ export function EditMenuTaskRows({
           <span className="game-menu-rev-text">
             <span className="game-menu-rev-title">{command.summary || command.title}</span>
             <span className="game-menu-rev-sub">
-              {decisionSub(command)} · Ticket {command.ticket} · Command {command.decision_id}
+              {[decisionSub(command), command.ticket ? `Ticket ${command.ticket}` : undefined]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </span>
           <span className="game-menu-rev-go ogm-glass-button ogm-tone-warn ogm-size-sm">Review</span>

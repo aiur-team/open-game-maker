@@ -1,5 +1,12 @@
 import { AnsweredReviewCard } from './AnsweredReviewCard';
-import { commandChoice, ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from './decision-choice';
+import {
+  choiceLabel,
+  commandChoice,
+  ledgerChoice,
+  ledgerSummary,
+  matchesLedger,
+  pairLedgerAnswers,
+} from './decision-choice';
 import { commandSource, type ReviewCommand } from './review-command';
 import { reviewTaskSuffix, type WorkerReview } from './useWorkerReviews';
 import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
@@ -137,7 +144,7 @@ export function ReviewInboxAnswers({
             key={entry.key}
             title={title}
             summary={answer}
-            choice={choice}
+            choice={choice && choiceLabel(choice)}
             onClick={() => onShow(entry)}
           />
         );
