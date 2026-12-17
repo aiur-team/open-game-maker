@@ -190,6 +190,21 @@ export async function finishRelease({ target, head, base, publisher, executor, r
   });
 }
 
+function assertFreshHealth(healthState, release) {
+  const checkedAt = Date.parse(release.publishStartedAt);
+  for (const device of ['iphone', 'android']) {
+    const observation = healthState.result({
+      game: release.gameId,
+      build: release.buildId,
+      release: release.releaseId,
+      role: 'player',
+      device,
+    });
+    if (!Number.isFinite(checkedAt) || observation?.status !== 'passed' || observation.checkedAt < checkedAt)
+      throw new Error('target release health did not produce fresh passing player observations');
+  }
+}
+
 export async function verifyQa({ target, head, base, gm, health, gameHealth, root, publisher }) {
   const state = paths(target, head, base);
   return locked(state.lock, async () => {
@@ -202,18 +217,7 @@ export async function verifyQa({ target, head, base, gm, health, gameHealth, roo
       if (error.status !== 3) throw error;
     }
     const healthState = new HealthState(await healthIdentity(), { readOnly: true });
-    const checkedAt = Date.parse(release.publishStartedAt);
-    for (const device of ['iphone', 'android']) {
-      const observation = healthState.result({
-        game: release.gameId,
-        build: release.buildId,
-        release: release.releaseId,
-        role: 'player',
-        device,
-      });
-      if (!Number.isFinite(checkedAt) || observation?.status !== 'passed' || observation.checkedAt < checkedAt)
-        throw new Error('target release health did not produce fresh passing player observations');
-    }
+    assertFreshHealth(healthState, release);
     if (!(await healthState.isCurrent())) throw new Error('release health deployment changed during verification');
     const out = join(state.dir, `qa-${randomUUID()}`);
     mkdirSync(out, { mode: 0o700 });
@@ -222,6 +226,8 @@ export async function verifyQa({ target, head, base, gm, health, gameHealth, roo
     if (report.verdict !== 'pass' || report.gameId !== release.gameId || report.buildId !== release.buildId)
       throw new Error('QA did not pass for the exact game and build');
     published(release, currentFacts(publisher, target));
+    assertFreshHealth(healthState, release);
+    if (!(await healthState.isCurrent())) throw new Error('release health deployment changed during verification');
     const result = {
       ...release,
       qa: { verdict: report.verdict, observedAt: new Date().toISOString(), health: 'pass', report: out },

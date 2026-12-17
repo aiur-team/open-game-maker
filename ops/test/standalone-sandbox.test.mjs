@@ -29,6 +29,28 @@ async function assertSocketHidden(run, runtime) {
   }
 }
 
+function assertReadyRuntime(sandbox, tree, core, run) {
+  mkdirSync(join(tree, 'dist'));
+  writeFileSync(join(tree, 'dist/index.html'), 'fixture');
+  const trusted = join(sandbox.scratch, 'ready-runtime');
+  mkdirSync(trusted);
+  writeFileSync(join(trusted, 'sentinel'), 'trusted runtime');
+  const ready = sandbox.prepareReady(join(tree, 'dist'), trusted);
+  const gate = run(
+    [
+      'sh',
+      '-c',
+      'test -r dist/index.html && mkdir shots && test -r "$1/sentinel" && test ! -r "$2/private"',
+      'sh',
+      trusted,
+      core,
+    ],
+    'gametest',
+    ready,
+  );
+  assert.equal(gate.status, 0, gate.stderr);
+}
+
 test('real CI profiles hide host inputs and isolate the dependency store', { timeout: 90_000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'standalone-sandbox-'));
   const home = join(root, 'home');
@@ -41,8 +63,9 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   const blobs = join(root, 'blobs');
   const data = join(root, 'data');
   const runtime = join(root, 'host-runtime');
+  const core = join(home, 'github/core');
   const sharedStore = join(home, '.local/share/pnpm/store');
-  for (const path of [home, tree, checkout, outside, assets, blobs, sharedStore, data, runtime])
+  for (const path of [home, tree, checkout, outside, assets, blobs, sharedStore, data, runtime, core])
     mkdirSync(path, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec('create table game_daemons (checkout_path text not null)');
@@ -54,6 +77,7 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   writeFileSync(join(blobs, 'private'), 'synthetic blob');
   writeFileSync(join(checkout, 'private'), 'unverified checkout content');
   writeFileSync(join(outside, 'private'), 'another game');
+  writeFileSync(join(core, 'private'), 'core checkout');
   const envDir = join(home, '.config/ogm/env');
   const repoHash = createHash('sha256').update('example/lantern').digest('hex');
   const seed = join(home, '.config/ogm/pnpm-ci-store', repoHash, 'lantern');
@@ -108,11 +132,7 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
       const gate = run(['sh', '-c', 'test -d "$TMPDIR" && test ! -r "$1/private"', 'sh', checkout], profile);
       assert.equal(gate.status, 0, gate.stderr);
     }
-    mkdirSync(join(tree, 'dist'));
-    writeFileSync(join(tree, 'dist/index.html'), 'fixture');
-    const ready = sandbox.prepareReady(join(tree, 'dist'));
-    const gate = run(['sh', '-c', 'test -r dist/index.html && mkdir shots'], 'gametest', ready);
-    assert.equal(gate.status, 0, gate.stderr);
+    assertReadyRuntime(sandbox, tree, core, run);
     await assertSocketHidden(run, runtime);
   } finally {
     sandbox?.cleanup();

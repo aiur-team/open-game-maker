@@ -120,6 +120,44 @@ test('runs the same root gates using a standalone npm recipe', () => {
   );
 });
 
+test('clears earlier output before the production build', () => {
+  const f = fixture();
+  writeFileSync(join(f.dir, 'prebuild-dist'), 'yes');
+  f.invoke('check');
+  assert.equal(f.callsRead().find((call) => call.productionBuild)?.priorDist, false);
+});
+
+test('denies the registry to game scripts and runs ready from a staged runtime', () => {
+  const f = fixture();
+  writeFileSync(join(f.dir, 'require-data-mask'), 'yes');
+  f.invoke('check');
+  const ready = f.callsRead().find((call) => call.ready).ready;
+  assert.ok(ready.some((arg) => arg.endsWith('/trusted-ready.mjs')));
+  assert.ok(!ready.some((arg) => arg.endsWith('/packages/gm-cli/dist/index.js')));
+});
+
+test('rejects health deployment changes during the play check', () => {
+  const f = fixture();
+  f.invoke('check');
+  f.merge();
+  const args = ['--head', f.head, '--base', f.base];
+  f.invoke('release', args);
+  writeFileSync(join(f.dir, 'drift-health'), 'yes');
+  assert.throws(() => f.invoke('qa', args));
+});
+
+test('rejects a passing play report for a different build', () => {
+  const f = fixture();
+  f.invoke('check');
+  f.merge();
+  const args = ['--head', f.head, '--base', f.base];
+  f.invoke('release', args);
+  writeFileSync(join(f.dir, 'wrong-build'), 'yes');
+  assert.throws(() => f.invoke('qa', args));
+  const repo = createHash('sha256').update('example/lantern').digest('hex');
+  assert.equal(existsSync(join(f.env.HOME, '.local/state/ogm/standalone', repo, f.head, f.base, 'qa.json')), false);
+});
+
 test('uses the publisher test-mode build for gm test scripts', () => {
   for (const manager of ['pnpm', 'npm']) {
     const f = fixture({ manager, testScript: 'gm test' });

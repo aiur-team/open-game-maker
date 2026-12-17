@@ -27,14 +27,16 @@ daemon port, PR head and main base. The Executor installs and invokes it on the 
 fixtures do not publish a real game or use private inputs. Use a released, eligible fixture whose slug does not start
 with `qa-`, so the release-health worker checks it.
 
-The host needs Node 24, a built `@ogm/gm-cli`, the existing `ops/bin/ogm-publish`, the installed executor directory
-and `ops/patches/og-publish-{scope,sha,slots}.sh`. It also needs a trusted `codex` sandbox, `unshare`, `ip`, pnpm, and
+The host needs Node 24, built `@ogm/gm-cli` and `@ogm/gm-verify` packages, their installed esbuild and Playwright
+dependencies, a cached Chromium, the existing `ops/bin/ogm-publish`, the installed executor directory and
+`ops/patches/og-publish-{scope,sha,slots}.sh`. It also needs a trusted `codex` sandbox, `unshare`, `ip`, pnpm, and
 a preseeded offline dependency cache for the exact lockfile, owned by the host account with mode `0700`. The pnpm seed
 is `~/.config/ogm/pnpm-ci-store/<sha256-lowercase-owner/repo>/<slug>`; a standalone npm recipe uses the existing
 `~/.config/ogm/npm-cache/<sha256-lowercase-owner/repo>/<slug>`. The game must provide typecheck, lint, build and test
 scripts. Each check copies its seed into a disposable worktree, so game scripts cannot modify the shared cache. A
-single host-wide CI slot and a systemd scope with 4 GiB memory and 512 task limits bound each check. The local gates run offline with public fixture inputs; they
-never get GitHub or API credentials. Provision the authorized QA identity and use the tailnet preview for the app and
+single host-wide CI slot and a systemd scope with 4 GiB memory, 512 task and 30-minute runtime limits bound each check.
+The local gates run offline with public fixture inputs; they never get GitHub or API credentials. Provision the
+authorized QA identity and use the tailnet preview for the app and
 games origins in the existing host configuration. Do not use the public Netlify-backed origins for this proof.
 
 For a `source: "blob"` lock entry, the operator independently authorizes each digest and its exact licence and rights.
@@ -67,7 +69,8 @@ path; this grant enables the trusted operator publish path.
 
 Use the registered canonical checkout path and its daemon port. The check returns the full `head` and `base` for the
 subsequent steps. It tests the merge of those commits in a detached worktree, runs frozen offline install, typecheck,
-lint, build, tests and the `gm check boot` ready gate, then rechecks the ready PR and source. Receipts and locks live under
+lint, build, tests and the same phone and tablet boot verifier used by `gm check boot`, then rechecks the ready PR and
+source. The trusted ready-check runtime is staged separately from the masked core checkout. Receipts and locks live under
 `~/.local/state/ogm/standalone/<repo-hash>/<head>/<base>/` and contain no private bytes.
 
 Deploy the matching API and CLI before installing this flow. The Executor must use a two-parent merge commit with the

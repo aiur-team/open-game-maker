@@ -4,7 +4,7 @@ import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rm
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
+import { stageReadyRuntime } from './standalone-ready-runtime.mjs';
 
 function protectedRoots(home, configured) {
   const roots = [
@@ -77,7 +77,7 @@ export async function prepareSandbox(tree, state, target) {
   const flock = trustedExecutable('flock', workspaces, safePath);
   const roots = protectedRoots(home, hostEnv({ env: process.env }, home));
   const data = process.env.OGM_DATA_DIR || readApiEnv().OGM_DATA_DIR;
-  roots.push(...registeredRoots(data));
+  roots.push(...registeredRoots(data), existsSync(data) ? realpathSync(data) : resolve(data));
   roots.push(target.checkout);
   if (roots.some((root) => inside(root, tree) || inside(tree, root) || inside(root, state) || inside(state, root)))
     throw new Error('candidate workspace overlaps a host asset store');
@@ -116,6 +116,7 @@ export async function prepareSandbox(tree, state, target) {
           : { npm_config_store_dir: store }),
         COREPACK_HOME: process.env.COREPACK_HOME,
         PNPM_HOME: process.env.PNPM_HOME,
+        GM_VERIFY_SOFTWARE_GL: process.env.GM_VERIFY_SOFTWARE_GL,
       },
       profile,
     );
@@ -135,7 +136,7 @@ export async function prepareSandbox(tree, state, target) {
       cleanup() {
         rmSync(scratch, { recursive: true, force: true });
       },
-      prepareReady(snapshot) {
+      prepareReady(snapshot, runtime) {
         mkdirSync(ready, { mode: 0o700 });
         cpSync(snapshot, join(ready, 'dist'), { recursive: true, errorOnExist: true });
         writePublishSandbox(
@@ -144,7 +145,7 @@ export async function prepareSandbox(tree, state, target) {
           state,
           tree,
           roots,
-          [temp, ready],
+          [temp, ready, ...(runtime ? [runtime] : [])],
           manager === 'pnpm' ? store : undefined,
           manager === 'npm' ? store : undefined,
         );
@@ -254,6 +255,7 @@ export async function rootGates(tree, state, target, verifySource, workerLock) {
     const snapshot = join(sandbox.scratch, 'production-dist');
     let built, testBuild;
     for (const [step, args] of steps) {
+      if (step === 'build') rmSync(dist, { recursive: true, force: true });
       if (step === 'test' && needsTestBuild) {
         rmSync(dist, { recursive: true, force: true });
         const testArgs =
@@ -280,9 +282,9 @@ export async function rootGates(tree, state, target, verifySource, workerLock) {
       if (step === 'test' && outputHash() !== (needsTestBuild ? testBuild : built))
         throw new Error('test changed the checked build');
     }
-    const gm = fileURLToPath(new URL('../../packages/gm-cli/dist/index.js', import.meta.url));
-    const ready = sandbox.prepareReady(snapshot);
-    runGate(sandbox, workerLock, ready, 'gametest', [sandbox.node, gm, 'check', 'boot', '--dist', 'dist']);
+    const trusted = stageReadyRuntime(sandbox.scratch);
+    const ready = sandbox.prepareReady(snapshot, trusted.runtime);
+    runGate(sandbox, workerLock, ready, 'gametest', [sandbox.node, trusted.entry, 'check', 'boot']);
     verifySource();
     assertForkBuildOutput(ready, join(ready, 'dist'));
     assertRegularBuildFiles(join(ready, 'dist'), 'standalone ready builds');
