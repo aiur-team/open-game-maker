@@ -15,6 +15,7 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
+import { publishBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
@@ -97,43 +98,7 @@ export async function startBrowserSystem(
     const apiOrigin = `http://127.0.0.1:${address.port}`;
     await options.checkReady?.(apiOrigin);
     booting = false;
-    const publishBuild = (owner: string) => {
-      const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
-      const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
-      const branch = ensureMainBranch(deps!.sqlite, gameId);
-      const publishedAt = new Date().toISOString();
-      deps!.db
-        .insert(schema.overrideSnapshots)
-        .values({
-          id: 'snapshot-system-test',
-          gameId,
-          branchId: branch.id,
-          buildId,
-          headRev: 0,
-          sha256: 'c'.repeat(64),
-          entriesJson: '[]',
-          entityOpsJson: '[]',
-          createdAt: publishedAt,
-        })
-        .run();
-      deps!.db
-        .insert(schema.releases)
-        .values({
-          id: 'release-system-test',
-          gameId,
-          seq: 1,
-          version: '1.0.0',
-          buildId,
-          snapshotId: 'snapshot-system-test',
-          gitTag: 'system-test',
-          kind: 'publish',
-          changelogJson: '{"summary":"Updates","items":[]}',
-          publishedBy: owner,
-          publishedAt,
-        })
-        .run();
-      deps!.sqlite.prepare('UPDATE games SET published_release_id = ? WHERE id = ?').run('release-system-test', gameId);
-    };
+    const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
       makeAdmin(email: string) {
