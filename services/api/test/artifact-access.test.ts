@@ -506,7 +506,7 @@ describe('artifact access', () => {
           }
         : null,
     );
-    // A private game stays closed to a Player without an invitation grant (no catalogue, no family: core#2270).
+    // A private game stays closed to a Player without an invitation grant (no catalogue entry: core#2270).
     expect((await post('access', { gameId: ids.game, buildId }, 'session=player')).status).toBe(404);
     deps.db
       .insert(schema.invitations)
