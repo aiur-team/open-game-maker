@@ -6,7 +6,27 @@ import { expect, it, vi } from 'vitest';
 
 import { gm, tempDir } from './helpers.js';
 
-const captured = vi.hoisted(() => ({ build: '', fps: 0, seconds: 0, menus: {} as unknown, portrait: false }));
+vi.mock('../src/registry.js', async (original) => {
+  const real = await original<typeof import('../src/registry.js')>();
+  return {
+    ...real,
+    loadCommands: async () => {
+      const { command } = await import('../src/commands/trailer/index.js');
+      return new Map([[command.name, { ...command, file: 'commands/trailer/index.ts' }]]);
+    },
+  };
+});
+
+const captured = vi.hoisted(() => ({
+  build: '',
+  fps: 0,
+  seconds: 0,
+  menus: {} as unknown,
+  portrait: false,
+  bpm: undefined as number | undefined,
+  musicId: undefined as string | undefined,
+  musicStart: undefined as number | undefined,
+}));
 vi.mock('@ogm/gm-verify', async (original) => {
   const real = await original<typeof import('@ogm/gm-verify')>();
   return {
@@ -17,6 +37,9 @@ vi.mock('@ogm/gm-verify', async (original) => {
       captured.seconds = options.script[0]!.seconds;
       captured.menus = options.menus;
       captured.portrait = options.portrait === true;
+      captured.bpm = options.bpm;
+      captured.musicId = options.musicId;
+      captured.musicStart = options.musicStart;
       expect(readFileSync(join(options.serveDir, 'a', 'asset.txt'), 'utf8')).toBe('fresh');
       return [join(options.outDir, 'trailer-landscape.mp4'), join(options.outDir, 'trailer-landscape.frames.json')];
     },
@@ -48,16 +71,35 @@ it('builds the named game in test mode with staged assets before recording', asy
     join(root, 'build.cjs'),
     "const fs=require('fs');const a=process.argv;if(!a.includes('--mode')||!a.includes('test'))process.exit(1);fs.cpSync('public',a.at(-1),{recursive:true})",
   );
-  const result = await gm(['trailer', 'demo', '--script', 'scenes.json', '--out', 'media', '--fps', '15'], {
-    cwd: root,
-  });
-  expect(result.code).toBe(0);
+  const result = await gm(
+    [
+      'trailer',
+      'demo',
+      '--script',
+      'scenes.json',
+      '--out',
+      'media',
+      '--fps',
+      '15',
+      '--bpm',
+      '105.5',
+      '--music-id',
+      'match',
+      '--music-start',
+      '2.5',
+    ],
+    { cwd: root },
+  );
+  expect(result.code, result.err.join('\n')).toBe(0);
   expect(result.out.join('\n')).toContain('trailer-landscape.mp4');
   expect(captured).toMatchObject({
     fps: 15,
     seconds: 15,
     menus: { selectors: ["[data-screen='title']"], routes: [] },
     portrait: false,
+    bpm: 105.5,
+    musicId: 'match',
+    musicStart: 2.5,
   });
   await gm(['trailer', 'demo', '--script', 'scenes.json', '--out', 'media', '--portrait'], { cwd: root });
   expect(captured.portrait).toBe(true);

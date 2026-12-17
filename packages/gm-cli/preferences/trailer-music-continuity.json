@@ -1,0 +1,15 @@
+{
+  "id": "trailer-music-continuity",
+  "date": "2026-12-17",
+  "quote": "Make sure that our trailer recording skill treats audio as a separate layer so that the clips of the game don't just make the music jump every 2 seconds.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3255",
+  "scope": "all",
+  "topic": "trailer-music-continuity",
+  "value": "one-continuous-music-bed",
+  "owner_ticket": 3255,
+  "check": {
+    "kind": "review-only",
+    "reason": "Trailer checks verify the rendered bed timeline. A listener confirms the downbeat and the mix across cuts on the phone review."
+  },
+  "status": "active"
+}
