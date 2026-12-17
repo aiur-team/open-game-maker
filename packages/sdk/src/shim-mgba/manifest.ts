@@ -15,7 +15,10 @@ export const GBA_ACTIONS = {
   move: 'stick',
 } as const satisfies GameManifest['inputs']['actions'];
 
-/** mGBA's default keyboard map (arrows, X/Z for A/B, A/S for L/R, Enter, Backspace). */
+/**
+ * The keyboard map: arrows, X/Z for A/B, A/S for L/R, Enter for A (confirm), Backspace for SELECT. START has no key:
+ * Esc alone opens the OGM menu, and closing that menu passes START to the game.
+ */
 export const GBA_CONTROL_BINDINGS: Record<string, string> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
@@ -25,7 +28,7 @@ export const GBA_CONTROL_BINDINGS: Record<string, string> = {
   KeyZ: 'b',
   KeyA: 'l',
   KeyS: 'r',
-  Enter: 'start',
+  Enter: 'a',
   Backspace: 'select',
 };
 
