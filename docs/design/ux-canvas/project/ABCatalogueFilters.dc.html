@@ -1,0 +1,117 @@
+<!doctype html>
+<html data-proto="ABCatalogueFilters" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catalogue: pack filter proposal</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f0e16}
+.review-board{display:grid;grid-template-columns:repeat(3,390px);gap:36px 24px;width:1440px;padding:24px;box-sizing:content-box}
+.review-context{grid-column:1/-1;color:#f2ead6;font:600 15px/1.45 Nunito,sans-serif}.review-context h1{margin:0 0 6px;font:700 20px/1.2 Nunito,sans-serif}.review-context p{max-width:1080px;margin:0}.review-context p+p{margin-top:6px;color:#c5bdd0}
+.review-state{width:390px}.review-state h2{margin:0 0 12px;color:#f2ead6;font:700 17px/1.3 Nunito,sans-serif}.review-state .phone{border-radius:38px}.review-state.desktop{grid-column:1/-1;width:1440px}
+</style>
+</helmet>
+<div class="review-board">
+<header class="review-context"><h1>Where this sits</h1><p>Creators open Catalogue, browse a category, and choose Filter by pack. The same filter appears when choosing allowed assets; desktop uses the filter rail.</p><p>Reuses the shared Asset Browser, Glass sheet and checkbox. SSI is the parent style; its sub-pack names omit the prefix. Individual transparent previews have no tile or border; stacked previews fan right with thin outlines. Counts and previews use current matches; the fictional example packs use placeholders.</p></header>
+<section class="review-state" data-state="category"><h2>Category cards</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="packs"><h2>Pack cards</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="example/lowpoly" preview-demo="{{ true }}" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="pack-contents"><h2>Assets inside an example pack</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="example/lowpoly/adventurers" preview-demo="{{ true }}" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="unfiltered"><h2>Asset cards and deep breadcrumb</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual/pixel/ssi/characters" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="sheet-open"><h2>Filter sheet: open</h2>
+<div class="g cat phone rim" inert>
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual/pixel/ssi/characters" preview-state="open" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="sheet-selected"><h2>Filter sheet: pack selected</h2>
+<div class="g cat phone rim" inert>
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual/pixel/ssi/characters" preview-state="selected" preview-pack="SSI 2D Character Pack 2" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="filtered"><h2>Filtered results</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual/pixel/ssi/characters" preview-state="filtered" preview-pack="SSI 2D Character Pack 2" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="reopened"><h2>Filter sheet: selection retained</h2>
+<div class="g cat phone rim" inert>
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Catalogue</h1></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div class="gf search" style="position:absolute;left:14px;right:14px;top:80px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div>
+<div style="position:absolute;left:0;right:0;top:142px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" start="visual/pixel/ssi/characters" preview-state="reopened" preview-pack="SSI 2D Character Pack 2" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="allowlist"><h2>Allowlist: filter sheet</h2>
+<div class="g cat phone rim" inert>
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="ABCatalogue.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Allowed assets</h1></div></div>
+<div style="position:absolute;left:0;right:0;top:80px;bottom:0"><dc-import name="AssetBrowser" surface="allowlist" game="{{ true }}" start="visual/pixel/ssi/monsters" preview-state="open" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state" data-state="empty"><h2>Allowlist: no matching assets</h2>
+<div class="g cat phone rim">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:72px;padding:14px 14px 0 14px"><a class="gb round" href="ABCatalogue.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Allowed assets</h1></div></div>
+<div style="position:absolute;left:0;right:0;top:80px;bottom:0"><dc-import name="AssetBrowser" surface="allowlist" game="{{ true }}" start="visual/pixel/ssi/characters" preview-state="empty" preview-pack="SSI 2D Character Pack 2" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+<section class="review-state desktop" data-state="desktop"><h2>Desktop: pack filter rail</h2>
+<div class="g cat wide rim" style="width:1440px;height:900px">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="padding:20px 28px 0 28px;height:92px;align-items:center;gap:16px"><a href="Games.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker" style="height:52px"></a><h1 class="h1" style="font-size:30px;margin-right:16px">Catalogue</h1><div class="gf search" style="width:560px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search the catalogue" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button></div><div class="sp"></div><a class="gb round" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+<div style="position:absolute;left:14px;right:14px;top:104px;bottom:0"><dc-import name="AssetBrowser" surface="catalogue" wide="{{ true }}" game="{{ true }}" start="visual/pixel/ssi/characters" preview-scope="all" hint-size="100%,100%"></dc-import></div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1488,"height":4900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

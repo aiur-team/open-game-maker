@@ -895,6 +895,33 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
 
+## Check real chat replies on the preview
+
+Run the WebKit text checks from the host of an isolated QA preview with a real agent connection, an editable QA
+game on its main branch, and an existing ticket with a worker listening for messages. Use an isolated
+instance-owner session for the pinned Executor chat. Set up a mode-0600 `qa-chat.env` in the host's env directory.
+Set `OGM_QA_CHAT_ORIGIN` to the private HTTPS preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
+SQLite database, and `OGM_QA_CHAT_REPOS` to every tracker repository the isolated instance can file in, separated by
+spaces. Set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` from the isolated session. The host also needs
+read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work off the isolated instance during the run.
+
+```sh
+gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e executor --sha <deployed-sha>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
+```
+
+The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
+in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
+issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
+or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
+`assets-local/review/app/chat-e2e/<sha>/<run>/`.
+Use an empty private directory for `--out`. Inspect the evidence before posting to the ticket and keep session files
+and unrelated chat history private.
+
 ## Check paid APIs stay off during gameplay
 
 `ops/bin/ogm-qa-paid-apis` proves on prod that a played game cannot spend on a paid provider while the admin setting

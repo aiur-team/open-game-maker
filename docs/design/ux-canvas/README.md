@@ -23,6 +23,22 @@ host, run `gm qa drive --url <games-host-build-url> --journey <journey-file> --v
 Use a journey with a `shot` step at the scene shown on the artboard. Take the still from that run's journey folder
 after confirming `journey-result.json` passed for the serving build and viewport.
 
+## Catalogue filter proposal (#2844)
+
+`project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
+applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
+browser's illustrative fixtures, not a check of the real library. The open sheet shows up to two existing catalogue
+item images from the current view when a pack has at least two matches, and one image for a single match. The selected
+sheet keeps its single previews. On phone, transparent single previews have no tile background or border; stacks fan
+right with a thin outline around each image. Sub-pack labels omit SSI while it is the parent style in the breadcrumb.
+The desktop rail retains its approved round-3 appearance. The revised phone sheet awaits another look. Counts and stacked
+previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
+single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
+the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
+pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
+registered in the per-board registry, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
+label is not approval of this sheet. Labelled local stills are in `stills/2844/`.
+
 ## Canvas sync and file budget
 
 Claude Design consumes a single `canvas.json`, but the repository stores `project/canvas-meta.json` and one
@@ -117,7 +133,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 filter-sheet.test.mjs preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
 ```
 
 `export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
