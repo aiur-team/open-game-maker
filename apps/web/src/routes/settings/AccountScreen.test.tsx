@@ -1,17 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { clearViewAs } from '../../lib/api/view-as';
-import { SettingsAccount } from './SettingsAccount';
-
-vi.mock('./SettingsGitHub', () => ({ SettingsGitHub: () => null }));
+import { AccountScreen } from './AccountScreen';
 
 const account = vi.hoisted(() => ({
   current: { capability: 'creator', platformRole: 'none', name: 'Kim' } as Record<string, string>,
 }));
 
 vi.mock('../../lib/api/session', () => ({
-  useSession: () => ({ data: { user: { id: 'kim', name: 'Kim', email: 'kim@example.test' } } }),
+  useSession: () => ({ data: { user: { id: 'kim', name: 'Kim', email: 'kim@example.test' }, session: { id: 's1' } } }),
 }));
 vi.mock('../../lib/api/capability', () => ({
   useCapability: () => ({ data: account.current }),
@@ -27,7 +26,9 @@ afterEach(() => {
 function renderAccount() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SettingsAccount />
+      <MemoryRouter initialEntries={['/settings/account']}>
+        <AccountScreen />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -53,9 +54,9 @@ it('lets an admin view the app as any lower role, starting on their own', () => 
   account.current = { capability: 'creator', platformRole: 'admin', name: 'Kim' };
   renderAccount();
   const role = screen.getByRole('region', { name: 'Role' });
-  expect(role).toHaveTextContent('PlayerMakerAdmin');
+  expect(role).toHaveTextContent('PlayerGame makerAdmin');
   const viewAs = screen.getByRole('group', { name: 'View as' });
-  expect(within(viewAs).getByRole('button', { name: 'Maker' })).toBeVisible();
+  expect(within(viewAs).getByRole('button', { name: 'Game maker' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Player' }));
   expect(screen.getByRole('button', { name: 'Player' })).toHaveAttribute('aria-pressed', 'true');
@@ -73,10 +74,15 @@ it('offers a maker Player and Maker, and a player no lens at all', () => {
   expect(screen.queryByRole('group', { name: 'View as' })).toBeNull();
 });
 
-it('edits the name in a library field inside a library row (core #2423)', () => {
+// Account board: Account title with Back and no menu; the name heads the profile pane; Sign out closes the screen.
+it('lays out the Account board from library parts, with the name editable in place (core #2423)', () => {
   account.current = { capability: 'creator', platformRole: 'none', name: 'Kim' };
   renderAccount();
+  expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   const name = screen.getByRole('textbox', { name: 'Name' });
   expect(name).toHaveClass('ogm-glass-input');
-  expect(name.closest('.settings-account')).toHaveClass('ogm-glass-row');
+  expect(name.closest('.account-profile')).toHaveClass('ogm-glass-pane');
+  expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-menu-item');
 });

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassRow } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities } from '../../lib/api/auth';
+import kit from '../glass-kit.module.css';
 
 export function SettingsSignIn({ email, userId }: { email: string; userId: string }) {
   // The preview can use existing passkeys for sign-in. Enrollment stays on the app origin.
@@ -23,55 +24,58 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
   const { addPasskey, saving, error, needsSignIn } = usePasskeyRegistration(userId, passkeys.refetch);
   const status = passkeys.error && 'status' in passkeys.error ? passkeys.error.status : null;
   const showAdd = canEnroll && status !== 401 && status !== 403 && methods.data?.providers.includes('passkey');
-  const hasPasskeys = Boolean(passkeys.data?.length);
-  const listStatus = passkeys.isPending ? 'Loading…' : 'No passkeys yet';
+  const keys = passkeys.data ?? [];
+  const listStatus = passkeys.isPending
+    ? 'Loading…'
+    : passkeys.isError
+      ? keys.length
+        ? 'Could not refresh passkeys.'
+        : 'Could not load passkeys.'
+      : keys.length
+        ? null
+        : 'No passkeys yet';
 
   return (
-    <section className="settings-section" aria-labelledby="settings-sign-in">
-      <h2 className="settings-cap" id="settings-sign-in">
+    <section className="account-sec" aria-labelledby="account-sign-in">
+      <h2 className={kit.cap} id="account-sign-in">
         Sign-in
       </h2>
-      <div className="settings-group">
-        <GlassRow className="settings-row">
-          <Icon name="passkey" size={20} />
-          <div className="settings-grow" aria-live="polite">
-            <span>Passkeys</span>
-            {hasPasskeys && (
-              <ul className="settings-passkeys" role="list">
-                {passkeys.data?.map(({ id, name }) => (
-                  <li key={id}>{name?.trim() || 'Passkey'}</li>
-                ))}
-              </ul>
-            )}
-            {passkeys.isError ? (
-              <small>{hasPasskeys ? 'Could not refresh passkeys.' : 'Could not load passkeys.'}</small>
-            ) : (
-              !hasPasskeys && <small>{listStatus}</small>
-            )}
+      <GlassRow>
+        <Icon name="passkey" size={20} />
+        <div className="account-grow" aria-live="polite">
+          <div className="account-t">Passkeys</div>
+          <div className="account-s">
+            {listStatus ??
+              keys.map(({ id, name }, index) => (
+                <Fragment key={id}>
+                  {index > 0 && ', '}
+                  <span>{name?.trim() || 'Passkey'}</span>
+                </Fragment>
+              ))}
           </div>
-          {showAdd && (
-            <GlassButton
-              size="sm"
-              aria-label="Add a passkey"
-              disabled={saving || passkeys.isPending}
-              onClick={addPasskey}
-            >
-              {saving ? 'Adding…' : 'Add'}
-            </GlassButton>
-          )}
-        </GlassRow>
-        <GlassRow className="settings-row">
-          <Icon name="mail" size={20} />
-          <span className="settings-grow">
-            <span>Email link</span>
-            <small>{email}</small>
-          </span>
-        </GlassRow>
-      </div>
+        </div>
+        {showAdd && (
+          <GlassButton
+            size="sm"
+            aria-label="Add a passkey"
+            disabled={saving || passkeys.isPending}
+            onClick={addPasskey}
+          >
+            {saving ? 'Adding…' : 'Add'}
+          </GlassButton>
+        )}
+      </GlassRow>
+      <GlassRow>
+        <Icon name="mail" size={20} />
+        <div className="account-grow">
+          <div className="account-t">Email link</div>
+          <div className="account-s">{email}</div>
+        </div>
+      </GlassRow>
       {error && <small role="alert">{error}</small>}
       {needsSignIn && (
         <small role="alert">
-          <Link to="/signin?next=%2Fsettings&reauth=1">Sign in again</Link> to add a passkey.
+          <Link to="/signin?next=%2Fsettings%2Faccount&reauth=1">Sign in again</Link> to add a passkey.
         </small>
       )}
     </section>

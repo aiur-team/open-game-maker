@@ -80,8 +80,8 @@ async function signInPage(page: Page, context: BrowserContext, stack: Stack, use
   }
 }
 
-async function addPasskeyInSettings(page: Page, stack: Stack) {
-  await page.goto(`${stack.appOrigin}/settings`, { waitUntil: 'domcontentloaded' });
+async function addPasskeyInAccount(page: Page, stack: Stack) {
+  await page.goto(`${stack.appOrigin}/settings/account`, { waitUntil: 'domcontentloaded' });
   const signInMethods = page.getByRole('region', { name: 'Sign-in' });
   const passkeys = signInMethods.getByText('Passkey', { exact: true });
   await expect(signInMethods.getByText('player@example.test')).toBeVisible();
@@ -229,7 +229,7 @@ for (const usePreviewProxy of [false, true]) {
         if (replaceAuthenticator) {
           await test.step('Add a second passkey in Settings and reload', async () => {
             await replaceAuthenticator();
-            await addPasskeyInSettings(page, stack);
+            await addPasskeyInAccount(page, stack);
           });
         }
         await signOut(page, context, stack);

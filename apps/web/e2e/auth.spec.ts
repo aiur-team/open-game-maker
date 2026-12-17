@@ -118,7 +118,7 @@ test('leaving passkey enrollment aborts an in-flight verification request', asyn
   await expect(page).not.toHaveURL(/\/all$/);
 });
 
-test('Settings refreshes the account passkey list after enrollment succeeds', async ({ page, baseURL }) => {
+test('Account refreshes the passkey list after enrollment succeeds', async ({ page, baseURL }) => {
   if (!baseURL) throw new Error('Playwright baseURL is required for the passkey test.');
   const registration = { options: 0, verify: 0, rejectFirstVerify: true };
   await installAuthRoutes(page, { signedIn: true, passkeys: [], passkeyRegistration: registration });
@@ -129,9 +129,9 @@ test('Settings refreshes the account passkey list after enrollment succeeds', as
     { times: 1 },
   );
 
-  const settingsUrl = new URL('/settings', baseURL);
-  settingsUrl.hostname = 'localhost';
-  await page.goto(settingsUrl.href);
+  const accountUrl = new URL('/settings/account', baseURL);
+  accountUrl.hostname = 'localhost';
+  await page.goto(accountUrl.href);
 
   const signIn = page.getByRole('region', { name: 'Sign-in' });
   await expect(signIn.getByText('Email link', { exact: true })).toBeVisible();
@@ -149,14 +149,14 @@ test('Settings refreshes the account passkey list after enrollment succeeds', as
   await add.click();
   await expect(signIn.getByText('This phone', { exact: true })).toBeVisible();
   await expect(signIn.getByRole('alert')).toHaveCount(0);
-  await expect(page).toHaveURL(settingsUrl.href);
+  await expect(page).toHaveURL(accountUrl.href);
   expect(registration).toMatchObject({ options: 2, verify: 2 });
 
   await page.reload();
   await expect(signIn.getByText('This phone', { exact: true })).toBeVisible();
 });
 
-test('Settings keeps the email sign-in address when the provider does not offer passkeys', async ({ page }) => {
+test('Account keeps the email sign-in address when the provider does not offer passkeys', async ({ page }) => {
   await installAuthRoutes(page, {
     signedIn: true,
     passkeyAvailable: false,
@@ -166,7 +166,7 @@ test('Settings keeps the email sign-in address when the provider does not offer 
     ],
   });
   const providers = page.waitForResponse('**/auth/providers');
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await (await providers).finished();
 
   const signIn = page.getByRole('region', { name: 'Sign-in' });
@@ -177,18 +177,18 @@ test('Settings keeps the email sign-in address when the provider does not offer 
   await expect(signIn.getByRole('button', { name: 'Add a passkey' })).toHaveCount(0);
 });
 
-test('Settings offers to sign in again before adding a passkey with an older session', async ({ page }) => {
+test('Account offers to sign in again before adding a passkey with an older session', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await page.route('**/auth/passkey/generate-register-options', (route) =>
     route.fulfill({ status: 403, json: { code: 'SESSION_NOT_FRESH', message: 'Session is not fresh' } }),
   );
-  await page.goto('/settings');
+  await page.goto('/settings/account');
 
   const signIn = page.getByRole('region', { name: 'Sign-in' });
   await expect(signIn.getByText('No passkeys yet', { exact: true })).toBeVisible();
   await signIn.getByRole('button', { name: 'Add a passkey' }).click();
   await signIn.getByRole('link', { name: 'Sign in again' }).click();
-  await expect(page).toHaveURL(/\/signin\?next=%2Fsettings&reauth=1$/);
+  await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Faccount&reauth=1$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 

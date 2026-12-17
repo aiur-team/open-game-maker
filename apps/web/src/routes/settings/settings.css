@@ -162,16 +162,10 @@
   flex: 1;
   gap: 2px;
 }
-.settings-grow > small,
-.settings-passkeys {
+.settings-grow > small {
   overflow-wrap: anywhere;
   color: var(--ogm-ink-muted);
   font: var(--ogm-component-row-detail-font);
-}
-.settings-passkeys {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .settings-icon {
   display: grid;
@@ -191,14 +185,14 @@
 .settings-icon-theme {
   color: var(--ogm-role-create);
 }
-.settings-icon-signout {
-  color: var(--ogm-role-danger);
+.settings-account {
+  min-height: 68px;
 }
 .settings-account-avatar {
   display: grid;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-dark);
@@ -353,7 +347,7 @@
     height: 900px;
   }
 }
-/* Account: Role tags and "View the app as" (Account artboard). */
+/* Settings sections: a cap over rows (Settings artboard). */
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -367,23 +361,6 @@
   letter-spacing: var(--ogm-type-cap-spacing);
   text-transform: uppercase;
 }
-.settings-tags {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.settings-tags .ogm-glass-tag {
-  color: var(--ogm-ink-ink);
-}
-.settings-tags .settings-role-player {
-  border-color: var(--ogm-role-go);
-}
-.settings-tags .settings-role-creator {
-  border-color: var(--ogm-role-create);
-}
-.settings-tags .settings-role-admin {
-  border-color: var(--ogm-role-agents);
-}
-
 .settings-github-link,
 .settings-visibility-label {
   font-size: calc(16px * var(--ogm-text-scale, 1));
