@@ -191,7 +191,8 @@ export class R2CdnTarget implements CdnTarget {
       method,
       headers: sent,
       body: body as Uint8Array<ArrayBuffer> | undefined,
-      signal: AbortSignal.timeout(this.config.timeoutMs ?? 60_000),
+      // A put also gets a second per megabyte, so a large object on a slow uplink is not cut off.
+      signal: AbortSignal.timeout((this.config.timeoutMs ?? 60_000) + (body ? Math.ceil(body.length / 1000) : 0)),
     });
   }
 }

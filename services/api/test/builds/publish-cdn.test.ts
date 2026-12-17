@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { builtFiles, completeRun, jobState, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
 
@@ -46,6 +46,8 @@ const latestBuildId = (deps: ReturnType<typeof world>['deps']) =>
     .get(ids.main)?.latest_build_id;
 
 describe('publishing to the asset CDN', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('uploads every object the cache plan references and verifies it before the branch points at the build', async () => {
     const { deps, app } = world();
     const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
@@ -94,5 +96,23 @@ describe('publishing to the asset CDN', () => {
       expect.objectContaining({ status: 'failed' }),
     ]);
     expect(readdirSync(join(deps.config.gamesRoot, ids.game))).toEqual([before]);
+  });
+
+  it('refuses to publish without the CDN when the R2 setup is incomplete, keeping the old version live', async () => {
+    const { deps, app } = world();
+    vi.stubEnv('OGM_ASSET_CDN_DIR', '');
+    vi.stubEnv('OGM_ASSET_CDN_R2_BUCKET', '');
+    completeRun(deps);
+    const first = await upload(app, archiveOf(builtFiles()));
+    expect(first.status).toBe(201);
+    const { buildId: before } = (await first.json()) as { buildId: string };
+    deps.sqlite.prepare("UPDATE jobs SET state = 'running' WHERE id = ?").run(ids.job);
+    // Only the bucket is set: publishing would silently skip the CDN that promotion later requires.
+    vi.stubEnv('OGM_ASSET_CDN_R2_BUCKET', 'ogm-assets');
+
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_config_invalid' });
+    expect(latestBuildId(deps)).toBe(before);
   });
 });

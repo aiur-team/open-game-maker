@@ -5,7 +5,22 @@ references, keyed `<sha256>.<ext>`, so nothing is ever invalidated or re-uploade
 The provider is Cloudflare R2 (Kevin, 2026-12-17), over its S3 API. A filesystem directory is the other store: tests
 and local dry runs use it, and it exercises the same publish, GC and report paths. Configure one, never both.
 
-When `OGM_ASSET_CDN_DIR` is set in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
+## Store
+
+| Store     | Names                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| R2        | `OGM_ASSET_CDN_R2_ACCOUNT_ID`, `OGM_ASSET_CDN_R2_BUCKET`, `OGM_ASSET_CDN_R2_ACCESS_KEY_ID`, `OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY` |
+| Directory | `OGM_ASSET_CDN_DIR`                                                                                                       |
+
+The R2 token needs Object Read & Write on the bucket only. Keep the bucket private (no r2.dev or custom-domain public
+access) until the play-token Worker (#3324) guards it: private and paid-pack objects are uploaded too, and a hash is not
+authorisation. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
+with `Content-Type` from the extension and `Cache-Control: public, max-age=31536000, immutable`. A HEAD reads the
+checksum back.
+
+## Publish
+
+When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
 checks its size and SHA-256. Only then does the branch point at the new build. A failed upload or HEAD fails the job
 with `cdn_<code>` (for example `cdn_upload_failed`) and the previous build stays live.

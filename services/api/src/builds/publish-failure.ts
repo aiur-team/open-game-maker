@@ -14,7 +14,9 @@ export async function uploadBuildObjects(deps: AppDeps, files: string): Promise<
   let target: CdnTarget | undefined;
   try {
     target = deps.assetCdn ?? cdnTargetFromEnv('api');
-  } catch {
+  } catch (error) {
+    // Names which setting is wrong; config errors carry names and reasons, never values.
+    deps.log({ event: 'cdn_config_invalid', reason: (error as Error).message });
     throw new PublishFailure('cdn_config_invalid');
   }
   if (!target) return;
