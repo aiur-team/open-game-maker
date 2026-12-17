@@ -153,6 +153,13 @@ it('shows recorded source and leaves unchecked adapter capabilities unclaimed', 
   expect(screen.getByText('Back to games')).toBeVisible();
 });
 
+it('explains what the remote update check verifies', async () => {
+  openScreen({ status: 'upToDate' });
+  expect(await screen.findByText('No update found for the declared pin')).toBeVisible();
+  expect(screen.getByText(/integrated files are not verified/)).toBeVisible();
+  expect(screen.queryByText(/host’s checkout/)).toBeNull();
+});
+
 it('defers a verified update and opens an actionable draft without sending it', async () => {
   openScreen(available);
   fireEvent.click(await screen.findByRole('button', { name: 'Later' }));

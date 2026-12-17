@@ -55,6 +55,8 @@
   color: var(--blue);
 }
 .external-update-head strong {
+  flex: 1;
+  min-width: 0;
   font: 700 19px/1.2 var(--display);
 }
 .external-actions {

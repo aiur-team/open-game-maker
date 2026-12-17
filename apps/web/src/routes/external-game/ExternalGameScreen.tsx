@@ -200,7 +200,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
             <h2>Upstream update</h2>
             <GlassPane tint="info" className="external-update" role="status">
               <div className="external-update-head">
-                <Icon name="fork" />
+                <Icon name="publish" size={22} />
                 <strong>{updateTitle}</strong>
                 {displayed && (
                   <GlassTag>
@@ -209,9 +209,8 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                 )}
               </div>
               <p>
-                Checks compare the declared recipe pin in this host’s checkout, which may lag remote main; they do not
-                verify integrated files. Results can be cached for 15 minutes. Private upstreams cannot currently be
-                checked.
+                Checks compare the declared pin and may be cached for 15 minutes; integrated files are not verified.
+                Private upstreams cannot currently be checked.
               </p>
               {available && !deferred && !active && !completed && jobs.isSuccess && !jobs.isError ? (
                 <div className="external-actions">
