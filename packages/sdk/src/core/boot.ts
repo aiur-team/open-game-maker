@@ -33,7 +33,7 @@ import {
 } from '../saves/thumbnail.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
-import { onThreeRender } from '../three/render-events.js';
+import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
@@ -340,12 +340,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         }
         callback();
       };
-      const stopRuntime = runtime.onFrame(sampleFrame);
-      const stopRenderer = onThreeRender(sampleFrame);
-      return () => {
-        stopRuntime();
-        stopRenderer();
-      };
+      return onDrawnFrame(runtime, sampleFrame);
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =

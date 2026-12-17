@@ -113,6 +113,45 @@ answered it in the app (a Command in `design/decisions.json` with an answered `.
 relay recorded his pick on the ticket (an `## Answered decision` comment); the refusal quotes the answer and its source. A proof or rerun round shows the kept
 picks as fixed and asks only about new options, saying so in the question.
 
+## Raise a player-facing choice
+
+List product decisions in `docs/<slug>/decisions.json` and name the decision IDs under `## Creator decisions` on the
+ticket. Use `gm decide` with a two- to five-word `--topic`, `--media`, `--audio` or `--playable` with `--preview`, and
+`--recommend` with `--reason`. Related questions share a topic. Pass `--decision <id>` to check the inventory for prior
+answers, and reserve `--revisit` for decisions reopened by the creator. Raise the choice without blocking the build.
+Decide engineering and operations yourself or tell the Executor. Follow
+[gm-design-review](../../gm-design-review/SKILL.md) to post the round and handle the verdict.
+
+## Approved state and media
+
+Add these records to the game's decision inventory as answered entries with Kevin's exact approval and its permalink
+in `answer_source`. Each record names the full commit SHA in `head`. Register approvals from the creator's verdict
+or a verbatim relay of it. Record partial approval at the item level.
+
+Capture the reference from the reviewed build with `gm check approved-state --capture-reference <capture.json>
+--out <dir>`. The capture JSON supplies `screen`, `scenario`, `viewport`, and optional `seed` and `settle_ms`. Keep the
+PNG and optional clip in the private blob store and record their content hashes. Record one approval with
+`gm decisions answer <id> --quote <exact-words> --source <permalink> --at <timestamp> --approval <record.json>`.
+When Kevin approves an item with a short verdict, the review relay can identify exactly what he judged. Start the
+comment with `Kevin` and identify the review card, then quote the verdict in a line such as
+`` - Approved `battle-hud` at `<head>` (`combo-meter`, `p2-violet`): "this works" ``. Use the media kind and its
+published path for a media item, and `Replace` for an explicit new request to replace the prior approval.
+
+- `approved_state` records `screen`, `head`, a content-addressed `still`, optional `clip`, `scenario`, `viewport`,
+  optional `settle_ms`, and `elements` with an `id` and `x`, `y`, `w`, `h` pixel bounds per approved item. Set `paths`
+  to the game source paths that affect the screen, including shared styles or assets it depends on. Choose an observed,
+  repeatable capture moment and scope the regions to elements Kevin approved.
+- `approved_media` records `kind` (`trailer`, `logo` or `image`), `head`, the path in the built game and its SHA-256.
+  Preserve the original at a Git-tracked `source` path or in the content-addressed media store. Record Kevin's express
+  request and approval for a replacement. Keep the original's path and digest in the inventory so it can be restored.
+  For a published image, set `slot` to `thumbnail`, `loading-landscape` or `loading-portrait` so the check can also
+  verify the game's published reference. For an in-game image, the check protects its bytes at the recorded path.
+
+Append a new decision with `replaces` naming the previous decision when Kevin authorizes and approves a change. The
+previous entry and media remain available. On later work use `gm check approved-state` with the game build, the approved
+media and the trusted comparison base. Attach the check's approved-versus-current still to the next card. Motion,
+sound and whether the change answers the actual request still need a person to inspect the evidence.
+
 ## Prototype review
 
 Every playable build that changes what the creator can do or see reaches them as a prototype review; its format,
