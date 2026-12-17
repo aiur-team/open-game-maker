@@ -87,7 +87,6 @@ them; the file list below is where to look for them.
 | `features/energy/LimitReached.tsx` | GlassDialog, GlassButton | – |
 | `features/energy/ResourceChip.tsx` | GlassResourceChip | – |
 | `features/executor-thread/ExecutorThread.tsx` | GlassDialog, GlassOrb, GlassPane, GlassChatMessage | – |
-| `features/game-menu/BugComposer.tsx` | GlassOrb, GlassTag, GlassChatMessage, GlassButton | – |
 | `features/game-menu/BugReportSheet.tsx` | GlassDialog, GlassOrb | – |
 | `features/game-menu/EditMenu.tsx` | GlassOrb, GlassPlayButton, GlassButton, GlassMenuItem, GlassRow | – |
 | `features/game-menu/NeedsYou.tsx` | GlassMenuItem, GlassStatus, GlassOrb, GlassToast, GlassButton | button: 451, 528, 594, 654; modal / sheet: 314; toast: 671, 672, 694 |

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-
 import {
   inventoryPath,
   markdownSection,
@@ -12,6 +11,7 @@ import {
 import { workspaceRoot } from './outbox.js';
 import { parsePrototypeReview, playScenario } from './prototype-review.js';
 import { overlapProblems, relatedWorkProblems } from './related-work-check.js';
+import { reviewProofProblems } from './review-proof-check.js';
 
 export function checkPrReview(cwd: string, bodyFile: string, base: string, workBundle?: string, pr?: number): string[] {
   let body: string;
@@ -21,7 +21,7 @@ export function checkPrReview(cwd: string, bodyFile: string, base: string, workB
     return [`cannot read PR body ${bodyFile}: ${error instanceof Error ? error.message : String(error)}`];
   }
   const ids = ticketDecisionIds(body) ?? [];
-  const problems: string[] = [];
+  const problems = reviewProofProblems(body);
   let changed: string[] = [];
   try {
     changed = execFileSync('git', ['diff', '--name-only', '-z', `${base}...HEAD`], { cwd, encoding: 'utf8' })

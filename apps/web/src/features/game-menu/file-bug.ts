@@ -1,6 +1,6 @@
 import type { CreateJobRequest } from '@ogm/contracts';
 
-import type { BugCapture, BugReplay } from './BugComposer';
+import type { BugCapture, BugReplay } from './bug-capture';
 import { editJobRequest } from '../build-chat/edit';
 import { uploadChatAttachment } from '../build-chat/attachments';
 import { api } from '../../lib/api/client';

@@ -25,18 +25,23 @@ async function installPad(page: Page) {
 }
 
 async function pressPad(page: Page, index: number) {
-  for (const pressed of [true, false]) {
-    await page.evaluate(
-      ({ index, pressed }) => {
-        const pad = (window as unknown as { handheldTestPad: TestPad }).handheldTestPad;
-        pad.buttons[index] = { pressed, touched: pressed, value: Number(pressed) };
-      },
-      { index, pressed },
-    );
-    await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    );
-  }
+  await page.evaluate(async (index) => {
+    const pad = (window as unknown as { handheldTestPad: TestPad }).handheldTestPad;
+    await new Promise<void>((resolve) => {
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (!('ogmGamepad' in event)) return;
+        window.removeEventListener('keydown', onKeyDown, true);
+        // Let the app finish handling the press before releasing it in the same browser task.
+        queueMicrotask(() => {
+          pad.buttons[index] = { pressed: false, touched: false, value: 0 };
+          resolve();
+        });
+      };
+      window.addEventListener('keydown', onKeyDown, true);
+      pad.buttons[index] = { pressed: true, touched: true, value: 1 };
+    });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }, index);
 }
 
 async function localOnly(page: Page) {
@@ -68,7 +73,18 @@ for (const size of [
     const keyboard = page.getByRole('dialog', { name: 'Keyboard' });
     await expect(keyboard).toBeVisible();
     await expect(keyboard.getByRole('button', { name: '1', exact: true })).toBeFocused();
-    await pressPad(page, 15);
+    // A slow Playwright response must not stretch a tap past the app's 400ms repeat threshold.
+    const slowPage = new Proxy(page, {
+      get(target, property, receiver) {
+        if (property !== 'evaluate') return Reflect.get(target, property, receiver);
+        return async (...args: Parameters<Page['evaluate']>) => {
+          const result = await target.evaluate(...args);
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          return result;
+        };
+      },
+    });
+    await pressPad(slowPage, 15);
     await expect(keyboard.getByRole('button', { name: '2', exact: true })).toBeFocused();
     await pressPad(page, 0);
     await page.keyboard.press('ArrowDown');

@@ -7,3 +7,4 @@
 - `gm docs pattern` retrieves a mechanic card without loading a whole reference game; `gm chat post` sends the current still or clip to the build chat.
 - `gm decide` asks; `gm command wait` waits, or park on it; a `gm-decision-answer` comment answers. `gm ask` queues words. `gm changes` summarizes the game-repo diff; `gm context [ticket]` lists approved work to build on.
 - `gm preview [--ticket <number>] [--branch <id>]` builds this workspace for creator review. It preserves the live release, returns the verdict to the ticket, and defaults to game branch `main`. `gm publish` (host operator) builds and ships registered games from remote `main`.
+- `ops/bin/ogm-dns list|plan|apply` changes the domain's DNS, on Kevin's request only: [dns.md](dns.md).

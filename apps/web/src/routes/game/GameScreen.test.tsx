@@ -25,7 +25,7 @@ import { GameMenuProvider } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
-import { enterComposerText } from '../../features/build-chat/composer.testing';
+import { enterReportText } from '../../features/game-menu/bug-report.testing';
 import { ApiError } from '../../lib/api/client';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
@@ -1230,7 +1230,7 @@ describe('GameScreen', () => {
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'build' }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
       await screen.findByRole('img', { name: 'Game screenshot Now' });
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
 
       host.mountGameFrame.mockReturnValueOnce(replacement);
       editorApi.getBuildDesign.mockResolvedValue(newDesign);
@@ -1277,7 +1277,7 @@ describe('GameScreen', () => {
       await readyPlayFrame();
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: `${original}-build` }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
 
       fireEvent.click(screen.getByRole('button', { name: `Open ${next} version` }));
@@ -1311,7 +1311,7 @@ describe('GameScreen', () => {
       renderGame('/g/game', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
       fireEvent.click(send);
       await screen.findByRole('button', { name: 'Retry' });
@@ -1350,7 +1350,7 @@ describe('GameScreen', () => {
       renderGame('/g/game?room=room-1', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The room door is stuck');
+      const send = enterReportText('The room door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
       fireEvent.click(send);
 
