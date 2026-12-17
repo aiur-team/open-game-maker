@@ -40,6 +40,10 @@ Playable room props follow the separate [purposeful room dressing](scene-dressin
   own rotation, seeded by its cell so it is the same on every load; tiles use quarter turns, and two side-by-side copies
   never face the same way. Add a small flip or scale variance where the renderer handles it cleanly. One model at one
   facing reads as clones (creator 2026-12-10, Goblin Cellar rubble).
+- **Mountains and cliffs.** Match the creator's reference (preference `mountain-scenery-reference`):
+  `docs/design/ux-canvas/project/assets/scene-390x844.jpg`, overlapping Kenney Mini Forest `rocks-high` formations of
+  varied width and yaw rendered in-engine (open-games `games/goblin-cellar/src/forest-cliff.ts` at 1e0040a60); put
+  your still beside it in the round.
 
 ## Wooded boundaries and off-map (house bands)
 
