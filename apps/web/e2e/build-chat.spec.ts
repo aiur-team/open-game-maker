@@ -67,12 +67,12 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.studio-logo')).toBeHidden();
   const tabs = page.getByRole('group', { name: 'Conversation' });
   await expect(tabs).toHaveClass(/ogm-glass-segmented/);
-  const selectedTab = tabs.getByRole('button', { name: 'Chat' });
+  const selectedTab = tabs.getByRole('button', { name: 'Messages', exact: true });
   await expect(selectedTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: 'Ticket', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(selectedTab).toHaveCSS('background-color', 'rgb(242, 234, 214)');
   await expect(selectedTab).toHaveCSS('border-width', '0px');
   await expect(tabs).toHaveCSS('border-radius', '999px');
-
   const panel = page.locator('.build-chat-panel');
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.height).toBeCloseTo(page.viewportSize()!.height, 4);
