@@ -1,5 +1,21 @@
 import { createHash } from 'node:crypto';
+import type { Hono } from 'hono';
 import { isServableId } from './layout.js';
+
+export function frameRoutes(app: Hono, appOrigin: string, runtimeSource = '', gamesOrigin?: string): void {
+  // The POST body binds one frame channel. It does not authorize game or asset bytes.
+  app.post('/frame-bootstrap/:gameId/:buildId/index.html', (context) =>
+    frameBootstrap(
+      context.req.raw,
+      appOrigin,
+      context.req.param('gameId'),
+      context.req.param('buildId'),
+      runtimeSource,
+      gamesOrigin && new URL(gamesOrigin).origin,
+    ),
+  );
+  app.get('/frame-runtime/:file', (context) => frameRuntimeResponse(runtimeSource, new URL(context.req.url).pathname));
+}
 
 let runtimeFile: { source: string; path: string; integrity: string } | undefined;
 /** The runtime as its own immutable file: a repeat load reuses it from the HTTP cache instead of 1.2 MB inline (#3009). */

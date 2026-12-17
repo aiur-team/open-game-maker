@@ -24,7 +24,7 @@ import { rewriteRootReferences } from './root-references.js';
 import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
-import { frameBootstrap, frameRuntimeResponse } from './frame-bootstrap.js';
+import { frameRoutes } from './frame-bootstrap.js';
 
 export interface GamesHostOptions {
   appOrigin: string;
@@ -240,20 +240,7 @@ export function createApp(options: GamesHostOptions): Hono {
     ),
   );
 
-  // The POST body binds one frame channel. It does not authorize game or asset bytes.
-  app.post('/frame-bootstrap/:gameId/:buildId/index.html', (context) =>
-    frameBootstrap(
-      context.req.raw,
-      options.appOrigin,
-      context.req.param('gameId'),
-      context.req.param('buildId'),
-      options.frameRuntimeSource ?? '',
-      options.gamesOrigin && new URL(options.gamesOrigin).origin,
-    ),
-  );
-  app.get('/frame-runtime/:file', (context) =>
-    frameRuntimeResponse(options.frameRuntimeSource ?? '', new URL(context.req.url).pathname),
-  );
+  frameRoutes(app, options.appOrigin, options.frameRuntimeSource, options.gamesOrigin);
 
   const serveGame: Handler = async (context) => {
     const gameId = context.req.param('gameId') ?? '';

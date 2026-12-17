@@ -61,8 +61,7 @@ it.each([true, false])('measures authenticated frame transfers; current asset av
   writeFileSync(join(env, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=test\n');
   const hash = 'a'.repeat(64);
   const assetPath = `/a/${hash}.png`;
-  const rewrittenHash = 'c'.repeat(64);
-  const privateHash = 'd'.repeat(64);
+  const [rewrittenHash, privateHash] = ['c'.repeat(64), 'd'.repeat(64)];
   read.mockImplementation(async ({ file }: { file: string }) =>
     file === 'assets/cache-plan.json'
       ? Response.json({
@@ -97,7 +96,6 @@ it.each([true, false])('measures authenticated frame transfers; current asset av
       const build = new URL(url).searchParams.get('build');
       if (!build) return;
       const base = `https://app.example.test/api/v1/artifacts/bytes/game-id/${build}/`;
-      // The new build shares every hash with the old one, so a working device cache fetches only its entry file.
       if (build === 'new' && available) emitRequest(`${base}index.html?frameObserver=2`, 20);
       if (build === 'old') {
         emitRequest(`${base}index.html?frameObserver=2`, 20);

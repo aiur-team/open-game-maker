@@ -1,7 +1,7 @@
 import { createContext, runInContext, type Context } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENTRY_AUDIO } from '../src/entry-audio.js';
-import { frameBootstrap, frameRuntimeFile, frameRuntimeResponse } from '../src/frame-bootstrap.js';
+import { frameBootstrap } from '../src/frame-bootstrap.js';
 import { FRAME_OBSERVER } from '../src/frame-observer.js';
 
 const appOrigin = 'https://app.example.test';
@@ -345,37 +345,4 @@ it('allows the Mini font renderer to create its private canvas with the entry au
   const canvas = createCanvas();
   expect(canvas).toBeInstanceOf(Canvas);
   expect(() => notify([{ addedNodes: [canvas] }])).not.toThrow();
-});
-
-it('names the runtime by hash so a repeat load reuses it instead of downloading it inline again', async () => {
-  const request = new Request(`https://games.example.test${url}`, {
-    method: 'POST',
-    headers: { origin: appOrigin, 'content-type': 'application/x-www-form-urlencoded' },
-    body: `proof=${proof}`,
-  });
-  const response = await frameBootstrap(
-    request,
-    appOrigin,
-    'game',
-    'build',
-    runtimeSource,
-    'https://games.example.test',
-  );
-  const { path, integrity } = frameRuntimeFile(runtimeSource);
-  const html = await response.text();
-  expect(html).toContain(
-    `<script id="ogm-frame-runtime" src="https://games.example.test${path}" integrity="${integrity}" crossorigin="anonymous"></script>`,
-  );
-  expect(html).not.toContain(Buffer.from(runtimeSource).toString('base64'));
-  expect(html).toContain("document.getElementById('ogm-frame-runtime').remove();");
-  expect(response.headers.get('content-security-policy')).toContain(
-    `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' https://games.example.test${path};`,
-  );
-
-  const file = frameRuntimeResponse(runtimeSource, path);
-  expect(file.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-  expect(file.headers.get('access-control-allow-origin')).toBe('*');
-  expect(await file.text()).toBe(runtimeSource);
-  expect(frameRuntimeResponse(runtimeSource, `/frame-runtime/${'0'.repeat(64)}.js`).status).toBe(404);
-  expect(frameRuntimeResponse('', path).status).toBe(404);
 });

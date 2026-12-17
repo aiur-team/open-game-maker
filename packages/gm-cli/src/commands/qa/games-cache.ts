@@ -5,6 +5,7 @@ import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js'
 import { printJson } from '../../context.js';
 import { withGamesCacheBrowser } from '../../qa.js';
 import { operatorArtifactRead } from '../../qa-artifact-access.js';
+import { findGameId, measureGameLoad, openGame } from '../../qa-game-load.js';
 import {
   buildGamesCacheReport,
   buildAfterPublishReport,
@@ -12,7 +13,6 @@ import {
   matchesConfiguredOrigin,
   type BuildCacheEntry,
   type CacheRun,
-  type GameLoadSample,
   type ResourceSample,
 } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
@@ -200,61 +200,6 @@ export const command: GmCommand = {
           }, game);
         };
 
-        const findGameId = () =>
-          page.evaluate(async (slug) => {
-            const gamesResponse = await fetch('/api/v1/games');
-            if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
-            const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string }> };
-            const selected = gamesBody.games?.find((item) => item.slug === slug);
-            if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
-            return selected.id;
-          }, game);
-        const openGame = async (gameId: string, buildId?: string) => {
-          const opening = new URL(`/g/${encodeURIComponent(gameId)}`, parsed.origin);
-          opening.searchParams.set('test', '1');
-          if (buildId) opening.searchParams.set('build', buildId);
-          await page.goto(opening.href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-          try {
-            await page.waitForFunction(
-              () => {
-                const host = window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } };
-                return (
-                  host.__ogmHost?.game?.bridgeState === 'ready' && !!document.querySelector('iframe[title="Game"]')
-                );
-              },
-              null,
-              { timeout: 60_000 },
-            );
-            await page.waitForLoadState('networkidle', { timeout: 30_000 });
-          } catch {
-            throw new Error(`authenticated frame or network measurement unavailable for ${buildId ?? 'the release'}`);
-          }
-        };
-        /** Every response body and header byte the load moved, frames included; cache hits move none. */
-        const measureGameLoad = async (gameId: string): Promise<GameLoadSample[]> => {
-          const samples: Promise<GameLoadSample | null>[] = [];
-          const record = (request: Awaited<ReturnType<typeof page.waitForRequest>>) =>
-            samples.push(
-              (async () => {
-                const response = await request.response();
-                if (!response || response.fromServiceWorker()) return null;
-                const sizes = await request.sizes();
-                const url = new URL(request.url());
-                return {
-                  url: url.origin + url.pathname,
-                  bytes: Math.max(0, sizes.responseBodySize) + Math.max(0, sizes.responseHeadersSize),
-                };
-              })().catch(() => null),
-            );
-          page.on('requestfinished', record);
-          try {
-            await openGame(gameId);
-          } finally {
-            page.off('requestfinished', record);
-          }
-          return (await Promise.all(samples)).filter((sample): sample is GameLoadSample => !!sample);
-        };
-
         const afterPublish = flags['after-publish'] as string | undefined;
         if (afterPublish) {
           const gamesOrigin = api.OGM_GAMES_ORIGIN ?? ctx.env?.OGM_GAMES_ORIGIN;
@@ -379,7 +324,7 @@ export const command: GmCommand = {
             [previousBuildId, previous],
             [afterPublish, current],
           ] as const) {
-            await openGame(builds.gameId, buildId);
+            await openGame(page, parsed.origin, builds.gameId, buildId);
             if (
               !measured(buildId, 'index.html').length ||
               // The fresh profile downloads the previous build; the new one may rightly need no asset at all.
@@ -446,10 +391,10 @@ export const command: GmCommand = {
             : null,
         };
         // The game itself, opened twice in this profile: its files must come from the device the second time.
-        const gameId = await findGameId();
-        const firstLoad = await measureGameLoad(gameId);
+        const gameId = await findGameId(page, game);
+        const firstLoad = await measureGameLoad(page, parsed.origin, gameId);
         await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(gameId));
+        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, gameId));
         return buildGamesCacheReport(run);
       } finally {
         await context.close();

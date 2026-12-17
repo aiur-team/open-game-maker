@@ -11,6 +11,75 @@ export const PLAN_PATH = 'assets/cache-plan.json';
 /** The build's validated hash manifest: which hashes it may serve, and which request path names which hash. */
 export type PlanIndex = { hashes: ReadonlySet<string>; paths: ReadonlyMap<string, string> };
 export type CachedBlob = { body: ArrayBuffer; type: string };
+/** A miss this request will fetch: `save` stores its verified bytes, `release` lets waiting requests go on. */
+export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(): void };
+
+/** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
+const inflight = new Map<string, Promise<void>>();
+
+/**
+ * One frame's view of the store. The plan is fetched once, with the frame's session and binding, and a stored file is
+ * served only for a hash that plan lists. The game's own plan request is answered from that copy.
+ */
+export function frameHashStore(
+  scope: { gameId: string; buildId: string; maxBytes: number; previewTicket?: string; liveTicket?: string },
+  fetchPlan: (headers: Headers) => Promise<Response>,
+) {
+  const { gameId, buildId, maxBytes } = scope;
+  // Review previews and live builds change in place; only immutable builds use the hash store.
+  if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
+  let plan: Promise<{ index: PlanIndex | null; body: ArrayBuffer; headers: Headers } | null> | undefined;
+  const loadPlan = (headers: Headers) =>
+    (plan ??= (async () => {
+      const planHeaders = new Headers(headers);
+      planHeaders.delete('range');
+      const response = await fetchPlan(planHeaders);
+      if (response.status !== 200 || Number(response.headers.get('content-length')) > maxBytes) {
+        void response.body?.cancel().catch(() => undefined);
+        return null;
+      }
+      const body = await response.arrayBuffer();
+      return { index: planIndex(body, gameId, buildId), body, headers: response.headers };
+    })().catch(() => null));
+  return async (
+    { path, range }: { path: string; range?: string },
+    headers: Headers,
+    signal: AbortSignal,
+  ): Promise<{ response?: Response; claim?: StoreClaim }> => {
+    const loaded = await loadPlan(headers);
+    if (loaded && path === PLAN_PATH && !range)
+      return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
+    const hash = hashForPath(loaded?.index ?? null, path);
+    if (!hash) return {};
+    let cached = await readBlob(hash);
+    const pending = cached ? undefined : inflight.get(hash);
+    if (pending) {
+      await pending;
+      cached = await readBlob(hash);
+    }
+    if (cached) return { response: blobResponse(cached, range) };
+    // A stopped request must not hold a claim nobody releases.
+    if (range || inflight.has(hash) || signal.aborted) return {};
+    let resolve!: () => void;
+    const stored = new Promise<void>((done) => (resolve = done));
+    inflight.set(hash, stored);
+    let saving = false;
+    const release = () => {
+      if (inflight.get(hash) === stored) inflight.delete(hash);
+      resolve();
+    };
+    return {
+      claim: {
+        save(body, type) {
+          saving = true;
+          // The frame gets its bytes without waiting for the write.
+          void storeBlob(hash, body.slice(0), type).finally(release);
+        },
+        release: () => saving || release(),
+      },
+    };
+  };
+}
 
 const encodePath = (path: string) =>
   path
