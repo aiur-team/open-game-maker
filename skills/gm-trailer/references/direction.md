@@ -24,7 +24,8 @@ The parts follow Kevin's arc in [SKILL.md](../SKILL.md#the-arc).
 | Rising stages | stage by stage from calm to the hardest bosses, each more intense; every feature, with its 1–2 word overlay | 2–4 beats early, 1–2 beats late |
 | Death | the player dying in the chaos, then the closing line | ends on the line |
 
-Until `selfcheck.py` knows the premise part, tag the first premise shot `hook` in the cut list.
+Tag each shot with its part in the cut list (`story`, `key`, a rising `stage`, `death`; [cut-list.md](cut-list.md))
+and give it its `overlay` line; `selfcheck.py` checks the order and the line lengths.
 
 Change the music between parts on a cut. A track change is itself a beat: let the first shot under the new track
 land on its downbeat.
