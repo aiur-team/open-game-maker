@@ -7,7 +7,7 @@
   shot list.
 - **The easy footage, not the game.** Shots were picked by which scenarios existed. Start from the inventory and
   build the entry points the shots need.
-- **No arc.** Nothing hooks the first two seconds, nothing builds, and the trailer ends wherever the footage ran out.
+- **No arc.** No premise, nothing builds from stage to stage, and the trailer ends wherever the footage ran out.
 - **Cuts that ignore the music.** Per-snippet game audio joins with a jump at every cut; there is no beat to cut on.
 - **A locked-off camera.** The whole screen at fit size for every shot, so a small sprite's best moment reads as
   nothing at phone size.
@@ -15,13 +15,16 @@
 
 ## The arc (25–30 s)
 
-| Part | Share | Shots | Shot length | Music |
-|---|---|---|---|---|
-| Hook | first 1.5–3 s | 1–2 | short, already moving | the action track's pickup, or a sting |
-| World | ~30% | one per location, in play order | 2–4 beats | the game's calmer theme |
-| Action | ~40% | each encounter type and several abilities, escalating | 1–2 beats | battle theme |
-| Climax | ~15% | bosses, the biggest effects | 2–3 beats, punch-ins | boss theme |
-| Button | last 1–2 s | the single best hit or reveal | 2–4 beats, ends on the impact | the phrase's last downbeat |
+The parts follow Kevin's arc in [SKILL.md](../SKILL.md#the-arc).
+
+| Part | Shots | Shot length |
+|---|---|---|
+| Premise | the intro's own scenes, one short line of text each | long enough to read the line |
+| Key moment | the signature action | 2–4 beats |
+| Rising stages | stage by stage from calm to the hardest bosses, each more intense; every feature, with its 1–2 word overlay | 2–4 beats early, 1–2 beats late |
+| Death | the player dying in the chaos, then the closing line | ends on the line |
+
+Until `selfcheck.py` knows the premise part, tag the first premise shot `hook` in the cut list.
 
 Change the music between parts on a cut. A track change is itself a beat: let the first shot under the new track
 land on its downbeat.

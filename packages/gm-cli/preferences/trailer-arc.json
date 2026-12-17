@@ -1,0 +1,15 @@
+{
+  "id": "trailer-arc",
+  "date": "2026-12-17",
+  "quote": "as a standard, i think trailers should have an arc",
+  "source": "https://github.com/its-everdred/open-games/pull/1981#issuecomment-7818198199",
+  "scope": "all",
+  "topic": "trailer-arc",
+  "value": "premise-key-moment-rising-stages-death-closing-line-feature-overlays",
+  "owner_ticket": 3360,
+  "check": {
+    "kind": "review-only",
+    "reason": "Watch the cut: premise in a few lines over intro scenes, the key moment, stages rising from calm to the hardest bosses, the player's death with a closing line, and 1-2 word feature overlays."
+  },
+  "status": "active"
+}
