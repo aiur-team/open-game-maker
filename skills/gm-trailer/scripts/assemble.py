@@ -14,29 +14,32 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-
-class CutError(ValueError):
-    pass
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from trailer_music import (  # noqa: E402
+    DUCK, SAMPLE_RATE, CutError, check_music_duration, music_plan, music_record, music_segments, render_bed, run,
+    seconds_per_beat,
+)
 
 
 def timeline(plan: dict) -> list[dict]:
     """Start and length of every shot, consuming the music segments' beats in order."""
-    segments = [dict(seg) for seg in plan["music"]]
-    if not segments:
-        raise CutError("the cut list needs at least one music segment")
+    segments = music_plan(plan)
+    if not plan["shots"]:
+        raise CutError("the cut list needs at least one shot")
     out, t, seg_i, left = [], 0.0, 0, segments[0]["beats"]
     for shot in plan["shots"]:
         beats = shot["beats"]
+        if type(beats) is not int or beats <= 0:
+            raise CutError(f"shot {shot['id']} must last a positive whole number of beats")
         if seg_i >= len(segments):
             raise CutError(f"shot {shot['id']} starts after the music ends; add beats to the music")
         if beats > left:
             raise CutError(f"shot {shot['id']} ({beats} beats) crosses the end of music segment {seg_i + 1}")
-        length = beats * 60.0 / segments[seg_i]["bpm"]
+        length = beats * seconds_per_beat(segments[seg_i])
         out.append({"id": shot["id"], "start": t, "length": length, "segment": seg_i})
         t += length
         left -= beats
@@ -79,12 +82,6 @@ def video_filter(shot: dict, frames: int, size: tuple[int, int]) -> str:
     return ",".join(parts)
 
 
-def run(cmd: list[str]) -> None:
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode:
-        raise SystemExit(f"{cmd[0]} failed: {proc.stderr[-1500:]}")
-
-
 def source_args(src: Path, start: float, fps: int) -> list[str]:
     if src.is_dir():
         first = int(round(start * fps))
@@ -93,13 +90,46 @@ def source_args(src: Path, start: float, fps: int) -> list[str]:
     return ["-ss", f"{start:.3f}", "-i", str(src)]
 
 
+def mix_audio(plan: dict, times: list[dict], base: Path, bed: Path, out: Path, duration: float, fps: int) -> None:
+    inputs, chains, cues = ["-i", str(bed)], [], []
+    for shot, when in zip(plan["shots"], times):
+        start = round(when["start"] * fps) / fps
+        for cue in shot.get("cues", []):
+            if cue.get("bus") == "music" or cue.get("musicBus"):
+                continue
+            if not 0 <= cue["t"] < when["length"]:
+                continue
+            n = len(cues) + 1
+            delay = round((start + cue["t"]) * SAMPLE_RATE)
+            inputs += ["-i", str(base / cue["file"])]
+            trim = f"atrim=start={cue['from']:.4f}:duration={cue.get('len', 2.5):.4f}," if "from" in cue else ""
+            chains.append(f"[{n}:a]{trim}asetpts=PTS-STARTPTS,aformat=sample_rates={SAMPLE_RATE}:channel_layouts=stereo,"
+                          f"volume={cue.get('gain', 0.8)},adelay={delay}S:all=1[c{n}]")
+            cues.append(f"[c{n}]")
+    source = "[0:a]"
+    if cues:
+        chains += [f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={duration:.6f}[silence]",
+                   f"[silence]{''.join(cues)}amix=inputs={len(cues) + 1}:normalize=0:duration=first,"
+                   "asetnsamples=n=1024:p=0[sfx]",
+                   "[sfx]asplit=2[key][effects]",
+                   "[0:a]asetnsamples=n=1024:p=0[bed]",
+                   f"[bed][key]sidechaincompress={DUCK}[ducked]",
+                   "[ducked][effects]amix=inputs=2:normalize=0:duration=first[mix]"]
+        source = "[mix]"
+    chains.append(f"{source}loudnorm=I=-16:TP=-1.5:LRA=11,aresample={SAMPLE_RATE}[aout]")
+    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(chains), "-map", "[aout]",
+         "-c:a", "aac", "-b:a", "160k", str(out)])
+
+
 def assemble(plan: dict, base: Path, out: Path) -> dict:
     fps = int(plan.get("fps", 30))
     size = tuple(plan.get("size", [1280, 720]))
     times = timeline(plan)
     for shot in plan["shots"]:
         check_frame(shot, size)
-    work = Path(tempfile.mkdtemp(prefix="gm-trailer-"))
+    tracks = music_plan(plan)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".gm-trailer-", dir=out.parent))
     try:
         listing = []
         total_frames = 0
@@ -107,50 +137,33 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
             # frame-exact lengths: round the running end, not each shot, so the cuts stay on the beat grid
             end_frames = int(round((when["start"] + when["length"]) * fps))
             frames = end_frames - total_frames
+            if frames <= 0:
+                raise CutError(f"shot {shot['id']} has no frames at {fps} fps")
             total_frames = end_frames
             seg = work / f"s{i:03d}.mp4"
             run(["ffmpeg", "-v", "error", "-y", *source_args(base / shot["src"], shot.get("in", 0.0), fps),
                  "-frames:v", str(frames), "-vf", video_filter(shot, frames, size), "-r", str(fps),
                  "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", str(seg)])
-            listing.append(f"file '{seg}'")
+            listing.append(f"file '{seg.name}'")
         (work / "list.txt").write_text("\n".join(listing) + "\n")
         silent = work / "video.mp4"
         run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(work / "list.txt"), "-c", "copy", str(silent)])
         duration = total_frames / fps
 
-        # music: each segment cut from its track at a whole beat, with 15 ms edges so the joins never click
-        inputs, chains, labels = [], [], []
-        for i, seg in enumerate(plan["music"]):
-            length = seg["beats"] * 60.0 / seg["bpm"]
-            inputs += ["-i", str(base / seg["file"])]
-            gain = seg.get("gain", 1.0)
-            chains.append(f"[{i}:a]atrim=start={seg.get('start', 0.0):.4f}:duration={length:.4f},asetpts=PTS-STARTPTS,"
-                          f"aformat=sample_rates=48000:channel_layouts=stereo,volume={gain},"
-                          f"afade=t=in:d=0.015,afade=t=out:st={max(length - 0.015, 0):.4f}:d=0.015[m{i}]")
-            labels.append(f"[m{i}]")
-        chains.append(f"{''.join(labels)}concat=n={len(labels)}:v=0:a=1[music]")
-        mix = ["[music]"]
-        n = len(plan["music"])
-        for shot, when in zip(plan["shots"], times):
-            for cue in shot.get("cues", []):
-                at = when["start"] + cue["t"]
-                if cue["t"] < 0 or cue["t"] >= when["length"]:
-                    continue
-                inputs += ["-i", str(base / cue["file"])]
-                trim = f"atrim=start={cue['from']:.4f}:duration={cue.get('len', 2.5):.4f}," if "from" in cue else ""
-                chains.append(f"[{n}:a]{trim}asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo,"
-                              f"volume={cue.get('gain', 0.8)},adelay={int(at * 1000)}|{int(at * 1000)}[c{n}]")
-                mix.append(f"[c{n}]")
-                n += 1
-        chains.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,"
-                      f"atrim=duration={duration:.4f},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]")
+        segments = music_segments(tracks, duration)
+        bed = work / "bed.wav"
         audio = work / "audio.m4a"
-        run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(chains), "-map", "[aout]",
-             "-c:a", "aac", "-b:a", "160k", str(audio)])
-        out.parent.mkdir(parents=True, exist_ok=True)
+        render_bed(tracks, segments, base, bed)
+        mix_audio(plan, times, base, bed, audio, duration, fps)
+        rendered = work / "finished.mp4"
         run(["ffmpeg", "-v", "error", "-y", "-i", str(silent), "-i", str(audio), "-map", "0:v", "-map", "1:a",
              "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.1", "-pix_fmt", "yuv420p", "-color_range", "tv", "-preset", "slow",
-             "-crf", "17", "-r", str(fps), "-c:a", "copy", "-shortest", "-movflags", "+faststart", str(out)])
+             "-crf", "17", "-r", str(fps), "-c:a", "copy", "-movflags", "+faststart", str(rendered)])
+        check_music_duration(rendered, duration)
+        proof = rendered.with_suffix(".music.json")
+        proof.write_text(json.dumps(music_record(rendered, segments), indent=2) + "\n")
+        rendered.replace(out)
+        proof.replace(out.with_suffix(".music.json"))
         return {"out": str(out), "seconds": round(duration, 3), "shots": len(times),
                 "cuts": [round(t["start"], 3) for t in times[1:]]}
     finally:
@@ -162,8 +175,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("cut", type=Path, help="cut list JSON (references/cut-list.md)")
     parser.add_argument("--out", type=Path, required=True, help="output MP4")
     args = parser.parse_args(argv)
-    if not shutil.which("ffmpeg"):
-        print("ffmpeg is not installed", file=sys.stderr)
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        print("ffmpeg and ffprobe are required", file=sys.stderr)
         return 2
     plan = json.loads(args.cut.read_text())
     try:
