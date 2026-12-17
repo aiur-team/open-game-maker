@@ -13,6 +13,7 @@ const gameTagKeys = new Set([
   'ocean',
   'online',
   'platformer',
+  'puzzle',
   'racing',
   'retro',
   'rpg',

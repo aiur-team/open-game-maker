@@ -87,6 +87,9 @@ test('uses the full action row beside the cog for players of a published game', 
   expect(playBox.width).toBeGreaterThan(settingsBox.width * 2);
   expect(playBox.x).toBe(row.x);
   expect(settingsBox.x + settingsBox.width).toBeCloseTo(row.x + row.width, 1);
+  // Kevin 12-17: the board's card is slate with an aqua ring (GamesOpenPlayer.dc.html:147, --k:#6fd6b4), whatever the
+  // game's leading tag; a Dungeon-led card used to turn maroon with a red ring.
+  await expect(page.locator('.games-spotlight')).toHaveCSS('box-shadow', /^rgb\(111, 214, 180\) 0px 0px 0px 2px/);
 });
 
 for (const size of sizes) {

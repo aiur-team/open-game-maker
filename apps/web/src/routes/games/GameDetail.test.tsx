@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../icons';
-import { detailOf, gameAccent, GameDetail } from './GameDetail';
+import { detailOf, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
@@ -384,11 +384,4 @@ describe('game detail', () => {
     expect(video.getAttribute('poster')).toMatch(/^data:image\/svg\+xml,/);
     expect(video).toHaveAttribute('preload', 'auto');
   });
-});
-
-// The ring colour is shared by the opened game's rail tab and panel, so it must be a palette token, never a literal.
-it('rings the opened game in its leading tag colour', () => {
-  const lead = detailOf(blobs).tags[0]!.color;
-  expect(gameAccent(blobs)).toBe(lead);
-  expect(gameAccent({ ...blobs, slug: 'other', tags: [], choices: undefined })).toBe('var(--green-b)');
 });

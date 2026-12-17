@@ -15,8 +15,10 @@ import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet'
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
-import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
+import { DetailTagIcon } from './DetailIcons';
+import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
+import './game-detail-edit.css';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
@@ -228,7 +230,7 @@ export function GameDetail({
           <ul className="games-detail-tags" aria-label="Tags">
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <Icon name={tagArtwork(tag.key)} />
+                <DetailTagIcon tag={tag.key} />
                 <span>{tag.label}</span>
               </li>
             ))}
@@ -327,9 +329,4 @@ export function GameDetail({
       </div>
     </section>
   );
-}
-
-/** The opened game's ring takes its leading tag's colour. */
-export function gameAccent(game: GameSummary): string {
-  return detailOf(game).tags[0]?.color ?? 'var(--green-b)';
 }

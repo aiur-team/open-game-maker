@@ -171,7 +171,8 @@ export function GlassPlayButton({
   const iconSize = wide ? 28 : 24;
   const icon = (
     <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
-      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+      {/* The boards' wide Play pill sits its triangle 1.5 units right (GamesOpen.dc.html:153); the orb stays centred. */}
+      <path d={wide ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
     </svg>
   );
 
