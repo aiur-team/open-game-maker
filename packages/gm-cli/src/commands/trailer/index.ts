@@ -5,14 +5,40 @@ import { join, resolve } from 'node:path';
 
 import { gameMenusSchema } from '@ogm/contracts';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
+
+function decimalFlag(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  return value.trim() ? Number(value) : Number.NaN;
+}
+
+function check(
+  ctx: GmContext,
+  dir: string,
+  menus: import('@ogm/gm-verify').TrailerMenus,
+  verify: typeof import('@ogm/gm-verify'),
+) {
+  let failures: string[];
+  try {
+    failures = verify.checkTrailer(dir, menus);
+  } catch (error) {
+    if (error instanceof verify.FfmpegMissingError)
+      throw new UsageError('ffprobe is not installed', 'install ffmpeg, for example: sudo apt-get install ffmpeg');
+    throw error;
+  }
+  if (ctx.json) printJson(ctx, { ok: failures.length === 0, failures });
+  else if (failures.length) for (const failure of failures) ctx.err(failure);
+  else ctx.out(`${verify.TRAILER_FILE} meets the trailer standard`);
+  return failures.length ? EXIT.failed : EXIT.ok;
+}
 
 export const command: GmCommand = {
   name: 'trailer',
   summary: 'capture the 16:9 gameplay trailer (or a 9:16 phone cut) with game audio, or check the trailer',
-  usage: '<game> --script scenarios.json --out directory [--portrait] | <game> --check [--dir directory]',
+  usage:
+    '<game> --script scenarios.json --out directory [--portrait] [--bpm <tempo>] | <game> --check [--dir directory]',
   example: 'trailer blobs --script trailer.json --out public/media/',
   flags: {
     script: { type: 'string', help: 'JSON array of named scenarios, durations and timed inputs' },
@@ -25,13 +51,27 @@ export const command: GmCommand = {
     check: { type: 'boolean', default: false, help: 'check the published trailer instead of capturing one' },
     dir: { type: 'string', help: "media directory to check (default: the game's public/media)" },
     fps: { type: 'number', default: 30, help: 'output frame rate from 1 to 60' },
+    bpm: { type: 'string', help: 'soundtrack tempo used to snap picture cuts to beats' },
+    'music-id': { type: 'string', help: 'select a captured soundtrack track by game audio id' },
+    'music-start': { type: 'string', help: 'first downbeat in the selected file track, in seconds' },
     gpu: { type: 'boolean', default: false, help: 'use the GPU instead of software rendering' },
   },
   async run(ctx, args, flags) {
     const [name] = args;
     if (args.length !== 1 || !name || !/^[a-z0-9][a-z0-9_-]*$/.test(name))
       throw new UsageError('a game id is required', 'gm trailer <game> --script scenarios.json --out media/');
-    if (flags.check === true && (flags.script !== undefined || flags.out !== undefined || flags.portrait === true))
+    const bpm = decimalFlag(flags.bpm);
+    const musicId = typeof flags['music-id'] === 'string' ? flags['music-id'] : undefined;
+    const musicStart = decimalFlag(flags['music-start']);
+    if (
+      flags.check === true &&
+      (flags.script !== undefined ||
+        flags.out !== undefined ||
+        flags.portrait === true ||
+        bpm !== undefined ||
+        musicId !== undefined ||
+        musicStart !== undefined)
+    )
       throw new UsageError('--check does not capture', 'gm trailer <game> --check --dir public/media/');
     if (flags.check !== true && flags.dir !== undefined)
       throw new UsageError('--dir only applies to --check', 'gm trailer <game> --check --dir public/media/');
@@ -55,18 +95,7 @@ export const command: GmCommand = {
     const verify = await import('@ogm/gm-verify');
     if (flags.check === true) {
       const dir = typeof flags.dir === 'string' ? resolve(ctx.cwd, flags.dir) : join(game, 'public', 'media');
-      let failures: string[];
-      try {
-        failures = verify.checkTrailer(dir, menus);
-      } catch (error) {
-        if (error instanceof verify.FfmpegMissingError)
-          throw new UsageError('ffprobe is not installed', 'install ffmpeg, for example: sudo apt-get install ffmpeg');
-        throw error;
-      }
-      if (ctx.json) printJson(ctx, { ok: failures.length === 0, failures });
-      else if (failures.length) for (const failure of failures) ctx.err(failure);
-      else ctx.out(`${verify.TRAILER_FILE} meets the trailer standard`);
-      return failures.length ? EXIT.failed : EXIT.ok;
+      return check(ctx, dir, menus, verify);
     }
     if (typeof flags.script !== 'string' || typeof flags.out !== 'string')
       throw new UsageError('--script and --out are required', 'gm trailer <game> --script scenarios.json --out media/');
@@ -90,6 +119,10 @@ export const command: GmCommand = {
       );
     }
     const fps = flags.fps;
+    if (bpm !== undefined && (!Number.isFinite(bpm) || bpm <= 0))
+      throw new UsageError('--bpm must be positive', 'supply the soundtrack tempo in beats per minute');
+    if (musicStart !== undefined && (!Number.isFinite(musicStart) || musicStart < 0))
+      throw new UsageError('--music-start must be nonnegative', 'supply the source downbeat in seconds');
     if (script.some((scene) => Math.abs(scene.seconds * fps - Math.round(scene.seconds * fps)) > 1e-7))
       throw new UsageError('scenario durations must align to the frame rate', 'check --fps and scenario durations');
     const build = mkdtempSync(join(tmpdir(), 'gm-trailer-build-'));
@@ -99,13 +132,16 @@ export const command: GmCommand = {
         stdio: ctx.json ? ['ignore', 'pipe', 'pipe'] : 'inherit',
       });
       const paths = await verify.captureTrailer({
-        fps: typeof flags.fps === 'number' ? flags.fps : 30,
+        fps,
         serveDir: build,
         outDir: resolve(ctx.cwd, flags.out),
         script,
         menus,
         software: flags.gpu !== true,
         portrait: flags.portrait === true,
+        bpm,
+        musicId,
+        musicStart,
         slots: { runtimeDir: ctx.config.runtimeDir },
       });
       if (ctx.json) printJson(ctx, { paths });

@@ -11,14 +11,15 @@
  * with it (see `init` below) so effects land on their frame in the mix.
  *
  * The shots module exports `init` (optional, a function run in the page before any script, e.g. to log sounds into
- * window.__cues as { name, t: window.__vt }) and `default`, an async function (cap) => void that records takes:
+ * window.__cues as { name, t: window.__vt }, with bus: 'music' on any music requests) and `default`,
+ * an async function (cap) => void that records takes:
  *
  *   const take = await cap.take('boss-hit');      // starts a folder <out>/boss-hit with f00000.jpg…
  *   await cap.eval(() => go('battle', 'bugon'));  // the game's own entry point (scenario, save, scene jump)
  *   await cap.hold('ArrowRight', 40, take);       // hold a key for 40 frames, recording
  *   await cap.tap(' ', take);                     // press and release
  *   await cap.run(90, take);                      // just let it play
- *   await take.end();                             // writes take.json with frames, fps and window.__cues heard
+ *   await take.end();                             // writes take.json with frames, fps and SFX cues
  *
  * Pass `null` instead of a take to advance without recording (menus, walk-ups). Needs Playwright (the gm-verify
  * dependency); run with `nice` on a shared host and stop any local server you started when done.
@@ -133,7 +134,9 @@ const cap = {
         frame += 1;
       },
       async end(meta = {}) {
-        const cues = (await page.evaluate((n) => window.__cues.slice(n), n0)).map((c) => ({ ...c, t: +((c.t - t0) / 1000).toFixed(3) }));
+        const cues = (await page.evaluate((n) => window.__cues.slice(n), n0))
+          .filter((cue) => cue.bus !== 'music' && !cue.musicBus && cue.type !== 'music' && cue.type !== 'song')
+          .map((cue) => ({ ...cue, t: +((cue.t - t0) / 1000).toFixed(3) }));
         writeFileSync(join(dir, 'take.json'), JSON.stringify({ id, frames: frame, fps: FPS, ...meta, cues }, null, 1));
         console.error(`take ${id}: ${frame} frames`);
       },
