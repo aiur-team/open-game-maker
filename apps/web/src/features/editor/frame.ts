@@ -223,6 +223,7 @@ export type MountGameFrameOptions = {
   /** Pause or another host menu has taken input, including before its dialog renders. */
   isHostMenuOpen?(): boolean;
   onPauseRequest?(): void;
+  roomRequests?: boolean;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
   onLoadStalled?(measurement: GameLoadMeasurement): void;
@@ -446,7 +447,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
     publish();
   };
-
   try {
     const create = options.create ?? createGameFrame;
     frame = create({
@@ -462,7 +462,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
       ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),
       ...(options.draftGrant ? { draftGrant: options.draftGrant } : {}),
-
       build: options.build ?? 'draft',
       ...(options.params === undefined ? {} : { params: options.params }),
       mode: options.mode,
@@ -475,6 +474,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       capabilities: [
         'scenes',
         'events.achievement',
+        ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
         ...(options.hostBack ? ['host.back'] : []),
         ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
         ...(options.runOptions ? ['host.runOptions'] : []),

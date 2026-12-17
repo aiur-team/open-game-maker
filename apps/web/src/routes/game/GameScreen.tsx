@@ -375,7 +375,7 @@ export function GameScreen({
   const playingScene = sceneFrame !== undefined && sceneFrame.frame === frameController;
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
-  const awaySaveIsolated = Boolean(isolatedPlay || snapshotId || scenario);
+  const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
   useEarlyAwayHold(
     mode === 'play' && !isSlice,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
@@ -550,7 +550,7 @@ export function GameScreen({
     isError: branches.isError,
   });
   const playerSaves = usePlayerSaves({
-    userId: session?.user?.id,
+    userId: freshStart ? undefined : session?.user?.id,
     gameId,
     branch: saveBranch,
     buildId: runningBuildId,
@@ -560,7 +560,7 @@ export function GameScreen({
     snapshotId,
     scenario,
   });
-  const isolatedFrame = !!(isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
+  const isolatedFrame = !!(freshStart || isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
   const frameScope = frameSaveScope(isolatedFrame, saveBranch, saveUnavailable, playerSaves);
   const saveAccount = verified && roomId === undefined && !freshStart ? session?.user?.email : undefined;
   const recoveryRestart = useImportedSaveRestart({
@@ -1246,6 +1246,7 @@ export function GameScreen({
             },
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
+            roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,
             onRoomMessage: room.handleGameMessage,
             onLoadDone: (measurement) => reportGameLoad(measurement, 'ok'),
             onLoadStalled: (measurement) => reportGameLoad(measurement, 'fail'),
@@ -1354,7 +1355,6 @@ export function GameScreen({
     }
     return finishFrame(controller, prepared, recovery?.dispose);
   };
-
   useEffect(() => {
     const prepared = prepareFrame();
     if (prepared) return mountPreparedFrame(prepared);
