@@ -11,6 +11,10 @@ pair: publishing
 Play on phones, tablets and computers with touch controls and cross-device saves. In supported imports, recover saves
 from **Menu → More → Saves**.
 
+Open **Menu → More → Controls** to choose **Automatic**, **Show** or **Hide** for on-screen controls and put the touch
+buttons on the left or right; below them is every control the game uses, with its symbol for touch, gamepad or keyboard.
+The same preferences are available in **Settings** and carry over between games on this device.
+
 ## Bring your own game files
 
 Import a RollerCoaster Tycoon 2 ZIP or folder in **Settings → Game files** using a supported OpenRCT2 build. Files stay

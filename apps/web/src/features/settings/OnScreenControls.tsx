@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
@@ -9,15 +7,12 @@ import './on-screen-controls.css';
 export function OnScreenControls({
   settings,
   onChange,
-  children,
 }: {
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
-  children?: ReactNode;
 }) {
   return (
     <>
-      {children}
       <GlassRow className="ogm-surface-card settings-row on-screen-controls-row">
         <span>On-screen controls</span>
         <GlassSegmented

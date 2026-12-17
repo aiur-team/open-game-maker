@@ -7,7 +7,6 @@ import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
-import { OnScreenControls } from '../../features/settings/OnScreenControls';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
@@ -19,6 +18,7 @@ import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
+import { GameControls } from './GameControls';
 import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
@@ -397,7 +397,7 @@ export function PlatformHud({
     );
   else if (page === 'controls')
     body = (
-      <OnScreenControls settings={settings} onChange={update}>
+      <GameControls frame={frame} settings={settings} onChange={update} keyboardBindings={controlBindings && bindings}>
         <ControlsPage
           actions={actions ?? {}}
           defaults={controlBindings}
@@ -412,7 +412,7 @@ export function PlatformHud({
             storeGamePreference(`ogm.controls.${gameId}`, null);
           }}
         />
-      </OnScreenControls>
+      </GameControls>
     );
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
