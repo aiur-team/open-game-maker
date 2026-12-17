@@ -5,6 +5,8 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { createLibraryInventory } from '@ogm/asset-cards';
+
 import { checkLocalBoundary } from '../../src/boundary/local.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
 import { contextWith } from '../helpers.js';
@@ -23,6 +25,12 @@ it('matches the publish gate for the same committed game tree', async () => {
   const game = join(repo, 'games', 'alpha');
   mkdirSync(join(game, 'docs'), { recursive: true });
   writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
+  const assetsRoot = join(root, 'library');
+  mkdirSync(join(assetsRoot, 'packs'), { recursive: true });
+  writeFileSync(join(assetsRoot, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  writeFileSync(join(game, 'assets.inventory.json'), await createLibraryInventory(assetsRoot, []));
+  mkdirSync(join(assetsRoot, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
+  writeFileSync(join(assetsRoot, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
   writeFileSync(join(game, 'docs', 'token.md'), `ghp_${'x'.repeat(25)}\n`.repeat(55));
   writeFileSync(join(game, 'docs', 'mock.png'), Buffer.alloc(32 * 1024 + 1, 65));
   const blocklistFile = join(root, 'blocklist.txt');
@@ -37,6 +45,7 @@ it('matches the publish gate for the same committed game tree', async () => {
     app: contextWith(request).app,
     api: { activeRepositories: async () => [], piiTerms: async () => [] },
     blocklist: { load: async () => new Set<string>() },
+    assetsRoot,
   });
   const published = await gate.evaluate({
     kind: 'release',
@@ -53,13 +62,15 @@ it('matches the publish gate for the same committed game tree', async () => {
     visibility: 'private',
     blocklistFile,
     profileNames: [],
+    assetsRoot,
   });
   expect(local.verdict).toEqual(published);
-  expect(local.verdict.reasons).toHaveLength(56);
+  expect(local.verdict.reasons).toHaveLength(57);
   expect(local.verdict.reasons.map(({ detail }) => detail)).toEqual(
     expect.arrayContaining([
       'token-like string at line 1',
       expect.stringContaining('asset bytes are not in assets.lock.json'),
+      expect.stringContaining('inventory mismatch'),
     ]),
   );
 });

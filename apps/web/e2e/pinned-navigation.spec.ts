@@ -425,22 +425,35 @@ test('the editor preview reaches behind its controls without blurring them', asy
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   const stage = page.locator('.game-stage');
-  const play = page.locator('.editor-play-button');
+  const mode = page.getByRole('group', { name: 'Mode', exact: true });
   await expect(stage).toBeVisible();
-  await expect(play).toBeVisible();
+  await expect(mode).toBeVisible();
   expect((await stage.boundingBox())!.y).toBeLessThanOrEqual(1);
   await expectClearNav(page.locator('.editor-scroll-edge'));
-  expect(
-    await play.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-    }),
-  ).toBe(true);
+  for (const name of ['Play', 'Edit']) {
+    expect(
+      await mode.getByRole('button', { name, exact: true }).evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }),
+    ).toBe(true);
+  }
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   const replay = page.getByRole('button', { name: 'Replay', exact: true });
   await expect(replay).toBeVisible();
-  const [playBox, replayBox] = [(await play.boundingBox())!, (await replay.boundingBox())!];
-  expect(replayBox.y).toBeGreaterThanOrEqual(playBox.y + playBox.height);
+  const [modeBox, replayBox] = [(await mode.boundingBox())!, (await replay.boundingBox())!];
+  expect(replayBox.y).toBeGreaterThanOrEqual(modeBox.y + modeBox.height);
+
+  const play = mode.getByRole('button', { name: 'Play', exact: true });
+  const edit = mode.getByRole('button', { name: 'Edit', exact: true });
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(edit).toHaveAttribute('aria-pressed', 'false');
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(edit).toHaveAttribute('aria-pressed', 'false');
 });
 
 async function expectClearNav(nav: Locator) {

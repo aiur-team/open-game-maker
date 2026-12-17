@@ -104,6 +104,21 @@ class Audit(unittest.TestCase):
         write(pack / "collection.card.json", {"status": "tagged"})
         self.assertEqual(next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"], [])
 
+    def test_style_neutral_and_animation_only_packs_still_need_lineups(self):
+        visual = {"category": "2d", "artist": "someone"}
+        pack = self.lib / "packs" / "done-sprites"
+        (pack / "lineup.png").unlink()
+        neutral = {"status": "tagged", "describe": {"style_family": "any"}}
+        self.assertEqual(audit.pack_missing(pack, visual, neutral), ["lineup"])
+        animated = {"status": "tagged", "collection_info": {"counts": {"anim": 2, "anim/humanoid": 2}}}
+        self.assertEqual(audit.pack_missing(pack, visual, animated), ["lineup"])
+        effects = {"status": "tagged", "describe": {"style_family": "pixel-art", "roles": ["effect", "feedback"]}}
+        self.assertEqual(audit.pack_missing(pack, visual, effects), ["lineup"])
+        effects["describe"]["roles"].append("terrain")
+        self.assertEqual(audit.pack_missing(pack, visual, effects), ["lineup", "set"])
+        mixed = {"status": "tagged", "collection_info": {"counts": {"anim": 2, "sprite": 1}}}
+        self.assertEqual(audit.pack_missing(pack, visual, mixed), ["lineup", "set"])
+
     def test_downloads_and_drops_not_in_the_library_are_listed(self):
         r = self.report()
         self.assertEqual(sorted(Path(d["path"]).name for d in r["downloads"]), ["new-pack", "sfx-pack"])

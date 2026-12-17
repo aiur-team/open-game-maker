@@ -1,0 +1,15 @@
+{
+  "id": "blobs-battle-hud-bottom-shelf",
+  "date": "2026-12-16",
+  "quote": "the fire should not have a hard cut off line like it does now. it should dissipate naturally off the left and right. also, again, fighters should move up so they’re in line with the bottom of P1 board, kept under P2 board. move up progress, fire and combos to make room for player controls on bottom",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7786262600",
+  "scope": "game:blobs",
+  "topic": "battle-hud-controls-clearance",
+  "value": "aligned-fighters-hud-shelf-above-controls-soft-fire",
+  "owner_ticket": 3183,
+  "check": {
+    "kind": "review-only",
+    "reason": "Board layout tests cover clearance. Review the flame edges in motion."
+  },
+  "status": "active"
+}

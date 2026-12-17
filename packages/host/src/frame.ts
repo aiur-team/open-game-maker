@@ -1,6 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
-import type { SceneHead } from '@ogm/contracts/browser';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -25,6 +24,7 @@ import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
 import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaunch } from './owned-data.js';
 import { navigateFrameAssets } from './owned-data-authenticated.js';
+import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
@@ -108,7 +108,7 @@ export type GameFrameOptions = GameFrameSource & {
   readyTimeoutMs?: number;
 };
 
-export interface GameFrame {
+export interface GameFrame extends LiveEditFrame {
   iframe: HTMLIFrameElement;
   bridge: HostBridge;
   gamepads: GamepadPoller;
@@ -126,7 +126,7 @@ export interface GameFrame {
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
-  loadScene(head: SceneHead): Promise<void>;
+  loadScene: HostBridge['loadScene'];
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
   setSettings(settings: Settings): void;
@@ -584,7 +584,12 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   gamepads.setMode(options.mode === 'edit' ? 'edit' : 'play');
   overlay.setEnabled(options.mode === 'play');
   gamepads.start();
-
+  const setFrameMode = (mode: 'play' | 'edit') => {
+    frameMode = mode;
+    gamepads.setMode(mode);
+    if (mode === 'edit') closeTextEntry?.(null);
+    updateOverlayEnabled();
+  };
   return {
     iframe,
     bridge,
@@ -617,18 +622,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
-    loadScene: (head) => {
-      // The scene can change outside the recorded inputs even if the reply never arrives.
-      recorder?.markNonReplayable();
-      return bridge.loadScene(head);
-    },
+    ...liveEditFrameControls(bridge, () => recorder?.markNonReplayable(), setFrameMode),
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
-      gamepads.setMode(mode);
-      if (mode === 'edit') closeTextEntry?.(null);
-      updateOverlayEnabled();
+      setFrameMode(mode);
     },
     setSettings: (value) => {
       haptics.setSettings(value);

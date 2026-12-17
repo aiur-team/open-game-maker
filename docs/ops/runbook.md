@@ -72,11 +72,10 @@ with `--tap` and use a separate output directory. For an independent production 
 stills, use `ops/bin/ogm-qa-game-play --game <slug>` on the host.
 
 Update both fleet prompts to have workers capture and attach stills. On the Executor host, remove the dormant
-stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh`. Retire the `shell-local/` directory, shell game list
-and refresh script after removing their live references. Run `bash -n` and `shellcheck -S error` on the updated
-shell scripts before installing them. Confirm three consecutive rounds attach worker stills, including Blobs
-and Dusk Helm, and that the host stills path is absent. Verify the one-minute load stays below 80 during those
-rounds and record its peak on [#1598](https://github.com/its-everdred/open-game-maker/issues/1598).
+stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh` using the
+[Executor cutover](../../ops/patches/og-retire-stills.md). Launch Codex visual work with
+`codex-launch.sh --capture <og|core> <ticket>` so the supervisor places it in the capped child before sandbox entry.
+The launcher retains that placement for retries and resumes.
 
 ## Start, stop, logs
 
@@ -200,7 +199,7 @@ Names read by more than one unit must hold the same value in each file:
 | `OGM_GAMES_ROOT`                                                             | `api`, `games`, `repair`                                              |
 | `OGM_APP_ORIGIN`                                                             | `api`, `games`                                                        |
 | `OGM_GAMES_ORIGIN`                                                           | `api`, `rooms`                                                        |
-| `OGM_ASSETS_ROOT`                                                            | `api`, `intake`                                                       |
+| `OGM_ASSETS_ROOT`                                                            | `api`, `intake`, `ogm-commit`                                         |
 | `OGM_API_INTERNAL_URL`                                                       | `rooms`, `voice-host`, `ogm-commit`, `repair` (the API's port)        |
 | `OGM_BUILDER_BOT_LOGIN`                                                      | `api`, `ogm-commit`                                                   |
 | `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`                           | `api`, `rooms`                                                        |
@@ -642,8 +641,9 @@ every row passed: a failed or skipped test is NO-GO. Exit codes: 0 GO, 1 NO-GO, 
 
 ## Sign a QA account in
 
-Three QA accounts exist, one per account type: `qa-health-maker@<app host>`, `qa-health-player@<app host>` and
-`qa-health-admin@<app host>`. Every other address is refused (409 `qa_email_not_fixed`). They have no magic-link,
+Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<app host>`,
+`qa-health-admin@<app host>` and the read-only `qa-health-qa@<app host>`. Every other address is refused (409
+`qa_email_not_fixed`). They have no magic-link,
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
@@ -652,12 +652,15 @@ change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
 needs a signed-in Playwright storage state, kept outside git at `~/.config/ogm/qa/storage.json` (directory 700, file
-600). Run `ops/bin/ogm-qa-signin` (`--role maker|player|admin`, default maker). `--origin http://127.0.0.1:5173` sets
+600). Run `ops/bin/ogm-qa-signin` (`--role maker|player|admin|qa`, default maker). `--origin http://127.0.0.1:5173` sets
 the cookie for the local stack; `--out` writes elsewhere. Exit codes: 0 saved, 1 sign-in failed, 64 bad usage, 65 no
 token, port or origin.
 
+For review Play checks, use `--role qa --out <qa-state>` and a dedicated private storage file. The platform QA
+session carries agent proof for preview listing and design reads. See [Review Play checks](review-play-check.md).
+
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
-`--apply`. It backs the database up beside itself, ends every QA session, deletes all but the three accounts with their
+`--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
 games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
@@ -986,7 +989,7 @@ visible canvas (for example, `@0.5,0.8`).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 
-Run `ops/bin/ogm-qa-health-sessions` on the host to provision a session for each of the three QA accounts: player,
+Run `ops/bin/ogm-qa-health-sessions` on the host to provision the three QA health matrix roles: player,
 maker and admin. It writes the session files with mode `0600` and never prints cookies; `qa-health-owner.env` holds the
 admin session, for `gm qa catalogue-check` and `--role owner`. Run it once. The hourly and publish drain then runs it
 with `--renew`, which re-signs existing session files within a day of expiry (so every run, with 24-hour sessions) and

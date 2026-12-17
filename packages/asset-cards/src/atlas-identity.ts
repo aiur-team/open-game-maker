@@ -16,3 +16,14 @@ export function atlasRowId(id: string): number | undefined {
 export function isAtlasSpriteId(id: string): boolean {
   return atlasRowId(id) !== undefined;
 }
+
+/** Only numbered render-cache files are generated after the Atlas import inventory is recorded. */
+export function isAtlasRenderedPath(path: string): boolean {
+  const match = /^rendered\/(\d+)(?:@(?:2x|4x))?\.png$/u.exec(path);
+  return !!match && atlasRowId(`t1:${ATLAS_PACK}/sprites/${match[1]}@${ATLAS_VERSION}`) !== undefined;
+}
+
+/** Atlas sprites are generated outputs; other tier-1/2 IDs identify library assets. */
+export function isLibraryVendor(id: string): boolean {
+  return /^t[12]:/.test(id) && !isAtlasSpriteId(id);
+}

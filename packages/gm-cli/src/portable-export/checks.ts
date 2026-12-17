@@ -69,7 +69,7 @@ export async function checkExportProfile(ctx: GmContext, cwd: string, profile: P
 
 export async function buildExportAssets(ctx: GmContext, cwd: string, tier: string): Promise<void> {
   const child = await runExportCheck(
-    ctx,
+    { ...ctx, inventorySourceRoot: ctx.cwd },
     'build assets',
     { tier, out: 'public/a', 'no-cache': true, strict: true },
     cwd,

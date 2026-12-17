@@ -121,7 +121,7 @@ for (const viewport of [
     const parts = {
       toggle: await box(page, '.hd2d-toggle'),
       panel: await box(page, '.hd2d-panel'),
-      play: await box(page, '.editor-play-button'),
+      mode: await box(page, '[role="group"][aria-label="Mode"]'),
       menu: await box(page, '.studio-menu-button'),
       editor: await box(page, 'summary[aria-label="Game editor"]'),
       chat: await box(page, '.edit-workspace-chat-bubble'),

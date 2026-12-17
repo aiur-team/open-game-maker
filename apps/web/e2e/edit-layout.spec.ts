@@ -30,7 +30,7 @@ for (const viewport of [
     expect(frame.y, 'preview starts under the top bar').toBeLessThanOrEqual(100);
 
     const parts = {
-      play: await box(page, '.editor-play-button'),
+      mode: await box(page, '[role="group"][aria-label="Mode"]'),
       menu: await box(page, '.studio-menu-button'),
       editor: await box(page, 'summary[aria-label="Game editor"]'),
       chat: await box(page, '.edit-workspace-chat-bubble'),
@@ -55,7 +55,7 @@ for (const viewport of [
     await expect(page.locator('.edit-workspace-chat-bubble')).toHaveAttribute('aria-expanded', 'true');
     const openBubble = await box(page, '.edit-workspace-chat-bubble');
     expect(intersects(sheet, openBubble), 'bubble clear of the sheet').toBe(false);
-    for (const name of ['play', 'menu', 'editor'] as const) {
+    for (const name of ['mode', 'menu', 'editor'] as const) {
       expect(intersects(openBubble, parts[name]), `open bubble overlaps ${name}`).toBe(false);
     }
     await testInfo.attach(`edit-open-${viewport.width}x${viewport.height}`, {

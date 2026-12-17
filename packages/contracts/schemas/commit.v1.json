@@ -2027,6 +2027,10 @@
         },
         "changelog": {
           "type": "string"
+        },
+        "privateInstance": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

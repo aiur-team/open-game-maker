@@ -4,13 +4,13 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-
+import { writeGitShim } from './fixtures/restack-git-shim.mjs';
 const shim = mkdtempSync(join(tmpdir(), 'ogm-restack-git-shim-'));
 const control = join(shim, 'control.json');
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const originalPath = process.env.PATH;
 writeFileSync(
-  join(shim, 'git'),
+  join(shim, 'git.cjs'),
   `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -36,11 +36,11 @@ process.exit(result.status ?? 1);
 `,
   { mode: 0o755 },
 );
+writeGitShim(shim, realGit);
 process.env.PATH = `${shim}:${originalPath}`;
 const { reconcileStacks } = await import('../executor/restack.ts');
 process.env.PATH = originalPath;
 after(() => rmSync(shim, { recursive: true, force: true }));
-
 const config = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid'];
 const repository = 'fixture/core';
 
@@ -325,44 +325,38 @@ test('a PR base changed during preflight prevents rewriting the stack', () => {
   }
 });
 for (const current of [false, true])
-  test(`an already-reconciled root ${current ? 'releases' : 'holds'} its descendants`, () => {
+  test(`an already-reconciled root ${current ? 'pushes fresh check inputs for' : 'holds'} its descendants`, () => {
     const f = fixture('squash');
     try {
       git(f.tree, 'cherry-pick', f.child);
       const reconciled = git(f.tree, 'rev-parse', 'HEAD');
-      git(
-        f.tree,
-        'push',
-        '-q',
-        f.remote,
-        `${reconciled}:refs/heads/child`,
-        `${reconciled}:refs/pull/2/head`,
-        '--force',
-      );
+      const refs = [`${reconciled}:refs/heads/child`, `${reconciled}:refs/pull/2/head`];
       f.open[0].head.sha = reconciled;
       f.open[1].base.sha = reconciled;
       if (current) {
         git(f.tree, 'cherry-pick', f.grandchild);
         const grandchild = git(f.tree, 'rev-parse', 'HEAD');
-        git(
-          f.tree,
-          'push',
-          '-q',
-          f.remote,
-          `${grandchild}:refs/heads/grandchild`,
-          `${grandchild}:refs/pull/3/head`,
-          '--force',
-        );
+        refs.push(`${grandchild}:refs/heads/grandchild`, `${grandchild}:refs/pull/3/head`);
         f.open[1].head.sha = grandchild;
       }
+      git(f.tree, 'push', '-q', '--force', f.remote, ...refs);
       const result = run(f);
-      assert.equal(result.held.has(2), !current);
-      assert.equal(result.held.has(3), !current);
-      assert.equal(git(f.remote, 'rev-parse', 'refs/heads/grandchild'), f.open[1].head.sha);
+      assert.equal(result.changed, current);
+      assert.deepEqual([...result.held], [2, 3]);
+      const [child, grandchild] = f.open.map(({ number }) => f.api.pull(number));
       if (current) {
+        assert.notEqual(child.head.sha, reconciled);
+        assert.notEqual(grandchild.head.sha, f.open[1].head.sha);
+        assert.equal(child.base.ref, 'main');
+        assert.equal(grandchild.base.sha, child.head.sha);
+        Object.assign(f.open[0], child);
+        Object.assign(f.open[1], grandchild);
+        assert.equal(run(f).changed, false);
         const saved = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8'));
         assert.ok(saved.processed.includes('event-2') && !saved.parents['event-2']);
-        assert.equal(run(f).changed, false);
+      } else {
+        assert.equal(child.head.sha, reconciled);
+        assert.equal(grandchild.head.sha, f.open[1].head.sha);
       }
     } finally {
       rmSync(f.temp, { recursive: true, force: true });
