@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 
 import { buildPackIndex, packOf } from '@ogm/asset-cards';
-import { tierSchema, type Tier } from '@ogm/contracts';
+import type { AssetsLock, Tier } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
@@ -26,38 +26,10 @@ import { buildImage } from './assets/image.js';
 import { buildKit } from './assets/kit.js';
 import { assembleManifest, writeManifest } from './assets/manifest.js';
 import { buildModel } from './assets/model.js';
+import { parseBudget, parseTiers } from './assets/options.js';
 import { planBuild } from './assets/plan.js';
 import type { AssetBudgetReport, BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
-
-function parseTiers(value: unknown): Tier[] {
-  if (typeof value !== 'string') throw new UsageError('--tier needs a comma-separated list', 'gm build assets');
-  const tiers = [
-    ...new Set(
-      value
-        .split(',')
-        .map((tier) => tier.trim())
-        .filter(Boolean),
-    ),
-  ];
-  if (tiers.length === 0 || tiers.some((tier) => !tierSchema.safeParse(tier).success)) {
-    throw new UsageError('--tier must contain desktop, mobile, low, or mini', 'gm build assets --tier mini');
-  }
-  if (tiers.includes('mini') && tiers.length > 1) {
-    throw new UsageError('build the mini tier separately for its sprite sheet format', 'gm build assets --tier mini');
-  }
-  return tiers as Tier[];
-}
-
-function parseBudget(value: unknown, tiers: Tier[]): Tier {
-  if (value === undefined) return tiers.includes('mobile') ? 'mobile' : tiers[0]!;
-  const parsed = tierSchema.safeParse(value);
-  if (!parsed.success)
-    throw new UsageError('--budget must be desktop, mobile, low, or mini', 'gm build assets --budget mobile');
-  if (!tiers.includes(parsed.data)) {
-    throw new UsageError(`--budget ${parsed.data} is not in --tier`, `gm build assets --tier ${parsed.data}`);
-  }
-  return parsed.data;
-}
+import { vendoredFailures } from './assets/vendored.js';
 
 async function buildFresh(job: BuildJob, log: (line: string) => void): Promise<FreshJobResult> {
   if (job.kind === 'kit') return buildKit(job);
@@ -117,6 +89,11 @@ async function runAssetCheck(ctx: Parameters<GmCommand['run']>[0]): Promise<numb
     errors.forEach(ctx.err);
   }
   return code;
+}
+
+async function libraryCollections(ctx: Parameters<GmCommand['run']>[0], lock: AssetsLock) {
+  const packs = lock.assets.filter((entry) => entrySource(entry) === 'library').map((entry) => packOf(entry.id) ?? '');
+  return packs.length ? (await buildPackIndex(requireAssetsRoot(ctx), packs)).collections : {};
 }
 
 function reportBuildFailures(
@@ -181,19 +158,16 @@ export const command: GmCommand = {
     await assertNoSymlinks(ctx.cwd, outDir);
     await assertNoSymlinks(ctx.cwd, manifestDir);
     await assertNoSymlinks(ctx.cwd, join(ctx.cwd, '.gm/cache/assets'));
-    for (const entry of lock.assets) {
-      if (entrySource(entry) === 'vendored') await assertNoSymlinks(ctx.cwd, join(ctx.cwd, entry.path));
+    const policyFailures = await vendoredFailures(ctx.cwd, ctx.assetsRoot, lock, ctx);
+    if (policyFailures.length) {
+      reportBuildFailures(ctx, { tiers, failures: strict ? policyFailures.slice(0, 1) : policyFailures, strict });
+      return EXIT.failed;
     }
 
     const checkCode = await runAssetCheck(ctx);
     if (checkCode !== EXIT.ok) return checkCode;
 
-    const libraryPacks = lock.assets
-      .filter((entry) => entrySource(entry) === 'library')
-      .map((entry) => packOf(entry.id) ?? '');
-    const collections = libraryPacks.length
-      ? (await buildPackIndex(requireAssetsRoot(ctx), libraryPacks)).collections
-      : {};
+    const collections = await libraryCollections(ctx, lock);
     const env = ctx.env ?? {};
     const cacheDir = useCache ? await assetCacheDir(ctx.cwd, env, ctx.home) : null;
     const planned = await planBuild(
