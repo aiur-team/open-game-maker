@@ -225,7 +225,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   border-radius: 50%;
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button[aria-pressed='true'] {
-  background: var(--ogm-component-board-gloss), var(--yellow-b);
+  background: var(--gloss), var(--yellow-b);
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button svg {
   width: 20px;
@@ -252,7 +252,7 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
   border: 1px solid var(--ogm-component-orb-edge);
-  background: var(--ogm-component-board-gloss), var(--ogm-component-orb-fill);
+  background: var(--gloss), var(--ogm-component-orb-fill);
 }
 .editor-play-zone.editor-top > .ogm-glass-orb::after,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,

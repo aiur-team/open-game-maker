@@ -93,7 +93,7 @@
   padding: 0 16px;
   box-sizing: border-box;
   border: 1px solid var(--ogm-component-button-edge);
-  background: var(--ogm-component-board-gloss), var(--ogm-glass-card-fill-hi);
+  background: var(--gloss), var(--ogm-glass-card-fill-hi);
   font: 600 16px/1.35 var(--ogm-font-body);
 }
 .ui-library-error .ogm-glass-button::after {
