@@ -19,6 +19,7 @@ import {
 import { readEnvFile } from '../publish/index.js';
 
 type ImageProbe = { url: string } | null;
+type ListedGame = Record<'id' | 'slug' | 'title', string>;
 type MeasuredCacheEntry = BuildCacheEntry & { originalFile?: string };
 type NetworkSample = {
   url: string;
@@ -231,13 +232,8 @@ export const command: GmCommand = {
           const builds = await page.evaluate(async (slug) => {
             const gamesResponse = await fetch('/api/v1/games');
             if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
-            const gamesBody = (await gamesResponse.json()) as {
-              games?: Array<{ id: string; slug: string; title?: string }>;
-            };
-            const wanted = slug.toLowerCase();
-            const selected = gamesBody.games?.find(
-              (item) => item.id === slug || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
-            );
+            const gamesBody = (await gamesResponse.json()) as { games?: ListedGame[] };
+            const selected = gamesBody.games?.find((item) => [item.id, item.slug, item.title].includes(slug));
             if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
             const buildsResponse = await fetch(`/api/v1/games/${encodeURIComponent(selected.id)}/builds`);
             if (!buildsResponse.ok) throw new Error(`build list returned HTTP ${buildsResponse.status}`);
@@ -412,10 +408,9 @@ export const command: GmCommand = {
             : null,
         };
         // The game itself, opened twice in this profile: its files must come from the device the second time.
-        const gameId = target.id;
-        const firstLoad = await measureGameLoad(page, parsed.origin, gameId);
+        const firstLoad = await measureGameLoad(page, parsed.origin, target.id);
         await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, gameId));
+        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, target.id));
         return buildGamesCacheReport(run);
       } finally {
         await context.close();
