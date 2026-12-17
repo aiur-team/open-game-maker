@@ -65,3 +65,16 @@ it('offers Drawn with its companion packs and serves its GIF to signed-in users'
     await rm(assetsRoot, { recursive: true, force: true });
   }
 });
+
+it('exposes curated Flat cartoon sets as Adjust choices', async () => {
+  const app = createApp(makeDeps());
+  app.route(prefix, catalogRoutes({}));
+  const response = await app.request(`${prefix}/style-families`);
+  expect(response.status).toBe(200);
+  const families = (await response.json()) as StyleFamilyApi[];
+  const flat = families.find((family) => family.id === 'flat-cartoon');
+  expect(flat?.sets.find((set) => set.id === 'kenney-platformer-art-remastered')).toMatchObject({
+    creationChoice: false,
+    packs: [expect.objectContaining({ id: 'kenney-platformer-pack-remastered' })],
+  });
+});

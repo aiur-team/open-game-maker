@@ -23,28 +23,50 @@ def set_path(d: dict, path: str, value) -> None:
         d[last] = value
 
 
-def merge_tags(old: dict, tags: dict | None, now: str, filename_description: str) -> dict:
-    """Fill missing description fields without replacing authored or locked data."""
+def describe_locked(provenance: dict, path: str) -> bool:
+    return any(entry.get('locked') and (name in ('*', 'describe', path) or name.startswith(path + '.'))
+               for name, entry in provenance.items())
+
+
+def apply_style_compatibility(describe: dict, provenance: dict, compatibility: dict,
+                              now: str, tool: str, *, preserve_locks: bool = False) -> None:
+    for field, key in (('style_family', 'family'), ('set', 'set')):
+        path = f'describe.{field}'
+        value = compatibility[key]
+        if preserve_locks and (
+            describe_locked(provenance, path) or (describe.get(field) == value and path in provenance)
+        ):
+            continue
+        describe[field] = value
+        provenance[path] = {'by': 'code', 'tool': tool, 'at': now,
+                            'input': 'packages/asset-cards/data/style-families.json'}
+
+
+def merge_tags(old: dict, tags: dict | None, now: str, filename_description: str, *,
+               compatibility: dict, style_tool: str) -> dict:
+    """Fill missing tags and apply curated membership while preserving intake data."""
+    tags = tags or {}
     provenance = old.get('provenance', {})
-    if not tags or old.get('status') == 'rejected' or provenance.get('*', {}).get('locked'):
+    if (not tags and not compatibility) or old.get('status') == 'rejected' or provenance.get('*', {}).get('locked'):
         return old
     result = copy.deepcopy(old)
     describe = result.setdefault('describe', {})
     for key, field in (('d', 'description'), ('o', 'objects'), ('e', 'environments'), ('s', 'settings'),
                        ('r', 'roles'), ('sf', 'style_family'), ('pov', 'pov_fit')):
         path = f'describe.{field}'
-        locked = any(entry.get('locked') and (name in ('describe', path) or name.startswith(path + '.'))
-                     for name, entry in provenance.items())
         placeholder = (field == 'description' and describe.get(field) == filename_description
                        and provenance.get('describe', {}).get('by') == 'filename')
-        if locked or path in provenance or (describe.get(field) and not placeholder) or not tags.get(key):
+        tag = tags.get(key)
+        if not tag or path in provenance or describe_locked(provenance, path) or (describe.get(field) and not placeholder):
             continue
-        describe[field] = copy.deepcopy(tags[key])
+        describe[field] = copy.deepcopy(tag)
         result['provenance'][path] = {'by': 'code', 'tool': 'collection-tags@0.1', 'at': now,
                                       'input': 'scripts/assets/data/collection_tags.jsonl'}
-    if (result.get('status') == 'draft' and not provenance.get('status', {}).get('locked')
+    if (tags and result.get('status') == 'draft' and not provenance.get('status', {}).get('locked')
             and all(describe.get(key) for key in ('description', 'objects', 'roles'))):
         result['status'] = 'tagged'
+    if compatibility:
+        apply_style_compatibility(describe, result['provenance'], compatibility, now, style_tool, preserve_locks=True)
     return result
 
 

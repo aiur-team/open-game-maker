@@ -51,6 +51,7 @@ export type StyleSetPreviews = {
 export type StyleSet = {
   id: string;
   label: string;
+  creation_choice?: boolean;
   picker_families?: StyleFamilyId[];
   vendors: string[];
   traits: StyleSetTraits;
@@ -85,6 +86,7 @@ export type StyleFamilyApi = {
   sets: {
     id: string;
     label: string;
+    creationChoice?: boolean;
     pickerFamilies: StyleFamilyId[];
     vendors: string[];
     traits: StyleSetTraits;
@@ -150,6 +152,7 @@ const styleSetSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     label: z.string().min(1),
+    creation_choice: z.boolean().optional(),
     picker_families: z.array(z.enum(STYLE_FAMILY_IDS)).min(1).optional(),
     vendors: z.array(z.string().min(1)).min(1),
     traits: styleSetTraitsSchema,
@@ -274,8 +277,8 @@ export function familyFor(packId: string): StyleFamilyId | undefined {
 export function packsOfFamily(family: StyleFamily): string[] {
   return [
     ...family.packs.primary,
-    ...family.packs.extras,
     ...family.sets.flatMap((set) => set.packs.map((pack) => pack.id)),
+    ...family.packs.extras,
   ];
 }
 
