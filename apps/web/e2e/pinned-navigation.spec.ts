@@ -360,7 +360,6 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   const log = dialog.getByRole('log');
   await expect(dialog.getByText('Ticket message 19')).toBeVisible();
   await log.evaluate((el) => (el.scrollTop = 180));
-  await expectClearNav(header);
   expect(
     await log.evaluate((el) => {
       const header = el.querySelector('.conversation-dialog-head')!.getBoundingClientRect();
@@ -370,6 +369,16 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
       });
     }),
   ).toBe(true);
+  for (const theme of ['dark', 'light', 'prism'] as const) {
+    await page.evaluate((value) => (document.documentElement.dataset.ogmTheme = value), theme);
+    const alpha = await header.evaluate((el) => {
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.fillStyle = getComputedStyle(el).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    });
+    expect(alpha, `${theme} ticket header hides scrolling messages`).toBe(255);
+  }
   await dialog.getByRole('button', { name: 'Reviews' }).click();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
