@@ -1,0 +1,14 @@
+{
+  "id": "NgGenre.dc.html",
+  "order": 14336,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "1 Genre",
+    "page": "newgame",
+    "is_interactive": true,
+    "radius": 38
+  }
+}

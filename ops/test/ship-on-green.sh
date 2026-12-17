@@ -20,7 +20,7 @@ ref() {
 }
 
 pull_record() {
-  local pr=$1 body='' base=1
+  local pr=$1 body='' base=1 base_ref=main
   case $pr in
     11) body=$'## Host steps\n\n- [ ] Add the shared signing key.' ;;
     12) body=$'## Host steps\n\n- [x] Add the shared signing key.' ;;
@@ -29,14 +29,18 @@ pull_record() {
     15) body=$'## Host steps\n\nAdd the shared signing key.' ;;
     18) body=$'```example`heading\n## Host steps\n\n- [ ] Add the shared signing key.' ;;
     21) base=2 ;;
+    23|24) base_ref=aiur/12; base=12 ;;
   esac
-  jq -cn --argjson pr "$pr" --arg sha "$(sha "$pr")" --arg ref "$(ref "$pr")" --arg base "$(sha "$base")" --arg body "$body" \
-    '{number:$pr,state:"open",draft:false,head:{sha:$sha,ref:$ref,repo:{full_name:"its-everdred/open-game-maker"}},base:{sha:$base},labels:[],body:$body}'
+  jq -cn --argjson pr "$pr" --arg sha "$(sha "$pr")" --arg ref "$(ref "$pr")" --arg base "$(sha "$base")" \
+    --arg base_ref "$base_ref" --arg body "$body" \
+    '{number:$pr,state:"open",draft:false,head:{sha:$sha,ref:$ref,repo:{full_name:"its-everdred/open-game-maker"}},base:{sha:$base,ref:$base_ref},labels:[],body:$body}'
 }
 
 case "$1 $2" in
   'pr list')
-    for pr in {11..22}; do
+    # PR 23 already targets a parent branch. PR 24 changes base after listing.
+    for pr in {11..24}; do
+      if [[ $pr == 23 && $* == *'--base main'* ]]; then continue; fi
       printf '{"number":%s,"headRefOid":"%s","headRefName":"%s","isDraft":false,"mergeable":"MERGEABLE","labels":[]}\n' "$pr" "$(sha "$pr")" "$(ref "$pr")"
     done | jq -s .
     ;;
@@ -46,7 +50,7 @@ case "$1 $2" in
     ;;
   'api --paginate')
     [[ $* == *'pulls?state=open&per_page=100'* ]] || exit 1
-    for pr in 12 13 15 16 17 18 19 20 21 22; do pull_record "$pr"; done | jq -cs .
+    for pr in 12 13 15 16 17 18 19 20 21 22 23 24; do pull_record "$pr"; done | jq -cs .
     pull_record 11 | jq -cs .
     ;;
   *)
@@ -72,7 +76,7 @@ EOF
 chmod +x "$scratch/gh"
 
 PATH="$scratch:$PATH" bash "$repo/executor/ship-on-green.sh"
-assert_eq $'12\n13\n20\n21' "$(cat "$SHIP_TEST_MERGES")" 'hold direct and embedded host steps while allowing unrelated and already-based heads'
+assert_eq $'12\n13\n20\n21' "$(cat "$SHIP_TEST_MERGES")" 'hold pending host steps and skip green PRs targeting another branch'
 assert_grep 'held #11: pending Host steps' "$SHIP_LOG"
 assert_grep 'deferred #14: could not verify eligibility' "$SHIP_LOG"
 assert_grep 'held #15: pending Host steps' "$SHIP_LOG"

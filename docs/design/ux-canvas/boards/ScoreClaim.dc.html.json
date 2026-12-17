@@ -1,0 +1,13 @@
+{
+  "id": "ScoreClaim.dc.html",
+  "order": 281600,
+  "board": {
+    "x": 4230,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Score claim by QR (#2671)",
+    "is_interactive": true
+  }
+}

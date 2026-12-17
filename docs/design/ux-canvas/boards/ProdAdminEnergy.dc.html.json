@@ -1,0 +1,13 @@
+{
+  "id": "ProdAdminEnergy.dc.html",
+  "order": 143360,
+  "board": {
+    "x": 7784,
+    "y": 6392,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: energy",
+    "page": "archive",
+    "radius": 38
+  }
+}

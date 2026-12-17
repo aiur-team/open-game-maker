@@ -1,0 +1,14 @@
+{
+  "id": "Conversation.dc.html",
+  "order": null,
+  "board": {
+    "x": 3290,
+    "y": 924,
+    "w": 390,
+    "h": 844,
+    "title": "Game conversation states",
+    "page": "edit",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

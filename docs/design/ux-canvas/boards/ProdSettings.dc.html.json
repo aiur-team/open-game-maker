@@ -1,0 +1,14 @@
+{
+  "id": "ProdSettings.dc.html",
+  "order": 135168,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 970,
+    "title": "Settings (prod, 12-14)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

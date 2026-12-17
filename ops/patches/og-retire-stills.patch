@@ -1,0 +1,266 @@
+--- host-steps.sh
++++ host-steps.sh
+@@ -1,11 +1,6 @@
+ #!/usr/bin/env bash
+ # Host steps without the Executor in the loop (Kevin 2026-11-14: "reduce any waiting or bottlenecks").
+-# Every 2 min, on open-games:
+-#   1. every ready (non-draft) PR at a head not yet tested: one og-batch.sh run (CI + boot gate on main + all of them, bisect on red,
+-#      merge, publish each game once); a PR red on its own gets its ticket reworked with the failing lines, so the worker gets the failure within minutes, not at my next wake.
+-#   2. a game:<slug> ticket (any game in shell-games.tsv) whose newest workpad asks "Executor: shell stills <dist> TAP=<taps>": run shell-local on that
+-#      dist and rework the ticket with the stills folder, so the worker looks at them itself and carries on.
+-# Core #782 (workers take their own app-shell stills) retires step 2.
++# Test and publish ready Open-Games PRs in batches and triage worker tickets.
+ # Single copy (flock). Log: host-steps.log, one line per action ending "exit=<n> host-steps <action> <n>".
+ # Run as a background job from this dir: HS_ATTENTION=<the command listener's reply file> ./host-steps.sh >> host-steps.log 2>&1
+ # (an escalation line there wakes the Executor through command-listener.sh)
+@@ -13,11 +8,6 @@
+ # A CPU-starved daemon answers in 15-30 s, past aiur's 10 s RPC default (2026-11-21: every relay failed for an hour at PSI 90).
+ export AIUR_CONTROL_RPC_TIMEOUT_SECONDS="${AIUR_CONTROL_RPC_TIMEOUT_SECONDS:-50}"
+ D=$(dirname "$(readlink -f "$0")"); R=its-everdred/open-games; W=$HOME/.aiur/w/$R
+-RROOT=$HOME/games/open-game-maker-2000/assets-local/review
+-# Per-game shell settings (slug, app game id, shell title, default TAP, own SHELL_PORT): shell-games.tsv, filled from the app registry by
+-# shell-games-refresh.sh. Stills were Blobs-only until 2026-11-21: 14 Dusk Helm stills asks sat unserved and #833 was shot with the Blobs id.
+-gcol(){ awk -F'\t' -v s="$1" -v c="$2" '$1==s{print $c; exit}' "$D/shell-games.tsv"; }
+-slug_of(){ timeout 60 gh issue view "$1" -R $R --json labels -q '.labels[].name' 2>/dev/null | sed -n 's/^game://p' | head -1; }
+ DONE=$D/host-steps.done; touch "$DONE"
+ exec 6>"$DONE.lock"; flock -n 6 || { echo "host-steps already running"; exit 0; }
+ # A pc:* ticket runs on the PC's open-games daemon (Kevin 2026-11-22): rework it there, never relabel it agent:rework.
+@@ -35,7 +25,7 @@
+     IFS=@ read -r P sha br draft mg <<< "$pr"; pr="$P@$sha@$br"; k="merge:$P@$sha"
+     # An og-merge of this PR already running (a hand run, or one left by a restart: KillMode=process keeps it) owns it; never start a second (2026-11-23).
+     [ -n "$("$D/procs.sh" "^bash .*og-merge\.sh $P\$" | head -1)" ] && continue
+-    # A PR that conflicts with main never reaches og-merge from behind the stills gate, so its ticket sat in ci-wait for hours (#8, #40, #14, 2026-11-23): send it back to rebase once per head.
++    # Send a conflicting PR back to rebase once per head.
+     # Checked before the merge done key and for drafts whose open ticket waits in ci-wait: a red-tested head that later conflicted, and ci-wait drafts, took no turn for 3 days (#868/#869/#871/#899, 2026-11-24).
+     if [ "$mg" = CONFLICTING ]; then
+       ct=$(echo "$br" | sed -n 's#^aiur/\([0-9][0-9]*\).*#\1#p')
+@@ -69,22 +59,6 @@
+       grep -qx "held:$P@$sha" "$DONE" || { echo "held:$P@$sha" >> "$DONE"; echo "$(date -u +%FT%TZ) host-steps: PR #$P left out of the batch: ticket #$ht is paused or on hold"; }
+       continue
+     fi
+-    # A visual change merges only once host stills of that exact head exist (#588/#597/#599 went live unjudged, 2026-11-16): otherwise ask the worker to request them; it merges on a later loop.
+-    vt=$(echo "$br" | sed -n 's#^aiur/\([0-9][0-9]*\).*#\1#p')
+-    vs=""; [ -n "$vt" ] && vs=$(slug_of "$vt"); [ -n "$vs" ] && [ -z "$(gcol "$vs" 2)" ] && vs=""; REVIEW=$RROOT/${vs:-blobs}
+-    nomodes=0; [ "${vs:-blobs}" != blobs ] && nomodes=1   # only Blobs has blocks/ and both/ mode stills
+-    # The Executor's judged:<pr>@<sha9> on this exact head skips the stills gate: failed captures left judged PRs re-capturing forever (#712, #731, 2026-11-19).
+-    if [ "${HS_VISUAL_GATE:-0}" = 1 ] && [ -n "$vt" ] && ! grep -qx "judged:$P@${sha:0:9}" "$DONE" && timeout 60 gh pr view "$P" -R $R --json files -q '.files[].path' 2>/dev/null | grep -qE '^games/[^/]+/src/(render|ui)/' && { [ "$(ls "$REVIEW/$vt-auto/${sha:0:8}" 2>/dev/null | grep -c '^ingame-')" -lt 4 ] || { [ $nomodes = 0 ] && { [ "$(ls "$REVIEW/$vt-auto/${sha:0:8}/both" 2>/dev/null | grep -c '^ingame-')" -lt 4 ] || [ "$(ls "$REVIEW/$vt-auto/${sha:0:8}/blocks" 2>/dev/null | grep -c '^ingame-')" -lt 4 ]; }; }; }; then   # a capture of this head counts once all four in-game views exist, even if a menu shot failed (#609 sat on a fail-only key; #632 had 8 stills but no phone views, 2026-11-17)
+-      grep -qx "visgate:$P@$sha" "$DONE" || { echo "visgate:$P@$sha" >> "$DONE"; echo "$(date -u +%FT%TZ) host-steps: #$vt PR #$P ready at ${sha:0:9} without stills; host takes them"
+-        grep -qx "gateask:$vt" "$DONE" || echo "gateask:$vt" >> "$DONE"; }   # host takes the stills itself: a worker paused in ci_wait never takes the turn to ask (#673 sat 3 h, #677 1 h, 2026-11-18)
+-      continue
+-    fi
+-    # Kevin 2026-12-01: "i dont want agents to wait on you for review, just have them ship after tests pass". Both stills/look gates are off unless HS_VISUAL_GATE=1.
+-    # A visual PR merges only after the Executor has looked at all three modes and written judged:<pr>@<sha9> (#677 merged with the duplicate board still there, 2026-11-18).
+-    if [ "${HS_VISUAL_GATE:-0}" = 1 ] && [ -n "$vt" ] && [ "$(ls "$REVIEW/$vt-auto/${sha:0:8}" 2>/dev/null | grep -c '^ingame-.*png')" -ge 4 ] && { [ $nomodes = 1 ] || [ "$(ls "$REVIEW/$vt-auto/${sha:0:8}/both" 2>/dev/null | grep -c '^ingame-.*png')" -ge 4 ]; } && ! grep -qx "judged:$P@${sha:0:9}" "$DONE"; then
+-      grep -qx "judgeask:$P@${sha:0:9}" "$DONE" || { echo "judgeask:$P@${sha:0:9}" >> "$DONE"; [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: visual PR #$P (#$vt) at ${sha:0:9} waits for your look: $REVIEW/$vt-auto/${sha:0:8}/{,blocks/,both/}ingame-*. Ship: echo judged:$P@${sha:0:9} >> $DONE. Else rework #$vt." >> "$HS_ATTENTION"; }
+-      continue
+-    fi
+     # gh pr list can lag a merge: og-merge 920 restarted 49 min after its PR merged (2026-11-23). Only open PRs merge.
+     [ "$(timeout 60 gh pr view "$P" -R $R --json state -q .state 2>/dev/null)" = OPEN ] || { echo "$k" >> "$DONE"; continue; }
+     # auto-update owns the core bump: it pushes executor/core-bump and runs its own og-merge, so a host-steps run raced it on one log (922, exit=5 twice, 2026-11-23).
+@@ -92,7 +66,7 @@
+     batch+=("$pr")
+   done
+   # Batch merge (Kevin 2026-11-23, the aiur merge-queue pattern): every ready PR goes into one og-batch.sh run, in the background so
+-  # stills and triage keep running; it tests main + all of them once, bisects a red batch, merges the green PRs, publishes each game
++  # triage keeps running; it tests main + all of them once, bisects a red batch, merges the green PRs, publishes each game
+   # once, reworks a PR red on its own, and writes the done keys (a retry writes none). One batch at a time (.og-merge.lock).
+   # An aiur swap waits for a gap with no og-local-ci; continuous batches starved it for hours (12-02: f3aa8d58b never swapped). Hold new batches while a swap is pending (30 min cap).
+   if [ -f "$D/.aiur-swap-pending" ] && [ $(( $(date +%s) - $(stat -c %Y "$D/.aiur-swap-pending") )) -lt 1800 ]; then batch=(); fi
+@@ -121,131 +95,29 @@
+   for n in $(timeout 60 gh issue list -R $R --label agent:error --json number -q '.[].number' 2>/dev/null); do
+     case "$kevin" in *" $n "*) timeout 60 gh issue edit "$n" -R $R --remove-label agent:error --remove-label agent:ci-red --remove-label agent:rework --add-label agent:human-review >/dev/null 2>&1 && echo "$(date -u +%FT%TZ) host-steps: #$n errored while waiting on Kevin's Command; moved to human-review";; esac
+   done
+-  # agent:error too: a worker that writes its stills ask and then hits the no-op limit lands there, and nothing captured it (#559, 2026-11-16)
+-  for n in $( { for g in $(grep -v '^#' "$D/shell-games.tsv" | cut -f1); do timeout 60 gh issue list -R $R --label agent:human-review --label "game:$g" --json number -q '.[].number'; timeout 60 gh issue list -R $R --label agent:error --label "game:$g" --json number -q '.[].number'; done; grep '^gateask:' "$DONE" | cut -d: -f2; } 2>/dev/null | sort -u); do
+-    sl=$(slug_of "$n"); [ -n "$sl" ] && [ -n "$(gcol "$sl" 2)" ] || continue
+-    # Parked, paused or closed tickets get no host stills: #293 (parked) held the host-steps loop ~1 h per capture (2026-11-22); closed #645 stayed in gateask and was recaptured on a new dist (2026-11-24).
+-    # Bake-off arms (bakeoff:arm-*, hold:bakeoff-no-merge) are draft-only, never merge or publish: no stills, no "mark ready" reworks (c37 2026-12-06: og#1506 was told to mark ready and capture prod stills).
+-    timeout 60 gh issue view "$n" -R $R --json labels,state -q '.state!="OPEN" or ([.labels[].name]|any(.=="agent:parked" or .=="agent:paused" or .=="hold:bakeoff-no-merge" or startswith("bakeoff:arm")))' 2>/dev/null | grep -q true && continue
+-    REVIEW=$RROOT/$sl; GAME=$(gcol "$sl" 2); GTITLE=$(gcol "$sl" 3); GPORT=$(gcol "$sl" 5)
+-    ask=$(timeout 60 gh issue view "$n" -R $R --json comments -q '[.comments[]|select(.body|test("Workpad"))][-1].body' 2>/dev/null | grep -aoE "Executor: shell stills [^ ]+ TAP=('[^']*'|\"[^\"]*\"|[^ ;]*)( SCENARIO=[A-Za-z0-9/_.-]+)?( EDIT=1)?" | tail -1); wpask=$ask   # the worker's own ask (empty when the gateask default below fills it)
+-    # A versus ticket gets versus stills by default (#693 was judged on Endless stills, 2026-11-18).
+-    [ -z "$ask" ] && grep -qx "gateask:$n" "$DONE" && [ "$sl" != blobs ] && ask="Executor: shell stills games/$sl/dist TAP=$(gcol "$sl" 4)"
+-    [ -z "$ask" ] && [ "$sl" = blobs ] && grep -qx "gateask:$n" "$DONE" && { dt="Play>Endless>Play>Blobs>Play>Play"; timeout 60 gh issue view "$n" -R $R --json title -q .title 2>/dev/null | grep -qiE 'versus|multiplayer|\bvs\b' && dt="Play>Versus>Play>Blobs>Play>Play"; ask="Executor: shell stills games/blobs/dist TAP=$dt"; }
+-    [ -z "$ask" ] && case "$kevin" in *" $n "*) continue;; esac
+-    [ -z "$ask" ] && [ "$sl" != blobs ] && continue   # the idle checks below are Blobs policy; other games get stills only when they ask
+-    # c34 2026-12-05: a ready (non-draft) PR is waiting for og-batch, not idle: og#1471 was reworked "with a draft" at 20:54Z while ready PR #1473 waited for the merge lock.
+-    [ -z "$ask" ] && [ -n "$(timeout 60 gh pr list -R $R --state open --json isDraft,headRefName -q ".[]|select(.isDraft==false)|select(.headRefName|test(\"^aiur/$n(-|$)\"))|.headRefName" 2>/dev/null | head -1)" ] && continue
+-    if [ -z "$ask" ]; then   # parked in human-review with neither a ready PR nor a stills ask: nothing would ever move it (#418, 2026-11-14)
+-      h=$(git -C "$W/$n" rev-parse --short HEAD 2>/dev/null); f=$(grep -m1 "^idle:$n@$h@" "$DONE" | cut -d@ -f3)
+-      if ! grep -qx "kill137:$n@$h" "$DONE" && timeout 60 gh issue view "$n" -R $R --json comments -q '[.comments[]|select(.body|test("Workpad"))][-1].body' 2>/dev/null | grep -qE '(^|[^0-9])137([^0-9]|$)'; then   # killed turns (liveness probe, 2026-11-15) just need another turn
+-        echo "kill137:$n@$h" >> "$DONE"
+-        timeout 60 gh issue comment "$n" -R $R --body "Executor (host-steps): your commands were killed (exit 137) by an interrupted turn, not by your code. Rerun the build, suite and captures, then mark ready." >/dev/null 2>&1
+-        timeout 60 gh issue edit "$n" -R $R --remove-label agent:human-review --remove-label agent:in-progress --add-label agent:rework >/dev/null 2>&1
+-        [ $AP = 1 ] || (cd "$HOME/games/open-games" && timeout 100 "$D/retry.sh" --todo "$n" >/dev/null 2>&1); echo "$(date -u +%FT%TZ) requeued #$n after exit 137"; continue
+-      fi
+-      if [ -z "$f" ]; then echo "idle:$n@$h@$(date +%s)" >> "$DONE"
+-      elif [ $(( $(date +%s) - f )) -gt 900 ] && ! grep -qx "esc-idle:$n@$h" "$DONE" && case "$kevin" in *" $n "*) false;; *) true;; esac; then   # reuse the per-loop Command list (daemon at its core actor budget, 2026-11-17)   # waiting on Kevin's own Command is expected (#293)
+-        if ! grep -qx "auto-rework:$n@$h" "$DONE"; then   # first time at this head: give it a turn instead of waking the Executor (8 drafts sat idle, 2026-11-15)
+-          echo "auto-rework:$n@$h" >> "$DONE"
+-          rework "$n" "You stopped in human-review at $h with a draft and no stills ask. Continue: host stills are off (Kevin 12-01), so capture from prod yourself after your PR publishes; if a capture stalled twice, ship on a green suite and build with the clip as a post-publish check; then mark the PR ready. Ask the Executor only for host-only steps."
+-          continue
+-        fi
+-        echo "esc-idle:$n@$h" >> "$DONE"   # once per head (it re-escalated every loop while sitting after the comment, 2026-11-15)
+-        [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n idle in human-review 15+ min at $h with no ready PR and no stills ask; read its workpad and decide" >> "$HS_ATTENTION"; fi
+-      continue
+-    fi
+-    # Host stills are off by default (Kevin 12-03 via coordinator: PRs ship on tests since 12-01 and he judges looks on the live build
+-    # through his cards; one #1369 ask held this serial loop ~100 min). HS_STILLS=1 turns the capture below back on.
+-    if [ "${HS_STILLS:-0}" != 1 ]; then
+-      # c34 2026-12-06: key on the worker's head too: og#1410 repeated yesterday's identical ask text at a new head, the
+-      # ask-only key matched the old answer and the worker waited 70+ min with no reply. Answer through decide.sh
+-      # (comment + rework) so a worker parked in human-review gets a turn.
+-      ak="nostills:$n@$(git -C "$W/$n" rev-parse --short HEAD 2>/dev/null)@$(printf %s "$ask" | md5sum | cut -c1-8)"
+-      grep -qx "$ak" "$DONE" || { echo "$ak" >> "$DONE"
+-        [ -n "$wpask" ] && "$D/decide.sh" og "$n" "Host stills are off (Kevin 12-01). Capture from prod yourself after your PR publishes; if capture stalls, post the round with the Play link and the design image." >/dev/null 2>&1
+-        echo "$(date -u +%FT%TZ) host-steps: #$n stills ask answered via decide.sh: host stills off (HS_STILLS off)"; }
+-      continue
+-    fi
+-    dist=$(echo "$ask" | awk '{print $4}'); scen=$(echo "$ask" | grep -oE ' SCENARIO=[^ ]+' | cut -d= -f2); tap=$(echo "$ask" | sed "s/ EDIT=1\$//; s/ SCENARIO=[^ ]*//; s/.*TAP=//; s/[.,]\$//; s/^['\"]//; s/['\"]\$//"); edit=""; case "$ask" in *' EDIT=1') edit=1;; esac   # EDIT=1 adds edit-* stills of /g/<id>?mode=edit (#340 needed its editor captured, 2026-11-15)
+-    case "$tap" in none|"") tap="";; '<'*) continue;; esac   # taps run exactly as written: Play>Endless stops on character select (a rewrite to a third Play hid it from #415, 2026-11-15)
+-    case "$dist" in /*) ;; *) dist=$W/$n/$dist;; esac
+-    [ -f "$dist/index.html" ] || continue
+-    # Key on head + tap only: dist mtime and then dist content both changed on every rebuild of the same head, so stills and a rework repeated every loop (#14 x5, #4 x3, 2026-11-23/24). A new commit is a new head.
+-    head=$(git -C "$W/$n" rev-parse --short HEAD 2>/dev/null); k="stills:$n@$head@$(printf %s "$tap$edit" | md5sum | cut -c1-6)"; [ -n "$scen" ] && k="$k@$scen"   # the tap is part of the key: a corrected TAP at the same head never re-shot (#530/#532 sat 9 h on stills of the pieces screen, 2026-11-16)
+-    # A head the Executor already judged (judged:<pr>@<sha9>) needs no more stills: the gateask path re-shot judged heads every loop (#4 bb549be7, #512 533c5fc7, 2026-11-27).
+-    hfull=$(git -C "$W/$n" rev-parse HEAD 2>/dev/null)
+-    if [ -n "$hfull" ] && grep -qE "^judged:[0-9]+@${hfull:0:9}\$" "$DONE"; then
+-      grep -qx "judgedskip:$n@$head" "$DONE" || { echo "judgedskip:$n@$head" >> "$DONE"; echo "$(date -u +%FT%TZ) host-steps: #$n head $head already judged; no stills"
+-        [ -n "$wpask" ] && rework "$n" "Head $head is already judged by the Executor; no more stills are needed. Mark the PR ready if it is still a draft (it merges and publishes on green); push a new commit only for a real change." >/dev/null; }
+-      continue
+-    fi
+-    # A re-ask for a head that is already on main (shipped by the Executor) needs no judgment (#585/#603 re-asked after merge, 2026-11-16): tell the worker and stop.
+-    if grep -q "^stills:$n@$head@" "$DONE" && git -C "$W/$n" fetch -q origin main 2>/dev/null && git -C "$W/$n" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+-      grep -qx "merged-reask:$n@$head" "$DONE" || { echo "merged-reask:$n@$head" >> "$DONE"; rework "$n" "Head $head is already merged into main and published. There is nothing more to capture. End this turn in human-review; Kevin's verdict, or the next note, continues on this ticket." >/dev/null; echo "$(date -u +%FT%TZ) host-steps: #$n re-asked for merged head $head; told it"; }
+-      continue
+-    fi
+-    if grep -qx "$k" "$DONE"; then   # asked again for a build already captured: it idled in human-review forever (#322/#367, 2026-11-14)
+-      if grep -qx "nudge:$k" "$DONE"; then   # nudged and still re-asking: a judgment call for the Executor (#322 looped on a blank phone build, 2026-11-14)
+-        grep -qx "esc:$k" "$DONE" || { echo "esc:$k" >> "$DONE"; [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n re-asks for stills of $head after a nudge; look at assets-local/review/$sl/$n-auto/$head/ and decide (ship, or rework with the bug)" >> "$HS_ATTENTION"; }
++  # Recover idle Blobs tickets and interrupted turns.
++  for n in $(for label in agent:human-review agent:error; do
++    timeout 60 gh issue list -R "$R" --state open --label "$label" --label game:blobs --json number -q '.[].number'
++  done 2>/dev/null | sort -u); do
++    case "$kevin" in *" $n "*) continue;; esac
++    timeout 60 gh issue view "$n" -R "$R" --json labels,state -q '.state!="OPEN" or ([.labels[].name]|any(.=="agent:parked" or .=="agent:paused" or .=="hold:bakeoff-no-merge" or startswith("bakeoff:arm")))' 2>/dev/null | grep -q true && continue
++    [ -n "$(timeout 60 gh pr list -R "$R" --state open --json isDraft,headRefName -q ".[]|select(.isDraft==false)|select(.headRefName|test(\"^aiur/$n(-|$)\"))|.headRefName" 2>/dev/null | head -1)" ] && continue
++    h=$(git -C "$W/$n" rev-parse --short HEAD 2>/dev/null); f=$(grep -m1 "^idle:$n@$h@" "$DONE" | cut -d@ -f3)
++    if ! grep -qx "kill137:$n@$h" "$DONE" && timeout 60 gh issue view "$n" -R $R --json comments -q '[.comments[]|select(.body|test("Workpad"))][-1].body' 2>/dev/null | grep -qE '(^|[^0-9])137([^0-9]|$)'; then   # killed turns (liveness probe, 2026-11-15) just need another turn
++      echo "kill137:$n@$h" >> "$DONE"
++      timeout 60 gh issue comment "$n" -R $R --body "Executor (host-steps): your commands were killed (exit 137) by an interrupted turn, not by your code. Rerun the build, suite and captures, then mark ready." >/dev/null 2>&1
++      timeout 60 gh issue edit "$n" -R $R --remove-label agent:human-review --remove-label agent:in-progress --add-label agent:rework >/dev/null 2>&1
++      [ $AP = 1 ] || (cd "$HOME/games/open-games" && timeout 100 "$D/retry.sh" --todo "$n" >/dev/null 2>&1); echo "$(date -u +%FT%TZ) requeued #$n after exit 137"; continue
++    fi
++    if [ -z "$f" ]; then echo "idle:$n@$h@$(date +%s)" >> "$DONE"
++    elif [ $(( $(date +%s) - f )) -gt 900 ] && ! grep -qx "esc-idle:$n@$h" "$DONE"; then
++      if ! grep -qx "auto-rework:$n@$h" "$DONE"; then   # first time at this head: give it a turn instead of waking the Executor (8 drafts sat idle, 2026-11-15)
++        echo "auto-rework:$n@$h" >> "$DONE"
++        rework "$n" "Your ticket stopped in human-review at $h. Continue the work, capture the round with gm look shell, and mark the PR ready once it passes its checks."
+         continue
+       fi
+-      msg=$(rework "$n" "Your stills ask is for head $head, already captured in assets-local/review/$sl/$n-auto/$head/. Decide now: if this build is better than prod, mark the PR ready (it merges and publishes automatically) and file the remaining gaps as a follow-up ticket; otherwise change something, rebuild, and take the stills yourself with gm look shell. Never ask twice for the same build."); echo "$msg"
+-      case "$msg" in *failed*|*unavailable*|"") ;; *) echo "nudge:$k" >> "$DONE";; esac; continue
+-    fi
+-    rounds=$(grep -c "^stills:$n@" "$DONE")
+-    ship=""; [ "$rounds" -ge 3 ] && ship=" This is stills round $((rounds + 1)) on this ticket: ship now if the build is better than prod (mark ready), and put the remaining gaps in a follow-up ticket instead of another polish round (#384 ran 11 rounds without shipping, 2026-11-14)."
+-    # Workers kept the PR draft even when their own comparison favoured shipping (#418 round 4, 2026-11-14): from round 4 the Executor judges ship-or-not.
+-    [ "$rounds" -ge 3 ] && [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n stills round $((rounds + 1)) at $head; look at $REVIEW/$n-auto/$head/ and ship it (gh pr ready) if better than prod" >> "$HS_ATTENTION"
+-    # A game whose last capture stuck on the shell's loading layer (Blobs on 12-03: prod and shell boot fail, core #1782) gets no
+-    # stills for 2 h: each stuck mode ran to its 25 min timeout, so one #1369 ask held this serial loop (and every batch) ~100 min.
+-    # The skip file stills-skip-<slug> is written below and expires after 2 h (its mtime).
+-    skipf="$D/stills-skip-$sl"
+-    if [ -f "$skipf" ] && [ -n "$(find "$skipf" -mmin -120)" ]; then
+-      grep -qx "skipask:$k" "$DONE" || { echo "skipask:$k" >> "$DONE"; echo "$(date -u +%FT%TZ) host-steps: #$n stills at $head skipped: $sl capture stuck on loading-layer ($(cat "$skipf")); retried after the 2 h skip"
+-        [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n stills ask at $head skipped ($sl stills-skip: $(cat "$skipf")); not reworked" >> "$HS_ATTENTION"; }
+-      continue
+-    fi
+-    out=$REVIEW/$n-auto/$head; mkdir -p "$out"
+-    echo "$(date -u +%FT%TZ) stills #$n $head"
+-    EDIT=$edit SCENARIO=$scen DIST=$dist GAME=$GAME TAP="$tap" TITLE="$GTITLE" SHELL_PORT=$GPORT OUT=$out timeout 1500 "$D/shell-local/run.sh" "$out" > "$out/run.log" 2>&1; r=$?
+-    # Every mode, not only the one in TAP: Both mode shipped a duplicate board, colourless blobs and overlapping pieces that Blobs-mode stills never showed (Kevin, 2026-11-17).
+-    case "$tap" in *'>Blobs>'*|*'>Blocks>'*|*'>Both>'*) base=$(echo "$tap" | sed -E 's/>(Blobs|Blocks|Both)>/>Blobs>/'); [ "$base" != "$tap" ] && { EDIT=$edit DIST=$dist GAME=$GAME TAP="$base" TITLE="$GTITLE" SHELL_PORT=$GPORT OUT=$out timeout 1500 "$D/shell-local/run.sh" "$out" > "$out/run.log" 2>&1 || r=$?; tap=$base; }; for m in Blocks Both; do mo="$out/$(echo "$m" | tr 'A-Z' 'a-z')"; mkdir -p "$mo"
+-      grep -q "^stuck .* loading-layer" "$out/run.log" "$out"/*/run.log 2>/dev/null && { echo "#$n@$head $(date -u +%H:%MZ)" > "$skipf"; break; }   # a stuck mode skips the rest
+-      EDIT=$edit DIST=$dist GAME=$GAME TAP="${tap/>Blobs>/>$m>}" TITLE="$GTITLE" SHELL_PORT=$GPORT OUT=$mo timeout 1500 "$D/shell-local/run.sh" "$mo" > "$mo/run.log" 2>&1 || r=$?; done;; esac
+-    grep -q "^stuck .* loading-layer" "$out/run.log" "$out"/*/run.log 2>/dev/null && echo "#$n@$head $(date -u +%H:%MZ)" > "$skipf"
+-    got=$(find "$out" -name '*.png' | wc -l)
+-    # A run that produced no stills at all (host error, e.g. a stale preview holding the port: 25 rounds on 11-24..27) is a
+-    # host failure, not a capture: don't mark it, raise attention, and let the next loop retry.
+-    if [ "$got" -eq 0 ]; then
+-      [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n stills at $head produced no images (host error: $(grep -m1 -E 'Error|exit=' "$out/run.log" | cut -c1-160)); will retry" >> "$HS_ATTENTION"
+-      echo "exit=1 host-steps stills $n (no images; retry)"; continue
+-    fi
+-    # Every still on the shell's loading layer (or its bridge-error overlay) is not a capture to judge: #16's first Dusk Helm stills were 12 loading bars posted as ready (2026-11-22). The spec logs `stuck <still> <why>` per still.
+-    sk=ingame; [ -z "$tap" ] && [ -z "$scen" ] && sk=play; shots=$(find "$out" -maxdepth 1 -name "$sk-*.png" | wc -l); stuckn=$(grep -c "^stuck $sk-" "$out/run.log" 2>/dev/null)
+-    if [ "$shots" -gt 0 ] && [ "${stuckn:-0}" -ge "$shots" ]; then
+-      why=$(grep -m1 "^stuck $sk-" "$out/run.log" | awk '{print $3}')
+-      # Same stuck symptom on 2+ other tickets in 6 h = our capture/host is broken, not this PR (11-28: 9 asks hung and #979/#830 were reworked for a capture-tool 404). Never rework on it: raise HOST-FAULT and retry next loop.
+-      others=$(find "$REVIEW_ROOT" -path "*-auto/*/run.log" -mmin -360 2>/dev/null | xargs -r grep -l "^stuck .* $why" 2>/dev/null | grep -v "/$n-auto/" | sed -E 's#.*/([0-9]+)-auto/.*#\1#' | sort -u | wc -l)
+-      if [ "${others:-0}" -ge 2 ]; then
+-        [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: HOST-FAULT #$n stills at $head stuck on the shell $why, same as $others other tickets in 6 h; not reworked (capture/host fault), will retry" >> "$HS_ATTENTION"
+-        echo "exit=1 host-steps stills $n (host fault: $why on $others other tickets; retry)"; continue
+-      fi
+-      # Retry once before calling it stuck: at host load 80+ a first load can bridge-error and boot on the next run (11-28, Blobs and #1052).
+-      if ! grep -qx "stuckretry:$k" "$DONE"; then echo "stuckretry:$k" >> "$DONE"; echo "exit=1 host-steps stills $n (stuck: $why; retrying once next loop)"; continue; fi
+-      errs=$(grep -E '^(pageerror|console\.error|http [45][0-9][0-9] )' "$out/run.log" | grep -v -e '/api/v1/' -e 'Failed to load resource' | sort | uniq -c | sort -rn | head -8 | sed 's/^ *//' | tr '\n' ';' | cut -c1-1200)
+-      msg=$(rework "$n" "Host app-shell stills of your dist (head $head, TAP='$tap') never got past the shell: all $shots $sk-* stills show its $why, so there is nothing to judge (assets-local/review/$sl/$n-auto/$head/, run.log). The shell leaves its loading layer only after the SDK sends load.frame (runtime.hooks.ready set and a painted frame, or a gm-frame-ready event) after load.done; bridge-error means that did not happen within 20 s. Errors seen (excluding the mocked /api/v1): ${errs:-none}. Fix the startup path your TAP takes, check it with gm look shell, then ask again with the same 'Executor: shell stills' line."); echo "$msg"
+-      echo "$k" >> "$DONE"; echo "stuck:$k" >> "$DONE"
+-      [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n stills at $head all stuck on the shell $why; reworked with the errors, not posted as ready" >> "$HS_ATTENTION"
+-      echo "exit=1 host-steps stills $n (stuck: $why)"; continue
+-    fi
+-    if timeout 60 gh issue view "$n" -R $R --json title -q .title 2>/dev/null | grep -qi 'concept-gap audit'; then   # audits have no PR; the build-ticket wording confused #627 into asking whether to implement (2026-11-17)
+-      msg=$(rework "$n" "Host stills for your audit: assets-local/review/$sl/$n-auto/$head/. Compare them with the targets, file only uncovered, evidenced gaps as small game:blobs tickets, then close this audit in this turn (list the filed tickets, or 'no uncovered gaps' plus the covering tickets). Implement nothing, and don't ask for more stills."); echo "$msg"
+-      case "$msg" in *failed*|*unavailable*|"") ;; *) echo "$k" >> "$DONE";; esac; echo "exit=$r host-steps stills $n"; continue
+-    fi
+-    msg=$(rework "$n" "Host app-shell stills of your dist (head $head, TAP='$tap', exit $r, $got PNGs): assets-local/review/$sl/$n-auto/$head/ (play-*, ingame-*, menu-* at 390x844, 844x390, 820x1180, 1180x820$( [ "$sl" = blobs ] && echo ', plus blocks/ and both/ for the other modes: check every mode'); run.log has console errors). Open each PNG yourself and compare it with the approved target. If it matches, mark the PR ready (this overrides the rework wrapper's 'do not change its draft or ready state' line, aiur fix pending) (it merges and publishes on green CI); if not, fix the gaps worst first, rebuild and ask again with the same 'Executor: shell stills' line.$ship"); echo "$msg"
+-    case "$r:$msg" in 0:*failed*|0:*unavailable*|0:) ;; 0:*) echo "$k" >> "$DONE";; *) grep -qx "fail:$k" "$DONE" && echo "$k" >> "$DONE" || echo "fail:$k" >> "$DONE";; esac   # only a clean run counts as captured: a failed run (#560, exit 1, 3 of 12 PNGs) was nudged as done, 2026-11-16; a handoff refused during a daemon restart (#322, 13:07Z 2026-11-14) is retried next cycle
+-    echo "exit=$r host-steps stills $n"
++      echo "esc-idle:$n@$h" >> "$DONE"   # once per head (it re-escalated every loop while sitting after the comment, 2026-11-15)
++      [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: #$n idle in human-review 15+ min at $h with no ready PR. Read its workpad and decide" >> "$HS_ATTENTION"; fi
+   done
+   # Worker-filed follow-ups land agent:parked + needs-triage and never run (#415/#421 sat parked while the fleet idled, 2026-11-14): wake the Executor to triage each once.
+   for n in $(timeout 60 gh issue list -R $R --state open --label needs-triage --label agent:parked --json number -q '.[].number' 2>/dev/null); do
+@@ -267,26 +139,7 @@
+       for k in 1 2 3; do if [ $AP = 1 ]; then timeout 60 gh issue edit "$n" -R $R --add-label agent:todo >/dev/null 2>&1; else (cd "$HOME/games/open-games" && timeout 100 "$D/retry.sh" --todo "$n" >/dev/null 2>&1); fi; timeout 60 gh issue view "$n" -R $R --json labels -q '.labels[].name' 2>/dev/null | grep -qx agent:todo && break; sleep 5; done
+       echo "$(date -u +%FT%TZ) host-steps: queued follow-up #$n ($(timeout 60 gh issue view "$n" -R $R --json title -q .title 2>/dev/null)); close it if unwanted"; }
+   done
+-  # Keep the Blobs fleet fed (it sat at 1/10 with only Kevin-pick tickets left, 2026-11-16): under 3 runnable tickets and no open audit -> file a concept-gap audit, at most once per 2 h.
+-  hr=$(( $(date +%s) / 7200 ))
+-  if ! grep -qx "gapaudit:$hr" "$DONE"; then
+-    runnable=$(timeout 60 gh issue list -R $R --state open --label game:blobs --label agent:queued --json labels -q '[.[]|select([.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or .=="agent:error" or .=="agent:human-review" or .=="agent:ci-red" or .=="agent:ci-wait")|not)]|length' 2>/dev/null || echo 9)
+-    # An audit has no PR, so a finished one idles to the no-op limit (agent:error) or human-review and never closes; it blocked new audits (#522/#533/#559/#566, 2026-11-16): close it, its filed gaps stay.
+-    for a in $(timeout 60 gh issue list -R $R --state open --search "concept-gap audit in:title" --json number,labels -q '.[]|select([.labels[].name]|any(.=="agent:error" or .=="agent:human-review"))|.number' 2>/dev/null); do
+-      ah=$(git -C "$W/$a" rev-parse --short HEAD 2>/dev/null)   # an audit waiting on its stills ask idles into agent:error too (#592, 2026-11-16): close only once that head was captured
+-      if timeout 60 gh issue view "$a" -R $R --json comments -q '[.comments[]|select(.body|test("Workpad"))][-1].body' 2>/dev/null | grep -q 'Executor: shell stills' && ! grep -q "^stills:$a@$ah@" "$DONE"; then continue; fi
+-      timeout 60 gh issue close "$a" -R $R -c "Executor (host-steps): audit closed; it has no PR and stopped (error or human-review). The gaps it filed stay queued; a fresh audit follows when the queue runs low." >/dev/null 2>&1 && echo "$(date -u +%FT%TZ) host-steps: closed finished audit #$a"
+-    done
+-    audits=$(timeout 60 gh issue list -R $R --state open --search "concept-gap audit in:title" --json number -q length 2>/dev/null || echo 1)
+-    # An audit that found nothing new means the gaps are all ticketed: wait 6 h before the next one (#625, 2026-11-17).
+-    lastclean=$(timeout 60 gh issue list -R $R --state closed --search "concept-gap audit in:title" --limit 1 --json closedAt,comments -q '.[]|select([.comments[].body]|any(test("no uncovered gaps";"i")))|.closedAt' 2>/dev/null)
+-    if [ -n "$lastclean" ] && [ $(( $(date +%s) - $(date -d "$lastclean" +%s) )) -lt 21600 ]; then audits=1; fi
+-    if [ "${runnable:-9}" -lt 3 ] && [ "${audits:-1}" = 0 ]; then
+-      echo "gapaudit:$hr" >> "$DONE"
+-      (cd "$HOME/games/open-games" && "$D/file-ticket.sh" "$HOME/games/open-games" "Blobs: concept-gap audit of the live build; file the next 5-8 gap tickets" "$D/gap-audit-body.md" game:blobs) 2>&1 | tail -1
+-    fi
+-  fi
+-  # Pick up an edited copy (mv'd in) at the loop boundary: three hand restarts on 2026-11-15 (EDIT=1, triage, TAP). exec keeps fd 6; the new copy's `exec 6>` reopens it and re-takes the lock.
++  # Pick up a replacement script at the loop boundary and retake the lock.
+   [ "$(stat -c %Y "$0")" = "$SELF_MTIME" ] || { echo "$(date -u +%FT%TZ) host-steps: re-exec edited copy"; exec 6>&-; exec "$0"; }
+   sleep 120 6>&-   # a sleeping child must not hold the lock after the loop is killed (relaunch refused, 2026-11-14)
+ done
+--- host-pipeline-health.sh
++++ host-pipeline-health.sh
+@@ -49,13 +49,8 @@
+ [ -n "$S" ] && [ -f "$S/aiur-replies.md" ] && { since=$(date -u -d "-$H hours" +%FT%H:%M); f=$(grep -E 'qa-game-play failed|cards-check|card check' "$S/aiur-replies.md" | awk -v s="$since" '$1>=s' | wc -l); [ "$f" -gt 0 ] && echo "P0-POSTDEPLOY $f post-deploy check failures in ${H}h (aiur-replies.md)"; }
+ # 8. Choppy review media: GIFs Kevin sees under 20 fps (11-28: PC GIFs were 8 fps after the "30 fps" fix, unseen for a day).
+ c=0; for g in $(find "$REV/pack-renders" -name '*.gif' -mmin -$M 2>/dev/null | head -20); do r=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$g" 2>/dev/null); [ -n "$r" ] && awk -v r="$r" 'BEGIN{split(r,a,"/"); exit !(a[2]>0 && a[1]/a[2]<20)}' && c=$((c+1)); done; [ $c -gt 0 ] && echo "LOW-FPS-MEDIA $c pack-render GIFs under 20 fps (PC source; page rebuilds from MP4)"
+-# 9. Host-step asks nobody handled for over an hour (11-28: 9 stills asks sat 7 h while every pass printed only a count).
++# 9. Host-step asks nobody handled for over an hour.
+ [ -n "$S" ] && [ -f "$S/aiur-replies.md" ] && now=$(date -u +%s) && grep -E -- '^- [0-9][0-9]:[0-9][0-9]Z host-steps:' "$S/aiur-replies.md" | { [ -f "$S/hs-handled.txt" ] && grep -vxFf "$S/hs-handled.txt" || cat; } | while read -r l; do t=$(echo "$l" | grep -oE '[0-9][0-9]:[0-9][0-9]Z' | head -1); ts=$(date -u -d "$(date -u +%F) ${t%Z}" +%s); [ $ts -gt $now ] && ts=$((ts-86400)); age=$(( (now-ts)/60 )); [ $age -ge 60 ] && echo "HS-UNHANDLED ${age}m: $(echo "$l" | cut -c3-160)"; done
+-# 10. Captures hung for over 30 min (11-28: one Both-mode run hung 5 h and held the lane).
+-for p in $(pgrep -f '^bash .*shell-local/(run|clip)\.sh' 2>/dev/null); do t=$(ps -o etimes= -p $p 2>/dev/null); [ "${t:-0}" -gt 1800 ] && echo "CAPTURE-HUNG pid $p $((t/60))m: $(tr '\0' ' ' < /proc/$p/cmdline | cut -c1-90)"; done
+-# 11. The same stuck symptom on 2+ tickets = our host or capture tool, not the PRs.
+-# Only runs after the capture spec last changed count: a fixed fault kept re-firing for 24 h on pre-fix runs (12-03 loading-layer).
+-find "$REV" -path '*-auto/*/run.log' -mmin -$M -newer "$E/shell-local/play.spec.ts" 2>/dev/null | xargs -r grep -H '^stuck ' 2>/dev/null | sed -E 's#.*/([^/]+-auto)/.*:stuck [^ ]+ ([^ ]+).*#\1 \2#' | sort -u | awk '{print $2}' | sort | uniq -c | awk '$1>=2{print "HOST-FAULT stuck symptom \""$2"\" on "$1" tickets ("H"h): fix the capture/host, do not rework workers"}' H=$H
+ # 12. The hourly meta pass stopped (11-28: its listener died at a compaction and no pass ran 06:00-02:00Z, so a day-long review drought went unseen).
+ ROOT=$(cd "$(dirname "$0")/../.." && pwd); m=$(find "$ROOT/docs/meta" -name '*.md' -newermt '-90 minutes' 2>/dev/null | head -1); [ -z "$m" ] && echo "META-STALE no docs/meta pass in 90 min: restart MI_ALWAYS=1 listen.sh and run the owed pass"
+ # 13. Nothing new reached Kevin's review page in 4 h (11-28: 0-4 cards from 16:30Z to 23:30Z; nobody noticed until he asked).
