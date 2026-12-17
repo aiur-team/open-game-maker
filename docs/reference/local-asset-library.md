@@ -128,6 +128,8 @@ Existing packs can be inspected for discovery metadata with `python3 -I scripts/
 
 In New Game, open **Look → Pixel art → Drawn** to preview Pixel Frog’s Tiny Swords Free Pack, Enemy Pack, and Warfare together. Use a private repository for games made with Drawn. The library stores the set record and baked preview under `sets/drawn/`. The `sets/pixelfrog-tiny-swords` directory link preserves the set ID used by existing selections and lets the signed-in showcase route find the media.
 
+New Game Look offers sets by default. Mark a set with `creation_choice: false` to keep it in Adjust only. When every set in a family is marked this way, as in Flat cartoon and Sketch, Look offers the whole family. Adjust also offers packs outside a set.
+
 ## `pack.json`
 
 ```json

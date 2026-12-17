@@ -31,7 +31,7 @@ it('keeps the draft Play link before merge and uses only the published slice aft
     );
     const checker = executable(
       join(root, 'gm'),
-      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',sessionVerified:true,durationMs:60000,generation:'${generation}',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
+      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',sessionRole:'qa',sessionVerified:true,durationMs:60000,generation:'${generation}',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
     );
     const rounds = join(root, 'rounds.jsonl');
     writeFileSync(

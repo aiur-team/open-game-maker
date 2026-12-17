@@ -292,13 +292,11 @@ async function styleFamilies(
   collections: Record<string, ResolvedCard>,
 ): Promise<StyleFamilyApi[]> {
   const byPack = new Map<string, ResolvedCard>();
-  {
-    for (const card of Object.values(collections)) {
-      const pack = packOf(card.id);
-      if (pack) byPack.set(pack, card);
-    }
+  for (const card of Object.values(collections)) {
+    const pack = packOf(card.id);
+    if (pack) byPack.set(pack, card);
   }
-  const apiPack = async (id: string) => {
+  async function readPack(id: string) {
     const card = byPack.get(id);
     const eligible = card && isGamePack(card);
     const cameras = eligible ? packCameras(card) : undefined;
@@ -314,44 +312,46 @@ async function styleFamilies(
       ...(cameras ? { cameras } : {}),
       ...(settings ? { settings } : {}),
     };
-  };
+  }
   return Promise.all(
-    loadFamilies().map(async (f) => ({
-      id: f.id,
-      label: f.label,
-      dimension: f.dimension,
-      fidelity: f.fidelity,
-      views: f.views,
-      creationChoice: f.creation_choice,
-      coverage: f.coverage,
-      packs: await Promise.all(packsOfFamily(f).map(apiPack)),
-      sets: await Promise.all(
-        f.sets.map(async (set) => {
-          const showcase = (await discoverShowcase(assetsRoot, set.id))?.showcase;
-          return {
-            id: set.id,
-            label: set.label,
-            pickerFamilies: set.picker_families ?? [],
-            vendors: set.vendors,
-            traits: set.traits,
-            requiresPrivateRepository: setRequiresPrivateRepository(
-              set.packs.map((pack) => pack.id),
-              (pack) => byPack.get(pack)?.resolved.license,
-            ),
-            packs: await Promise.all(
-              set.packs.map(async (pack) => ({
-                ...(await apiPack(pack.id)),
+    loadFamilies().map(async (f) => {
+      const packs = await Promise.all(packsOfFamily(f).map(readPack));
+      const packsById = new Map(packs.map((pack) => [pack.id, pack]));
+      return {
+        id: f.id,
+        label: f.label,
+        dimension: f.dimension,
+        fidelity: f.fidelity,
+        views: f.views,
+        creationChoice: f.creation_choice,
+        coverage: f.coverage,
+        packs,
+        sets: await Promise.all(
+          f.sets.map(async (set) => {
+            const showcase = (await discoverShowcase(assetsRoot, set.id))?.showcase;
+            return {
+              id: set.id,
+              label: set.label,
+              creationChoice: set.creation_choice,
+              pickerFamilies: set.picker_families ?? [],
+              vendors: set.vendors,
+              traits: set.traits,
+              requiresPrivateRepository: setRequiresPrivateRepository(
+                set.packs.map((pack) => pack.id),
+                (pack) => byPack.get(pack)?.resolved.license,
+              ),
+              packs: set.packs.map((pack) => ({
+                ...packsById.get(pack.id)!,
                 compatibleWith: pack.compatible_with ?? [],
               })),
-            ),
-            ...(showcase ? { showcase, ...(set.showcase_pack ? { showcasePack: set.showcase_pack } : {}) } : {}),
-          };
-        }),
-      ),
-    })),
+              ...(showcase ? { showcase, ...(set.showcase_pack ? { showcasePack: set.showcase_pack } : {}) } : {}),
+            };
+          }),
+        ),
+      };
+    }),
   );
 }
-
 export function styleFamilyCache(assetsRoot: string | undefined, blobStore: BlobStore) {
   let collectionsVersion: string | undefined;
   let collections: Record<string, ResolvedCard> = {};

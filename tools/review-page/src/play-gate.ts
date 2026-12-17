@@ -21,13 +21,14 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
     return false;
   }
   try {
-    const args = ['qa', 'review-play', url, '--json'];
-    args.push('--require-session', '--storage-state', storageState);
+    const role = live ? '--require-session' : '--require-qa';
+    const args = ['qa', 'review-play', url, '--json', role, '--storage-state', storageState];
     const result = JSON.parse(execFileSync(config.command, args, { encoding: 'utf8', timeout: 12 * 60_000 })) as {
       url?: unknown;
       browser?: unknown;
       verdict?: unknown;
       sessionVerified?: unknown;
+      sessionRole?: unknown;
       durationMs?: unknown;
       generation?: unknown;
       scenarioUnchecked?: unknown;
@@ -39,6 +40,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.browser === 'webkit' &&
       result.verdict === 'pass' &&
       result.sessionVerified === true &&
+      (live || result.sessionRole === 'qa') &&
       (!release || result.scenarioUnchecked === undefined) &&
       typeof result.durationMs === 'number' &&
       result.durationMs >= 60_000 &&
@@ -46,7 +48,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.viewport.height === 844 &&
       result.viewport.deviceScaleFactor === 3 &&
       result.viewport.hasTouch === true &&
-      (!new URL(url).pathname.startsWith('/live/') ||
+      (!live ||
         (typeof result.generation === 'string' &&
           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(result.generation)))
     );

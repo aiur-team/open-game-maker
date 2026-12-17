@@ -1246,6 +1246,7 @@ export function GameScreen({
             },
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
+            roomRequests: !isolatedFrame && !framePreview && roomBuildId === snapshot.buildId,
             onRoomMessage: room.handleGameMessage,
             onLoadDone: (measurement) => reportGameLoad(measurement, 'ok'),
             onLoadStalled: (measurement) => reportGameLoad(measurement, 'fail'),
@@ -1354,7 +1355,6 @@ export function GameScreen({
     }
     return finishFrame(controller, prepared, recovery?.dispose);
   };
-
   useEffect(() => {
     const prepared = prepareFrame();
     if (prepared) return mountPreparedFrame(prepared);
