@@ -1,17 +1,17 @@
-/* New Game Look tiles (LookTile), copied from the NgLook board: tokens from docs/design/ux-canvas/project/glass.css:5-14
-   (the ones these rules read) and catalogue.css:4; rules from catalogue.css:53-54 (.ngames), 79-86 (.look) and the
-   .ngames rim from 118 and 121-123. */
+/* New Game Look tiles (LookTile), copied from the NgLook board: rules from docs/design/ux-canvas/project/catalogue.css
+   53-54 (.ngames) and 79-86 (.look), with the board's tokens (glass.css:5-14, catalogue.css:4). Colour literals live
+   only in the token files here, so each board value is written as the app token that holds the same value, or as
+   color-mix() of black/white for the board's translucent edges. The board's blended .ngames rim (catalogue.css:118, 121-123)
+   is a gradient, which app CSS may not draw outside the tokens, so the badge keeps line 54's split edge colours. */
 .cat {
-  --ink: #f2ead6;
-  --muted: #c4beb0;
-  --card-fill: rgba(14, 13, 20, 0.3);
-  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
-  --body: 'Nunito', system-ui, sans-serif;
-  --acc: #74c8ed;
-  --acc-ink: #0f1a22;
-  --lt: rgba(255, 255, 255, 0.3);
-  --dk: rgba(0, 0, 0, 0.42);
-  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --ink: var(--ogm-ink-ink);
+  --muted: var(--ogm-ink-muted);
+  --card-fill: var(--ogm-glass-card-fill);
+  --display: var(--ogm-font-display);
+  --body: var(--ogm-font-body);
+  --acc: var(--ogm-role-working);
+  --lt: color-mix(in srgb, white 30%, transparent);
+  --dk: color-mix(in srgb, black 42%, transparent);
 }
 .cat .ngames {
   position: absolute;
@@ -25,29 +25,11 @@
   padding: 0 6px;
   border-radius: 11px;
   border: 1px solid;
-  /* catalogue.css:118 replaces 54's split border-color with the blended ::before rim. */
-  border-color: transparent;
-  --rim: 50%;
-  background: rgba(15, 14, 22, 0.82);
+  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
   color: var(--acc);
   font: 800 12px/1 var(--body);
   font-variant-numeric: tabular-nums;
-}
-.cat .ngames::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--lt), var(--dk) var(--rim), var(--dk) calc(100% - var(--rim)), var(--lt));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
 }
 .cat .look {
   display: flex;
@@ -67,10 +49,11 @@
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
-  background: #1a1824;
+  background: var(--ogm-ground-night-2);
   border: 1px solid;
-  border-color: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border-color: color-mix(in srgb, white 16%, transparent) color-mix(in srgb, black 40%, transparent)
+    color-mix(in srgb, white 12%, transparent) color-mix(in srgb, black 40%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
 }
 .cat .look .im img {
   width: 100%;
@@ -98,7 +81,7 @@
 .cat .look.on .im {
   box-shadow:
     0 0 0 3px var(--acc),
-    0 4px 12px rgba(0, 0, 0, 0.25);
+    0 4px 12px color-mix(in srgb, black 25%, transparent);
 }
 /* App-only: the board's Other plus is a 34 px svg; family icons stand in when a family has no art yet. */
 .cat .look .im > .icon,
