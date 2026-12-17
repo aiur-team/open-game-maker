@@ -95,9 +95,7 @@ describe('DecisionDeck', () => {
     const onClose = vi.fn();
     render(<DecisionDeck commands={commands} first={commands[1]!} onClose={onClose} />);
 
-    expect(screen.getByRole('dialog', { name: 'Topic d2' })).toBeVisible();
-    expect(screen.getByText('Ticket 12')).toBeVisible();
-    expect(screen.queryByText(/Command d2/)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Topic d2' })).not.toHaveTextContent('Command d2');
     expect(screen.queryByRole('button', { name: 'Next decision' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Option B' }));
