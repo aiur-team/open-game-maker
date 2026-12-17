@@ -233,7 +233,7 @@ export const command: GmCommand = {
             const gamesResponse = await fetch('/api/v1/games');
             if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
             const gamesBody = (await gamesResponse.json()) as { games?: ListedGame[] };
-            const selected = gamesBody.games?.find((item) => [item.id, item.slug, item.title].includes(slug));
+            const selected = gamesBody.games?.find((g) => [g.id, g.slug, g.title?.toLowerCase()].includes(slug));
             if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
             const buildsResponse = await fetch(`/api/v1/games/${encodeURIComponent(selected.id)}/builds`);
             if (!buildsResponse.ok) throw new Error(`build list returned HTTP ${buildsResponse.status}`);
@@ -244,7 +244,7 @@ export const command: GmCommand = {
               gameId: selected.id,
               builds: (body.builds ?? []).filter((build) => build.status === 'tested' && build.artifact === 'present'),
             };
-          }, game);
+          }, game.toLowerCase());
           const targetIndex = builds.builds.findIndex((build) => build.id === afterPublish);
           if (targetIndex < 1)
             throw new UsageError(`build ${afterPublish} has no preceding tested build`, 'publish another build first');
@@ -256,7 +256,7 @@ export const command: GmCommand = {
           const buildUrl = (buildId: string) =>
             new URL(`/g/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`, gamesUrl).href;
           const readFile = (buildId: string, file: string) =>
-            operatorArtifactRead({ apiPort, token: internalToken, game, build: buildId, file });
+            operatorArtifactRead({ apiPort, token: internalToken, game: builds.gameId, build: buildId, file });
           const readPlan = async (buildId: string): Promise<MeasuredCacheEntry[]> => {
             const base = buildUrl(buildId);
             const url = new URL('assets/cache-plan.json', base);
