@@ -6,7 +6,8 @@ import type { ScopeChoices } from '@ogm/contracts';
 import { NewGameScreen } from './NewGameScreen';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
-vi.mock('./catalog', () => ({
+vi.mock('./catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
   styleChoices: () => [],
   adjustStyleChoices: () => [],

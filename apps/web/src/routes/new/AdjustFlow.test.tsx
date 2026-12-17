@@ -57,12 +57,16 @@ vi.mock('../../features/build-chat/asset-draft', async (importOriginal) => ({
   newGameAssetDraftKey: 'new',
   stageChatAssets: calls.stage,
 }));
-vi.mock('../catalogue/api', () => ({ cataloguePacks: async () => ({ packs: [] }) }));
+vi.mock('../catalogue/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../catalogue/api')>()),
+  cataloguePacks: async () => ({ packs: [] }),
+}));
 vi.mock('../catalogue-detail/CatalogueDetailScreen', () => ({
   CatalogueDetailScreen: ({ onBack }: { onBack(): void }) => <button onClick={onBack}>Close preview</button>,
 }));
 vi.mock('../../features/scope-chat/admit', () => ({ admissionRefusal: () => undefined, admitNewGame: calls.admit }));
-vi.mock('./catalog', () => ({
+vi.mock('./catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
   styleChoices: () => [
     {
