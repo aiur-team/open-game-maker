@@ -15,7 +15,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { repoVisibility, requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
 import { readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
-import { repoPaths } from '../../resolve.js';
+import { isLibraryVendor, repoPaths } from '../../resolve.js';
 import { refusalsForUse, type Refusal } from '../../rules.js';
 
 type CopySource = { source: string; destination: string; sha256: string };
@@ -148,26 +148,26 @@ export const command: GmCommand = {
     const assetsRoot = requireAssetsRoot(ctx);
     let lock = await readLock(ctx.cwd);
     let ids = await idsFromArgs(ctx.cwd, args, flags.file);
-    if (ids.length === 0 && flags.refresh === true && lock !== null) {
+    if (ids.length === 0 && flags.refresh === true && lock !== null)
       ids = lock.assets.filter((entry) => !entry.id.startsWith('t3:')).map((entry) => entry.id);
-    }
+    const vendor = flags.vendor === true;
     if (ids.length === 0) throw new UsageError('no asset id given', 'gm assets use <id...>');
+    if (vendor && ids.some(isLibraryVendor))
+      throw new UsageError('library assets must be referenced, not vendored', 'gm assets use <id>');
     const index = await loadIdIndex(assetsRoot, [...ids, ...(lock?.assets.map((entry) => entry.id) ?? [])]);
     const byId = new Map(index.cards.map((card) => [card.id, card]));
 
     if (lock === null) {
       const family = styleFamilyIdSchema.safeParse(flags.family);
       const pov = povIdSchema.safeParse(flags.pov);
-      if (!family.success || !pov.success) {
+      if (!family.success || !pov.success)
         throw new UsageError(
           'a new lock needs valid --family and --pov values',
           'gm assets use <id> --family <family> --pov <pov>',
         );
-      }
       lock = { version: 1, family: family.data, pov: pov.data, assets: [] };
     }
 
-    const vendor = flags.vendor === true;
     const visibility = await repoVisibility(ctx.cwd);
     const exception = typeof flags.exception === 'string' ? flags.exception.trim() : undefined;
     if (exception === '') {

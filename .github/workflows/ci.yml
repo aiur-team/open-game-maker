@@ -425,9 +425,17 @@ jobs:
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
         timeout-minutes: 6
+        # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
+        # A finished script prints one line at once; full output follows in name order once all are done.
         run: |
-          shopt -s nullglob; rc=0
-          for t in ops/test/*.sh; do echo "== $t"; bash "$t" || rc=1; done
+          shopt -s nullglob; rc=0; logs=$RUNNER_TEMP/ops-tests; mkdir -p "$logs"
+          printf '%s\n' ops/test/*.sh | xargs -P "$(nproc)" -I{} bash -c \
+            'n=$(basename "$1"); s=$SECONDS; bash "$1" > "$2/$n.log" 2>&1; c=$?; echo "$c $((SECONDS - s))" > "$2/$n.rc"; echo "done $1 exit $c in $((SECONDS - s))s"' _ {} "$logs"
+          for t in ops/test/*.sh; do
+            n=$(basename "$t"); read -r c secs < "$logs/$n.rc" || { c=missing; secs=?; }
+            echo "::group::$t (exit $c, ${secs}s)"; cat "$logs/$n.log" || true; echo "::endgroup::"
+            [[ $c == 0 ]] || { echo "::error::$t failed (exit $c)"; rc=1; }
+          done
           exit $rc
 
   voice_host:

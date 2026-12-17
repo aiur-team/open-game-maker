@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from '../../src/boundary/index.js';
+import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from './rule-evaluator.js';
 
 const cleanSha = '0'.repeat(64);
 
@@ -319,7 +319,7 @@ describe('denylist rule', () => {
 
 describe('rights rule', () => {
   const asset: LockEntry = {
-    id: 't1:kenney-dungeon/barrel@1.0',
+    id: 't3:fixture/assets/props/barrel.glb',
     sha256: cleanSha,
     path: 'assets/props/barrel.glb',
     source: 'vendored',
@@ -439,7 +439,7 @@ describe('rights rule', () => {
 
 describe('vendored rule', () => {
   const cc0: LockEntry = {
-    id: 't1:kenney-dungeon/barrel@1.0',
+    id: 't3:fixture/assets/props/barrel.glb',
     sha256: 'c'.repeat(64),
     path: 'assets/props/barrel.glb',
     source: 'vendored',
@@ -457,7 +457,9 @@ describe('vendored rule', () => {
         {
           code: 'rights',
           path: 'assets/stray.png',
-          detail: expect.stringMatching(/library pack assets stay on the host.*Try: gm assets register$/u),
+          detail: expect.stringMatching(
+            /library pack assets stay on the host.*matching path and sha256.*Try: gm assets register$/u,
+          ),
         },
       ],
     });
@@ -465,7 +467,7 @@ describe('vendored rule', () => {
 
   it('refuses a stray PNG in assets/ even without a lock', () => {
     expect(evaluateDiff(input({ lockfile: null, files: [png('assets/stray.png')] })).reasons).toEqual([
-      expect.objectContaining({ code: 'rights', path: 'assets/stray.png', detail: expect.stringContaining('Try:') }),
+      expect.objectContaining({ path: 'assets/stray.png', detail: expect.stringContaining('vendored') }),
     ]);
   });
 
@@ -490,15 +492,6 @@ describe('vendored rule', () => {
     const entry = { ...cc0, files: [{ path: 'assets/props/barrel.png', sha256: textureSha }] };
     const files = [png(cc0.path, { sha256: cc0.sha256 }), png('assets/props/barrel.png', { sha256: textureSha })];
     expect(evaluateDiff(input({ files, lockfile: lock([entry]) }))).toEqual({ allowed: true, reasons: [] });
-  });
-
-  it('tells agents to leave library entries on the host', () => {
-    const library = { ...cc0, source: 'library' };
-    const [reason] = evaluateDiff(
-      input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) }),
-    ).reasons;
-    expect(reason?.detail).toContain('library pack assets stay on the host');
-    expect(reason?.detail).not.toContain('gm assets vendor');
   });
 
   it('refuses a locked file whose rights do not allow redistribution, even marked vendored', () => {

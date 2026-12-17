@@ -108,6 +108,14 @@ returns no source file or preview path; rendering comes from the game's chosen v
 
 ## Hash blocklist and preview blobs
 
+Run `gm assets inventory` in the game on the host and commit the resulting `assets.inventory.json`. Its checksum makes
+changes visible, and builds without a library use the committed inventory to check vendored files and source rights.
+When the library is available, checks compare the inventory against it; a mismatch requires a refreshed, committed
+inventory. Publishing always verifies against the full host library, which the commit service reads through
+`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must cover every pack and inspiration collection, with complete
+extractions and manifests. Missing, incomplete, or mismatched evidence causes a refusal. Inventory metadata can be up
+to 80 MiB; the 25 MiB limit for each vendored game asset is unchanged.
+
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
 
 Every resized catalogue tile carries an embedded private-preview marker, including tiles from free assets: the same preview bytes can be shared by cards with different rights. The commit service rejects unchanged marked files, including small or renamed files, in its diff and release checks. Free assets remain available through the normal vendoring path. This is an accidental-copy safeguard, not access control: re-encoding can remove metadata, and a PR check runs after a push to a public branch. Keep paid previews out of public repositories. Deploy the marker-aware commit service before the API; the API checks its authenticated loopback capability before serving a marked tile and falls back to the original authorized preview if the check fails. If rolling the commit service back to a version without marker support, stop publication and public-repository pushes until a marker-aware guard is restored.
@@ -119,6 +127,8 @@ Existing packs can be inspected for discovery metadata with `python3 -I scripts/
 `gm packs index --families` recomputes every style family's coverage from the rebuilt card index and rewrites `packages/asset-cards/data/style-families.json`. If a family offered during game creation no longer has characters, environment, or props, the command exits 1 and leaves the family file unchanged.
 
 In New Game, open **Look → Pixel art → Drawn** to preview Pixel Frog’s Tiny Swords Free Pack, Enemy Pack, and Warfare together. Use a private repository for games made with Drawn. The library stores the set record and baked preview under `sets/drawn/`. The `sets/pixelfrog-tiny-swords` directory link preserves the set ID used by existing selections and lets the signed-in showcase route find the media.
+
+New Game Look offers sets by default. Mark a set with `creation_choice: false` to keep it in Adjust only. When every set in a family is marked this way, as in Flat cartoon and Sketch, Look offers the whole family. Adjust also offers packs outside a set.
 
 ## `pack.json`
 

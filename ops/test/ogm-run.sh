@@ -13,6 +13,16 @@ empty_repo=$scratch/empty-repo
 home=$scratch/home
 mkdir -p "$empty_repo" "$home"
 
+# One placeholder holds on the real `sleep infinity` until timeout kills it.
+set +e
+HOME=$home OGM_REPO=$empty_repo timeout 2 "$repo/ops/bin/ogm-run" api > /dev/null 2> "$scratch/api-sleep.err"
+status=$?
+set -e
+assert_eq "124" "$status" "a placeholder should hold until it is stopped"
+assert_grep "PLACEHOLDER api" "$scratch/api-sleep.err"
+# The other placeholders exit through the OGM_SLEEP hook with timeout's status, so each case costs no 2 s wait (#3229).
+export OGM_SLEEP='exit 124'
+
 for service in api review-watchdog rooms games commit voice-host intake; do
   set +e
   HOME=$home OGM_REPO=$empty_repo timeout 2 "$repo/ops/bin/ogm-run" "$service" \
