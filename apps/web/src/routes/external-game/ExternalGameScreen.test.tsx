@@ -7,6 +7,7 @@ import type { MemberJob } from '@ogm/contracts';
 
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
 import { ExternalGameScreen } from './ExternalGameScreen';
+import { route } from './route';
 
 let fakeJobs: MemberJob[] = [];
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
@@ -119,7 +120,7 @@ it('keeps the selected job when integration finishes', async () => {
   expect(screen.getByText('Integration finished; source not yet confirmed')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Integrate with an agent' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Review finished integration' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry integration' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(screen.getByText(/^Key:/)).toHaveTextContent(':2:retry');
 });
 
@@ -155,8 +156,8 @@ it('shows recorded source and leaves unchecked adapter capabilities unclaimed', 
 
 it('explains what the remote update check verifies', async () => {
   openScreen({ status: 'upToDate' });
-  expect(await screen.findByText('No update found for the declared pin')).toBeVisible();
-  expect(screen.getByText(/integrated files are not verified/)).toBeVisible();
+  expect(await screen.findByText('Up to date')).toBeVisible();
+  expect(screen.getByText('Checks the declared pin, not integrated files')).toBeVisible();
   expect(screen.queryByText(/host’s checkout/)).toBeNull();
 });
 
@@ -173,4 +174,14 @@ it('defers a verified update and opens an actionable draft without sending it', 
   fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   await waitFor(() => expect(screen.getByText('Integration in progress')).toBeVisible());
+});
+
+it('ports the ExternalGames board shell and update card', async () => {
+  openScreen(available);
+  expect(route.chrome).toBe('bare');
+  expect(await screen.findByText('2222222')).toHaveClass('tag');
+  expect(screen.getByText('Update available')).toHaveClass('h3');
+  expect(screen.getByRole('heading', { name: 'Source & updates' }).closest('.top')).not.toBeNull();
+  expect(screen.getByText('Your fork').closest('.ex-list .row')).not.toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refresh status' })).toBeNull();
 });

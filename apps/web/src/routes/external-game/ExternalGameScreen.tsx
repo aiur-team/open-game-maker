@@ -1,19 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import type { MemberJob } from '@ogm/contracts';
 
-import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPane, GlassPinnedNav, GlassRow, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb } from '../../components/glass';
+import '../../components/glass/external-games-board.css';
 import { Chat } from '../../features/build-chat/Chat';
 import { gameJobsQueryKey, isTerminal } from '../../features/build-chat/jobs';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import kit from '../glass-kit.module.css';
-import '../../components/glass/user-list.css';
 import { integrationKey, integrations } from './integration-jobs';
-import './external-game.css';
 
 type Source =
   | { imported: false }
@@ -126,7 +123,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                 : available
                   ? 'Update available'
                   : update.data?.status === 'upToDate'
-                    ? 'No update found for the declared pin'
+                    ? 'Up to date'
                     : 'Update status unknown';
   const displayed = active ?? available;
   const openActive = () => {
@@ -139,42 +136,57 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   const openRetry = () => {
     if (available) setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known, true) });
   };
+  const sub =
+    completed && !active
+      ? 'Review the chat and source before retrying'
+      : 'Checks the declared pin, not integrated files';
+  const short = (from: string, to: string) => `${from.slice(0, 7)} → ${to.slice(0, 7)}`;
+  const actions: [string, () => void, boolean?][] = [];
+  if (available && !deferred && !active && !completed && jobs.isSuccess)
+    actions.push(['Later', () => setDeferred(available.upstreamRevision)], ['Integrate with an agent', openNew, true]);
+  else if (deferred && !active && !completed && jobs.isSuccess) actions.push(['View update', () => setDeferred()]);
+  else if (active) actions.push(['Open agent chat', openActive]);
+  else if (completed) actions.push(['Retry', openRetry], ['Review finished integration', openActive]);
+  else if (jobs.isError) actions.push(['Try again', () => void jobs.refetch()]);
+  else if (update.isError && jobs.isSuccess) actions.push(['Try again', () => void update.refetch()]);
   return (
-    <main className={`${kit.g} external-game`}>
-      <div className={kit.glows} aria-hidden="true">
+    <main className="g phone chat external-game">
+      <div className="glows" aria-hidden="true">
         <i />
         <i />
         <i />
         <i />
       </div>
-      <GlassPinnedNav className="external-head">
-        <GlassOrb size="sm" aria-label="Back" onClick={back}>
-          <Icon name="caretLeft" />
+      <div className="top">
+        <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={back}>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
         </GlassOrb>
-        <div>
-          <h1>{selection ? 'Integrate update' : 'Source & updates'}</h1>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 className="h1" style={{ fontSize: 26, lineHeight: 1.1, margin: '2px 0 0' }}>
+            {selection ? 'Integrate update' : 'Source & updates'}
+          </h1>
           {info && (
-            <p>
+            <div className="sub">
               {info.title}
-              {selection
-                ? ` · ${selection.currentRevision.slice(0, 7)} → ${selection.upstreamRevision.slice(0, 7)}`
-                : ''}
-            </p>
+              {selection ? ` · ${short(selection.currentRevision, selection.upstreamRevision)}` : ''}
+            </div>
           )}
         </div>
-      </GlassPinnedNav>
-      {source.isError ? (
-        <div role="alert">
-          <p>Could not load the game source.</p>
-          <GlassButton size="sm" tone="ghost" onClick={() => void source.refetch()}>
-            Try again
-          </GlassButton>
-        </div>
-      ) : null}
-      {source.isPending ? <p role="status">Loading…</p> : null}
-      {source.isSuccess && !info ? <p>Source information is unavailable for this game.</p> : null}
+      </div>
       {info && selection ? (
-        <div className="external-chat">
+        <div className="ex-chat">
           <Chat
             draft={{
               gameId,
@@ -194,110 +206,111 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
             }}
           />
         </div>
-      ) : info ? (
-        <div className="external-content">
-          <section className="external-section">
-            <h2>Upstream update</h2>
-            <GlassPane tint="info" className="external-update" role="status">
-              <div className="external-update-head">
-                <Icon name="publish" size={22} />
-                <strong>{updateTitle}</strong>
-                {displayed && (
-                  <GlassTag>
-                    {displayed.currentRevision.slice(0, 7)} → {displayed.upstreamRevision.slice(0, 7)}
-                  </GlassTag>
-                )}
+      ) : (
+        <div className="ex-content">
+          {source.isError ? (
+            <div className="sec" role="alert">
+              <div className="sub">Could not load the game source.</div>
+              <div className="ex-actions">
+                <GlassButton size="sm" tone="ghost" className="btn sm ghost" onClick={() => void source.refetch()}>
+                  Try again
+                </GlassButton>
               </div>
-              <p>
-                Checks compare the declared pin and may be cached for 15 minutes; integrated files are not verified.
-                Private upstreams cannot currently be checked.
-              </p>
-              {available && !deferred && !active && !completed && jobs.isSuccess && !jobs.isError ? (
-                <div className="external-actions">
-                  <GlassButton size="sm" tone="ghost" onClick={() => setDeferred(available.upstreamRevision)}>
-                    Later
-                  </GlassButton>
-                  <GlassButton size="sm" tone="info" onClick={openNew}>
-                    Integrate with an agent
-                  </GlassButton>
+            </div>
+          ) : null}
+          {source.isPending ? (
+            <div className="sub" role="status">
+              Loading…
+            </div>
+          ) : null}
+          {source.isSuccess && !info ? (
+            <div className="sub">Source information is unavailable for this game.</div>
+          ) : null}
+          {info ? (
+            <>
+              <section className="sec">
+                <h2 className="cap">Upstream update</h2>
+                <div className="pane tint ex-update" style={{ '--k': 'var(--blue)' } as CSSProperties} role="status">
+                  <div className="ex-update-head">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="22"
+                      height="22"
+                      fill="none"
+                      stroke="var(--blue)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />
+                    </svg>
+                    <span className="h3">{updateTitle}</span>
+                    {displayed && (
+                      <span className="tag" title={`${displayed.currentRevision} → ${displayed.upstreamRevision}`}>
+                        {/* Upstream pins carry no version labels, so the board's version chip shows the target short revision. */}
+                        {displayed.upstreamRevision.slice(0, 7)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="sub">{sub}</div>
+                  {actions.length ? (
+                    <div className="ex-actions">
+                      {actions.map(([label, onClick, primary]) => (
+                        <GlassButton
+                          key={label}
+                          size="sm"
+                          tone={primary ? 'info' : 'ghost'}
+                          className={`btn sm ${primary ? 'info' : 'ghost'}`}
+                          onClick={onClick}
+                        >
+                          {label}
+                        </GlassButton>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              {deferred && !active && !completed && jobs.isSuccess ? (
-                <GlassButton size="sm" tone="ghost" onClick={() => setDeferred()}>
-                  View update
-                </GlassButton>
-              ) : null}
-              {active || completed ? (
-                <GlassButton size="sm" tone="ghost" onClick={openActive}>
-                  {active ? 'Open agent chat' : 'Review finished integration'}
-                </GlassButton>
-              ) : null}
-              {completed && !active ? (
-                <>
-                  <p>
-                    The source is unverified. Review the finished conversation and remote source before starting another
-                    job.
-                  </p>
-                  <GlassButton size="sm" tone="ghost" onClick={openRetry}>
-                    Retry integration
-                  </GlassButton>
-                </>
-              ) : null}
-              {jobs.isError ? (
-                <GlassButton size="sm" tone="ghost" onClick={() => void jobs.refetch()}>
-                  Try again
-                </GlassButton>
-              ) : null}
-              {update.isError && !active && jobs.isSuccess ? (
-                <GlassButton size="sm" tone="ghost" onClick={() => void update.refetch()}>
-                  Try again
-                </GlassButton>
-              ) : null}
-              {!active && jobs.isSuccess && !update.isError && !update.isPending && !available ? (
-                <GlassButton size="sm" tone="ghost" onClick={() => void update.refetch()}>
-                  Refresh status
-                </GlassButton>
-              ) : null}
-            </GlassPane>
-          </section>
-          <SourceRows
-            rows={[
-              ['Your fork', info.fork],
-              ['Upstream', `${info.upstream}${info.verified ? '' : ' · Unverified'}`],
-              ['Browser build', 'Not checked'],
-              ['Update monitoring', 'Unverified'],
-            ]}
-            title="Source"
-          />
-          <SourceRows
-            rows={[
-              ['OGM controller layer', 'Not checked'],
-              ['Cloud saves', 'Not checked'],
-              ['Online rooms', 'Not checked'],
-              ['Edit mode', 'Not checked'],
-            ]}
-            title="Adapter coverage"
-          />
+              </section>
+              <SourceRows
+                rows={[
+                  ['Your fork', info.fork],
+                  ['Upstream', `${info.upstream}${info.verified ? '' : ' · Unverified'}`],
+                  ['Browser build', 'Not checked'],
+                  ['Update monitoring', 'Unverified'],
+                ]}
+                title="Source"
+              />
+              <SourceRows
+                rows={[
+                  ['OGM controller layer', 'Not checked'],
+                  ['Cloud saves', 'Not checked'],
+                  ['Online rooms', 'Not checked'],
+                  ['Edit mode', 'Not checked'],
+                ]}
+                title="Adapter coverage"
+              />
+            </>
+          ) : null}
         </div>
-      ) : null}
+      )}
     </main>
   );
 }
 
 function SourceRows({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
-    <section className="external-section">
-      <h2>{title}</h2>
-      <ul className="external-list ogm-user-list">
+    <section className="sec">
+      <h2 className="cap">{title}</h2>
+      <div className="ex-list">
         {rows.map(([label, value]) => (
-          <li key={label}>
-            <GlassRow className="ogm-user-row">
-              <span>{label}</span>
-              <span title={value}>{value}</span>
-            </GlassRow>
-          </li>
+          <div key={label} className="row">
+            <span className="t grow">{label}</span>
+            <span className="ex-value" title={value}>
+              {value}
+            </span>
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
