@@ -14,8 +14,8 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* Where this sits (#2158, round 3): no new view. Existing screens: Settings, Resources, ticket chat and Admin > Resources.
-   Reused: GlassSegmented, GlassSelect, the existing ticket header and navigation, progress bars and ChatComposer. */
+/* Where this sits (#2158): Settings, Resources, the Ticket tab in chat, and Admin > Resources.
+   Reused: GlassSegmented, GlassSelect, the existing Ticket tab, progress bars, pills and pinned navigation. */
 .sm-h{height:72px;align-items:center;padding:12px 14px 0}
 .sm-h .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none}
 .sm-h .orb.hm{width:44px;height:44px}
@@ -52,24 +52,28 @@
 .sm-src{font:700 11px/1.35 var(--body);color:var(--muted);padding:0 6px}
 .sm-src code{font:700 11px/1 ui-monospace,monospace;color:var(--ink-2)}
 .sm-dim{opacity:.55}
-.sm-pri{display:flex;align-items:flex-start;gap:12px;padding:12px 14px}
+.sm-pri{display:flex;align-items:center;gap:8px;padding:6px 10px}
 .sm-pri+.sm-pri{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
-.sm-pri .k{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#393643;font:800 13px var(--body);flex:none}
-.sm-pri .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.sm-pri .t{display:flex;justify-content:space-between;gap:8px;font:600 16px/1.2 var(--display)}
-.sm-pri .t small{font:700 12px/1.3 var(--body);color:var(--ink-2);white-space:nowrap}
-.sm-pri .s{font:700 12px/1.2 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-pri .k{width:16px;text-align:center;color:var(--muted);font:800 12px var(--body);flex:none}
+.sm-brand{width:28px;height:28px;border-radius:9px;font:700 13px var(--display)}
+.sm-pri .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.sm-pri .t{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--display)}
+.sm-pri .t span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-pri .t small{font:700 11px/1.3 var(--body);color:var(--ink-2);white-space:nowrap}
+.sm-pri .t .n{width:33px;text-align:right;font-variant-numeric:tabular-nums}
+.sm-pri .t .sm-route-class{height:20px;padding:0 7px;background:#594370;color:var(--ink);font-size:10px}
+.sm-class-pills{display:flex;flex-wrap:wrap;gap:5px}
+.sm-class-pills .pill{height:24px;padding:0 8px;color:var(--ink);font-size:11px;background:#40364f}
+.sm-stack{display:flex;overflow:hidden}
+.sm-stack>b{display:block;flex:none;height:100%;border-radius:0}
+.sm-stack>b.sm-class-0{background:#bb8ee6}.sm-stack>b.sm-class-1{background:#77c1e8}.sm-stack>b.sm-class-2{background:#e6b45e}
+.sm-class-pills .sm-class-0{background:#594370}.sm-class-pills .sm-class-1{background:#385c70}.sm-class-pills .sm-class-2{background:#705638}
 .sm-ro{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#393643;color:var(--ink-2);font:800 10px/1 var(--body);letter-spacing:.06em}
-/* The ticket's choices and conversation share the existing chat pane. */
-.sm-ticket-pane{position:absolute;inset:0;overflow:hidden}
-.ticket-title{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}
-.chat-switch{position:absolute;left:14px;right:14px;top:90px;display:flex;gap:4px;height:46px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}
-.chat-switch span,.chat-switch a{display:grid;place-items:center;flex:1;border-radius:var(--r-pill);font:700 14px var(--body)}
-.chat-switch span{background:var(--ink);color:var(--dark)}.chat-switch a{color:var(--muted)}
-.sm-ticket-body{position:absolute;inset:148px 14px 96px;display:flex;flex-direction:column;gap:12px;min-height:0}
-.sm-ticket-pick{flex:none;gap:6px}
-.sm-ticket-thread{flex:1;min-height:0;overflow-y:auto;justify-content:safe flex-end}
-.sm-ticket-compose{position:absolute;left:12px;right:12px;bottom:18px}
+.sm-admin-tabs>a,.sm-admin-tabs>span{display:grid;place-items:center;flex:1;min-width:0;height:40px;border-radius:var(--r-pill);font:700 15px var(--body)}
+.g .sm-admin-tabs>a{color:var(--muted)}
+.sm-admin-tabs>[aria-current="page"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.sm-ticket-control{background:transparent;overflow:visible}
+.sm-ticket-pick{gap:6px;margin-bottom:12px}
 /* desktop: two columns, same sections */
 .wide.sm-desk{width:1440px;height:900px}
 .sm-desk .sm-h{height:96px;padding:24px 40px 0}
@@ -78,28 +82,12 @@
 .sm-desk .sm-col.r{overflow-y:auto}
 .sm-desk .sm-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sm-desk .sm-mods .row{border-radius:18px;margin:0;border-color:rgba(242,234,214,.08)}
-.sm-ticket-scene{position:absolute;inset:14px 448px 14px 14px;border-radius:20px;background:rgba(9,8,14,.42);border:1px solid var(--rule);padding:22px;color:var(--muted)}
-.sm-ticket-scene strong{display:block;color:var(--ink);font:600 20px var(--display)}
-.sm-desk.sm-ticket .sm-ticket-pane{inset:14px 14px 14px auto;width:420px;border:1px solid var(--rule);border-radius:20px;background:var(--glass-fill-strong)}
 </style>
 </helmet>
 <div class="g {{rootCls}}" style="{{rootStyle}}" data-page="{{page}}" data-role="{{role}}">
-<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<sc-if value="{{notTicket}}"><div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div></sc-if>
 
 <sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
-<sc-if value="{{ticketDesktop}}" hint-placeholder-val="{{ false }}"><div class="sm-ticket-scene" aria-label="Game view"><strong>Forest road</strong>Game view</div></sc-if>
-<div class="sm-ticket-pane">
-<div class="top pinned-nav" style="height:auto">
-<a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<div class="ticket-title" aria-label="Forest road, 55 percent complete">
-<div class="wk-t" style="display:flex;align-items:baseline;gap:8px"><span class="h3 t" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Forest road</span><span class="num" style="color:#74c8ed;font-size:18px">55%</span></div>
-<div class="bar thin"><b style="width:55%"></b></div>
-</div>
-<a class="orb sm" href="Conversation.dc.html" aria-label="Open game conversation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"></path></svg></a>
-<a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
-</div>
-<nav class="chat-switch" aria-label="Chat pane view"><span aria-current="page">Messages</span><a href="{{ticketHref}}">Ticket</a></nav>
-<div class="sm-ticket-body">
 <div class="row sm-pick sm-ticket-pick" data-part="ticket-inline">
 <div class="sm-sum">This ticket</div>
 <span class="lbl" id="tk-model">Model</span>
@@ -112,16 +100,6 @@
 <sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
 <sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="tk-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
 <div class="sm-sum" data-part="ticket-summary">Forest road runs on <b>{{sumTxt}}</b>. Your Settings default is {{defTxt}}.</div>
-</div>
-<div class="thread sm-ticket-thread" ref="{{showLatest}}">
-<div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
-<div class="msg me">Make the bend wider near the camp</div>
-<div class="msg a">I’ll widen the bend and adjust the trees.</div>
-</div>
-</div>
-<div class="sm-ticket-compose">
-<dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
-</div>
 </div>
 </sc-if>
 
@@ -189,24 +167,24 @@
 
 <sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
 <div class="sm-col l">
-<div class="seg" role="tablist" aria-label="Admin sections"><button aria-pressed="false">People</button><button aria-pressed="true">Resources</button><button aria-pressed="false">Work</button><button aria-pressed="false">Intake</button></div>
+<nav class="seg sm-admin-tabs" aria-label="Admin sections"><a href="Admin.dc.html">People</a><span aria-current="page">Resources</span><a href="ProdAdminBuilds.dc.html">Work</a><a href="ProdAdminIntake.dc.html">Intake</a></nav>
 <div class="sec" data-part="priority"><div class="cap">Priority order <span class="sm-ro">READ-ONLY</span></div>
 <div class="ulist">
 <sc-for list="{{priority}}" as="p" hint-placeholder-count="3">
-<div class="sm-pri" data-route="{{p.route}}"><span class="k">{{p.n}}</span><div class="grow"><div class="t"><span>{{p.name}}</span><small>{{p.plan}}</small></div><div class="s">{{p.route}}</div>
-<div class="sm-pb txt"><span>Minerals</span><div class="bar thin {{p.barCls}}" role="meter" aria-label="{{p.route}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{p.left}}"><b style="{{p.barStyle}}"></b></div><span class="n">{{p.pctTxt}}</span></div></div></div>
+<div class="sm-pri" data-route="{{p.route}}" role="group" aria-label="{{p.route}}"><span class="k">{{p.n}}</span><span class="sm-ic sm-brand {{p.icCls}}" role="img" aria-label="{{p.name}}">{{p.ini}}</span><div class="grow"><div class="t"><span>{{p.account}}</span><sc-if value="{{p.className}}"><span class="pill sm-route-class">{{p.className}}</span></sc-if><small>{{p.plan}}</small><span class="n">{{p.pctTxt}}</span></div>
+<sc-if value="{{p.known}}"><div class="bar thin {{p.barCls}}" role="meter" aria-label="{{p.route}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{p.left}}"><b style="{{p.barStyle}}"></b></div></sc-if><sc-if value="{{p.unknown}}"><div class="bar thin unk" role="img" aria-label="{{p.route}} allowance unknown"></div></sc-if></div></div>
 </sc-for>
 </div>
 <div class="sm-src">From <code>agent.priority</code> in aiur config; the daemon reloads it live. Change it there, not here.</div>
 </div>
 </div>
 <div class="sm-col r">
-<div class="sec" data-part="models"><div class="cap">Minerals by model</div>
+<div class="sec" data-part="models"><div class="cap">Minerals by model · class usage</div>
 <div class="sm-mods rows">
 <sc-for list="{{models}}" as="m" hint-placeholder-count="2">
 <div class="row sm-mod" data-model="{{m.id}}">
-<div class="hd"><span class="sm-ic {{m.icCls}}">{{m.ini}}</span><div style="min-width:0"><div class="t">{{m.name}}</div><div class="s">{{m.classTxt}}</div></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
-<div class="bar thin {{m.barCls}}" role="meter" aria-label="{{m.name}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.left}}"><b style="{{m.barStyle}}"></b></div>
+<div class="hd"><span class="sm-ic {{m.icCls}}" role="img" aria-label="{{m.name}}">{{m.ini}}</span><div class="sm-class-pills"><sc-for list="{{m.usage}}" as="u"><span class="pill {{u.cls}}" data-class-usage="{{u.value}}">{{u.name}} {{u.value}}%</span></sc-for></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
+<div class="bar thin sm-stack" role="meter" aria-label="{{m.name}} Minerals used by class" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.used}}"><sc-for list="{{m.usage}}" as="u"><b class="{{u.cls}}" data-segment="{{u.name}}" style="{{u.barStyle}}"></b></sc-for></div>
 <div class="sm-rs"><span class="{{m.resetCls}}">{{m.resetTxt}}</span><span>{{m.period}}</span></div>
 </div>
 </sc-for>
@@ -231,23 +209,25 @@ class Component extends DCLogic {
     var page = this.props.page || 'settings';
     var desk = this.props.layout === 'desktop';
     var admin = this.props.role === 'admin';
-    /* Illustrative configuration: the available-options and account-default write/dispatch contracts need confirmation.
-       left null = no reading yet. */
+    /* Illustrative configuration. Options, account defaults and ticket override persistence, readback and dispatch timing
+       require aiur contracts. left null = no reading yet. */
     var CONFIG = {
       models: [
         { id: 'claude', name: 'Claude', ini: 'C', icCls: 'sm-claude',
           classes: ['Opus 5.5', 'Fable', 'Sonnet 5'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+          usage: [15, 7, 4],
           left: 74, reset: 'Resets Thu 17 Dec, 9:00 AM PST', period: 'Weekly' },
         { id: 'codex', name: 'Codex', ini: 'X', icCls: 'sm-codex',
           classes: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'],
+          usage: [35, 15],
           left: 50, reset: null, period: 'Reading 10 min old' }
       ],
       /* agent.priority, in order (admins only) */
       priority: [
-        { route: 'claude@second', model: 'claude', left: 90, plan: '$200 / mo' },
-        { route: 'codex@gamebuilder', model: 'codex', left: 50, plan: '$200 / mo' },
-        { route: 'claude@default', model: 'claude', left: 58, plan: '$200 / mo' },
-        { route: 'openrouter:anthropic/claude-sonnet-5', model: 'claude', left: null, plan: 'Pay per use' }
+        { route: 'claude@second', model: 'claude', account: 'Second', left: 90, plan: '$200 / mo' },
+        { route: 'codex@gamebuilder', model: 'codex', account: 'Gamebuilder', left: 50, plan: '$200 / mo' },
+        { route: 'claude@default', model: 'claude', account: 'Default', left: 74, plan: '$200 / mo' },
+        { route: 'openrouter:anthropic/claude-sonnet-5', model: 'claude', account: 'OpenRouter', className: 'Sonnet 5', left: null, plan: 'Pay per use' }
       ]
     };
     var byId = function (id) { return CONFIG.models.filter(function (m) { return m.id === id; })[0]; };
@@ -314,27 +294,27 @@ class Component extends DCLogic {
       var p = pct(m.left);
       return { id: m.id, name: m.name, ini: m.ini, icCls: m.icCls, classTxt: m.classes.join(' · '),
         left: p.left, pctTxt: p.pctTxt, pctLbl: m.left !== null ? 'left' : 'unknown', barCls: p.barCls, barStyle: p.barStyle,
+        used: m.left === null ? '' : 100 - m.left,
+        usage: m.usage.map(function (amount, i) { return { name: m.classes[i], value: amount, cls: 'sm-class-' + i, barStyle: 'width:' + amount + '%' }; }),
         resetTxt: m.reset || 'Reset time unknown', resetCls: m.reset ? '' : 'unk', period: m.period };
     });
     var priority = CONFIG.priority.map(function (r, i) {
       var p = pct(r.left);
-      return { n: i + 1, route: r.route, name: byId(r.model).name, plan: r.plan,
+      return { n: i + 1, route: r.route, name: byId(r.model).name, ini: byId(r.model).ini, icCls: byId(r.model).icCls, account: r.account, className: r.className, plan: r.plan, known: r.left !== null, unknown: r.left === null,
         left: p.left, pctTxt: p.pctTxt, barCls: p.barCls, barStyle: p.barStyle };
     });
     var TITLES = { settings: 'Settings', resources: 'Resources', admin: 'Admin' };
     var BACK = { settings: 'Games.dc.html', resources: desk ? 'SettingsModels2158Desktop.dc.html' : 'SettingsModels2158.dc.html', admin: 'Games.dc.html' };
     return {
-      rootCls: desk ? 'wide sm-desk' + (ticket ? ' chat sm-ticket' : '') : ticket ? 'phone rim chat sm-ticket' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
+      rootCls: ticket ? 'sm-ticket-control' : desk ? 'wide sm-desk' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
       page: page, role: admin ? 'admin' : 'maker', roleLine: admin ? 'Admin' : 'Maker',
       isTicket: ticket, ticketDesktop: ticket && desk, notTicket: !ticket, isSettings: page === 'settings', isResources: page === 'resources',
       /* Admin > Resources is admin-only; a maker never gets the priority order or plan costs */
       isAdmin: page === 'admin' && admin,
       title: TITLES[page] || '', backHref: BACK[page] || 'Games.dc.html',
       resourcesHref: desk ? 'SettingsModels2158ResourcesDesktop.dc.html' : 'SettingsModels2158Resources.dc.html',
-      ticketHref: 'WorkflowProgress.dc.html?usage=' + (desk ? 'desktop' : 'phone') + '#ticket',
       modelGroup: group(pk.modelOpts, 'model'), classGroup: group(pk.classOpts, 'class'), effortGroup: group(pk.effortOpts, 'effort'),
       sumTxt: label(cur), defTxt: label(st.def),
-      showLatest: function (thread) { setTimeout(function () { thread.scrollTop = thread.scrollHeight; }, 0); },
       models: models, priority: priority
     };
   }

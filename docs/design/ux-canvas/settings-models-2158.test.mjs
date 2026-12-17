@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { preview } from './test-preview.mjs';
@@ -22,7 +24,19 @@ const choose = (root, group, name) => {
   }
 };
 
-describe('Model, class and effort by page (#2158, round 2)', () => {
+describe('Model, class and effort by page (#2158)', () => {
+  it('places the ticket variants and their context beside the existing Ticket board', () => {
+    const canvas = JSON.parse(readFileSync('docs/design/ux-canvas/project/canvas.json', 'utf8'));
+    const ticket = canvas.order.indexOf('WorkflowProgress.dc.html');
+    expect(canvas.order.slice(ticket + 1, ticket + 3)).toEqual([
+      'SettingsModels2158Ticket.dc.html',
+      'SettingsModels2158TicketDesktop.dc.html',
+    ]);
+    expect(canvas.boards['SettingsModels2158Ticket.dc.html'].page).toBe('review');
+    expect(canvas.notes['ticket-models-2158-r4']).toMatchObject({ page: 'review' });
+    expect(canvas.notes['ticket-models-2158-r4'].text).toContain('Where this sits:');
+  });
+
   it('Settings: class and effort options follow the chosen model', () => {
     const root = preview('SettingsModels2158.dc.html');
     expect(names(root, 'sm-model')).toEqual(['Claude', 'Codex']);
@@ -54,16 +68,15 @@ describe('Model, class and effort by page (#2158, round 2)', () => {
     }
   });
 
-  it.each(['phone', 'desktop'])('ticket pane (%s): controls stay inline and only change this ticket', (layout) => {
-    const root = preview('SettingsModels2158.dc.html', { page: 'ticket', layout });
+  it.each(['', 'Desktop'])('the existing Ticket tab%s contains the ticket picker and workflow', (suffix) => {
+    const root = preview(`SettingsModels2158Ticket${suffix}.dc.html`);
     const picker = root.querySelector('[data-part="ticket-inline"]');
     expect(picker).not.toBeNull();
-    expect(root.querySelector('[aria-label="Open game conversation"]')?.getAttribute('href')).toBe(
-      'Conversation.dc.html',
-    );
-    expect(root.querySelector('[aria-label="Chat pane view"] a')?.getAttribute('href')).toBe(
-      `WorkflowProgress.dc.html?usage=${layout}#ticket`,
-    );
+    expect(picker.closest('[aria-label="Ticket details"]')).not.toBeNull();
+    expect(root.querySelector('#view-ticket').checked).toBe(true);
+    expect(root.querySelector('[aria-label="Workflow stages and reviews"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Ticket timeline"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Visual updates"]')).not.toBeNull();
     expect(picker.querySelector('[aria-labelledby="tk-model"]')).not.toBeNull();
     expect(picker.querySelector('[aria-labelledby="tk-class"]')).not.toBeNull();
     expect(picker.querySelector('[aria-labelledby="tk-effort"]')).not.toBeNull();
@@ -89,21 +102,29 @@ describe('Model, class and effort by page (#2158, round 2)', () => {
     expect(root.querySelector('[role="dialog"], .sheet, .scrim')).toBeNull();
   });
 
-  it('Activity opens the existing ticket chat with the picker and can return from Ticket to Messages', () => {
+  it('Activity opens the existing chat; the picker stays in its Ticket tab', () => {
     const activity = preview('Activity.dc.html');
     expect(activity.querySelector('a[href="TicketChat.dc.html"]')).not.toBeNull();
     const ticket = preview('TicketChat.dc.html');
-    expect(ticket.querySelector('[data-part="ticket-inline"]')).not.toBeNull();
+    expect(ticket.querySelector('[data-part="ticket-inline"]')).toBeNull();
     const progress = preview(ticket.querySelector('[aria-label="Chat pane view"] a').getAttribute('href'));
-    expect(progress.querySelector('[data-usage-return]')?.getAttribute('href')).toBe('TicketChat.dc.html');
+    expect(progress.querySelector('#view-ticket').checked).toBe(true);
+    expect(progress.querySelector('[aria-label="Ticket details"] [data-part="ticket-inline"]')).not.toBeNull();
+    progress.querySelector('label[for="view-messages"]').click();
+    expect(progress.querySelector('#view-messages').checked).toBe(true);
   });
 
-  it('the desktop ticket returns to the desktop chat from Ticket to Messages', () => {
-    const ticket = preview('SettingsModels2158.dc.html', { page: 'ticket', layout: 'desktop' });
-    const progress = preview(ticket.querySelector('[aria-label="Chat pane view"] a').getAttribute('href'));
-    expect(progress.querySelector('[data-usage-return]')?.getAttribute('href')).toBe(
-      'SettingsModels2158TicketDesktop.dc.html',
-    );
+  it('keeps keyboard focus in the Ticket tab after changing the model and effort', async () => {
+    const root = preview('SettingsModels2158Ticket.dc.html', {}, document);
+    choose(root, 'tk-model', 'Codex');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement.textContent).toBe('Codex');
+    expect(document.activeElement.closest('[aria-label="Ticket details"]')).not.toBeNull();
+    choose(root, 'tk-model', 'Claude');
+    choose(root, 'tk-effort', 'max');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement.getAttribute('aria-labelledby')).toBe('tk-effort');
+    expect(document.activeElement.value).toBe('max');
   });
 
   it.each(['phone', 'desktop'])('Settings (%s) links to its Resources variant with model usage', (layout) => {
@@ -116,23 +137,6 @@ describe('Model, class and effort by page (#2158, round 2)', () => {
     expect(resourceScreen.querySelector('[data-part="models"]')).not.toBeNull();
     const expectedBack = layout === 'phone' ? 'SettingsModels2158.dc.html' : 'SettingsModels2158Desktop.dc.html';
     expect(resourceScreen.querySelector('[aria-label="Back"]').getAttribute('href')).toBe(expectedBack);
-  });
-
-  it('ticket chat opens at the latest message when the conversation overflows', async () => {
-    const height = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight');
-    try {
-      Object.defineProperty(Element.prototype, 'scrollHeight', {
-        configurable: true,
-        get() {
-          return this.isConnected ? 1000 : 0;
-        },
-      });
-      const root = preview('SettingsModels2158Ticket.dc.html');
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(root.querySelector('.sm-ticket-thread').scrollTop).toBe(1000);
-    } finally {
-      Object.defineProperty(Element.prototype, 'scrollHeight', height);
-    }
   });
 
   it('Resources: each model has a bar, its reset or an explicit unknown', () => {
@@ -155,13 +159,43 @@ describe('Model, class and effort by page (#2158, round 2)', () => {
       'openrouter:anthropic/claude-sonnet-5',
     ]);
     expect(root.querySelector('[data-part="priority"]').textContent).toContain('READ-ONLY');
-    expect(root.querySelectorAll('[data-part="priority"] [role="meter"]')).toHaveLength(4);
-    // unknown reading: a hatched bar and "?", never a made-up percentage
-    const last = root.querySelector('[data-route="openrouter:anthropic/claude-sonnet-5"] [role="meter"]');
-    expect(last.className).toContain('unk');
-    expect(last.getAttribute('aria-valuenow')).toBe('');
+    const navigation = root.querySelector('nav[aria-label="Admin sections"]');
+    expect(navigation.querySelector('[aria-current="page"]').textContent).toBe('Resources');
+    expect([...navigation.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      'Admin.dc.html',
+      'ProdAdminBuilds.dc.html',
+      'ProdAdminIntake.dc.html',
+    ]);
+    expect(root.querySelectorAll('[data-part="priority"] [role="meter"]')).toHaveLength(3);
+    // An unknown value must not be exposed as a numeric zero to assistive technology.
+    const last = root.querySelector('[data-route="openrouter:anthropic/claude-sonnet-5"]');
+    expect(last.querySelector('.pill')?.textContent).toBe('Sonnet 5');
+    expect(last.getAttribute('aria-label')).toBe('openrouter:anthropic/claude-sonnet-5');
+    expect(last.querySelector('[role="meter"]')).toBeNull();
+    expect(last.querySelector('[aria-label="openrouter:anthropic/claude-sonnet-5 allowance unknown"]')).not.toBeNull();
+    expect(last.querySelector('.unk')).not.toBeNull();
     const maker = preview('SettingsModels2158.dc.html', { page: 'admin', role: 'maker' });
     expect(maker.querySelector('[data-part="priority"]')).toBeNull();
     expect(maker.textContent).not.toContain('$');
+  });
+
+  it('Admin model bars show class usage as portions of the whole allowance', () => {
+    const root = preview('SettingsModels2158.dc.html', { page: 'admin', role: 'admin' });
+    const claude = root.querySelector('[data-model="claude"]');
+    const meter = claude.querySelector('[role="meter"]');
+    const parts = [...claude.querySelectorAll('[data-class-usage]')];
+    expect(parts.map((part) => part.textContent.trim())).toEqual(['Opus 5.5 15%', 'Fable 7%', 'Sonnet 5 4%']);
+    expect(parts.reduce((sum, part) => sum + Number(part.getAttribute('data-class-usage')), 0)).toBe(26);
+    expect(meter.getAttribute('aria-valuenow')).toBe('26');
+    const claudeAccounts = ['claude@second', 'claude@default'].map((route) =>
+      Number(root.querySelector(`[data-route="${route}"] [role="meter"]`).getAttribute('aria-valuenow')),
+    );
+    expect(Math.min(...claudeAccounts)).toBe(100 - Number(meter.getAttribute('aria-valuenow')));
+    expect([...meter.querySelectorAll('[data-segment]')].map((part) => part.style.width)).toEqual([
+      '15%',
+      '7%',
+      '4%',
+    ]);
+    expect(claude.textContent).toContain('74%');
   });
 });

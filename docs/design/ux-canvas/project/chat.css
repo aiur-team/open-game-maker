@@ -78,3 +78,7 @@
 .cost-pills{display:flex;align-items:center;gap:6px;flex:none}
 .cost-pills .cost{height:28px}
 .cost-pills .cost.warn{padding:0 10px 0 8px}
+
+/* The request image spans the chat navigation; the title stays directly on the background. */
+.ticket-image-nav{isolation:isolate;min-height:86px}
+.ticket-image-nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(15,14,22,.75),rgba(15,14,22,.84)),var(--ticket-image) center 52%/cover;-webkit-mask-image:none;mask-image:none;-webkit-backdrop-filter:none;backdrop-filter:none}
