@@ -43,35 +43,40 @@ beforeEach(() => {
   vi.mocked(api).mockReset();
 });
 
-it('reacquires a memory-only grant after a reload', async () => {
-  const store = createRoomStore();
-  const join = vi.fn().mockResolvedValue(undefined);
-  const fresh = {
-    roomId: 'room-1',
-    grant: 'fresh-secret',
-    pin: state.pin,
-    roomsUrl: 'wss://rooms.test',
-  };
-  mocks.roomGrantState.mockReturnValue(null);
-  vi.mocked(api).mockResolvedValue(fresh);
-  mocks.storeRoomGrant.mockImplementation((input) => {
-    const stored = { ...input, expiresAt: 2_000 };
-    mocks.roomGrantState.mockReturnValue(stored);
-    return stored;
-  });
-  mocks.createRoomConnection.mockReturnValue({
-    client: { store, join, send: vi.fn(), leave: vi.fn() },
-    forwarding: { handleGameMessage: vi.fn(), detach: vi.fn() },
-    destroy: vi.fn().mockResolvedValue(undefined),
-  });
-  const frame = { sendRoomMessage: vi.fn<(envelope: Envelope<string, unknown>) => void>() };
+it.each([false, true])(
+  'uses design sync = %s after reloading a play room based on inspection access',
+  async (canInspect) => {
+    const store = createRoomStore();
+    const join = vi.fn().mockResolvedValue(undefined);
+    const fresh = {
+      roomId: 'room-1',
+      grant: 'fresh-secret',
+      pin: state.pin,
+      roomsUrl: 'wss://rooms.test',
+      initialPhase: 'playing',
+    };
+    mocks.roomGrantState.mockReturnValue(null);
+    vi.mocked(api).mockResolvedValue(fresh);
+    mocks.storeRoomGrant.mockImplementation((input) => {
+      const stored = { ...input, expiresAt: 2_000 };
+      mocks.roomGrantState.mockReturnValue(stored);
+      return stored;
+    });
+    mocks.createRoomConnection.mockReturnValue({
+      client: { store, join, send: vi.fn(), leave: vi.fn() },
+      forwarding: { handleGameMessage: vi.fn(), detach: vi.fn() },
+      destroy: vi.fn().mockResolvedValue(undefined),
+    });
+    const frame = { sendRoomMessage: vi.fn<(envelope: Envelope<string, unknown>) => void>() };
 
-  renderHook(() => useRoomRuntime({ frame, roomId: 'room-1', testMode: false }));
+    renderHook(() => useRoomRuntime({ frame, roomId: 'room-1', testMode: false, canInspect }));
 
-  await waitFor(() => expect(api).toHaveBeenCalledWith('/rooms/room-1/grant'));
-  await waitFor(() => expect(join).toHaveBeenCalledWith(expect.objectContaining({ grant: 'fresh-secret' })));
-  expect(mocks.storeRoomGrant).toHaveBeenCalledWith(fresh);
-});
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/rooms/room-1/grant'));
+    await waitFor(() => expect(join).toHaveBeenCalledWith(expect.objectContaining({ grant: 'fresh-secret' })));
+    expect(mocks.storeRoomGrant).toHaveBeenCalledWith(fresh);
+    expect(mocks.createRoomConnection).toHaveBeenCalledWith(expect.objectContaining({ syncDesign: canInspect }));
+  },
+);
 
 afterEach(() => {
   delete window.__ogmHost;

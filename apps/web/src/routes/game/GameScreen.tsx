@@ -1008,12 +1008,12 @@ export function GameScreen({
     },
     [setSearchParams],
   );
-  /* Room participants load the room's shared design. Snapshot playback stays solo. */
   const roomBuildId = snapshotId ? undefined : runningBuildId;
   const room = useRoomRuntime({
     frame: roomGrant && roomGrant.pin.buildId !== frameBuildId.current ? undefined : frameController,
     roomId: snapshotId ? undefined : roomId,
     testMode: searchParams.has('test'),
+    canInspect,
     gameId,
     branchId: branch,
     buildId: roomBuildId,

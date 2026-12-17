@@ -124,8 +124,8 @@ export async function startBrowserSystem(
     };
     return {
       origin: apiOrigin,
-      makeAdmin(email: string) {
-        deps!.sqlite.prepare("UPDATE allowed_users SET role = 'admin' WHERE email = ?").run(email);
+      setAccountRole(email: string, role: 'admin' | 'player') {
+        deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },
       configureRooms(url: string, internalSecret: string, grantSecret: string) {
         deps!.config.roomsInternalUrl = url;
