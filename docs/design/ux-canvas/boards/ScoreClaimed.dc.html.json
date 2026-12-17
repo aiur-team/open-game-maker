@@ -1,0 +1,13 @@
+{
+  "id": "ScoreClaimed.dc.html",
+  "order": 282624,
+  "board": {
+    "x": 4700,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Score claim: claimed (#2671)",
+    "is_interactive": true
+  }
+}

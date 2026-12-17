@@ -1,0 +1,14 @@
+{
+  "id": "Games.dc.html",
+  "order": 5120,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Games",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

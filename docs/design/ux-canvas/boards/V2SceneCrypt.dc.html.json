@@ -1,0 +1,14 @@
+{
+  "id": "V2SceneCrypt.dc.html",
+  "order": 323584,
+  "board": {
+    "x": 940,
+    "y": 8704,
+    "w": 390,
+    "h": 844,
+    "title": "Scene 3 · Set dressing › Crypt: drag a gravestone",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

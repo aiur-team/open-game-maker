@@ -1,0 +1,14 @@
+{
+  "id": "ActivityBuildOrder.dc.html",
+  "order": 49152,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Activity · build order",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

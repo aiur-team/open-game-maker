@@ -1,0 +1,13 @@
+{
+  "id": "ChatComposer.dc.html",
+  "order": 212992,
+  "board": {
+    "x": 3040,
+    "y": 1260,
+    "w": 390,
+    "h": 240,
+    "title": "Chat composer",
+    "page": "system",
+    "is_interactive": true
+  }
+}

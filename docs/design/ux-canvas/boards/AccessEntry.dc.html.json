@@ -1,0 +1,14 @@
+{
+  "id": "AccessEntry.dc.html",
+  "order": 9216,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game settings",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

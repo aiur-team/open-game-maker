@@ -37,6 +37,25 @@ class CanvasUnreferencedTest(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("Missing.dc.html", result.stderr)
 
+    def test_reads_sharded_registry_and_keeps_board_metadata_asset_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project, boards = root / "project", root / "boards"
+            project.mkdir()
+            boards.mkdir()
+            (project / "canvas-meta.json").write_text('{"v":3,"pages":[{"id":"start","name":"Start"}],"notes":{}}', encoding="utf-8")
+            (project / "Board.dc.html").write_text('', encoding="utf-8")
+            (project / "cover.png").touch()
+            (boards / "Board.dc.html.json").write_text(
+                '{"id":"Board.dc.html","order":0,"board":'
+                '{"x":0,"y":0,"w":1,"h":1,"title":"cover.png","page":"start"}}',
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), str(project)], check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stdout.splitlines(), ["3 own files", "0 unreferenced assets"])
+
     def test_counts_own_files_and_protects_references_in_every_source_type(self):
         with tempfile.TemporaryDirectory() as directory:
             export = Path(directory)

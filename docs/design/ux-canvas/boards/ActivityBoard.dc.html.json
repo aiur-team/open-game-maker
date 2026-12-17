@@ -1,0 +1,14 @@
+{
+  "id": "ActivityBoard.dc.html",
+  "order": 44032,
+  "board": {
+    "x": 1880,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Activity · board",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

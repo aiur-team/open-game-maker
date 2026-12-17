@@ -1,0 +1,13 @@
+{
+  "id": "ProdEditGc.dc.html",
+  "order": 130048,
+  "board": {
+    "x": 8460,
+    "y": 5428,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Edit link as a player (opens play)",
+    "page": "archive",
+    "radius": 38
+  }
+}

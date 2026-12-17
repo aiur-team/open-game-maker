@@ -1,0 +1,13 @@
+{
+  "id": "SettingsControls.dc.html",
+  "order": 269312,
+  "board": {
+    "x": 3242,
+    "y": 3040,
+    "w": 390,
+    "h": 1030,
+    "page": "handheld",
+    "title": "Settings: on-screen controls (#2640)",
+    "is_interactive": true
+  }
+}
