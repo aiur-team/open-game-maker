@@ -24,6 +24,9 @@ vi.mock('../features/worker-builds/useWorkerReviews', () => ({
 vi.mock('../features/worker-builds/usePastTickets', () => ({
   usePastTickets: () => ({ tickets: [], error: false, loading: false }),
 }));
+vi.mock('../features/game-menu/useTasks', () => ({
+  useTasks: () => ({ tasks: [], error: false, loading: false, denied: false }),
+}));
 vi.mock('../features/commands-inbox/commands', () => ({
   useCoreReviewCommands: () => ({ commands: [], targets: [], error: false, loading: false }),
   useCreatorReviewCommands: () => ({ commands: [], error: false, loading: false }),

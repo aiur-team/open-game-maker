@@ -1,12 +1,15 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
+const helmId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
+const cellarId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e70';
 const games = [
-  { id: 'g_helm', title: 'Dusk Helm', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
-  { id: 'g_cellar', title: 'Goblin Cellar', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
+  { id: helmId, title: 'Dusk Helm', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
+  { id: cellarId, title: 'Goblin Cellar', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
 ];
 const job = {
   id: 'j_road',
-  gameId: 'g_helm',
+  gameId: helmId,
   branchId: 'main',
   creatorId: 'u1',
   kind: 'feature',
@@ -53,7 +56,7 @@ const rounds = {
 const answerLedger = [
   {
     id: 'answer',
-    game_id: 'g_helm',
+    game_id: helmId,
     ticket: '41',
     job_id: 'j_road',
     title: 'Road choice',
@@ -68,7 +71,7 @@ const answerLedger = [
   },
   {
     id: 'other',
-    game_id: 'g_helm',
+    game_id: helmId,
     ticket: '42',
     job_id: 'j_road',
     title: 'Other answer',
@@ -83,6 +86,17 @@ const answerLedger = [
   },
 ];
 const thumbnailHash = 'a'.repeat(64);
+
+function scopeTasks(origin: string) {
+  return [
+    ...rounds.g_helm.map((round, index) =>
+      linkedRoundTask({ gameId: helmId, title: 'Dusk Helm', round, commandNumber: index + 1, origin }),
+    ),
+    ...rounds.g_cellar.map((round, index) =>
+      linkedRoundTask({ gameId: cellarId, title: 'Goblin Cellar', round, commandNumber: index + 11, origin }),
+    ),
+  ];
+}
 
 function order(game: keyof typeof rounds) {
   return {
@@ -135,12 +149,14 @@ async function installLocalRoutes(page: Page) {
   );
   await page.route('**/api/v1/**', (route) => {
     const url = new URL(route.request().url());
-    const game = url.pathname.match(/\/games\/(g_helm|g_cellar)\//)?.[1] as keyof typeof rounds | undefined;
+    const id = url.pathname.match(/\/games\/([^/]+)\//)?.[1];
+    const game = id === helmId ? 'g_helm' : id === cellarId ? 'g_cellar' : undefined;
     if (url.pathname === '/api/v1/me')
       return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (url.pathname === '/api/v1/games') return json(route, { games });
     if (url.pathname === '/api/v1/jobs')
-      return json(route, { jobs: url.searchParams.get('gameId') === 'g_cellar' ? [] : [job] });
+      return json(route, { jobs: url.searchParams.get('gameId') === cellarId ? [] : [job] });
+    if (url.pathname === '/api/v1/me/tasks') return json(route, { tasks: scopeTasks(url.origin), incomplete: false });
     if (url.pathname.endsWith('/review-rounds') && game) {
       return json(route, {
         rounds: url.searchParams.has('historyTicket')
@@ -251,14 +267,15 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
 test('shows the pending and answered states when a task decision is made', async ({ page }) => {
   await installLocalRoutes(page);
   let picked = '';
+  const forestId = taskCommandId(100);
   const command = {
-    game_id: 'g_helm',
+    game_id: helmId,
     game_title: 'Dusk Helm',
     job_id: null,
     ticket: '41',
     title: 'Forest color',
-    command_id: 'forest',
-    decision_id: 'forest',
+    command_id: forestId,
+    decision_id: forestId,
     version: 1,
     question: 'Which forest?',
     options: [
@@ -266,12 +283,16 @@ test('shows the pending and answered states when a task decision is made', async
       { id: 'b', label: 'Blue forest' },
     ],
     blocking: false,
+    text_only: true,
     opened_at: '2026-11-03T17:00:00Z',
   };
   await page.route(/\/api\/v1\/me\/commands(?:\?.*)?$/, (route) =>
     json(route, { commands: picked ? [] : [command], question_sessions: [] }),
   );
-  await page.route('**/api/v1/games/g_helm/commands/forest/answer', (route) => {
+  await page.route('**/api/v1/me/tasks', (route) =>
+    json(route, { tasks: picked ? [] : [taskItem(command)], incomplete: false }),
+  );
+  await page.route(`**/api/v1/games/${helmId}/commands/${forestId}/answer`, (route) => {
     picked = (route.request().postDataJSON() as { option_id: string }).option_id;
     return json(route, { status: 'answered', option_id: picked });
   });

@@ -125,6 +125,7 @@ for (const scenario of scenarios) {
       try {
         await page.setViewportSize(viewport);
         await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
+        await page.route('**/api/v1/me/tasks', (route) => route.fulfill({ json: { tasks: [], incomplete: false } }));
         await page.route('**/api/v1/me/core-commands', (route) =>
           route.fulfill({ json: { commands: [], targets: [] } }),
         );
