@@ -179,14 +179,18 @@ test('Account keeps the email sign-in address when the provider does not offer p
 
 test('Account offers to sign in again before adding a passkey with an older session', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
-  await page.route('**/auth/passkey/generate-register-options?*', (route) =>
-    route.fulfill({ status: 403, json: { code: 'SESSION_NOT_FRESH', message: 'Session is not fresh' } }),
-  );
+  const optionsUrls: string[] = [];
+  await page.route('**/auth/passkey/generate-register-options?*', (route) => {
+    optionsUrls.push(route.request().url());
+    return route.fulfill({ status: 403, json: { code: 'SESSION_NOT_FRESH', message: 'Session is not fresh' } });
+  });
   await page.goto('/settings/account');
 
   const signIn = page.getByRole('region', { name: 'Sign-in' });
   await expect(signIn.getByText('No passkeys yet', { exact: true })).toBeVisible();
   await signIn.getByRole('button', { name: 'Add a passkey' }).click();
+  // The API refuses options for any other signed-in account before the passkey prompt opens.
+  expect(optionsUrls.map((url) => new URL(url).searchParams.get('context'))).toEqual(['u1']);
   await signIn.getByRole('link', { name: 'Sign in again' }).click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Faccount&reauth=1$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

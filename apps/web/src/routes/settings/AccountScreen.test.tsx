@@ -21,6 +21,7 @@ afterEach(() => {
   cleanup();
   clearViewAs();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function renderAccount() {
@@ -109,5 +110,4 @@ it.each([
   await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: 'Add a passkey' })).toHaveLength(count));
   // The preview never asks whether passkey enrollment is offered.
   expect(providers).toHaveBeenCalledTimes(count);
-  vi.unstubAllEnvs();
 });
