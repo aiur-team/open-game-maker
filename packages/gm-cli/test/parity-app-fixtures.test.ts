@@ -15,11 +15,23 @@ it("reaches NgLogo's sample state: the opening request waits, the creator's mess
   const ready = answer({ messages: ['Chunky storybook letters, warm orange and gold'] });
   expect(ready.status).toBe('ready');
   expect(ready.options.map(({ url }) => url)).toEqual([
-    '/apps/web/design-parity/new-game-logo/cozy-adventure-a.png',
-    '/apps/web/design-parity/new-game-logo/cozy-adventure-d.png',
+    '/apps/web/design-parity/new-game-logo/cozy-adventure-a-option-390.png',
+    '/apps/web/design-parity/new-game-logo/cozy-adventure-d-option-390.png',
   ]);
-  for (const { url } of ready.options)
-    expect(existsSync(fileURLToPath(new URL(`../../..${url}`, import.meta.url)))).toBe(true);
+  // One image per word-mark slot and board width, so no slot shows another slot's image scaled.
+  for (const width of [390, 1440])
+    for (const name of ['a-preview', 'a-option', 'd-option'])
+      expect(
+        existsSync(
+          fileURLToPath(
+            new URL(
+              `../../../apps/web/design-parity/new-game-logo/cozy-adventure-${name}-${width}.png`,
+              import.meta.url,
+            ),
+          ),
+        ),
+        `${name}-${width}`,
+      ).toBe(true);
   expect(APP_FIXTURES['new-game-logo-typed']?.head).toBe(fixture.head);
   expect(APP_FIXTURES['new-game-logo-fonts']?.head).toBe(fixture.head);
 });
