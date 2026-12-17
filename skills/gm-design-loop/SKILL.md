@@ -70,8 +70,9 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
    matching-concept loop; include the score JSON and side-by-side in ready posts. A fix list quotes only features
    visible in the creator's own concept, and the comparison's concept panel is his file. When tuning stalls, change the
    structure (how the shape is built), not the parameters (Kevin, 2026-11-10).
-6. **Fold in every note** from the last verdict and carry earlier notes forward (`gm-design-review`, "The verdict
-   comes back").
+6. **Use Kevin's words** from the latest verdict and link the source. On the existing card, pair each request with the
+   response and the media that demonstrates it. Carry unresolved notes forward (`gm-design-review`, "What a round
+   shows").
 7. **Show the thing itself:** about ten options (at most three in a mock round), each with its own media and caption,
    one option set per screen (`gm-design-review`, "What a round shows").
 8. **Verify by looking** (`gm-verify`) before anything is sent: stills at 390x844, 844x390, 820x1180 and 1180x820, a
@@ -85,6 +86,14 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
 10. **Persist what was decided:** record what the approved round leaves to build on (`gm decisions answer <id> <label>
     --reuse <path> --generator <script>`) and keep `games/<game>/design/MEDIA.md` current. A direction change retires
     the old targets in the game's `decisions.json` and holds the old-look tickets in the same hour.
+
+## Protect an approved game round
+
+Record Kevin's approval in the game decision inventory with the [approved state and media fields](../gm-core/references/decision-inventory.md#approved-state-and-media).
+Use the same scenario and viewport for the new still. Run `gm check approved-state` against the built game and fix any
+lost approved element before the PR is ready. Attach the comparison from the check to the existing review card.
+For a requested change to a locked element, cite Kevin's new direction and append the superseding approval with its
+own head and evidence. Keep the earlier record so the original can be recovered.
 
 ## Game screens: replicate the design source
 Kevin 2026-12-05: "prototype is still often far uglier than mocks" (Blobs versus board and select).

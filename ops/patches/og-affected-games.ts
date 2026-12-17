@@ -15,6 +15,8 @@ let shared = paths.some((p) => p === 'tsconfig.base.json' || p.startsWith('packa
 for (const p of paths) {
   const match = /^games\/([^/]+)\//.exec(p);
   if (match) games.add(match[1]);
+  const inventory = /^docs\/([a-z0-9][a-z0-9-]*)\/decisions\.json$/.exec(p);
+  if (inventory) games.add(inventory[1]);
 }
 const changedOld = (old: Record<string, unknown>, next: Record<string, unknown>) =>
   Object.keys(old).some((k) => !(k in next) || JSON.stringify(old[k]) !== JSON.stringify(next[k]));

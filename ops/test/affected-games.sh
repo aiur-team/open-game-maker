@@ -34,6 +34,11 @@ printf 'docs\n' > "$tmp/README.md"
 git -C "$tmp" add .
 git -C "$tmp" commit -qm docs
 assert_selection 0
+mkdir -p "$tmp/docs/alpha"
+printf '[]\n' > "$tmp/docs/alpha/decisions.json"
+git -C "$tmp" add .
+git -C "$tmp" commit -qm 'record game approval'
+assert_selection $'0\nalpha'
 printf 'overrides:\n  old: changed\n' > "$tmp/pnpm-workspace.yaml"
 git -C "$tmp" add .
 git -C "$tmp" commit -qm override
