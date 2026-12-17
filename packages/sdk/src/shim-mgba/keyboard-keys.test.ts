@@ -10,20 +10,20 @@ import { GBA_CONTROL_BINDINGS } from './manifest.js';
 const A = 8;
 const START = 3;
 
-function keyboardGame() {
+function keyboardGame(hostMenu = true) {
   const canvas = document.createElement('canvas');
   const send = vi.fn();
   const requestPause = vi.fn();
-  const host = createHostInput(send, requestPause);
+  const host = createHostInput(send, requestPause, hostMenu);
+  /* Raw keys go to the host, which opens the OGM menu on Escape (pointer-overlay, frame-input). */
   const rawKeys: RawKey[] = [];
   const keyboard = new KeyboardInput(
     canvas,
-    GBA_CONTROL_BINDINGS,
+    hostMenu ? GBA_CONTROL_BINDINGS : { Escape: 'start', ...GBA_CONTROL_BINDINGS },
     (actions: Record<string, ActionValue>) => host.accept({ playerIndex: 0, tick: 1, source: 'keyboard', actions }),
-    (key) => {
-      rawKeys.push(key);
-      if (key.code === 'Escape' && key.down) requestPause();
-    },
+    (key) => rawKeys.push(key),
+    ['Escape'],
+    !hostMenu,
   );
   const key = (type: 'keydown' | 'keyup', code: string) =>
     canvas.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
@@ -42,16 +42,28 @@ it('sends Enter to the game as A and never opens the OGM menu', () => {
   expect(rawKeys).toEqual([]);
 });
 
-it('opens the OGM menu on Esc without pressing any game button', () => {
+it('hands Esc to the host for the OGM menu without pressing any game button', () => {
   const { send, requestPause, rawKeys, key } = keyboardGame();
   key('keydown', 'Escape');
   key('keyup', 'Escape');
-  expect(requestPause).toHaveBeenCalledTimes(1);
   expect(rawKeys).toEqual([
     { code: 'Escape', down: true },
     { code: 'Escape', down: false },
   ]);
   expect(send).not.toHaveBeenCalled();
+  expect(requestPause).not.toHaveBeenCalled();
+});
+
+it('presses START on Esc where the host has no OGM menu', () => {
+  const { send, requestPause, rawKeys, key } = keyboardGame(false);
+  key('keydown', 'Escape');
+  key('keyup', 'Escape');
+  expect(send.mock.calls).toEqual([
+    [0, START, 1],
+    [0, START, 0],
+  ]);
+  expect(rawKeys).toEqual([]);
+  expect(requestPause).not.toHaveBeenCalled();
 });
 
 it('binds no key to START, which the OGM menu passes on when it closes', () => {
