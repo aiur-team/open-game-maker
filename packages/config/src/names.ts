@@ -142,24 +142,9 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'games origin deploy.sh bakes into the app build (same as OGM_GAMES_ORIGIN)',
   },
-  {
-    name: 'VITE_API_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'leave empty: the public app reaches the API through its same-site /api proxy',
-  },
-  {
-    name: 'OGM_API_PROXY_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: "API origin Netlify's same-site /api and /auth proxy forwards to (https://<tailnet-host>:8443)",
-  },
-  {
-    name: 'VITE_ASSET_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'origin the public app reads game bytes, media and blobs from, never Netlify (same as OGM_PUBLIC_ASSET_ORIGIN)',
-  },
+  { name: 'VITE_API_ORIGIN', unit: 'web', kind: 'url', doc: 'leave empty: the app reaches the API via its /api proxy' },
+  { name: 'OGM_API_PROXY_ORIGIN', unit: 'web', kind: 'url', doc: 'API origin the /api and /auth proxy forwards to' },
+  { name: 'VITE_ASSET_ORIGIN', unit: 'web', kind: 'url', doc: 'non-Netlify origin for game bytes, media and blobs' },
   {
     name: 'VITE_ICE_URLS',
     unit: 'web',

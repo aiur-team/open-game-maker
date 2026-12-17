@@ -4,9 +4,8 @@ import { authorizedGrant } from './authorized-grant.js';
 import { authorizedPreview } from './authorized-preview.js';
 import { authorizedLive } from './authorized-live.js';
 import { matchingFrameBinding } from './frame-bindings.js';
-import { allowedArtifactRequest } from './app-origin.js';
+import { allowedArtifactRequest, sessionHeaders } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
-import { sessionHeaders } from './asset-token.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 
 // The response is always an attachment: untrusted game HTML and scripts must never execute on the app origin.

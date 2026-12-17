@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
 import { isPublicApiRequest, isTrustedAppOrigin } from '../app/browser-origins.js';
+export { sessionHeaders } from './asset-token.js';
 
 /** The app's parent window is trusted, never an opaque game frame or another same-site sibling. */
 export function allowedArtifactRequest(c: Context<ApiBindings>): boolean {

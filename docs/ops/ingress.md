@@ -16,8 +16,8 @@ https://<tailnet-host>:10000/g/<gameId>/<buildId>/   games origin (OGM-007)     
 https://<tailnet-host>/ (443) and :80  untouched (pre-existing tailnet-only serves)
 ```
 
-Cookie-based requests stay on the app host through its proxy; the asset origin authorizes with signed tokens. Sockets connect to the 8443 ingress with short-lived
-tokens (OGM-011, OGM-052).
+Cookie-based requests stay on the app host through its proxy; the asset origin authorizes with signed tokens.
+Sockets connect to the 8443 ingress with short-lived tokens (OGM-011, OGM-052).
 
 ## Netlify routes
 

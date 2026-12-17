@@ -4,11 +4,10 @@ import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { authorizedPreview } from './authorized-preview.js';
-import { mediaProtection } from './app-origin.js';
+import { mediaProtection, sessionHeaders } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
 import { currentArtifactSession } from './current-session.js';
-import { sessionHeaders } from './asset-token.js';
 import { artifactEpoch } from './session-grants.js';
 import { issueLegacyFrameGrant } from './legacy-frame.js';
 
