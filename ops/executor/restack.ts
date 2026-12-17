@@ -164,9 +164,10 @@ function prepareReplacement(options: Options, intent: Intent, receipt: Receipt, 
     )
   )
     return false;
-  const prepared = prepareStack(state, remote, main, parent, stack);
+  let prepared;
   let retained = false;
   try {
+    prepared = prepareStack(state, remote, main, parent, stack);
     if (
       !stack.every((pull) => confirmed(api, pull)) ||
       !sameMain(remote, main, prepared.repo) ||
@@ -181,8 +182,12 @@ function prepareReplacement(options: Options, intent: Intent, receipt: Receipt, 
     record(path, receipt);
     removeRepos(intent, state, true);
     return true;
+  } catch (error) {
+    if (error instanceof RestackConflict)
+      notify(api, receipt, path, error.pull, parent, 'a rebase conflict needs resolution');
+    throw error;
   } finally {
-    if (!retained) prepared.dispose();
+    if (!retained) prepared?.dispose();
   }
 }
 

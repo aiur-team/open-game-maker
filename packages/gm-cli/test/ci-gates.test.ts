@@ -13,13 +13,13 @@ const noShards = '{"include":[]}';
 const someShards = '{"include":[{"shard":"web 1/2","suite":"web"}]}';
 const commands = (job: string) => (jobs[job].steps as Step[]).map((step) => step.run ?? '').join('\n');
 
-describe('job graph', () => {
-  it('tests PR heads and restack pushes on all bases without rerunning on body edits', () => {
-    expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened', 'ready_for_review'] });
-    expect(triggers.push.branches).toEqual(['main']);
-    expect(triggers.merge_group.branches).toEqual(['main']);
-  });
+it('tests PR heads and restack pushes on all bases without rerunning on body edits', () => {
+  expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened', 'ready_for_review'] });
+  expect(triggers.push.branches).toEqual(['main']);
+  expect(triggers.merge_group.branches).toEqual(['main']);
+});
 
+describe('job graph', () => {
   it('runs the static gates before the heavy jobs start', () => {
     for (const gate of [
       'source-size.mjs',

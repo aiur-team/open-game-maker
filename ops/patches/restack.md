@@ -25,13 +25,16 @@ duplicate conflict notes. `--dry-run` does not write receipts or comments.
 
 1. Before enabling green checks on non-main bases, follow the [core batch cutover](core-batch.md#cutover). The legacy live
    `ship-on-green.sh` and `automerge.sh` can select a green PR on any base. Retire both before enabling all-base CI.
-   Use the trusted checkout, set `CORE_BATCH_RESTACK=1` in `~/.config/ogm/env/core-batch.env`, and run
+   Use the trusted checkout, set `CORE_BATCH_RESTACK=1` in `~/.config/ogm/env/core-batch.env`, and point
+   `CORE_BATCH_QUEUE_FILE` at the Executor's ranked ticket file while the Aiur daemon is paused. Run
    `executor/core-batch.sh --dry-run` with the service environment. The existing batch lock protects the restack pass.
 2. Update `.aiur/prompt.md` in both live worker source checkouts, core and Open Games. The Executor's
    `agent-context.sh` prints those locations and the Codex launcher renders the same files. Replace the last sentence
    of **Step 0** (beginning “Always branch from fresh origin/main”) with the following. Apply the same explicit-ticket
-   condition to the direct-blocker exception in the launcher's `codex-driver/aiur-sections.md`. Verify both rendered
-   prompts include the new guidance on the next worker launch. The tracked game-repository template already covers new prompts.
+   condition to the direct-blocker exception in the launcher's `codex-driver/aiur-sections.md` and to the
+   `--base main` default in `codex-driver/driver-overrides.md`. Since the driver override takes precedence,
+   it must allow the prerequisite PR's head as the base when the ticket explicitly asks for a stack. Verify both
+   rendered prompts include the default and that exception. The tracked game-repository template covers new prompts.
 
    > Start your branch from fresh `origin/main` and declare prerequisites as ticket dependencies. Stack your PR on
    > a prerequisite branch only when the ticket explicitly asks for a stack.
@@ -51,7 +54,12 @@ bump also resolves merged PR metadata by its old head name. Verify that lookup o
 
 ## Two-PR proof
 
-Create a bottom PR to main and a top PR to the bottom branch. Record the top PR's head SHA and its successful
+Use a trusted checkout of the approved test repository for the batch runner. Set `CORE_BATCH_REPO` to that repository,
+`CORE_BATCH_STATE_DIR` to a fresh scratch directory, and verify `CORE_BATCH_REMOTE` resolves to the same test repository
+before running the proof. Use the test repository's ruleset and queue.
+
+Create a bottom PR to main and a top PR to the bottom branch. Link each PR to its test ticket per the runner's
+existing rules. Record the top PR's head SHA and its successful
 `required` run with the bottom branch as the base. Merge the bottom through the intended merge writer. Verify that
 the bottom branch is deleted and the top retargets to main. Wait for the Executor to publish the refreshed head.
 Record the new SHA and the `synchronize` run whose event base is main. If using the core batch runner, record the
