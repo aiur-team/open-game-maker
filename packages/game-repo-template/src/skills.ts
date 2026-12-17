@@ -43,13 +43,15 @@ function hasPack(dir: string): boolean {
   return existsSync(dir) && skillNames(dir).length > 0;
 }
 
-/** Preference content participates in the shared pack version used by workers and local sync. */
+/** Shared preferences and asset policy participate in the pack version used by workers and local sync. */
 export function skillPackVersion(dir: string, baseVersion: string): string {
   const file = join(dir, 'gm-core', 'SKILL.md');
   const content = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const section = /<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/.exec(content)?.[0] ?? '';
+  const assetPolicy = /<!-- game-owned-assets:start -->[\s\S]*?<!-- game-owned-assets:end -->/.exec(content)?.[0];
   const releaseSkill = join(dir, 'gm-release-version', 'SKILL.md');
   const hash = createHash('sha256').update(section);
+  if (assetPolicy) hash.update('\0').update(assetPolicy);
   if (existsSync(releaseSkill)) hash.update('\0').update(readFileSync(releaseSkill, 'utf8'));
   const digest = hash.digest('hex').slice(0, 16);
   return `${baseVersion}+${digest}`;

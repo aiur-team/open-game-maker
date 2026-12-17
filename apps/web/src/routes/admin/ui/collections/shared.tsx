@@ -51,12 +51,12 @@ export function SegmentedDemo({
   );
 }
 
-export function ActivityViewsDemo() {
+export function ActivityViewsDemo({ touch = false }: { touch?: boolean }) {
   const [value, setValue] = useState('list');
   return (
     <GlassSegmented
       label="View"
-      appearance="icons"
+      appearance={touch ? 'touch-icons' : 'icons'}
       value={value}
       onValueChange={setValue}
       options={[

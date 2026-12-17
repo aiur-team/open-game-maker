@@ -46,6 +46,8 @@
 
 .picture-review-question {
   padding-inline: max(14px, var(--safe-l)) max(14px, var(--safe-r));
+  border: 1px solid var(--ogm-role-needs-you);
+  border-radius: var(--ogm-radius-md);
 }
 
 .picture-review-question h1 {

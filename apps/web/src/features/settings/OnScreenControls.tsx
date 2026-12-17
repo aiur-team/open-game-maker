@@ -22,11 +22,12 @@ export function OnScreenControls({
         <span>On-screen controls</span>
         <GlassSegmented
           label="On-screen controls"
+          appearance="touch-icons"
           value={settings.onScreenControls ?? 'auto'}
           options={[
-            { value: 'auto', label: 'Auto' },
-            { value: 'show', label: 'Show' },
-            { value: 'hide', label: 'Hide' },
+            { value: 'auto', label: <Icon name="sparkle" />, ariaLabel: 'Automatic' },
+            { value: 'show', label: <Icon name="eye" />, ariaLabel: 'Show' },
+            { value: 'hide', label: <Icon name="eyeOff" />, ariaLabel: 'Hide' },
           ]}
           onValueChange={(value) => onChange({ onScreenControls: value as 'auto' | 'show' | 'hide' })}
         />

@@ -7,13 +7,13 @@ import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { renderDaemonFiles } from '../src/daemon-files.js';
 
-it('uploads the three staged asset inventories even when the build rewrites its ignored local copies', () => {
+it('uses the staged asset library and uploads the pinned inventories even if the build rewrites local copies', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-hook-inventory-'));
   const repo = join(scratch, 'repo');
   const game = join(repo, 'games', 'fixture');
   const host = join(scratch, 'host');
   const archive = join(scratch, 'build.tgz');
-  const files = ['assets.lock.json', 'loading-assets.json', 'host-media/assets.lock.json'];
+  const files = ['assets.lock.json', 'assets.inventory.json', 'loading-assets.json', 'host-media/assets.lock.json'];
   const env = {
     HOME: scratch,
     PATH: [host, ...(process.env.PATH ?? '').split(':').filter((part) => !part.includes('/.aiur-runtime/'))].join(':'),
@@ -59,7 +59,8 @@ esac`,
     writeCommand('codex', 'while [[ "$1" != -- ]]; do shift; done\nshift\nexec "$@"');
     writeCommand(
       'pnpm',
-      `if [[ "$2" == build ]]; then
+      `if [[ -z "\${OGM_PUBLISH_STAGED_ASSETS:-}" || "$OGM_PUBLISH_STAGED_ASSETS" != "$OGM_ASSETS_ROOT" ]]; then exit 1; fi
+if [[ "$2" == build ]]; then
   mkdir dist
   echo '<!doctype html>' > dist/index.html
   ${files.map((file) => `echo '{}' > '${file}'`).join('\n  ')}

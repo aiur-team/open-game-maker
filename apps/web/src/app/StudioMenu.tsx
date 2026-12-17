@@ -36,6 +36,7 @@ import { JobConversationModal } from '../features/build-chat/JobConversationModa
 import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
+import { ownerAnswerScope } from '../features/worker-builds/useAnsweredReviews';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
@@ -315,7 +316,6 @@ export function StudioMenu() {
         : decisions.commands.filter((command) => 'source' in command || command.game_id === gameId),
     [decisions.commands, gameId],
   );
-
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -345,7 +345,6 @@ export function StudioMenu() {
       document.removeEventListener('keydown', escape);
     };
   }, [open, setOpen]);
-
   useEffect(() => {
     if (open && libraryMenu && fullMenu) libraryClose.current?.focus();
   }, [open, libraryMenu, fullMenu]);
@@ -1051,6 +1050,7 @@ export function StudioMenu() {
           }}
           creatorId={reviewPrincipal}
           gamePath={gamePath}
+          answerScope={ownerAnswerScope(ownedGames, commandPrincipal, session?.session?.id, !decisions.denied)}
           title={(gameId && gameTitles.get(gameId)) || 'Menu'}
           onBug={() => toggleSheet('bug')}
           onActivity={
@@ -1136,6 +1136,7 @@ export function StudioMenu() {
               (!deck.scopedKeys || deck.scopedKeys.includes(`${command.game_id}:${command.decision_id}`)),
           )}
           first={deck.command}
+          owner={deck}
           onClose={() => setDeck(undefined)}
         />
       ) : null}
@@ -1355,7 +1356,6 @@ function buildAnnouncements(
 function buildName(job: MemberJob, names: ReadonlyMap<string, string | undefined>): string {
   return names.get(job.gameId) ?? job.plan.title;
 }
-
 function buildStage(job: MemberJob): string {
   if (job.stageText) return job.stageText;
   if (job.stage) return JOB_STAGE_WORDS[job.stage];
