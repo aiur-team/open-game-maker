@@ -1,0 +1,14 @@
+{
+  "id": "Saves.dc.html",
+  "order": 65536,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Cloud saves (#2618)",
+    "page": "future",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

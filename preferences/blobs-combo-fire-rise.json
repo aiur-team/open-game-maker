@@ -1,0 +1,15 @@
+{
+  "id": "blobs-combo-fire-rise",
+  "date": "2026-12-16",
+  "quote": "you embedded the fire inside the bar, add it back so it comes out the top",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7788894336",
+  "scope": "game:blobs",
+  "topic": "versus-combo-fire-placement",
+  "value": "fire-rises-above-meter",
+  "owner_ticket": 3183,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review the moving flame above the fill with the soft edges visible."
+  },
+  "status": "active"
+}

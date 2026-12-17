@@ -1,0 +1,13 @@
+{
+  "id": "AdminMailOpen.dc.html",
+  "order": 229376,
+  "board": {
+    "x": 10670,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Admin: mail message",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "V2CellarArena.dc.html",
+  "order": 295936,
+  "board": {
+    "x": 0,
+    "y": 300,
+    "w": 390,
+    "h": 844,
+    "title": "Goblin Cellar · Arena",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

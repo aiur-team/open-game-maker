@@ -1,0 +1,14 @@
+{
+  "id": "NgFonts.dc.html",
+  "order": 20480,
+  "board": {
+    "x": 2820,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "8 Fonts",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

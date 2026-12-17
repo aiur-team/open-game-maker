@@ -3,6 +3,7 @@ import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from 
 import { vi, type Mock } from 'vitest';
 
 import { HostBridge, type HostBridgeOptions } from './bridge.js';
+import { liveEditReply } from './bridge.live-edit.fixture.js';
 
 export const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
   protocol: 1,
@@ -59,6 +60,8 @@ async function reply<R>(
 ): Promise<R> {
   requests.push(message);
   requestTimeouts.push(timeout);
+  const live = liveEditReply(message, captureResponse);
+  if (live) return live as R;
   if (message.t === 'capture.still' && captureUnavailable) throw new Error('capture unavailable');
   if (message.t === 'capture.still' && captureResponse !== undefined)
     return { ...(captureResponse as object), replyTo: message.id } as R;

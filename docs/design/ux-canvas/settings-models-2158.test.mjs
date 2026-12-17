@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
 
 const control = (root, group) => root.querySelector(`[aria-labelledby="${group}"]`);
 const options = (root, group) => [...control(root, group).querySelectorAll('button, option')];
@@ -26,7 +27,7 @@ const choose = (root, group, name) => {
 
 describe('Model, class and effort by page (#2158)', () => {
   it('places the ticket variants and their context beside the existing Ticket board', () => {
-    const canvas = JSON.parse(readFileSync('docs/design/ux-canvas/project/canvas.json', 'utf8'));
+    const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
     const ticket = canvas.order.indexOf('WorkflowProgress.dc.html');
     expect(canvas.order.slice(ticket + 1, ticket + 3)).toEqual([
       'SettingsModels2158Ticket.dc.html',

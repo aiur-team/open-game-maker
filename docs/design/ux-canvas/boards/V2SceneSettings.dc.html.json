@@ -1,0 +1,14 @@
+{
+  "id": "V2SceneSettings.dc.html",
+  "order": 324608,
+  "board": {
+    "x": 1410,
+    "y": 8704,
+    "w": 390,
+    "h": 844,
+    "title": "Scene 4 · Settings: type, theme, floors, pool",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

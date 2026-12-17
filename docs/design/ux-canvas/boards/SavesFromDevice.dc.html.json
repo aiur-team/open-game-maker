@@ -1,0 +1,12 @@
+{
+  "id": "SavesFromDevice.dc.html",
+  "order": 280576,
+  "board": {
+    "x": 3760,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Saves: copy from device (#2670)"
+  }
+}

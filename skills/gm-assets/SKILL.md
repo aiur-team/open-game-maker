@@ -16,12 +16,10 @@ Order: **installed packs → free online packs → variants of what we have → 
 
 ## Search what we have
 
-Use `gm assets search <words> --allowed` in a game workspace and `gm assets info <id>` to inspect provenance and rights.
-Also run a separate `gm assets search <words> --kind tool` for **tools** (code libraries, shaders, generators and
-techniques such as `xprite-phase` for snow on pixel art) before drawing or coding. Tool discovery does not authorize
-using an item outside the game's allowlist; check its rights and the ticket's permission before adopting it. Add
-`--use all` to see tools whose licence nobody has confirmed yet. Name in the workpad what the
-search found, packs and tools, or that nothing fit (preference
+Inspect provenance and rights with `gm assets info <id>`.
+Before drawing or coding, search tools separately with `gm assets search <words> --kind tool`. Add `--use all`
+for tools with unconfirmed licences. Check rights and allowlist permission before use. Record what the pack and tool
+searches found in the workpad (preference
 [resources-before-scratch](https://github.com/its-everdred/open-game-maker/blob/main/preferences/resources-before-scratch.json)).
 Compare suitable packs privately; never ask the creator to choose a library or tileset. Use `gm assets sheet <id> --out
 <file>` to inspect existing previews before selection. Keep licensed source images on approved private surfaces.
@@ -32,6 +30,11 @@ stderr says how many matched in each pack and where the next page starts (`--off
 whenever another pack has the kind. For a variety lineup of one kind across the set, pass the ids of that search to
 `gm assets sheet <ids...> --collections --type <kind> --out <file>` (one numbered image per pack, up to 120 ids).
 A scene's palette is several kinds per category from more than one pack, not the first pack's first ten.
+
+## Check the pack before making a piece
+
+[Inventory the pack and its siblings](../gm-asset-variants/references/pack-matching.md#check-the-pack-before-making-a-piece).
+Record what fits and what footprint, shape or join is missing before starting a variant or other new art.
 
 ## Environment assets
 
