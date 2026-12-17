@@ -9,6 +9,7 @@ import { blobUrl } from '../../lib/blob-url';
 import type { StreamedChatMessage } from './stream';
 import { usePanelNavigation } from '../editor/panel-navigation';
 import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
+import type { TicketDetailView } from '../worker-builds/TicketDetail';
 import { TicketWorkflow } from '../worker-builds/TicketWorkflow';
 import { workflowPercent, type WorkflowView } from '../worker-builds/WorkflowProgress';
 
@@ -37,6 +38,18 @@ export function useJobTicketViews(
     Boolean(editorHeader && visible),
     tab,
   );
+  // The board header's issue link (TicketChat.dc.html line 26), from the same ticket detail the Activity dialog reads.
+  const detail = useQuery({
+    queryKey: ['ticket-chat-detail', creatorId, sessionId, job?.gameId, ticket, viewId],
+    enabled: Boolean(editorHeader && visible && creatorId && job && ticket),
+    queryFn: ({ signal }) =>
+      api<TicketDetailView>(`/games/${encodeURIComponent(job!.gameId)}/tickets/${encodeURIComponent(ticket!)}/detail`, {
+        signal,
+      }),
+    retry: false,
+    refetchOnMount: 'always',
+  });
+  const issueUrl = (detail.isFetchedAfterMount && detail.isSuccess && detail.data.issueUrl) || undefined;
   useEffect(() => setTab('chat'), [scopeKey]);
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
@@ -51,6 +64,7 @@ export function useJobTicketViews(
             /* The board's header shows the request's latest still behind the title. */
             [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
           )}
+          issueUrl={issueUrl}
           onBack={closeChat}
         />
         <TicketChatTabs tab={tab} onTab={setTab} />

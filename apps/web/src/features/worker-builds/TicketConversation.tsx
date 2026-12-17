@@ -158,6 +158,7 @@ export function TicketConversation({
             titleId={id}
             percent={header.percent}
             image={latestImage}
+            conversationUrl={'source' in ticket ? undefined : `/g/${encodeURIComponent(ticket.gameId)}?mode=edit`}
             issueUrl={header.issueUrl}
             onBack={onClose}
           />
@@ -223,7 +224,6 @@ export function TicketConversation({
               ticket={ticket.ticket}
               creatorId={creatorId}
               activity={showArtifacts}
-              onReviews={() => setTab('reviews')}
             />
           )}
           {tab === 'chat' && !conversation.isError && sendError && (

@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens the Ticket view outside messages and retains ordinary reviews', async () => {
+it('opens the Ticket view outside messages with the board header and no Reviews control', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
@@ -62,14 +62,16 @@ it('opens the Ticket view outside messages and retains ordinary reviews', async 
   expect(await screen.findByText('A chat message')).toBeVisible();
   const navigation = screen.getByRole('group', { name: 'Conversation' });
   fireEvent.click(within(navigation).getByRole('button', { name: 'Ticket' }));
-  expect(await screen.findByText('Build started')).toBeVisible();
+  // The board bolds the stage name: <b>Build</b> started.
+  expect(
+    await screen.findByText((_, node) => node?.textContent === 'Build started' && node.tagName === 'SPAN'),
+  ).toBeVisible();
   expect(screen.queryByText('A chat message')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Review Build' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
-  expect(await screen.findByText('Review dec_match')).toBeVisible();
-  expect(await screen.findByText('Review dec_other')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Back to ticket' }));
-  expect(await screen.findByText('Build started')).toBeVisible();
+  // Kevin (#2954 r3): "remove reviews"; the board's Ticket tab has no Reviews control.
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
+  // TicketChat.dc.html line 25: the header's game conversation orb.
+  expect(screen.getByRole('link', { name: 'Open game conversation' })).toHaveAttribute('href', '/g/game?mode=edit');
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('A chat message')).toBeVisible();
 });

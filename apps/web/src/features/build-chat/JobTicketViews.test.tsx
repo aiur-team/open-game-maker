@@ -56,6 +56,32 @@ it('shows the filed ticket title and freshly checked workflow progress above edi
   expect(await screen.findByRole('progressbar', { name: 'Ticket progress' })).toHaveAttribute('aria-valuenow', '50');
 });
 
+it('links the Edit pane header to the ticket’s issue, as the board does', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(
+        String(url).includes('/detail')
+          ? { issueUrl: 'https://github.com/example/game/issues/57' }
+          : { workflow: null },
+      ),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Example heading={false} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('link', { name: 'Open the issue' })).toHaveAttribute(
+    'href',
+    'https://github.com/example/game/issues/57',
+  );
+});
+
+/** Workflow reads go to `read`; the header's issue-link detail read answers with no link. */
+const workflowReads = (read: () => Promise<Response>) =>
+  vi.fn(async (url: RequestInfo | URL) => (String(url).includes('/detail') ? Response.json({}) : read()));
+
 it('hides cached editor progress when the chat reopens until access is checked again', async () => {
   let reads = 0;
   let rejectRead!: (response: Response) => void;
@@ -64,7 +90,7 @@ it('hides cached editor progress when the chat reopens until access is checked a
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
+    workflowReads(async () =>
       ++reads === 1
         ? Response.json({
             workflow: {
@@ -98,7 +124,7 @@ it('starts a fresh header check when chat reopens during an earlier pending read
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (++reads === 1 ? first : Response.json({}, { status: 403 }))),
+    workflowReads(async () => (++reads === 1 ? first : Response.json({}, { status: 403 }))),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const show = (visible: boolean) => (
@@ -128,7 +154,7 @@ it('keeps checked progress visible while a background refresh is in flight', asy
   };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (++reads === 1 ? Response.json(data) : pending)),
+    workflowReads(async () => (++reads === 1 ? Response.json(data) : pending)),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

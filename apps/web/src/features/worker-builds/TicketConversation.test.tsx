@@ -169,11 +169,6 @@ it('sends an image to the ticket and shows it in the thread', async () => {
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ text: 'Like this', attachments: ['a_1'] });
 });
 
-async function openTicketReviews() {
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-}
-
 it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', async (initialTab) => {
   vi.stubGlobal(
     'fetch',
@@ -222,29 +217,32 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
   }
   expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   expect(within(sections).getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
-  await openTicketReviews();
-  expect(within(sections).getByRole('button', { name: 'Ticket' })).toHaveAttribute('aria-pressed', 'true');
-  expect(await screen.findByText('Past review', {}, { timeout: 30000 })).toBeVisible();
+  fireEvent.click(within(sections).getByRole('button', { name: 'Ticket' }));
+  expect(await screen.findByText('Ticket timeline')).toBeVisible();
+  // Kevin (#2954 r3): "remove reviews". The Ticket tab is the board's, with no Reviews control.
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   expect(screen.queryByText('Chat message')).toBeNull();
   fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('Chat message')).toBeVisible();
 });
 
-it('keeps an unfinished review when switching tabs', async () => {
+it('opens on a review from Activity', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
       const body = path.includes('/conversation')
         ? { messages: [] }
-        : path.includes('/commands')
-          ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
-          : path.includes('/reviews')
-            ? { reviews: [] }
-            : path.includes('/previews')
-              ? { previews: [] }
-              : { rounds: [] };
-      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+        : path.includes('/reviews')
+          ? {
+              reviews: [
+                { id: 'r1', ticket: '12', title: 'Past review', notes: '', likes: [], dislikes: [], at: '2026-01-01' },
+              ],
+            }
+          : path.includes('/commands')
+            ? { commands: [] }
+            : { rounds: [], previews: [] };
+      return Response.json(body);
     }),
   );
   render(
@@ -252,16 +250,12 @@ it('keeps an unfinished review when switching tabs', async () => {
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
         creatorId="owner"
+        initialTab="reviews"
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  await openTicketReviews();
-  const note = await screen.findByLabelText('Review note', {}, { timeout: 30000 });
-  fireEvent.change(note, { target: { value: 'Keep this' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
-  await openTicketReviews();
-  expect(screen.getByLabelText('Review note')).toHaveValue('Keep this');
+  expect(await screen.findByText('Past review', {}, { timeout: 30000 })).toBeVisible();
 });
 
 it('opens Reviews when the conversation service is unavailable', async () => {
@@ -288,11 +282,10 @@ it('opens Reviews when the conversation service is unavailable', async () => {
       />
     </QueryClientProvider>,
   );
+  expect(await screen.findByLabelText('Review note', {}, { timeout: 30000 })).toBeVisible();
+  expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
-  await openTicketReviews();
-  expect(await screen.findByLabelText('Review note')).toBeVisible();
-  expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
 });
 
 it.each([
@@ -339,20 +332,15 @@ it.each([
   );
   expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
   expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
-  expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
-  expect(screen.queryByText('Working')).not.toBeInTheDocument();
-  await openTicketReviews();
 
   finishConversation(Response.json({ error }, { status }));
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
   expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
-  await openTicketReviews();
   expect(screen.getByRole('alert')).toHaveTextContent('Could not load this conversation.');
-  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
 });
 
 it("gives the composer two-way voice with the ticket's Conversation", async () => {

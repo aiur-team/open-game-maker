@@ -42,11 +42,11 @@ it('shows real stages and the waiting review as the board’s eye and round card
   expect(within(stages).getByLabelText('Prototype: skipped')).toBeVisible();
   expect(within(stages).getByLabelText('Build: complete')).toBeVisible();
   expect(within(stages).getByLabelText('Check: waiting to start')).toBeVisible();
-  expect(within(stages).getByLabelText('Build review waiting')).toHaveClass('ogm-accent-warn');
+  expect(within(stages).getByLabelText('Build review waiting')).toHaveClass('review-gate', 'waiting');
   expect(within(stages).queryByRole('link')).toBeNull();
   expect(within(stages).queryByRole('button')).toBeNull();
-  const next = screen.getByText('Round 2').closest('.workflow-next')!;
-  expect(next).toHaveClass('ogm-tone-warn');
+  const next = screen.getByText('Round 2').closest('.next-review')!;
+  expect(next).toHaveStyle({ '--k': 'var(--orange)' });
   expect(within(next as HTMLElement).getByText('Ready for your review')).toBeVisible();
   expect(screen.queryByText('Time estimate unavailable')).toBeNull();
   expect(screen.queryByText(/Link unavailable/)).toBeNull();
@@ -67,8 +67,8 @@ it('names the next review after its stage in the board’s purple card while wor
       }}
     />,
   );
-  const next = screen.getByText('Build review').closest('.workflow-next')!;
-  expect(next).toHaveClass('ogm-tone-live');
+  const next = screen.getByText('Build review').closest('.next-review')!;
+  expect(next).toHaveStyle({ '--k': 'var(--purple)' });
   expect(within(next as HTMLElement).getByText('After Build')).toBeVisible();
   expect(screen.queryByLabelText('Build review waiting')).toBeNull();
 });
@@ -89,7 +89,7 @@ it('shows actual parallel lanes and does not mark an agent-only gate as a creato
   expect(screen.getByText('Props')).toBeVisible();
   // The board's grey pill names the lane a waiting lane depends on.
   expect(screen.getByText('Waits on Art')).toBeVisible();
-  expect(screen.getByRole('progressbar', { name: 'Props steps complete' })).toHaveClass('ogm-progress-waiting');
+  expect(screen.getByRole('progressbar', { name: 'Props steps complete' })).toHaveClass('bar', 'dash');
 });
 
 it('keeps a lane waiting when its work is done but its review gate is not', () => {
@@ -105,7 +105,7 @@ it('keeps a lane waiting when its work is done but its review gate is not', () =
       }}
     />,
   );
-  const lane = screen.getByText('Modeling').closest('.workflow-lane')!;
+  const lane = screen.getByText('Modeling').closest('.lane')!;
   expect(within(lane as HTMLElement).getByText('Waiting')).toBeVisible();
   expect(within(lane as HTMLElement).queryByText('Done')).toBeNull();
 });
@@ -125,7 +125,7 @@ it('shows the finished state only when every applicable stage and review is comp
   expect(screen.getByRole('heading', { name: 'Finished 2' })).toBeVisible();
   expect(screen.getAllByText('Done')).toHaveLength(2);
   expect(screen.queryByText('Unused')).toBeNull();
-  expect(document.querySelector('.workflow-next')).toBeNull();
+  expect(document.querySelector('.next-review')).toBeNull();
 
   rerender(<WorkflowProgress workflow={workflow} />);
   expect(screen.getByRole('heading', { name: 'Working now 2' })).toBeVisible();

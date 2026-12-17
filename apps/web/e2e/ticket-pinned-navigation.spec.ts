@@ -55,8 +55,7 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
   await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
   await expect(dialog.getByLabel('Ticket details')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Reviews', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Back to ticket' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Reviews', exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });

@@ -12,12 +12,12 @@ afterEach(() => {
 function view(client: QueryClient) {
   return render(
     <QueryClientProvider client={client}>
-      <TicketWorkflow gameId="game" ticket="12" creatorId="owner" onReviews={() => {}} />
+      <TicketWorkflow gameId="game" ticket="12" creatorId="owner" />
     </QueryClientProvider>,
   );
 }
 
-it('keeps the timeline and review access available when workflow fails, then retries it', async () => {
+it('keeps the timeline available when workflow fails, then retries it', async () => {
   let attempts = 0;
   vi.stubGlobal(
     'fetch',
@@ -36,9 +36,33 @@ it('keeps the timeline and review access available when workflow fails, then ret
   view(new QueryClient());
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
   expect(await screen.findByText('Started')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Reviews' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
   expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+});
+
+it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(
+        String(url).includes('/workflow')
+          ? { workflow: null }
+          : {
+              timeline: [
+                { at: '2026-12-16T12:36:00Z', kind: 'round_started', label: 'Prototype approved', quote: null },
+                { at: '2026-12-16T12:40:00Z', kind: 'round_started', label: 'Prototypes queued', quote: null },
+              ],
+            },
+      ),
+    ),
+  );
+  view(new QueryClient());
+  const stage = await screen.findByText('Prototype');
+  expect(stage.tagName).toBe('B');
+  expect(stage.parentElement).toHaveTextContent('Prototype approved');
+  expect(screen.getByText('Prototypes queued').querySelector('b')).toBeNull();
+  expect(stage.closest('ol')).toHaveClass('well', 'timeline');
 });
 
 it('never displays a prior visit’s workflow or timeline before a fresh scope check', async () => {
@@ -116,8 +140,8 @@ it('isolates fresh checks when two views of the same ticket coexist', async () =
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const both = (first: boolean) => (
     <QueryClientProvider client={client}>
-      {first && <TicketWorkflow key="first" gameId="game" ticket="12" creatorId="owner" onReviews={() => {}} />}
-      <TicketWorkflow key="second" gameId="game" ticket="12" creatorId="owner" onReviews={() => {}} />
+      {first && <TicketWorkflow key="first" gameId="game" ticket="12" creatorId="owner" />}
+      <TicketWorkflow key="second" gameId="game" ticket="12" creatorId="owner" />
     </QueryClientProvider>
   );
   const rendered = render(both(true));
@@ -157,7 +181,7 @@ it('hides a cached creator’s data while that same mounted view rechecks access
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   const show = (creatorId: string) => (
     <QueryClientProvider client={client}>
-      <TicketWorkflow gameId="game" ticket="12" creatorId={creatorId} onReviews={() => {}} />
+      <TicketWorkflow gameId="game" ticket="12" creatorId={creatorId} />
     </QueryClientProvider>
   );
   const rendered = render(show('owner'));

@@ -1,4 +1,5 @@
-import { GlassPane, GlassProgress, GlassStatus } from '../../components/glass';
+import type { CSSProperties } from 'react';
+
 import { Icon } from '../../components/Icon';
 import './workflow-progress.css';
 
@@ -19,12 +20,6 @@ export type WorkflowView = {
 };
 
 const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check' };
-const ICONS: Record<string, string> = {
-  mock: 'picture',
-  prototype: 'play',
-  implementation: 'build',
-  verification: 'check',
-};
 const STATUS: Record<StageStatus, string> = {
   pending: 'waiting to start',
   ready: 'ready to start',
@@ -34,6 +29,16 @@ const STATUS: Record<StageStatus, string> = {
   returned: 'returned',
   superseded: 'superseded',
   skipped: 'skipped',
+};
+const NODE: Record<StageStatus, 'done' | 'current' | 'future'> = {
+  completed: 'done',
+  running: 'current',
+  ready: 'current',
+  waiting: 'current',
+  returned: 'current',
+  pending: 'future',
+  superseded: 'future',
+  skipped: 'future',
 };
 const name = (value: string) => NAMES[value] ?? value.replaceAll(/[_-]+/g, ' ').replace(/^./, (s) => s.toUpperCase());
 
@@ -51,11 +56,28 @@ function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {
   return gates.find((gate) => gate.status === 'waiting') ?? gates[0];
 }
 
+/* The board's `.bar` with its `<b>` fill (glass.css lines 93-95). */
+function Bar({ value, label, thin }: { value: number; label: string; thin?: boolean }) {
+  return (
+    <div
+      className={thin ? 'bar thin' : 'bar'}
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <b style={{ width: `${value}%` }} />
+    </div>
+  );
+}
+
+/* WorkflowProgress.dc.html line 105: `.pane.stages` with the `.stage-rail` of stage pairs. */
 function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: string }) {
   return (
-    <GlassPane className="workflow-card workflow-stages">
-      <h3>Workflow stages</h3>
-      <ol className="workflow-stage-rail" aria-label="Workflow stages">
+    <section className="pane stages" aria-label="Workflow stages and reviews">
+      <div className="section-title">Workflow stages</div>
+      <div className="stage-rail" role="list" aria-label="Workflow stages">
         {stages
           .filter((stage) => stage.kind === 'work' && stage.lane === lane)
           .map((stage) => {
@@ -63,41 +85,33 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
             const waiting = review?.status === 'waiting';
             const active = stage.status === 'running' || stage.status === 'ready' || waiting;
             return (
-              <li key={stage.id} className="workflow-stage-pair" aria-current={active ? 'step' : undefined}>
-                <div className="workflow-stage">
+              <div key={stage.id} className="stage-pair" role="listitem" aria-current={active ? 'step' : undefined}>
+                <div className="stage-unit">
                   <span
-                    className={`workflow-stage-node is-${stage.status}`}
+                    className={`stage-node ${NODE[stage.status]}`}
                     role="img"
                     aria-label={`${name(stage.id)}: ${STATUS[stage.status]}`}
                   >
-                    <Icon
-                      name={
-                        stage.status === 'completed' && stage.id !== 'implementation'
-                          ? 'check'
-                          : (ICONS[stage.id] ?? 'activity')
-                      }
-                    />
+                    {/* The board draws Build's house in every state and a tick on every other stage. */}
+                    <Icon name={stage.id === 'implementation' ? 'build' : 'stageCheck'} />
                   </span>
-                  <span>{name(stage.id)}</span>
+                  <span className="stage-name">{name(stage.id)}</span>
                 </div>
                 {/* The board's orange eye: the review this stage waits on. No link until a review card is associated. */}
                 {waiting && (
-                  <span
-                    className="workflow-review-gate ogm-accent-warn"
-                    role="img"
-                    aria-label={`${name(stage.id)} review waiting`}
-                  >
-                    <Icon name="eye" />
+                  <span className="review-gate waiting" role="img" aria-label={`${name(stage.id)} review waiting`}>
+                    <Icon name="reviewEye" />
                   </span>
                 )}
-              </li>
+              </div>
             );
           })}
-      </ol>
-    </GlassPane>
+      </div>
+    </section>
   );
 }
 
+/* WorkflowProgress.dc.html line 106: the `.lanes` of `.lane.well` rows. */
 function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[]; primary: string; finished: boolean }) {
   const lanes = [...new Set(stages.filter((stage) => stage.status !== 'skipped').map((stage) => stage.lane))].filter(
     (lane) => lane !== primary,
@@ -106,43 +120,53 @@ function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[];
   const done = (lane: string) =>
     stages.every((stage) => stage.lane !== lane || stage.status === 'completed' || stage.status === 'skipped');
   return (
-    <section aria-label="Parallel lanes" className="workflow-lanes">
-      <h3>
-        {finished || lanes.every(done) ? 'Finished' : 'Working now'} <span>{lanes.length}</span>
+    <section aria-label="Parallel lanes">
+      <h3 className="section-title">
+        {finished || lanes.every(done) ? 'Finished' : 'Working now'} <span className="count">{lanes.length}</span>
       </h3>
-      {lanes.map((lane) => {
-        const items = stages.filter((stage) => stage.lane === lane && stage.status !== 'skipped');
-        const working = items.some((stage) => stage.status === 'running');
-        const complete = items.length > 0 && items.every((stage) => stage.status === 'completed');
-        const percent = items.length
-          ? Math.round((items.filter((stage) => stage.status === 'completed').length * 100) / items.length)
-          : 0;
-        const blocker = stages.find(
-          (stage) =>
-            stage.lane !== lane &&
-            stage.status !== 'completed' &&
-            items.some((item) => item.status !== 'completed' && item.needs.includes(stage.id)),
-        );
-        return (
-          <GlassPane key={lane} className="workflow-card workflow-lane">
-            <div>
-              <b>{name(lane)}</b>
-              <GlassStatus tone={working || complete ? 'work' : 'wait'}>
-                {working ? 'Working' : complete ? 'Done' : blocker ? `Waits on ${name(blocker.lane)}` : 'Waiting'}
-              </GlassStatus>
+      <div className="lanes">
+        {lanes.map((lane) => {
+          const items = stages.filter((stage) => stage.lane === lane && stage.status !== 'skipped');
+          const working = items.some((stage) => stage.status === 'running');
+          const complete = items.length > 0 && items.every((stage) => stage.status === 'completed');
+          const percent = items.length
+            ? Math.round((items.filter((stage) => stage.status === 'completed').length * 100) / items.length)
+            : 0;
+          const blocker = stages.find(
+            (stage) =>
+              stage.lane !== lane &&
+              stage.status !== 'completed' &&
+              items.some((item) => item.status !== 'completed' && item.needs.includes(stage.id)),
+          );
+          return (
+            <div key={lane} className="lane well">
+              <div className="lane-head">
+                <b>{name(lane)}</b>
+                <span className={working || complete ? 'pill work' : 'pill wait'}>
+                  {working ? 'Working' : complete ? 'Done' : blocker ? `Waits on ${name(blocker.lane)}` : 'Waiting'}
+                </span>
+              </div>
+              {working || complete ? (
+                <Bar thin value={percent} label={`${name(lane)} steps complete`} />
+              ) : (
+                <div
+                  className="bar thin dash"
+                  role="progressbar"
+                  aria-label={`${name(lane)} steps complete`}
+                  aria-valuenow={percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                />
+              )}
             </div>
-            <GlassProgress
-              value={percent}
-              tone={working || complete ? 'work' : 'waiting'}
-              label={`${name(lane)} steps complete`}
-            />
-          </GlassPane>
-        );
-      })}
+          );
+        })}
+      </div>
     </section>
   );
 }
 
+/** The approved #3149 Ticket tab (WorkflowProgress.dc.html lines 103-107), markup and classes copied. */
 export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView; request?: string }) {
   const stages = workflow.stages;
   const primary =
@@ -159,24 +183,35 @@ export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
   const estimate = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
   return (
-    <div className="workflow-progress">
-      <GlassPane className="workflow-card workflow-request" aria-label="Request progress">
-        <div className="workflow-ask">{request || workflow.request || workflow.title}</div>
+    <div className={`workflow-state ${finished ? 'state-complete' : waiting ? 'state-review' : 'state-progress'}`}>
+      <section className="pane request" aria-label="Request progress">
+        <div className="ask">{request || workflow.request || workflow.title}</div>
         {counted.length > 0 && (
-          <div className="workflow-overall">
-            <GlassProgress value={percent} label="Workflow steps complete" />
-            <b>{percent}%</b>
+          <div className="progress-row">
+            <Bar value={percent} label="Workflow steps complete" />
+            <b className="percent">{percent}%</b>
           </div>
         )}
-        {estimate && <div className="workflow-estimate">{estimate}</div>}
-      </GlassPane>
+        {/* ponytail: no time estimate exists in the workflow or build-queue data, so "About 2 h" has no source;
+            the empty line keeps the board's spacing. Fill it when aiur reports one. */}
+        <div className="estimate">{estimate}</div>
+      </section>
       <WorkflowStages stages={stages} lane={primary} />
       <WorkflowLanes stages={stages} primary={primary} finished={finished} />
       {!finished && next && (
-        <GlassPane className="workflow-next" tint={waiting ? 'warn' : 'live'}>
-          <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
-          <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>
-        </GlassPane>
+        <div
+          className="pane tint next-review"
+          style={
+            (waiting
+              ? { '--k': 'var(--orange)', '--edge': 'var(--ticket-board-tint-edge-orange)' }
+              : { '--k': 'var(--purple)' }) as Record<string, string> as CSSProperties
+          }
+        >
+          <span>
+            <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
+            <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>
+          </span>
+        </div>
       )}
     </div>
   );

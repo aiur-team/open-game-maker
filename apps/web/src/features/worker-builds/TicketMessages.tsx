@@ -22,7 +22,7 @@ export function TicketMessages({
     <GlassChatMessage
       key={message.id ?? index}
       tone={message.actor === 'creator' ? 'self' : 'agent'}
-      className="build-chat-row text"
+      className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
     >
       {message.text}
       {message.images?.map((image) => (

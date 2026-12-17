@@ -19,6 +19,14 @@
   flex: none;
 }
 
+/* TicketChat.dc.html lines 21-26: every header orb's svg is 18px. */
+.ticket-chat-header > .orb .icon,
+.ticket-chat-header > .orb .icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
 .ticket-chat-header[data-image]::before {
   background:
     var(--ticket-image-shade),
@@ -141,7 +149,6 @@
     padding: 4px 28px 10px;
   }
 }
-
 .ticket-chat .ogm-message-agent {
   background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
 }

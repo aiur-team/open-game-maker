@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
-import { GlassButton, GlassPane } from '../../components/glass';
+import { GlassButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
 
@@ -20,20 +20,35 @@ const EVENT: Record<string, string> = {
   closed: 'Closed',
 };
 
+/* The board bolds the stage an event names: "<b>Prototype</b> approved" (WorkflowProgress.dc.html line 121). */
+function TimelineLabel({ text }: { text: string }) {
+  const stage = /^(Mock|Prototype|Build|Check)(?=\s)/u.exec(text)?.[0];
+  return (
+    <span>
+      {stage ? (
+        <>
+          <b>{stage}</b>
+          {text.slice(stage.length)}
+        </>
+      ) : (
+        text
+      )}
+    </span>
+  );
+}
+
 export function TicketWorkflow({
   gameId,
   ticket,
   creatorId,
   activity = false,
   request,
-  onReviews,
 }: {
   gameId: string;
   ticket: string;
   creatorId?: string;
   activity?: boolean;
   request?: string;
-  onReviews?(): void;
 }) {
   const viewId = useId();
   const base = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}`;
@@ -60,36 +75,31 @@ export function TicketWorkflow({
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
-    <div className="ticket-workflow" aria-label="Ticket details">
+    <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {!workflow.isFetchedAfterMount && (
-        <GlassPane className="workflow-card workflow-loading" role="status">
+        <div className="workflow-state state-loading pane state-message" role="status">
           Loading workflow…
-        </GlassPane>
+        </div>
       )}
       {workflow.isFetchedAfterMount && workflow.isError && (
-        <GlassPane className="workflow-card workflow-message" role="alert">
+        <div className="workflow-state state-error pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
-          <GlassButton size="sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
             Retry
           </GlassButton>
-        </GlassPane>
+        </div>
       )}
       {loaded &&
         (workflow.data.workflow ? (
           <WorkflowProgress workflow={workflow.data.workflow} request={request} />
         ) : (
-          <GlassPane className="workflow-card workflow-message">
+          <div className="pane state-message">
             <p>No workflow is available for this ticket yet.</p>
-          </GlassPane>
+          </div>
         ))}
-      {/* The Activity conversation keeps its existing Reviews view; the Edit chat pane has none (Kevin, #2954 r3). */}
-      {onReviews && (
-        <GlassButton size="sm" className="ticket-workflow-reviews" onClick={onReviews}>
-          Reviews
-        </GlassButton>
-      )}
-      <section aria-label="Ticket timeline">
-        <h3>Ticket timeline</h3>
+      {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
+      <section className="ticket-section" aria-label="Ticket timeline">
+        <h3 className="section-title">Ticket timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
         {detail.isFetchedAfterMount && detail.isError && (
           <div role="alert">
@@ -101,24 +111,22 @@ export function TicketWorkflow({
         )}
         {history?.length === 0 && <p>No activity yet.</p>}
         {history && history.length > 0 && (
-          <GlassPane className="workflow-card">
-            <ol className="ticket-workflow-timeline">
-              {[...history].reverse().map((entry, index) => (
-                <li key={`${entry.at}:${index}`}>
-                  {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
-                  <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
-                    {new Date(entry.at).toLocaleTimeString(undefined, {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hourCycle: 'h23',
-                    })}
-                  </time>
-                  <span>{entry.label ?? EVENT[entry.kind] ?? entry.kind.replaceAll('_', ' ')}</span>
-                  {entry.quote && <blockquote>{entry.quote}</blockquote>}
-                </li>
-              ))}
-            </ol>
-          </GlassPane>
+          <ol className="well timeline">
+            {[...history].reverse().map((entry, index) => (
+              <li key={`${entry.at}:${index}`} className="event">
+                {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
+                <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
+                  {new Date(entry.at).toLocaleTimeString(undefined, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hourCycle: 'h23',
+                  })}
+                </time>
+                <TimelineLabel text={entry.label ?? EVENT[entry.kind] ?? entry.kind.replaceAll('_', ' ')} />
+                {entry.quote && <blockquote>{entry.quote}</blockquote>}
+              </li>
+            ))}
+          </ol>
         )}
       </section>
     </div>

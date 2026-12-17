@@ -6,13 +6,14 @@ import './ticket-chat.css';
 
 /**
  * The approved #3149 ticket chat header (docs/design/ux-canvas/project/TicketChat.dc.html lines 20-28): back, the
- * request's title with its progress, and the issue link, over the request image when there is one.
+ * request's title with its progress, the game conversation and the issue link, over the request image when there is one.
  */
 export function TicketChatHeader({
   title,
   titleId,
   percent,
   image,
+  conversationUrl,
   issueUrl,
   onBack,
 }: {
@@ -20,28 +21,40 @@ export function TicketChatHeader({
   titleId?: string;
   percent?: number;
   image?: string;
+  conversationUrl?: string;
   issueUrl?: string;
   onBack(): void;
 }) {
   const issue = issueUrl && /^https?:\/\//iu.test(issueUrl) ? issueUrl : undefined;
   return (
     <GlassPinnedNav
-      className="ticket-chat-header"
+      className="ticket-chat-header top pinned-nav ticket-image-nav"
       data-image={image ? '' : undefined}
       style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
     >
-      <GlassOrb size="sm" aria-label="Back" onClick={onBack}>
+      <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={onBack}>
         <Icon name="caretLeft" />
       </GlassOrb>
-      <div className="ticket-chat-title">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {percent !== undefined && <b>{percent}%</b>}
+      <div className="ticket-chat-title ticket-title request-card">
+        <div className="wk-t">
+          <h2 id={titleId} className="h3 t">
+            {title}
+          </h2>
+          {percent !== undefined && <b className="num">{percent}%</b>}
         </div>
-        {percent !== undefined && <GlassProgress value={percent} label="Ticket progress" />}
+        {percent !== undefined && <GlassProgress className="bar thin" value={percent} label="Ticket progress" />}
       </div>
+      {conversationUrl && (
+        <a
+          className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm"
+          href={conversationUrl}
+          aria-label="Open game conversation"
+        >
+          <Icon name="conversation" />
+        </a>
+      )}
       {issue && (
-        <a className="ogm-glass-orb ogm-tone-glass ogm-size-sm" href={issue} aria-label="Open the issue">
+        <a className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm" href={issue} aria-label="Open the issue">
           <Icon name="activityExternal" />
         </a>
       )}
