@@ -26,7 +26,7 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, styleChoices, useCatalog } from './catalog';
+import { adjustStyleChoices, initialVisualPath, styleChoices, useCatalog } from './catalog';
 import { NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
@@ -577,14 +577,6 @@ function soundReviewNotes(ratings: SoundRatings): string[] {
     tracksByNote.set(note, names);
   }
   return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
-}
-
-function initialVisualPath(familyId?: string): string[] {
-  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
-  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
-  if (familyId === 'photoreal') return ['visual', 'hd'];
-  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
-  return ['visual'];
 }
 
 function validStep(value: string | null): StepKey {

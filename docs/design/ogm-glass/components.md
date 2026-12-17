@@ -61,6 +61,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Scroll parallax | `GlassScrollParallax` | Opt-in viewport tilt and art movement for cards; reduced motion stays flat. |
 | Game cover | `.cover` | Fixed aspect, badges top left. A centered, contained logo or a logo painted into the cover supplies the game's name. The fallback uses a Fredoka name over a bottom shade. Use `logo` or `logoInArt` on `GlassCover` (#2551). |
 | Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily, can select a separate 2x source, and releases either in-flight request when the tile or image changes. |
+| Count badge | `UsedInBadge` | Shows game and place usage, or an accessible pack count with `unit="pack"`. |
 | Asset scope tile | `CatalogueScopeTile` | A 4:3 image or mosaic showing the artist or style's own artwork. The check means included, the red minus means excluded, and the empty mark means clear. |
 | Catalogue search | `CatalogueSearch` | Search with dictation. Pass `clearLabel` to offer a Clear action while the field contains text. Clearing returns focus to the field. |
 | Catalogue filter | `CatalogueChip` | Toggle a catalogue filter. Set `outlined` for the Fonts filter's selected outline. |

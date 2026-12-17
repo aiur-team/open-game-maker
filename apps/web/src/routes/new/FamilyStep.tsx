@@ -1,10 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassOption, UsedInBadge } from '../../components/glass';
+import { globalTaxonomyThumbnail } from '../../components/asset-browser/taxonomy-thumbnails';
+import { useBrowserThumbnails } from '../../components/asset-browser/use-browser-thumbnails';
 import { apiMediaProps } from '../../lib/api/origin';
-import { setsForFamily, type CatalogFamily, type PickerFamily, type StyleChoice } from './catalog';
-import { fetchAdjustUsage } from './adjust-catalog';
+import { useSession } from '../../lib/api/session';
+import { showcaseThumb } from '../catalogue/api';
+import { initialVisualPath, setsForFamily, type CatalogFamily, type PickerFamily, type StyleChoice } from './catalog';
 import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
 
@@ -33,6 +36,14 @@ export function FamilyStep({
   suggestedBy?: Option;
   onOpen(id: string): void;
 }) {
+  const user = useSession().data?.user.id;
+  const [thumbnails] = useBrowserThumbnails({
+    user,
+    scope: 'allowed',
+    path: [],
+    surface: 'look',
+    hasResults: false,
+  });
   const familyOrder = ['isometric-2d', 'pixel-art', 'chunky-low-poly', 'flat-cartoon', 'sketch'];
   const rank = (id: string) => (familyOrder.indexOf(id) === -1 ? familyOrder.length : familyOrder.indexOf(id));
   return [...families]
@@ -45,6 +56,8 @@ export function FamilyStep({
         selected={selected}
         selectedPickerFamilyId={selectedPickerFamilyId}
         suggestedBy={suggestedBy}
+        thumbnails={thumbnails.data}
+        thumbnailRevision={thumbnails.dataUpdatedAt}
         onOpen={() => onOpen(family.id)}
       />
     ));
@@ -56,6 +69,8 @@ function LookChoice({
   selected,
   selectedPickerFamilyId,
   suggestedBy,
+  thumbnails,
+  thumbnailRevision,
   onOpen,
 }: {
   family: PickerFamily;
@@ -63,33 +78,73 @@ function LookChoice({
   selected?: string;
   selectedPickerFamilyId?: string;
   suggestedBy?: Option;
+  thumbnails: unknown;
+  thumbnailRevision: number;
   onOpen(): void;
 }) {
-  const packIds = [...new Set(sets.flatMap(({ packs }) => packs.map(({ id }) => id)))].sort();
-  const usage = useQuery({
-    queryKey: ['adjust-usage', packIds, true],
-    queryFn: ({ signal }) => fetchAdjustUsage(packIds, true, signal),
-    enabled: packIds.length > 0,
-    retry: false,
-    staleTime: 60_000,
+  const [failures, setFailures] = useState<{ revision: number; images: string[] }>();
+  const failedImages = failures?.revision === thumbnailRevision ? failures.images : [];
+  const packCount = new Set(sets.flatMap(({ packs }) => packs.map(({ id }) => id))).size;
+  const ownSets = sets.filter((set) => set.familyId === family.id);
+  const artSets = [...ownSets, ...sets.filter((set) => set.familyId !== family.id)];
+  const images = artSets.flatMap((set) => {
+    const stop = set.showcase?.stops[0];
+    const scene = showcaseThumb(stop?.region?.posterUrl ?? stop?.tileFallbackUrl);
+    const paths = [
+      initialVisualPath(set.familyId),
+      ...['pixel', 'lowpoly', 'flat2d', 'hd', 'unknown'].map((id) => ['visual', id]),
+    ].filter((path) => path.length > 1);
+    return [
+      scene,
+      ...set.packs.flatMap((pack) => [
+        ...paths.map((path) => globalTaxonomyThumbnail(thumbnails, [...path, pack.id])),
+        pack.thumbnailUrl ? { src: pack.thumbnailUrl } : undefined,
+      ]),
+    ];
   });
-  const image = sets.flatMap(({ packs }) => packs).find(({ thumbnailUrl }) => thumbnailUrl)?.thumbnailUrl;
+  const image = images
+    .flatMap((candidate) =>
+      candidate && 'src2x' in candidate && candidate.src2x ? [candidate, { src: candidate.src }] : [candidate],
+    )
+    .find((candidate) => candidate && !failedImages.includes(imageKey(candidate)));
+  const packCountLabel = `${packCount} ${packCount === 1 ? 'pack' : 'packs'}`;
   return (
     <GlassOption
       data-style-family={family.id}
       label={family.label}
       aria-label={family.label}
-      icon={image ? <img {...apiMediaProps(image)} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
+      aria-description={packCountLabel}
+      icon={
+        image ? (
+          <img
+            {...apiMediaProps(image.src)}
+            srcSet={'src2x' in image && image.src2x ? `${image.src} 1x, ${image.src2x} 2x` : undefined}
+            alt=""
+            onError={() =>
+              setFailures((failed) => ({
+                revision: thumbnailRevision,
+                images: [...(failed?.revision === thumbnailRevision ? failed.images : []), imageKey(image)],
+              }))
+            }
+          />
+        ) : (
+          <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />
+        )
+      }
       selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
       accent="info"
       material="look"
       badge={
         <>
           {suggestedBy && family.suggested && <SuggestedBadge genre={suggestedBy} />}
-          {usage.data !== undefined && <UsedInBadge count={usage.data} />}
+          <UsedInBadge count={packCount} unit="pack" />
         </>
       }
       onClick={onOpen}
     />
   );
+}
+
+function imageKey(image: { src: string; src2x?: string }): string {
+  return `${image.src} ${image.src2x ?? ''}`;
 }

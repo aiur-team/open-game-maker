@@ -28,6 +28,29 @@ test('opens a collection from its deep link for an admin', async ({ page }) => {
   await expect(page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' })).toBeVisible();
 });
 
+test('shows a pack count in the asset badge specimen', async ({ page }, info) => {
+  await page.route('**/*', (route) => {
+    const hostname = new URL(route.request().url()).hostname;
+    return hostname === '127.0.0.1' || hostname === 'localhost' ? route.fallback() : route.abort();
+  });
+  await installAuthRoutes(page, { signedIn: true });
+  await installMe(page, 'admin');
+  await page.goto('/admin/ui#asset-tile');
+  const specimen = page.getByTestId('specimen-asset-tile');
+  await expect(specimen.getByLabel('3 packs')).toBeVisible();
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await specimen.scrollIntoViewIfNeeded();
+    await info.attach(`library-pack-count-${viewport.width}x${viewport.height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  }
+});
+
 test('uses the shared rim on tinted cards as well as ordinary cards', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'admin');
