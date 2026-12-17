@@ -3,6 +3,7 @@ import { lstat, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import { LIBRARY_INVENTORY_FILE } from '@ogm/asset-cards';
 import { AssetsLockSchema, lockEntrySchema, type AssetsLock, type LockEntry } from '@ogm/contracts';
 import { z } from 'zod';
 
@@ -10,7 +11,7 @@ import { z } from 'zod';
 const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const gameAssetLock = 'assets.lock.json';
 const hostAssetLocks = ['loading-assets.json', 'host-media/assets.lock.json'] as const;
-export const publishAssetManifests = [gameAssetLock, ...hostAssetLocks] as const;
+export const publishAssetManifests = [gameAssetLock, ...hostAssetLocks, LIBRARY_INVENTORY_FILE] as const;
 
 async function readPublishLock(game: string): Promise<AssetsLock | null> {
   const lockPath = join(game, gameAssetLock);

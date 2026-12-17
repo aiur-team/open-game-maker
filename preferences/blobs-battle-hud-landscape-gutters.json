@@ -1,0 +1,15 @@
+{
+  "id": "blobs-battle-hud-landscape-gutters",
+  "date": "2026-12-16",
+  "quote": "move scores and levels pane to left and right gutters in horizontal mode. move fighters up, keep combos closer to bottom area, maybe under fighters",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7786262600",
+  "scope": "game:blobs",
+  "topic": "battle-hud-landscape-placement",
+  "value": "gutter-scores-and-low-combo-stamps",
+  "owner_ticket": 3183,
+  "check": {
+    "kind": "review-only",
+    "reason": "Board layout tests cover gutter separation. Review the two landscape layouts."
+  },
+  "status": "active"
+}

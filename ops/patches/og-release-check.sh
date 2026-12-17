@@ -38,6 +38,12 @@ for game in "$@"; do
   echo "== $game release gate"
   check_err=$(mktemp "${TMPDIR:-/tmp}/og-release.XXXXXX") || { echo 'release gate log unavailable; retry'; exit 2; }
   output=$(timeout --kill-after=5s "${OG_PUBLISH_CHECK_TIMEOUT:-300s}" node "$HOME/ogm-stack/packages/gm-cli/dist/index.js" publish "$game" --check --checkout "$checkout" --sha "$commit" --repo-visibility "$visibility" --json 2>"$check_err"); check_rc=$?
+  legacy_notice="$game: legacy rights allowlist applies to checks only; publishing remains blocked: https://github.com/its-everdred/open-games/issues/1961"
+  legacy=0
+  case "$game" in
+    blobs|restorebound)
+      if [ "$check_rc" = 0 ] && grep -Fxq -- "$legacy_notice" "$check_err"; then legacy=1; fi ;;
+  esac
   if [ "$check_rc" = 0 ] || [ "$check_rc" = 1 ]; then
     reasons=$(printf '%s' "$output" | node -e '
       let text = "";
@@ -47,11 +53,12 @@ for game in "$@"; do
         try {
           const v = JSON.parse(text), codes = ["path", "size", "secret", "pii", "rights", "denylist"];
           const valid = Array.isArray(v.reasons) && v.reasons.every((r) => r && codes.includes(r.code) && typeof r.detail === "string" && r.detail && (r.path === undefined || typeof r.path === "string"));
-          if (!valid || (process.argv[1] === "0" ? v.allowed !== true || v.reasons.length !== 0 : v.allowed !== false || v.reasons.length === 0)) { process.exitCode = 1; return; }
+          const legacy = process.argv[2] === "1" && v.allowed === false && v.reasons.length > 0 && v.reasons.every((r) => r.code === "rights");
+          if (!valid || (process.argv[1] === "0" ? !(v.allowed === true && v.reasons.length === 0) && !legacy : v.allowed !== false || v.reasons.length === 0)) { process.exitCode = 1; return; }
           const safe = (s) => s.replace(/[\u0000-\u001f\u007f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
           if (!v.allowed) for (const r of v.reasons) console.log(safe(r.path ? r.path + ": " + r.detail : r.detail));
         } catch { process.exitCode = 1; }
-      });' "$check_rc") || check_rc=75
+      });' "$check_rc" "$legacy") || check_rc=75
   fi
   if [ "$check_rc" != 0 ]; then
     if [ "$check_rc" = 1 ]; then
@@ -64,6 +71,10 @@ for game in "$@"; do
     rm -f -- "$check_err"
     [ "$check_rc" = 1 ] && exit 1
     exit 2
+  fi
+  if [ "$legacy" = 1 ] && [ -n "$reasons" ]; then
+    while IFS= read -r line; do printf '== %s release WARN %s\n' "$game" "$line"; done <<< "$reasons"
+    while IFS= read -r line; do printf '== %s release WARN %s\n' "$game" "$line"; done < "$check_err"
   fi
   rm -f -- "$check_err"
 done

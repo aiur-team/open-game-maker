@@ -1,7 +1,7 @@
 """List every pack and download on disk with the preprocessing steps it still lacks (core #1774).
 
-A pack is up to today's standard when it is in catalog.json, has a collection card, tags and item cards, and, for
-visual packs, a lineup or contact sheet and a set (or compatible_with) in its card. A download is anything under
+A pack is up to today's standard when it is in catalog.json and has a tagged collection card and item cards.
+Visual packs also need a lineup or contact sheet. World art needs a set or compatible_with in its card. A download is anything under
 the download folders that no pack.json or pack id names; an inbox drop is open until it has an intake.json.
 A folder holding nothing but a fetch record (sources.json) is not a download. A download triaged without becoming a
 pack (installed elsewhere, a duplicate, declined, failed) is listed under "recorded" with the outcome, reason and
@@ -83,6 +83,18 @@ def age_h(p: Path, now: float) -> float:
         return 0.0
 
 
+def needs_style_set(card: dict, describe: dict) -> bool:
+    """World art needs compatibility metadata. Shared utilities, motion and standalone effects have independent uses."""
+    if describe.get("style_family") == "any":
+        return False
+    roles = describe.get("roles")
+    if isinstance(roles, list) and "effect" in roles and all(role in ("effect", "projectile", "feedback") for role in roles):
+        return False
+    info = card.get("collection_info")
+    counts = info.get("counts") if isinstance(info, dict) else None
+    return not (isinstance(counts, dict) and counts and all(key.split("/")[0] == "anim" for key in counts))
+
+
 def audio_item_tags_covered(first: dict, more_cards) -> bool:
     """Pure music packs carry both tag dimensions on each active music card."""
     found_music = False
@@ -124,7 +136,7 @@ def pack_missing(d: Path, entry, card) -> list:
                 or (d / "sheets").is_dir()):
             missing.append("lineup")
         describe = card.get("describe") if isinstance(card.get("describe"), dict) else {}
-        if not (describe.get("set") or describe.get("compatible_with")):
+        if needs_style_set(card, describe) and not (describe.get("set") or describe.get("compatible_with")):
             missing.append("set")
     return missing
 

@@ -7,6 +7,7 @@ import { normalizeGamePath } from '../paths.js';
 import { createBlocklistLoader } from './blocklist.js';
 import { evaluateBoundary } from './evaluate.js';
 import { BoundaryInputError, buildTreeInput } from './inputs.js';
+import { withVerifiedSources } from './verified-sources.js';
 
 type GitSettings = { path?: string; home?: string; configGlobal?: string; configSystem?: string };
 
@@ -33,6 +34,7 @@ export async function checkLocalBoundary(options: {
   blocklistFile: string;
   profileNames: string[];
   gitSettings?: GitSettings;
+  assetsRoot?: string | null;
 }): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean }> {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', options.checkout, ...args], {
@@ -65,7 +67,7 @@ export async function checkLocalBoundary(options: {
   };
   const blocklist = await createBlocklistLoader(options.blocklistFile).load();
   try {
-    const tree = await buildTreeInput({
+    const input = await buildTreeInput({
       request,
       repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
       sha: commit,
@@ -73,7 +75,8 @@ export async function checkLocalBoundary(options: {
       blocklist,
       profileNames: options.profileNames,
     });
-    const verdict = evaluateBoundary({ ...tree, reportAllFindings: true });
+    const verified = await withVerifiedSources(input, options.assetsRoot, { requireHost: true });
+    const verdict = evaluateBoundary({ ...verified, reportAllFindings: true });
     return { verdict, blocklistUnavailable: blocklist === null };
   } catch (error) {
     // Malformed committed locks are deterministic release refusals, not transient host failures.

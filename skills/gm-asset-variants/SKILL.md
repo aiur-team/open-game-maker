@@ -50,6 +50,11 @@ order: try installed packs and mirrors first, then vary a selected source before
    make a new variant under a new name. Never ship one you have not looked at (gm-verify).
 7. **Report.** One line per batch: how many variants, from which sources, by which operations, and what did not come out clean.
 
+## Pack-matching bake-off
+
+For a confirmed gap, [compare a clone, a pack model rendered as a sprite, and a brokered image mock](references/pack-matching.md#pack-matching-bake-off).
+Score all three beside untouched originals at game scale and put them on one private review card.
+
 ## Generation (every Sprite Forge tool follows this)
 
 The generation rules (authorised, broker only, `style-reference` pack refs, AI metadata, no keys, fal or spend) are
