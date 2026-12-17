@@ -6,9 +6,9 @@ const at = (clock: string) => `2026-12-17T${clock}.000Z`;
 
 // The clock reads each stage from the table that already owns it, plus the live generations the event feed records;
 // an hourly report that silently loses a stage would hide exactly the slow step it exists to find (#3311).
-it('returns every stage a creator-edit ticket reached, from its own sources, only to the internal token', async () => {
-  const deps = makeDeps();
-  const { app } = await makeApp(deps);
+// One game with a conversation-filed ticket (#12), a superseded round (#14), a directly filed edit (#15), an old ticket
+// outside the window and a feed-only ticket that is not a creator edit.
+function seed(deps: ReturnType<typeof makeDeps>): void {
   const sql = deps.sqlite;
   sql.pragma('foreign_keys = OFF');
   sql
@@ -71,7 +71,12 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
     at: at('11:00:05'),
     ref: 't9',
   });
+}
 
+it('returns every stage a creator-edit ticket reached, from its own sources, only to the internal token', async () => {
+  const deps = makeDeps();
+  const { app } = await makeApp(deps);
+  seed(deps);
   const path = `/internal/qa/edit-turnaround?since=${encodeURIComponent(at('09:00:00'))}`;
   expect((await app.request(path)).status).toBe(401);
   const response = await app.request(path, { headers: { 'x-ogm-internal': INTERNAL_TOKEN } });
