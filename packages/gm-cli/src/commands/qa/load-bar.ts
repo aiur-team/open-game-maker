@@ -35,6 +35,11 @@ export const command: GmCommand = {
       throw new UsageError('--browser is webkit or chromium', 'gm help qa load-bar');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir });
+    if (!origin)
+      throw new UsageError(
+        'no QA app origin is configured',
+        'set OGM_QA_APP_ORIGIN or OGM_WEB_PREVIEW_ORIGIN in web.env',
+      );
     const sessionFile = join(envDir, `qa-health-${role}.env`);
     const qa = readEnvFile(sessionFile);
     if (!qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) {
@@ -64,7 +69,8 @@ export const command: GmCommand = {
         const page = await context.newPage();
         await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
         const gameId = await findGameId(page, game);
-        await page.goto(new URL(`/g/${encodeURIComponent(gameId)}`, origin).href, {
+        // ?test=1 exposes the frame's bridge state, so a layer that closes on a failed frame is told apart.
+        await page.goto(new URL(`/g/${encodeURIComponent(gameId)}?test=1`, origin).href, {
           waitUntil: 'domcontentloaded',
           timeout: 60_000,
         });
