@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -18,12 +18,17 @@ it('tags a note that restates an earlier ask on the same ticket', () => {
 
 it('tags a note in which the creator says he already asked', () => {
   expect(isRepeatAsk(kevin, [])).toBe(true);
-  expect(isRepeatAsk('make the torches flicker again', [])).toBe(true);
+  expect(isRepeatAsk('i already said the torches should flicker', [])).toBe(true);
 });
 
 it('leaves a different ask on the same ticket untagged', () => {
   expect(isRepeatAsk('stairs always inside cave. i dont like the jagged rocks', [first])).toBe(false);
   expect(isRepeatAsk('cut stone', [first])).toBe(false);
+  // Same subject, new request: sharing the family's name is not a repeat.
+  expect(isRepeatAsk('cave rock walls need moss', [first])).toBe(false);
+  // Ordinary words that only look like repeats.
+  expect(isRepeatAsk('add a play again button', [])).toBe(false);
+  expect(isRepeatAsk('make the boss 2 times bigger', [])).toBe(false);
   expect(isRepeatAsk('', [first])).toBe(false);
 });
 
@@ -35,10 +40,23 @@ it('relays a repeated ask on one ticket with the tag, and not on another ticket'
     rememberAsk(state, pick);
     expect(relayWords(state, { ...pick, note: repeat })).toBe(`${REPEAT_ASK_TAG} Needs changes. ${repeat}`);
     expect(relayWords(state, { ...pick, ticket: 1911, note: repeat })).toBe(`Needs changes. ${repeat}`);
+    expect(relayWords(state, { ...pick, source: 'other', note: repeat })).toBe(`Needs changes. ${repeat}`);
     // Per-cell matrix notes count as the ask too.
     expect(relayWords(state, { repo: 'games', ticket: 1910, label: 'Dislike', notes: { walls: repeat } })).toBe(
       `${REPEAT_ASK_TAG} Dislike`,
     );
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+it('relays untagged rather than failing when the asks ledger is corrupt', () => {
+  const state = mkdtempSync(join(tmpdir(), 'repeat-ask-'));
+  try {
+    writeFileSync(join(state, 'asks.json'), '{not json');
+    const pick = { repo: 'games', ticket: 1910, label: 'Needs changes', note: first };
+    expect(relayWords(state, pick)).toBe(`Needs changes. ${first}`);
+    expect(() => rememberAsk(state, pick)).not.toThrow();
   } finally {
     rmSync(state, { recursive: true, force: true });
   }

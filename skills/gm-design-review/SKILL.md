@@ -125,7 +125,8 @@ what OGM puts in it.
 - Carry every earlier note forward; never close one while it is unmet.
 - **A repeat ask or one family member becomes a check first** (Kevin, 2026-12-17: "ive asked for these walls to use the
   same height and thickness as cut stone like 10 times ... this is clearly a deeper problem"). When a note restates an
-  earlier ask (the relay starts it with `Repeat ask:`) or names one member of a family (wall sets, tiles, buttons,
+  earlier ask (review-page picks arrive tagged `Repeat ask:`; compare notes from chat and comments with the ticket's
+  earlier notes yourself) or names one member of a family (wall sets, tiles, buttons,
   characters, enemies), write a test or `gm check` that measures every member against the approved reference before
   changing art, watch it fail on the members that are off, then fix all of them. Name the check in the PR. A test that
   pins today's wrong value is a bug to fix, not a constraint (og #1910). Preference `repeat-ask-family-check`.

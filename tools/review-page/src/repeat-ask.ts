@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Prefix for a relayed note that repeats an earlier ask on the same ticket (gm-design-review, "Repeat asks"). */
+/** Prefix for a relayed note that repeats an earlier ask on the same ticket (gm-design-review, "A repeat ask or one family member becomes a check first"). */
 export const REPEAT_ASK_TAG = 'Repeat ask: make a check across every variant against the approved reference.';
 
-// The creator saying so himself ("ive asked ... like 10 times", "again") marks a repeat with no earlier note to match.
+// The creator saying so himself ("ive asked ... like 10 times") marks a repeat with no earlier note to match.
 const SAYS_REPEAT =
-  /\b(again|(i'?ve|i have|already) (asked|said|told)|asked (for )?(this|these|that|it) before|\d+ times|so many times|keep asking|still (not|isn'?t|doesn'?t|don'?t|wrong|too|the same|struggl\w*))\b/i;
+  /\b((i'?ve|i have|i already|already) (asked|said|told)|asked (for )?(this|these|that|it) (before|already)|(like|about|over) \d+ times|so many times|keep asking|still struggl\w*)\b/i;
 
 const STOP = new Set(
   'the and for are but not you all any can had her was one our out has him his how its may new now old see two way who did get let put say she too use that this these those with from have they them then than what when where which will would could should make made into also just like look looks more most much very some such only same your there their here been were about over under ive dont im'.split(
@@ -22,7 +22,7 @@ function words(text: string): Set<string> {
   );
 }
 
-/** A note repeats when it says so, or shares at least three content words and half of the shorter note with an earlier one. */
+/** A note repeats when it says so, or shares at least three content words and half of the longer note with an earlier one. */
 export function isRepeatAsk(note: string, earlier: readonly string[]): boolean {
   if (!note.trim()) return false;
   if (SAYS_REPEAT.test(note)) return true;
@@ -30,32 +30,52 @@ export function isRepeatAsk(note: string, earlier: readonly string[]): boolean {
   return earlier.some((previous) => {
     const before = words(previous);
     const shared = [...current].filter((word) => before.has(word)).length;
-    return shared >= 3 && shared * 2 >= Math.min(current.size, before.size);
+    return shared >= 3 && shared * 2 >= Math.max(current.size, before.size);
   });
 }
 
-type Asked = { repo: string; ticket: number; label?: string; note?: string; notes?: Record<string, string> };
+type Asked = {
+  repo: string;
+  source?: string;
+  ticket: number;
+  label?: string;
+  note?: string;
+  notes?: Record<string, string>;
+};
 
 const ledger = (state: string) => join(state, 'asks.json');
+const ticketKey = (pick: Asked) => `${pick.repo}:${pick.source ?? ''}#${pick.ticket}`;
 const askOf = (pick: Asked) => [pick.note, ...Object.values(pick.notes ?? {})].filter(Boolean).join(' ');
-const readAsks = (state: string): Record<string, string[]> =>
-  existsSync(ledger(state)) ? (JSON.parse(readFileSync(ledger(state), 'utf8')) as Record<string, string[]>) : {};
+
+// Tagging is advisory: an unreadable ledger must never stop a pick from reaching its worker.
+function readAsks(state: string): Record<string, string[]> {
+  try {
+    return existsSync(ledger(state))
+      ? (JSON.parse(readFileSync(ledger(state), 'utf8')) as Record<string, string[]>)
+      : {};
+  } catch {
+    console.error('asks.json unreadable; relaying without repeat tags');
+    return {};
+  }
+}
 
 /** The relayed words, prefixed with the repeat tag when this ticket already had the same ask relayed. */
 export function relayWords(state: string, pick: Asked): string {
   const words = [pick.label, pick.note].filter(Boolean).join('. ');
-  return isRepeatAsk(askOf(pick), readAsks(state)[`${pick.repo}#${pick.ticket}`] ?? [])
-    ? `${REPEAT_ASK_TAG} ${words}`
-    : words;
+  return isRepeatAsk(askOf(pick), readAsks(state)[ticketKey(pick)] ?? []) ? `${REPEAT_ASK_TAG} ${words}` : words;
 }
 
-/** Record a delivered note so a later relay on the same ticket can recognise the repeat. */
+/** Record a delivered note so a later relay on the same ticket can recognise the repeat. Never throws. */
 export function rememberAsk(state: string, pick: Asked): void {
   const ask = askOf(pick);
   if (!ask.trim()) return;
-  const asks = readAsks(state);
-  (asks[`${pick.repo}#${pick.ticket}`] ??= []).push(ask);
-  const temp = `${ledger(state)}.${process.pid}.tmp`;
-  writeFileSync(temp, JSON.stringify(asks, null, 2), { mode: 0o600 });
-  renameSync(temp, ledger(state));
+  try {
+    const asks = readAsks(state);
+    (asks[ticketKey(pick)] ??= []).push(ask);
+    const temp = `${ledger(state)}.${process.pid}.tmp`;
+    writeFileSync(temp, JSON.stringify(asks, null, 2), { mode: 0o600 });
+    renameSync(temp, ledger(state));
+  } catch {
+    console.error(`Could not record the ask for ${ticketKey(pick)}`);
+  }
 }
