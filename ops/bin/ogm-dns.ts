@@ -80,13 +80,20 @@ function options(argv: string[]): Settings {
   if (!['list', 'plan', 'apply'].includes(command ?? '') || rest.length || (command !== 'list' && !arg)) {
     throw new UsageError('usage: ogm-dns list [zone] | plan <change.json> | apply <change.json> [--confirm]');
   }
+  // Overriding the policy, audit log or token only works against a fixture server, so a real apply always uses the
+  // reviewed allowlist and the host audit log.
+  const test = values['test-endpoint'];
+  if (!test && (values.policy || values.audit || values.token)) {
+    throw new UsageError('--policy, --audit and --token are for --test-endpoint fixture runs only');
+  }
+  if (test && !values.token) throw new UsageError('--test-endpoint needs an explicit fixture --token');
   const policyPath = values.policy ?? fileURLToPath(new URL('../dns/policy.json', import.meta.url));
   const policy = readPolicy(readJson(policyPath, 'policy'));
   const config = join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'ogm/cloudflare/dns.token');
   return {
     command: command!,
     arg,
-    api: values['test-endpoint'] ? testApi(values['test-endpoint']) : 'https://api.cloudflare.com',
+    api: test ? testApi(test) : 'https://api.cloudflare.com',
     token: readToken(values.token ?? config),
     policy,
     audit: values.audit ?? join(homedir(), '.local/state/ogm/dns-audit.log'),
@@ -148,39 +155,40 @@ function payload(record: DnsRecord) {
   return body;
 }
 
-function record(s: Settings, line: string, attention: string): void {
-  mkdirSync(dirname(s.audit), { recursive: true, mode: 0o700 });
-  appendFileSync(s.audit, `${line}\n`, { mode: 0o600 });
-  const alert = `HS_ATTENTION dns: ${attention}`;
-  console.log(alert);
-  if (s.attention)
-    appendFileSync(s.attention, `- ${new Date().toISOString().slice(11, 16)}Z ${alert}\n`, { mode: 0o600 });
+function alert(s: Settings, message: string): void {
+  const line = `HS_ATTENTION dns: ${message}`;
+  console.log(line);
+  if (s.attention) {
+    appendFileSync(s.attention, `- ${new Date().toISOString().slice(11, 16)}Z ${line}\n`, { mode: 0o600 });
+  }
 }
 
-async function write(s: Settings, zone: string, id: string, st: Step): Promise<void> {
-  const base = `/zones/${id}/dns_records`;
+/** One Cloudflare batch call: it runs as a single transaction, so a rejected record leaves the zone untouched. */
+async function apply(s: Settings, zone: string, id: string, writes: Step[]): Promise<void> {
+  // An unwritable audit log must stop the run before DNS changes, not after.
+  mkdirSync(dirname(s.audit), { recursive: true, mode: 0o700 });
+  appendFileSync(s.audit, '', { mode: 0o600 });
+  const batch = {
+    deletes: writes.filter((st) => st.op === 'delete').map((st) => ({ id: st.before!.id })),
+    puts: writes.filter((st) => st.op === 'update').map((st) => ({ id: st.before!.id, ...payload(st.after!) })),
+    posts: writes.filter((st) => st.op === 'create').map((st) => payload(st.after!)),
+  };
   let error: string | undefined;
   try {
-    if (st.op === 'create') await cf(s, 'POST', base, payload(st.after!));
-    if (st.op === 'update') await cf(s, 'PUT', `${base}/${st.before!.id}`, payload(st.after!));
-    if (st.op === 'delete') await cf(s, 'DELETE', `${base}/${st.before!.id}`);
+    await cf(s, 'POST', `/zones/${id}/dns_records/batch`, batch);
   } catch (cause) {
     error = (cause as Error).message;
   }
-  const line = JSON.stringify({
-    at: new Date().toISOString(),
-    zone,
-    op: st.op,
-    type: st.change.type,
-    name: st.change.name,
-    before: st.before ? payload(st.before) : null,
-    after: st.after ?? null,
-    confirmed: st.confirm,
-    ...(error ? { error } : {}),
-  });
-  const summary = `${st.op} ${st.change.type} ${st.change.name}: ${describe(st.before)} -> ${describe(st.after)}`;
-  record(s, line, error ? `FAILED ${summary}: ${error}` : summary);
-  if (error) throw new Error(error);
+  const at = new Date().toISOString();
+  for (const st of writes) {
+    const { type, name } = st.change;
+    const before = st.before ? payload(st.before) : null;
+    const entry = { at, zone, op: st.op, type, name, before, after: st.after ?? null, confirmed: st.confirm };
+    appendFileSync(s.audit, `${JSON.stringify(error ? { ...entry, error } : entry)}\n`);
+    const summary = `${st.op} ${type} ${name}: ${describe(st.before)} -> ${describe(st.after)}`;
+    alert(s, error ? `FAILED ${summary}: ${error}` : summary);
+  }
+  if (error) throw new Error(`${error}; Cloudflare applied none of the ${writes.length} change(s)`);
 }
 
 async function run(s: Settings): Promise<number> {
@@ -208,7 +216,7 @@ async function run(s: Settings): Promise<number> {
     console.error('ogm-dns: this touches mail, the apex or weaver; rerun with --confirm only if Kevin asked for it');
     return 1;
   }
-  for (const st of writes) await write(s, file.zone, id, st);
+  if (writes.length) await apply(s, file.zone, id, writes);
   console.log(`ogm-dns: applied ${writes.length} change(s) to ${file.zone}`);
   return 0;
 }

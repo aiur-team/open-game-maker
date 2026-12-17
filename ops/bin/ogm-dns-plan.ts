@@ -147,11 +147,30 @@ function step(change: Change, records: DnsRecord[]): Omit<Step, 'confirm'> {
   return differs(before, after) ? { change, op: 'update', before, after } : { change, op: 'unchanged', before };
 }
 
+/**
+ * Each change is planned against the same live snapshot, so two changes may touch one type and name only as
+ * add/delete pairs with distinct content (several MX records); anything else would write one record twice.
+ */
+function conflicts(changes: Change[]): Set<Change> {
+  const groups = Map.groupBy(changes, (c) => `${c.type} ${c.name}`);
+  const clashing = [...groups.values()].filter(
+    (group) =>
+      group.length > 1 &&
+      (group.some((c) => c.action === 'set' || !c.content) ||
+        new Set(group.map((c) => c.content.replace(/^"|"$/gu, ''))).size < group.length),
+  );
+  return new Set(clashing.flat());
+}
+
 /** Plan a change file against the zone's live records; nothing here writes. */
 export function plan(file: ChangeFile, policy: Policy, records: DnsRecord[]): Step[] {
   const allowed = policy.zones[file.zone]?.names.map((n) => n.toLowerCase());
+  const clashing = conflicts(file.changes);
   return file.changes.map((change) => {
     if (!allowed) return { change, op: 'refused', reason: `zone ${file.zone} is not in the policy`, confirm: [] };
+    if (clashing.has(change)) {
+      return { change, op: 'refused', reason: 'another change in this file touches the same record', confirm: [] };
+    }
     if (!allowed.includes(relative(change.name, file.zone))) {
       return { change, op: 'refused', reason: `${change.name} is not on the ${file.zone} allowlist`, confirm: [] };
     }

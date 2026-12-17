@@ -49,6 +49,7 @@ let rows: Row[] = seed();
 let writes: { method: string; path: string; body: unknown }[] = [];
 let unauthorized = 0;
 let failWrites = false;
+let created = 0;
 let server: Server;
 let api = '';
 let dir = '';
@@ -78,13 +79,22 @@ before(async () => {
     const body = raw ? JSON.parse(raw) : undefined;
     writes.push({ method: req.method!, path: url.pathname, body });
     if (failWrites) return send(500, { success: false, errors: [{ code: 10000, message: 'upstream broke' }] });
-    if (req.method === 'POST' && url.pathname === base) return send(200, { success: true, result: { id: 'new' } });
-    const id = url.pathname.slice(base.length + 1);
-    if (!rows.some((r) => r.id === id))
-      return send(404, { success: false, errors: [{ code: 81044, message: 'not found' }] });
-    if (req.method === 'PUT') return send(200, { success: true, result: { id } });
-    if (req.method === 'DELETE') return send(200, { success: true, result: { id } });
-    send(405, { success: false });
+    if (req.method !== 'POST' || url.pathname !== `${base}/batch`) return send(405, { success: false });
+    // Like Cloudflare's batch: deletes, then puts, then posts, all or nothing.
+    const next = rows.slice();
+    for (const { id } of body.deletes ?? []) {
+      const at = next.findIndex((r) => r.id === id);
+      if (at < 0) return send(404, { success: false, errors: [{ code: 81044, message: 'not found' }] });
+      next.splice(at, 1);
+    }
+    for (const put of body.puts ?? []) {
+      const at = next.findIndex((r) => r.id === put.id);
+      if (at < 0) return send(404, { success: false, errors: [{ code: 81044, message: 'not found' }] });
+      next[at] = put;
+    }
+    for (const post of body.posts ?? []) next.push({ ...post, id: `new${++created}` });
+    rows = next;
+    send(200, { success: true, result: {} });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
@@ -108,7 +118,7 @@ function run(args: string[], extra: Record<string, string> = {}): Promise<{ code
   const flags = ['--test-endpoint', api, '--token', join(dir, 'token'), '--audit', join(dir, 'audit.log')];
   const childEnv = { ...process.env, HS_ATTENTION: join(dir, 'attention'), ...extra };
   return new Promise((resolve, reject) => {
-    const child = spawn(script, [...args, ...flags], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(script, [...flags, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -189,26 +199,41 @@ test('apply writes create, update and delete with an audit line and HS_ATTENTION
   );
   const result = await run(['apply', file]);
   assert.equal(result.code, 0, result.out);
-  const base = `/client/v4/zones/${ZONE_ID}/dns_records`;
+  // One atomic batch call carries every write.
   assert.deepEqual(writes, [
     {
-      method: 'PUT',
-      path: `${base}/r6`,
-      body: { type: 'CNAME', name: 'preview.makeopen.games', content: 'new.cfargotunnel.com', ttl: 1, proxied: true },
-    },
-    {
       method: 'POST',
-      path: base,
+      path: `/client/v4/zones/${ZONE_ID}/dns_records/batch`,
       body: {
-        type: 'CNAME',
-        name: 'games-staging.makeopen.games',
-        content: 'g.cfargotunnel.com',
-        ttl: 300,
-        proxied: false,
+        deletes: [{ id: 'r8' }],
+        puts: [
+          {
+            id: 'r6',
+            type: 'CNAME',
+            name: 'preview.makeopen.games',
+            content: 'new.cfargotunnel.com',
+            ttl: 1,
+            proxied: true,
+          },
+        ],
+        posts: [
+          {
+            type: 'CNAME',
+            name: 'games-staging.makeopen.games',
+            content: 'g.cfargotunnel.com',
+            ttl: 300,
+            proxied: false,
+          },
+        ],
       },
     },
-    { method: 'DELETE', path: `${base}/r8`, body: undefined },
   ]);
+  // Applying the same file again finds every change already live.
+  writes = [];
+  const again = await run(['apply', file]);
+  assert.equal(again.code, 0, again.out);
+  assert.equal((again.out.match(/^= unchanged/gm) ?? []).length, 3, again.out);
+  assert.deepEqual(writes, []);
   const lines = audit()
     .trim()
     .split('\n')
@@ -281,8 +306,9 @@ for (const [label, change, reason] of [
   });
 }
 
-test('a failed write is still audited and stops the run', async () => {
+test('a rejected batch changes nothing and is still audited', async () => {
   failWrites = true;
+  const before = rows.slice();
   const file = changes(
     { action: 'delete', type: 'CNAME', name: 'preview' },
     { action: 'add', type: 'CNAME', name: 'games-staging', content: 'g.cfargotunnel.com' },
@@ -293,20 +319,151 @@ test('a failed write is still audited and stops the run', async () => {
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l));
-  assert.equal(lines.length, 1);
-  assert.match(lines[0].error, /HTTP 500: 10000 upstream broke/);
+  assert.deepEqual(
+    lines.map((l) => [l.op, l.name]),
+    [
+      ['delete', 'preview.makeopen.games'],
+      ['create', 'games-staging.makeopen.games'],
+    ],
+  );
+  assert.ok(lines.every((l) => /HTTP 500: 10000 upstream broke/.test(l.error)));
   assert.match(result.out, /HS_ATTENTION dns: FAILED delete CNAME preview\.makeopen\.games/);
+  assert.match(result.out, /Cloudflare applied none of the 2 change\(s\)/);
   assert.equal(writes.length, 1);
+  assert.deepEqual(rows, before);
 });
 
-test('the test endpoint must be loopback', async () => {
-  const result = await new Promise<{ code: number | null; out: string }>((resolve) => {
-    const child = spawn(script, ['list', '--test-endpoint', 'http://example.com', '--token', join(dir, 'token')]);
+test('a confirm-guarded change blocks the whole file without --confirm', async () => {
+  const file = changes(
+    { action: 'set', type: 'CNAME', name: 'preview', content: 'new.cfargotunnel.com' },
+    { action: 'set', type: 'CNAME', name: 'weaver', content: 'app.example.net' },
+  );
+  const refused = await run(['apply', file]);
+  assert.equal(refused.code, 1, refused.out);
+  assert.deepEqual(writes, []);
+  const confirmed = await run(['apply', file, '--confirm']);
+  assert.equal(confirmed.code, 0, confirmed.out);
+  assert.equal(audit().trim().split('\n').length, 2);
+});
+
+test('an existing SPF record needs --confirm even when the new value is not SPF', async () => {
+  rows.push({
+    id: 'r9',
+    type: 'TXT',
+    name: 'preview.makeopen.games',
+    content: '"v=spf1 -all"',
+    ttl: 1,
+    proxied: false,
+  });
+  const result = await run(['apply', changes({ action: 'delete', type: 'TXT', name: 'preview' })]);
+  assert.equal(result.code, 1, result.out);
+  assert.match(result.out, /\[needs --confirm: SPF\]/);
+  assert.deepEqual(writes, []);
+});
+
+test('ambiguous or clashing changes are refused before any write', async () => {
+  rows.push({
+    id: 'm2',
+    type: 'MX',
+    name: 'makeopen.games',
+    content: 'eforward2.registrar-servers.com',
+    ttl: 1800,
+    proxied: false,
+    priority: 10,
+  });
+  for (const [change, reason] of [
+    [
+      [{ action: 'set', type: 'MX', name: '@', content: 'route1.mx.cloudflare.net', priority: 1 }],
+      'several records share this name',
+    ],
+    [[{ action: 'delete', type: 'MX', name: '@' }], 'matches several records; give content'],
+    [
+      [
+        { action: 'set', type: 'CNAME', name: 'preview', content: 'a.example' },
+        { action: 'delete', type: 'CNAME', name: 'preview' },
+      ],
+      'another change in this file touches the same record',
+    ],
+    [
+      [
+        { action: 'add', type: 'CNAME', name: 'games-staging', content: 'a.example' },
+        { action: 'add', type: 'CNAME', name: 'games-staging', content: 'a.example' },
+      ],
+      'another change in this file touches the same record',
+    ],
+  ] as const) {
+    const result = await run(['apply', changes(...change), '--confirm']);
+    assert.equal(result.code, 1, result.out);
+    assert.ok(result.out.includes(reason), result.out);
+  }
+  // Distinct MX records at one name are the normal mail shape and still plan.
+  const mx = await run([
+    'plan',
+    changes(
+      { action: 'add', type: 'MX', name: '@', content: 'route1.mx.cloudflare.net', priority: 1 },
+      { action: 'add', type: 'MX', name: '@', content: 'route2.mx.cloudflare.net', priority: 2 },
+    ),
+  ]);
+  assert.equal(mx.code, 0, mx.out);
+  assert.deepEqual(writes, []);
+});
+
+test('invalid change files are rejected', async () => {
+  for (const [change, message] of [
+    [{ action: 'upsert', type: 'A', name: 'preview', content: '1.2.3.4' }, 'action must be add, set or delete'],
+    [{ action: 'add', type: 'NS', name: 'preview', content: 'ns.example' }, 'type must be one of'],
+    [{ action: 'add', type: 'A', name: 'preview' }, 'content is required'],
+    [{ action: 'add', type: 'MX', name: '@', content: 'mx.example' }, 'MX needs a priority'],
+    [{ action: 'add', type: 'A', name: 'preview', content: '1.2.3.4', ttl: 30 }, 'ttl must be 1 (auto) or 60-86400'],
+  ] as const) {
+    const result = await run(['plan', changes(change)]);
+    assert.notEqual(result.code, 0);
+    assert.ok(result.out.includes(message), result.out);
+  }
+  assert.deepEqual(writes, []);
+});
+
+function bare(args: string[], extra: Record<string, string>): Promise<{ code: number | null; out: string }> {
+  return new Promise((resolve) => {
+    const childEnv: Record<string, string | undefined> = { ...process.env, ...extra };
+    delete childEnv.XDG_CONFIG_HOME;
+    const child = spawn(script, args, { env: childEnv });
     let out = '';
     child.stderr.on('data', (d) => (out += d));
     child.on('close', (code) => resolve({ code, out }));
   });
+}
+
+test('without the host token it exits 2 and names the path', async () => {
+  const result = await bare(['list'], { HOME: dir });
+  assert.equal(result.code, 2);
+  assert.ok(
+    result.out.includes(`no Cloudflare DNS token at ${join(dir, '.config/ogm/cloudflare/dns.token')}`),
+    result.out,
+  );
+});
+
+test('policy, audit and token overrides are refused outside fixture runs', async () => {
+  for (const flag of ['--policy', '--audit', '--token']) {
+    const result = await bare(['list', flag, join(dir, 'x')], { HOME: dir });
+    assert.equal(result.code, 2);
+    assert.match(result.out, /for --test-endpoint fixture runs only/);
+  }
+  const noToken = await bare(['list', '--test-endpoint', api], { HOME: dir });
+  assert.equal(noToken.code, 2);
+  assert.match(noToken.out, /needs an explicit fixture --token/);
+});
+
+test('the test endpoint must be loopback', async () => {
+  const result = await bare(['list', '--test-endpoint', 'http://example.com', '--token', join(dir, 'token')], {});
   assert.equal(result.code, 2);
   assert.match(result.out, /loopback/);
   assert.equal(unauthorized, 0);
+});
+
+test('an unwritable audit log stops apply before any DNS write', async () => {
+  const file = changes({ action: 'set', type: 'CNAME', name: 'preview', content: 'new.cfargotunnel.com' });
+  const result = await run(['apply', file, '--audit', join(dir, 'token', 'audit.log')]);
+  assert.equal(result.code, 1, result.out);
+  assert.deepEqual(writes, []);
 });
