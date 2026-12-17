@@ -41,6 +41,7 @@ type Surface = (typeof surfaces)[number];
 
 function fixtureHtml(surface: Surface, tryExtraWrites: boolean, redirectRead?: string) {
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; }</style>
     ${surface.button}
     <section ${surface.chat}>
       <div role="log" style="min-height: 40px"></div>
@@ -150,9 +151,10 @@ async function runFixture(
   const origin = `http://${redirect ? 'localhost' : '127.0.0.1'}:${port}`;
   const out = mkdtempSync(join(tmpdir(), 'chat-e2e-browser-'));
   const existingWork = { jobs: ['existing-job'], tickets: ['existing-issue'] };
-  const snapshot = vi
-    .fn(async () => (newJob ? { ...existingWork, jobs: [...existingWork.jobs, 'new-job'] } : existingWork))
-    .mockResolvedValueOnce(existingWork);
+  let recorded = false;
+  const snapshot = vi.fn(async () =>
+    newJob && recorded ? { ...existingWork, jobs: [...existingWork.jobs, 'new-job'] } : existingWork,
+  );
   const checkDeployment = vi.fn(async () => {});
   try {
     const result = await chatE2e(browser, {
@@ -165,13 +167,19 @@ async function runFixture(
       ...(dropReplyOnReload ? { historyTimeoutMs: 1_000 } : {}),
       snapshot,
       checkDeployment,
-      encode: encodeMp4,
+      encode(webm, mp4, start) {
+        encodeMp4(webm, mp4, start);
+        recorded = true;
+      },
     });
     expect(snapshot).toHaveBeenCalledTimes(2);
     expect(checkDeployment).toHaveBeenCalledOnce();
     return { result, writes, documents, savedHistoryReads, aliasRequests, out };
   } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
   }
 }
 

@@ -227,14 +227,6 @@ export async function chatE2e(browser: Browser, config: Config) {
     await context.close().catch(fail);
   }
   if (guard.blocked.size) failures.push(`browser requests blocked: ${[...guard.blocked].join(', ')}`);
-  if (before) {
-    try {
-      work = newChatWork(before, await config.snapshot());
-      if (work.jobs || work.tickets) throw new Error(`new work appeared: ${work.jobs} jobs, ${work.tickets} tickets`);
-    } catch (error) {
-      fail(error);
-    }
-  }
   await config.checkDeployment().catch(fail);
   if (webm) {
     try {
@@ -243,6 +235,14 @@ export async function chatE2e(browser: Browser, config: Config) {
       mp4 = file;
     } catch {
       failures.push('MP4 encoding failed');
+    }
+  }
+  if (before) {
+    try {
+      work = newChatWork(before, await config.snapshot());
+      if (work.jobs || work.tickets) throw new Error(`new work appeared: ${work.jobs} jobs, ${work.tickets} tickets`);
+    } catch (error) {
+      fail(error);
     }
   }
   const result = {

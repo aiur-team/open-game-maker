@@ -903,7 +903,7 @@ gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running
 The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
 in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
-issue IDs before and after the browser run. An unexpected browser write, failed read, changed deployment, or new job
+issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
 or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
