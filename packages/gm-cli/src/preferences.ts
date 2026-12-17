@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { z } from 'zod';
 import { CommandError } from './command.js';
+import { installedPreferencePaths } from './preference-paths.js';
 
 /** A normalized rule value makes conflicts explicit rather than guessing from prose. */
 export interface Preference {
@@ -229,38 +229,13 @@ export function checkPreferenceBundle(entries: Preference[], directory: string, 
   return [...problems, ...checkPreferenceSection(entries, skillPath).map(() => 'bundled preference section is stale')];
 }
 
-function installedPreferencePaths(cwd: string): { boundary: string; paths: string[] } {
-  let boundary = realpathSync(cwd);
-  try {
-    boundary = realpathSync(
-      execFileSync('git', ['rev-parse', '--show-toplevel'], {
-        cwd,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim(),
-    );
-  } catch {
-    // A standalone command or fixture only checks its current directory.
-  }
-  const paths: string[] = [];
-  let current = realpathSync(cwd);
-  for (;;) {
-    for (const root of ['.agents', '.claude', '.codex']) {
-      const path = join(current, root, 'skills', 'gm-core', 'SKILL.md');
-      if (existsSync(path)) paths.push(path);
-    }
-    if (current === boundary || dirname(current) === current) break;
-    current = dirname(current);
-  }
-  return { boundary, paths };
-}
-
 export function checkInstalledPreferenceSections(entries: Preference[], cwd: string, required = false): string[] {
   const { paths } = installedPreferencePaths(cwd);
   if (required && paths.length === 0) return ['no installed gm-core skill; install the skill pack first'];
-  return paths.flatMap((path) =>
-    checkPreferenceSection(entries, path).map(() => `${path}: preference section is stale`),
-  );
+  return paths.flatMap((path) => {
+    if (!existsSync(path)) return [`${path}: missing creator preferences reference`];
+    return checkPreferenceSection(entries, path).map(() => `${path}: preference section is stale`);
+  });
 }
 
 /** Refresh only the generated section, retaining game-specific and injected context. */
@@ -268,6 +243,9 @@ export function refreshInstalledPreferenceSections(entries: Preference[], cwd: s
   const { boundary, paths } = installedPreferencePaths(cwd);
   if (paths.length === 0) throw new CommandError('no installed gm-core skill; install the skill pack first');
   const root = realpathSync(boundary);
+  for (const path of paths) {
+    if (!existsSync(path)) throw new CommandError(`${path}: missing creator preferences reference`);
+  }
   const targets = [...new Set(paths.map((path) => realpathSync(path)))];
   for (const target of targets) {
     const rel = relative(root, target);

@@ -7,6 +7,13 @@ import {
 import type { BoundaryInput } from './types.js';
 import { libraryCandidates } from './library-candidates.js';
 
+function libraryChanged(error: unknown): boolean {
+  for (let depth = 0; depth < 5 && error instanceof Error; depth += 1, error = error.cause) {
+    if (/library changed during (?:inventory )?scan/i.test(error.message)) return true;
+  }
+  return false;
+}
+
 /** A release must check the committed snapshot against the host, even after a cached check. */
 export async function withVerifiedSources(
   input: BoundaryInput,
@@ -26,15 +33,16 @@ export async function withVerifiedSources(
   }
   input = { ...input, inventoryHashPayload: inventory.hashes };
   if (!assetsRoot && options.requireHost) {
-    return { ...input, inventoryFailure: 'host asset library verification is unavailable' };
+    return { ...input, inventoryFailure: 'host asset library verification is unavailable', inventoryUnavailable: true };
   }
   if (assetsRoot) {
     try {
       await verifyLibraryInventory(assetsRoot, inventory, { fresh: options.requireHost === true });
     } catch (error) {
-      const mismatch = error instanceof Error && /inventory mismatch/i.test(error.message);
+      const mismatch = error instanceof Error && /inventory mismatch/i.test(error.message) && !libraryChanged(error);
       return {
         ...input,
+        inventoryUnavailable: !mismatch,
         inventoryFailure: mismatch
           ? 'asset inventory mismatch with the host library'
           : 'host asset library verification is unavailable',

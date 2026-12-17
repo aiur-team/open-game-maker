@@ -1,4 +1,5 @@
 import type { Card } from './cards.ts';
+import type { FeedCard } from './feeds.ts';
 
 // A source id names a daemon, not a repository: its tickets are the repository's tickets.
 const ticketOf = (card: Card) => `${card.repo}#${card.ticket}`;
@@ -51,21 +52,41 @@ export function oneCardPerRound(cards: Card[], blockedKeys: ReadonlySet<string> 
       .find((command) => {
         const existing = mediaPaths(command);
         return (
-          command.mode === 'review' ||
-          (card.shared.length > 0 && card.shared.every((item) => existing.has(item.src))) ||
-          (!!card.play && card.play === command.play)
+          (command.mode === 'review' &&
+            (!card.play || !command.play || card.play === command.play) &&
+            (!card.link || !command.link || card.link === command.link)) ||
+          ((card.shared.length > 0 || !!card.play) &&
+            card.shared.every((item) => existing.has(item.src)) &&
+            (!card.play || card.play === command.play) &&
+            (!card.link || card.link === command.link))
         );
       });
     if (!target) return [card];
+    if (card.reviewAudit) target.reviewAudit = card.reviewAudit;
+    if (card.take && card.take !== target.take) {
+      target.take = [target.take, card.take].filter(Boolean).join('\n');
+      if (time(card) > time(target)) target.at = card.at;
+    }
+    if (card.play && (!target.play || target.play === card.play)) {
+      if (!target.play && time(card) > time(target)) target.at = card.at;
+      target.play ??= card.play;
+      const source = card as FeedCard;
+      const destination = target as FeedCard;
+      if (source.prNumber) destination.prNumber = source.prNumber;
+      if (source.roundPlay) destination.roundPlay = source.roundPlay;
+      if (card.playSource) target.playSource = card.playSource;
+    }
     if (target.mode === 'review') {
       const shared = new Set(target.shared.map((item) => item.src));
       const added = card.shared.filter((item) => !shared.has(item.src));
       target.shared.push(...added);
-      const before = [target.play, target.link];
-      if (card.play) target.play ??= card.play;
+      const before = [target.play, target.link, target.take];
       if (card.link) target.link ??= card.link;
       // New evidence on an answered Command must bring it back for review, so it carries the evidence's time.
-      if ((added.length || before[0] !== target.play || before[1] !== target.link) && time(card) > time(target))
+      if (
+        (added.length || before[0] !== target.play || before[1] !== target.link || before[2] !== target.take) &&
+        time(card) > time(target)
+      )
         target.at = card.at;
     }
     return [];

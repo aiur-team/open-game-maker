@@ -1,3 +1,5 @@
+import { chooseGame } from './qa-new-game-wizard.js';
+
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
 
@@ -18,6 +20,8 @@ type CreationReceipt = {
   id: unknown;
 };
 
+const timeout = { timeout: 60_000 };
+
 /** Exercise the actual creator UI; the caller owns recording, verification and cleanup. */
 export async function newGameSteps(
   page: Page,
@@ -25,52 +29,8 @@ export async function newGameSteps(
   still: (name: string) => Promise<void>,
   created: (game: CreatedGame) => void | Promise<void>,
 ): Promise<{ gameId: string; requestId: string; finishedAt: number }> {
-  const timeout = { timeout: 60_000 };
+  await chooseGame(page, origin, still);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const heading = (name: string) => page.getByRole('heading', { name, exact: true });
-  async function select(name: string, next: string) {
-    await button(name).click(timeout);
-    await button('Next').scrollIntoViewIfNeeded(timeout);
-    await button('Next').click(timeout);
-    await heading(next).waitFor(timeout);
-  }
-  await page.goto(`${origin}/all`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await button('New game').click(timeout);
-  await heading('Genre').waitFor(timeout);
-  await still('genre');
-  await select('Adventure', 'Vibe');
-  await still('vibe');
-  await select('Cozy', 'Look');
-  await still('art');
-  await button('Pixel art').click(timeout);
-  await button('Kenney 1-Bit').waitFor(timeout);
-  await still('style-sets');
-  await button('Kenney 1-Bit').click(timeout);
-  await button('Select Kenney 1-Bit').waitFor(timeout);
-  await still('style-detail');
-  await button('Select Kenney 1-Bit').click(timeout);
-  await button('Next').scrollIntoViewIfNeeded(timeout);
-  await button('Next').click(timeout);
-  await heading('World').waitFor(timeout);
-  await still('world');
-  await select('Forest', 'Players');
-  await still('players');
-  await select('Solo', 'Assets');
-  await still('adjust');
-  await button('Skip').click(timeout);
-  await heading('Start with').waitFor(timeout);
-  await still('summary');
-  await button('Next').click(timeout);
-  await heading('Fonts').waitFor(timeout);
-  await still('fonts');
-  // The compact landscape Fonts header keeps just the Next action.
-  const fontsSkip = button('Skip');
-  await ((await fontsSkip.isVisible()) ? fontsSkip : button('Next')).click(timeout);
-  await heading('Sound').waitFor(timeout);
-  await still('sound');
-  await button('Next').click(timeout);
-  await heading('Talk it through').waitFor(timeout);
-  await still('talk');
   const composer = page.getByRole('textbox', { name: 'Type or talk', exact: true });
   const builder = page.locator('.talk-log .ogm-message-agent');
   const send = async (turn: string) => {

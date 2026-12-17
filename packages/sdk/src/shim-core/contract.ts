@@ -16,7 +16,14 @@ export type ShimRuntimeV1<Save = unknown, Capabilities extends ShimCapabilitiesV
 
 export type ShimStartupRestoreV1<Save> =
   | { readonly kind: 'available'; readonly save: SaveData<Save> }
-  | { readonly kind: 'pending'; wait(): Promise<SaveData<Save> | undefined> };
+  | {
+      readonly kind: 'pending';
+      wait(): Promise<SaveData<Save> | undefined>;
+      /** Release first-frame gating after a family-specific bounded wait. */
+      releaseHold?(): void;
+      /** Continue observing the original restore after the bounded wait. */
+      late?(): Promise<SaveData<Save> | undefined>;
+    };
 
 type LoadProgress = Extract<GameToHost, { t: 'load.progress' }>['payload'];
 export type ShimLoadProgressV1 = LoadProgress & { phase: Exclude<LoadProgress['phase'], 'ready'> };

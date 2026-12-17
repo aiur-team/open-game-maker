@@ -1,12 +1,13 @@
 import { MAX_PLAYERS, type ActionFrame } from '@ogm/contracts/input';
 import { createExternalInput } from './input.js';
 import type { ExternalSession } from './boot-session.js';
+import { installKeyboardGuard } from './boot-keyboard-guard.js';
 
 type Input = ReturnType<typeof createExternalInput>;
 type Canvas = { current?: HTMLCanvasElement };
 type PointerRetirement = NonNullable<ReturnType<Input['setPointerLayout']>>;
 
-export function prepareExternalClose(session: ExternalSession): void {
+export function prepareExternalClose<D>(session: ExternalSession<D>): void {
   if (session.closing || session.disposed || !session.runtime) return;
   session.closing = true;
   session.paused = true;
@@ -16,10 +17,10 @@ export function prepareExternalClose(session: ExternalSession): void {
   session.adapter.prepareDispose?.();
 }
 
-export function finishExternalSession(session: ExternalSession): void {
+export function finishExternalSession<D>(session: ExternalSession<D>): void {
   if (session.finishing || session.disposed) return;
   session.finishing = true;
-  if (!session.storage || !session.initialized || !session.flushSave) {
+  if (!session.save || !session.initialized || !session.flushSave) {
     session.disposeNow();
     return;
   }
@@ -55,7 +56,7 @@ function retireBatch(frames: ActionFrame[], retired: PointerRetirement[], input:
   }
 }
 
-function canvasControl(session: ExternalSession, input: Input, canPause: boolean) {
+function canvasControl<D>(session: ExternalSession<D>, input: Input, canPause: boolean) {
   const { runtime, manifest } = session;
   const canvas: Canvas = {};
   let merger: ReturnType<typeof runtime.attachInput> | undefined;
@@ -87,8 +88,8 @@ function canvasControl(session: ExternalSession, input: Input, canPause: boolean
   };
 }
 
-function trackPointerLayout(
-  session: ExternalSession,
+function trackPointerLayout<D>(
+  session: ExternalSession<D>,
   input: Input,
   retire: (retired: PointerRetirement) => void,
 ): () => void {
@@ -106,8 +107,9 @@ function trackPointerLayout(
   };
 }
 
-function listenControls(session: ExternalSession, input: Input, canvas: Canvas, canPause: boolean): () => void {
+function listenControls<D>(session: ExternalSession<D>, input: Input, canvas: Canvas, canPause: boolean): () => void {
   const { runtime, adapter, manifest } = session;
+  const keyboardGuard = installKeyboardGuard(session, input, canvas);
   let escapeHeld = false;
   const heldPauseKeys = new Set<string>();
   const onKey = (event: KeyboardEvent) => {
@@ -115,6 +117,8 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
     const code = Object.hasOwn(bindings, event.code)
       ? event.code
       : (adapter.input.keyboardAlias?.(event.code) ?? event.code);
+    const action = bindings[code];
+    if (!keyboardGuard.accept(event, action)) return;
     if (event.type === 'keyup') {
       input.observePointerKey(event.code, undefined, false);
       if (heldPauseKeys.delete(event.code)) input.observeKeyboard(heldPauseKeys.size > 0, false);
@@ -144,18 +148,26 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
     } else escapeHeld = false;
   };
   const onBlur = () => {
+    keyboardGuard.blur();
+    if (adapter.input.retainReleasedUntilNeutral) canvas.current?.dispatchEvent(new Event('blur'));
     escapeHeld = false;
     heldPauseKeys.clear();
     input.observeKeyboard(false, false);
     input.clearPointerKeys();
   };
   const onCanvasBlur = (event: FocusEvent) => {
-    if (event.target === canvas.current) input.clearPointerKeys();
+    if (event.target === canvas.current) {
+      keyboardGuard.blur();
+      input.clearPointerKeys();
+    }
   };
   let keyboardMapping = JSON.stringify(session.lastSettings?.keyboardBindings ?? manifest.controlBindings ?? {});
   const stopSettings = runtime.host.settings.onChange((settings) => {
     const next = JSON.stringify(settings.keyboardBindings ?? manifest.controlBindings ?? {});
-    if (keyboardMapping !== next) input.clearPointerKeys();
+    if (keyboardMapping !== next) {
+      keyboardGuard.blur();
+      input.clearPointerKeys();
+    }
     keyboardMapping = next;
   });
   let menuResumePending = false;
@@ -196,12 +208,13 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
   };
 }
 
-function startClock(session: ExternalSession): () => void {
+function startClock<D>(session: ExternalSession<D>): () => void {
   let last: number | undefined;
   let frame = 0;
   const tick = (now: number) => {
     if (session.disposed) return;
     try {
+      if (session.restoring) session.runtime.clock.pause();
       session.runtime.clock.advance(last === undefined ? 0 : Math.min(50, Math.max(0, now - last)));
       last = now;
       frame = requestAnimationFrame(tick);
@@ -215,7 +228,7 @@ function startClock(session: ExternalSession): () => void {
   };
 }
 
-export function installExternalControls(session: ExternalSession): (canvas?: HTMLCanvasElement) => void {
+export function installExternalControls<D>(session: ExternalSession<D>): (canvas?: HTMLCanvasElement) => void {
   const { runtime, manifest, adapter } = session;
   const canPause = runtime.host.capabilities.has('host.pause');
   const canResumeMenu = runtime.host.capabilities.has('host.menuResume');
@@ -228,6 +241,7 @@ export function installExternalControls(session: ExternalSession): (canvas?: HTM
     () => session.initialized && !session.closing && !session.disposed && !session.restoring && !runtime.clock.paused,
   );
   session.release = input.release;
+  session.flushInputResume = input.resumeNeutral;
   const control = canvasControl(session, input, canPause);
   try {
     control.attach(session.options.canvas);
@@ -245,7 +259,10 @@ export function installExternalControls(session: ExternalSession): (canvas?: HTM
     control.retire(retired);
     if (dispatching) deferredRetirements.push(retired);
   });
-  runtime.onRawHostInput(input.observeHost);
+  runtime.onRawHostInput((frame) => {
+    if (session.restoring) runtime.clock.pause();
+    input.observeHost(frame);
+  });
   const orderedPointer = new Set<number>();
   runtime.onHostInputConsumed(
     (frames, _tick, applied) => {

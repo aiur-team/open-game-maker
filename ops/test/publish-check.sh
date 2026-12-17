@@ -45,14 +45,14 @@ printf '' > "$tmp/data/blocklist.txt"
 python3 - "$tmp/data/ogm.sqlite3" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
-    db.execute('CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT)')
+    db.execute("CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private')")
     db.execute('CREATE TABLE user (name TEXT, email TEXT)')
     db.execute('CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT NOT NULL)')
     db.execute('CREATE TABLE qa_users (email TEXT PRIMARY KEY REFERENCES allowed_users(email))')
-    db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_blobs', 'blobs', 'games/blobs', NULL, NULL, 'private')")
+    db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_blobs', 'blobs', 'games/blobs', NULL, NULL, 'private', 'private')")
 PY
 cat > "$tmp/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
@@ -146,9 +146,10 @@ if VISIBILITY=invalid "$executor/og-release-check.sh" --visibility > /dev/null; 
 if "$executor/og-release-check.sh" --selection "$tmp/missing-selection" > /dev/null 2>&1; then exit 1; fi
 if printf '0\n../bad\n' | "$executor/og-release-check.sh" --selection - > /dev/null; then exit 1; fi
 
-# The actual CLI's legacy verdict reaches the preflight as a visible warning, not a retry.
+# The actual CLI's legacy rights refusal stops the preflight instead of passing as a warning.
 legacy_repo="$tmp/legacy-repo"
 mkdir -p "$legacy_repo/games/blobs/assets"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$legacy_repo/games/blobs/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$legacy_repo/games/blobs/assets.lock.json"
 dd if=/dev/zero of="$legacy_repo/games/blobs/assets/mock.png" bs=1024 count=33 status=none
 git -C "$legacy_repo" init -q -b main
@@ -156,14 +157,15 @@ git -C "$legacy_repo" remote add origin https://github.com/its-everdred/open-gam
 git -C "$legacy_repo" add -A
 git -C "$legacy_repo" commit -qm legacy
 legacy_sha=$(git -C "$legacy_repo" rev-parse HEAD)
-"$executor/og-release-check.sh" "$legacy_repo" "$legacy_sha" private blobs > "$tmp/legacy.log"
+legacy_rc=0
+"$executor/og-release-check.sh" "$legacy_repo" "$legacy_sha" private blobs > "$tmp/legacy.log" || legacy_rc=$?
+[ "$legacy_rc" = 1 ]
 grep -Fq 'asset bytes are not in assets.lock.json' "$tmp/legacy.log"
-grep -Fq 'https://github.com/its-everdred/open-games/issues/1961' "$tmp/legacy.log"
 
 mkdir -p "$repo/games/alpha/docs" "$repo/games/beta"
 printf '{}\n' > "$repo/package.json"
-printf '{}\n' > "$repo/games/alpha/package.json"
-printf '{}\n' > "$repo/games/beta/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/alpha/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/beta/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/alpha/assets.lock.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/beta/assets.lock.json"
 git -C "$repo" init -q -b main
@@ -178,6 +180,14 @@ clean=$(git -C "$repo" rev-parse HEAD)
 OG_CI_TREE="$repo" OG_CI_BASE="$base" "$executor/og-local-ci.sh" clean > "$tmp/clean.log" 2>&1
 grep -q '== alpha release gate' "$tmp/clean.log"
 reject_match '== beta release gate' "$tmp/clean.log"
+git -C "$repo" switch -qc removed "$clean"
+git -C "$repo" rm -qr games/alpha
+git -C "$repo" commit -qm 'remove selected game'
+rc=0
+OG_CI_TREE="$repo" OG_CI_BASE="$base" "$executor/og-local-ci.sh" removed > "$tmp/removed.log" 2>&1 || rc=$?
+[ "$rc" = 6 ]
+grep -Fq 'release commit does not contain the game folder' "$tmp/removed.log"
+git -C "$repo" switch -q main
 mkdir -p "$repo/packages/shared"
 printf 'shared\n' > "$repo/packages/shared/change.txt"
 git -C "$repo" add -A
@@ -444,7 +454,7 @@ git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
 # A newly added game makes a shared-change candidate require a fresh CI run.
 git -C "$repo" switch -q -c gamma-main "$base"
 mkdir -p "$repo/games/gamma"
-printf '{}\n' > "$repo/games/gamma/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/gamma/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/gamma/assets.lock.json"
 git -C "$repo" add -A
 git -C "$repo" commit -qm gamma-main

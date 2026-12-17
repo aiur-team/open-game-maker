@@ -138,10 +138,8 @@ separation from 0 to 10. It exits successfully only when all three scores are at
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
-`gm publish <slug> --check` checks a committed tree without publishing. Until
-[open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, checks for Blobs and
-RestoreBound in `its-everdred/open-games` report legacy asset-rights findings but exit successfully if those are the
-only findings. JSON output still reports `allowed: false`; the host release gate continues to refuse publication.
+`gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
+publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -182,6 +180,10 @@ and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the 
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
+
+`gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
+Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
 
 `gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
 and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
@@ -231,7 +233,14 @@ playback, including items changed since the last successful audit. The post-depl
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
-waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
+waiting for a round. A prototype-review submission is saved privately before posting; the `--all` sweep retries
+unconfirmed submissions with backoff and removes them only after the API confirms a round. The host timer runs every
+minute and records a persistent gap once in the configured QA attention file. Keep the publish command and timer on
+the same host account so they share `~/.local/state/ogm/prototype-review-posts`.
+Retain `~/.config/ogm/env/review-outbox.env` while posts are queued; replacing its signing key makes existing entries
+unverifiable. Rotating the API token itself does not invalidate the queue.
+For a post originally sent to a different API endpoint, the sweep does not send a newly changed token there
+automatically; reconcile that post with the original endpoint's authorized token.
 
 ## Export a game for a handheld
 
@@ -396,7 +405,7 @@ loading art, or `images` slots pass without image checks.
 to its image-generation record and source image (`<composite>.provenance.json`; re-running replaces it). `gm review post`
 refuses a still whose sidecar no longer matches its files and carries verified provenance with the still.
 
-`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry and reports unresolved conflicts with their quotes and dates, and detects differing installed preference sections. `gm prefs refresh` adds a missing section without replacing local context; if a section differs, update the CLI and skill pack first so an older CLI cannot overwrite newer preferences. `gm prefs sync` refreshes the generated section in gm-core after registry edits.
+`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
 
 `gm decisions check` validates `docs/<slug>/decisions.json` and fails when its grouped `decisions.md` render is stale;
 `gm decisions render` refreshes it. `gm decisions next --ticket <n> --body <ticket-body.md>` prints the ticket's open

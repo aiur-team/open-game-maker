@@ -58,7 +58,11 @@ export const SRAM_POLL_MS = 1000;
 export const MGBA_SAVE_SCHEMA_VERSION = 1;
 const STARTUP_EDITOR_POLLS = 30;
 
-export function createMgbaModule<D>(config: MgbaGameConfig<D>, engine: MgbaEngine): GameModule<D, MgbaSave> {
+export function createMgbaModule<D>(
+  config: MgbaGameConfig<D>,
+  engine: MgbaEngine,
+  options: { onSramError?(error: unknown): void } = {},
+): GameModule<D, MgbaSave> {
   return {
     manifest: {
       ...config.manifest,
@@ -85,29 +89,41 @@ export function createMgbaModule<D>(config: MgbaGameConfig<D>, engine: MgbaEngin
         if (!check()) syncPanels();
       };
       const context: MgbaEditorContext = { sram: engine.sram, saved, check, reannouncePanels };
+      const guarded = (work: () => unknown) => {
+        try {
+          work();
+        } catch (error) {
+          if (options.onSramError) options.onSramError(error);
+          else throw error;
+        }
+      };
       let paused = false;
       let startupPolls = STARTUP_EDITOR_POLLS;
       syncPanels();
       // The host can drop editor messages until it receives the manifest during held startup.
-      const poll = setInterval(() => {
-        if (paused && config.panels && startupPolls > 0) reannouncePanels();
-        else check();
-        if (startupPolls > 0) startupPolls -= 1;
-      }, SRAM_POLL_MS);
+      const poll = setInterval(
+        () =>
+          guarded(() => {
+            if (paused && config.panels && startupPolls > 0) reannouncePanels();
+            else check();
+            if (startupPolls > 0) startupPolls -= 1;
+          }),
+        SRAM_POLL_MS,
+      );
       const onVisibility = () => {
-        if (document.visibilityState === 'hidden') check();
+        if (document.visibilityState === 'hidden') guarded(check);
       };
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
       return {
         pause: () => {
-          check();
+          guarded(check);
           paused = true;
           engine.setPaused(true);
         },
         resume: () => {
           paused = false;
           engine.setPaused(false);
-          reannouncePanels();
+          guarded(reannouncePanels);
         },
         dispose() {
           clearInterval(poll);

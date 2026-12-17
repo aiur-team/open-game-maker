@@ -24,21 +24,22 @@ native pause.
 | --- | --- |
 | Input | `false`; the frame still owns its existing input integration. |
 | Audio | `false`; the frame still owns audio and must stop it on pause. |
-| Saves | `true` only with the caller's native quiescence provider; V1 capture packs the version 1 world bytes and exact compatibility metadata in a top-level imported-save binary; the complete bundle must fit the 8 MiB bridge limit. Host integration remains #1386. |
-| Pause and disposal | Required port callbacks; native pause and flush remain unproven until #1388. |
+| Saves | `true` with the caller's native quiescence provider. V1 capture packs version 1 world bytes and exact compatibility metadata in a top-level imported-save binary. The complete bundle must fit the 8 MiB bridge limit from #1386. |
+| Pause and disposal | Required port callbacks. Native pause and flush follow the #1388 desktop acceptance in #3280. |
 
-The conformance receipts below are synthetic adapter tests, not a real-game support claim. Their host fixture simulates
-transport readiness and the startup hold, so `boot.transport-hold` remains unverified against a real host (#2699):
+The conformance receipts below use a synthetic adapter port. The [native host follow-up](https://github.com/its-everdred/open-game-maker/issues/3280)
+tracks the actual OGM frame and runtime.
 
 | Shared check | Result and follow-up |
 | --- | --- |
-| `boot.after-render`, `save.round-trip`, `teardown.releases` | Pass with a synthetic port; real frame, restored world, workers and quiescence need the #1388 desktop acceptance. |
-| `input.once`, `pause.owned` | Skipped: host input and the single native pause are not integrated; track the Luanti hosted integration in #2699 and native behavior in #1388. |
-| `pause.frozen`, `audio.settings` | Skipped: native worker pause, audio routing and no-catch-up behavior need #1388 and the hosted integration in #2699. |
-| `stage.reject-before-output` | Skipped: this adapter does not declare a V1 staging implementation; the existing port pins and patches remain in force. Track staging in #2699. |
+| `boot.transport-hold` | The fixture simulates host readiness and the startup hold. Verify them in the isolated OGM frame in #3280 using the #1385 prerequisites. |
+| `boot.after-render`, `boot.restore-first`, `save.round-trip`, `teardown.releases` | Pass with a synthetic port. Verify the real frame and workers, native quiescence, and world restoration and transfer from #1388 and #1386 in #3280. |
+| `input.once`, `pause.owned` | Skipped. Verify host input, neutral controls and the single native pause in #3280 using the #1388 desktop acceptance. |
+| `pause.frozen`, `audio.settings` | Skipped. Verify native worker pause, audio routing and no-catch-up behavior in #3280. |
+| `stage.reject-before-output` | Skipped. The port pins and patches govern staging today. Track V1 staging conformance in #3280. |
 
-Isolation for the actual host is tracked in #1385; archive transfer through the host is tracked in #1386. The shared
-`bootExternalGame` hosted path is not yet connected for this experimental entry; that integration stays in #2699.
+The experimental entry uses a caller-supplied port. #3280 covers connecting the shared `bootExternalGame` path on the
+actual host.
 
 ## Pinned port and build
 
