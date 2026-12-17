@@ -57,15 +57,32 @@ it('lists, describes and serves a private game preview to a player with Play acc
     .insert(schema.gameAccess)
     .values({ gameId: ids.game, email: player.email, access: 'play', updatedBy: owner.userId, updatedAt: 'now' })
     .run();
+  const round = { id: 'round-1', gameId: ids.game, track: 'game', phase: 'build', category: 'gameplay' as const };
+  const media = JSON.stringify([{ kind: 'build', ref: buildId }]);
+  const at = new Date().toISOString();
+  deps.db
+    .insert(schema.reviewRounds)
+    .values({ ...round, round: 1, ticket: TICKET, sha: SHA, media, question: 'Keep it?', postedAt: at })
+    .run();
   const listed = await list(player.userId);
   expect(listed.status).toBe(200);
-  expect(((await listed.json()) as { previews: { buildId: string }[] }).previews).toEqual([
-    expect.objectContaining({ buildId }),
-  ]);
+  const [shown] = ((await listed.json()) as { previews: Record<string, unknown>[] }).previews;
+  expect(shown).toMatchObject({ buildId });
+  /* The creator's review question stays with editors. */
+  expect(shown).not.toHaveProperty('question');
+  expect(shown).not.toHaveProperty('pendingMessage');
+  const ownerList = (await (await list(owner.userId)).json()) as { previews: Record<string, unknown>[] };
+  expect(ownerList.previews[0]).toMatchObject({ buildId, question: 'Keep it?' });
   expect((await design(player.userId)).status).toBe(200);
   expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(true);
 
   expect((await list(stranger.userId)).status).toBe(404);
   expect((await design(stranger.userId)).status).toBe(404);
   expect(await authorizedPreview(deps, stranger, ids.game, TICKET, buildId)).toBe(false);
+
+  /* A dismissed preview leaves the Versions list, so a player can no longer open it; its editor still can. */
+  deps.db.insert(schema.previewDismissals).values({ buildId, gameId: ids.game, ticket: TICKET, dismissedAt: at }).run();
+  expect((await design(player.userId)).status).toBe(404);
+  expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(false);
+  expect(await authorizedPreview(deps, owner, ids.game, TICKET, buildId)).toBe(true);
 });

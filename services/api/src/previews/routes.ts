@@ -187,7 +187,7 @@ export default new Hono<ApiBindings>()
     });
     const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
     const principal = requirePrincipal(c, ['user']);
-    /* A creator's pending review note stays with editors; players see only the build. */
+    /* A creator's review question and pending note stay with editors; players see only the build. */
     const reviewer =
       principal.platformRole === 'qa' || isReviewAdmin(deps, principal) || isCurrentGameEditor(deps, game, principal);
     const named = await Promise.all(
@@ -198,7 +198,7 @@ export default new Hono<ApiBindings>()
           ...preview,
           ...(reviewer ? {} : { pendingMessage: undefined }),
           ...(title ? { title } : {}),
-          ...(round?.question ? { question: round.question } : {}),
+          ...(reviewer && round?.question ? { question: round.question } : {}),
         };
       }),
     );
@@ -211,7 +211,7 @@ export default new Hono<ApiBindings>()
     const ticket = c.req.param('ticket');
     const buildId = c.req.query('buildId');
     if (!buildId) throw new HttpError(404, 'preview_not_found');
-    if (principal.platformRole === 'qa') {
+    if (principal.platformRole === 'qa' || !(canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal))) {
       if (!(await authorizedPreview(deps, principal, game.id, ticket, buildId)))
         throw new HttpError(404, 'preview_not_found');
     } else {

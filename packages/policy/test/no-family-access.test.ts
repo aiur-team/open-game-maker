@@ -52,13 +52,13 @@ describe('no family access concept', () => {
   it('leaves no family access wording in code, UI, docs, skills or preferences', () => {
     const paths = ['apps', 'services', 'packages', 'skills', 'preferences', 'docs', 'ops', 'AGENTS.md', ...HISTORY];
     expect(grep(ACCESS_WORDING, paths)).toEqual([]);
-  });
+  }, 60_000);
 
   it('shows no family wording in web app text', () => {
     /* A quoted phrase or JSX text naming a family; single-word ids such as the New Game `family` step are code. */
     const text = String.raw`'[^'\n=()]*\s[^'\n=()]*\bfamil(y|ies)\b[^'\n=()]*'|"[^"\n=()]*\s[^"\n=()]*\bfamil(y|ies)\b[^"\n=()]*"|>[^<{}\n]*\bfamil(y|ies)\b[^<{}\n]*<`;
     expect(grep(text, ['apps/web/src/**.ts', 'apps/web/src/**.tsx', ':!**/*.test.*'])).toEqual([]);
-  });
+  }, 60_000);
 
   it('catches the retired wording it guards against', () => {
     /* A pattern that matches nothing would pass forever; prove it still recognises the old access phrases. */

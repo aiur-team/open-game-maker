@@ -5,7 +5,8 @@ import { schema } from '@ogm/db';
 import { isComplete, isServableId } from '@ogm/games-host/layout';
 import type { Principal } from '@ogm/contracts';
 import type { AppDeps } from '../app/types.js';
-import { canPlayPreview } from './grants.js';
+import { canAccessDraft, canPlayPreview } from './grants.js';
+import { isReviewAdmin } from '../games/review-admin.js';
 import { currentPreview, previewDirectory, type Preview } from '../previews/store.js';
 import { roundForBuild } from '../review-rounds/store.js';
 
@@ -41,8 +42,8 @@ export async function authorizedPreview(
   const row = current?.buildId === buildId ? current : await read(join(directory, '.history', `${buildId}.json`));
   if (!row || row.gameId !== gameId || row.ticket !== ticket || row.buildId !== buildId) return false;
   if (!(await isComplete(previewDirectory(deps, gameId, buildId)))) return false;
-  // QA may inspect only previews that remain on the open review list.
-  if (principal.platformRole === 'qa') {
+  // QA and players may open only previews that remain on the open review list.
+  if (principal.platformRole === 'qa' || !(canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal))) {
     if (
       row.answered ||
       deps.db.select().from(schema.previewDismissals).where(eq(schema.previewDismissals.buildId, buildId)).get()
