@@ -50,14 +50,11 @@ async function startProxy(edgePort: number): Promise<Server> {
   return proxy;
 }
 
-/** Teardown that names the step that stalls instead of eating the test timeout. */
+/** Teardown that fails naming the step that stalls, instead of eating the test timeout. */
 async function bounded(step: string, work: Promise<unknown>): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
-  const stalled = new Promise<void>((resolve) => {
-    timer = setTimeout(() => {
-      console.warn(`teardown: ${step} still running after 30s`);
-      resolve();
-    }, 30_000);
+  const stalled = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`teardown: ${step} still running after 30s`)), 30_000);
   });
   await Promise.race([work, stalled]).finally(() => clearTimeout(timer));
 }
@@ -135,7 +132,10 @@ test('the tunnel preview signs in with an emailed code and plays a staging game 
       await bounded('browser.close', browser.close());
     }
   } finally {
-    await bounded('proxy.close', new Promise((resolve) => proxy?.close(resolve) ?? resolve(undefined)));
-    await bounded('stack.close', stack.close());
+    try {
+      await bounded('proxy.close', new Promise((resolve) => proxy?.close(resolve) ?? resolve(undefined)));
+    } finally {
+      await bounded('stack.close', stack.close());
+    }
   }
 });

@@ -203,8 +203,9 @@ anything else                      404
 ```
 
 There is no Cloudflare Access people list (Kevin 12-17): who may open the preview and its games is decided only by OGM's
-own sign-in and each game's play access. Sign in on the tunnel with the emailed link or code. Passkeys stay bound to
-the prod hostname: the tunnel origin is never in `/.well-known/webauthn`.
+own sign-in and each game's play access. Sign in on the tunnel with the emailed link or code. Passkeys keep the prod
+RP ID (`makeopen.games`). `preview.makeopen.games` is a subdomain of it, so a prod passkey also signs in there, as on
+the tailnet preview; the tunnel origin is not added to `/.well-known/webauthn`.
 
 On the games hostname the grant check is the only gate. `ogm-tunnel` refuses to start unless
 `OGM_ENFORCE_FRAME_ASSET_AUTH=true` is set in both `games.env` and `api.env`, so public, legacy and header-grant URLs
