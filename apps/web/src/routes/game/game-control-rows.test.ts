@@ -50,6 +50,9 @@ describe('gameControlRows', () => {
       },
     } as unknown as Inputs;
     expect(glyphLabels(inputs, 'gamepad')).toEqual({ Move: ['D-pad'], Fire: ['R1'], Menu: ['Start'] });
+    /* The host reads the D-pad with the left stick only for its own maps, never an external game's. */
+    const stick = { ...inputs, externalGamepadMappings: { gameplay: { move: 'leftStick' } } } as unknown as Inputs;
+    expect(glyphLabels(stick, 'gamepad').Move).toEqual(['Left stick']);
   });
 
   it('lists every declared action when the game has no control sets', () => {

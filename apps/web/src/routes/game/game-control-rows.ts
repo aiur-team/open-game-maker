@@ -83,6 +83,7 @@ const POINTER_KEYS: Record<string, string[]> = {
 function padGlyph(binding: string): ControlGlyph {
   const stick = /^(left|right)Stick[XY]?$/u.exec(binding);
   if (binding === 'leftStick') return { label: 'Left stick or D-pad', svg: DPAD };
+  if (binding === STICK_ONLY) return { label: PAD_NAMES.leftStick!, svg: STICK };
   if (stick) return { label: PAD_NAMES[`${stick[1]}Stick`]!, svg: STICK };
   if (binding === 'dpad') return { label: PAD_NAMES.dpad!, svg: DPAD };
   if (binding === 'faceDiamond') return { label: PAD_NAMES[binding]!, svg: faceGlyph(FACE) };
@@ -117,6 +118,11 @@ function touchGlyph(inputs: Inputs, action: string, label: string): ControlGlyph
   return { label, svg: TOUCH_ICON_SVG[declared?.icon ?? actionIcon(action, inputs.icons)] };
 }
 
+/* The host merges the D-pad into the left stick only for its own maps that leave the D-pad unmapped (gamepad-read.ts). */
+const STICK_ONLY = 'leftStick:alone';
+const withoutDpad = (mapping: Record<string, string>) =>
+  Object.fromEntries(Object.entries(mapping).map(([action, b]) => [action, b === 'leftStick' ? STICK_ONLY : b]));
+
 /* Mirrors the host's choice per layout: a pointer set's fixed map, an external game's own map, else bindControlSet. */
 function layoutPadMapping(
   inputs: Inputs,
@@ -139,9 +145,10 @@ function layoutPadMapping(
       }
     const pause = inputs.externalPauseAction;
     if (typeof pause === 'string' && inputs.actions[pause] === 'button') mapping[pause] = 'start';
-    return mapping;
+    return withoutDpad(mapping);
   }
-  return bindControlSet({ set, actions: inputs.actions, profile, portablePad }).mapping;
+  const { mapping } = bindControlSet({ set, actions: inputs.actions, profile, portablePad });
+  return Object.values(mapping).includes('dpad') ? withoutDpad(mapping) : mapping;
 }
 
 function padBindings(inputs: Inputs, profile: InputProfile, portablePad: PortablePad): Map<string, Set<string>> {
