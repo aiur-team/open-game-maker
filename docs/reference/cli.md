@@ -173,6 +173,10 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
+`gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
+Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
+
 `gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
 and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
 owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
