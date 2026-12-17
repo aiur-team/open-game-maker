@@ -41,6 +41,13 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: 'pnpm --filter @ogm/api exec tsx ../../apps/web/e2e/support/serve-api.ts',
+      wait: { stdout: /^\[browser API\] ready http:\/\/127\.0\.0\.1:\d+$/m },
+      stdout: 'pipe',
+      stderr: 'pipe',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    },
+    {
       command: `pnpm exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort`,
       url: previewOrigin,
       reuseExistingServer: false,

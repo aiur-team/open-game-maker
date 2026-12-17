@@ -3,7 +3,21 @@
 Earthbound-inspired RPG opening by Kevin's family (github.com/its-everdred/finn @ b5fa049), four classic global
 scripts on Kaboom.js 3000, wrapped by an OGM bridge.
 
-## Today
+## 2026-12-16 profile census
+
+RestoreBound declares `deck` and `handheld-android`. Both static checks failed on the raw `keydown` and `keyup`
+listeners in `src/standalone.ts` (lines 13 and 22) and warned about a missing generated asset budget report. The merged
+game change added pad-driven startup, host text entry, SDK saves and two browser journeys.
+[Manifest](https://github.com/its-everdred/open-games/blob/936a8865eb28b85c80fb9df92fd25717728e1c33/games/restorebound/gm.manifest.json) · [Conformance change](https://github.com/its-everdred/open-games/pull/1873)
+
+The installed release from `1c6ec8d3790094d9d3bf809171ec7e65ee97f44b` measures 14,975,287 bytes on disk. The game
+directory is identical at the census revision. The asset-backed draft measures 11,841,506 bytes. The Deck profile
+command reached its four-minute timeout without a report. The Android handheld command also reached that timeout. Its
+report recorded a screenshot timeout at 640×480 and a closed browser at 1920×1080. A separate diagnostic sampled
+20,385,320 bytes at Deck boot (1280×800) and 21,003,296 bytes at Android handheld boot (640×480).
+[Measurement method](README.md#verification)
+
+## Initial findings
 
 | Area | Finding | Evidence |
 |---|---|---|
@@ -17,7 +31,7 @@ scripts on Kaboom.js 3000, wrapped by an OGM bridge.
 | Memory | Target 300 MB PSS on WebKit | `README.md:44-48` |
 | Rights | No `RIGHTS.md`; pack art from LimeZu (`audience: private`) | folder listing, `src/setting-art.ts` |
 
-## Needs
+## Initial profile recommendations
 
 **deck / handheld-android / handheld-linux (M), PGS-24**
 - Start gate accepts host `confirm` (pad or key), not only click.
