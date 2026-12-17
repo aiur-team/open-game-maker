@@ -57,7 +57,8 @@ export function gifArgs(video: string, out: string): string[] {
 
 /**
  * Inputs side by side at one height: a tiled still for images, a stacked clip (shortest input wins) for videos, each
- * video from its own `startsS` so recordings begun at different moments line up.
+ * video from its own `startsS` so recordings begun at different moments line up. Reject a header-only video if a seek
+ * leaves no frames for the stack.
  */
 export function sideBySideArgs(inputs: string[], out: string, video: boolean, startsS: number[] = []): string[] {
   const scaled = inputs.map((_, i) => `[${i}:v]scale=-2:${PANE_HEIGHT}[p${i}]`).join(';');
@@ -70,7 +71,7 @@ export function sideBySideArgs(inputs: string[], out: string, video: boolean, st
     ...inputs.flatMap((input, i) => [...seek(startsS[i] ?? 0), '-i', input]),
     '-filter_complex',
     filter,
-    ...(video ? H264 : ['-frames:v', '1']),
+    ...(video ? ['-abort_on', 'empty_output', ...H264] : ['-frames:v', '1']),
     out,
   ];
 }
