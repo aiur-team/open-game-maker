@@ -7,6 +7,8 @@ export function allowedArtifactRequest(c: Context<ApiBindings>): boolean {
   const deps = c.get('deps');
   const site = c.req.header('sec-fetch-site');
   const origin = c.req.header('origin');
+  // The asset origin is another site; its signed token stands in for the cookie, and only the app may read it.
+  if (c.get('assetAuthenticated')) return origin === new URL(deps.config.appOrigin).origin;
   if (!site || site === 'same-origin') return !origin || isTrustedAppOrigin(deps.config, origin);
   return (
     site === 'same-site' &&
@@ -19,6 +21,14 @@ export function allowedArtifactRequest(c: Context<ApiBindings>): boolean {
 export function allowedPassiveMedia(c: Context<ApiBindings>, destination: 'image' | 'audio' | 'video'): boolean {
   const { config } = c.get('deps');
   const referer = c.req.header('referer');
+  // An asset-origin media URL carries its own signed pass, so the embedding page needs no same-site check.
+  if (c.get('assetAuthenticated'))
+    return (
+      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      c.req.header('sec-fetch-mode') === 'no-cors' &&
+      c.req.header('sec-fetch-dest') === destination &&
+      !c.req.header('origin')
+    );
   return (
     (c.req.method === 'GET' || c.req.method === 'HEAD') &&
     c.req.header('sec-fetch-site') === 'same-site' &&

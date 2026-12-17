@@ -35,7 +35,9 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const preview = PREVIEW_MEDIA_PATH.exec(path);
   const match = preview ?? MEDIA_PATH.exec(path);
   if (!match || path.split('/').some((part) => part === '.' || part === '..')) return c.notFound();
-  const protection = allowedPassiveMedia(c, 'image') ? 'same-site' : allowedArtifactRequest(c) ? 'same-origin' : null;
+  // A passive image on the cross-site asset origin needs a cross-origin resource policy; its URL holds the pass.
+  const passive = c.get('assetAuthenticated') ? 'cross-origin' : 'same-site';
+  const protection = allowedPassiveMedia(c, 'image') ? passive : allowedArtifactRequest(c) ? 'same-origin' : null;
   if (!protection) return c.notFound();
   const gameId = match[1]!;
   const principal = c.get('principal');
@@ -66,7 +68,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     if (!segments.at(-1)!.includes('.')) return c.notFound();
     extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
     if (!Object.hasOwn(TYPES, extension)) return c.notFound();
-    if (protection === 'same-site' && !TYPES[extension]!.startsWith('image/')) return c.notFound();
+    if (protection === passive && !TYPES[extension]!.startsWith('image/')) return c.notFound();
     file = segments.map(encodeURIComponent).join('/');
   } catch {
     return c.notFound();

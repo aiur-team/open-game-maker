@@ -13,6 +13,7 @@ import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
 import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
+import { refreshAssetPass } from './lib/api/asset-pass';
 import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
@@ -42,11 +43,14 @@ if (!preparePlayDocument()) {
   const root = document.querySelector('#root');
   if (!root) throw new Error('missing #root');
 
-  createRoot(root).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <App router={router} />
-      </QueryClientProvider>
-    </StrictMode>,
+  // Media and blob URLs built during the first render already carry the session's asset pass.
+  void refreshAssetPass().finally(() =>
+    createRoot(root).render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <App router={router} />
+        </QueryClientProvider>
+      </StrictMode>,
+    ),
   );
 }
