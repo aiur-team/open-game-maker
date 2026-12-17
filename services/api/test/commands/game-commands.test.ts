@@ -11,7 +11,7 @@ import { postRound, getRound } from '../../src/review-rounds/store.js';
 import { syncCommandVerdicts } from '../../src/review-rounds/command-verdicts.js';
 import { listReviews } from '../../src/reviews/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
-import { bindDaemon } from './review-delivery-fixtures.js';
+import { acceptedReviewAnswer, bindDaemon } from './review-delivery-fixtures.js';
 const ids = {
   user: 'u_60000000-0000-4000-8000-000000000001',
   outsider: 'u_60000000-0000-4000-8000-000000000002',
@@ -920,11 +920,7 @@ describe('a registered game’s own Commands', () => {
     const item = decision({
       context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n${decisionKeyMarker('round-choice')}` },
     });
-    const { app, deps, answerAsCreator } = await appWithAiur([item]);
-    answerAsCreator.mockImplementation(async () => {
-      const sent = answerAsCreator.mock.calls.at(-1)![1] as { response: string };
-      item.answer = { custom_response: sent.response, actor: { kind: 'operator', id: ids.user } };
-    });
+    const { app, deps, answerAsCreator } = await appWithAiur([item], acceptedReviewAnswer(item, ids.user));
     postRound(deps.db, {
       id: 'round-choice',
       gameId: ids.game,

@@ -1,6 +1,16 @@
 import { schema } from '@ogm/db';
+import type { Decision } from '@ogm/aiur-client';
 import { eq } from 'drizzle-orm';
+import { vi } from 'vitest';
 import { makeDeps } from '../helpers.js';
+
+export function acceptedReviewAnswer(item: Decision, principal: string) {
+  const answer = vi.fn(async () => {
+    const sent = answer.mock.calls.at(-1)![1] as { response: string };
+    item.answer = { custom_response: sent.response, actor: { kind: 'operator', id: principal } };
+  });
+  return answer;
+}
 
 export function bindDaemon(deps: ReturnType<typeof makeDeps>, gameId: string) {
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
