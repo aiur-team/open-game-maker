@@ -13,6 +13,12 @@ four long snippets, no hook, menus-length pauses, cuts that ignore the music and
 round: four shots averaging 3.5 s, "left out" list longer than the shot list). Craft and examples:
 [`references/direction.md`](references/direction.md); the cut list format: [`references/cut-list.md`](references/cut-list.md).
 
+Before filing or starting a trailer ticket, check the published game, `design/MEDIA.md`, the decision inventory and
+merged media PRs. If Kevin supplied or approved the trailer, keep showing that cut. Start a replacement only on his
+new explicit request. Record the existing trailer's path, full head and SHA-256 in the decision inventory and keep
+its original bytes retrievable. Record the replacement separately with Kevin's request and approval. The same rule
+applies to his logos and images. See [approved state and media](../gm-core/references/decision-inventory.md#approved-state-and-media).
+
 ## Steps
 
 1. **Inventory first.** Read the game's design doc, flow diagram and source and list everything a player can see:
