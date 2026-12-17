@@ -105,6 +105,8 @@ describe('session grant expiry', () => {
   });
 
   it('denies a live grant after sign-out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
     const grant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
     expect(await authorize(grant)).toEqual({ allowed: true, cacheable: true });
