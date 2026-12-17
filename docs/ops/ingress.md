@@ -191,6 +191,13 @@ To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.en
 `tailscale serve --yes --https=8444 off`, and disable the preview service with
 `systemctl --user disable --now ogm-web-preview.service`.
 
+### Private game chat
+
+`VITE_PRIVATE_GAME_CONVERSATION=1` at web build time connects the editor and the game change dock to the private
+conversation API. Leave it unset on deployed builds until the API has a verified ticketless, budget-fenced Aiur
+adapter. An opted-in client shows a retryable error if that API is unavailable. History belongs to the signed-in
+account and game branch. A proposal queues a build only after the editor confirms it in chat.
+
 ## Later, with a domain
 
 A domain would allow cloudflared or Caddy with DNS-01 and per-game subdomains. Not V1.

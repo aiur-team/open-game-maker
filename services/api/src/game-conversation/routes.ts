@@ -54,9 +54,12 @@ function allowTurn(deps: AppDeps, userId: string) {
 
 function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
   const deps = c.get('deps');
-  const principal = requirePrincipal(c, ['user']);
-  const game = authorizedGame(c, branch === undefined ? 'game.play' : 'game.edit');
   c.header('Cache-Control', 'private, no-store');
+  const principal = requirePrincipal(c, ['user']);
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+    throw new HttpError(409, 'conversation_account_changed');
+  const game = authorizedGame(c, branch === undefined ? 'game.play' : 'game.edit');
   // Never fall back to a transport that creates a backing issue.
   const adapter = deps.gameConversation;
   if (!deps.config.gameConversationEnabled || !adapter) throw new HttpError(503, 'conversation_unavailable');

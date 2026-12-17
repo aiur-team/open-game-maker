@@ -139,6 +139,40 @@ it('retries a failed reply with the same turn receipt and protects the history f
   expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0 });
 });
 
+it('fences history, sends and confirmations to the account the browser expected', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal });
+  const { app, deps, post } = await setup({ answer });
+  const sent = await post(editPath, editor, request);
+  expect(sent.status).toBe(200);
+  const turn = await sent.json();
+  const confirmation = `${path}/${turn.id}/confirm?branch=main`;
+  const staleHeaders = { ...asUser(editor), 'x-ogm-expected-user-id': guest };
+
+  const history = await app.request(editPath, { headers: staleHeaders });
+  const send = await app.request(editPath, {
+    method: 'POST',
+    headers: { ...staleHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ ...request, requestId: 'stale-message' }),
+  });
+  const confirm = await app.request(confirmation, { method: 'POST', headers: staleHeaders });
+
+  for (const response of [history, send, confirm]) {
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'conversation_account_changed' });
+  }
+  expect(answer).toHaveBeenCalledOnce();
+  expect(deps.db.select().from(schema.gameConversationTurns).all()).toHaveLength(1);
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+  expect(deps.db.select().from(schema.jobTickets).all()).toEqual([]);
+
+  const current = await app.request(editPath, {
+    headers: { ...asUser(editor), 'x-ogm-expected-user-id': editor },
+  });
+  expect(current.status).toBe(200);
+  expect(current.headers.get('x-ogm-user-id')).toBe(editor);
+  expect(await current.json()).toMatchObject({ messages: [turn] });
+});
+
 it('admits only an explicitly confirmed proposal and reuses its job on retry', async () => {
   const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal }) });
   const sent = await post(editPath, editor, request);

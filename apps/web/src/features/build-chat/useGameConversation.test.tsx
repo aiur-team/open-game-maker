@@ -1,0 +1,196 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { useGameConversation, type GameConversationTurn } from './useGameConversation';
+
+const scope = { gameId: 'game', branchId: 'main', viewerId: 'creator' };
+
+function turn(overrides: Partial<GameConversationTurn> = {}): GameConversationTurn {
+  return {
+    seq: 42,
+    id: 'turn-1',
+    requestId: 'message-1',
+    message: 'hi',
+    sentAt: '2026-12-16T12:00:00.000Z',
+    reply: 'Hello.',
+    repliedAt: '2026-12-16T12:00:01.000Z',
+    proposal: null,
+    jobId: null,
+    admissionError: null,
+    ...overrides,
+  };
+}
+
+function response(data: unknown, userId = scope.viewerId): Response {
+  return Response.json(data, { headers: { 'x-ogm-user-id': userId } });
+}
+
+function history(messages: GameConversationTurn[], nextAfter = 0, userId?: string): Response {
+  return response({ messages, nextAfter }, userId);
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((finish) => {
+    resolve = finish;
+  });
+  return { promise, resolve };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('echoes a message immediately and retries the original bytes and request id through conversation alone', async () => {
+  const firstSend = deferred<Response>();
+  const original = ' hi\n';
+  const pending = turn({ message: original, reply: null, repliedAt: null });
+  const answered = turn({ message: original });
+  const fetchChat = vi.fn<typeof fetch>();
+  fetchChat
+    .mockResolvedValueOnce(history([]))
+    .mockReturnValueOnce(firstSend.promise)
+    .mockResolvedValueOnce(history([pending], 42))
+    .mockResolvedValueOnce(history([], 42))
+    .mockResolvedValueOnce(response(answered))
+    .mockResolvedValue(history([], 42));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+
+  let sending!: Promise<void>;
+  act(() => {
+    sending = result.current.send(original, 'message-1');
+  });
+  expect(result.current.turns).toEqual([expect.objectContaining({ message: original, delivery: 'sending' })]);
+  await act(async () => {
+    firstSend.resolve(Response.json({ error: 'conversation_reply_unavailable' }, { status: 502 }));
+    await expect(sending).rejects.toMatchObject({ status: 502 });
+  });
+  await waitFor(() =>
+    expect(result.current.turns).toEqual([expect.objectContaining({ id: 'turn-1', delivery: 'failed' })]),
+  );
+  await act(() => result.current.send(original, 'message-1'));
+
+  expect(result.current.turns).toEqual([answered]);
+  const posts = fetchChat.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(2);
+  for (const [url, init] of posts) {
+    expect(String(url)).toMatch(/\/api\/v1\/games\/game\/conversation\/messages\?branch=main$/u);
+    expect(new Headers(init?.headers).get('x-ogm-expected-user-id')).toBe('creator');
+    expect(JSON.parse(String(init?.body))).toEqual({ requestId: 'message-1', message: original });
+  }
+});
+
+it('reads every history page and resumes with the last change cursor after reconnect', async () => {
+  const firstPage = [turn({ seq: 1 })];
+  const older = turn({ seq: 2, id: 'turn-2', requestId: 'last', reply: null, repliedAt: null });
+  const answered = { ...older, reply: 'After reconnect.' };
+  const fetchChat = vi.fn<typeof fetch>();
+  fetchChat
+    .mockResolvedValueOnce(history(firstPage, 300))
+    .mockResolvedValueOnce(history([older], 360))
+    .mockResolvedValueOnce(history([], 360))
+    .mockResolvedValueOnce(history([answered], 400))
+    .mockResolvedValueOnce(history([], 400));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.turns).toHaveLength(2);
+  expect(result.current.turns.at(-1)).toEqual({ ...older, delivery: 'failed' });
+  act(() => window.dispatchEvent(new Event('online')));
+  await waitFor(() => expect(fetchChat).toHaveBeenCalledTimes(5));
+  expect(result.current.turns.at(-1)).toEqual(answered);
+  expect(
+    fetchChat.mock.calls.map(([url]) => new URL(String(url), window.location.origin).searchParams.get('after')),
+  ).toEqual(['0', '300', '360', '360', '400']);
+});
+
+it('keeps the posted reply when an older history response arrives later', async () => {
+  const oldHistory = deferred<Response>();
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(oldHistory.promise)
+    .mockResolvedValueOnce(response(turn()))
+    .mockResolvedValueOnce(history([], 42));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+
+  await act(() => result.current.send('hi', 'message-1'));
+  expect(result.current.turns[0]?.reply).toBe('Hello.');
+  await act(async () => {
+    oldHistory.resolve(history([turn({ reply: null, repliedAt: null })], 42));
+    await oldHistory.promise;
+  });
+  expect(result.current.turns).toEqual([turn()]);
+});
+
+it('isolates account and branch changes, and clears history when current access is revoked', async () => {
+  const oldHistory = deferred<Response>();
+  const newTurn = turn({ message: 'New account' });
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(oldHistory.promise)
+    .mockResolvedValueOnce(history([newTurn], 42, 'other'))
+    .mockImplementationOnce(async (url) =>
+      String(url).includes('new+branch') ? history([], 42, 'other') : history([], 42),
+    )
+    .mockImplementationOnce(async (url) =>
+      String(url).includes('new+branch') ? history([], 42, 'other') : history([], 42),
+    )
+    .mockResolvedValueOnce(Response.json({ error: 'forbidden' }, { status: 403 }));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result, rerender } = renderHook(useGameConversation, { initialProps: scope });
+  rerender({ gameId: 'game', branchId: 'new branch', viewerId: 'other' });
+  expect(result.current.turns).toEqual([]);
+  await act(async () => {
+    oldHistory.resolve(history([turn()], 42));
+    await oldHistory.promise;
+  });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.turns).toEqual([newTurn]);
+  expect(new Headers(fetchChat.mock.calls[1]?.[1]?.headers).get('x-ogm-expected-user-id')).toBe('other');
+  expect(String(fetchChat.mock.calls[1]?.[0])).toMatch(/\?branch=new\+branch&after=0$/u);
+  await act(result.current.reload);
+  expect(result.current.historyError).toBe(true);
+  expect(result.current.turns).toEqual([]);
+  await expect(result.current.send('Keep this draft', 'blocked-id')).rejects.toMatchObject({ status: 403 });
+  expect(fetchChat).toHaveBeenCalledTimes(5);
+});
+
+it('coalesces confirmation and keeps its receipt across a late history read', async () => {
+  const proposal: NonNullable<GameConversationTurn['proposal']> = {
+    kind: 'feature',
+    complexity: 2,
+    plan: {
+      title: 'Add a red door',
+      summary: 'Add a red door',
+      scope: { included: ['Add a red door'], excluded: [] },
+      tickets: [{ key: 'door', skills: [], dependsOn: [], acceptanceCriteria: ['A red door'] }],
+    },
+  };
+  const proposed = turn({ proposal });
+  const queued = turn({ proposal, jobId: 'job-1' });
+  const confirmation = deferred<Response>();
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(history([proposed], 42))
+    .mockResolvedValueOnce(history([], 42))
+    .mockReturnValueOnce(confirmation.promise)
+    .mockResolvedValueOnce(history([proposed], 43))
+    .mockResolvedValueOnce(history([], 43));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.turns[0]?.proposal).toEqual(proposal);
+
+  await act(async () => {
+    const first = result.current.confirm(proposed.id);
+    const duplicate = result.current.confirm(proposed.id);
+    expect(first).toBe(duplicate);
+    confirmation.resolve(response(queued));
+    await first;
+  });
+  expect(result.current.turns).toEqual([queued]);
+  const posts = fetchChat.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(String(posts[0]?.[0])).toMatch(/\/conversation\/messages\/turn-1\/confirm\?branch=main$/u);
+});

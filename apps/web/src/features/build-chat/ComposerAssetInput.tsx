@@ -26,7 +26,7 @@ export function ComposerAssetInput({
   composer: RefObject<ComposerElement | null>;
   placeholder: string;
   draftOnly: boolean;
-  attachmentsEnabled: boolean;
+  attachmentsEnabled: boolean | 'none';
   sendDisabled: boolean;
   draftKey: string;
   game?: ComposerAssetGame;
@@ -38,7 +38,7 @@ export function ComposerAssetInput({
   useLayoutEffect(() => {
     defineComposer();
     const element = composer.current;
-    if (!element?.shadowRoot || draftOnly) return;
+    if (!element?.shadowRoot || draftOnly || attachmentsEnabled === 'none') return;
     const shadow = element.shadowRoot;
     // Project the host controls into the pinned upstream composer without forking its attachment implementation.
     const style = document.createElement('style');
@@ -101,6 +101,7 @@ export function ComposerAssetInput({
     const element = composer.current;
     if (
       draftOnly ||
+      attachmentsEnabled === 'none' ||
       sendDisabled ||
       !assets.length ||
       event.key !== 'Enter' ||
@@ -116,7 +117,7 @@ export function ComposerAssetInput({
     void sendTagsOnly();
   };
 
-  const showTags = assets.length > 0 && !draftOnly;
+  const showTags = assets.length > 0 && !draftOnly && attachmentsEnabled !== 'none';
   return (
     <>
       {createElement(
@@ -153,7 +154,7 @@ export function ComposerAssetInput({
           </GlassOrb>
         ),
       )}
-      {open && !draftOnly && (
+      {open && !draftOnly && attachmentsEnabled !== 'none' && (
         <ComposerAssetDrawer
           game={game}
           onAttach={(items) => {
@@ -162,7 +163,7 @@ export function ComposerAssetInput({
           }}
           onClose={() => setOpen(false)}
           onUpload={
-            attachmentsEnabled
+            attachmentsEnabled === true
               ? () => {
                   composer.current?.shadowRoot?.querySelector<HTMLInputElement>('input[type="file"]')?.click();
                   setOpen(false);
