@@ -11,6 +11,7 @@ import {
   GlassStepDots,
 } from '../../components/glass';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
+import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { useSession } from '../../lib/api/session';
 import { LogoFontsDialog } from './LogoFontsDialog';
 import type { LogoFontFeedback, useNewGameLogo } from './new-game-logo';
@@ -59,17 +60,18 @@ export function LogoStep({
     model.fonts.like?.id !== recentFonts?.like?.id || model.fonts.dislike?.id !== recentFonts?.dislike?.id;
 
   return (
-    <section className="new-logo-step" inert={choosingFonts}>
-      <header className="new-logo-head" data-part="logo-head">
+    <section className="new-logo-step">
+      <GlowBackdrop presentation="canvas" />
+      <header className="new-logo-head" data-part="logo-head" inert={choosingFonts}>
         <GlassOrb className="new-logo-back" size="sm" aria-label="Back" onClick={onBack}>
-          <CatalogueIcon name="back" size={20} />
+          <CatalogueIcon name="logoBack" size={20} />
         </GlassOrb>
         <div className="new-logo-heading">
           <h1>Logo</h1>
           <GlassStepDots step={step} total={total} />
         </div>
       </header>
-      <div className="new-logo-layout">
+      <div className="new-logo-layout" inert={choosingFonts}>
         <GlassLogoPreview
           className="new-logo-preview"
           data-part="logo-preview"
@@ -103,7 +105,7 @@ export function LogoStep({
               aria-label="Fonts from the catalogue"
               onClick={() => setChoosingFonts(true)}
             >
-              <CatalogueIcon name="font" size={22} />
+              <CatalogueIcon name="logoFonts" size={22} />
             </GlassOrb>
             <GlassComposerChrome
               className="new-logo-composer"
@@ -126,10 +128,11 @@ export function LogoStep({
             <GlassButton
               className="ogm-logo-advance"
               tone="info"
+              glow={false}
               aria-label={model.selected ? 'Next' : 'Continue without choosing'}
               onClick={() => advance(model.selected ? 'next' : 'skip')}
             >
-              <CatalogueIcon name="next" size={24} />
+              <CatalogueIcon name="forward" size={24} />
             </GlassButton>
           </footer>
         </div>

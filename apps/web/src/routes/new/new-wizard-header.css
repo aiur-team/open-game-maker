@@ -96,6 +96,15 @@
 .new-logo-back {
   margin-left: 0;
 }
+/* NgLogo desktop: a 96px top bar padded 24px 40px (the chrome gives 14px), then the 700px-tall columns. */
+@media (min-width: 960px) and (min-height: 541px) {
+  .new-logo-step {
+    grid-template-rows: 96px minmax(0, 700px);
+  }
+  .new-logo-head {
+    padding: 24px 26px 0;
+  }
+}
 .new-canvas-head .new-back,
 .new-asset-head > .ogm-glass-orb,
 .new-logo-head .new-logo-back {

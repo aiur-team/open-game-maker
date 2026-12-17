@@ -14,6 +14,7 @@ export function GlassLogoPreview({
   return (
     <GlassPane {...props} className={['ogm-logo-preview', className].filter(Boolean).join(' ')}>
       {logo && <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt={`${title} logo`} />}
+      {logo && <AiGenerated />}
     </GlassPane>
   );
 }
@@ -32,7 +33,17 @@ export function GlassLogoOption({
   return (
     <GlassButton className="ogm-logo-option" shape="card" aria-label={label} aria-pressed={selected} onClick={onSelect}>
       <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt="" />
+      <AiGenerated />
     </GlassButton>
+  );
+}
+
+/** Every logo here comes from image generation; NgLogo marks each one with this badge. */
+function AiGenerated() {
+  return (
+    <span className="ogm-logo-ai" role="img" aria-label="AI-generated">
+      <CatalogueIcon name="ai" size={14} />
+    </span>
   );
 }
 

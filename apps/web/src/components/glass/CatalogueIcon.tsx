@@ -70,6 +70,7 @@ const paths: Record<string, ReactNode> = {
       <path d="M7 11v3M5.5 12.5h3M15 12h.01M18 13h.01" />
     </>
   ),
+  ai: <path d="M12 5.5l1.8 4.7 4.7 1.8-4.7 1.8L12 18.5l-1.8-4.7-4.7-1.8 4.7-1.8z" />,
   NoAI: (
     <>
       <path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z" />
@@ -122,6 +123,15 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   font: <path d="M4 20l6-16h1l6 16M7 14h7M19 13v7M17 15.5a2.5 2.5 0 0 1 4 0" />,
+  // NgLogo draws its Back chevron without the shared back icon's half-unit centring.
+  logoBack: <path d="M15 5l-7 7 7 7" />,
+  // NgLogo's "Fonts from the catalogue" glyph.
+  logoFonts: (
+    <>
+      <path d="M3 19 8.5 5h1L15 19M5 14h7.5" />
+      <path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19" />
+    </>
+  ),
   fontTitle: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
   fontText: <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />,
   pack: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,

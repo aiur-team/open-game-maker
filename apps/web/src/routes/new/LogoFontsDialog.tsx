@@ -35,7 +35,13 @@ export function LogoFontsDialog({
   };
   const family = (label?: string) => label?.trim().toLowerCase();
   return (
-    <GlassDialog title="Fonts from the catalogue" className="new-logo-font-dialog" onClose={onClose}>
+    <GlassDialog
+      title="Fonts from the catalogue"
+      className="new-logo-font-dialog"
+      backdropClassName="new-logo-font-scrim"
+      inline
+      onClose={onClose}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -74,8 +80,10 @@ export function LogoFontsDialog({
           );
         })}
         <div className="new-logo-font-actions">
-          <GlassButton onClick={onClose}>Cancel</GlassButton>
-          <GlassButton type="submit" tone="info" disabled={!fonts.isSuccess}>
+          <GlassButton material="catalogue" onClick={onClose}>
+            Cancel
+          </GlassButton>
+          <GlassButton type="submit" tone="info" glow={false} disabled={!fonts.isSuccess}>
             Add to chat
           </GlassButton>
         </div>
