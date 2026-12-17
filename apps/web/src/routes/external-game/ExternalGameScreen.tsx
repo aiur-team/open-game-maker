@@ -136,7 +136,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   const openRetry = () => {
     if (available) setSelection({ ...available, idempotencyKey: integrationKey(gameId, available, known, true) });
   };
-  const sub =
+  const caveat =
     completed && !active
       ? 'Review the chat and source before retrying'
       : 'Checks the declared pin, not integrated files';
@@ -245,7 +245,9 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                     >
                       <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />
                     </svg>
-                    <span className="h3">{updateTitle}</span>
+                    <span className="h3" title={caveat}>
+                      {updateTitle}
+                    </span>
                     {displayed && (
                       <span className="tag" title={`${displayed.currentRevision} → ${displayed.upstreamRevision}`}>
                         {/* Upstream pins carry no version labels, so the board's version chip shows the target short revision. */}
@@ -253,7 +255,6 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                       </span>
                     )}
                   </div>
-                  <div className="sub">{sub}</div>
                   {actions.length ? (
                     <div className="ex-actions">
                       {actions.map(([label, onClick, primary]) => (
@@ -274,7 +275,11 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               <SourceRows
                 rows={[
                   ['Your fork', info.fork],
-                  ['Upstream', `${info.upstream}${info.verified ? '' : ' · Unverified'}`],
+                  [
+                    'Upstream',
+                    info.upstream,
+                    info.verified ? undefined : `${info.upstream} · Unverified source record`,
+                  ],
                   ['Browser build', 'Not checked'],
                   ['Update monitoring', 'Unverified'],
                 ]}
@@ -297,15 +302,15 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   );
 }
 
-function SourceRows({ title, rows }: { title: string; rows: [string, string][] }) {
+function SourceRows({ title, rows }: { title: string; rows: [string, string, string?][] }) {
   return (
     <section className="sec">
       <h2 className="cap">{title}</h2>
       <div className="ex-list">
-        {rows.map(([label, value]) => (
+        {rows.map(([label, value, tooltip = value]) => (
           <div key={label} className="row">
             <span className="t grow">{label}</span>
-            <span className="ex-value" title={value}>
+            <span className="ex-value" title={tooltip}>
               {value}
             </span>
           </div>

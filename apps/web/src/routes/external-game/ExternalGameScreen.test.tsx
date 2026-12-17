@@ -60,11 +60,11 @@ const source = {
 };
 const available = { status: 'available', currentRevision: revision, upstreamRevision: nextRevision };
 
-function openScreen(update: object | Error) {
+function openScreen(update: object | Error, record: object = source) {
   const fetcher = vi.fn(async (input: string) => {
     if (input.endsWith('/upstream-update') && update instanceof Error) return new Response(null, { status: 503 });
     const body = input.endsWith('/external-source')
-      ? source
+      ? record
       : input.endsWith('/upstream-update')
         ? update
         : { jobs: fakeJobs };
@@ -157,7 +157,8 @@ it('shows recorded source and leaves unchecked adapter capabilities unclaimed', 
 it('explains what the remote update check verifies', async () => {
   openScreen({ status: 'upToDate' });
   expect(await screen.findByText('Up to date')).toBeVisible();
-  expect(screen.getByText('Checks the declared pin, not integrated files')).toBeVisible();
+  expect(screen.getByText('Up to date')).toHaveAttribute('title', 'Checks the declared pin, not integrated files');
+  expect(screen.queryByText('Checks the declared pin, not integrated files')).toBeNull();
   expect(screen.queryByText(/host’s checkout/)).toBeNull();
 });
 
@@ -184,4 +185,9 @@ it('ports the ExternalGames board shell and update card', async () => {
   expect(screen.getByRole('heading', { name: 'Source & updates' }).closest('.top')).not.toBeNull();
   expect(screen.getByText('Your fork').closest('.ex-list .row')).not.toBeNull();
   expect(screen.queryByRole('button', { name: 'Refresh status' })).toBeNull();
+});
+
+it('keeps an unverified upstream to the bare repo and names it in the tooltip', async () => {
+  openScreen({ status: 'unknown' }, { ...source, verified: false });
+  expect(await screen.findByText('upstream/game')).toHaveAttribute('title', 'upstream/game · Unverified source record');
 });
