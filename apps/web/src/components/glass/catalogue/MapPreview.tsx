@@ -5,6 +5,8 @@ import './cat-board.css';
 import './map-preview.css';
 
 type Size = { width: number; height: number };
+/** The board's minimap thumbnail (CatMap.dc.html line 18). */
+const MINI: Size = { width: 96, height: 110 };
 
 /**
  * A high-resolution map that fills the stage and can be enlarged with touch or buttons. Markup and classes are
@@ -85,16 +87,23 @@ export function MapPreview({
   };
 
   const shown = size(zoom);
-  const left = (stage.width - shown.width) / 2 + offset.x;
-  const top = (stage.height - shown.height) / 2 + offset.y;
-  // The minimap frame marks the part of the whole image the stage shows.
-  const frame = (start: number, span: number, whole: number) => {
-    if (!whole) return { start: 0, span: 100 };
+  // Clamped on every render so a resize or rotation after panning never uncovers the stage.
+  const view = bounded(offset, zoom);
+  const left = (stage.width - shown.width) / 2 + view.x;
+  const top = (stage.height - shown.height) / 2 + view.y;
+  // The minimap frame marks the part of the image the stage shows, in the 96x110 thumbnail's own cover crop.
+  const mini = natural ? Math.max(MINI.width / natural.width, MINI.height / natural.height) : 0;
+  const frame = (start: number, span: number, whole: number, image: number, box: number) => {
+    if (!whole || !mini) return { start: 0, span: 100 };
+    const drawn = image * mini;
     const visible = Math.min(1, span / whole);
-    return { start: Math.max(0, Math.min(1 - visible, -start / whole)) * 100, span: visible * 100 };
+    const from = Math.max(0, Math.min(1 - visible, -start / whole));
+    const edge = Math.max(0, Math.min(box, (box - drawn) / 2 + from * drawn));
+    const end = Math.max(0, Math.min(box, (box - drawn) / 2 + (from + visible) * drawn));
+    return { start: (edge / box) * 100, span: ((end - edge) / box) * 100 };
   };
-  const horizontal = frame(left, stage.width, shown.width);
-  const vertical = frame(top, stage.height, shown.height);
+  const horizontal = frame(left, stage.width, shown.width, natural?.width ?? 0, MINI.width);
+  const vertical = frame(top, stage.height, shown.height, natural?.height ?? 0, MINI.height);
   return (
     <div
       ref={surface}
