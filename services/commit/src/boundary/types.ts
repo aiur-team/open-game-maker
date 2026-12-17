@@ -44,6 +44,8 @@ export type BoundaryInput = {
   /** Inventory read from the selected commit, never from a caller's working tree. */
   inventoryText?: string | null;
   inventoryFailure?: string;
+  /** The host could not complete verification; callers should retry instead of reworking the game. */
+  inventoryUnavailable?: boolean;
   /** The packed hashes from a parsed inventory; scanners still inspect all other raw text. */
   inventoryHashPayload?: string;
   /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
