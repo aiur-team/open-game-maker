@@ -26,6 +26,7 @@
     "@hono/node-server": "2.1.5",
     "@ogm/aiur-client": "workspace:*",
     "@ogm/asset-cards": "workspace:*",
+    "@ogm/asset-cdn": "workspace:*",
     "@ogm/blob-store": "workspace:*",
     "@ogm/builder": "workspace:*",
     "@ogm/config": "workspace:*",

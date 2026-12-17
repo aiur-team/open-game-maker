@@ -86,3 +86,4 @@ export * from './imported-saves.js';
 export * from './game-import.js';
 export * from './profile-terms.js';
 export * from './tasks.js';
+export * from './review-proof.js';

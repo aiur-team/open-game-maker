@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "capstone": "I",
+  "external": {
+    "research": "https://github.com/its-everdred/open-game-maker/issues/3212",
+    "vendored-inventory": "https://github.com/its-everdred/open-game-maker/issues/3103"
+  },
+  "tickets": [
+    {
+      "id": "A",
+      "title": "Record and register agent-made assets",
+      "lane": "foundation",
+      "complexity": 3,
+      "priority": 1,
+      "depends_on": ["research"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3214"
+    },
+    {
+      "id": "B",
+      "title": "Verify agent-made asset provenance at commit and publish",
+      "lane": "foundation",
+      "complexity": 3,
+      "priority": 1,
+      "depends_on": ["A", "vendored-inventory"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3215"
+    },
+    {
+      "id": "C",
+      "title": "Capture Sprite Forge and pack variant provenance",
+      "lane": "producers",
+      "complexity": 3,
+      "priority": 2,
+      "depends_on": ["A"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3217"
+    },
+    {
+      "id": "D",
+      "title": "Carry image mock provenance into selected game assets",
+      "lane": "producers",
+      "complexity": 3,
+      "priority": 2,
+      "depends_on": ["A"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3218"
+    },
+    {
+      "id": "E",
+      "title": "Capture audio and hand-built asset provenance",
+      "lane": "producers",
+      "complexity": 2,
+      "priority": 2,
+      "depends_on": ["A"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3219"
+    },
+    {
+      "id": "F",
+      "title": "Migrate Blobs VS Blocks asset provenance",
+      "lane": "migration",
+      "complexity": 3,
+      "priority": 1,
+      "depends_on": ["B"],
+      "tracker": "its-everdred/open-games#1963"
+    },
+    {
+      "id": "G",
+      "title": "Migrate RestoreBound asset provenance",
+      "lane": "migration",
+      "complexity": 3,
+      "priority": 1,
+      "depends_on": ["B"],
+      "tracker": "its-everdred/open-games#1964"
+    },
+    {
+      "id": "H",
+      "title": "Remove the Blobs and RestoreBound asset rights exceptions",
+      "lane": "migration",
+      "complexity": 2,
+      "priority": 1,
+      "depends_on": ["F", "G"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3216"
+    },
+    {
+      "id": "I",
+      "title": "Catalogue approved agent-made assets for reuse",
+      "lane": "catalogue",
+      "complexity": 3,
+      "priority": 2,
+      "depends_on": ["C", "D", "E", "H"],
+      "tracker": "https://github.com/its-everdred/open-game-maker/issues/3220"
+    }
+  ],
+  "contains": [
+    {
+      "parent": "feature:agent-made-asset-intake",
+      "children": ["A", "B", "C", "D", "E", "I"]
+    },
+    {
+      "parent": "its-everdred/open-games#1961",
+      "children": ["F", "G", "H"]
+    }
+  ]
+}

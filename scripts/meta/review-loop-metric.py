@@ -89,10 +89,19 @@ def main() -> int:
     start = now - timedelta(hours=args.hours)
     home = Path.home()
     scratch = [home / ".local/state/ogm/scratch", *Path("/tmp").glob("claude-*/*/*/scratchpad")]
-    picks = args.picks if args.picks is not None else [home / ".local/state/ogm/review/picks-in/picks", *[p / "picks-live/picks" for p in scratch]]
+    # picks-in holds hand relays; picks-live mirrors the Build Queue page's picks (scratch/picks-live links to it)
+    durable = [home / ".local/state/ogm/review/picks-in/picks", home / ".local/state/ogm/review/picks-live/picks"]
+    picks = args.picks
+    if picks is None:
+        unique = {}
+        for path in [*durable, *[p / "picks-live/picks" for p in scratch]]:
+            unique.setdefault(path.resolve(), path)
+        picks = list(unique.values())
     commands = args.commands if args.commands is not None else list((home / ".config/aiur").glob("*/*/decisions.json"))
     commands = [p for p in commands if args.commands is not None or p.parent.name in ("open-game-maker", "open-games")]
-    cards = args.cards if args.cards is not None else [file for root in scratch for file in root.glob("pack-renders/*/card.json")]
+    cards = args.cards if args.cards is not None else [
+        *[file for root in scratch for file in root.glob("pack-renders/*/card.json")],
+        *(home / "games/open-game-maker-2000/assets-local/review/pr-looks").glob("*/card.json")]
     page_logs = args.page_log if args.page_log is not None else [home / ".local/state/ogm/review/review-publish-log.txt", *[p / "review-publish-log.txt" for p in scratch]]
     rollouts = args.rollouts if args.rollouts is not None else list((home / ".aiur/accounts/codex").glob("*/sessions/*/*/*/rollout-*.jsonl"))
     pick_quality = {"files": 0, "valid": 0, "invalid": 0}
@@ -110,7 +119,7 @@ def main() -> int:
     elif pick_quality["invalid"]:
         print(f"Review pick records incomplete: {pick_quality['invalid']} unreadable or invalid files.")
         incomplete = True
-    if args.picks is None and not pick_quality.get("paths", {}).get(str(picks[0]), {}).get("valid"):
+    if args.picks is None and not any(pick_quality.get("paths", {}).get(str(p), {}).get("valid") for p in durable):
         print("Durable pick source is empty or unreadable; recent verdicts may be missing.")
         incomplete = True
     if not command_quality["valid"] or command_quality["invalid"]:
