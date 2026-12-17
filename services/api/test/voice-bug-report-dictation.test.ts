@@ -73,6 +73,7 @@ describe('bug report dictation (#3038)', () => {
     expect((await request(creator, report, '/api/v1/voice/token')).status).toBe(403);
     expect((await request(creator, report, '/api/v1/voice/dictation-token')).status).toBe(403);
     expect((await request(creator, { ...report, job_id: 'j-1' })).status).toBe(403);
+    expect((await request(creator, { ...report, branch_id: 'main' })).status).toBe(403);
     expect((await request(creator, { ...report, creator_id: owner.userId })).status).toBe(403);
     // Dictation is paid voice, so it stays a creator's: a player-only account still types.
     expect((await request(player, { ...report, creator_id: player.userId })).status).toBe(403);
