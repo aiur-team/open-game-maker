@@ -5,13 +5,20 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assemble import CutError, check_frame, timeline  # noqa: E402
+from assemble import CutError, check_frame, overlay_filter, timeline, video_filter  # noqa: E402
 from selfcheck import cuts_seen, frozen_spans, plan_report  # noqa: E402
 from trailer_music import music_segments  # noqa: E402
 
 
-def shot(i, beats=2, kind="action", **tags):
-    return {"id": f"s{i}", "src": "takes/x", "beats": beats, "tags": {"kind": kind, **tags}}
+def shot(i, beats=2, kind="action", overlay=None, **tags):
+    out = {"id": f"s{i}", "src": "takes/x", "beats": beats, "tags": {"kind": kind, **tags}}
+    return {**out, "overlay": overlay} if overlay else out
+
+
+def arc(middle):
+    """Kevin's arc around the given stage shots: a premise line over a story shot, the key moment, the death."""
+    return ([shot("p", kind="story", overlay="Loki took the house"), shot("k", kind="key")] + middle
+            + [shot("d", kind="death", overlay="How long will you survive?")])
 
 
 def plan(shots, music=None, inventory=None, targets=None):
@@ -76,9 +83,10 @@ class Framing(unittest.TestCase):
 
 class Variety(unittest.TestCase):
     def full(self, **kw):
-        shots = [shot(0, kind="hook", location="house")] + [
-            shot(i, location=["house", "cave"][i % 2], move=["slash", "fire"][i % 2]) for i in range(1, 14)
-        ]
+        shots = arc([
+            shot(i, location=["house", "cave"][i % 2], move=["slash", "fire"][i % 2], stage=1 + i // 5)
+            for i in range(1, 12)
+        ])
         return plan(shots, inventory={"location": ["house", "cave"], "move": ["slash", "fire"]}, **kw)
 
     def test_a_varied_fast_cut_passes(self):
@@ -104,19 +112,80 @@ class Variety(unittest.TestCase):
 
     def full_with_long(self):
         p = self.full()
-        p["shots"][1]["beats"] = 10
+        p["shots"][2]["beats"] = 10
         p["music"][0]["beats"] += 8
         return p
 
     def test_a_trailer_without_action_fails(self):
-        shots = [shot(0, kind="hook")] + [shot(i, kind="world") for i in range(1, 14)]
+        shots = arc([shot(i, kind="world", stage=i) for i in range(1, 12)])
         _, failures = plan_report(plan(shots))
         self.assertTrue(any("action is" in f for f in failures))
 
-    def test_it_opens_on_the_hook(self):
-        shots = [shot(i, kind="world" if i == 0 else "action") for i in range(14)]
-        _, failures = plan_report(plan(shots))
-        self.assertTrue(any("open on the hook" in f for f in failures))
+
+class Arc(unittest.TestCase):
+    """Kevin, 2026-12-17 (preference trailer-arc): premise over the intro's story scenes, the key moment, stages rising
+    from calm to the hardest, the player's death with a closing line; 1-2 word feature overlays."""
+
+    def failures(self, shots):
+        return plan_report(plan(shots))[1]
+
+    def test_the_arc_passes(self):
+        shots = arc([shot(1, stage=1, overlay="Power ups"), shot(2, stage=2)])
+        self.assertEqual(plan_report(plan(shots, targets={"min_shots": 5}))[1], [])
+
+    def test_the_old_hook_opening_fails(self):
+        shots = [shot(0, kind="hook")] + arc([shot(1, stage=1), shot(2, stage=2)])[1:]
+        self.assertTrue(any("open on story shots with the premise" in f for f in self.failures(shots)))
+
+    def test_a_story_shot_needs_its_premise_line_and_must_open(self):
+        shots = arc([shot(1, stage=1), shot(2, stage=2)])
+        del shots[0]["overlay"]
+        shots.insert(3, shot("late", kind="story", overlay="Meanwhile"))
+        failures = self.failures(shots)
+        self.assertTrue(any("shot sp needs its premise line" in f for f in failures))
+        self.assertTrue(any("story shots after gameplay" in f for f in failures))
+
+    def test_the_key_moment_follows_the_premise(self):
+        shots = arc([shot(1, stage=1), shot(2, stage=2)])
+        shots[1]["tags"]["kind"] = "action"
+        self.assertTrue(any("follow it with the key moment" in f for f in self.failures(shots)))
+
+    def test_stages_rise_and_never_fall_back(self):
+        failures = self.failures(arc([shot(1, stage=1), shot(2, stage=3), shot(3, stage=2)]))
+        self.assertTrue(any("stages fall back at s3" in f for f in failures))
+        self.assertTrue(any("one stage only" in f for f in self.failures(arc([shot(1, stage=1), shot(2, stage=1)]))))
+        self.assertTrue(any("without a stage number: s2" in f for f in self.failures(arc([shot(1, stage=1), shot(2)]))))
+
+    def test_it_ends_on_the_death_and_its_closing_line(self):
+        shots = arc([shot(1, stage=1), shot(2, stage=2)])
+        shots[-1] = shot("d", kind="death")
+        self.assertTrue(any("shot sd needs its closing line" in f for f in self.failures(shots)))
+        shots[-1] = shot("d", kind="boss", overlay="The end")
+        self.assertTrue(any("end on the player's death" in f for f in self.failures(shots)))
+
+    def test_true_and_false_are_not_stage_numbers(self):
+        failures = self.failures(arc([shot(1, stage=False), shot(2, stage=True)]))
+        self.assertTrue(any("without a stage number: s1, s2" in f for f in failures))
+
+    def test_a_blank_line_is_no_line(self):
+        shots = arc([shot(1, stage=1), shot(2, stage=2)])
+        shots[0]["overlay"] = shots[-1]["overlay"] = "  "
+        failures = self.failures(shots)
+        self.assertTrue(any("shot sp needs its premise line" in f for f in failures))
+        self.assertTrue(any("shot sd needs its closing line" in f for f in failures))
+
+    def test_the_overlay_is_drawn_literally_over_the_scaled_picture(self):
+        drawn = video_filter({"id": "x"}, 30, (1280, 720), overlay_filter(Path("line.txt"), None))
+        self.assertIn("drawtext=textfile='line.txt':expansion=none:", drawn)
+        self.assertLess(drawn.index("scale="), drawn.index("drawtext"))
+        self.assertNotIn("drawtext", video_filter({"id": "x"}, 30, (1280, 720)))
+
+    def test_overlays_stay_short(self):
+        shots = arc([shot(1, stage=1, overlay="So many power ups"), shot(2, stage=2)])
+        shots[0]["overlay"] = "Long ago a god of mischief took the house"
+        failures = self.failures(shots)
+        self.assertTrue(any('overlay "So many power ups" runs over 2 words' in f for f in failures))
+        self.assertTrue(any("runs over 6 words" in f and "Long ago" in f for f in failures))
 
 
 class Video(unittest.TestCase):

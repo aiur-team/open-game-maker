@@ -1,0 +1,14 @@
+[Unit]
+Description=OGM asset CDN storage report and budget alert
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+EnvironmentFile=%h/.config/ogm/env/asset-cdn.env
+ExecStart=@REPO@/ops/bin/ogm-asset-cdn report --target-dir ${OGM_ASSET_CDN_DIR} --cap-usd ${OGM_ASSET_CDN_MONTHLY_CAP_USD} --pricing ${OGM_ASSET_CDN_PRICING} --attention ${HS_ATTENTION}
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=1min

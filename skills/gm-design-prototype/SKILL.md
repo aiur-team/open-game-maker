@@ -5,7 +5,8 @@ description: Executor only (fleet workers have no Claude Design tool). Use on a 
 
 # Prototype (`phase:prototype`, effort medium)
 
-Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does.
+Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does. Build from the board's
+own code ([design-port.md](../gm-core/references/design-port.md), Prototype rung).
 
 - **Tool:** always Claude on a Claude Design canvas (`model:claude`). Fleet workers have no Claude Design tool yet, so
   the Executor takes this step in its own session; a worker without the tool records that prerequisite, continues only
