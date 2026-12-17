@@ -12,6 +12,11 @@
   align-items: center;
   height: calc(72px + var(--safe-t, 0px));
   padding: calc(14px + var(--safe-t, 0px)) 14px 0 14px;
+  /* Pinned navigation lets taps reach the page behind it; only its controls take them. */
+  pointer-events: none;
+}
+.ogm-catalogue-detail-header > * {
+  pointer-events: auto;
 }
 .ogm-catalogue-detail-header > div {
   flex: 1;

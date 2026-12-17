@@ -5,7 +5,7 @@
   width: 100%;
   min-height: 600px;
   touch-action: none;
-  background: #20140c;
+  background: var(--cat-map-ground);
 }
 .ogm-map-image {
   position: absolute;
@@ -47,7 +47,7 @@
 }
 .ogm-map-mini span {
   position: absolute;
-  border: 2px solid #74c8ed;
+  border: 2px solid var(--blue);
   border-radius: 4px;
   pointer-events: none;
 }

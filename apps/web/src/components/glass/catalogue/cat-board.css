@@ -1,23 +1,10 @@
-/* Copied from the CatMap, CatAnim and CatAnimCompare boards (#3046), scoped to `.cat` so the board's generic class
+/* Copied from the CatMap, CatAnim and CatAnimCompare boards (ticket 3046), scoped to `.cat` so the board's generic class
    names cannot leak into other screens; glass.css rules take `:where(.cat)` to keep the board's specificity. Sources in docs/design/ux-canvas/project/: glass.css 4-15 (tokens), 17-22
    (.g), 28-33 (.glows), 37-41 (.h1 .h3 .sub), 90 (.cnt; CatAnimCompare colours it with the accent inline), 132-140
    (.top); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17 (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num),
    118-123 (rim); CatMap.dc.html 14 (.top[data-over]). `.phone` (the 390x844 artboard frame) is not copied: the app
-   fills the device. */
+   fills the device. The board's colours and gradients are tokens in tokens.css (`.g:where(.cat)`). */
 .g:where(.cat) {
-  --night: #0f0e16;
-  --ink: #f2ead6;
-  --muted: #c4beb0;
-  --blue: #74c8ed;
-  --aqua: #6fd6b4;
-  --card-fill: rgba(14, 13, 20, 0.3);
-  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
-  --body: 'Nunito', system-ui, sans-serif;
-  --acc: #74c8ed;
-  --acc-ink: #0f1a22;
-  --lt: rgba(255, 255, 255, 0.3);
-  --dk: rgba(0, 0, 0, 0.42);
-  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
   box-sizing: border-box;
   position: relative;
   overflow: hidden;
@@ -64,22 +51,22 @@
 :where(.cat) .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  background: var(--cat-glow-1);
 }
 :where(.cat) .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  background: var(--cat-glow-2);
 }
 :where(.cat) .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  background: var(--cat-glow-3);
 }
 :where(.cat) .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  background: var(--cat-glow-4);
 }
 :where(.cat) .h1 {
   font: 700 30px/1.1 var(--display);
@@ -113,14 +100,14 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: rgba(15, 14, 22, 0.28);
+  background: var(--cat-top-fill);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-image: var(--cat-top-mask);
+  mask-image: var(--cat-top-mask);
 }
 .cat .top[data-over] {
-  background: linear-gradient(rgba(15, 14, 22, 0.78), rgba(15, 14, 22, 0));
+  background: var(--cat-top-over);
   height: 96px;
 }
 .cat .gb {
@@ -135,7 +122,7 @@
   border-radius: 999px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: rgba(40, 36, 52, 0.62);
+  background: var(--cat-gb-fill);
   color: var(--ink);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
@@ -153,7 +140,7 @@
   border-radius: 24px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: rgba(28, 25, 38, 0.72);
+  background: var(--cat-gf-fill);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(22px) saturate(1.3);
   backdrop-filter: blur(22px) saturate(1.3);
@@ -168,7 +155,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: rgba(242, 234, 214, 0.08);
+  background: var(--cat-fb-fill);
   color: var(--ink);
   box-shadow: none;
   font: 700 14px/1 var(--body);
@@ -181,7 +168,7 @@
 }
 .cat .fb.on {
   background: color-mix(in srgb, var(--acc) 24%, transparent);
-  color: #fff;
+  color: var(--cat-white);
 }
 .cat .fb.acc {
   background: var(--acc);
@@ -197,7 +184,7 @@
   height: 22px;
   padding: 0 7px;
   border-radius: 11px;
-  background: rgba(15, 14, 22, 0.78);
+  background: var(--cat-lic-fill);
   color: var(--ink);
   font: 800 11px/1 var(--body);
 }
@@ -209,7 +196,7 @@
   position: relative;
   border-radius: 24px;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 30%, #3a3e48, #1d1f26);
+  background: var(--cat-stage);
 }
 .cat .stage img {
   display: block;
@@ -256,7 +243,7 @@
   flex: 1;
   height: 6px;
   border-radius: 3px;
-  background: rgba(242, 234, 214, 0.16);
+  background: var(--cat-rng-track);
 }
 .cat .rng b {
   position: absolute;
@@ -273,8 +260,8 @@
   height: 20px;
   margin: -10px 0 0 -10px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  background: var(--cat-white);
+  box-shadow: var(--cat-thumb-shadow);
 }
 .cat .t-num {
   font: 700 13px/1 var(--body);
@@ -297,10 +284,6 @@
 .cat .gb,
 .cat .gf {
   border-color: transparent;
-  --rim: 50%;
-}
-.cat .gf {
-  --rim: 24px;
 }
 .cat .gb::before,
 .cat .gf::before {
@@ -310,12 +293,15 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--lt), var(--dk) var(--rim), var(--dk) calc(100% - var(--rim)), var(--lt));
+  background: var(--cat-rim-round);
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
+    var(--cat-mask) content-box,
+    var(--cat-mask);
   -webkit-mask-composite: xor;
   mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    var(--cat-mask) content-box exclude,
+    var(--cat-mask);
+}
+.cat .gf::before {
+  background: var(--cat-rim-card);
 }

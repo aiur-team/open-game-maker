@@ -22,7 +22,7 @@
   height: 290px;
 }
 .cat .compare .ogm-animation-stage:nth-child(2) {
-  box-shadow: 0 0 0 3px #74c8ed;
+  box-shadow: 0 0 0 3px var(--blue);
 }
 .ogm-animation-stage canvas {
   width: 100%;

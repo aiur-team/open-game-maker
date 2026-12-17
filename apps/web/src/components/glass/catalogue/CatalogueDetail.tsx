@@ -27,7 +27,7 @@ export function CatalogueDetail({
         <i />
         <i />
       </div>
-      <div className="top ogm-catalogue-detail-header" data-over={overlay ? 'map' : undefined}>
+      <header className="top ogm-catalogue-detail-header" data-over={overlay ? 'map' : undefined}>
         <button type="button" className="gb round" aria-label="Back" onClick={onBack}>
           <svg
             viewBox="0 0 24 24"
@@ -62,7 +62,7 @@ export function CatalogueDetail({
             <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
           </svg>
         </button>
-      </div>
+      </header>
       <div className="ogm-catalogue-detail-content">{children}</div>
     </div>
   );
