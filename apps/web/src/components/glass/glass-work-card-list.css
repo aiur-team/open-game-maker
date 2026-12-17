@@ -1,0 +1,14 @@
+/* Adjacent work cards in one group read as a single list (the canvas's .rows): square inner corners, a hairline seam. */
+.ogm-work-card-list {
+  display: flex;
+  flex-direction: column;
+}
+.ogm-work-card-list > .ogm-work-card:has(+ .ogm-work-card) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.ogm-work-card-list > .ogm-work-card + .ogm-work-card {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-block-start: 1px solid var(--ogm-component-row-edge);
+}
