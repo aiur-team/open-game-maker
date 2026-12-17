@@ -147,6 +147,20 @@ describe('Resources in game select (#3050)', () => {
     expect(previous.find(({ id }) => id === FAILED)).toMatchObject({ stopped: true, mineralsPercent: 20 });
     expect(previous.find(({ id }) => id === SHIPPED)).not.toHaveProperty('stopped');
   });
+
+  it('shows Gas as unknown, not zero, when the fal ledger is unreadable', async () => {
+    const deps = fixture();
+    // A torn ledger write: a share of an unread ledger would be a guess, so games show no Gas and admin no asset uses.
+    writeFileSync(join(scratch, 'torn.json'), '{"calls": [');
+    deps.registry.energyReadings = {
+      read: async (now) => [falReading(join(scratch, 'torn.json'), 9, now)],
+    } as NonNullable<typeof deps.registry.energyReadings>;
+    const { app } = await makeApp(deps);
+    const body = ResourceContexts.parse(await (await app.request(ROOT, { headers: asUser(ids.creator) })).json());
+    expect(body.games[0]).toMatchObject({ mineralsPercent: 75, gasPercent: null });
+    const admin = await app.request(`${ROOT}/admin`, { headers: asUser(ids.admin) });
+    expect(ResourceAdminContexts.parse(await admin.json()).assets).toEqual([]);
+  });
 });
 
 describe('Resources in admin (#3050)', () => {

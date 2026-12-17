@@ -2,7 +2,7 @@
 export type FalCall = { endpoint: string | null; usd: number; jobId: string | null; bookedDate: string | null };
 
 // Anything this large is not a fal price; it reads as unknown rather than overflowing the micro-dollar range.
-const MAX_USD = 1_000_000;
+export const MAX_USD = 1_000_000;
 
 export const falPrice = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < MAX_USD;

@@ -4,7 +4,7 @@ import type { EnergyBasis, EnergyResource } from '@ogm/contracts';
 import { CapacityViewSchema, type CapacityView } from '@ogm/aiur-client';
 
 import { safeMicro, usdToMicro } from '../budget/micro.js';
-import { falLedger, falPrice, type FalCall } from './fal-calls.js';
+import { falLedger, falPrice, MAX_USD, type FalCall } from './fal-calls.js';
 
 // One provider reading (#1217). A share is null whenever it is unknown or stale: never 0, never 100.
 export type ProviderReading = {
@@ -389,9 +389,6 @@ function limitPercent(limit: number | null, spent: number | null): number | null
 export async function readAiurCapacity(readings: ProviderReadings | null, now: Date): Promise<CapacityView | null> {
   return readings?.capacity ? ((await readings.capacity(now)) ?? null) : null;
 }
-
-// Anything this large is not a fal price; it reads as unknown rather than overflowing the micro-dollar range.
-const MAX_USD = 1_000_000;
 
 // fal3d.py books each call at its listed price before sending it, so the total is an estimate. No ledger file
 // means nothing has been booked yet: 0 of the cap, not unknown.
