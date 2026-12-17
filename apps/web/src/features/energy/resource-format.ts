@@ -6,15 +6,16 @@ export function shareText(percent: number | null | undefined): string {
   return `${Math.round(percent * 10) / 10}%`;
 }
 
-// "Thu 17 Dec, 09:00 PST": the reset in the viewer's time zone.
+// "Thu 17 Dec, 09:00": the reset in the viewer's time zone, written as on the Resources board; a reset at local
+// midnight is the day alone ("Fri 1 Jan").
 export function resetText(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+  const date = new Date(iso);
+  const midnight = date.getHours() === 0 && date.getMinutes() === 0;
+  return date.toLocaleString(undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZoneName: 'short',
+    ...(midnight ? {} : { hour: '2-digit', minute: '2-digit' }),
   });
 }
 

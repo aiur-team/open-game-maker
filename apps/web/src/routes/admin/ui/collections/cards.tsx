@@ -7,7 +7,6 @@ import {
   GlassScrollParallax,
   GlassStatus,
   GlassTag,
-  GlassWorkCard,
 } from '../../../../components/glass';
 import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
 import { lib, Row, type Collection } from './shared';
@@ -47,21 +46,6 @@ export const CARDS_COLLECTION: Collection = {
       ),
     },
     WORK_CARD_ENTRY,
-    {
-      id: 'work-card-list',
-      name: 'Work card list',
-      status: 'use',
-      rule: 'Rows of work cards joined into one pane, as on Resources. Wrap the cards in .ogm-work-card-list.',
-      importLine: lib('GlassWorkCard'),
-      exports: [],
-      material: 'glass',
-      demo: () => (
-        <div className="ogm-work-card-list">
-          <GlassWorkCard variant="game" title="Goblin Cellar" detail="1 working" fallbackKey="12" />
-          <GlassWorkCard variant="game" title="Dusk Helm" detail="2 shipped" fallbackKey="31" />
-        </div>
-      ),
-    },
     {
       id: 'glass-menu-card',
       name: 'GlassMenuItem as card',

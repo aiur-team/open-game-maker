@@ -1,0 +1,345 @@
+@import '../../glass-board-tokens.css';
+
+/* Board ports (skills/gm-core/references/design-port.md): docs/design/ux-canvas/project/glass.css, the canvas's own glass
+   parts, for a screen copied from its board. Scoped to .ogm-board; colours from app tokens (glass-board-tokens.css, generated
+   from tokens.json's board group, for values with no app token). First ported for Resources (ticket 3050): only the parts
+   that board uses. */
+.ogm-board {
+  --night: var(--access-art-6);
+  --night-2: var(--access-art-7);
+  --night-3: var(--access-art-8);
+  --ink: var(--access-art-9);
+  --ink-2: var(--access-art-10);
+  --muted: var(--access-art-11);
+  --faint: var(--access-art-12);
+  --rule: var(--access-art-13);
+  --dark: var(--access-art-14);
+  --green: var(--access-art-15);
+  --yellow: var(--access-art-16);
+  --orange: var(--access-art-17);
+  --red: var(--access-art-18);
+  --red-ink: var(--access-art-19);
+  --blue: var(--access-art-20);
+  --aqua: var(--access-art-21);
+  --purple: var(--access-art-22);
+  --pink: var(--access-art-23);
+  --mineral-1: var(--access-art-24);
+  --mineral-2: var(--access-art-25);
+  --mineral-3: var(--access-art-26);
+  --gas-1: var(--access-art-27);
+  --gas-2: var(--access-art-28);
+  --gas-3: var(--access-art-29);
+  --glass-fill: var(--access-art-30);
+  --card-fill: var(--ogm-glass-card-fill);
+  --card-fill-hi: var(--ogm-glass-card-fill-hi);
+  --card-fill-strong: var(--ogm-component-voice-card-fill);
+  --card-gloss: var(--ogm-glass-card-gloss);
+  --glass-fill-strong: var(--access-art-31);
+  --glass-blur: blur(22px) saturate(1.4);
+  --edge-top: var(--access-art-32);
+  --edge-bottom: var(--access-art-33);
+  --gloss: var(--access-art-1);
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+}
+.ogm-board * {
+  box-sizing: border-box;
+}
+.ogm-board {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 600 15px/1.35 var(--body);
+}
+.ogm-board button,
+.ogm-board input,
+.ogm-board textarea,
+.ogm-board select {
+  font: inherit;
+  color: inherit;
+}
+.ogm-board button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ogm-board button:focus-visible,
+.ogm-board a:focus-visible,
+.ogm-board input:focus-visible,
+.ogm-board textarea:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+.ogm-board svg {
+  display: block;
+  flex: none;
+}
+.ogm-board a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.ogm-board a.row,
+.ogm-board a.orb {
+  color: var(--ink);
+}
+.ogm-board .glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ogm-board .glows i {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+.ogm-board .glows i:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: var(--access-art-2);
+}
+.ogm-board .glows i:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: var(--access-art-3);
+}
+.ogm-board .glows i:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: var(--access-art-4);
+}
+.ogm-board .glows i:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: var(--access-art-5);
+}
+.ogm-board.wide .glows i {
+  width: 900px;
+  height: 900px;
+}
+.ogm-board .h1 {
+  font: 700 30px/1.1 var(--display);
+  margin: 0;
+  letter-spacing: 0.005em;
+}
+.ogm-board .h3 {
+  font: 600 18px/1.2 var(--display);
+  margin: 0;
+}
+.ogm-board .cap {
+  font: 800 11px/1 var(--body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ogm-board .sub {
+  font: 600 14px/1.35 var(--body);
+  color: var(--muted);
+}
+.ogm-board .pane {
+  --edge: var(--resources-art-1);
+}
+.ogm-board .pane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--edge);
+  -webkit-mask: var(--resources-art-2);
+  -webkit-mask-composite: xor;
+  mask: var(--resources-art-3);
+}
+.ogm-board .pane {
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--ogm-component-pane-shadow);
+}
+.ogm-board .orb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink);
+  border: 1px solid var(--reviews-art-1);
+  background: var(--gloss), var(--reviews-art-2);
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+}
+.ogm-board .orb.sm {
+  width: 40px;
+  height: 40px;
+}
+.ogm-board .cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--access-art-38);
+  color: var(--ink);
+  font: 800 12px/1 var(--body);
+  letter-spacing: 0;
+}
+.ogm-board .bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--reviews-art-9);
+  overflow: hidden;
+}
+.ogm-board .bar > b {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.ogm-board .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--card-fill);
+  border: 1px solid var(--reviews-art-5);
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+}
+.ogm-board .row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-board .row .t {
+  font: 600 17px/1.2 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ogm-board .row .s {
+  font: 700 13px/1.3 var(--body);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ogm-board .sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lgap);
+  --lgap: 8px;
+}
+.ogm-board .sec > .cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+}
+.ogm-board .sec > .row:has(+ .row),
+.ogm-board .rows > .row:has(+ .row) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+.ogm-board .sec > .row + .row,
+.ogm-board .rows > .row + .row {
+  margin-top: calc(-1 * var(--lgap, 8px));
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-color: var(--reviews-art-5);
+}
+.ogm-board .seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--access-art-39);
+  border: 1px solid var(--rule);
+}
+.ogm-board .seg button {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 700 15px var(--body);
+}
+.ogm-board .seg button[aria-pressed='true'] {
+  background: var(--gloss), var(--ink);
+  color: var(--dark);
+}
+.ogm-board .top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 76px;
+  padding: 14px 14px 0 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  z-index: 5;
+}
+.ogm-board .top .sp {
+  flex: 1;
+}
+.ogm-board .top {
+  isolation: isolate;
+}
+.ogm-board .meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--card-fill);
+}
+.ogm-board .meter .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 16px/1 var(--display);
+}
+.ogm-board .meter .hd b {
+  margin-left: auto;
+  font: 700 17px/1 var(--display);
+}
+.ogm-board .meter .bar.min > b {
+  background: var(--ogm-component-minerals-gradient);
+}
+.ogm-board .meter .bar.gas > b {
+  background: var(--ogm-component-gas-gradient);
+}
+.ogm-board .meter .r {
+  font: 700 12px/1.2 var(--body);
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ogm-board * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,83 +1,129 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { GlassBoardButton } from '../../components/glass';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
-import { Icon } from '../../components/Icon';
-import { GlassMenuItem, GlassOrb, GlassWorkCard } from '../../components/glass';
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
 import { shareText } from './resource-format';
+
+// Rows below follow docs/design/ux-canvas/project/Resources.dc.html (task row: line 50; drill heading: lines 84-87).
+export const RESOURCE_ICONS = { minerals: '/resources/minerals.svg', gas: '/resources/gas.svg' } as const;
 
 // How much of the Minerals allowance this period has used. A row's Minerals share is of recorded use, so it is shown
 // as that share of the used allowance (the board's 17.7% of 38% used); unknown when the meter is unknown.
 export const MineralsUsed = createContext<number | null>(null);
 
-/** A row's Minerals and Gas shares of the allowance, stacked at its right edge. */
-export function ResourceValues({ share, minerals = true }: { share: Partial<ResourceShare>; minerals?: boolean }) {
+export function BackIcon() {
   return (
-    <span className="resources-values">
-      {minerals && <MineralsValue share={share.mineralsPercent} />}
-      <ResourceValue resource="gas" percent={share.gasPercent} />
-    </span>
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
   );
 }
 
-function MineralsValue({ share }: { share: number | null | undefined }) {
-  const used = useContext(MineralsUsed);
-  const percent = share === null || share === undefined || used === null ? null : (share * used) / 100;
-  return <ResourceValue resource="minerals" percent={percent} />;
-}
-
-function ResourceValue({ resource, percent }: { resource: 'minerals' | 'gas'; percent: number | null | undefined }) {
-  const name = resource === 'minerals' ? 'Minerals' : 'Gas';
+function Value({ resource, percent, dim }: { resource: 'minerals' | 'gas'; percent: number | null; dim?: boolean }) {
   return (
-    <span className="resources-value" data-empty={percent ? undefined : 'true'}>
-      <img src={`/resources/${resource}.svg`} width="16" height="16" alt={name} />
+    <span className={dim ? 'rs-v none' : 'rs-v'}>
+      <img src={RESOURCE_ICONS[resource]} alt={resource === 'minerals' ? 'Minerals' : 'Gas'} />
       {shareText(percent)}
     </span>
   );
 }
 
-export function TaskCard({ task }: { task: ResourceTask }) {
+/** A row's Minerals and Gas shares; `dimEmpty` greys an empty Gas value, as task rows do on the board. */
+export function ResourceValues({
+  share,
+  minerals = true,
+  dimEmpty = false,
+  stacked = true,
+}: {
+  share: Partial<ResourceShare>;
+  minerals?: boolean;
+  dimEmpty?: boolean;
+  stacked?: boolean;
+}) {
+  const used = useContext(MineralsUsed);
+  const mineral = share.mineralsPercent ?? null;
+  const values = (
+    <>
+      {minerals && (
+        <Value resource="minerals" percent={mineral === null || used === null ? null : (mineral * used) / 100} />
+      )}
+      <Value resource="gas" percent={share.gasPercent ?? null} dim={dimEmpty && !share.gasPercent} />
+    </>
+  );
+  return stacked ? <div className="rs-vals">{values}</div> : values;
+}
+
+// No still: a gradient from the work card palette, fixed per task (workcard.css .wk-ph g0..g11).
+function placeholder(id: string) {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) % 997;
+  return `wk-img wk-ph g${hash % 12}`;
+}
+
+export function TaskRow({ task }: { task: ResourceTask }) {
   return (
-    <GlassWorkCard
-      variant="game"
-      title={task.title}
-      detail={task.detail}
-      image={task.imageUrl}
-      fallbackKey={task.id}
-      metrics={<ResourceValues share={task} />}
-    />
+    <div className="row wk pic">
+      {task.imageUrl ? (
+        <img className="wk-img" src={task.imageUrl} alt="" />
+      ) : (
+        <span className={placeholder(task.id)} aria-hidden="true" />
+      )}
+      <div className="grow wk-t">
+        <div className="t">{task.title}</div>
+        <div className="s">{task.detail}</div>
+      </div>
+      <ResourceValues share={task} dimEmpty />
+    </div>
   );
 }
 
 /** Working now, then the Previous work accordion (closed until opened). */
 export function TaskSections({ active, previous }: { active: ResourceTask[]; previous: ResourceTask[] }) {
   const [open, setOpen] = useState(false);
-  const listId = useId();
   return (
     <>
-      <section className="resources-section" aria-label="Working now">
-        <h3 className="resources-cap">
-          Working now <span className="resources-count">{active.length}</span>
-        </h3>
-        {active.length === 0 && <p className="resources-empty">No agents working</p>}
-        <div className="ogm-work-card-list">
-          {active.map((task) => (
-            <TaskCard key={task.id} task={task} />
-          ))}
+      <section className="sec" aria-label="Working now">
+        <div className="cap">
+          Working now <span className="cnt">{active.length}</span>
         </div>
+        {active.length === 0 && (
+          <div className="sub" style={{ padding: '2px 6px' }}>
+            No agents working
+          </div>
+        )}
+        {active.map((task) => (
+          <TaskRow key={task.id} task={task} />
+        ))}
       </section>
-      <GlassMenuItem
-        className="resources-more"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="resources-grow">Previous work</span>
-        <span className="resources-count">{previous.length}</span>
-        <Icon name="caretUp" />
-      </GlassMenuItem>
-      <div id={listId} className="resources-section ogm-work-card-list" hidden={!open}>
-        {open && previous.map((task) => <TaskCard key={task.id} task={task} />)}
-      </div>
+      <GlassBoardButton className="rs-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="grow">Previous work</span>
+        <span className="cnt">{previous.length}</span>
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </GlassBoardButton>
+      {/* The board puts these rows straight in the column, so they join like any other list. */}
+      {open && previous.map((task) => <TaskRow key={task.id} task={task} />)}
     </>
   );
 }
@@ -95,13 +141,13 @@ export function DrillHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="resources-crumb">
+    <div className="rs-crumb">
       {onBack && (
-        <GlassOrb size="sm" aria-label={backLabel} onClick={onBack}>
-          <Icon name="caretLeft" />
-        </GlassOrb>
+        <GlassBoardButton className="orb sm" aria-label={backLabel} onClick={onBack}>
+          <BackIcon />
+        </GlassBoardButton>
       )}
-      <h2 className="resources-crumb-title">{title}</h2>
+      <span className="h3">{title}</span>
       {children}
     </div>
   );

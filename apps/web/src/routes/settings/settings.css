@@ -407,18 +407,3 @@
   vertical-align: middle;
   font: var(--ogm-component-segment-font);
 }
-/* A title with its context line under it (Resources, #3050). */
-.settings-title-stack {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-.settings-glass-header .settings-title-stack h1 {
-  text-align: left;
-}
-.settings-title-stack p {
-  margin: 0;
-  color: var(--ogm-ink-muted);
-  font: var(--ogm-component-row-detail-font);
-}

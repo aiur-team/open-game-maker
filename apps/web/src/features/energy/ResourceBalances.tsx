@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 import type { EnergySource } from '@ogm/contracts/browser';
-import { GlassPane, GlassProgress } from '../../components/glass';
 import { useEnergy, useEnergyAdmin } from './api';
 import { amount } from './EnergyAdmin';
 import { periodText, resetText } from './resource-format';
 import { remainingPercent, resourceReadings, type Resource } from './resource-readings';
+import { RESOURCE_ICONS } from './ResourceRows';
 
-/** The two Resources cards every context opens with: % left, the reset and its period; admins also see Gas dollars. */
+/** The two cards every context opens with (Resources.dc.html:27-40): % left, the reset and its period. */
 export function ResourceBalances({ admin = false }: { admin?: boolean }) {
   const { data } = useEnergy();
   // Nothing until the readings arrive: a loading card must not read as an unknown balance.
   if (!data) return null;
   const { sources } = data;
   return (
-    <div className="resources-top">
+    <div className="rs-top">
       <Balance resource="minerals" sources={sources} />
       <Balance resource="gas" sources={sources}>
         {admin && <GasDollars />}
@@ -49,21 +49,23 @@ function Balance({
   );
   const period = binding ? periodText(binding) : null;
   return (
-    <GlassPane role="region" aria-label={name} className={`resources-card resources-card-${resource}`}>
-      <span className="resources-card-name">
-        <img src={`/resources/${resource}.svg`} width="28" height="28" alt="" />
-        <span>{name}</span>
-      </span>
-      <span className="resources-card-left">
-        <strong>{left === null ? 'Unknown' : `${left}%`}</strong>
-        {left !== null && <small>left</small>}
-      </span>
-      {left !== null && <GlassProgress label={`${name} remaining`} value={left} tone={resource} />}
-      <span className="resources-card-reset">
+    <div role="region" aria-label={name} className={`pane rs-card ${resource === 'minerals' ? 'min' : 'gas'}`}>
+      <div className="hd">
+        <img src={RESOURCE_ICONS[resource]} alt="" />
+        <span className="h3">{name}</span>
+      </div>
+      <div className="rs-pct">
+        <b>{left === null ? '—' : `${left}%`}</b>
+        <span className="sub">left</span>
+      </div>
+      <div className="bar">
+        <b style={{ width: `${left ?? 0}%` }} />
+      </div>
+      <div className="rs-reset">
         {binding?.resetsAt && `Resets ${resetText(binding.resetsAt)}`}
         {period && <span>{period}</span>}
         {children}
-      </span>
-    </GlassPane>
+      </div>
+    </div>
   );
 }

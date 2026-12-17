@@ -4,7 +4,6 @@ import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
 import './glass-work-card.css';
-import './glass-work-card-list.css';
 
 type Props = {
   title: string;

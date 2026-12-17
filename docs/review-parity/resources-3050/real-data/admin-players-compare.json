@@ -1,0 +1,32 @@
+{
+  "pass": false,
+  "failing": 407,
+  "regions": [
+    {
+      "x": 0,
+      "y": 352,
+      "w": 768,
+      "h": 640,
+      "where": "middle centre",
+      "tiles": 393
+    },
+    {
+      "x": 640,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "where": "top right",
+      "tiles": 14
+    }
+  ],
+  "frame": {
+    "ssim": 0.5838923410373386,
+    "meanColour": 8.546833606756593
+  },
+  "limits": {
+    "pixels": 2,
+    "ssim": 0.99,
+    "meanColour": 3,
+    "tile": 32
+  }
+}

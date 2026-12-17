@@ -10,14 +10,12 @@ import './settings.css';
 /** The ground every app settings page sits on: back orb, centred title, rows straight on the page. */
 export function SettingsPage({
   title,
-  subtitle,
   back,
   alignWithMenu,
   layout,
   children,
 }: {
   title: string;
-  subtitle?: string;
   back: string | (() => void);
   alignWithMenu?: boolean;
   layout?: 'admin-tool';
@@ -45,14 +43,7 @@ export function SettingsPage({
           <GlassOrb size="sm" aria-label="Back" onClick={goBack}>
             <Icon name="caretLeft" />
           </GlassOrb>
-          {subtitle ? (
-            <div className="settings-title-stack">
-              <h1>{title}</h1>
-              <p>{subtitle}</p>
-            </div>
-          ) : (
-            <h1>{title}</h1>
-          )}
+          <h1>{title}</h1>
         </GlassPinnedNav>
       )}
       <div className="settings-glass-content">{children}</div>

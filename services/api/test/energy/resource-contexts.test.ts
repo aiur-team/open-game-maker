@@ -97,16 +97,7 @@ function fixture() {
   return deps;
 }
 
-describe('Resources by context (#3050)', () => {
-  it('groups 3D generators as models and keeps rigging separate', () => {
-    const endpoints = ['fal-ai/sam-3/3d-objects', 'tripo3d/h3.1/multiview-to-3d', 'fal-ai/meshy/rigging'];
-    const calls = endpoints.map((endpoint) => ({ endpoint, usd: 1, jobId: null, bookedDate: null }));
-    expect(resourceAssets(calls, 10, new Map())).toMatchObject([
-      { kind: 'models', count: 2, gasPercent: 20 },
-      { kind: 'rigging', count: 1, gasPercent: 10 },
-    ]);
-  });
-
+describe('Resources in game select (#3050)', () => {
   it('lists only the games the viewer edits, with each game split into working now and previous work', async () => {
     const { app } = await makeApp(fixture());
     const response = await app.request(ROOT, { headers: asUser(ids.creator) });
@@ -155,6 +146,17 @@ describe('Resources by context (#3050)', () => {
     const previous = body.games[0]?.previous ?? [];
     expect(previous.find(({ id }) => id === FAILED)).toMatchObject({ stopped: true, mineralsPercent: 20 });
     expect(previous.find(({ id }) => id === SHIPPED)).not.toHaveProperty('stopped');
+  });
+});
+
+describe('Resources in admin (#3050)', () => {
+  it('groups 3D generators as models and keeps rigging separate', () => {
+    const endpoints = ['fal-ai/sam-3/3d-objects', 'tripo3d/h3.1/multiview-to-3d', 'fal-ai/meshy/rigging'];
+    const calls = endpoints.map((endpoint) => ({ endpoint, usd: 1, jobId: null, bookedDate: null }));
+    expect(resourceAssets(calls, 10, new Map())).toMatchObject([
+      { kind: 'models', count: 2, gasPercent: 20 },
+      { kind: 'rigging', count: 1, gasPercent: 10 },
+    ]);
   });
 
   it('gives the admin context per-player and per-asset-use drill-down, and refuses everyone else', async () => {

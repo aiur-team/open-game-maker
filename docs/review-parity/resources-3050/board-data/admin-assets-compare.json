@@ -1,0 +1,40 @@
+{
+  "pass": false,
+  "failing": 38,
+  "regions": [
+    {
+      "x": 640,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "where": "top right",
+      "tiles": 14
+    },
+    {
+      "x": 256,
+      "y": 896,
+      "w": 192,
+      "h": 64,
+      "where": "middle centre",
+      "tiles": 12
+    },
+    {
+      "x": 256,
+      "y": 1024,
+      "w": 192,
+      "h": 64,
+      "where": "middle centre",
+      "tiles": 12
+    }
+  ],
+  "frame": {
+    "ssim": 0.9855685916853648,
+    "meanColour": 0.37617268197836917
+  },
+  "limits": {
+    "pixels": 2,
+    "ssim": 0.99,
+    "meanColour": 3,
+    "tile": 32
+  }
+}

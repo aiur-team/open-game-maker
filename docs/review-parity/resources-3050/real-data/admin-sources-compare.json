@@ -1,0 +1,48 @@
+{
+  "pass": false,
+  "failing": 623,
+  "regions": [
+    {
+      "x": 0,
+      "y": 352,
+      "w": 768,
+      "h": 1120,
+      "where": "middle centre",
+      "tiles": 589
+    },
+    {
+      "x": 640,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "where": "top right",
+      "tiles": 14
+    },
+    {
+      "x": 608,
+      "y": 768,
+      "w": 128,
+      "h": 96,
+      "where": "middle right",
+      "tiles": 12
+    },
+    {
+      "x": 608,
+      "y": 640,
+      "w": 128,
+      "h": 64,
+      "where": "middle right",
+      "tiles": 8
+    }
+  ],
+  "frame": {
+    "ssim": 0.4647799574917202,
+    "meanColour": 15.890514997772106
+  },
+  "limits": {
+    "pixels": 2,
+    "ssim": 0.99,
+    "meanColour": 3,
+    "tile": 32
+  }
+}

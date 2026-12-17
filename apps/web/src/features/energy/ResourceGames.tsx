@@ -1,56 +1,71 @@
+import { GlassBoardButton } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
-import { GlassWorkCard } from '../../components/glass';
 import { useResourceContexts } from './api';
 import { DrillHeading, ResourcesError, ResourceValues, TaskSections } from './ResourceRows';
 
-/** Resources from game select (#3050): every game's share of this period, then one game's tasks. */
+/** Resources from game select (Resources.dc.html:62-95): every game's share of this period, then one game's tasks. */
 export function ResourceGames({ wide }: { wide: boolean }) {
   const resources = useResourceContexts();
   const [picked, setPicked] = useState<string>();
-  if (resources.isPending) return <p className="resources-empty">Loading…</p>;
+  const col = wide ? 'rs-col rows pane' : 'rs-col rows';
+  if (resources.isPending) return <div className="sub">Loading…</div>;
   if (resources.isError) return <ResourcesError error={resources.error} />;
   const { games } = resources.data;
-  if (games.length === 0) return <p className="resources-empty">No games yet</p>;
+  if (games.length === 0) return <div className="sub">No games yet</div>;
   // On a phone the list and one game take turns; wide screens show both, with the first game open.
   const selected = games.find(({ id }) => id === picked) ?? (wide ? games[0] : undefined);
   return (
-    <div className="resources-main">
+    <>
       {(wide || !selected) && (
-        <div className="resources-col">
-          <h2 className="resources-cap">This period by game</h2>
-          <div className="ogm-work-card-list">
-            {games.map((game) => (
-              <GlassWorkCard
-                key={game.id}
-                variant="game"
-                title={game.title}
-                detail={`${game.active.length} working · ${game.previous.filter((task) => !task.stopped).length} shipped`}
-                image={game.imageUrl}
-                fallbackKey={game.id}
-                progress={game.mineralsPercent}
-                selected={wide && game.id === selected?.id}
-                metrics={<ResourceValues share={game} />}
-                onSelect={() => setPicked(game.id)}
-              />
-            ))}
+        <div className={col}>
+          <div className="cap" style={{ padding: '0 6px' }}>
+            This period by game
           </div>
+          {games.map((game) => (
+            <GameRow
+              key={game.id}
+              game={game}
+              on={wide && game.id === selected?.id}
+              onPick={() => setPicked(game.id)}
+            />
+          ))}
         </div>
       )}
       {selected && (
-        <GameWork key={selected.id} game={selected} onBack={wide ? undefined : () => setPicked(undefined)} />
+        <div className={col} role="region" aria-label={selected.title} key={selected.id}>
+          <DrillHeading
+            title={selected.title}
+            backLabel="All games"
+            onBack={wide ? undefined : () => setPicked(undefined)}
+          >
+            <ResourceValues share={selected} stacked={false} />
+          </DrillHeading>
+          <TaskSections active={selected.active} previous={selected.previous} />
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
-function GameWork({ game, onBack }: { game: ResourceGame; onBack?: () => void }) {
+function GameRow({ game, on, onPick }: { game: ResourceGame; on: boolean; onPick: () => void }) {
+  const shipped = game.previous.filter((task) => !task.stopped).length;
   return (
-    <div className="resources-col" aria-label={game.title} role="region">
-      <DrillHeading title={game.title} backLabel="All games" onBack={onBack}>
-        <ResourceValues share={game} />
-      </DrillHeading>
-      <TaskSections active={game.active} previous={game.previous} />
-    </div>
+    <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
+      {game.imageUrl ? (
+        <img className="wk-img" src={game.imageUrl} alt="" />
+      ) : (
+        <span className="wk-img wk-ph g0" aria-hidden="true" />
+      )}
+      <div className="grow wk-t">
+        <div className="t">{game.title}</div>
+        <div className="s">{`${game.active.length} working · ${shipped} shipped`}</div>
+        {/* The bar is the game's share of this period's recorded use. */}
+        <div className="rs-share">
+          <b style={{ width: `${Math.round(game.mineralsPercent ?? 0)}%` }} />
+        </div>
+      </div>
+      <ResourceValues share={game} />
+    </GlassBoardButton>
   );
 }
