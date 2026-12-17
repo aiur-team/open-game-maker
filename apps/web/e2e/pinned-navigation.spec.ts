@@ -353,6 +353,12 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
       },
     }),
   );
+  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
+    route.fulfill({ json: { workflow: null } }),
+  );
+  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
+    route.fulfill({ json: { timeline: [] } }),
+  );
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Forest task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
@@ -370,7 +376,10 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
       });
     }),
   ).toBe(true);
-  await dialog.getByRole('button', { name: 'Reviews' }).click();
+  await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
+  await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reviews', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Back to ticket' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });

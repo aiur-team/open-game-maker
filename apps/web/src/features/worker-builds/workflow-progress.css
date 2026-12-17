@@ -126,8 +126,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+.ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog:has(> .ticket-workflow) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ticket-conversation-dialog:has(> .ticket-workflow) .build-chat-messages {
+  min-height: 0;
 }
 .ticket-conversation-dialog .conversation-dialog-head > h2 {
   font: 600 18px/1.2 var(--display);

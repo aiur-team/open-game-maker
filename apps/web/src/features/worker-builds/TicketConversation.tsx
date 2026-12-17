@@ -150,68 +150,68 @@ export function TicketConversation({
           <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
-          <TicketHeading
-            id={id}
-            heading={heading}
-            reviewVoice={reviewVoice}
-            hasReviews={!('source' in ticket)}
-            tab={tab}
-            onTabChange={setTab}
-            working={tab === 'chat' && chat?.workerState === 'running'}
-          />
-          <div style={{ display: tab === 'ticket' ? 'none' : 'contents' }}>
-            <Conversation
-              composerVisible={tab === 'chat'}
-              composer={
-                !conversation.isError
-                  ? {
-                      dictationTarget,
-                      jobId: ticket.ticket,
-                      voiceTarget,
-                      assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
-                      taggedMessageLimit: 10_000,
-                      inlineTextAttachments: true,
-                      postText: post,
-                      uploadAttachment: upload,
-                      attachmentsEnabled: !('source' in ticket),
-                    }
-                  : undefined
-              }
-            >
-              {ticket.decisionChoice && <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>}
-              {tab === 'chat' && chat && <TicketMessages messages={chat.messages} sending={sending} resend={resend} />}
-              {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
-              {showConversationError && <p role="alert">Could not load this conversation.</p>}
-              {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
-              {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
-              {tab === 'reviews' && (
-                <GlassButton size="sm" onClick={() => setTab('ticket')}>
-                  Back to ticket
-                </GlassButton>
-              )}
-              {canReadReviews && (
-                <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
-                  <ConversationReviews
-                    gameId={ticket.gameId}
-                    ticket={ticket.ticket}
-                    creatorId={creatorId}
-                    onAnswered={() => {
-                      setTab('chat');
-                      void conversation.refetch();
-                    }}
-                    inline
-                    visible={tab === 'reviews'}
-                    showEmpty={tab === 'reviews'}
-                  />
-                </div>
-              )}
-              {showArtifacts &&
-                tab === 'reviews' &&
-                canReadReviews &&
-                artifacts.isFetchedAfterMount &&
-                artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
-            </Conversation>
-          </div>
+          <Conversation
+            composerVisible={tab === 'chat'}
+            composer={
+              !conversation.isError
+                ? {
+                    dictationTarget,
+                    jobId: ticket.ticket,
+                    voiceTarget,
+                    assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
+                    taggedMessageLimit: 10_000,
+                    inlineTextAttachments: true,
+                    postText: post,
+                    uploadAttachment: upload,
+                    attachmentsEnabled: !('source' in ticket),
+                  }
+                : undefined
+            }
+          >
+            <TicketHeading
+              id={id}
+              heading={heading}
+              reviewVoice={reviewVoice}
+              hasReviews={!('source' in ticket)}
+              tab={tab}
+              onTabChange={setTab}
+              working={tab === 'chat' && chat?.workerState === 'running'}
+            />
+            {tab !== 'ticket' && ticket.decisionChoice && (
+              <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>
+            )}
+            {tab === 'chat' && chat && <TicketMessages messages={chat.messages} sending={sending} resend={resend} />}
+            {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
+            {tab !== 'ticket' && showConversationError && <p role="alert">Could not load this conversation.</p>}
+            {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
+            {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
+            {tab === 'reviews' && (
+              <GlassButton size="sm" onClick={() => setTab('ticket')}>
+                Back to ticket
+              </GlassButton>
+            )}
+            {canReadReviews && (
+              <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
+                <ConversationReviews
+                  gameId={ticket.gameId}
+                  ticket={ticket.ticket}
+                  creatorId={creatorId}
+                  onAnswered={() => {
+                    setTab('chat');
+                    void conversation.refetch();
+                  }}
+                  inline
+                  visible={tab === 'reviews'}
+                  showEmpty={tab === 'reviews'}
+                />
+              </div>
+            )}
+            {showArtifacts &&
+              tab === 'reviews' &&
+              canReadReviews &&
+              artifacts.isFetchedAfterMount &&
+              artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
+          </Conversation>
           {tab === 'ticket' && !('source' in ticket) && (
             <TicketWorkflow
               gameId={ticket.gameId}
