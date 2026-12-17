@@ -1,0 +1,13 @@
+{
+  "id": "ChatA.dc.html",
+  "order": 94208,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Editor chat A: half sheet",
+    "page": "choices",
+    "radius": 38
+  }
+}

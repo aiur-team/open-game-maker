@@ -1,0 +1,13 @@
+{
+  "id": "PicksTabs.dc.html",
+  "order": 98304,
+  "board": {
+    "x": 5248,
+    "y": 2844,
+    "w": 390,
+    "h": 844,
+    "title": "Picks as bottom tabs",
+    "page": "archive",
+    "radius": 38
+  }
+}

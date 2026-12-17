@@ -52,7 +52,7 @@ touch "$OGM_BACKUP_STATE/last-ok"
 printf '20260101T033000Z\n' > "$OGM_BACKUP_STATE/last-stamp"
 
 "$status" > "$scratch/out.txt"
-for section in units placeholders listeners disk sizes backup ingress; do
+for section in units placeholders listeners disk sizes backup ingress review; do
   assert_grep "== $section" "$scratch/out.txt"
 done
 assert_eq 1 "$(grep -c '^PLACEHOLDER rooms$' "$scratch/out.txt")" 'placeholders are listed once each'
@@ -123,6 +123,38 @@ assert_eq 1 "$code" '--check should fail when the review watchdog alerts'
 assert_grep 'review reconciler stale or API unavailable' "$scratch/review-alert.txt"
 printf '{"stale":false}\n' > "$HOME/.local/state/ogm/review-watchdog.json"
 "$status" --check > /dev/null || fail '--check should pass after the review watchdog recovers'
+
+# The review audit counts missing cards and stops claiming a healthy run after it becomes stale.
+export OGM_REVIEW_PAGE_STATE=$scratch/review-state
+mkdir -p "$OGM_REVIEW_PAGE_STATE"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:1,checkedAt:new Date().toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail for an uncarded review'
+assert_grep 'uncarded ticket fallbacks: 1' "$scratch/uncarded.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date(Date.now()-601000).toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-stale.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail for a stale review audit'
+assert_grep 'uncarded review audit is stale' "$scratch/uncarded-stale.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date(Date.now()+3600000).toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-future.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should reject a future audit timestamp'
+rm "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-missing.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail if a configured review audit is missing'
+assert_grep 'uncarded review audit is unavailable' "$scratch/uncarded-missing.txt"
+unset OGM_REVIEW_PAGE_STATE
 
 touch -d '3 days ago' "$OGM_BACKUP_STATE/last-ok"
 set +e

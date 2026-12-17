@@ -6,12 +6,34 @@ description: Load for any game trailer ticket or refresh. Turns a game's own con
 # Game trailer
 
 The format is fixed elsewhere: one `public/media/trailer-landscape.mp4`, 16:9 at 1280×720, 15–30 s, gameplay only
-(no menus, title or end cards), H.264 Main 4.1, AAC, faststart, with its frame record
+(no menus, title or end cards; the arc's premise scenes and text overlays below are the exception), H.264 Main 4.1, AAC, faststart, with its frame record
 ([gm-new-game/references/game-media.md](../gm-new-game/references/game-media.md); `gm trailer --check`
 enforces it). This skill is what makes it worth watching. A trailer that passes the format gate can still be flat:
 four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (one rejected
 round: four shots averaging 3.5 s, "left out" list longer than the shot list). Craft and examples:
 [`references/direction.md`](references/direction.md); the cut list format: [`references/cut-list.md`](references/cut-list.md).
+
+Before filing or starting a trailer ticket, check the published game, `design/MEDIA.md`, the decision inventory and
+merged media PRs. If Kevin supplied or approved the trailer, keep showing that cut. Start a replacement only on his
+new explicit request. Record the existing trailer's path, full head and SHA-256 in the decision inventory and keep
+its original bytes retrievable. Record the replacement separately with Kevin's request and approval. The same rule
+applies to his logos and images. See [approved state and media](../gm-core/references/decision-inventory.md#approved-state-and-media).
+
+## The arc
+
+Kevin's standard for every trailer (2026-12-17: "as a standard, i think trailers should have an arc"; preference
+`trailer-arc`):
+
+1. **Premise.** Read the game's intro story and retell it in a few very short lines of text over the intro's own
+   scenes.
+2. **Key moment.** The game's signature action (House of Loki: the dice roll).
+3. **Rising stages.** Progression, not one run: from a calm first stage to the hardest bosses, each step more
+   intense, covering the full range of gameplay.
+4. **Death and closing line.** End on the player dying in the chaos, with a short closing line (his example: "How
+   long will you survive?").
+5. **Feature overlays.** Short 1–2 word overlays naming features as they appear (his example: "Power ups").
+
+Game-specific lines and camera rules live on the game's trailer ticket, not here.
 
 ## Steps
 
@@ -19,16 +41,17 @@ round: four shots averaging 3.5 s, "left out" list longer than the shot list). C
    every location or biome, how the player moves through them, each encounter or battle type, the abilities and
    attack animations (several, not one), bosses, characters and party members, and the signature moments (a
    transformation, a big clear, a reveal). This list is the `inventory` in the cut list, and every item must be shown.
-2. **Shot list on an arc.** Hook (the most striking two seconds, first), world (traversal through each location,
-   in the order a player meets them), action (encounters and abilities, escalating), climax (bosses), button (the
-   biggest hit as the last frame). One idea per shot; never two shots of the same thing in a row.
-3. **Music sets the cuts.** Use the game's own tracks: a calmer one under the world, the battle or boss theme under
-   the action. Time every shot in beats (2–4 beats while exploring, 1–2 in action, 4 at a reveal); `assemble.py`
-   puts every cut on a beat. Layer the game's own sound effects at the frames they happened.
+2. **Shot list on the arc** (next section). One idea per shot; never two shots of the same thing in a row.
+3. **Music sets the cuts.** Pick one track from the game's soundtrack and start it on a downbeat. Let it play
+   continuously under the whole cut. An authored cut list can change tracks once on a phrase boundary with a
+   crossfade of at least one beat. Time shots to the bed (2–4 beats while exploring, 1–2 in action, 4 at a reveal).
+   Keep the game's sound effects on their own stem at the frames they happened. Duck the bed by up to about 6 dB
+   under effects with a 30 ms attack and 250 ms release.
 4. **Capture real play, scripted.** Drive the real build with keyboard or touch input from the game's own entry
    points (scenarios, saves, debug scene entry); never mock a frame. `scripts/capture.mjs` loads the game once and
    advances it one frame per step (smooth footage on a loaded host), reads the canvas each frame and logs sound cues
-   by frame; you write the shots module that plays each take. Record more than you need and pick the liveliest
+   by frame. Drop the music bus from each take and set the soundtrack when assembling the joined picture. Write
+   the shots module that plays each take. Record more than you need and pick the liveliest
    window of each take. Pin the quality tier and turn the frame governors off (HD-2D `budget: false`; Effekseer:
    gm-vfx `references/effekseer.md`): a stepped capture reads as slow frames and they switch effects off mid-shot.
 5. **Frame like a camera.** Every crop is 16:9 and scaled uniformly (nearest-neighbour for pixel art), never
@@ -42,11 +65,14 @@ round: four shots averaging 3.5 s, "left out" list longer than the shot list). C
    ```
 
    Fix every FAIL (too few shots, a shot over 4 s, average over 2.5 s, an inventory item missing, too little action,
-   a cut that changes nothing, frozen or black frames).
+   a cut that changes nothing, frozen or black frames, or a music restart or hard switch). Keep the
+   `trailer-landscape.music.json` record beside the MP4 so both checkers can verify the bed timeline.
 7. **Look and listen before posting.** Read the contact sheet the self-check writes (one still per shot) and
    sampled frames across the whole video; confirm each location and battle appears, nothing is stretched or
-   covered, the hits land on the beat and the mix is clean. Then `gm trailer --check` and post it phone-first
-   (`--portrait` captures a 9:16 phone review cut to a review directory, never `public/media/`).
+   covered, the hits land on the beat and the mix is clean. Use `selfcheck.py` for an authored review cut.
+   Use `gm trailer --check` for a delivery with a matching gameplay frame record. The authored assembler
+   writes the music record, so a shipped cut also needs verified gameplay frame provenance. Post it phone-first
+   (`gm trailer --portrait` captures a 9:16 phone review cut to a review directory).
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).

@@ -1,4 +1,6 @@
 import { createIssuesClient } from '@ogm/builder';
+import type { Registry } from '../app/registry.js';
+import { createReviewGitHubRequest, createReviewProofReader, reviewRepoPath as repoPath } from './github.js';
 
 export type ReviewIssues = {
   held(repo: string, ticket: string): Promise<boolean>;
@@ -12,22 +14,7 @@ export type ReviewIssues = {
 
 export function createReviewIssues(token: string, fetchImpl: typeof fetch = globalThis.fetch): ReviewIssues {
   const labels = createIssuesClient({ token });
-  const repoPath = (repo: string) => `/repos/${repo.split('/').map(encodeURIComponent).join('/')}`;
-  async function request(method: string, path: string, body?: unknown): Promise<unknown> {
-    const response = await fetchImpl(`https://api.github.com${path}`, {
-      method,
-      headers: {
-        authorization: `token ${token}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) throw new Error(`github_review_http_${response.status}`);
-    return response.status === 204 ? null : ((await response.json()) as unknown);
-  }
+  const request = createReviewGitHubRequest(token, fetchImpl);
   async function readLabels(repo: string, ticket: string): Promise<string[]> {
     if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new Error('invalid_ticket');
     const value = await request('GET', `${repoPath(repo)}/issues/${ticket}`);
@@ -140,4 +127,13 @@ export function createReviewIssues(token: string, fetchImpl: typeof fetch = glob
       await request('PATCH', `${repoPath(repo)}/issues/${ticket}`, { state: 'closed', state_reason: 'not_planned' });
     },
   };
+}
+
+export function registerReviewIssues(registry: Registry, token: string): ReviewIssues {
+  const issues = createReviewIssues(token);
+  registry.fidelityWriter = issues;
+  registry.reviewHold = issues.held;
+  registry.reviewLabels = issues.labels!;
+  registry.reviewProofRequired = createReviewProofReader(token);
+  return issues;
 }

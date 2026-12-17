@@ -25,7 +25,7 @@ import { GameMenuProvider } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
-import { enterComposerText } from '../../features/build-chat/composer.testing';
+import { enterReportText } from '../../features/game-menu/bug-report.testing';
 import { ApiError } from '../../lib/api/client';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
@@ -1230,7 +1230,7 @@ describe('GameScreen', () => {
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'build' }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
       await screen.findByRole('img', { name: 'Game screenshot Now' });
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
 
       host.mountGameFrame.mockReturnValueOnce(replacement);
       editorApi.getBuildDesign.mockResolvedValue(newDesign);
@@ -1277,7 +1277,7 @@ describe('GameScreen', () => {
       await readyPlayFrame();
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: `${original}-build` }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
 
       fireEvent.click(screen.getByRole('button', { name: `Open ${next} version` }));
@@ -1311,7 +1311,7 @@ describe('GameScreen', () => {
       renderGame('/g/game', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The door is stuck');
+      const send = enterReportText('The door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
       fireEvent.click(send);
       await screen.findByRole('button', { name: 'Retry' });
@@ -1350,7 +1350,7 @@ describe('GameScreen', () => {
       renderGame('/g/game?room=room-1', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      const send = enterComposerText('The room door is stuck');
+      const send = enterReportText('The room door is stuck');
       await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
       fireEvent.click(send);
 
@@ -3515,7 +3515,7 @@ describe('GameScreen', () => {
     host.controller.focusGame.mockImplementationOnce(focus).mockImplementationOnce(focus);
     fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Slime (3, 0, 8)' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')!);
     expect(host.controller.editorArena).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
     expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
     expect(setPlayMode).toHaveBeenLastCalledWith(true);
@@ -3557,7 +3557,7 @@ describe('GameScreen', () => {
     host.controller.focusGame.mockImplementationOnce(focus).mockImplementationOnce(focus);
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')!);
     expect(iframe).toHaveFocus();
 
     const menu = screen.getByRole('button', { name: 'Menu' });
@@ -3622,7 +3622,7 @@ describe('GameScreen', () => {
       }),
     );
     expect(screen.queryByRole('button', { name: 'Arena' })).not.toBeInTheDocument();
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
+    expect(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')).toBeDisabled();
     act(() => receive({ phase: 'close', operationId: 'close-1', message: 'restore failed' }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-editing')).toBeVisible());
     const retry = screen.getByRole('button', { name: 'Retry arena close' });
@@ -3663,10 +3663,10 @@ describe('GameScreen', () => {
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({ bridgeState: 'ready', dropped: 0, manifest }));
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')!);
     expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
+    expect(container.querySelector<HTMLButtonElement>('.editor-play-zone [aria-label="Play"]')).toBeDisabled();
     act(() => applied({ phase: 'close', operationId: 'close-1' }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeVisible());
   }, 15000);
@@ -4008,7 +4008,7 @@ describe('loading music', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-busy', 'true');
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(shown));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit', busy: true })).toBeNull());
     expect(screen.getByRole('region', { name: 'Play and edit' })).toHaveClass('is-editing');
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);

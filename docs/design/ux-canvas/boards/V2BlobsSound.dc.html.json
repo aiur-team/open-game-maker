@@ -1,0 +1,14 @@
+{
+  "id": "V2BlobsSound.dc.html",
+  "order": 302080,
+  "board": {
+    "x": 0,
+    "y": 2120,
+    "w": 390,
+    "h": 844,
+    "title": "Blobs VS Blocks · Sound",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

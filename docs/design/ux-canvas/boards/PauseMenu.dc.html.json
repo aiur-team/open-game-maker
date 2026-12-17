@@ -1,0 +1,14 @@
+{
+  "id": "PauseMenu.dc.html",
+  "order": 28672,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Play menu: editor / admin",
+    "page": "play",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

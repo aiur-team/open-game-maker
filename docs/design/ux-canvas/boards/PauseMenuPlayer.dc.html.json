@@ -1,0 +1,14 @@
+{
+  "id": "PauseMenuPlayer.dc.html",
+  "order": 27648,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Play menu: player",
+    "page": "play",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

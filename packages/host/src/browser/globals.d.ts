@@ -1,4 +1,13 @@
 interface Window {
+  __liveEditFixture: {
+    id: string;
+    ticks: number;
+    renders: number;
+    pauses: number;
+    scene: string;
+    entity: string;
+    tile: string;
+  };
   __host: {
     frame: import('../frame.js').GameFrame;
     errors: unknown[];

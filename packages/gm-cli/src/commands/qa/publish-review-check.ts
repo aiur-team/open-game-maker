@@ -1,4 +1,6 @@
+import { homedir } from 'node:os';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
+import { retryPrototypeReviews } from '../../prototype-review-posts.js';
 import { hostEnv, request } from '../publish/index.js';
 
 export const command: GmCommand = {
@@ -16,7 +18,8 @@ export const command: GmCommand = {
     if (!flags.all && args.length !== 2)
       throw new UsageError('provide a game slug and build id', 'gm help qa publish-review-check');
     const [slug, buildId] = args;
-    const env = hostEnv(ctx, ctx.home ?? '');
+    const home = ctx.home ?? homedir();
+    const env = hostEnv(ctx, home);
     const api = (typeof flags.api === 'string' ? flags.api : `http://127.0.0.1:${env.OGM_API_PORT}`).replace(
       /\/+$/u,
       '',
@@ -34,6 +37,10 @@ export const command: GmCommand = {
       throw new UsageError('API URL must be a local HTTP endpoint', 'use http://127.0.0.1:<port>');
     if (!env.OGM_INTERNAL_TOKEN || (typeof flags.api !== 'string' && !env.OGM_API_PORT))
       throw new UsageError('publish review check needs the internal token and API port', 'configure api.env');
+    const pending = flags.all
+      ? await retryPrototypeReviews(home, { api, token: env.OGM_INTERNAL_TOKEN, request }, ctx.err)
+      : { accepted: 0, pending: 0 };
+    if (pending.pending) ctx.err(`${pending.pending} prototype review post(s) are queued for retry`);
     const url = flags.all
       ? `${api}/internal/operator/prototype-review-gaps`
       : `${api}/internal/operator/games/${encodeURIComponent(slug!)}/builds/${encodeURIComponent(buildId!)}/prototype-review`;
@@ -48,7 +55,7 @@ export const command: GmCommand = {
       const gaps = result.gaps ?? [];
       if (!gaps.length) {
         ctx.out('no published builds are waiting for prototype reviews');
-        return EXIT.ok;
+        return pending.pending ? EXIT.failed : EXIT.ok;
       }
       for (const gap of gaps) ctx.err(`prototype review missing for ${gap.slug} build ${gap.buildId}`);
       return EXIT.failed;

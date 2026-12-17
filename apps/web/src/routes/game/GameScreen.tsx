@@ -80,7 +80,8 @@ import {
   sendReport,
   setBugContext,
 } from '../../features/bug-report';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
+import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
+import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
 import { useSession } from '../../lib/api/session';
@@ -105,7 +106,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { EditPlayBar, GameEditWorkspace } from './EditWorkspace';
+import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
@@ -1008,12 +1009,12 @@ export function GameScreen({
     },
     [setSearchParams],
   );
-  /* Room participants load the room's shared design. Snapshot playback stays solo. */
   const roomBuildId = snapshotId ? undefined : runningBuildId;
   const room = useRoomRuntime({
     frame: roomGrant && roomGrant.pin.buildId !== frameBuildId.current ? undefined : frameController,
     roomId: snapshotId ? undefined : roomId,
     testMode: searchParams.has('test'),
+    canInspect,
     gameId,
     branchId: branch,
     buildId: roomBuildId,
@@ -1428,9 +1429,7 @@ export function GameScreen({
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
-  useEffect(() => {
-    frameController?.setMode(mode === 'edit' && previewPlaying && isGameRoute && !arenaMenuHeld ? 'play' : mode);
-  }, [frameController, mode, previewPlaying, isGameRoute, arenaMenuHeld]);
+  useEditorFrameMode(frameController, mode, previewPlaying && isGameRoute && !arenaMenuHeld, arena.active);
 
   const resumeEditorFrame = useCallback((frame: GameFrameController) => {
     frame.resume();
@@ -1613,7 +1612,7 @@ export function GameScreen({
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
-  const creatorId = filesBugAsOwner ? session?.user.id : undefined;
+  const creatorId = canCreate && verified && me.data?.platformRole !== 'qa' ? session?.user.id : undefined;
   const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
   const bugVersion =
     runningRelease?.version ??
@@ -1691,7 +1690,7 @@ export function GameScreen({
     error: ReturnType<typeof lastReportError>;
   };
   type BugOrigin = BugEvidence & { scope: string; branch: string; mayRepair: boolean };
-  const bugOrigins = useRef(new WeakMap<BugCapture[], BugOrigin>());
+  const bugOrigins = useRef(new WeakMap<object, BugOrigin>());
   const bugAttempt = useRef<
     | (BugEvidence & {
         key: string;
@@ -1707,7 +1706,7 @@ export function GameScreen({
       const key = JSON.stringify([bugScope, attempt]);
       if (bugAttempt.current?.key !== key) {
         const current = bugContext();
-        const origin = captures && bugOrigins.current.get(captures);
+        const origin = captures && [captures, ...captures].map((key) => bugOrigins.current.get(key)).find(Boolean);
         const sameScope = !origin || origin.scope === bugScope;
         const source = sameScope ? origin : undefined;
         const repairBranch = source ? jobBranchName(source.branch, branches.data) : jobBranch;
@@ -1790,8 +1789,8 @@ export function GameScreen({
     const captures = requests.flatMap((request, index) =>
       images[index] ? [{ label: request[1], ...images[index]! }] : [],
     );
-    // BugComposer sends back this same array, including when the frame could not provide any stills.
-    bugOrigins.current.set(captures, origin);
+    // The sheet sends back this array (even with no stills) or the screenshots the player kept from it.
+    for (const key of [captures, ...captures]) bugOrigins.current.set(key, origin);
     return captures;
   }, []);
   const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
@@ -1800,6 +1799,17 @@ export function GameScreen({
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],
   );
+  const bugControls = useBugControls({
+    file: fileBug,
+    readLog: readBugLog,
+    captureStills: capturePlayBugStills,
+    captureReplay: captureBugReplay,
+    gameTitle: game.data?.title,
+    version: bugVersion,
+    privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
+    errorCount: () => frameFaults.current.count + Number(Boolean(frameState.error)),
+    dictationOwner: bugDictationOwner,
+  });
   const askForChange = useCallback(() => {
     if (room.snapshot?.role === 'peer' || !canEdit || agentEditDisabledReason) return;
     void requestMode('edit').then((changed) => {
@@ -1914,12 +1924,7 @@ export function GameScreen({
             ],
             extras: gameExtraElements('topbar', extraProps),
             editorGameId: canEdit ? gameId : undefined,
-            bug: {
-              file: fileBug,
-              readLog: readBugLog,
-              captureStills: captureBugStills,
-              captureReplay: captureBugReplay,
-            },
+            bug: bugControls,
             hideButton: hidesHostPause(mode, frameState),
           }
         : {
@@ -1938,12 +1943,7 @@ export function GameScreen({
             ],
             extras: gameExtraElements('topbar', extraProps),
             editorGameId: canEdit ? gameId : undefined,
-            bug: {
-              file: fileBug,
-              readLog: readBugLog,
-              captureStills: captureBugStills,
-              captureReplay: captureBugReplay,
-            },
+            bug: bugControls,
           },
     [
       askChangeActions,
@@ -1952,21 +1952,18 @@ export function GameScreen({
       arena.recoveryRequired,
       canCreate,
       canEdit,
-      captureBugStills,
-      captureBugReplay,
+      bugControls,
       extraProps,
       gameId,
       frameState.bridgeState,
       frameState.hostPauseVisible,
       frameState.back?.enabled,
-      fileBug,
       leaveRoom,
       mode,
       openingScene,
       playFromEditor,
       navigate,
       requestMode,
-      readBugLog,
       roomId,
       room.snapshot?.role,
       preferenceAction,
@@ -2366,8 +2363,8 @@ export function GameScreen({
             captureBugReplay={captureBugReplay}
             bugLog={readBugLog}
             bugVersion={bugVersion}
-            bugPrivateIssue={!filesBugAsOwner || game.data?.repoVisibility === 'private'}
-            bugErrorCount={() => frameFaults.current.count + Number(Boolean(frameState.error))}
+            bugPrivateIssue={bugControls.privateIssue}
+            bugErrorCount={bugControls.errorCount}
             bugDictationOwner={bugDictationOwner}
             onResume={() => {
               if (roomHeld || checkpointInProgress.current) return;
@@ -2598,6 +2595,8 @@ export function GameScreen({
             disabled={arena.pending > 0 || openingScene || (!arena.recoveryRequired && room.snapshot?.role === 'peer')}
             onRetryArenaClose={arena.recoveryRequired ? () => arena.close(true) : undefined}
             onPlay={playFromEditor}
+            playing={previewPlaying}
+            onEdit={() => [arena.close(), setEditorPlaying(false)]}
             saved={savedLabel(editStartup ?? sessionView?.saved)}
           />
         ) : null}

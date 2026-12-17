@@ -1,0 +1,14 @@
+{
+  "id": "ResourcesGames.dc.html",
+  "order": 207872,
+  "board": {
+    "x": 2820,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Resources · game select",
+    "page": "settings",
+    "is_interactive": true,
+    "radius": 38
+  }
+}

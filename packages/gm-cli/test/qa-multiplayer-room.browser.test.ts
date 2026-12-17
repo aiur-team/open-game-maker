@@ -4,15 +4,20 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { launch } from '@ogm/gm-verify';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { startMultiplayerProxy } from '../src/qa-multiplayer-proxy.js';
 import { qaMultiplayer } from '../src/qa-multiplayer.js';
 import type { MultiplayerJourney } from '../src/qa-multiplayer-types.js';
 
-const app = `<!doctype html><div class="game-frame"><iframe src="/game"></iframe></div>
+const ffmpegAvailable = ['ffmpeg', 'ffprobe'].every(
+  (tool) => spawnSync(tool, ['-version'], { stdio: 'ignore' }).status === 0,
+);
+
+const app = (keepInviteDialog: boolean) => `<!doctype html><div class="game-frame"><iframe src="/game"></iframe></div>
 <button id="invite">Invite</button><section role="region" aria-label="Mock Blobs room">
 <ul role="list" aria-label="Players"><li>one</li><li>two</li></ul>
 <button id="ready" aria-pressed="false">Ready</button><button id="start">Start</button></section>
@@ -20,10 +25,12 @@ const app = `<!doctype html><div class="game-frame"><iframe src="/game"></iframe
 document.querySelector('#invite').onclick = async () => {
   await fetch('/api/v1/rooms/room-1/invites', {method:'POST'});
   history.replaceState(null, '', '/g/game-1?mode=play&room=room-1');
-  const dialog = document.createElement('div');
-  dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-label','Invite');
+  if (!${keepInviteDialog}) return;
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-label','Invite');
   dialog.innerHTML = '<strong>1234</strong><button>Close</button>';
   dialog.querySelector('button').onclick = () => dialog.remove(); document.body.append(dialog);
+  dialog.showModal();
 };
 document.querySelector('#ready').onclick = (event) => event.target.setAttribute('aria-pressed','true');
 document.querySelector('#start').onclick = () => fetch('/start', {method:'POST'});
@@ -61,7 +68,23 @@ function mediaInfo(path: string) {
   ) as { streams: { codec_name: string; width: number; height: number }[] };
 }
 
-it('runs the real two-context room flow and produces a playable side-by-side clip', async () => {
+function delaySecondPage(browser: Awaited<ReturnType<typeof launch>>) {
+  const newContext = browser.newContext.bind(browser);
+  let contexts = 0;
+  vi.spyOn(browser, 'newContext').mockImplementation(async (options) => {
+    const context = await newContext(options);
+    if (++contexts === 2) {
+      const newPage = context.newPage.bind(context);
+      vi.spyOn(context, 'newPage').mockImplementation(async () => {
+        await delay(5_000);
+        return newPage();
+      });
+    }
+    return context;
+  });
+}
+
+async function exerciseRoom(keepInviteDialog: boolean) {
   let started = false;
   const hits: string[] = [];
   const server = createServer((request, response) => {
@@ -88,7 +111,8 @@ it('runs the real two-context room flow and produces a playable side-by-side cli
         .end(
           '<canvas tabindex="0"></canvas><script>window.presses=0;document.querySelector("canvas").onkeydown=()=>window.presses++</script>',
         );
-    if (path.startsWith('/g/game-1')) return response.writeHead(200, { 'content-type': 'text/html' }).end(app);
+    if (path.startsWith('/g/game-1'))
+      return response.writeHead(200, { 'content-type': 'text/html' }).end(app(keepInviteDialog));
     return response.writeHead(404).end();
   });
   server.listen(0, '127.0.0.1');
@@ -103,6 +127,7 @@ it('runs the real two-context room flow and produces a playable side-by-side cli
       '--disable-quic',
       '--disable-http2',
     ]);
+    if (keepInviteDialog) delaySecondPage(browser);
     const dir = mkdtempSync(join(tmpdir(), 'multiplayer-browser-fixture-'));
     const attack = { id: 'fixture:1:1:garbage', from: 0, to: 1 };
     const journey: MultiplayerJourney = {
@@ -133,13 +158,10 @@ it('runs the real two-context room flow and produces a playable side-by-side cli
     const result = await Promise.race([
       run,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 15_000),
+        setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 30_000),
       ),
     ]);
-    const tools = Object.fromEntries(
-      ['ffmpeg', 'ffprobe'].map((tool) => [tool, spawnSync(tool, ['-version'], { stdio: 'ignore' }).status === 0]),
-    );
-    expect(result.verdict, JSON.stringify({ checks: result.checks, tools }, null, 2)).toBe('pass');
+    expect(result.verdict, JSON.stringify(result.checks, null, 2)).toBe('pass');
     expect(statSync(join(result.out, 'match.mp4')).size).toBeGreaterThan(0);
     const media = mediaInfo(join(result.out, 'match.mp4'));
     expect(media.streams[0]).toMatchObject({ codec_name: 'h264', width: 1920, height: 720 });
@@ -151,4 +173,13 @@ it('runs the real two-context room flow and produces a playable side-by-side cli
     await proxy.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-}, 120_000);
+}
+
+it.skipIf(!ffmpegAvailable).each([
+  { inviteDialog: 'stays open', keepInviteDialog: true },
+  { inviteDialog: 'closes during room navigation', keepInviteDialog: false },
+])(
+  'runs the two-context match and records a playable clip when the invite dialog $inviteDialog (requires ffmpeg and ffprobe)',
+  async ({ keepInviteDialog }) => exerciseRoom(keepInviteDialog),
+  120_000,
+);

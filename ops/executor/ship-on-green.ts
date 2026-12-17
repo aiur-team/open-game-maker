@@ -59,7 +59,8 @@ function canMerge({ number, headRefOid: sha, headRefName }: ListedPull) {
   const open = github.pulls();
   const pull = open.find((entry) => entry.number === number);
   if (!pull) throw new Error('candidate missing from the current open PR list');
-  if (pull.state !== 'open' || pull.draft || pull.head.sha !== sha || held(pull.labels)) return false;
+  if (pull.state !== 'open' || pull.draft || pull.base.ref !== 'main' || pull.head.sha !== sha || held(pull.labels))
+    return false;
   if (pendingHostSteps(pull.body)) {
     log(`held #${number}: pending Host steps`);
     return false;
@@ -113,6 +114,8 @@ const pulls = JSON.parse(
     repo,
     '--state',
     'open',
+    '--base',
+    'main',
     '--limit',
     '100',
     '--json',

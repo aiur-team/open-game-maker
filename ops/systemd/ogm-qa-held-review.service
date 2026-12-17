@@ -1,0 +1,13 @@
+[Unit]
+Description=Retry held prototype review checks
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+ExecStart=/usr/bin/env node @REPO@/ops/bin/ogm-qa-release-check.ts --repo @REPO@ --review-sweep
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=65min

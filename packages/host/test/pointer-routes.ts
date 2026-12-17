@@ -14,13 +14,17 @@ export function servePointerApp(url: string | undefined, response: ServerRespons
   return false;
 }
 
-export async function servePointerGame(
+export async function serveFixtureGame(
   path: string,
   response: ServerResponse,
   root: string,
   html: Html,
   file: File,
 ): Promise<boolean> {
+  if (path === '/g/live-edit/draft-1/game.js') {
+    await file(response, `${root}/dist/test/live-edit-game/main.js`);
+    return true;
+  }
   if (path === '/game.js') {
     await file(response, `${root}/dist/test/stub-game/main.js`);
     return true;

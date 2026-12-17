@@ -18,14 +18,14 @@ on-device. Delete them here or at sign-out.
 
 ## Share
 
-Invite players with your game's short link.
+Invite players with a short link.
 
 In supported games, sign in and choose **Menu → More → Share this moment**. The link reopens the build, moment and any
 scenario. Regular saves stay separate.
 
 ## Versions
 
-Approved changes become versions. Preview designs on a copy. Map maker saves update shared scenes. Agent edits require main.
+Approved changes become versions. Preview designs on copies. Map maker saves update shared scenes. Agent edits require main.
 
 ## Forks
 

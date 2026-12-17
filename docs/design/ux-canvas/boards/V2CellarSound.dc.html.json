@@ -1,0 +1,14 @@
+{
+  "id": "V2CellarSound.dc.html",
+  "order": 299008,
+  "board": {
+    "x": 2914,
+    "y": 300,
+    "w": 390,
+    "h": 844,
+    "title": "Goblin Cellar · Sound",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}
