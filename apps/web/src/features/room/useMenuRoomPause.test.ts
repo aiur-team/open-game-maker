@@ -16,11 +16,13 @@ type Props = {
 function setup(initial: Props) {
   const send = vi.fn();
   const session = { send } as unknown as NonNullable<Parameters<typeof useMenuRoomPause>[0]['room']['session']>;
-  const snapshot = (paused: boolean, status: Props['status'], phase: Props['phase']): RoomSessionSnapshot =>
+  const snapshot = (paused: boolean, status: Props['status'], phase: Props['phase'], inLobby = false) =>
     ({
       status: status ?? 'connected',
       phase: phase ?? 'playing',
       members: {},
+      you: { userId: 'u1' },
+      matchLobby: { seats: [{ userId: 'u1', connected: true }], hasStarted: !inLobby },
       ...(paused ? { matchPause: { by: 'u1' } } : {}),
     }) as unknown as RoomSessionSnapshot;
   const hook = renderHook(
@@ -29,8 +31,8 @@ function setup(initial: Props) {
         menuOpen,
         mode,
         roomId: 'room-1',
-        room: { session, snapshot: snapshot(paused, status, phase) },
-        inLobby,
+        room: { session, snapshot: snapshot(paused, status, phase, inLobby) },
+        location: { state: { joinedRoom: 'room-1' } },
       }),
     { initialProps: initial },
   );

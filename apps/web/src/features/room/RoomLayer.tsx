@@ -23,6 +23,11 @@ type RoomLayerProps = {
   snapshot?: RoomSessionSnapshot;
 };
 
+/** The player reached this room from an invite or room link, not by staying in a game that opened one. */
+export function isDirectRoomEntry(roomId: string | undefined, state: unknown): boolean {
+  return roomId !== undefined && (state as { joinedRoom?: string } | null | undefined)?.joinedRoom === roomId;
+}
+
 function lobbySeat(snapshot: RoomSessionSnapshot) {
   return snapshot.matchLobby?.seats.find((seat) => seat.userId === snapshot.you?.userId && !seat.spectator);
 }
