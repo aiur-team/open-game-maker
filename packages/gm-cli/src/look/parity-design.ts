@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import sharp from 'sharp';
+import { blobType, designPath, ignoredDesignResponse } from './parity-design-blobs.js';
+export { designPath };
 import type { Rect } from './score.js';
 
 const types: Record<string, string> = {
@@ -21,17 +23,6 @@ const types: Record<string, string> = {
   '.ttf': 'font/ttf',
   '.json': 'application/json',
 };
-
-/** Claude Design boards load their images from the absolute `/_blob/` path, kept in the canvas's `_blob` folder. */
-export function designPath(path: string): string {
-  return path.startsWith('/_blob/') ? `/docs/design/ux-canvas${path}` : path;
-}
-
-/** Blobs have no extension; browsers sniff raster images but render SVG only when it is declared. */
-export function blobType(file: string): string {
-  const head = readFileSync(file).subarray(0, 256).toString('utf8').trimStart();
-  return /^(?:<\?xml[^>]*>\s*)?<svg\b/u.test(head) ? 'image/svg+xml' : 'application/octet-stream';
-}
 
 /** Resolve the same restricted workspace and asset paths used by the design server. */
 export function designFile(root: string, urlPath: string): string {
@@ -303,15 +294,7 @@ export async function captureDesign(
     let assetsVerified = true;
     page.on('response', (response) => {
       const resource = new URL(response.url());
-      if (
-        options.fontStylesheet &&
-        resource.origin === 'https://fonts.googleapis.com' &&
-        resource.pathname === '/css2' &&
-        response.status() === 302
-      )
-        return;
-      // The parser fetches a dc template's src (`{{c.img}}`) before support.js renders the template away.
-      if (resource.origin === new URL(url).origin && decodeURIComponent(resource.pathname).includes('{{')) return;
+      if (ignoredDesignResponse(resource, response.status(), url, options.fontStylesheet)) return;
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);

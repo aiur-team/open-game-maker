@@ -1,6 +1,8 @@
-/* WorkflowProgress board `.bar.dash`: the track keeps its height and radius, drawn as dashes. */
+/* WorkflowProgress board `.bar.dash`: 8px dashes, 6px gaps. A mask keeps the colour a token without a gradient. */
 .ogm-glass-progress.ogm-progress-waiting {
-  background: var(--ogm-component-progress-dash);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 22%, transparent);
+  border-radius: 0;
+  mask: url('/ui/progress-dash.svg') left center / 14px 100% repeat-x;
 }
 .ogm-progress-waiting > span {
   background: transparent;

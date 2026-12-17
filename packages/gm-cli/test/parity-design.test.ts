@@ -3,7 +3,8 @@ import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { blobType, designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
+import { blobType, ignoredDesignResponse } from '../src/look/parity-design-blobs.js';
+import { designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
 import { gm, tempDir } from './helpers.js';
 
 it('selects a standalone fork screen for a published build and refuses local rebuilds', async () => {
@@ -82,4 +83,13 @@ it('serves a board image from the canvas blob folder at its absolute /_blob/ pat
   expect(blobType(join(root, 'docs/design/ux-canvas/_blob/abc'))).toBe('application/octet-stream');
   writeFileSync(join(root, 'docs/design/ux-canvas/_blob/svg'), '<?xml version="1.0"?>\n<svg xmlns="x"></svg>');
   expect(blobType(join(root, 'docs/design/ux-canvas/_blob/svg'))).toBe('image/svg+xml');
+});
+
+it('ignores only unrendered dc template sources and the local font redirect', () => {
+  const page = 'http://127.0.0.1:9/docs/design/ux-canvas/project/TicketChat.dc.html';
+  expect(ignoredDesignResponse(new URL('http://127.0.0.1:9/project/%7B%7Bc.img%7D%7D'), 404, page)).toBe(true);
+  expect(ignoredDesignResponse(new URL('http://127.0.0.1:9/_blob/missing'), 404, page)).toBe(false);
+  const fonts = new URL('https://fonts.googleapis.com/css2?family=Nunito');
+  expect(ignoredDesignResponse(fonts, 302, page, '/fonts.css')).toBe(true);
+  expect(ignoredDesignResponse(fonts, 302, page)).toBe(false);
 });

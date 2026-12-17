@@ -1,6 +1,40 @@
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 
+/** GET responses (or `POST <path>`) every closed app fixture serves: a signed-in creator with nothing in flight. */
+const BASE_MOCKS: Record<string, unknown> = {
+  '/auth/get-session': {
+    user: { id: 'u1', name: 'Kim', email: 'kim@example.com' },
+    session: { id: 's1', userId: 'u1', expiresAt: '2099-01-01T00:00:00.000Z' },
+  },
+  '/auth/providers': { providers: ['magic-link', 'passkey'] },
+  '/api/v1/me': { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' },
+  '/api/v1/github/connection': { connected: true, login: 'kim' },
+  '/api/catalog/style-families': [],
+  '/api/catalog/audio-styles': { families: [] },
+  '/api/v1/games': { games: [] },
+  '/api/v1/me/commands': { commands: [], question_sessions: [] },
+  '/api/v1/me/core-commands': { commands: [], targets: [] },
+  '/api/v1/me/executor/thread': {},
+  '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
+  '/api/v1/notifications': [],
+  '/api/v1/budget/status': {
+    units: 1.2,
+    label: 'coins',
+    remainingPercent: 40,
+    unitLabel: 'coins',
+    resetsAt: '2026-12-03T09:00:00.000Z',
+    freeSlots: { new_game: 1, edit: 1 },
+    queued: [],
+  },
+};
+
+export function appMocks(fixture: string): Record<string, unknown> {
+  if (fixture === 'new-game') return BASE_MOCKS;
+  if (fixture === 'ticket-chat') return { ...BASE_MOCKS, ...TICKET_CHAT_MOCKS };
+  throw new Error(`unknown app capture fixture: ${fixture}`);
+}
+
 /** The ticket chat board (TicketChat.dc.html): a running build's Messages tab, opened from Activity. */
 const game = 'g_parity';
 const at = '2026-12-01T11:00:00.000Z';
@@ -18,7 +52,7 @@ const messages = [
   { actor: 'agent', text: 'I’ll widen the bend and adjust the trees.' },
 ];
 
-export const TICKET_CHAT_MOCKS: Record<string, unknown> = {
+const TICKET_CHAT_MOCKS: Record<string, unknown> = {
   '/api/v1/games': { games: [{ id: game, ownerId: 'u1', title: 'Forest', repo: null, createdAt: at }] },
   [`/api/v1/games/${game}/workers`]: {
     workers: [{ ticket: '12', title: 'Forest road', percent: 55, etaSeconds: null }],

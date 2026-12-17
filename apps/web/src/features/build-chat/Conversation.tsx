@@ -54,7 +54,7 @@ export function Conversation({
               if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
             }}
           >
-            <Icon name="arrowDown" />
+            <Icon name="arrowRight" />
           </GlassOrb>
         )}
       </div>

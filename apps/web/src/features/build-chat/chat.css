@@ -65,6 +65,9 @@
   flex: none;
   align-self: center;
 }
+.build-chat-latest .icon {
+  transform: rotate(90deg);
+}
 
 .build-chat-row {
   margin: 0;
