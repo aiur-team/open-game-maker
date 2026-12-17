@@ -1,12 +1,12 @@
 import { fileURLToPath } from 'node:url';
 
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState, setHidden } from './support/visibility';
-import { artifactShot } from './support/artifact-shot';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 test.describe.configure({ timeout: 180_000 });
@@ -52,12 +52,22 @@ test('the change chat keeps its top bar tappable after switching apps and after 
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
+
+  await applyIOSTouchStyles(page);
+  const root = page.locator('html');
+  const body = page.locator('body');
+  const editorOverflow = await root.evaluate((element) => getComputedStyle(element).overflow);
+  const editorPosition = await body.evaluate((element) => getComputedStyle(element).position);
+  expect(editorPosition).not.toBe('fixed');
+
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   const back = page.locator('.build-chat-back');
   const title = page.locator('.build-chat-chat-head h3');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(back).toBeVisible();
+  await expectChatScrollIsolation(page);
 
   const switches: [string, () => Promise<void>][] = [
     [
@@ -68,29 +78,67 @@ test('the change chat keeps its top bar tappable after switching apps and after 
       },
     ],
     [
-      'page restore',
+      'persisted page events',
       async () => {
+        // Playwright disables the back/forward cache. Exercise the events a cached page receives on iOS.
         await setHidden(page, true);
         await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
         await setHidden(page, false);
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
       },
     ],
   ];
   for (const [name, leaveAndReturn] of switches) {
     await leaveAndReturn();
-    await page.waitForTimeout(1_000);
-    await artifactShot(page, { path: testInfo.outputPath(`${name}.png`) });
-    expect(await topmostAt(back), `${name}: Back`).toBe('itself');
+    await expectChatScrollIsolation(page);
+    await expect.poll(() => topmostAt(back), { message: `${name}: Back` }).toBe('itself');
     await expect(title, `${name}: title`).toBeVisible();
     await expect(title, `${name}: title passes taps through`).toHaveCSS('pointer-events', 'none');
-    expect(await topmostAt(title, true), `${name}: title layer`).toBe('itself');
-    expect(await topmostAt(menu), `${name}: Menu`).toBe('itself');
+    await expect.poll(() => topmostAt(title, true), { message: `${name}: title layer` }).toBe('itself');
+    await expect.poll(() => topmostAt(menu), { message: `${name}: Menu` }).toBe('itself');
+    await artifactShot(page, { path: testInfo.outputPath(`${name}.png`) });
+    await menu.tap();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close menu' }).tap();
+    await expect(dialog).toBeHidden();
   }
 
-  await menu.click();
-  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectChatScrollIsolation(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(back).toBeVisible();
+  await expect(body).not.toHaveCSS('position', 'fixed');
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await back.tap();
+  await expect(back).toBeHidden();
+  await expect(root).toHaveCSS('overflow', editorOverflow);
+  await expect(body).toHaveCSS('position', editorPosition);
 });
+
+async function expectChatScrollIsolation(page: Page) {
+  await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('body')).toHaveCSS('position', 'fixed');
+  await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('.build-chat-messages')).toHaveCSS('overflow-y', 'auto');
+}
+
+async function applyIOSTouchStyles(page: Page) {
+  // Desktop WebKit does not expose -webkit-touch-callout. Use the shipped declarations and preserve their media query.
+  const content = await page.evaluate(() => {
+    if (CSS.supports('-webkit-touch-callout', 'none')) return '';
+    return Array.from(document.styleSheets)
+      .filter((sheet) => !sheet.href || new URL(sheet.href).origin === location.origin)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .flatMap((rule) =>
+        rule instanceof CSSSupportsRule && rule.conditionText.replace(/\s/g, '') === '(-webkit-touch-callout:none)'
+          ? Array.from(rule.cssRules, (style) => style.cssText)
+          : [],
+      )
+      .join('\n');
+  });
+  if (content) await page.addStyleTag({ content });
+}
 
 /** Check a control's hit target, or temporarily make non-interactive text hittable to check its layer. */
 async function topmostAt(control: Locator, checkLayer = false): Promise<string> {

@@ -1,26 +1,24 @@
-# iOS Safari: blur over the top bar after an app switch
+# iOS Safari top bar blur after an app switch
 
-Status on 2026-12-14: **open**. Not reproduced and not fixed (#2965).
+In #2965, a Safari tab on an iPhone showed a blurred band over Back, the title, and Menu after returning to a game's
+change chat. The composer stayed sharp and Menu did not respond. The original screenshot is in the private review
+library at `assets-local/review/top-blur-stuck/31a3f46b-image.png`.
 
-## Report
+The screenshot predates the pinned navigation in #2983. That change paints its blur behind the chat title and Back.
+On the game editor route, the shell's own scroll-edge decoration is hidden and Menu sits above both layers. The
+screenshot is consistent with Safari's native scroll-edge effect. [WebKit documents the effect on iPhone](https://bugs.webkit.org/show_bug.cgi?id=301756#c2).
 
-An iPhone, in a Safari tab on the private preview, with the change chat opened from a game. After switching apps and
-back, a blur covered Back, the title and Menu, and Menu could not be pressed. The composer below stayed sharp.
+[#1681](https://github.com/its-everdred/open-game-maker/pull/1681) isolated document scrolling for installed iOS play
+and Kevin verified it on his iPhone. [#2838](https://github.com/its-everdred/open-game-maker/pull/2838) extended that
+same rule to live review play. Full-screen chat in a Safari tab falls outside both rules. This fix isolates root
+scrolling while that chat fills the viewport. The conversation retains its own scroll container.
 
-## Checked
+`apps/web/e2e/app-switch-chat.spec.ts` exercises the 390×844 WebKit layout and sends hide/show and persisted
+`pagehide`/`pageshow` events. Native Safari compositing and a true back/forward cache restore require an iPhone.
 
-- WebKit at 390x844: Back, the title and Menu stay topmost after a hide/show and after `pagehide`/`pageshow`, and Menu
-  opens. The page restore is simulated with events, not a real back/forward cache restore.
-- No top-only blur was found in the app's CSS, the vendored conversation element or the packages.
-- The earlier fix (#1667, #1681) applies only to the Home Screen app during play, so it does not reach this screen.
-
-Inference, not proven: iOS Safari draws this blur itself.
-
-`apps/web/e2e/app-switch-chat.spec.ts` guards that the three controls stay tappable. It cannot see a blur that lets
-taps through.
-
-## Needed from an iPhone when it next happens
-
-1. A full, uncropped screenshot, including the clock.
-2. Whether scrolling or rotating clears it, or only a reload.
-3. The iOS version.
+On the updated private preview, open Goblin Cellar in Safari, enter Edit, and choose Menu → Ask for a change. Switch to
+another app and return without reloading. Confirm Back, the title and Menu are sharp and that Menu opens. Close Menu,
+scroll a populated conversation, and type an unsent line with the native keyboard. Switch apps again with the composer
+focused and check that the draft is visible on return and after dismissing the keyboard. Navigate to another page in the
+same tab, use Safari Back, and check the bar and Menu again. If the blur returns, capture the full screen, including the
+status bar, and record the iOS version and whether scrolling or rotating clears it.
