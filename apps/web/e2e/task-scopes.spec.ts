@@ -226,7 +226,7 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
   const earlier = list.getByRole('region', { name: 'Earlier rounds' });
   await expect(earlier.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
-  await expect(earlier.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(earlier.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   const choice = earlier.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
