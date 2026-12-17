@@ -25,6 +25,7 @@ sed -E '/^ *(- )?Host stills are off: capture from prod yourself after your PR p
   "$games_worker_repo/.aiur/prompt.md" > "$stage/games-prompt.md"
 cp -p "$core_worker_repo/CLAUDE.md" "$stage/executor-claude.md"
 cp -p "$core_worker_repo/.claude/skills/gm/SKILL.md" "$stage/executor-gm-skill.md"
+cp -p "$(dirname "$load_wrapper")/lane-brief-common.md" "$stage/"
 for change in og-worker-capture og-worker-stills-prompts og-retire-stills; do
   patch --dry-run --batch --fuzz=0 -d "$stage" -p0 -i "$checkout/ops/patches/$change.patch"
   patch --batch --fuzz=0 -d "$stage" -p0 -i "$checkout/ops/patches/$change.patch"
