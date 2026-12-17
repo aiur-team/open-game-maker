@@ -21,7 +21,7 @@ export async function runRecipeStep(
   cwd: string,
   env: Record<string, string | undefined>,
   timeout: number,
-  phase: 'install' | 'build',
+  phase: 'install' | 'build' | 'conformance',
   index: number,
 ): Promise<void> {
   if (process.platform === 'win32') throw new CommandError('import builds require a Unix process-group environment');

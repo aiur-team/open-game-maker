@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { GlassButton, GlassPane, GlassTag } from '../../../components/glass';
 import { acquireLease, getDesignSnapshot, listJobs, releaseLease } from '../../../features/editor/api';
 import { useDock } from '../../../features/build-chat/dock';
+import { MergeHead } from './MergeHead';
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
 import {
@@ -116,7 +117,7 @@ export function MergeScreen() {
     setActionError(undefined);
     setPendingResolutions((count) => count + 1);
     try {
-      await resolveAllMergeConflicts(gameId, plan.targetBranchId, planId, 'ours');
+      await resolveAllMergeConflicts(gameId, plan.targetBranchId, planId, 'theirs');
     } catch (error) {
       setActionError(mergeErrorMessage(error));
       await planQuery.refetch();
@@ -198,18 +199,10 @@ export function MergeScreen() {
 
   return (
     <section className="versioning-screen merge-screen" aria-labelledby="merge-title">
-      <header className="versioning-head">
-        <GlassButton
-          size="lg"
-          onClick={() => navigate(`${gamePath}/versions?v=${encodeURIComponent(plan.targetBranchId)}`)}
-        >
-          Back
-        </GlassButton>
-        <h1 id="merge-title">Merge versions</h1>
-        <GlassTag>{plan.status}</GlassTag>
-      </header>
+      <MergeHead onBack={() => navigate(`${gamePath}/versions?v=${encodeURIComponent(plan.targetBranchId)}`)} />
       <div className="versioning-body merge-body">
         <section className="merge-summary" aria-label="Merge summary">
+          <GlassTag>{plan.status}</GlassTag>
           <GlassTag>{plan.auto.length} automatic changes</GlassTag>
           <GlassTag>{plan.conflicts.length} conflicts</GlassTag>
           <GlassTag>{codeJobId === undefined ? `Code ${plan.code}` : 'Code needs work'}</GlassTag>

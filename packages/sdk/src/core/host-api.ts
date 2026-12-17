@@ -9,6 +9,7 @@ import type {
   Viewport,
 } from '@ogm/contracts';
 import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
+import { externalTextInputSchema, externalUrlRequestSchema } from '@ogm/contracts/external-game';
 import { SceneRefSchema } from '@ogm/contracts/browser';
 import {
   controlGlyph,
@@ -61,6 +62,22 @@ export class SdkHostApi implements HostApi {
   >();
   private disposed = false;
   private textEntryRequest: { id: string; finish(value: string | null): void } | undefined;
+  private readonly touchDocument = typeof document === 'undefined' ? undefined : document;
+  private readonly onTouchDown = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') this.reportModality('touch');
+    else if (event.pointerType === 'mouse' || event.pointerType === 'pen') this.reportModality('other');
+  };
+  private readonly onModalityKey = (event: KeyboardEvent) => {
+    if (!event.repeat) this.reportModality('other');
+  };
+
+  private reportModality(kind: 'touch' | 'other'): void {
+    if (
+      this.capabilities.has('host.inputModality') &&
+      !Reflect.get(this.touchDocument?.defaultView ?? {}, '__ogmTouchObserverV1')
+    )
+      this.send('input.modality', { kind });
+  }
 
   constructor(
     private readonly send: SendEnvelope,
@@ -68,6 +85,8 @@ export class SdkHostApi implements HostApi {
     readonly rng: HostApi['rng'] = new SeededRng(),
     private readonly updateInputHold: () => void = () => undefined,
   ) {
+    this.touchDocument?.addEventListener('pointerdown', this.onTouchDown, { capture: true, passive: true });
+    this.touchDocument?.addEventListener('keydown', this.onModalityKey, true);
     if (currentBackScreen()) this.sendBack();
   }
 
@@ -90,6 +109,8 @@ export class SdkHostApi implements HostApi {
 
   dispose(): void {
     this.disposed = true;
+    this.touchDocument?.removeEventListener('pointerdown', this.onTouchDown, true);
+    this.touchDocument?.removeEventListener('keydown', this.onModalityKey, true);
     this.textEntryRequest?.finish(null);
     this.stopBackScreen();
     this.sceneServiceClosed = true;
@@ -259,6 +280,17 @@ export class SdkHostApi implements HostApi {
     if (this.textEntryActive) return;
     this.send('host.pause', {});
   }
+
+  readonly external: NonNullable<HostApi['external']> = {
+    openURL: (url) => {
+      const request = externalUrlRequestSchema.safeParse({ url });
+      if (!this.disposed && request.success) this.send('host.external.openURL', request.data);
+    },
+    textInput: (value) => {
+      const request = externalTextInputSchema.safeParse(value);
+      if (!this.disposed && request.success) this.send('host.external.textInput', request.data);
+    },
+  };
 
   get textEntry(): HostApi['textEntry'] {
     return this.capabilities.has('host.textEntry') && !this.disposed ? this.textEntryApi : undefined;

@@ -1,0 +1,14 @@
+{
+  "id": "V2PlaceDrop.dc.html",
+  "order": 318464,
+  "board": {
+    "x": 470,
+    "y": 7480,
+    "w": 390,
+    "h": 844,
+    "title": "Place 2 · placed and selected",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -3,15 +3,16 @@ import { cp, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promi
 import { join } from 'node:path';
 
 import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema } from '@ogm/contracts';
-import { AssetsLockSchema } from '@ogm/contracts/assets';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { completeBuildCache } from '../builds/cache-plan.js';
+import { initialReleaseFields } from '../builds/release-notes.js';
 import { hasDeclaredUiLibrary, verifyUiLibraryContents } from '../builds/ui-library.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
+import { assertStarterAssetsAreEmpty } from './starter-assets.js';
 
 /** Install a prebuilt template as a private draft, without replacing a build that has already landed. */
 export async function installStarterBuild(
@@ -68,15 +69,7 @@ export async function installStarterBuild(
     );
     if (!hasAssetManifest) {
       // Only gallery builds use the dist-local lock as verification input.
-      const starterLocks = manifest.uiLibrary ? [localLock, templateLock] : [templateLock];
-      for (const path of starterLocks) {
-        const lock = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-          if (error.code === 'ENOENT') return null;
-          throw error;
-        });
-        if (lock !== null && AssetsLockSchema.parse(JSON.parse(lock)).assets.length > 0)
-          throw new Error('starter_assets_require_build');
-      }
+      await assertStarterAssetsAreEmpty(manifest.uiLibrary ? [localLock, templateLock] : [templateLock]);
       await writeFile(
         assetManifest,
         JSON.stringify({ version: 1, tiers: ['desktop', 'mobile', 'low'], files: {}, assets: {} }),
@@ -111,7 +104,7 @@ export async function installStarterBuild(
             id: buildId,
             gameId,
             branchId: branch.id,
-            gitSha,
+            ...initialReleaseFields(gitSha),
             sdkVersion: manifest.sdk,
             saveSchemaVersion:
               Number.isSafeInteger(saveSchemaVersion) && (saveSchemaVersion as number) >= 0

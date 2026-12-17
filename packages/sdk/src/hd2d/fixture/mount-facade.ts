@@ -2,6 +2,7 @@ import { Group, Mesh, type MeshBasicMaterial } from 'three';
 import type Phaser from 'phaser';
 
 import { createHd2d, type Hd2d, type Hd2dTarget } from '../create.js';
+import { findPhaserObject } from '../phaser-object.js';
 import { HD2D_FOREST_DEFAULTS, serializeHd2dScene, type Hd2dSceneConfig } from '../scene.js';
 import type { MountContext } from './mount.js';
 
@@ -31,9 +32,7 @@ export default function mountFacade(ctx: MountContext, alt: boolean): FacadeHook
     three.scene.add(group);
     target = { three: { ...three, parent: group } };
   } else {
-    hero = ctx.phaser!.scene.children.list.find(
-      (object): object is Phaser.GameObjects.Image => (object as Phaser.GameObjects.Image).texture?.key === 'hero',
-    );
+    hero = findPhaserObject(ctx.phaser!.scene.children.list, 'hero') as Phaser.GameObjects.Image | undefined;
     target = { phaser: { scene: ctx.phaser!.scene, scale: SCALE } };
   }
   if (!hero) throw new Error('fixture hero sprite not found');

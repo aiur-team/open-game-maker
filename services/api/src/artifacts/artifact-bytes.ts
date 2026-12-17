@@ -4,7 +4,7 @@ import { authorizedGrant } from './authorized-grant.js';
 import { authorizedPreview } from './authorized-preview.js';
 import { authorizedLive } from './authorized-live.js';
 import { matchingFrameBinding } from './frame-bindings.js';
-import { allowedAppOrigin } from './app-origin.js';
+import { allowedArtifactRequest } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 
@@ -22,14 +22,7 @@ export async function liveBytes(c: Context<ApiBindings>): Promise<Response> {
 }
 
 async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'preview' | 'live'): Promise<Response> {
-  const fetchSite = c.req.header('sec-fetch-site');
-  const origin = c.req.header('origin');
-  if (
-    (fetchSite && fetchSite !== 'same-origin') ||
-    !allowedAppOrigin(c.get('deps'), origin) ||
-    c.req.header('x-ogm-artifact-request') !== '1'
-  )
-    return c.notFound();
+  if (!allowedArtifactRequest(c) || c.req.header('x-ogm-artifact-request') !== '1') return c.notFound();
   const prefix = kind === 'build' ? 'bytes' : `${kind}-bytes`;
   const path = new URL(c.req.url).pathname.slice(`/api/v1/artifacts/${prefix}/`.length);
   const pattern =
@@ -124,6 +117,7 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
+    // The sibling app reads these bytes through credentialed CORS. Disallow no-cors embeddings.
     'Cross-Origin-Resource-Policy': 'same-origin',
   });
   const assetType = response.headers.get('content-type');

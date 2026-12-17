@@ -34,7 +34,7 @@ export type RegisterGameInput = {
     status?: 'stopped' | 'starting' | 'running' | 'idle';
   };
   visibility?: 'listed' | 'private';
-  // The repository's own GitHub visibility: a guess here would let a private repository publish as public.
+  instanceAudience?: 'public' | 'private';
   repoVisibility: 'public' | 'private';
 };
 
@@ -139,7 +139,7 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
     throw new HttpError(409, 'daemon_port_taken');
   }
 
-  if (input.visibility === 'listed') assertListable(join(input.daemon.checkoutPath, path));
+  if (input.visibility === 'listed') assertListable(input.instanceAudience, join(input.daemon.checkoutPath, path));
   const id = `g_${randomUUID()}`;
   const createdAt = new Date().toISOString();
   db.transaction((tx) => {

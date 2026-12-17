@@ -12,19 +12,6 @@
   --r-lg: 20px;
 }
 
-/* The top controls sit in their own strip, off the game art. */
-.games-screen::before {
-  position: fixed;
-  z-index: 5;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: var(--bar);
-  background: var(--games-bar-fade);
-  content: '';
-  pointer-events: none;
-}
-
 .games-screen .games-floor {
   padding-bottom: 0;
 }
@@ -39,8 +26,8 @@
   scroll-margin-top: var(--bar);
 }
 
-/* Coming soon: the art and logo show in grey; the Coming soon badge keeps its colour. */
-.game-cover[data-coming-soon] > :not(.game-new-badge) {
+/* Coming soon: cover art is grey; the badge and separate logo keep their colour. */
+.game-cover[data-coming-soon] > :not(.game-new-badge, .game-logo, :has(.game-logo)) {
   filter: grayscale(1);
 }
 

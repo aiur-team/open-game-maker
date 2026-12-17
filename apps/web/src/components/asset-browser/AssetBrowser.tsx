@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError, api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
+import { cataloguePacks, catalogueWaveform, showcaseThumb, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
 import type {
@@ -20,7 +20,8 @@ import type {
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
 import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
-import { categoryTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
+import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
+import { useBrowserThumbnails } from './use-browser-thumbnails';
 
 export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image'> & {
   kind?: AssetBrowserVote;
@@ -32,7 +33,7 @@ export type SoundRatings = Readonly<Record<string, SoundReview>>;
 
 type Props = {
   surface?: AssetBrowserSurface;
-  game?: { id: string; name: string; image?: string };
+  game?: { id: string; name: string; image?: string; comingSoonLogo?: boolean };
   query?: string;
   use?: 'all' | 'in-game';
   kinds?: readonly string[];
@@ -212,15 +213,13 @@ export function AssetBrowser({
     staleTime: 30_000,
     retry: false,
   });
-  const browseThumbnails =
-    Boolean(game) && !browseInput.results && (path.length === 0 || thumbnailTaxonomyPath(path) !== undefined);
-  const taxonomy = useQuery({
-    queryKey: ['asset-browser-thumbnails', user, game?.id, scope],
-    queryFn: ({ signal }) =>
-      api<unknown>(`/games/${encodeURIComponent(game!.id)}/assets/taxonomy?scope=${scope}`, { signal }),
-    enabled: browseThumbnails && Boolean(user),
-    staleTime: 30_000,
-    retry: false,
+  const [taxonomy, browseThumbnails] = useBrowserThumbnails({
+    game,
+    user,
+    scope,
+    path,
+    surface,
+    hasResults: Boolean(browseInput.results),
   });
   const packList = useQuery({
     queryKey: ['catalogue-packs', user],
@@ -357,14 +356,12 @@ export function AssetBrowser({
       if (action === 'allow') onApproved?.();
     },
   });
-
   const first = result.data?.pages[0];
   const packMetadata = new Map(packList.data?.packs.map((pack) => [pack.id, pack]));
   const packTitle = (id: string) => packMetadata.get(id)?.title;
   const categories: AssetBrowserCategory[] = (first?.categories ?? []).map((category) => {
     const samples = category.samples.map((asset) => asBrowserItem(asset));
     const sample = samples[0];
-    // Generated scene thumbnails live with the style showcase. Its routes still require the catalogue session.
     const set = catalogue.data?.flatMap(({ sets }) => sets).find(({ id }) => id === category.id);
     const firstStop = set?.showcase?.stops[0];
     const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
@@ -374,11 +371,14 @@ export function AssetBrowser({
       ...category,
       icon: icons[category.id] ?? sample?.kind,
       subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
-      thumb: path.length && scene?.startsWith('/api/catalog/style-sets/') ? { src: scene, mode: 'cover' } : undefined,
+      thumb: path.length ? showcaseThumb(scene) : undefined,
       thumbnail:
-        game && user && thumbnailPath && !taxonomy.isError
-          ? categoryTaxonomyThumbnail(taxonomy.data, game.id, scope, thumbnailPath)
+        user && thumbnailPath
+          ? game
+            ? categoryTaxonomyThumbnail(taxonomy.data, game.id, scope, thumbnailPath)
+            : globalTaxonomyThumbnail(taxonomy.data, categoryPath)
           : undefined,
+      thumbnailRevision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,
       thumbnailPending: Boolean(thumbnailPath && (session.isPending || (user && taxonomy.isPending))),
       images: samples.flatMap((item) => (item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
       varied: path.length === 0,

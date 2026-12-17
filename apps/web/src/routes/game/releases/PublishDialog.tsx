@@ -4,7 +4,7 @@ import { GlassButton, GlassField, GlassTextarea } from '../../../components/glas
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
 import { publishRelease, refreshReleaseData, usePublishPreview } from './api';
-import { changelogText, releaseErrorMessage } from './rules';
+import { changelogFromText, changelogText, releaseErrorMessage } from './rules';
 
 export function PublishDialog({
   gameId,
@@ -38,7 +38,7 @@ export function PublishDialog({
     setBusy(true);
     setWriteError(undefined);
     try {
-      await publishRelease(gameId, buildId, { summary: text.trim(), items: [] });
+      await publishRelease(gameId, buildId, changelogFromText(text, preview.data.changelog));
       onPublished();
     } catch (error) {
       const message = releaseErrorMessage(error);

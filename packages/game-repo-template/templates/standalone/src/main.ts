@@ -1,54 +1,41 @@
 import type { GameManifest } from '@ogm/contracts';
-import { boot } from '@gm/sdk/core';
-import { createShimHostV1 } from '@gm/sdk/shim-core';
+import { bootExternalGame } from '@gm/sdk/external';
 
 import { createEngine } from '../generated/upstream/engine.js';
 import manifest from '../gm.manifest.json' with { type: 'json' };
-import { createGame } from './adapter.js';
+import { createExternalGame } from './adapter.js';
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
   const context = canvas.getContext('2d')!;
-  const game = createGame(manifest as unknown as GameManifest, createEngine());
-  const runtime = await boot(game.module, { build: import.meta.env.DEV ? 'draft' : 'published', headless: true });
-  const host = createShimHostV1<number[]>(runtime, {
-    loadReport: () => ({
-      ms: performance.now(),
-      fetchedBytes: 0,
-      cachedBytes: 0,
-      fetchedFiles: 0,
-      cachedFiles: 0,
-      persisted: null,
-    }),
-  });
-  game.boot(
-    {
-      title: manifest.title,
-      onStep: (callback) => runtime.onStep(callback),
-      draw: (engine) => engine.draw(context),
-      requestPause: () => runtime.host.requestPause?.(),
+  const gameManifest = manifest as unknown as GameManifest;
+  const steps = new Set<() => void>();
+  const adapter = createExternalGame(gameManifest, createEngine(), {
+    title: manifest.title,
+    onStep(callback) {
+      steps.add(callback);
+      return () => steps.delete(callback);
     },
-    host,
-  );
-  runtime.attachInput({
+    draw: (engine) => engine.draw(context),
+  });
+  const runtime = await bootExternalGame({
+    manifest: {
+      ...gameManifest,
+      controlBindings: {
+        ArrowLeft: 'move.left',
+        ArrowRight: 'move.right',
+        Space: 'a',
+        Enter: 'start',
+        ...gameManifest.controlBindings,
+      },
+    },
     canvas,
-    mapping: {
-      keyboard: { ArrowLeft: 'move.left', ArrowRight: 'move.right', Space: 'a', Enter: 'start' },
-      touch: 'tap',
-      gamepad: {},
-      pointerLock: false,
-    },
+    adapter,
+    build: import.meta.env.DEV ? 'draft' : 'published',
   });
-  // Keys are read from the canvas.
-  canvas.addEventListener('pointerdown', () => canvas.focus());
-  canvas.focus();
-  let last: number | undefined;
-  const tick = (now: number) => {
-    runtime.clock.advance(last === undefined ? 0 : Math.min(50, Math.max(0, now - last)));
-    last = now;
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  runtime.onStep(() => {
+    for (const step of steps) step();
+  });
 }
 
 void main();

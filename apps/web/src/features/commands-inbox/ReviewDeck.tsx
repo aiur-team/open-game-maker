@@ -4,12 +4,16 @@ import type { ReactNode } from 'react';
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { GlassButton, GlassDialog, GlassNoteField, GlassOrb, GlassTextarea } from '../../components/glass';
+import { GlassButton, GlassDialog, GlassNoteField, GlassOrb, GlassStatus, GlassTextarea } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { answerCommand } from './commands';
-import { markSent, saveDraft, useDeckDraft, useServerDrafts } from './drafts';
+import { beginDeckSend, finishDeckSend, saveDraft, useDeckDraft, useReviewDraft, useServerDrafts } from './drafts';
 import { answerOf, clipLength, deckCards, deckFinished, letterOf, mediaKindOf, withoutLinks } from './review';
 import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
+import { commandChoice } from '../worker-builds/decision-choice';
+import { rememberScopedAnswer } from '../worker-builds/useAnsweredReviews';
+import { prefersReducedMotion, soundOf, useDeckSound } from './review-deck-sound';
 import { PlayableCard } from './playable';
 import './review-deck.css';
 import './review-glass.css';
@@ -22,21 +26,51 @@ import './review-glass.css';
 
 type Card = GameCommand['options'][number];
 type Verdict = 'like' | 'dislike';
+type ReviewDeckProps = {
+  gameId: string;
+  command: GameCommand;
+  onAnswered?(choice?: string): void;
+  voice?: ReactNode;
+  owner?: { creatorId: string; sessionId?: string };
+  onSendingChange?(sending: boolean): void;
+  correcting?: boolean;
+};
 
 export function ReviewDeck({
   gameId,
   command,
   onAnswered,
   voice,
-}: {
-  gameId: string;
-  command: GameCommand;
-  onAnswered?(): void;
-  voice?: ReactNode;
-}) {
+  owner,
+  onSendingChange,
+  correcting = false,
+}: ReviewDeckProps) {
   useServerDrafts(gameId);
   const [state, dispatch] = useDeckDraft(command);
+  const draft = useReviewDraft(command);
+  useEffect(() => {
+    onSendingChange?.(state.sending);
+  }, [state.sending, onSendingChange]);
   const [error, setError] = useState<string>();
+  const [savedChoice, setSavedChoice] = useState<string>();
+  const [editingSent, setEditingSent] = useState(correcting && !draft.pendingToken);
+  const notified = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (draft.sent && !draft.pendingToken && !draft.sendFailed && !editingSent && !notified.current) {
+      notified.current = true;
+      onAnswered?.(draft.sentChoice);
+    }
+  }, [draft.sent, draft.sentChoice, draft.pendingToken, draft.sendFailed, editingSent, onAnswered]);
+  const visibleChoice =
+    savedChoice ??
+    (!editingSent && draft.sent && !draft.pendingToken && !draft.sendFailed ? draft.sentChoice : undefined);
   // The card on its way off screen after a vote; that card is judged once it has gone, even if the deck changed
   // under it meanwhile (votes cast on another device arriving).
   const [leaving, setLeaving] = useState<{ optionId: string; verdict: Verdict } | null>(null);
@@ -68,26 +102,36 @@ export function ReviewDeck({
   // undoing a vote and casting it again (or reloading) tries again.
   const tried = useRef<string | null>(null);
   useEffect(() => {
-    if (!complete || state.sending) return;
+    if (!complete || state.sending || draft.sendFailed || (draft.sent && !editingSent)) return;
     const { option_id, review } = answerOf(command, state);
     const signature = JSON.stringify({ option_id, review });
     if (tried.current === signature) return;
     tried.current = signature;
-    dispatch({ type: 'sending' });
+    const token = beginDeckSend(command);
     setError(undefined);
-    answerCommand(gameId, command, option_id, review).then(
-      () => {
-        dispatch({ type: 'sent' });
-        markSent(command);
-        onAnswered?.();
-      },
-      () => {
-        // The Command stays in the inbox: the route's status (409 for a Command another writer answered) is final.
-        dispatch({ type: 'sent' });
-        setError('The review did not send. Undo a vote and cast it again to retry.');
-      },
-    );
-  }, [command, complete, dispatch, gameId, onAnswered, state]);
+    const accepted = (result: 'sent' | 'ledger-pending') => {
+      const choice = commandChoice(command, review.likes, option_id) ?? 'None of these';
+      if (mounted.current) notified.current = true;
+      if (!finishDeckSend(command, token, choice)) return;
+      if (owner && result === 'ledger-pending')
+        rememberScopedAnswer(
+          owner.creatorId,
+          owner.sessionId,
+          { ...command, game_id: gameId, game_title: '' },
+          { ...review, optionId: option_id, choice },
+          true,
+        );
+      if (!mounted.current) return;
+      setEditingSent(false);
+      setSavedChoice(choice);
+      onAnswered?.(choice);
+    };
+    answerCommand(gameId, command, option_id, review, owner?.creatorId).then(accepted, () => {
+      // The Command stays in the inbox: the route's status (409 for a Command another writer answered) is final.
+      if (!finishDeckSend(command, token) || !mounted.current) return;
+      setError('The review did not send. Undo a vote and cast it again to retry.');
+    });
+  }, [command, complete, draft.sendFailed, draft.sent, editingSent, gameId, onAnswered, owner, state]);
 
   // A vote from a button, a key or a swipe. The next card's voice starts here, inside the gesture, because a phone
   // browser only lets sound start from one; the card then flies off and is judged once it has gone.
@@ -118,6 +162,7 @@ export function ReviewDeck({
       <section
         aria-label={`Review ${command.title}`}
         className="review-deck"
+        data-decision-pending={visibleChoice ? undefined : ''}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -135,6 +180,7 @@ export function ReviewDeck({
           }
         }}
       >
+        {visibleChoice && <GlassStatus tone="done">{visibleChoice}</GlassStatus>}
         {sound.element}
         {command.play_url ? <CheckedPlayLink gameId={gameId} url={command.play_url} /> : null}
         <div className="review-deck-stage">
@@ -182,6 +228,9 @@ export function ReviewDeck({
                 const backSound = backCard === undefined ? undefined : soundOf(backCard);
                 if (backSound !== undefined) sound.play(backSound);
                 setError(undefined);
+                setSavedChoice(undefined);
+                setEditingSent(true);
+                notified.current = false;
                 tried.current = null;
                 dispatch({ type: 'undo' });
               }}
@@ -211,9 +260,9 @@ export function ReviewDeck({
             {Math.min(state.cards.length + 1, cards.length)} of {cards.length}
           </p>
         </div>
-        {error === undefined ? null : (
+        {error === undefined && !draft.sendFailed ? null : (
           <p className="review-deck-error" role="alert">
-            {error}
+            {error ?? 'The review did not send. Undo a vote and cast it again to retry.'}
           </p>
         )}
       </section>
@@ -238,71 +287,6 @@ export function ReviewDeck({
 // its text choice is not a card — and the deep link still opens it in the deck.
 export function isReviewDeck(command: GameCommand): boolean {
   return command.options.every(({ media, playable }) => media !== undefined || playable !== undefined);
-}
-
-// The sound a card plays: a character card's voice beside its portrait, or the card's own sample when it is a sound.
-function soundOf(card: Card): string | undefined {
-  if (card.playable !== undefined) return undefined;
-  if (card.audio !== undefined) return card.audio.url;
-  return card.media !== undefined && mediaKindOf(card.media) === 'audio' ? card.media.url : undefined;
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-// One audio element for the whole deck. A phone browser lets an element play from code once a gesture has played it,
-// so keeping the same element from card to card lets each voice start as its card appears. jsdom has no media engine
-// and a browser may refuse a play; either leaves the card's tap as the way in.
-function useDeckSound() {
-  const ref = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [src, setSrc] = useState<string>();
-  const load = useCallback((url: string): HTMLAudioElement | null => {
-    const element = ref.current;
-    if (element !== null && element.getAttribute('src') !== url) {
-      element.setAttribute('src', url);
-      setSrc(url);
-    }
-    return element;
-  }, []);
-  // Starts the sound unless it is already playing.
-  const play = useCallback(
-    (url: string) => {
-      const element = load(url);
-      if (element !== null && element.paused) start(element);
-    },
-    [load],
-  );
-  // Plays the sound again from its start.
-  const replay = useCallback(
-    (url: string) => {
-      const element = load(url);
-      if (element === null) return;
-      element.currentTime = 0;
-      start(element);
-    },
-    [load],
-  );
-  const stop = useCallback(() => ref.current?.pause(), []);
-  const element = (
-    <audio
-      onEnded={() => setPlaying(false)}
-      onPause={() => setPlaying(false)}
-      onPlay={() => setPlaying(true)}
-      preload="auto"
-      ref={ref}
-    />
-  );
-  return { element, playing, src, play, replay, stop };
-}
-
-function start(element: HTMLAudioElement): void {
-  try {
-    void element.play()?.catch(() => undefined);
-  } catch {
-    // jsdom has no media engine.
-  }
 }
 
 // A swipe is a gesture; a tap is not. The card only counts a tap when the pointer travelled less than a few pixels, so
@@ -449,12 +433,12 @@ function DeckCard({
           className="review-deck-media"
           muted
           playsInline
-          poster={media.poster}
+          poster={apiResourceUrl(media.poster)}
           preload="metadata"
-          src={media.url}
+          {...apiMediaProps(media.url)}
         />
       ) : (
-        <img alt={card.label} className="review-deck-media" draggable={false} src={media.url} />
+        <img alt={card.label} className="review-deck-media" draggable={false} {...apiMediaProps(media.url)} />
       )}
 
       {/* Few words on a card: its letter, with the option's own label as the media's accessible name. A card
@@ -488,6 +472,7 @@ function threshold(node: HTMLElement): number {
 function MediaFullscreen({ card, onClose }: { card: Card; onClose(): void }) {
   const media = card.media;
   if (media === undefined || mediaKindOf(media) === 'audio') return null;
+  const poster = apiResourceUrl(media.poster);
   return (
     <GlassDialog
       title={withoutLinks(card.label)}
@@ -497,9 +482,9 @@ function MediaFullscreen({ card, onClose }: { card: Card; onClose(): void }) {
     >
       <div className="review-deck-fullscreen-media">
         {mediaKindOf(media) === 'video' ? (
-          <video aria-label={card.label} controls playsInline poster={media.poster} src={media.url} />
+          <video aria-label={card.label} controls playsInline poster={poster} {...apiMediaProps(media.url)} />
         ) : (
-          <img alt={card.label} src={media.url} />
+          <img alt={card.label} {...apiMediaProps(media.url)} />
         )}
       </div>
       <GlassButton aria-label="Close" className="review-deck-media-sheet-close" onClick={onClose}>

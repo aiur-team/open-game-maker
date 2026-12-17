@@ -129,13 +129,25 @@ export function createReadyReviewNotifier(
       const rounds = deps.db.select().from(schema.reviewRounds).where(isNull(schema.reviewRounds.verdict)).all();
       for (const game of deps.db.select().from(schema.games).all()) {
         if (!game.ownerId) continue;
+        const latestTickets = new Map<string, string | undefined>();
+        let publishedLoaded = false;
+        let latestPublishedId: string | undefined;
         for (const round of rounds) {
-          if (
-            round.gameId === game.id &&
-            (round.track === 'prototype-publish'
-              ? latestPublishedPrototypeRound(deps.db, game.id)?.id === round.id
-              : latestRoundForTicket(deps.db, game.id, round.ticket)?.id === round.id)
-          )
+          if (round.gameId !== game.id) continue;
+          let latestId: string | undefined;
+          if (round.track === 'prototype-publish') {
+            if (!publishedLoaded) {
+              latestPublishedId = latestPublishedPrototypeRound(deps.db, game.id)?.id;
+              publishedLoaded = true;
+            }
+            latestId = latestPublishedId;
+          } else {
+            if (!latestTickets.has(round.ticket)) {
+              latestTickets.set(round.ticket, latestRoundForTicket(deps.db, game.id, round.ticket)?.id);
+            }
+            latestId = latestTickets.get(round.ticket);
+          }
+          if (latestId === round.id)
             candidates.push({
               userId: game.ownerId,
               key: `round:${game.id}:${round.id}`,

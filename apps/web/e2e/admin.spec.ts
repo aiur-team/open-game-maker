@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -54,9 +55,7 @@ test.use({ serviceWorkers: 'block' });
 test('redirects a non-admin session out of the admin surface', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
-
   await page.goto('/admin');
-
   await expect(page).toHaveURL(/\/all$/);
 });
 
@@ -194,20 +193,16 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
     }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-
   await page.goto('/admin?test');
-
   const title = page.getByRole('heading', { level: 1, name: 'Admin' });
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   const count = menu.locator('.studio-menu-badge');
   await expect(title).toBeVisible();
   await expect(count).toHaveText('1');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.screenshot({ path: testInfo.outputPath('admin-header-phone.png') });
-
+  await artifactShot(page, { path: testInfo.outputPath('admin-header-phone.png') });
   await expect(page.getByText('Door Family')).toHaveCount(0);
   await expect(menu).toHaveClass(/ogm-glass-orb/);
-
   await expectAlignedHeader(page, 'Admin');
   const titleBox = await title.boundingBox();
   for (const fixed of [menu, count]) {
@@ -224,7 +219,12 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await expect(title).toBeVisible();
   await expect(page.locator('.studio-logo')).toBeVisible();
   await expect(menu).toHaveCSS('width', '50px');
+  const account = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/me') && response.request().headers().referer?.endsWith('/settings') === true,
+  );
   await page.goto('/settings');
+  expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.locator('.studio-logo')).toBeVisible();
 });
@@ -273,15 +273,15 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
   await expect(viewAs.getByRole('button', { name: 'Maker' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
+  await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);
   await expect(page.locator('.studio-logo')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('link', { name: 'Admin', exact: true }).click();
   await expectAlignedHeader(page, 'Admin');
   await expect(page.getByRole('heading', { name: 'Game oversight' })).toHaveCount(0);
-  await expect(
-    page.getByRole('group', { name: 'Admin sections' }).getByRole('button', { name: 'People' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  const adminSections = page.getByRole('group', { name: 'Admin sections' });
+  await expect(adminSections.getByRole('button', { name: 'People' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('list', { name: 'Members' }).getByText(memberName)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Members' }).getByRole('progressbar').first()).toHaveAttribute(
     'aria-valuenow',
@@ -316,12 +316,12 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   const remove = type.getByRole('button', { name: 'Remove user' });
   await expect(remove).toHaveClass(/ogm-tone-danger/);
   const done = type.getByRole('button', { name: 'Done' });
-  const [removeBox, doneBox, toggleBox] = await Promise.all([
-    remove.boundingBox(),
-    done.boundingBox(),
-    type.getByRole('group', { name: 'Type' }).boundingBox(),
-  ]);
-  if (!removeBox || !doneBox || !toggleBox) throw new Error('Role controls must be laid out');
+  const controls = [remove, done, type.getByRole('group', { name: 'Type' })]; // The sheet can still be moving.
+  await Promise.all(controls.map((control) => expect(control).toBeVisible()));
+  const [removeBox, doneBox, toggleBox] = await page.evaluate(
+    (elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+    await Promise.all(controls.map((control) => control.elementHandle())),
+  );
   expect(removeBox.x).toBeLessThan(doneBox.x);
   expect(Math.abs(removeBox.y - doneBox.y)).toBeLessThanOrEqual(1);
   expect(removeBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height);
@@ -362,7 +362,7 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   const [userBox, emailBox, tabsBox] = await Promise.all([
     member.boundingBox(),
     email.boundingBox(),
-    page.getByRole('group', { name: 'Admin sections' }).boundingBox(),
+    adminSections.boundingBox(),
   ]);
   if (!userBox || !emailBox || !tabsBox) throw new Error('The tabs, user list and invite form must be on screen');
   expect(emailBox.x).toBeGreaterThan(userBox.x + userBox.width);

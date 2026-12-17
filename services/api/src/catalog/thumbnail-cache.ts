@@ -7,7 +7,13 @@ import sharp from 'sharp';
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 type Thumbnail = { digest: string; bytes: Buffer; persisted: boolean };
 export type ThumbnailSource = string | Buffer | { identity: string; load(): Promise<Buffer> };
-type Job = { promise: Promise<Thumbnail>; controller: AbortController; subscribers: number; settled: boolean };
+type Job = {
+  promise: Promise<Thumbnail>;
+  controller: AbortController;
+  subscribers: number;
+  settled: boolean;
+  writing: boolean;
+};
 const pending = new Map<string, Job>();
 let active = 0;
 const waiting: { grant(): void }[] = [];
@@ -67,7 +73,13 @@ function subscribe(key: string, job: Job, signal?: AbortSignal): Promise<Thumbna
     };
     const onAbort = () => {
       finish();
-      reject(signal?.reason);
+      if (job.subscribers === 0 && !job.settled && job.writing) {
+        // Drain an in-flight write before the last viewer's cancellation completes.
+        void job.promise.then(
+          () => reject(signal?.reason),
+          () => reject(signal?.reason),
+        );
+      } else reject(signal?.reason);
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) onAbort();
@@ -158,7 +170,7 @@ export async function optimizedThumbnail(
   const previous = pending.get(pendingKey);
   if (previous) return subscribe(pendingKey, previous, signal);
   const controller = new AbortController();
-  const job: Job = { promise: undefined!, controller, subscribers: 0, settled: false };
+  const job: Job = { promise: undefined!, controller, subscribers: 0, settled: false, writing: false };
   job.promise = (async () => {
     if (beforeGenerate && !(await beforeGenerate())) throw new Error('private thumbnail protection unavailable');
     return withSlot(controller.signal, async () => {
@@ -182,7 +194,9 @@ export async function optimizedThumbnail(
       if (directory) {
         try {
           const space = await statfs(directory);
+          controller.signal.throwIfAborted();
           if (space.bavail * space.bsize < 1024 ** 3 + bytes.length * 2) throw new Error('thumbnail disk reserve');
+          job.writing = true;
           await atomicWrite(join(directory, `${digest}.webp`), bytes);
           await atomicWrite(join(directory, `${key}.ref`), digest);
           persisted = true;

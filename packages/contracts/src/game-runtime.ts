@@ -1,0 +1,230 @@
+import { z } from 'zod';
+
+import type { Patch } from './bridge.js';
+import type { ArenaUpdate, ControlDecl } from './game-editor.js';
+import type { MultiplayerHooks } from './game-multiplayer.js';
+import type { GameManifest } from './game.js';
+import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
+import { vec3Schema } from './input.js';
+import type { TextEntryOptions } from './portable.js';
+import type { ExternalTextInputRequest } from './external-game.js';
+import type { SceneDoc, SceneHead, SceneRef } from './scene.js';
+
+export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
+export type Pose = z.infer<typeof poseSchema>;
+
+export const targetRefSchema = z.looseObject({
+  id: z.string().min(1),
+  kind: z.enum(['entity', 'control', 'tile']),
+  bounds: z.looseObject({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+});
+export type TargetRef = z.infer<typeof targetRefSchema>;
+
+export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
+/** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
+export type ScenarioStart = { name: string; seed: number };
+export type PlacementResult = { ok: true } | { ok: false; reason: string };
+
+export interface GameModule<D, S> {
+  manifest: GameManifest;
+  designSchema: z.ZodType<D>;
+  controls: ControlDecl[];
+  mount(host: HostApi, design: D, save?: SaveData<S>): Promise<GameInstance<D, S>>;
+  /**
+   * Named start states. `?scenario=<name>` mounts the game with the state its function returns, straight into that
+   * moment (map, position, inventory, time of day, mode), past the title and menus. The same name and seed always
+   * return the same state, and a scenario run never writes the player's real save.
+   */
+  scenarios?: Record<string, (start: ScenarioStart) => SaveData<S>>;
+  /** Maps a stored override after a control changed; `'drop'` discards it. */
+  migrateOverride?(controlId: string, value: unknown): unknown | 'drop';
+}
+
+export interface GameInstance<D, S> {
+  pause(): void;
+  resume(): void;
+  dispose(): void;
+  /** Run a declared transient editor action in edit mode. */
+  editorAction?(id: string): void;
+  /** Keep the running world in place while the host pauses simulation and applies scene edits. */
+  liveEdit?: {
+    setMode(mode: 'play' | 'edit'): void | Promise<void>;
+    applyScene(doc: SceneDoc): void | Promise<void>;
+  };
+  /** Open the map maker's saved scene in edit mode. Apply it synchronously, or throw before changing the current scene. */
+  loadScene?(head: SceneHead): undefined;
+  /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
+  editorArena?(update: ArenaUpdate): void;
+  /** Deterministic given `next` (E04-15). */
+  applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
+  /** Also the `renderGameToText` source (A9 §3.1). */
+  serialize(): SaveData<S>;
+  /** Optional native save/export at a safe checkpoint. `serialize` still returns the last complete snapshot. */
+  serializeAsync?(): Promise<SaveData<S>>;
+  /** Called after the SDK sends a freshly serialized save to the host. */
+  onSaveWritten?(save: SaveData<S>): void;
+  /** `false` mid-fight or mid-draft: the SDK's automatic save reuses the last safe save instead of `serialize()`. */
+  canSaveNow?(): boolean;
+  /** A recoverable refusal before an active game enters the save restore transition. */
+  canRestoreNow?(): boolean;
+  restore(save: SaveData<S>): void;
+  /** Optional native hydration; resolves only after the game can read the restored state. */
+  restoreAsync?(save: SaveData<S>): Promise<void>;
+  /** Runs synchronously after a save is successfully applied during the startup hold, before the SDK acknowledges it. */
+  onStartupRestored?(save: SaveData<S>): void;
+  migrate?(prev: SaveData<unknown>): SaveData<S>;
+  /** Optional native migration for formats whose conversion or digesting is asynchronous. */
+  migrateAsync?(prev: SaveData<unknown>): Promise<SaveData<S>>;
+  pick?(nx: number, ny: number): TargetRef[];
+  /** Project a normalized frame point onto the editable surface, or return null when it misses. */
+  screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
+  worldToScreen?(id: string): { x: number; y: number } | null;
+  validatePlacement?(prefab: string, pose: Pose): PlacementResult;
+  setSelection?(ids: string[]): void;
+  /** Bridge `editor.camera`; throws for an unknown `target`. */
+  setCamera?(mode: 'follow' | 'free', target?: string): void;
+  /** Game-state checks `gm qa playtest` reads while the bot plays; see `QaInvariant`. */
+  qa?: { invariants(): QaInvariant[] };
+  /** Required by every template (E04-15). */
+  net: MultiplayerHooks;
+}
+
+/** One game-state rule, such as "one piece per cell"; `ok: false` fails the playtest with `detail`. */
+export interface QaInvariant {
+  name: string;
+  ok: boolean;
+  detail?: string;
+}
+
+/**
+ * D-HOOKS test surface: the bridge `test.*` messages, and window globals in draft and test builds
+ * only: `window.__gm` (this object), `window.render_game_to_text`, `window.advanceTime`, plus the
+ * aliases `window.__gm.tick(seconds)`, `window.__frame(t)`, `window.__ready`, `window.__marks`.
+ * T10 names map as `act` → `inject`, `tap` → `hitTest`, `reseed` → `setSeed`, `frame(t)` → `renderAt`.
+ */
+export interface GmTestHooks {
+  ready: boolean;
+  marks: [string, number][];
+  /** Fixed 1/60 s steps, no render until the last step. */
+  advanceTime(ms: number): void;
+  /** Keyframe + advanceTime to absolute time, one render. */
+  renderAt(ms: number): void;
+  renderGameToText(): {
+    coords: string;
+    tick: number;
+    mode: 'play' | 'edit';
+    state: unknown;
+    /** The runtime cannot expose diagnostic state for this snapshot. */
+    stateUnavailable?: boolean;
+    players: unknown[];
+    rngState?: { seed: number; state: number };
+  };
+  /** `calls` is the draw calls of the most recently rendered frame, not a since-boot total (#272). */
+  renderInfo(): { calls: number; triangles: number; frameMs: number; textureBytes: number; backend: string };
+  hitTest(nx: number, ny: number): boolean;
+  /** Restore a state keyframe while replay hooks are enabled by the host. */
+  restore(save: SaveData<unknown>, tick?: number): void;
+  setSeed(seed: number, state?: { seed: number; state: number }): void;
+  inject(frame: ActionFrame): void;
+  probes(): Record<string, number | string | boolean>;
+  events(since: number): { t: number; type: string; data?: unknown }[];
+  seed(): number;
+}
+
+export type Viewport = {
+  w: number;
+  h: number;
+  dpr: number;
+  orientation: 'landscape' | 'portrait';
+  safe: Insets;
+  /** Space covered by the host's visible on-screen controls, when the host reports it. */
+  controlsInset?: Insets;
+};
+export type PlayerSettings = {
+  mute: boolean;
+  volume: number;
+  musicVolume?: number;
+  haptics?: boolean;
+  touchSide?: 'left' | 'right';
+  onScreenControls?: 'auto' | 'show' | 'hide';
+  textScale: number;
+  reduceMotion: boolean;
+  /** No full-screen flashes (photosensitivity); the SDK feel module reads it. */
+  reduceFlash?: boolean;
+  /** Camera shake strength, 0 (none) to 1 (full). */
+  shakeStrength?: number;
+  /** Status-effect and particle intensity, 0 to 1. */
+  effectIntensity?: number;
+  gameOptions?: Record<string, boolean | string | number>;
+  keyboardBindings?: Record<string, string>;
+};
+
+/** One bundled game worker with replaceable pending input and output. */
+export interface GameWorker {
+  /** Start a self-contained module from a path relative to the game bundle. */
+  start(modulePath: string): void;
+  /** Snapshot the value and replace any input still waiting to be processed. */
+  postMessage(data: unknown): void;
+  /** Consume the newest available reply. A reply may itself contain undefined. */
+  takeMessage(): { data: unknown } | undefined;
+  /** Stop the worker and discard its pending messages. Another worker can then be started. */
+  terminate(): void;
+}
+
+/** A4 §6 host surface plus test-hook registration. */
+export interface HostApi {
+  capabilities: ReadonlySet<string>;
+  /** Enumerate saved heads and read exactly a listed revision. A changed or unavailable head rejects. */
+  scenes?: {
+    list(): Promise<readonly SceneRef[]>;
+    read(ref: SceneRef): Promise<SceneHead>;
+  };
+  /** Available on hosts that provide an isolated worker realm. */
+  worker?: GameWorker;
+  /** Seeded random source for replayable game logic. The host supplies the seed for the session. */
+  rng: { next(): number; int(n: number): number; seed(): number };
+  input: { on(action: string, cb: (v: ActionValue) => void): () => void };
+  viewport: { onChange(cb: (v: Viewport) => void): () => void; current(): Viewport };
+  events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void };
+  haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
+  settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
+  test: { register(hooks: GmTestHooks): void };
+  /** Hide the host Pause control on the game's own menu screens; it shows by default and again after a reload. */
+  setHostPauseVisible?(visible: boolean): void;
+  /** Open the host-owned pause menu. The player resumes through that menu. */
+  requestPause?(): void;
+  /**
+   * Show the host's run-start sheet with these manifest `gameOptions` before a run begins. Resolves true when the
+   * player pressed Play (the chosen values reach `settings.onChange` first), false when they backed out or the host
+   * has no sheet (`capabilities.has('host.runOptions')` is false).
+   */
+  runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
+  /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
+  textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
+  /** Requests from an imported game; host implementations may choose how to present them. */
+  external?: { openURL(url: string): void; textInput(request: ExternalTextInputRequest): void };
+  /**
+   * The host Back button. An open `createMenu` menu shows it without being asked, unless it is the `rootScreen`;
+   * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game
+   * reloads at its root screen.
+   */
+  back?: { set(options: { enabled: boolean; label?: string }): void; on(callback: () => void): () => void };
+  /**
+   * Choose the host touch controls for the current screen; `gameplay` until set, and again after a reload. `badges`
+   * shows a count on each named touch button. At 0 or when `disabled[action]` is true, the button greys and
+   * ignores touch presses. Each call replaces both maps.
+   */
+  controls?: {
+    set(options: {
+      layout: ControlsLayout;
+      badges?: Readonly<Record<string, number>>;
+      disabled?: Readonly<Record<string, boolean>>;
+    }): void;
+    /** The icon the host shows for an action, for in-game prompts: draw it instead of a key or button letter. */
+    glyph(action: string): { icon: TouchIcon; svg: string };
+  };
+  /** Update declared editor panel visibility and current control values for this running session. */
+  editor?: {
+    setPanels(panels: readonly { id: string; visible: boolean; values?: Record<string, unknown> }[]): void;
+  };
+}

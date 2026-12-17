@@ -18,6 +18,7 @@ import { parseBody } from '../app/validate.js';
 import { isQaUser } from '../auth/qa-accounts.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { invalidateDeviceRoomAccess } from '../rooms/device.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
 import { deviceDisplayName, deviceResolver, devicesForUser, findDevice, renameDevice, revokeDevice } from './store.js';
 
@@ -84,10 +85,18 @@ export default new Hono<ApiBindings>()
     if (!device) throw new HttpError(404, 'device_not_found');
     return c.json(device);
   })
-  .delete('/me/devices/:deviceId', (c) => {
+  .delete('/me/devices/:deviceId', async (c) => {
     const principal = requirePrincipal(c, ['user']);
-    const revoked = revokeDevice(c.get('deps').db, principal.userId, c.req.param('deviceId'));
-    if (!revoked) throw new HttpError(404, 'device_not_found');
+    const deps = c.get('deps');
+    const deviceId = c.req.param('deviceId');
+    if (!revokeDevice(deps.db, principal.userId, deviceId)) {
+      /* Repeating the removal retries the rooms eviction that an outage interrupted. */
+      const device = findDevice(deps.db, deviceId);
+      if (device?.userId !== principal.userId || device.revokedAt === null) {
+        throw new HttpError(404, 'device_not_found');
+      }
+    }
+    await invalidateDeviceRoomAccess(deps, principal.userId, deviceId);
     return c.body(null, 204);
   })
   .get('/devices/me', (c) => {

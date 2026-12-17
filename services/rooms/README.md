@@ -98,6 +98,12 @@ The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room
 
 `rulesetHash` is computed **by the client** from the simulation-relevant manifest fields and sent at create and at join. The room compares the two strings and nothing else: equal, or either side absent, passes; two different pins are `RULESET_MISMATCH { expected }`. The room never reads a manifest, so it cannot compute the hash itself.
 
+## Paired devices
+
+A paired handheld joins with a grant that also carries `deviceId` and `buildId`. The API issues one only for a `playing` room. The room also requires protocol 2 and the grant's build, refuses it while the owner has switched the room to editing, and drops seated devices at that switch. A device never holds the editor session.
+
+Removing a device calls `POST /internal/devices/:deviceId/revoke`: its sessions are closed and its earlier grants are refused. The seat belongs to the account, so it gets the ordinary rejoin window and the account's browser keeps or retakes it.
+
 ## What the room never gains
 
 No simulation, no checksum comparison, no arbitration, no snapshot storage, no per-game module loading, no `eval`, and no reading of `data`, `frames`, `snapshot` or `events`. It also never gains matching, room discovery, chat, tournaments, a round engine, or persistence of gameplay state.

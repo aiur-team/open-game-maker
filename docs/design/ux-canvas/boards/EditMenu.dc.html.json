@@ -1,0 +1,14 @@
+{
+  "id": "EditMenu.dc.html",
+  "order": 32768,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Edit menu",
+    "page": "edit",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

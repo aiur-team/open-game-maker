@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
 import { blobUrl } from '../../lib/blob-url';
@@ -17,6 +18,7 @@ export type CatalogPack = {
 export type CatalogSet = {
   id: string;
   label: string;
+  creationChoice?: boolean;
   pickerFamilies: string[];
   vendors: string[];
   traits: Record<string, string | undefined>;
@@ -61,15 +63,12 @@ export function useCatalog() {
 }
 
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
-  return families.flatMap((family) => {
-    if (!family.creationChoice) return [];
-    return family.sets.length === 0 ? [choiceForFamily(family)] : family.sets.map((set) => choiceFor(family, set));
-  });
+  return families.filter((family) => family.creationChoice).flatMap(lookChoices);
 }
 
 /** Adjust can browse every available set, including families not offered as an initial art choice. */
 export function adjustStyleChoices(families: CatalogFamily[]): StyleChoice[] {
-  const all = styleChoices(families.map((family) => ({ ...family, creationChoice: true })));
+  const all = families.flatMap((family) => choicesFor(family, family.sets));
   for (const family of families) {
     if (!family.sets.length) continue;
     const covered = new Set(family.sets.flatMap((set) => set.packs.map((pack) => pack.id)));
@@ -102,12 +101,25 @@ export function setsForFamily(
 ): StyleChoice[] {
   const family = families.find((candidate) => candidate.id === familyId && candidate.creationChoice);
   if (!family) return [];
-  const direct = family.sets.length > 0 ? family.sets.map((set) => choiceFor(family, set)) : [choiceForFamily(family)];
+  const direct = lookChoices(family);
   const aliased = families.flatMap((owner) =>
-    owner.sets.filter((set) => set.pickerFamilies.includes(familyId)).map((set) => choiceFor(owner, set)),
+    owner.sets
+      .filter((set) => set.creationChoice !== false && set.pickerFamilies.includes(familyId))
+      .map((set) => choiceFor(owner, set)),
   );
   const choices = [...new Map([...direct, ...aliased].map((choice) => [choice.id, choice])).values()];
   return suggestFirst(choices, suggestedTags);
+}
+
+function lookChoices(family: CatalogFamily): StyleChoice[] {
+  return choicesFor(
+    family,
+    family.sets.filter((set) => set.creationChoice !== false),
+  );
+}
+
+function choicesFor(family: CatalogFamily, sets: CatalogSet[]): StyleChoice[] {
+  return sets.length ? sets.map((set) => choiceFor(family, set)) : [choiceForFamily(family)];
 }
 
 const packSuggested = (tags: readonly string[]) => (pack: CatalogPack) =>
@@ -155,7 +167,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
 }
 
 async function fetchStyleFamilies(): Promise<CatalogFamily[]> {
-  const response = await fetch('/api/catalog/style-families', { credentials: 'include' });
+  const response = await fetch(apiUrl('/api/catalog/style-families'), { credentials: 'include' });
   if (!response.ok) throw new Error(`catalog ${response.status}`);
   type ApiPack = Omit<CatalogPack, 'thumbnailUrl'> & { thumbnailId: string | null };
   type ApiFamily = Omit<CatalogFamily, 'packs' | 'sets'> & {

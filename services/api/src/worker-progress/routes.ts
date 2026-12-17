@@ -1,3 +1,4 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
@@ -44,7 +45,6 @@ import {
 import { readBoundedBody } from '../app/read-body.js';
 import { listTicketReviews } from '../reviews/store.js';
 import { ticketReplies } from './ticket-replies.js';
-
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -319,8 +319,8 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
 }
 
 // The creator's own messages on a ticket, with content IDs for its images.
-async function sentMessages(deps: AppDeps, key: string, gameId: string) {
-  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${gameId}`, hash);
+async function sentMessages(deps: AppDeps, key: string, gameId: string, origin: string) {
+  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${gameId}`, hash, origin);
   return Promise.all(
     listSince(deps.sqlite, key, 0, 10000).map(async (row) => {
       const images = await Promise.all(
@@ -384,7 +384,7 @@ routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
       at: round.verdictAt!,
       actor: 'creator' as const,
     }));
-  const sent = await sentMessages(deps, key, game.id);
+  const sent = await sentMessages(deps, key, game.id, resourceOrigin(deps.config, c.req.raw));
   const previews = deps.db
     .select()
     .from(schema.appMeta)
@@ -546,8 +546,8 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
     if (error instanceof AiurHttpError && error.status === 404) throw new HttpError(404, 'ticket_not_found');
     throw new HttpError(503, 'ticket_detail_unavailable');
   });
-  // Through the app origin like review media: a phone on the public app cannot load the blob host's own address (#875).
-  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${game.id}`, hash);
-  return c.json(await ticketDetailView(deps, client, ticket, sign, read));
+  const sign = (hash: BlobHash) =>
+    reviewMediaUrl(deps, `game:${game.id}`, hash, resourceOrigin(deps.config, c.req.raw));
+  return c.json(await ticketDetailView(deps, client, ticket, sign, read, c.req.query('taskThumbnail') === '1'));
 });
 export default routes;

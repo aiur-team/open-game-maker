@@ -37,6 +37,8 @@ export const games = sqliteTable(
     forkedFromReleaseId: text('forked_from_release_id'),
     forkable: integer('forkable', { mode: 'boolean' }).notNull().default(true),
     demo: integer('demo', { mode: 'boolean' }).notNull().default(false),
+    // Made by a QA account (#2950): no other account's lists show it.
+    test: integer('test', { mode: 'boolean' }).notNull().default(false),
     createdAt: createdAt(),
     delistedAt: text('delisted_at'),
   },

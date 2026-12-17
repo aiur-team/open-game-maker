@@ -1,12 +1,13 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { AiurHttpError } from '@ogm/aiur-client';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { schema } from '@ogm/db';
-import { eq, isNull } from 'drizzle-orm';
-
+import { eq } from 'drizzle-orm';
 import { CommandAnswerBody, decisionKeyFromMarker } from '@ogm/contracts';
-
+import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
+import { reviewGames } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
@@ -35,19 +36,15 @@ import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
 import { requireCommandOwner } from './owner.js';
 import { dismissInbox, inboxHidden, questionSnapshot, undoInbox } from './dismissals.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
-
 export const prefix = '/api/v1';
-
 // The Commands inbox (M3): one game's open aiur Commands across its tickets, in the shape the embeddable
 // `<aiur-commands>` component consumes (aiur#7487). A job's Commands answer through the job's Command route; a
 // registered game's Commands have no job and answer through this route, which calls aiur's Decision API directly.
-
 const AnswerCommandBody = CommandAnswerBody.extend({
   // The version the player saw. Aiur refuses an answer to a newer version, so a stale inbox shows its conflict.
   version: z.number().int().positive(),
   change_request: z.boolean().optional(),
 });
-
 export default new Hono<ApiBindings>()
   .route('/', coreRoutes)
   .post('/games/:gameId/commands/:decisionId/dismiss', async (c) => {
@@ -76,7 +73,7 @@ export default new Hono<ApiBindings>()
     const game = authorizedCreatorReviewGame(c);
     const deps = c.get('deps');
     const { snapshot } = await parseBody(c, z.object({ snapshot: z.string().regex(/^[a-f0-9]{64}$/) }));
-    const questions = await listProductQuestions(deps, game);
+    const questions = await listProductQuestions(deps, game, resourceOrigin(deps.config, c.req.raw));
     if (questionSnapshot(questions) !== snapshot) throw new HttpError(409, 'question_session_changed');
     const allowedTicket = await gameTicketFilter(deps, game, true);
     const commands = await Promise.all(
@@ -104,25 +101,19 @@ export default new Hono<ApiBindings>()
   .get('/me/review-games', (c) => {
     const principal = requirePrincipal(c, ['user']);
     if (!isReviewAdmin(c.get('deps'), principal)) throw new HttpError(403, 'forbidden');
-    const games = c
-      .get('deps')
-      .db.select({
-        id: schema.games.id,
-        title: schema.games.title,
-        ownerId: schema.games.ownerId,
-        slug: schema.games.slug,
-      })
-      .from(schema.games)
-      .where(isNull(schema.games.delistedAt))
-      .all();
+    const games = reviewGames(c.get('deps').db, actorFromPrincipal(principal));
     return c.json({ games });
   })
   .get('/games/:gameId/commands', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const game = authorizedReviewGame(c);
-    const principal = requirePrincipal(c, ['user']);
     // A product question waits for a voice session (#612); the game's inbox shows the decisions only.
-    const page = await listGameCommandPage(c.get('deps'), game, principal);
+    const page = await listGameCommandPage(
+      c.get('deps'),
+      game,
+      principal,
+      resourceOrigin(c.get('deps').config, c.req.raw),
+    );
     await logReviewFeedRefresh(
       'game_commands',
       game.id,
@@ -134,7 +125,6 @@ export default new Hono<ApiBindings>()
     );
     return c.json(page);
   })
-  // The menu's decision inbox: the caller's player-facing Commands across every game they may edit.
   .get('/me/commands', async (c) => {
     requireCommandOwner(c);
     const principal = requirePrincipal(c, ['user']);
@@ -143,6 +133,7 @@ export default new Hono<ApiBindings>()
       principal,
       c.req.query('includeQuestions') === '1',
       c.req.query('owned') === '1',
+      resourceOrigin(c.get('deps').config, c.req.raw),
     );
     await logReviewFeedRefresh(
       'creator_commands',

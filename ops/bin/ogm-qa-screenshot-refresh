@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 2 && $1 == --repo && -n $2 ]] || {
+  echo 'usage: ogm-qa-screenshot-refresh --repo <checkout>' >&2
+  exit 64
+}
+repo=$(cd -- "$2" && pwd)
+root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+heavy=$HOME/.local/state/ogm/scratch/heavy-run.sh
+
+umask 077
+unset OGM_QA_ALLOW_PUBLIC
+cd -- "$repo"
+refresh=(timeout --kill-after=30s 30m node "$repo/packages/gm-cli/dist/index.js" qa screenshot-refresh --out "$root/screenshots")
+if [[ -x $heavy ]]; then
+  refresh=("$heavy" "${refresh[@]}")
+elif [[ -z ${INVOCATION_ID:-} ]]; then
+  echo 'ogm-qa-screenshot-refresh: start ogm-qa-screenshot-refresh.service for a capture in the heavy slice' >&2
+  exit 75
+fi
+
+status=0
+"${refresh[@]}" || status=$?
+if ((status == 75)); then
+  # The CLI reports a missing or rejected session for public play or private preview.
+  renewed=0
+  "$repo/ops/bin/ogm-qa-health-sessions" --player && renewed=1
+  "$repo/ops/bin/ogm-qa-session" && renewed=1
+  if ((renewed)); then
+    exec "${refresh[@]}"
+  fi
+fi
+exit "$status"

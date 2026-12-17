@@ -8,7 +8,7 @@ import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
-import { getGameAccess, listGames as listVisibleGames } from '../games/games.js';
+import { getGameAccess, listGames as listVisibleGames, listsGame } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { HttpError } from '../app/errors.js';
@@ -61,6 +61,16 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, CreateJobRequest);
     if (body.kind === 'scope') throw new HttpError(403, 'scope_job_not_allowed');
     const deps = c.get('deps');
+    if (body.idempotencyKey?.startsWith('chat:')) {
+      const turn = deps.config.gameConversationEnabled
+        ? true
+        : deps.db
+            .select({ id: schema.gameConversationTurns.id })
+            .from(schema.gameConversationTurns)
+            .where(eq(schema.gameConversationTurns.id, body.idempotencyKey.slice('chat:'.length)))
+            .get();
+      if (turn) throw new HttpError(403, 'reserved_idempotency_key');
+    }
     try {
       const bindReportCaptures =
         body.kind === 'feature' && body.branchId === 'main'
@@ -102,6 +112,7 @@ const routes = new Hono<ApiBindings>()
       ? deps.db.select().from(schema.games).all()
       : listVisibleGames(deps.db, actorFromPrincipal(principal));
     const visibleGameIds = games
+      .filter(listsGame(actorFromPrincipal(principal)))
       .filter(
         (game) =>
           admin ||

@@ -4,6 +4,7 @@ import type { CommandReview, CreatorCommandsPage, GameCommand, GameCommandsPage 
 
 import { queryClient } from '../../app/query';
 import { api, ApiError } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { answerJobCommand } from '../build-chat/commands';
 import type { CoreReviewCommand, ReviewTarget } from '../worker-builds/review-command';
@@ -12,25 +13,46 @@ import { useMissingMedia } from '../worker-builds/MissingMedia';
 // The game's open aiur Commands (M3). Polling matches the build list: a Command opened by a running agent shows up
 // without a reload.
 const POLL_MS = 30_000;
-export const REVIEW_POLL_MS = 15_000;
+export const REVIEW_POLL_MS = 30_000;
 const EMPTY: GameCommand[] = [];
 
 export const gameCommandsQueryKey = (gameId: string) => ['game-commands', gameId] as const;
 
+function commandAccessDenied(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    ([401, 403, 404].includes(error.status) ||
+      (error.status === 409 &&
+        typeof error.body === 'object' &&
+        error.body !== null &&
+        'error' in error.body &&
+        error.body.error === 'command_account_changed'))
+  );
+}
+
 export function useGameCommands(gameId: string | null | undefined) {
+  const { data: session } = useSession();
+  const userId = session?.user.id;
+  const sessionId = session?.session?.id;
   const query = useQuery({
-    queryKey: gameCommandsQueryKey(gameId ?? ''),
-    enabled: Boolean(gameId),
-    queryFn: () => api<GameCommandsPage>(`/games/${encodeURIComponent(gameId!)}/commands`),
+    queryKey: [...gameCommandsQueryKey(gameId ?? ''), userId, sessionId],
+    enabled: Boolean(gameId && userId),
+    queryFn: ({ signal }) =>
+      api<GameCommandsPage>(`/games/${encodeURIComponent(gameId!)}/commands`, {
+        signal,
+        headers: { 'x-ogm-expected-user-id': userId! },
+      }),
     refetchInterval: POLL_MS,
     retry: false,
   });
-  const missingMediaPaths = (query.data?.missing_media_commands ?? []).map(
+  const accessDenied = commandAccessDenied(query.error);
+  const visible = userId && !accessDenied ? query.data : undefined;
+  const missingMediaPaths = (visible?.missing_media_commands ?? []).map(
     ({ game_id, decision_id }) =>
       `/games/${encodeURIComponent(game_id)}/commands/${encodeURIComponent(decision_id)}/missing-media`,
   );
   useMissingMedia(missingMediaPaths);
-  return { ...query, commands: query.data?.commands ?? EMPTY };
+  return { ...query, accessDenied, commands: visible?.commands ?? EMPTY };
 }
 
 const NO_DECISIONS: CreatorCommandsPage['commands'] = [];
@@ -44,12 +66,14 @@ export function useCreatorCommands(creatorId: string | undefined, sessionId?: st
   const query = useQuery({
     queryKey: [...creatorCommandsQueryKey, creatorId, sessionId],
     enabled,
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       pollWithAccess(sessionId, '/me/commands', () =>
-        api<CreatorCommandsPage & { denied?: boolean }>('/me/commands'),
+        api<CreatorCommandsPage & { denied?: boolean }>('/me/commands', {
+          signal,
+          headers: { 'x-ogm-expected-user-id': creatorId! },
+        }),
       ).catch((error: unknown) => {
-        if (error instanceof ApiError && [401, 403].includes(error.status))
-          return { commands: [], question_sessions: [], denied: true };
+        if (commandAccessDenied(error)) return { commands: [], question_sessions: [], denied: true };
         throw error;
       }),
     refetchInterval: ({ state }) => (state.data?.denied ? false : POLL_MS),
@@ -57,6 +81,7 @@ export function useCreatorCommands(creatorId: string | undefined, sessionId?: st
   });
   return {
     ...query,
+    denied: query.data?.denied === true,
     commands: enabled ? (query.data?.commands ?? NO_DECISIONS) : NO_DECISIONS,
     // Games whose queued product questions offer a quick voice chat (ticket 612): one entry each, never opened on its own.
     sessions: enabled ? (query.data?.question_sessions ?? NO_SESSIONS) : NO_SESSIONS,
@@ -68,26 +93,29 @@ export function useCreatorReviewCommands(creatorId: string | undefined, allGames
   const query = useQuery({
     queryKey: [...creatorCommandsQueryKey, creatorId, 'review', allGames ? 'all' : 'own', sessionId],
     enabled: Boolean(creatorId),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       pollWithAccess(sessionId, '/me/commands', () =>
         api<CreatorCommandsPage & { unavailable?: boolean }>(
           `/me/commands?includeQuestions=1${allGames ? '' : '&owned=1'}`,
+          { signal, headers: { 'x-ogm-expected-user-id': creatorId! } },
         ),
       ),
     refetchInterval: ({ state }) =>
       state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : REVIEW_POLL_MS,
     retry: false,
   });
-  const missingMediaPaths = creatorId
-    ? (query.data?.missing_media_commands ?? []).map(
+  const accessDenied = commandAccessDenied(query.error);
+  const visible = creatorId && !accessDenied ? query.data : undefined;
+  const missingMediaPaths = visible
+    ? (visible.missing_media_commands ?? []).map(
         ({ game_id, decision_id }) =>
           `/games/${encodeURIComponent(game_id)}/commands/${encodeURIComponent(decision_id)}/missing-media`,
       )
     : [];
   useMissingMedia(missingMediaPaths);
   return {
-    commands: creatorId ? (query.data?.commands ?? NO_DECISIONS) : NO_DECISIONS,
-    decisionIds: creatorId ? (query.data?.game_decision_ids ?? []) : [],
+    commands: visible?.commands ?? NO_DECISIONS,
+    decisionIds: visible?.game_decision_ids ?? [],
     error: query.isError || query.data?.unavailable === true,
     loading: query.isLoading,
   };
@@ -133,7 +161,8 @@ export async function answerCommand(
   command: GameCommand,
   optionId: string,
   review?: CommandReview,
-): Promise<void> {
+  expectedUserId?: string,
+): Promise<'sent' | 'ledger-pending'> {
   const carried =
     review === undefined
       ? {}
@@ -141,17 +170,33 @@ export async function answerCommand(
           review,
           ...(review.dislikes.length && !review.likes.length ? { change_request: true } : {}),
         };
-  if (command.job_id === null) {
-    await api(`/games/${encodeURIComponent(gameId)}/commands/${encodeURIComponent(command.decision_id)}/answer`, {
-      method: 'POST',
-      reauthenticate: true,
-      json: { option_id: optionId, version: command.version, ...carried },
-    });
-  } else {
-    await answerJobCommand(command.job_id, command.command_id, optionId, review);
+  let ledgerPending = false;
+  try {
+    if (command.job_id === null) {
+      await api(`/games/${encodeURIComponent(gameId)}/commands/${encodeURIComponent(command.decision_id)}/answer`, {
+        method: 'POST',
+        reauthenticate: true,
+        ...(expectedUserId ? { expectedUserId } : {}),
+        json: { option_id: optionId, version: command.version, ...carried },
+      });
+    } else {
+      await answerJobCommand(command.job_id, command.command_id, optionId, review, undefined, expectedUserId);
+    }
+  } catch (error) {
+    if (!(
+      error instanceof ApiError &&
+      error.status === 503 &&
+      typeof error.body === 'object' &&
+      error.body !== null &&
+      'error' in error.body &&
+      error.body.error === 'review_ledger_pending'
+    ))
+      throw error;
+    ledgerPending = true;
   }
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(gameId) }),
     queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
   ]);
+  return ledgerPending ? 'ledger-pending' : 'sent';
 }

@@ -254,19 +254,33 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
-// Core #2423: the chat bubble and the editor's Play button are library orbs; unread shows as the orb's badge.
-it('draws the chat bubble and the Play button as library orbs', () => {
+// Core #2423: the chat bubble is a library orb; unread shows as the orb's badge.
+it('draws the chat bubble as a library orb', () => {
   const { rerender } = render(<EditWorkspace game={<div />} chat={<div />} lastReply={0} />);
   const bubble = screen.getByRole('button', { name: 'Chat' });
   expect(bubble).toHaveClass('ogm-glass-orb', 'edit-workspace-chat-bubble');
   expect(bubble.querySelector('.ogm-glass-badge')).toBeNull();
   rerender(<EditWorkspace game={<div />} chat={<div />} lastReply={1000} />);
   expect(screen.getByRole('button', { name: 'Chat, new reply' }).querySelector('.ogm-glass-badge')).not.toBeNull();
+});
 
+// #2521: Play and Edit toggle the same running game; Edit is not repeated while editing.
+it('toggles between Play and Edit without repeating Edit', () => {
   const play = vi.fn();
-  render(<EditPlayBar disabled={false} onPlay={play} saved="Saved" />);
-  const button = screen.getByRole('button', { name: 'Play' });
-  expect(button).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
-  fireEvent.click(button);
+  const edit = vi.fn();
+  const { rerender } = render(
+    <EditPlayBar disabled={false} playing={false} onPlay={play} onEdit={edit} saved="Saved" />,
+  );
+  const group = screen.getByRole('group', { name: 'Mode' });
+  expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(edit).not.toHaveBeenCalled();
   expect(play).toHaveBeenCalledOnce();
+  rerender(<EditPlayBar disabled={false} playing onPlay={play} onEdit={edit} saved="Saved" />);
+  expect(screen.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(play).toHaveBeenCalledOnce();
+  expect(edit).toHaveBeenCalledOnce();
+  expect(group).toBeInTheDocument();
 });

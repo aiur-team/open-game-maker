@@ -2,7 +2,13 @@
 
 2D isometric pixel-art action RPG on Phaser 4 with HD-2D effects.
 
-## Today
+## 2026-12-16 profile census
+
+Open Games `936a8865eb28b85c80fb9df92fd25717728e1c33` declares zero portable targets for Dusk Helm. The Deck and Android
+handheld journeys and the ≤ 32 MB decoded-audio target remain open. Build size, peak memory and profile verdicts are
+unmeasured. [Manifest](https://github.com/its-everdred/open-games/blob/936a8865eb28b85c80fb9df92fd25717728e1c33/games/dusk-helm/gm.manifest.json) · [Dusk Helm conformance](https://github.com/its-everdred/open-games/issues/1843)
+
+## Initial findings
 
 | Area | Finding | Evidence |
 |---|---|---|
@@ -16,7 +22,7 @@
 | Net | Room hooks exist; `capabilities: []`; standalone boot works | `src/game.ts:706-711`, `src/standalone.ts` |
 | Audio | Whole tracks decoded with `decodeAudioData` and cached with no eviction (~40 MB PCM per 2-min stereo track) | `src/audio/soundtrack.ts:18,30-33` |
 
-## Needs
+## Initial profile recommendations
 
 **deck (S–M) / handheld-android (M), PGS-23**
 - `portable.pad`: `attack` south, `roll` east, `use` west, `charge` north, `block` l1/r1 per review, `map` select,

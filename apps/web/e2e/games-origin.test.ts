@@ -128,82 +128,69 @@ describe('instance asset mode', () => {
   });
 });
 
-// The /api and /auth proxies are written at deploy time so the repo never names the host (#317).
 describe('deploy API origin', () => {
-  const games = 'VITE_GAMES_ORIGIN=https://games.example:10000\nOGM_PUBLIC_APP_ORIGIN=https://makeopen.games\n';
+  const games = 'VITE_GAMES_ORIGIN=https://games.example.test:10000\nOGM_PUBLIC_APP_ORIGIN=https://app.example.test\n';
+  const web = `${games}VITE_API_ORIGIN=https://api.example.test:8443\n`;
+  const api = 'OGM_APP_ORIGIN=https://app.example.test\n';
+  const redirects = 'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n/*  /index.html  200\n';
 
-  it('refuses a missing, http or pathed VITE_API_ORIGIN, which would ship an app that cannot sign in', async () => {
+  it('refuses a missing, unsafe, or non-dedicated VITE_API_ORIGIN', async () => {
     for (const [contents, error] of [
       [games, /VITE_API_ORIGIN is not set/],
-      [`${games}VITE_API_ORIGIN=http://api.example:8443\n`, /https origin/],
-      [`${games}VITE_API_ORIGIN=https://api.example:8443/api\n`, /https origin/],
+      [`${games}VITE_API_ORIGIN=http://api.example.test:8443\n`, /https origin/],
+      [`${games}VITE_API_ORIGIN=https://api.example.test:8443/api\n`, /https origin/],
+      [`${games}VITE_API_ORIGIN=https://app.example.test:8443\n`, /separate non-Netlify host/],
+      [`${games}VITE_API_ORIGIN=https://api.example.invalid.netlify.app\n`, /separate non-Netlify host/],
     ] as const) {
       const dir = await envDir(contents);
       expect(() => readApiOrigin(dir)).toThrow(error);
     }
   });
 
-  it('refuses a web.env origin the API does not serve auth on', async () => {
-    const web = `${games}VITE_API_ORIGIN=https://api.example:8443\n`;
-
+  it('requires the local API config to opt in to the same direct origin', async () => {
     expect(() => readApiOrigin('/nonexistent')).toThrow(/web\.env is missing/);
-    const stale = await envDir(web, undefined, 'OGM_PUBLIC_ORIGIN=https://old.example:8443\n');
-    expect(() => readApiOrigin(stale)).toThrow(/differs from OGM_PUBLIC_ORIGIN/);
-    const same = await envDir(web, undefined, 'OGM_PUBLIC_ORIGIN=https://api.example:8443/\n');
-    expect(readApiOrigin(same)).toBe('https://api.example:8443');
-  });
-
-  it('prints the whole _redirects file from the command line, and fails loudly without an origin', async () => {
-    const ok = runCli(await envDir(`${games}VITE_API_ORIGIN=https://api.example:8443\n`), 'redirects.mjs');
-    expect([ok.status, ok.stderr]).toEqual([0, '']);
-    expect(ok.stdout).toBe(
-      'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!\n/api/*  https://api.example:8443/api/:splat  200\n/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200\n/auth/*  https://api.example:8443/auth/:splat  200\n/proto  /proto/  301\n/proto/*  /proto/:splat  200\n/assets/*  /404  404\n/new  https://api.example:8443/api/v1/web-shell/new  200!\n/new/  https://api.example:8443/api/v1/web-shell/new/  200!\n/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!\n/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!\n/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!\n/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!\n/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!\n/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200\n/:slug  https://api.example:8443/api/v1/web-shell/:slug  200\n/*  /index.html  200\n',
+    for (const settings of [api, `${api}OGM_PUBLIC_API_ORIGIN=https://old.example.test:8443\n`]) {
+      const stale = await envDir(web, undefined, settings);
+      expect(() => readApiOrigin(stale)).toThrow(/differs from OGM_PUBLIC_API_ORIGIN/);
+    }
+    const same = await envDir(
+      web,
+      undefined,
+      `${api}OGM_PUBLIC_API_ORIGIN=https://api.example.test:8443/\nOGM_PUBLIC_ORIGIN=https://socket.example.test\n`,
     );
-
-    const missing = runCli(await envDir(games), 'redirects.mjs');
-    expect([missing.status, missing.stdout]).toEqual([1, '']);
-    expect(missing.stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/);
+    expect(readApiOrigin(same)).toBe('https://api.example.test:8443');
+    const cli = runCli(same, 'games-origin.mjs', ['--api-origin']);
+    expect([cli.status, cli.stdout, cli.stderr]).toEqual([0, 'https://api.example.test:8443\n', '']);
   });
 
-  it('stops deploy.sh before the build when the API origin is missing', async () => {
-    const script = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
-    const run = spawnSync('bash', [script, '--dry-run'], {
-      encoding: 'utf8',
-      env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, OGM_ENV_DIR: await envDir(games) },
-    });
-
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/m);
+  it('renders the complete static redirects without a backend origin', async () => {
+    const run = runCli(await envDir(games), 'redirects.mjs');
+    expect([run.status, run.stdout, run.stderr]).toEqual([0, redirects, '']);
   });
 
-  it('prints the generated redirects before checking host-local build inputs', async () => {
+  it('validates and prints the static rules for a public dry run, while preview builds never require the API origin', async () => {
     const script = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
     const commands = await mkdtemp(join(tmpdir(), 'ogm-web-commands-'));
     await writeFile(join(commands, 'pnpm'), '#!/usr/bin/env bash\nexit 73\n', { mode: 0o755 });
-    const run = spawnSync('bash', [script, '--dry-run'], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${commands}:${dirname(process.execPath)}:/usr/bin:/bin`,
-        OGM_ENV_DIR: await envDir(`${games}VITE_API_ORIGIN=https://api.example:8443\n`),
-      },
-    });
+    const missing = await envDir(games);
+    const configured = await envDir(web);
+    const run = (args: string[], dir: string) =>
+      spawnSync('bash', [script, ...args], {
+        encoding: 'utf8',
+        env: { PATH: `${commands}:${dirname(process.execPath)}:/usr/bin:/bin`, OGM_ENV_DIR: dir },
+      });
 
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(
-      /^deploy: required host-local directory is missing: .*(?:assets-local|scripts\/audio\/\.venv)$/m,
-    );
-    expect(run.stdout).toBe(
-      'games origin: https://games.example:10000 (OGM_APP_ORIGIN in games.env must list this app for frame-ancestors)\n' +
+    expect(run(['--dry-run'], missing).stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/m);
+    const dryRun = run(['--dry-run'], configured);
+    expect(dryRun.stdout).toBe(
+      'games origin: https://games.example.test:10000 (OGM_APP_ORIGIN in games.env must list this app for frame-ancestors)\n' +
         'instance assets: every host-library asset used by the screens is enabled\n' +
-        'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!\n' +
-        '/api/*  https://api.example:8443/api/:splat  200\n' +
-        '/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200\n' +
-        '/auth/*  https://api.example:8443/auth/:splat  200\n' +
-        '/proto  /proto/  301\n' +
-        '/proto/*  /proto/:splat  200\n/assets/*  /404  404\n' +
-        '/new  https://api.example:8443/api/v1/web-shell/new  200!\n/new/  https://api.example:8443/api/v1/web-shell/new/  200!\n/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!\n/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!\n/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!\n/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!\n/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!\n/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200\n/:slug  https://api.example:8443/api/v1/web-shell/:slug  200\n' +
-        '/*  /index.html  200\n',
+        redirects,
     );
+    const preview = run(['--stage', join(configured, 'stage')], missing);
+    expect(preview.status).toBe(1);
+    expect(preview.stderr).toMatch(/^deploy: required host-local directory is missing:/m);
+    expect(readFileSync(script, 'utf8')).toContain('VITE_API_ORIGIN="$API_ORIGIN"');
   });
 });
 

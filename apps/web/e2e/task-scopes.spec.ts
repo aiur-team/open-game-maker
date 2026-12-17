@@ -1,0 +1,301 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+const games = [
+  { id: 'g_helm', title: 'Dusk Helm', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
+  { id: 'g_cellar', title: 'Goblin Cellar', ownerId: 'u1', repo: null, createdAt: '2026-11-03T17:00:00Z' },
+];
+const job = {
+  id: 'j_road',
+  gameId: 'g_helm',
+  branchId: 'main',
+  creatorId: 'u1',
+  kind: 'feature',
+  state: 'running',
+  aiurIssueNumber: 41,
+  plan: { title: 'Forest road', summary: 'Build the road', scope: { included: [], excluded: [] }, tickets: [] },
+  createdAt: '2026-11-03T17:00:00Z',
+  updatedAt: '2026-11-03T17:00:00Z',
+  progressPercent: 40,
+};
+const rounds = {
+  g_helm: [
+    {
+      id: 'road',
+      ticket: '41',
+      round: 2,
+      question: 'Which road?',
+      category: 'art',
+      postedAt: '2026-11-03T17:00:00Z',
+      media: [],
+    },
+    {
+      id: 'knight',
+      ticket: '42',
+      round: 1,
+      question: 'Which knight?',
+      category: 'art',
+      postedAt: '2026-11-03T17:00:00Z',
+      media: [],
+    },
+  ],
+  g_cellar: [
+    {
+      id: 'dungeon',
+      ticket: '41',
+      round: 1,
+      question: 'Which dungeon?',
+      category: 'art',
+      postedAt: '2026-11-03T17:00:00Z',
+      media: [],
+    },
+  ],
+};
+const answerLedger = [
+  {
+    id: 'answer',
+    game_id: 'g_helm',
+    ticket: '41',
+    job_id: 'j_road',
+    title: 'Road choice',
+    question: 'Road choice',
+    decision_id: 'd1',
+    command_id: 'c1',
+    option_id: 'a',
+    likes: [{ option_id: 'a', label: 'Golden path' }],
+    dislikes: [],
+    notes: null,
+    at: '2026-11-03T16:00:00Z',
+  },
+  {
+    id: 'other',
+    game_id: 'g_helm',
+    ticket: '42',
+    job_id: 'j_road',
+    title: 'Other answer',
+    question: 'Other answer',
+    decision_id: 'd2',
+    command_id: 'c2',
+    option_id: 'b',
+    likes: [],
+    dislikes: [],
+    notes: null,
+    at: '2026-11-03T16:00:00Z',
+  },
+];
+const thumbnailHash = 'a'.repeat(64);
+
+function order(game: keyof typeof rounds) {
+  return {
+    contract: 'aiur.build_order',
+    contract_version: 1,
+    build_order_id: game,
+    title: 'Game',
+    generated_at: '2026-12-01T00:00:00Z',
+    sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
+    progress: { status: 'known' },
+    epics: [{ key: 'looks', title: 'Looks', progress: { status: 'known' } }],
+    features: [
+      { key: 'world', title: 'World', epic: 'looks', progress: { status: 'known' } },
+      { key: 'characters', title: 'Characters', epic: 'looks', progress: { status: 'known' } },
+    ],
+    lanes: [],
+    edges: [],
+    gates: [],
+    waves: [],
+    critical_path: { status: 'unknown' },
+    tickets: rounds[game].map((round) => ({
+      id: round.ticket,
+      number: Number(round.ticket),
+      title: round.question,
+      feature: round.ticket === '42' ? 'characters' : 'world',
+      epic: 'looks',
+    })),
+  };
+}
+
+async function json(route: Route, body: unknown) {
+  await route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-ogm-user-id': 'u1' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function installLocalRoutes(page: Page) {
+  await page.route('**/auth/**', (route) =>
+    json(
+      route,
+      route.request().url().includes('get-session')
+        ? {
+            user: { id: 'u1', name: 'Kim', email: 'kim@example.com' },
+            session: { id: 's1', userId: 'u1', expiresAt: '2030-01-01T00:00:00Z' },
+          }
+        : { providers: [] },
+    ),
+  );
+  await page.route('**/api/v1/**', (route) => {
+    const url = new URL(route.request().url());
+    const game = url.pathname.match(/\/games\/(g_helm|g_cellar)\//)?.[1] as keyof typeof rounds | undefined;
+    if (url.pathname === '/api/v1/me')
+      return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
+    if (url.pathname === '/api/v1/games') return json(route, { games });
+    if (url.pathname === '/api/v1/jobs')
+      return json(route, { jobs: url.searchParams.get('gameId') === 'g_cellar' ? [] : [job] });
+    if (url.pathname.endsWith('/review-rounds') && game) {
+      return json(route, {
+        rounds: url.searchParams.has('historyTicket')
+          ? [
+              ...rounds[game].filter((round) => round.ticket === '41'),
+              {
+                id: 'old',
+                ticket: '41',
+                round: 1,
+                question: 'Earlier road',
+                verdict: 'approved',
+                superseded: true,
+                media: [],
+              },
+            ]
+          : rounds[game],
+      });
+    }
+    if (url.pathname.endsWith('/build-activity/build-order') && game) return json(route, order(game));
+    if (url.pathname.endsWith('/tickets/41/detail') && game === 'g_helm')
+      return json(route, {
+        media: [{ kind: 'image', blobId: `sha256:${thumbnailHash}`, capturedAt: '2026-12-01T00:00:00Z' }],
+        mediaPending: 0,
+      });
+    if (url.pathname.endsWith('/previews')) return json(route, { previews: [] });
+    if (url.pathname.endsWith('/workers')) return json(route, { workers: [] });
+    if (url.pathname === '/api/v1/me/commands') return json(route, { commands: [], question_sessions: [] });
+    if (url.pathname === '/api/v1/me/core-commands') return json(route, { commands: [], targets: [] });
+    if (url.pathname.endsWith('/commands')) return json(route, { commands: [] });
+    if (url.pathname.endsWith('/reviews')) return json(route, { reviews: game === 'g_helm' ? answerLedger : [] });
+    if (url.pathname.endsWith('/chat')) return route.fulfill({ contentType: 'text/event-stream', body: ': open\n\n' });
+    return json(route, {});
+  });
+  await page.route(`**/blobs/sha256/${thumbnailHash}`, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  );
+  // No external request, including public app or Netlify hosts, is allowed from this test.
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
+}
+
+test('switches task scopes and keeps conversation verdicts with the right ticket', async ({ page }) => {
+  await installLocalRoutes(page);
+  await page.goto('/all?test');
+  await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+  await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Tasks, 3 open' }).click();
+  const list = page.getByRole('dialog', { name: 'Tasks' });
+  const scope = list.getByRole('group', { name: 'Tasks scope' });
+  await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
+  const pendingRow = list.getByRole('button', { name: /^Which road/ }).locator('..');
+  await expect(pendingRow).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
+  await expect(
+    list
+      .getByRole('region', { name: 'Earlier rounds' })
+      .locator('.studio-task-history')
+      .filter({ hasText: 'Earlier road' })
+      .locator(`img[src*="${thumbnailHash}"]`),
+  ).toBeVisible();
+  await expect(list.getByText('Earlier road')).toBeVisible();
+  await expect(list.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  const answer = list.locator('.studio-task-history').filter({ hasText: 'Road choice' });
+  const choice = answer.getByText('Picked Golden path');
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(list.getByText('Other answer')).toHaveCount(0);
+  await expect(list.getByRole('button', { name: /^Which knight/ })).toHaveCount(0);
+  await scope.getByRole('button', { name: 'Dusk Helm' }).click();
+  await expect(list.getByRole('region', { name: 'World' })).toContainText('Which road?');
+  await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveCSS(
+    'border-top-color',
+    'rgb(255, 145, 51)',
+  );
+  await expect(list.getByRole('region', { name: 'Characters' })).toContainText('Which knight?');
+  await scope.getByRole('button', { name: 'All games' }).click();
+  await expect(list.getByRole('button', { name: /^Which dungeon/ }).locator('..')).toHaveCSS(
+    'border-top-color',
+    'rgb(255, 145, 51)',
+  );
+  await expect(list.getByRole('region', { name: 'Looks' })).toContainText('Goblin Cellar');
+  await expect(list.getByRole('button', { name: /Which dungeon\?, Goblin Cellar/ })).toBeVisible();
+  await list
+    .locator('.game-menu-rev')
+    .evaluateAll((rows) =>
+      Promise.all(rows.flatMap((row) => row.getAnimations().map((animation) => animation.finished))),
+    );
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(scope).toBeVisible();
+  }
+});
+
+test('shows the pending and answered states when a task decision is made', async ({ page }) => {
+  await installLocalRoutes(page);
+  let picked = '';
+  const command = {
+    game_id: 'g_helm',
+    game_title: 'Dusk Helm',
+    job_id: null,
+    ticket: '41',
+    title: 'Forest color',
+    command_id: 'forest',
+    decision_id: 'forest',
+    version: 1,
+    question: 'Which forest?',
+    options: [
+      { id: 'a', label: 'Golden forest' },
+      { id: 'b', label: 'Blue forest' },
+    ],
+    blocking: false,
+    opened_at: '2026-11-03T17:00:00Z',
+  };
+  await page.route(/\/api\/v1\/me\/commands(?:\?.*)?$/, (route) =>
+    json(route, { commands: picked ? [] : [command], question_sessions: [] }),
+  );
+  await page.route('**/api/v1/games/g_helm/commands/forest/answer', (route) => {
+    picked = (route.request().postDataJSON() as { option_id: string }).option_id;
+    return json(route, { status: 'answered', option_id: picked });
+  });
+  await page.goto('/all?test');
+  await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+  await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+  const tasks = page.getByRole('dialog', { name: 'Tasks' });
+  const row = tasks.getByRole('button', { name: /^Which forest/ });
+  await expect(row.locator('..')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await row.click();
+  const decision = page.getByRole('dialog', { name: 'Forest color' });
+  await expect(decision.locator('.decision-deck-body')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await decision.getByRole('button', { name: 'Blue forest' }).click();
+  const choice = decision.getByText('Picked Blue forest');
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(decision.locator('.decision-deck-body')).not.toHaveAttribute('data-decision-pending');
+  expect(picked).toBe('b');
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+  await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Tasks' }).getByText('Picked Blue forest')).toBeVisible();
+});

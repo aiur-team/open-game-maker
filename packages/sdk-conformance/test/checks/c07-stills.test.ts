@@ -40,6 +40,14 @@ describe('C7 stills-safe-area', () => {
     expect(result.artifacts).toHaveLength(2);
   });
 
+  it('keeps stills but leaves player placement unchecked for an external game without picking', async () => {
+    const ctx = fakeContext({ manifest: { capabilities: ['external-game'] }, playerHidden: true });
+    const result = await c07Stills.run(ctx);
+    expect(result).toMatchObject({ status: 'unchecked', detail: expect.stringContaining('picking') });
+    expect(result.artifacts).toHaveLength(2);
+    expect(ctx.sessions.every((session) => session.scans.length === 0)).toBe(true);
+  });
+
   it('fails a blank still', async () => {
     const result = await c07Stills.run(fakeContext({ colours: 1 }));
     expect(result).toMatchObject({ status: 'fail', detail: 'desktop still is a single colour' });

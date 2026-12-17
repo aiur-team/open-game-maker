@@ -93,4 +93,5 @@ reference, output, and model cache remain ignored local evidence.
   unchecked. Reject a voice whose permission is unclear.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Audio](../gm-core/references/external-resources.md#audio).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets register`, `gm decide`, `gm decisions answer`, `gm decisions next`.

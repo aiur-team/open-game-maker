@@ -32,7 +32,7 @@ import {
   type TicketUsage,
   type UsageAccounts,
 } from './schemas.js';
-import { TicketDetailSchema, type TicketDetail } from './ticket-detail.js';
+import { ticketDetailPath, TicketDetailSchema, type TicketDetail, type TicketDetailQuery } from './ticket-detail.js';
 import {
   ExecutorThreadInfoSchema,
   ExecutorThreadMessageSchema,
@@ -135,7 +135,7 @@ export interface AiurClient {
   decide(id: string, answer: DecisionAnswer): Promise<Decision>;
   answerAsCreator(id: string, answer: CreatorAnswer): Promise<void>;
   decisionMedia(id: string, attachmentId: string, signal?: AbortSignal): Promise<DecisionMediaFile>;
-  ticketDetail(id: string, signal?: AbortSignal): Promise<TicketDetail>;
+  ticketDetail(id: string, signal?: AbortSignal, query?: TicketDetailQuery): Promise<TicketDetail>;
   // One media file of a ticket's detail, by the signed URL the detail listed. Only that ticket's media route on this
   // daemon is fetched; any other URL is refused.
   ticketDetailMedia(id: string, url: string, signal?: AbortSignal): Promise<DecisionMediaFile>;
@@ -509,8 +509,8 @@ export function createAiurClient(
       if (response.body === null) throw new AiurUnavailableError(baseUrl, new Error('empty media response'));
       return { mime: response.headers.get('content-type') ?? 'application/octet-stream', body: response.body };
     },
-    async ticketDetail(id, signal) {
-      const { body } = await fetchResponse('GET', `/api/v1/tickets/${encodeURIComponent(id)}/detail`, { signal });
+    async ticketDetail(id, signal, query) {
+      const { body } = await fetchResponse('GET', ticketDetailPath(id, query), { signal });
       return parseContract(TicketDetailSchema, body);
     },
     async ticketDetailMedia(id, url, signal) {

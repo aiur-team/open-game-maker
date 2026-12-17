@@ -30,6 +30,12 @@
         "loading screen",
         "start screen",
         "game over screen",
+        "inventory screen",
+        "inventory panel",
+        "equipment screen",
+        "crafting screen",
+        "character screen",
+        "quest log",
         "on-screen control",
         "touch control",
         "joystick",
@@ -51,6 +57,17 @@
       "labels": ["build-lane:web", "role:ui"],
       "match": [
         "app screen",
+        "app component",
+        "app page",
+        "app panel",
+        "app dashboard",
+        "application dashboard",
+        "app navigation component",
+        "app inventory screen",
+        "app inventory panel",
+        "app's inventory screen",
+        "inventory screen to the ogm app",
+        "inventory screen in the app",
         "games list",
         "account screen",
         "settings sheet",
@@ -177,6 +194,11 @@
       "kind": "game-design",
       "labels": ["role:game-design"],
       "match": ["new game", "scope", "game plan", "game flow", "core loop"]
+    },
+    {
+      "kind": "import-game",
+      "labels": ["role:import-game"],
+      "match": ["external game", "import a game", "import game", "game import", "gm games import"]
     }
   ]
 }

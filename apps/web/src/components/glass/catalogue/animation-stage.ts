@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { apiResourceCredentials, apiUrl } from '../../../lib/api/origin';
 import { clipTime } from './playback-clock';
 
 function disposeRig(rig: THREE.Object3D): void {
@@ -66,7 +67,7 @@ export function resourceResolver(
     if (requested.startsWith('data:') || requested.startsWith('blob:')) return requested;
     const absolute = new URL(requested, window.location.href).href;
     if (absolute === sourceUrl.href || absolute === rigUrl) return requested;
-    return allowed.get(absolute) ?? '/api/catalog/unavailable-resource';
+    return allowed.get(absolute) ?? apiUrl('/api/catalog/unavailable-resource');
   };
 }
 
@@ -134,6 +135,7 @@ export class AnimationStage {
     const manager = new THREE.LoadingManager();
     manager.setURLModifier(resourceResolver(url, rigSource, resources, rigResources));
     const loader = new GLTFLoader(manager);
+    if (apiResourceCredentials(url)) loader.setWithCredentials(true).setCrossOrigin('use-credentials');
     const gltf = await loader.loadAsync(url);
     let target = gltf.scene;
     if (this.disposed || generation !== this.generation) {

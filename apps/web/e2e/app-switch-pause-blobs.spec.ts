@@ -7,6 +7,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { captureUrlFile } from './support/shell-capture-files';
 import { bridgeOrigin, bridgeState, gameFrame, setHidden } from './support/visibility';
+import { artifactShot } from './support/artifact-shot';
 
 /* Blobs, the real game, lives in the open-games repo: point OGM_BLOBS_DIST at a draft build of it
    (`vite build --mode draft`) to run the switch-apps checks against it. */
@@ -47,7 +48,7 @@ test('Blobs stays paused through a switch away and an evicted reload', async ({ 
   }
   const playing = await gameText(page);
   await expect.poll(async () => (await gameText(page))?.tick ?? 0, { timeout: 30_000 }).toBeGreaterThan(playing!.tick);
-  await page.screenshot({ path: testInfo.outputPath('blobs-playing.png') });
+  await artifactShot(page, { path: testInfo.outputPath('blobs-playing.png') });
 
   await setHidden(page, true);
   const paused = page.getByRole('dialog', { name: 'Paused' });
@@ -57,7 +58,7 @@ test('Blobs stays paused through a switch away and an evicted reload', async ({ 
   await page.waitForTimeout(2_000);
   await expect(paused).toBeVisible();
   expect(await gameText(page)).toEqual(left);
-  await page.screenshot({ path: testInfo.outputPath('blobs-returned.png') });
+  await artifactShot(page, { path: testInfo.outputPath('blobs-returned.png') });
 
   await setHidden(page, true);
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -68,7 +69,7 @@ test('Blobs stays paused through a switch away and an evicted reload', async ({ 
   const reloaded = await settledText(page);
   await page.waitForTimeout(2_000);
   expect(await gameText(page)).toEqual(reloaded);
-  await page.screenshot({ path: testInfo.outputPath('blobs-reloaded.png') });
+  await artifactShot(page, { path: testInfo.outputPath('blobs-reloaded.png') });
 
   await paused.getByRole('button', { name: 'Resume' }).click();
   const resumed = (await gameText(page))!;

@@ -10,6 +10,7 @@ Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_PUBLIC_API_PORT`, `OGM_ANALYTI
 context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and the optional
 `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
+Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `api.env`. Use the same key in `games.env` for authenticated asset requests.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
 who added it, when) and admins manage it at `/admin/users`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
 read once, on the first start after this table exists: the allowed addresses become `maker` rows and the
@@ -59,8 +60,9 @@ or its cache could not be persisted; fix the cause and rerun it.
 Push requests use a 10-second socket timeout. Expired subscriptions are removed immediately; other failures are
 removed after five consecutive attempts without failing the notification emitter.
 
-Build publishing (`src/builds`): a game repo's `before_remove` hook resolves its game path and repository visibility from
-`GET /internal/jobs/by-ticket/:id/publish-context`, stages lock-listed assets, runs the game's `pnpm run build` and
+Build publishing (`src/builds`): a game repo's `before_remove` hook resolves its game path, repository visibility and
+asset staging audience from `GET /internal/jobs/by-ticket/:id/publish-context`. It stages lock-listed assets under
+the returned `assetVisibility`, runs the game's `pnpm run build` and
 `pnpm run test` in a network-off sandbox, records their results, and posts the fresh `dist/` (plus `manifest.json`,
 `design/design.json`, `achievements.json`) as a gzipped ustar archive to `POST /internal/jobs/by-ticket/:id/build` with
 its daemon hook secret and `x-gm-sha`. Once Aiur reports the run completed, the API registers the build, moves it to
@@ -112,6 +114,12 @@ curl -s http://127.0.0.1:$OGM_API_PORT/healthz
 After the draft-budget migration, agent routes return `503 legacy_draft_cleanup_pending` while the API stops
 ticket-backed drafts created before reservations existed. Cleanup retries until cancellation is confirmed; ordinary
 play remains available. Check `draft-scope-cleanup-failed` logs and restore access to the affected daemon if it persists.
+
+## Game ticket detail
+
+`GET /api/v1/games/:gameId/tickets/:ticket/detail` checks ticket membership before returning the ticket summary,
+dated timeline events and signed OGM media. It includes the Aiur snapshot's `version` when the daemon supplies one. The same
+version may have more media on a later read as OGM finishes copying the files. Aiur timeline cursors remain server-side.
 
 ## Adding a context
 

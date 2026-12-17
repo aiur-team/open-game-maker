@@ -9,7 +9,7 @@ import {
   swipeDeckFailures,
 } from '../../../packages/gm-cli/src/qa-review-checks';
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
 import { capturePhone } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
@@ -239,14 +239,14 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   });
   await page.route(/\/review-rounds\/r1\/answer$/, (route) => {
     roundAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.route(/\/review-rounds\/r1\/status$/, (route) =>
     json(route, { status: roundAnswer ? 'sent' : 'pending' }),
   );
   await page.route(/\/commands\/d\/answer$/, (route) => {
     choiceAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.goto('/all');
   // The prod review E2E's own step (#891): if this path changes, the prod run would break, so CI fails here first.
@@ -424,26 +424,26 @@ test('updates the worker tracker without a reload', async ({ page }, testInfo) =
       },
     }),
   );
+  await page.clock.install(); // The tracker polls every 30 s while awake (#3002): the test runs the clock to each poll.
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
   const builds = page.getByRole('region', { name: 'Activity' });
   await expect(builds.getByText('40%', { exact: true })).toBeVisible();
   percent = 80;
-  await expect(builds.getByText('80%', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.clock.fastForward(30_000);
+  await expect(builds.getByText('80%', { exact: true })).toBeVisible();
   const row = builds.getByRole('button', { name: /Moon gate/ });
-  await expect(row).toBeVisible();
-  await row.click();
+  await row.click(); // Waits for the row to be visible.
   await expect(row).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Building', { exact: true })).toBeVisible();
   await capturePhone(page, testInfo, 'worker-builds-expanded');
   await page.getByRole('button', { name: 'Close activity' }).click();
   complete = true;
   await expect(page.getByText('Moon gate is ready')).toHaveCount(0);
+  await page.clock.fastForward(30_000);
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Activity' }).getByText('Moon gate is ready')).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(builds.getByText('Moon gate is ready')).toBeVisible();
 });
 
 test('does not show a menu on the title', async ({ page }, testInfo) => {
@@ -513,15 +513,15 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-deck-1');
   await page.getByRole('button', { name: 'Pastel' }).click();
   await page.getByRole('button', { name: 'Next decision' }).click();
-
   await expect(page.getByRole('dialog', { name: 'Jump feel' })).toBeVisible();
   await page.getByRole('button', { name: 'Snappy' }).click();
   await capturePhone(page, testInfo, 'decisions-deck-next');
   await page.getByRole('button', { name: 'Next decision' }).click();
-
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toBeVisible();
-  await page.getByRole('button', { name: 'One minute' }).click();
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toHaveCount(0);
+  const lastDecision = page.getByRole('dialog', { name: 'Level length' });
+  await lastDecision.getByRole('button', { name: 'One minute' }).click();
+  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('Picked One minute');
+  await lastDecision.getByRole('button', { name: 'Close' }).click();
+  await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([
     { decision: 'd_blobs_1', option: 'o2' },
     { decision: 'd_blobs_2', option: 'o2' },
@@ -595,7 +595,7 @@ test('opens game tools from the editor menu', async ({ page }) => {
   await expect(menu.getByRole('button', { name: /^Activity/ })).toBeVisible();
 });
 
-test('keeps the phone menu row clear of style media', async ({ page, isMobile }, testInfo) => {
+test('keeps phone Back clear of style media', async ({ page, isMobile }, testInfo) => {
   testInfo.setTimeout(90_000);
   test.skip(!isMobile, 'phone layout acceptance path');
   await installAuthRoutes(page, { signedIn: true });
@@ -607,16 +607,16 @@ test('keeps the phone menu row clear of style media', async ({ page, isMobile },
   await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
   await page.getByRole('button', { name: 'Isometric' }).dispatchEvent('click');
 
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   const media = page.locator('.new-style-track');
   await expect(media).toHaveCount(2);
-  const [menuBox, mediaTop] = await Promise.all([
-    menu.evaluate((element) => element.getBoundingClientRect().toJSON()),
+  const [backBox, mediaTop] = await Promise.all([
+    back.evaluate((element) => element.getBoundingClientRect().toJSON()),
     media.evaluateAll((elements) => Math.min(...elements.map((element) => element.getBoundingClientRect().top))),
   ]);
 
-  expect(menuBox.bottom).toBeLessThanOrEqual(mediaTop);
-  await capturePhone(page, testInfo, 'new-style-menu-row');
+  expect(backBox.bottom).toBeLessThanOrEqual(mediaTop);
+  await capturePhone(page, testInfo, 'new-style-back-row');
 });
 
 async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blobsDecisions> = []) {
@@ -634,7 +634,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
         open.findIndex((candidate) => candidate.decision_id === answer[1]),
         1,
       );
-      return json(route, { status: 'answered', decision_id: answer[1], option_id: option });
+      return authenticatedJson(route, { status: 'answered', decision_id: answer[1], option_id: option });
     }
     if (url.pathname === '/api/v1/notifications/stream') {
       return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' });

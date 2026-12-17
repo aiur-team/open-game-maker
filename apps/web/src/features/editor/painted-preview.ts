@@ -3,7 +3,7 @@ import type { DesignDoc, GameManifest, TargetRef } from '@ogm/contracts/browser'
 import type { Scenery } from '@ogm/contracts/scenery';
 import type { ScenerySource } from './api';
 import type { GameFrameController, GameFrameState } from './frame';
-
+import { sceneImageUrl } from './scene-media';
 /** Editor preview for scenes built from images, before a runnable game exists. */
 export function mountPaintedPreview(
   container: HTMLElement,
@@ -113,7 +113,7 @@ export function mountPaintedPreview(
             resolve();
           };
           image.onerror = () => reject(new Error('scenery image unavailable'));
-          image.src = asset.url;
+          image.src = sceneImageUrl(image, asset.url);
         }),
     ),
   )

@@ -16,6 +16,8 @@ import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from 
 import { artifactBlobIndex } from './blob-index.js';
 import { isVerifiedAsset } from './verified-asset.js';
 import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
+import type { AuthorizationRequest, AuthorizationResult } from './authorization-check.js';
+import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 import { rewriteRootReferences } from './root-references.js';
@@ -37,13 +39,7 @@ export interface GamesHostOptions {
   requireGameGrants?: boolean;
   /** Keep authorization-scoped draft, preview and live paths during the app-shell rollout. */
   allowLegacyFrameAssets?: boolean;
-  authorize?: (request: {
-    gameId?: string;
-    buildId?: string;
-    blob?: string;
-    grant?: string;
-    preview?: string;
-  }) => Promise<boolean | { allowed: boolean; cacheable?: boolean }>;
+  authorize?: (request: AuthorizationRequest) => Promise<boolean | AuthorizationResult>;
   onAuthorizationFailure?: (diagnostic: AuthorizationDiagnostic) => void;
   /** How long an allowed check is reused for the same request (default 10 s). Denials and failures are never reused. */
   authorizationReuseMs?: number;
@@ -68,17 +64,14 @@ export function createApp(options: GamesHostOptions): Hono {
     reported.add(context.req.raw);
     options.onAuthorizationFailure?.(diagnostic);
   };
-  /* A game boot fetches hundreds of files through one draft grant at once; each used to make its own API call, and on a
-   * loaded host most timed out and 404ed (Blobs: 264 of 329 blobs, 2026-11-29). Identical checks in flight share one call.
-   * Sharing only in-flight calls still cost one API round trip per wave of files: at load ~70 each took ~4.5 s and some hit
-   * the 8 s timeout, so Blobs took over a minute to load and a 503 file could stall its boot (2026-12-03). An allowed
-   * result is therefore reused for a few seconds; a denial or failure is never reused, so revocation lags by at most that. */
+  /* Game boot requests share identical checks in flight. Reuse allowed build checks briefly across waves of files so
+   * API round trips cannot stall high-demand boots (Blobs, 2026-12-03). Media always gets a fresh check, and no route
+   * reuses a denial or failure. */
   const reuseMs = options.authorizationReuseMs ?? 10_000;
-  type Authorization = { allowed: boolean; cacheable?: boolean };
-  const inFlight = new Map<string, Promise<Authorization>>();
-  const allowedUntil = new Map<string, { until: number; result: Authorization }>();
+  const inFlight = new Map<string, Promise<AuthorizationResult>>();
+  const allowedUntil = new Map<string, { until: number; result: AuthorizationResult }>();
   const authorize = options.authorize
-    ? (request: Parameters<NonNullable<GamesHostOptions['authorize']>>[0], fresh = false): Promise<Authorization> => {
+    ? (request: AuthorizationRequest, fresh = false): Promise<AuthorizationResult> => {
         const key = JSON.stringify(request);
         const until = allowedUntil.get(key);
         if (until !== undefined && !fresh) {
@@ -90,7 +83,8 @@ export function createApp(options: GamesHostOptions): Hono {
         const check = options.authorize!(request)
           .then((response) => {
             const result = typeof response === 'boolean' ? { allowed: response } : response;
-            if (result.allowed && reuseMs > 0) allowedUntil.set(key, { until: Date.now() + reuseMs, result });
+            if (result.allowed && reuseMs > 0 && !request.media)
+              allowedUntil.set(key, { until: Date.now() + reuseMs, result });
             else if (!result.allowed) allowedUntil.delete(key);
             return result;
           })
@@ -105,14 +99,16 @@ export function createApp(options: GamesHostOptions): Hono {
     : undefined;
   const checkAuthorization = async (
     context: Context,
-    request: Parameters<NonNullable<GamesHostOptions['authorize']>>[0],
+    request: AuthorizationRequest,
     fresh = false,
+    onAllowed?: (result: AuthorizationResult) => void,
   ): Promise<'allowed' | 'denied' | 'unavailable'> => {
     let outcome: AuthorizationDiagnostic['outcome'] = 'not_allowed';
     try {
       const result = await authorize?.(request, fresh);
       if (result?.allowed) {
         if (result.cacheable === true) cacheableFiles.add(context.req.raw);
+        onAllowed?.(result);
         return 'allowed';
       }
     } catch (error) {
@@ -165,10 +161,9 @@ export function createApp(options: GamesHostOptions): Hono {
           crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
         );
     }
-    /* /a/ too: a sandboxed draft frame has an opaque origin, and a game that builds a shared-blob URL at runtime
-     * (Goblin Cellar's asset manifest) fetches it cross-origin from there. */
+    /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
     if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
-    /* A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668). */
+    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668).
     if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
       context.res.headers.set('Access-Control-Allow-Origin', '*');
     if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
@@ -224,6 +219,7 @@ export function createApp(options: GamesHostOptions): Hono {
     ['sandboxed.html', 'open.html'].includes(c.req.param('mode')) ? c.html(AUDIO_DIAG_HTML) : c.text('Not Found', 404),
   );
 
+  mountCardMedia(app, options.root, checkAuthorization, authFailure, serveFile);
   // The rollout never reopens public build or pack URLs.
   app.use('/g/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
   app.use('/a/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
@@ -413,8 +409,7 @@ export function createApp(options: GamesHostOptions): Hono {
       );
     }
 
-    // resolveFile returns a real path, which may be inside a fork's source
-    // directory. URL resolution must instead follow the requested build path.
+    // resolveFile returns a real path, maybe in a fork's source directory; URLs must follow the requested build path.
     const decodedPath = decodeURIComponent(urlPath);
     const relativePath = !decodedPath || decodedPath.endsWith('/') ? `${decodedPath}index.html` : decodedPath;
     const markHashedAsset = async () => {

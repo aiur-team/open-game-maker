@@ -102,8 +102,28 @@ export function requireGameVisibility(game: GameRow, actor: Actor): void {
     throw new HttpError(404, 'game_not_found');
 }
 
+// Whether a list built for the caller may name the game: a test game (one a QA account made, flagged by the
+// `games_test_flag` trigger) shows only to its owner and QA, admins included (#2950). Reaching one by id is unchanged.
+export const listsGame =
+  (actor: Actor) =>
+  (game: { test: boolean; ownerId: string }): boolean =>
+    !game.test || game.ownerId === actor.userId || actor.platformRole === 'qa';
+
+// Every listed-in-review game for a platform review administrator.
+export function reviewGames(db: Db, actor: Actor) {
+  const { id, title, ownerId, slug, test } = schema.games;
+  return db
+    .select({ id, title, ownerId, slug, test })
+    .from(schema.games)
+    .where(isNull(schema.games.delistedAt))
+    .all()
+    .filter(listsGame(actor))
+    .map(({ id, title, ownerId, slug }) => ({ id, title, ownerId, slug }));
+}
+
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
-// were given access to; an admin sees every game. Delisted games and games hidden from the caller are left out.
+// were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
+// test games are left out.
 export function listGames(db: Db, actor: Actor): GameRow[] {
   const access = gameAccesses(db, actor.userId);
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
@@ -137,6 +157,7 @@ export function listGames(db: Db, actor: Actor): GameRow[] {
       ),
     )
     .all()
+    .filter(listsGame(actor))
     .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 

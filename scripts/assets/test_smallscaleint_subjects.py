@@ -43,6 +43,23 @@ class TitleTest(unittest.TestCase):
 
 
 class SubjectTest(unittest.TestCase):
+    def test_content_is_specific_to_pack_and_source_path(self):
+        content = subjects.content_for
+        self.assertEqual(content(DESERT, 'Characters/Player/Walk.png'), 'character')
+        self.assertEqual(content(DESERT, 'Environment/Sprites/Ground G4_E.png'), 'environment')
+        self.assertEqual(content(DESERT, 'Environment/Sprites/Chest A1_E.png'), 'item')
+        self.assertEqual(content(DESERT, 'Animations/Equipment/Sword1/0001.png'), 'item')
+        self.assertEqual(content(DESERT, 'Characters/Player/Projectiles/0001.png'), 'item')
+        self.assertIsNone(content(DESERT, 'Environment/Sprites/Misc B4_E.png'))
+        self.assertIsNone(content(DESERT, 'Characters/Equipment/Sword.png'))
+        for name in ('WateringCan_E.png', 'Groundhog_E.png', 'DoorHandle_E.png'):
+            self.assertIsNone(content(DESERT, f'Environment/Sprites/{name}'))
+        self.assertEqual(content(RURAL, 'Isometric Tiles/Object14_E.png'), 'environment')
+        self.assertEqual(content(RURAL, 'Isometric Tiles/Object3_E.png'), 'item')
+        self.assertEqual(content('smallscaleint-2d-character-pack-1', 'Spritesheets/Shadowless/Knight/Walk.png'), 'character')
+        self.assertEqual(content('smallscaleint-2d-character-pack-1', 'Knight/Attack/E/0.png'), 'character')
+        self.assertIsNone(content('another-vendor', 'Environment/Sprites/Ground G4_E.png'))
+
     def test_the_words_the_audit_found_missing_now_name_pieces(self):
         # The 2026-11-29 audit: bush, rock, plant, flower, ivy, pine and cliff returned nothing or the wrong pack.
         self.assertIn("bush", subjects.subject(FANTASY, "Tree B1")["objects"])
@@ -99,6 +116,16 @@ class SubjectTest(unittest.TestCase):
 
 
 class ApplyTest(unittest.TestCase):
+    def test_legacy_tile_without_a_tile_block_is_enriched(self):
+        card = tile(FANTASY, 'Ground G4')
+        del card['sprite']['tile']
+        self.assertTrue(subjects.describe_tile(card, FANTASY, '2026-12-15'))
+        self.assertIn('ramp', card['describe']['objects'])
+        self.assertEqual(card['sprite']['tile']['layer'], 'ground')
+        item = tile(FANTASY, 'Chest A1')
+        item['subkind'] = 'item'
+        self.assertTrue(subjects.describe_tile(item, FANTASY, '2026-12-15'))
+
     def test_apply_adds_fields_in_place_and_keeps_the_rest_of_the_card(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

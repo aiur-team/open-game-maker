@@ -70,7 +70,7 @@ exit "$rc"
 PLAY
 chmod +x "$scratch/gm" "$scratch/session" "$scratch/boot" "$scratch/paid" "$scratch/play"
 export OGM_QA_GM=$scratch/gm OGM_QA_SESSION_CMD=$scratch/session OGM_TEST_CALLS=$scratch/calls
-export OGM_QA_GAME_BOOT=$scratch/boot OGM_QA_PAID_APIS=$scratch/paid OGM_TEST_PAID=$scratch/paid-calls
+export OGM_QA_TEST_GAMES=true OGM_QA_GAME_BOOT=$scratch/boot OGM_QA_PAID_APIS=$scratch/paid OGM_TEST_PAID=$scratch/paid-calls
 export OGM_QA_GAME_PLAY=$scratch/play
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$OGM_TEST_HEALTH"\nexit "${OGM_TEST_RC_HEALTH:-0}"\n' > "$scratch/health"
 chmod +x "$scratch/health"

@@ -9,6 +9,9 @@ also gain a first line pointing at Game Maker's Sprite Forge rules in `gm-asset-
 - generate2dmedia/SKILL.md: the rules pointer.
 - video2dsprite/SKILL.md: the rules pointer.
 
+- generate2dmedia/scripts/cli_media.py: `codex_argv` takes the model and effort from the host's
+  `~/.config/ogm/image-model.json` when it exists (Kevin 2026-12-14: images always on the strongest model).
+
 No other file is changed.
 The repository's `docs/`, `shared/`, `src/`, `tests/` and `tools/` are not vendored (each skill ships its own copies
 of the shared scripts).

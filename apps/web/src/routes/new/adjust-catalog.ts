@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { ApiError } from '../../lib/api/client';
 import { catalogueTilePage, type Asset, type CatalogueAssetTile, type Page } from '../catalogue/api';
 
@@ -23,7 +24,7 @@ export async function fetchAdjustUsage(
   const params = new URLSearchParams();
   for (const id of [...new Set(packIds)].sort()) params.append('pack', id);
   if (!allowAiGenerated) params.set('aiGenerated', 'false');
-  const response = await fetch(`/api/catalog/usage?${params}`, { credentials: 'include', signal });
+  const response = await fetch(apiUrl(`/api/catalog/usage?${params}`), { credentials: 'include', signal });
   if (!response.ok) throw new ApiError(response.status, 'Catalogue usage unavailable');
   return ((await response.json()) as { count: number }).count;
 }
@@ -77,7 +78,7 @@ export async function fetchAdjustPage(
   if (filters.query) params.set('q', filters.query);
   if (!filters.allowAiGenerated) params.set('aiGenerated', 'false');
   if (cursor) params.set('cursor', cursor);
-  const response = await fetch(`/api/catalog/assets?${params}`, { credentials: 'include', signal });
+  const response = await fetch(apiUrl(`/api/catalog/assets?${params}`), { credentials: 'include', signal });
   if (!response.ok) throw new ApiError(response.status, 'Catalogue unavailable');
   return response.json() as Promise<AdjustPage>;
 }

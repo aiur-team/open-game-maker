@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton, GlassPlayButton } from '../../components/glass';
+import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
@@ -40,12 +40,22 @@ export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
 }
 
-export function RoundReviews({ gameId, rounds }: { gameId: string; rounds: Round[] }) {
+export function RoundReviews({
+  gameId,
+  rounds,
+  creatorId,
+  readOnly,
+}: {
+  gameId: string;
+  rounds: Round[];
+  creatorId?: string;
+  readOnly?: boolean;
+}) {
   const previous = useRef(new Map<string, Set<string>>());
   const [newRounds, setNewRounds] = useState<Set<string>>(() => new Set());
   useEffect(() => {
@@ -64,7 +74,14 @@ export function RoundReviews({ gameId, rounds }: { gameId: string; rounds: Round
   return (
     <>
       {rounds.map((round) => (
-        <RoundCard key={round.id} gameId={gameId} round={round} isNew={newRounds.has(round.id)} />
+        <RoundCard
+          key={round.id}
+          gameId={gameId}
+          round={round}
+          creatorId={creatorId}
+          readOnly={readOnly}
+          isNew={newRounds.has(round.id)}
+        />
       ))}
     </>
   );
@@ -79,15 +96,17 @@ export function RoundCard({
   onPlay,
   isNew = false,
   readOnly = false,
+  creatorId,
 }: {
   gameId: string;
   round: Round;
-  onAnswered?(): void;
+  onAnswered?(choice?: string): void;
   swipe?: boolean;
   onPendingChange?(pending: boolean): void;
   onPlay?(): void;
   isNew?: boolean;
   readOnly?: boolean;
+  creatorId?: string;
 }) {
   const [note, setNote] = useState('');
   const [reReview, setReReview] = useState(false);
@@ -104,6 +123,7 @@ export function RoundCard({
       api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
         method: 'POST',
         reauthenticate: true,
+        ...(creatorId ? { expectedUserId: creatorId } : {}),
         json: {
           verdict,
           ...(verdict === 'needs_work' || answerNote.trim() || requested === true
@@ -112,13 +132,13 @@ export function RoundCard({
           ...(answerNote.trim() ? { note: answerNote } : {}),
         },
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
       ]);
       await queryClient.invalidateQueries({ queryKey: key(gameId) });
-      onAnswered?.();
+      onAnswered?.(variables.verdict === 'approved' ? 'Looks right' : 'Needs work');
     },
   });
   const delivery = useQuery({
@@ -128,7 +148,7 @@ export function RoundCard({
       api<{ status: 'open' | 'pending' | 'sent'; nextPhase?: { phase: string; ticket: string }; newRound?: boolean }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/status`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const needsPreview =
@@ -178,7 +198,11 @@ export function RoundCard({
     </>
   );
   return (
-    <section className="review-deck" aria-label={`Review for ticket ${round.ticket}`}>
+    <section
+      className="review-deck"
+      aria-label={`Review for ticket ${round.ticket}`}
+      data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
+    >
       {isNew ? (
         <p className="review-round-new" role="status">
           New round
@@ -229,6 +253,9 @@ export function RoundCard({
       )}
       {answer.isSuccess && (
         <p role="status">
+          <GlassStatus tone="done">
+            {answer.variables.verdict === 'approved' ? 'Looks right' : 'Needs work'}
+          </GlassStatus>{' '}
           Saved · {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase

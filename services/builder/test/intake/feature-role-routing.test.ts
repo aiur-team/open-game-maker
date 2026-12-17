@@ -6,6 +6,40 @@ import { createFeatureRoleRouter } from '../../src/intake/feature-role-routing.j
 const pack = skillPack();
 const route = createFeatureRoleRouter(pack);
 
+function phaseBudgetFixture() {
+  const sizes = new Map([
+    ['gm-map-inspiration/SKILL.md', 130 * 1024],
+    ['gm-design-mock/SKILL.md', 20 * 1024],
+    ['gm-design-prototype/SKILL.md', 20 * 1024],
+  ]);
+  const sizedPack = {
+    ...pack,
+    files: pack.files.map((file) =>
+      file.path.endsWith('/SKILL.md') ? { ...file, content: 'x'.repeat(sizes.get(file.path) ?? 1) } : file,
+    ),
+  };
+  const config = skillsConfig(readRoles());
+  const instructionBytes = new Map(
+    sizedPack.discovery.map(({ name, target }) => [name, sizes.get(`${target}/SKILL.md`) ?? 1]),
+  );
+  const bytesFor = (labels: string[]) =>
+    [...new Set(labels.flatMap((label) => config.by_label[label]!))].reduce(
+      (total, skill) => total + instructionBytes.get(skill)!,
+      0,
+    );
+  return { sizedPack, config, bytesFor };
+}
+
+it('keeps progression, concept and vfx roles when their skills fit together', () => {
+  const roles = ['role:progression', 'role:concept', 'role:vfx'];
+  expect(route('Build the feature', [], roles)).toEqual(roles);
+});
+
+it('selects UI skills for inventory screens and app components', () => {
+  expect(route('Add an inventory screen', [], [])).toEqual(['role:ui']);
+  expect(route('Improve the feature', ['Update the app component'], [])).toEqual(['role:ui']);
+});
+
 describe('feature role routing', () => {
   it('selects roles for the title and acceptance criteria together', () => {
     expect(route('Adjust attack timing', ['Add a pause menu'], [])).toEqual(['role:ui', 'role:combat']);
@@ -42,7 +76,13 @@ describe('feature role routing', () => {
   });
 
   it('retains gameplay and sprite roles when they fit every fidelity phase individually', () => {
-    expect(route('Improve movement and update the sprite sheet', [], [])).toEqual(['role:sprite', 'role:gameplay']);
+    const { sizedPack, config, bytesFor } = phaseBudgetFixture();
+    const labels = ['role:sprite', 'role:gameplay'];
+    const phases = ['phase:mock', 'phase:prototype', 'phase:build', 'phase:polish'];
+
+    for (const phase of phases) expect(bytesFor([...labels, phase])).toBeLessThanOrEqual(config.preload_max_bytes);
+    expect(bytesFor([...labels, ...phases])).toBeGreaterThan(config.preload_max_bytes);
+    expect(createFeatureRoleRouter(sizedPack)('Improve movement and update the sprite sheet', [], [])).toEqual(labels);
   });
 
   it('reserves room for set skills only when the daemon may preload them', () => {

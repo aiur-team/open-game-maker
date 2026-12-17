@@ -1,0 +1,165 @@
+<!doctype html>
+<html data-proto="SavesRecovery1386" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save recovery</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f0e16}
+.sr-head{display:flex;align-items:center;gap:10px;padding:16px 12px 10px}
+.sr-head h1{flex:1;min-width:0}
+.sr-body{overflow:auto;display:flex;flex-direction:column;gap:18px;padding:6px 14px 22px}
+.sr-body p{margin:0}
+.sr-body .sec{gap:8px}
+.sr-body .cap{padding:0 5px}
+.sr-row{position:relative;isolation:isolate;min-height:86px!important}
+.sr-row .shot{position:absolute;inset:0 auto 0 0;width:56%;height:100%;object-fit:cover;z-index:-2;mask-image:linear-gradient(90deg,#000 30%,transparent 100%)}
+.sr-row .fade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent,rgba(15,14,22,.72) 46%,transparent)}
+.sr-row .grow{padding-left:25%;display:flex;flex-direction:column;gap:5px}
+.sr-row .t,.sr-row .s{text-shadow:0 1px 3px #000,0 0 12px #0f0e16}
+.sr-row .s{white-space:normal}
+.sr-row .act{flex:none}
+.sr-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sr-actions .act{flex:1;min-height:48px;white-space:nowrap}
+.g a.act{color:var(--ink)}
+.g a.act.go{color:var(--dark)}
+.sr-summary{display:flex;flex-direction:column;gap:7px;padding:14px}
+.sr-summary .t{font:600 17px/1.2 var(--display)}
+.sr-summary .s{font:700 13px/1.35 var(--body);color:var(--muted)}
+.sr-identity{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 14px}
+.sr-identity+.sr-identity{border-top:1px solid var(--rule)}
+.sr-identity span{color:var(--muted)}
+.sr-identity strong{font-weight:800;text-align:right}
+.sr-history .sr-row.off{opacity:.58}
+.sr-history .act:disabled{opacity:.6;cursor:default}
+.sr-plain{padding:4px 2px;color:var(--ink-2);line-height:1.45}
+.sr-body .warn{color:var(--ink)}
+</style>
+</helmet>
+<div class="g rim {{wideCls}}" style="{{rootStyle}}" ref="{{applyLayout}}">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div class="scrim"></div>
+<div class="sheet pane strong" style="{{sheetStyle}}">
+<header class="sr-head">
+<a class="orb sm" href="{{backHref}}" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">{{title}}</h1>
+<a class="orb sm" href="PauseMenu.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+</header>
+<div class="sr-body">
+
+<sc-if value="{{conflict}}" hint-placeholder-val="{{true}}">
+<p class="sub">Both copies are kept. Loading replaces unsaved progress.</p>
+<section class="sec"><h2 class="cap">This device</h2><div class="ulist">
+<div class="u sr-row"><img class="shot" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 14:32</span><span class="s">Not synced · v14</span></div><a class="act" href="SavesRecovery1386.dc.html?state=copy">Review</a></div>
+</div></section>
+<section class="sec"><h2 class="cap">Cloud</h2><div class="ulist">
+<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">Synced · v14</span></div><a class="act go" href="PlayView.dc.html?save=cloud" aria-label="Load the cloud save from today at 09:10">Load</a></div>
+</div></section>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=choose">Import copy</a><a class="act" href="SavesRecovery1386.dc.html?state=history">History</a></div>
+</sc-if>
+
+<sc-if value="{{copy}}" hint-placeholder-val="{{false}}">
+<p class="sub">This copy is on this device and has not synced. Loading replaces unsaved progress.</p>
+<div class="ulist"><div class="u sr-row"><img class="shot" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 14:32</span><span class="s">This device · v14</span></div></div></div>
+<div class="sr-actions"><a class="act go" href="PlayView.dc.html?save=local" aria-label="Load the copy from today at 14:32">Load copy</a><a class="act" href="SavesRecovery1386.dc.html?state=export">Export copy</a></div>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=discard">Discard copy</a></div>
+</sc-if>
+
+<sc-if value="{{history}}" hint-placeholder-val="{{false}}">
+<p class="sub">Loading replaces unsaved progress.</p>
+<section class="sec"><h2 class="cap">Current</h2><div class="ulist sr-history">
+<div class="u sr-row"><img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Today, 09:10</span><span class="s">v14 · revision 6</span></div><a class="act go" href="PlayView.dc.html?save=current" aria-label="Load the save from today at 09:10">Load</a></div>
+</div></section>
+<section class="sec"><h2 class="cap">Earlier</h2><div class="ulist sr-history">
+<div class="u sr-row"><img class="shot" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 21:44</span><span class="s">v13 · Updates on load</span></div><a class="act go" href="PlayView.dc.html?save=previous" aria-label="Load the save from yesterday at 21:44">Load</a></div>
+<div class="u sr-row off"><img class="shot" src="/_blob/61ce756c37a2d33cfa09b46f8efab54c" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Yesterday, 18:02</span><span class="s">v15 · Newer version</span></div><button class="act" type="button" aria-label="Load the save from yesterday at 18:02" disabled>Load</button></div>
+</div></section>
+</sc-if>
+
+<sc-if value="{{legacy}}" hint-placeholder-val="{{false}}">
+<p class="sr-plain">This older copy has no account. You can export it or add it to your account.</p>
+<div class="ulist"><div class="u sr-row"><img class="shot" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><span class="t">Mon, 20:15</span><span class="s">On this device · v13</span></div></div></div>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=export&amp;source=legacy">Export copy</a><a class="act go" href="SavesRecovery1386.dc.html?state=legacy-confirm">Add to account</a></div>
+</sc-if>
+
+<sc-if value="{{export}}" hint-placeholder-val="{{false}}">
+<div class="ulist"><div class="sr-summary"><span class="t">{{exportTime}}</span><span class="s">{{exportLabel}}</span></div></div>
+<p class="sr-plain">Save a file to keep a copy of this progress. It may contain private game data.</p>
+<div class="sr-actions"><a class="act" href="{{backHref}}">Cancel</a><button class="act go" type="button">Download copy</button></div>
+</sc-if>
+
+<sc-if value="{{error}}" hint-placeholder-val="{{false}}">
+<p class="sr-plain warn">This copy could not be verified for this game. Nothing was imported.</p>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=conflict">Keep existing saves</a><a class="act go" href="SavesRecovery1386.dc.html?state=choose">Choose another file</a></div>
+</sc-if>
+
+<sc-if value="{{choose}}" hint-placeholder-val="{{false}}">
+<p class="sr-plain">Choose a save copy from this device. You can review it before importing.</p>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=conflict">Cancel</a><a class="act go" href="SavesRecovery1386.dc.html?state=import">Choose file</a></div>
+</sc-if>
+
+<sc-if value="{{import}}" hint-placeholder-val="{{false}}">
+<div class="ulist"><div class="sr-summary"><span class="t">Today, 14:32</span><span class="s">Save copy · v14</span></div><div class="sr-identity"><span>Game</span><strong>Goblin Cellar</strong></div><div class="sr-identity"><span>Import to</span><strong>player@example.com</strong></div></div>
+<p class="sub">Matches this game; ownership cannot be verified.</p>
+<p class="sr-plain">Only import it if it belongs to you. Your existing saves stay in place.</p>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=conflict">Cancel</a><button class="act go" type="button">Import copy</button></div>
+</sc-if>
+
+<sc-if value="{{legacyConfirm}}" hint-placeholder-val="{{false}}">
+<div class="ulist"><div class="sr-summary"><span class="t">Mon, 20:15</span><span class="s">Older copy · Goblin Cellar</span></div><div class="sr-identity"><span>Signed in as</span><strong>player@example.com</strong></div></div>
+<p class="sr-plain">We cannot tell who made this copy. Only add it if it belongs to you.</p>
+<div class="sr-actions"><a class="act" href="SavesRecovery1386.dc.html?state=legacy">Cancel</a><button class="act go" type="button">Add to this account</button></div>
+</sc-if>
+
+<sc-if value="{{discard}}" hint-placeholder-val="{{false}}">
+<div class="ulist"><div class="sr-summary"><span class="t">Today, 14:32</span><span class="s">This device · Not synced</span></div></div>
+<p class="sr-plain warn">This copy will be removed from this device and cannot be undone. Your cloud save stays.</p>
+<div class="sr-actions"><a class="act go" href="SavesRecovery1386.dc.html?state=copy">Keep copy</a><button class="act danger" type="button">Discard copy</button></div>
+</sc-if>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["conflict","copy","history","legacy","export","error","choose","import","legacy-confirm","discard"],"default":"conflict"},"source":{"editor":"enum","options":["current","legacy"],"default":"current"},"layout":{"editor":"enum","options":["phone","landscape","desktop"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var states = ['conflict', 'copy', 'history', 'legacy', 'export', 'error', 'choose', 'import', 'legacy-confirm', 'discard'];
+    var query = new URLSearchParams(location.search);
+    var requestedState = query.get('state') || this.props.state;
+    var state = states.includes(requestedState) ? requestedState : 'conflict';
+    var layout = ['phone', 'landscape', 'desktop'].includes(query.get('layout')) ? query.get('layout') : (this.props.layout || 'phone');
+    var dims = { phone: [390, 844], landscape: [844, 390], desktop: [1440, 900] }[layout];
+    var sheet = { phone: 'top:60px;bottom:auto;max-height:calc(100% - 70px)', landscape: 'left:50%;right:auto;width:640px;margin-left:-320px;top:8px;bottom:auto;max-height:calc(100% - 16px)', desktop: 'left:50%;right:auto;width:560px;margin-left:-280px;top:120px;bottom:auto;max-height:calc(100% - 240px)' }[layout];
+    var titles = { conflict: 'Save conflict', copy: 'This device', history: 'History', legacy: 'Older save', export: 'Export copy', error: 'Cannot import', choose: 'Import copy', import: 'Import copy', 'legacy-confirm': 'Add this copy?', discard: 'Discard this copy?' };
+    var back = { conflict: 'Saves.dc.html', copy: '?state=conflict', history: '?state=conflict', legacy: 'Saves.dc.html', export: '?state=copy', error: '?state=choose', choose: '?state=conflict', import: '?state=choose', 'legacy-confirm': '?state=legacy', discard: '?state=copy' };
+    var source = query.get('source') || this.props.source || 'current';
+    var legacy = source === 'legacy';
+    if (state === 'export' && legacy) back.export = '?state=legacy';
+    var result = { title: titles[state], backHref: back[state], rootStyle: 'width:' + dims[0] + 'px;height:' + dims[1] + 'px', sheetStyle: sheet, wideCls: layout === 'desktop' ? 'wide' : '', exportTime: legacy ? 'Mon, 20:15' : 'Today, 14:32', exportLabel: legacy ? 'Older copy · Goblin Cellar' : 'This device · Goblin Cellar' };
+    result.applyLayout = function (root) {
+      root.querySelectorAll('a[href]').forEach(function (link) {
+        var href = link.getAttribute('href');
+        if (href.indexOf('?state=') === 0 || href.indexOf('SavesRecovery1386.dc.html?state=') === 0)
+          link.setAttribute('href', href + '&layout=' + layout);
+        else if (href.indexOf('PlayView.dc.html?save=') === 0 && layout !== 'phone')
+          link.setAttribute('href', href.replace('PlayView.dc.html', layout === 'desktop' ? 'ProdPlayGcDesktop.dc.html' : 'CellarPlayLandscape.dc.html'));
+        else if (href === 'Saves.dc.html' && layout !== 'phone')
+          link.setAttribute('href', layout === 'desktop' ? 'SavesDesktop.dc.html' : 'SavesLandscape.dc.html');
+        else if (href === 'PauseMenu.dc.html' && layout === 'landscape')
+          link.setAttribute('href', 'PauseLandscape.dc.html');
+      });
+    };
+    states.forEach(function (name) { result[name === 'legacy-confirm' ? 'legacyConfirm' : name] = state === name; });
+    return result;
+  }
+}
+</script>
+</body>
+</html>

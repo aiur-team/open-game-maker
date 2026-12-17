@@ -10,7 +10,7 @@ const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 export function installAssetScripts(
   rootUrl: string,
   client: Reader,
-  limits: { maxRetainedBytes?: number } = {},
+  limits: { maxRetainedBytes?: number; requireIntegrity?: boolean } = {},
 ): { remember(script: HTMLScriptElement, url: string): void; dispose(): void } {
   const root = new URL(rootUrl);
   if (!['http:', 'https:'].includes(root.protocol) || !root.pathname.endsWith('/') || root.search || root.hash)
@@ -174,7 +174,7 @@ export function installAssetScripts(
       if (disposed || states.get(script) !== entry) return;
       entry.bytes = result.body.byteLength;
       totalBytes += entry.bytes;
-      await verifyIntegrity(result.body, script.integrity);
+      await verifyIntegrity(result.body, script.integrity, limits.requireIntegrity);
       if (disposed || states.get(script) !== entry) return;
       entry.original = url.href;
       entry.blob = createUrl(new ScriptBlob([result.body], { type: 'text/javascript' }));

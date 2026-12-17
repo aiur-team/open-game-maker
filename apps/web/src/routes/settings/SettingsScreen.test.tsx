@@ -83,7 +83,7 @@ it('carries no sound, voice or credits settings', () => {
   open();
   expect(screen.getAllByRole('slider')).toHaveLength(1);
   expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['Light mode']);
-  expect(screen.queryByText(/music|effects|talk live|read replies|credits/i)).toBeNull();
+  expect(screen.queryByText(/music|effects|talk live|read repli(?:es|cas)|credits/i)).toBeNull();
 });
 
 it('switches and persists the app theme from settings', () => {
@@ -177,4 +177,16 @@ it('keeps Private selected if browser storage is unavailable', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Public' }));
   expect(screen.getByRole('button', { name: 'Private', pressed: true })).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Could not save the default game visibility.');
+});
+
+it('persists on-screen control visibility and disables the side selector while hidden', () => {
+  open();
+  const modes = screen.getByRole('group', { name: 'On-screen controls' });
+  expect(within(modes).getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(modes).getByRole('button', { name: 'Hide' }));
+  expect(loadSettings()).toMatchObject({ onScreenControls: 'hide' });
+  expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
+  fireEvent.click(within(modes).getByRole('button', { name: 'Show' }));
+  expect(loadSettings()).toMatchObject({ onScreenControls: 'show' });
+  expect(screen.getByRole('button', { name: 'Left' })).toBeEnabled();
 });

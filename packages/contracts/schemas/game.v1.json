@@ -420,6 +420,71 @@
                   "tap"
                 ]
               },
+              "kind": {
+                "type": "string",
+                "const": "pointer"
+              },
+              "pointer": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "primary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "secondary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "drag": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "zoom": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "position",
+                  "primary",
+                  "secondary",
+                  "drag",
+                  "zoom"
+                ],
+                "additionalProperties": false
+              },
+              "touchEvents": {
+                "type": "boolean"
+              },
+              "pc": {
+                "type": "object",
+                "properties": {
+                  "walk": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "look": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "walk",
+                  "look"
+                ],
+                "additionalProperties": false
+              },
               "stick": {
                 "type": "string",
                 "minLength": 1,
@@ -577,7 +642,33 @@
               "layout",
               "buttons"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "touchEvents": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "touchEvents"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "pointer": {},
+                    "kind": {
+                      "const": "pointer"
+                    }
+                  },
+                  "required": [
+                    "pointer",
+                    "kind"
+                  ]
+                }
+              }
+            ]
           }
         },
         "icons": {
@@ -1094,6 +1185,121 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
+    },
+    "asyncSaves": {
+      "type": "boolean"
+    },
+    "importedSave": {
+      "type": "object",
+      "properties": {
+        "upstream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "game": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mods": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "shim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "upstream",
+        "engine",
+        "game",
+        "mods",
+        "shim",
+        "format",
+        "namespace"
+      ],
+      "additionalProperties": false
+    },
+    "importedSaveMigratesFrom": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "upstream": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "engine": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "game": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mods": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "shim": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "upstream",
+          "engine",
+          "game",
+          "mods",
+          "shim",
+          "format",
+          "namespace"
+        ],
+        "additionalProperties": false
+      }
     },
     "net": {
       "type": "object",

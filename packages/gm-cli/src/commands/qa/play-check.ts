@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { parseReplay } from '@gm/host';
 import type { ReplayRunnerResult } from '@gm/host';
@@ -225,7 +225,7 @@ async function runViewport(
   const webDist = typeof flags['web-dist'] === 'string' ? resolve(ctx.cwd, flags['web-dist']) : undefined;
   const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
   const api = readEnvFile(join(envDir, 'api.env'));
-  const app = api.OGM_APP_ORIGIN?.replace(/\/$/u, '');
+  const app = qaAppOriginOrEmpty({ ...ctx.env, OGM_ENV_DIR: envDir }, (m) => ctx.err(`qa play-check: ${m}`));
   const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
   if (!app || !games || !URL.canParse(app) || !URL.canParse(games)) {
     ctx.err(`qa play-check: OGM_APP_ORIGIN and OGM_GAMES_ORIGIN must be set in ${envDir}/api.env`);

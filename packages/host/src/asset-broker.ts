@@ -1,4 +1,6 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
+import { artifactBytePath } from './asset-endpoint.js';
+
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
 const MAX_BYTES = 128 * 1024 * 1024;
@@ -98,6 +100,7 @@ export function serveAssetPort(
     liveTicket?: string;
     snapshotId?: string;
     frameBinding?: boolean;
+    assetApiUrl?: (path: string) => string;
   } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
@@ -131,11 +134,8 @@ export function serveAssetPort(
   )
     throw new TypeError('invalid asset limits');
   if (maxBufferedBytes < 2 * maxAssetBytes) throw new TypeError('asset buffer limit is too small');
-  const prefix = limits.previewTicket
-    ? `/api/v1/artifacts/preview-bytes/${gameId}/${limits.previewTicket}/${buildId}/`
-    : limits.liveTicket
-      ? `/api/v1/artifacts/live-bytes/${gameId}/${limits.liveTicket}/${buildId}/`
-      : `/api/v1/artifacts/bytes/${gameId}/${buildId}/`;
+  const assetApiUrl = limits.assetApiUrl ?? ((path: string) => path);
+  const prefix = assetApiUrl(artifactBytePath(gameId, buildId, limits));
   const queue: AssetRequest[] = [];
   const ids = new Set<string>();
   const activeRequests = new Map<string, { controller: AbortController; canceled: boolean; waitingAck: boolean }>();
@@ -180,9 +180,9 @@ export function serveAssetPort(
       );
       try {
         const response = await Promise.race([
-          fetch('/api/v1/artifacts/frame-bindings', {
+          fetch(assetApiUrl('/api/v1/artifacts/frame-bindings'), {
             method: 'POST',
-            credentials: 'same-origin',
+            credentials: 'include',
             headers: { 'content-type': 'application/json', 'x-ogm-artifact-request': '1' },
             body,
             signal: request.signal,
@@ -220,9 +220,9 @@ export function serveAssetPort(
       controller.signal.addEventListener('abort', cancel, { once: true });
       if (controller.signal.aborted) cancel();
       const timer = setTimeout(cancel, idleTimeoutMs);
-      renewal = fetch('/api/v1/artifacts/frame-bindings/renew', {
+      renewal = fetch(assetApiUrl('/api/v1/artifacts/frame-bindings/renew'), {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         headers: { 'x-ogm-artifact-request': '1', 'x-ogm-frame-binding': current.token },
         signal: renewController.signal,
         redirect: 'error',
@@ -307,7 +307,7 @@ export function serveAssetPort(
           let response = await Promise.race([
             fetch(prefix + request.path, {
               method: request.method,
-              credentials: 'same-origin',
+              credentials: 'include',
               cache: 'no-store',
               headers,
               signal: requestController.signal,
@@ -324,7 +324,7 @@ export function serveAssetPort(
               response = await Promise.race([
                 fetch(prefix + request.path, {
                   method: request.method,
-                  credentials: 'same-origin',
+                  credentials: 'include',
                   cache: 'no-store',
                   headers,
                   signal: requestController.signal,

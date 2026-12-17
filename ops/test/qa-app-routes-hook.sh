@@ -30,7 +30,7 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$scratch/pass"
 chmod +x "$scratch/gm" "$scratch/session" "$scratch/pass"
 export OGM_QA_ROOT=$scratch/state OGM_TEST_CALLS=$scratch/calls
 export OGM_QA_GM=$scratch/gm OGM_QA_SESSION_CMD=$scratch/session
-export OGM_QA_GAME_HEALTH=$scratch/pass OGM_QA_PHONE_PERFORMANCE=$scratch/pass OGM_QA_PAID_APIS=$scratch/pass
+export OGM_QA_GAME_HEALTH=$scratch/pass OGM_QA_PHONE_PERFORMANCE=$scratch/pass OGM_QA_PAID_APIS=$scratch/pass OGM_QA_TEST_GAMES=$scratch/pass
 hook=$repo/ops/bin/ogm-qa-review-hook
 attention=$scratch/attention
 

@@ -1,6 +1,7 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync, lstatSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
@@ -16,7 +17,7 @@ import {
 } from '@ogm/gm-verify';
 import { type Browser } from 'playwright';
 
-import { buildKinds, readBundle } from './build.js';
+import { BUILD_KINDS, buildKinds, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
 import { loadGame, loadPrevious, readJsonIfPresent, writeRunRecord } from './game-source.js';
@@ -42,11 +43,35 @@ const HOST_BUNDLE = fileURLToPath(new URL('./host-page/main.js', import.meta.url
 
 type Closer = () => Promise<void>;
 
+async function validateOutput(outDir: string, gameDir: string): Promise<void> {
+  const outputPath = existsSync(outDir) ? await realpath(outDir) : outDir;
+  const sourcePath = existsSync(gameDir) ? await realpath(gameDir) : gameDir;
+  const [sourceDirectory] = relative(outputPath, sourcePath).split(sep, 1);
+  const outputDirectories = ['.host', 'design', ...BUILD_KINDS.map((kind) => `build-${kind}`)];
+  if (!sourceDirectory || outputDirectories.includes(sourceDirectory))
+    throw new Error('Conformance output would overwrite files in the game directory');
+  // Vite empties build directories and report writers follow symlinks at their output paths.
+  const generatedPaths = [
+    ...outputDirectories,
+    '.host/game.mjs',
+    '.host/index.html',
+    '.host/main.js',
+    'manifest.json',
+    'conformance.json',
+    ...STILL_VIEWPORTS.map(({ name }) => `still-${name}.png`),
+  ];
+  const symlink = generatedPaths.find((path) =>
+    lstatSync(join(outDir, path), { throwIfNoEntry: false })?.isSymbolicLink(),
+  );
+  if (symlink) throw new Error(`Conformance output path is a symlink: ${symlink}`);
+}
+
 /** Builds, serves and mounts a game, runs the registered checks and writes `<out>/conformance.json`. */
 export async function runConformance(options: RunOptions): Promise<ConformanceReport & { outDir: string }> {
   const startedAt = new Date();
   const gameDir = resolve(options.gameDir);
   const outDir = resolve(options.outDir ?? (await mkdtemp(join(tmpdir(), 'gm-sdk-'))));
+  if (options.outDir !== undefined) await validateOutput(outDir, gameDir);
   await mkdir(join(outDir, '.host'), { recursive: true });
   const closers: Closer[] = [];
   const slot = await acquireSlot({ runtimeDir: options.runtimeDir });

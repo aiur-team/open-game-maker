@@ -2027,6 +2027,10 @@
         },
         "changelog": {
           "type": "string"
+        },
+        "privateInstance": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -2141,6 +2145,9 @@
           "pattern": "^[A-Za-z0-9_-]{1,100}$"
         },
         "reconcile": {
+          "type": "boolean"
+        },
+        "updateExisting": {
           "type": "boolean"
         }
       },

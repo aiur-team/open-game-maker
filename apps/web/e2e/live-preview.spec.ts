@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 import { gameFrame } from './support/visibility';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -63,7 +64,7 @@ test('phone players can tap Menu in a live review build', async ({ page }, testI
   await expect
     .poll(() => page.evaluate(() => document.elementFromPoint(window.innerWidth / 4, 8)?.tagName))
     .toBe('IFRAME');
-  await page.screenshot({ path: testInfo.outputPath('play-390x844.png') });
+  await artifactShot(page, { path: testInfo.outputPath('play-390x844.png') });
   await menu.tap();
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });

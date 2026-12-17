@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -62,7 +63,10 @@ def main():
     api = env_file(os.path.join(env_dir, 'api.env'))
     qa = env_file(os.path.join(env_dir, 'qa.env'))
     db = args.db or os.path.join(api.get('OGM_DATA_DIR', ''), 'ogm.sqlite3')
-    app = (args.app or api.get('OGM_APP_ORIGIN', '')).rstrip('/')
+    # The QA origin (the tailnet preview), never the public Netlify app (#2999).
+    found = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ogm-qa-origin'), args.app or ''],
+                           capture_output=True, text=True, env={**os.environ, 'OGM_ENV_DIR': env_dir})
+    app = found.stdout.strip().rstrip('/') if found.returncode == 0 else ''
     games = (args.games or api.get('OGM_GAMES_ORIGIN', '')).rstrip('/')
     name, cookie = qa.get('OGM_QA_SESSION_COOKIE_NAME'), qa.get('OGM_QA_SESSION_COOKIE')
     if not all((app, games, name, cookie)) or not os.path.isfile(db):

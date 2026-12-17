@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Playwright storage state for one of the three fixed QA accounts, so headless capture of the app shell
+// Playwright storage state for a fixed QA account, so headless capture of the app shell
 // (`gm run --frame app`) plays signed in. The API's internal endpoint is the only way into a QA account (#2953).
 //
-// usage: ogm-qa-signin [--role maker|player|admin] [--origin <app origin>] [--out <file>]
+// usage: ogm-qa-signin [--role maker|player|admin|qa] [--origin <app origin>] [--out <file>]
 //
-//   --role    the QA account (default: maker)
-//   --origin  where the cookie is used (default: OGM_APP_ORIGIN in api.env)
+//   --role    the QA account (default: maker). Use qa for read-only review Play checks.
+//   --origin  where the cookie is used (default: the QA origin, the tailnet preview; qa-app-origin.ts, #2999)
 //   --out     the storage state (default: ~/.config/ogm/qa/storage.json; the directory is 700, the file 600)
 //
 // Sessions last 24 hours. Prints the account, never the cookie.
@@ -14,6 +14,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { qaAppOrigin } from './qa-app-origin.ts';
 
 const stop = (message, code = 1) => {
   console.error(`ogm-qa-signin: ${message}`);
@@ -25,10 +26,10 @@ try {
     options: { role: { type: 'string' }, origin: { type: 'string' }, out: { type: 'string' } },
   }));
 } catch {
-  stop('usage: ogm-qa-signin [--role maker|player|admin] [--origin <app origin>] [--out <file>]', 64);
+  stop('usage: ogm-qa-signin [--role maker|player|admin|qa] [--origin <app origin>] [--out <file>]', 64);
 }
 const role = flags.role ?? 'maker';
-if (!['maker', 'player', 'admin'].includes(role)) stop('--role is maker, player or admin', 64);
+if (!['maker', 'player', 'admin', 'qa'].includes(role)) stop('--role is maker, player, admin or qa', 64);
 
 const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
 let text = '';
@@ -48,7 +49,7 @@ const app = value('OGM_APP_ORIGIN');
 if (!token || !port || !app) stop(`${envDir}/api.env needs OGM_INTERNAL_TOKEN, OGM_API_PORT and OGM_APP_ORIGIN`, 65);
 
 const email = `qa-health-${role}@${new URL(app).hostname}`;
-// Only the maker's session is minted with agent proof, which the editor chat and command routes ask for.
+// The maker uses the editor sign-in. The health endpoint gives the QA role proof for preview reads.
 const path = role === 'maker' ? 'session' : 'health-session';
 const response = await fetch(`http://127.0.0.1:${port}/internal/qa/${path}`, {
   method: 'POST',
@@ -59,7 +60,12 @@ const response = await fetch(`http://127.0.0.1:${port}/internal/qa/${path}`, {
 if (!response.ok) stop(`the API refused (${response.status})`);
 const { cookie, expiresAt } = await response.json();
 
-const site = new URL(flags.origin ?? app);
+let site;
+try {
+  site = new URL(qaAppOrigin({ ...process.env, OGM_ENV_DIR: envDir }, flags.origin));
+} catch (error) {
+  stop(error.message, 65);
+}
 const out = flags.out ?? join(homedir(), '.config/ogm/qa/storage.json');
 const state = {
   cookies: [

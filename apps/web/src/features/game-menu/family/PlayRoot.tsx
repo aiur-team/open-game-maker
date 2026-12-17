@@ -2,8 +2,9 @@ import { useState, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassOrb } from '../../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import { LeaveGameButton } from './LeaveGameButton';
 import { SoundBlock } from './Sound';
 
 /**
@@ -50,32 +51,22 @@ export function PlayRoot({
           {countdown}
         </p>
       ) : null}
-      <GlassButton
-        ref={resumeRef}
-        tone="go"
-        size="lg"
-        block
-        data-part="resume"
-        disabled={countdown !== undefined || resumeDisabled}
-        onClick={onResume}
-      >
-        <Icon name="play" />
-        Resume
-      </GlassButton>
-      {onRestart || onLeave ? (
-        <div className="mf-pair">
-          {onRestart ? (
-            <GlassButton block data-part="restart" onClick={onRestart}>
-              <Icon name="replay" />
-              Restart
-            </GlassButton>
-          ) : null}
-          {onLeave ? (
-            <GlassButton block aria-label="Leave game" onClick={onLeave}>
-              <Icon name="signOut" />
-            </GlassButton>
-          ) : null}
-        </div>
+      <div className="mf-pair">
+        <GlassPlayButton
+          ref={resumeRef}
+          wide
+          aria-label="Resume"
+          data-part="resume"
+          disabled={countdown !== undefined || resumeDisabled}
+          onClick={onResume}
+        />
+        {onLeave ? <LeaveGameButton onClick={onLeave} /> : null}
+      </div>
+      {onRestart ? (
+        <GlassButton block data-part="restart" onClick={onRestart}>
+          <Icon name="replay" />
+          Restart
+        </GlassButton>
       ) : null}
       <div className="mf-quiet">
         <GlassOrb

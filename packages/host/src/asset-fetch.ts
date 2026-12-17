@@ -1,4 +1,5 @@
 import type { AssetRequestOptions, AssetResult } from './asset-client.js';
+import { withoutCacheWarmup } from './frame-cache-plan.js';
 import { verifyIntegrity } from './module-source.js';
 
 type AssetReader = { request(path: string, options: AssetRequestOptions): Promise<AssetResult> };
@@ -85,8 +86,20 @@ export function createAssetFetch(
     const contentType = result.headers['x-ogm-asset-content-type'];
     if (contentType) headers.set('content-type', contentType);
     else if (result.status === 200 || result.status === 206) headers.set('content-type', 'application/octet-stream');
+    const body =
+      path === 'assets/cache-plan.json' &&
+      method === 'GET' &&
+      result.status === 200 &&
+      !requestedRange &&
+      !request.integrity
+        ? withoutCacheWarmup(result.body)
+        : result.body;
+    if (body !== result.body) {
+      headers.set('content-length', String(body.byteLength));
+      headers.delete('accept-ranges');
+    }
     return withResponseUrl(
-      new Response(method === 'HEAD' || result.status >= 400 ? null : result.body, {
+      new Response(method === 'HEAD' || result.status >= 400 ? null : body, {
         status: result.status,
         headers,
       }),

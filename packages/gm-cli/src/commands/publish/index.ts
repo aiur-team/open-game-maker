@@ -33,6 +33,7 @@ import { saveMain, scanMain } from '../../used-in.js';
 import { mergePrototypeReviews, parsePrototypeReview } from '../../prototype-review.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
+  publishChildEnv,
   publishSandboxEnv,
   sandboxExecutable,
   sandboxPath,
@@ -40,25 +41,16 @@ import {
   writePublishSandbox,
 } from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
-import {
-  legacyBlobGrants,
-  readPublishInventory,
-  readPublishLock,
-  stagePublishAssets,
-  stagingError,
-} from '../../publish-assets.js';
+import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { readFacts } from '../../publish-facts.js';
+import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
+import { publishAssetManifests, readPublishInventory } from '../../publish-inventory.js';
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { stageGameManifest } from '../../stage-game-manifest.js';
+import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
-import {
-  assertForkBuildOutput,
-  assertRegularBuildFiles,
-  forkBuildRecipe,
-  hasForkMetadataFile,
-  readGamePackage,
-} from '../../fork-build.js';
+import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import {
   failedTestFiles,
   hostSaturated,
@@ -89,22 +81,7 @@ const ENV = {
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-// The archive the daemon's hook uploads: dist/ plus the repository's own manifest, base design, achievements and
-// asset lock (the API's release rights check judges the build's a/ files against it).
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json', 'assets.lock.json'];
-
-type Facts = {
-  gameId: string;
-  slug: string;
-  repoPath: string;
-  repoVisibility: 'public' | 'private';
-  /** Listed in the public catalogue; a private game is not. */
-  listed: boolean;
-  checkout: string;
-  repo: { owner: string; name: string };
-  lastReviewedSha: string | null;
-  previousBuildSha: string | null;
-};
+const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 class RequestUncertain extends CommandError {}
 class RequestTimeout extends RequestUncertain {}
@@ -220,67 +197,25 @@ export async function request(url: string, init: RequestInit): Promise<{ status:
     }
   }
 }
-
-async function readFacts(api: string, token: string, slug: string): Promise<Facts> {
-  const url = `${api}/internal/operator/games/${encodeURIComponent(slug)}`;
-  const { status, body } = await request(url, {
-    headers: { 'x-ogm-internal': token },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (status === 404) throw new UsageError(`game "${slug}" is not registered at ${api}`, 'register the game first');
-  if (status === 401) throw new UsageError(`the API at ${api} refused the internal token`, 'check api.env');
-  if (status !== 200) throw new CommandError(`the API answered HTTP ${status} for game "${slug}": ${body}`);
-  let answer: {
-    game?: {
-      id?: string;
-      slug?: string | null;
-      repoVisibility?: 'public' | 'private' | null;
-      repo?: { path?: string | null; owner?: string | null; name?: string | null };
-    };
-    visibility?: 'listed' | 'private';
-    daemon?: { checkoutPath?: string | null } | null;
-    latestPrototypeReview?: { sha?: string } | null;
-    build?: { gitSha?: string } | null;
-  };
-  try {
-    answer = JSON.parse(body) as typeof answer;
-  } catch {
-    throw new CommandError(`the API's answer for game "${slug}" is not JSON: ${body.slice(0, 200)}`);
-  }
-  const gameId = answer.game?.id ?? '';
-  // `''` is a standalone game at the repository root; only a missing path means no source is registered.
-  const repoPath = answer.game?.repo?.path;
-  if (!gameId) throw new CommandError(`the API's answer for "${slug}" carried no game id`);
-  if (repoPath == null)
-    throw new UsageError(`game "${slug}" has no repository folder registered`, 'register the game first');
-  return {
-    gameId,
-    slug: answer.game?.slug || slug,
-    repoPath,
-    repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
-    listed: answer.visibility === 'listed',
-    checkout: answer.daemon?.checkoutPath ?? '',
-    repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
-    lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,
-    previousBuildSha: answer.build?.gitSha ?? null,
-  };
-}
-
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
-  usage: '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run]',
+  usage: '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
-    sha: { type: 'string', help: "commit or ref to build (default the game repository's remote main)" },
-    checkout: { type: 'string', help: "repository checkout to build from (default the game daemon's checkout)" },
+    sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
+    checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
     keep: { type: 'boolean', default: false, help: 'keep the scratch worktree and the archive' },
     'dry-run': { type: 'boolean', default: false, help: 'show registered game facts without building or publishing' },
+    check: { type: 'boolean', default: false, help: 'check the committed game tree offline without publishing' },
+    'repo-visibility': { type: 'string', help: 'verified GitHub repository visibility for --check' },
   },
   async run(ctx, args, flags) {
     if (args.length > 1) throw new UsageError('gm publish takes at most one game slug', 'gm help publish');
     const slug = args[0] ?? slugFromCwd(ctx.cwd);
+    if (flags.check) return (await import('../../publish-check.js')).checkPublish(ctx, slug, flags);
+    if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
     const home = ctx.home ?? homedir();
     const env = hostEnv(ctx, home);
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
@@ -299,8 +234,7 @@ export const command: GmCommand = {
     const say = (line: string) => {
       if (!ctx.json) ctx.out(line);
     };
-
-    const facts = await readFacts(api, token, slug);
+    const facts = await readFacts(api, token, slug, request);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
       if (ctx.json) printJson(ctx, facts);
@@ -310,10 +244,8 @@ export const command: GmCommand = {
     const checkout = typeof flags.checkout === 'string' ? flags.checkout : facts.checkout;
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
     if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
-
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
-    const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
-    delete childEnv.OGM_INTERNAL_TOKEN;
+    const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
     const hostCommand = (cmd: string, extraEnv: Record<string, string>) => {
       const env = { ...childEnv, ...extraEnv };
@@ -423,7 +355,6 @@ export const command: GmCommand = {
       const commit = result.out.trim();
       return result.ok && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
     };
-
     // The default is the remote's main as it is now: a stale instance checkout once built a broken old commit.
     const previousOriginMainSha = revParse('refs/remotes/origin/main');
     let commit: string | null;
@@ -570,13 +501,9 @@ export const command: GmCommand = {
       };
       let listed: string[];
       let restricted: string[];
+      const privateDelivery = facts.listed && facts.instanceAudience === 'private';
       try {
-        const lock = await readPublishLock(game);
-        listed = lock?.assets.map((entry) => entry.id) ?? [];
-        /* Host media and loading art ship too, from their own manifests. */
-        restricted = ((await readPublishInventory(game))?.assets ?? [])
-          .filter((entry) => entry.rights.redistribution === 'none')
-          .map((entry) => entry.id);
+        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, privateDelivery));
       } catch (error) {
         await failCheck('asset lock');
         throw new CommandError(
@@ -586,7 +513,7 @@ export const command: GmCommand = {
       if (facts.listed && restricted.length > 0) {
         await failCheck('asset lock');
         throw new CommandError(
-          `a listed game cannot ship assets whose pack forbids redistribution:\n${restricted.join('\n')}\nTry: make the game private, or replace them`,
+          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nUse assets with redistribution rights, or use private-audience assets on a private instance.`,
         );
       }
       const missingAssets = unlisted(listed, await scanReferences(game));
@@ -634,15 +561,18 @@ export const command: GmCommand = {
       ];
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
+      let rightsSnapshot: string;
       try {
+        rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
         await stagePublishAssets(
           game,
           stagedAssets,
           assetsRoot ?? null,
           standalone ? null : (blobRoot ?? null),
-          facts.repoVisibility,
-          standalone ? undefined : await legacyBlobGrants(game),
+          privateDelivery ? 'private' : facts.repoVisibility,
+          standalone ? undefined : await legacyBlobGrants(rightsSnapshot),
           publishIndexCache,
+          rightsSnapshot,
         );
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
@@ -650,6 +580,7 @@ export const command: GmCommand = {
         throw new CommandError(stagingError(error));
       }
       buildEnv.OGM_ASSETS_ROOT = stagedAssets;
+      buildEnv.OGM_PUBLISH_STAGED_ASSETS = stagedAssets;
       buildEnv.OGM_BLOB_ROOT = join(stagedAssets, 'blob-store');
       buildEnv.GM_ASSET_CACHE_DIR = mkdtempSync(join(work, '.gm-assets-cache-'));
       /*
@@ -712,13 +643,8 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        for (const file of recipe ? ['assets.lock.json'] : FROM_REPO) {
-          const source = join(game, file);
-          if (standalone ? !hasForkMetadataFile(game, file, 'publish') : !existsSync(source)) continue;
-          mkdirSync(dirname(join(productionSnapshot, file)), { recursive: true });
-          if (file === 'manifest.json') stageGameManifest(source, join(productionSnapshot, file));
-          else cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
-        }
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {
         await failCheck('production snapshot');
@@ -936,7 +862,7 @@ export const command: GmCommand = {
       });
 
       stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
-      cpSync(productionSnapshot, stage, { recursive: true, verbatimSymlinks: true });
+      stageReleaseArtifact(git, stage, productionSnapshot, commit, facts);
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);
       if (!tar.ok) throw new CommandError(`cannot archive the build: ${tail(tar.err, 3)}`);

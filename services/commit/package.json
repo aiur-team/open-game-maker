@@ -3,18 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./local-boundary": {
+      "types": "./dist/boundary/local.d.ts",
+      "default": "./dist/boundary/local.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx src/index.ts",
     "lint": "eslint src",
-    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template --filter @gm/sdk build",
-    "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template --filter @gm/sdk build",
+    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/asset-cards --filter @ogm/game-repo-template --filter @gm/sdk build",
+    "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/asset-cards --filter @ogm/game-repo-template --filter @gm/sdk build",
     "start": "node dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@gm/sdk": "workspace:*",
+    "@ogm/asset-cards": "workspace:*",
     "@hono/node-server": "2.1.5",
     "@octokit/auth-app": "8.3.1",
     "@octokit/request": "10.0.16",

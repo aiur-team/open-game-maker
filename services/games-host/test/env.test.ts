@@ -35,25 +35,20 @@ describe('games-host environment', () => {
     expect(loadGamesHostEnv({ ...validEnvironment, OGM_GAMES_AUDIO_OUTPUT: 'false' }).audioOutput).toBe(false);
   });
 
-  it('allows a staged deployment without a proof secret', () => {
-    const config = loadGamesHostEnv({ ...validEnvironment, OGM_ARTIFACT_PROOF_SECRET: undefined });
-    expect(config).toMatchObject({ enforceFrameAssetAuth: false, requireGameGrants: true });
-    expect(config.artifactProofSecret).toBeUndefined();
-  });
-
   it.each([undefined, '', 's3cr3t'])(
-    'requires a valid proof secret in enforced mode without disclosing it',
+    'requires a valid proof secret while legacy frame transport is enabled, without disclosing it',
     (secret) => {
       try {
         loadGamesHostEnv({
           ...validEnvironment,
-          OGM_ENFORCE_FRAME_ASSET_AUTH: 'true',
+          OGM_ENFORCE_FRAME_ASSET_AUTH: 'false',
           OGM_ARTIFACT_PROOF_SECRET: secret,
         });
         throw new Error('expected configuration to fail');
       } catch (error) {
         expect(error).toBeInstanceOf(Error);
         expect((error as Error).message).toContain('OGM_ARTIFACT_PROOF_SECRET');
+        expect((error as Error).message).toContain('~/.config/ogm/env/games.env');
         if (secret) expect((error as Error).message).not.toContain(secret);
       }
     },
@@ -68,7 +63,7 @@ describe('games-host environment', () => {
       ).toBe('http://127.0.0.1:4310');
       writeFileSync(join(directory, 'api.env'), 'OGM_API_PORT=invalid\n');
       expect(() => loadGamesHostEnv({ ...validEnvironment, OGM_API_INTERNAL_URL: '', OGM_ENV_DIR: directory })).toThrow(
-        'OGM_API_INTERNAL_URL or a valid OGM_API_PORT',
+        /OGM_API_INTERNAL_URL.*OGM_API_PORT in api\.env.*games\.env/,
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });

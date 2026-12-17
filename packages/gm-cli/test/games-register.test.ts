@@ -54,6 +54,7 @@ it('registers a checkout and lets publish dry-run find the game', async () => {
       JSON.stringify({
         game: { id: 'g-fixture', slug: 'fixture', repo: { path: 'games/fixture' } },
         daemon: { checkoutPath: checkout },
+        publishedBuild: null,
       }),
     );
   });
@@ -159,6 +160,7 @@ it('registers a standalone game at the repository root and publishes from that r
       JSON.stringify({
         game: { id: 'g-fixture', slug: 'fixture', repo: { path: '' } },
         daemon: { checkoutPath: checkout },
+        publishedBuild: null,
       }),
     );
   });

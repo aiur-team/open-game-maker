@@ -1,7 +1,7 @@
 import { boot } from '../core/boot.js';
 import type { BuildKind } from '../core/runtime.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
-import { observeFirstFrame } from './first-frame.js';
+import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
 import { createMgbaModule, type MgbaGameConfig } from './module.js';
@@ -119,7 +119,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   runtime.attachInput({ mapping: { keyboard: {}, touch: 'tap', gamepad: {}, pointerLock: false } });
   runtime.onStep((_dt, frames) => {
     if (!ejs.EJS_emulator?.gameManager) return;
-    for (const frame of frames) input?.accept(frame);
+    input?.step(frames);
   });
   const root = document.querySelector<HTMLElement>(selector);
   if (!root) throw new Error(`Missing emulator root ${selector}`);

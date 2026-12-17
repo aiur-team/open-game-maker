@@ -81,7 +81,7 @@ describe('SliceScreen', () => {
     15000,
   );
 
-  it('hands the play gesture to the host without mounting a duplicate frame', async () => {
+  it('hands an unpinned scenario to the host without reading editor design', async () => {
     const onPlay = vi.fn();
     open('/g/g_blobs/play?scenario=endless', onPlay);
     const play = await screen.findByRole('button', { name: 'Play' });
@@ -90,6 +90,7 @@ describe('SliceScreen', () => {
     fireEvent.click(play);
     expect(onPlay).toHaveBeenCalledOnce();
     expect(mounts).toEqual([]);
+    expect(requests).toEqual([]);
   });
   it('plays the linked build in its scenario after one tap', async () => {
     open('/g/g_blobs/play?build=build_reviewed&scenario=endless%2Fwave-3&seed=7');

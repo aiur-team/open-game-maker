@@ -30,7 +30,8 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 - **Every image is marked AI-generated in its metadata and carries its record** (creator, 2026-11-21; never as a
   visible badge on app screens, preference `ai-asset-markers`, 2026-12-01): commit the broker's
   `<out>/<id>.json` beside the PNG (kind, model, cost, refs, prompt, time); the review page prints it under the image.
-  Each image mock also returns `<id>-nb3.png`, Nano Banana 3 on the same prompt and refs (Kevin 2026-12-08 bake-off, daily cap): show both on the review card, labelled by model.
+  Compare the masters and skip paid comparisons on their derivatives (preference `mock-bakeoff-size`). The Executor broker defaults to four paid comparisons per ticket per UTC day and skips derivative names in `--bakeoff auto`. See [the broker contract](references/broker.md) for `on`, `off` and receipt fields.
+  When the comparison succeeds, show `<id>-nb3.png` beside the primary on the review card. Label each by model and US dollar cost (receipt `cost_usd`). A Codex image uses the API-equivalent estimate and its weekly window before/after (`codex_week_pct`, preference `image-model-and-bakeoff-cost`).
   A round that recreates or varies an existing asset shows the original beside every candidate.
 - Functional controls stay where they are (preference `preserve-functional-controls`).
 
@@ -123,4 +124,5 @@ Voice samples go through the same broker; how to make, cast and post them: `gm-v
 - The brief, prompt card and feasibility list are in the round folder, so the prototype step can rebuild the mock.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm context`, `gm design current`, `gm look check`, `gm options check`, `gm shot`; scripts: `scripts/request-mock.py`.

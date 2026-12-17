@@ -167,7 +167,7 @@ export function expectedHealthHttpError(
 }
 
 export function redactHealthText(value: string): string {
-  return value.replace(/(\/(?:d\/[^/\s"?]+\/[^/\s"?]+|p\/[^/\s"?]+)\/)[^/\s"?]+/gu, '$1<redacted>');
+  return value.replace(/(\/(?:[dm]\/[^/\s"?]+\/[^/\s"?]+|p\/[^/\s"?]+)\/)[^/\s"?]+/gu, '$1<redacted>');
 }
 
 export function healthRoleMatches(
@@ -194,7 +194,7 @@ export function healthResource(raw: string): string {
   try {
     const url = new URL(raw);
     const path = url.pathname
-      .replace(/(\/(?:d\/[^/]+\/[^/]+|p\/[^/]+)\/)[^/]+/gu, '$1<redacted>')
+      .replace(/(\/(?:[dm]\/[^/]+\/[^/]+|p\/[^/]+)\/)[^/]+/gu, '$1<redacted>')
       .replace(/(\/api\/v1\/(?:invites|join)\/)[^/]+/giu, '$1<redacted>');
     return `${url.origin}${path}`;
   } catch {

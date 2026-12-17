@@ -11,7 +11,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { createAdaptorServer } from '@hono/node-server';
-
 import { FsBlobStore } from '@ogm/blob-store';
 import { AiurHttpError, createAiurClient } from '@ogm/aiur-client';
 import { createDbDaemonStore, createFleet, createIntake, createIssuesClient, startFeedConsumers } from '@ogm/builder';
@@ -80,6 +79,7 @@ import { startQaReportDelivery } from './reports/qa-outbox.js';
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
 const env = loadApiEnv();
+const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 const { sqlite, db } = openDb(join(env.OGM_DATA_DIR, 'ogm.sqlite3'));
 log({ event: 'migrated', ...migrate({ sqlite }) });
 const home = homedir();
@@ -112,7 +112,7 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
-    ...(env.OGM_ARTIFACT_PROOF_SECRET ? { artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET } : {}),
+    artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
@@ -136,6 +136,7 @@ const deps: AppDeps = {
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
+    instanceAudience: env.OGM_INSTANCE_AUDIENCE,
     allowLegacyFrameAssets: env.OGM_ENFORCE_FRAME_ASSET_AUTH !== true,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,
@@ -376,12 +377,11 @@ const feed = startFeedConsumers({
   log,
 });
 
-deps.reviewPlayGate = (url, cookie, userId) => reviewPlayGate(deps, url, cookie, userId);
+deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
 deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);
 const app = createApp(deps);
 for (const { prefix, file } of (await scanRoutes(app, { deps })).mounted) log({ event: 'mounted', prefix, file });
 const qaReportDelivery = startQaReportDelivery(deps);
-const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 let resourceMailPending: Promise<void> | null = null;
 const resourceMailTick = () => {
   if (resourceMailPending || !deps.registry.mailSender) return;

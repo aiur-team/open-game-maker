@@ -16,12 +16,10 @@ Order: **installed packs → free online packs → variants of what we have → 
 
 ## Search what we have
 
-Use `gm assets search <words> --allowed` in a game workspace and `gm assets info <id>` to inspect provenance and rights.
-Also run a separate `gm assets search <words> --kind tool` for **tools** (code libraries, shaders, generators and
-techniques such as `xprite-phase` for snow on pixel art) before drawing or coding. Tool discovery does not authorize
-using an item outside the game's allowlist; check its rights and the ticket's permission before adopting it. Add
-`--use all` to see tools whose licence nobody has confirmed yet. Name in the workpad what the
-search found, packs and tools, or that nothing fit (preference
+Inspect provenance and rights with `gm assets info <id>`.
+Before drawing or coding, search tools separately with `gm assets search <words> --kind tool`. Add `--use all`
+for tools with unconfirmed licences. Check rights and allowlist permission before use. Record what the pack and tool
+searches found in the workpad (preference
 [resources-before-scratch](https://github.com/its-everdred/open-game-maker/blob/main/preferences/resources-before-scratch.json)).
 Compare suitable packs privately; never ask the creator to choose a library or tileset. Use `gm assets sheet <id> --out
 <file>` to inspect existing previews before selection. Keep licensed source images on approved private surfaces.
@@ -32,6 +30,11 @@ stderr says how many matched in each pack and where the next page starts (`--off
 whenever another pack has the kind. For a variety lineup of one kind across the set, pass the ids of that search to
 `gm assets sheet <ids...> --collections --type <kind> --out <file>` (one numbered image per pack, up to 120 ids).
 A scene's palette is several kinds per category from more than one pack, not the first pack's first ten.
+
+## Check the pack before making a piece
+
+[Inventory the pack and its siblings](../gm-asset-variants/references/pack-matching.md#check-the-pack-before-making-a-piece).
+Record what fits and what footprint, shape or join is missing before starting a variant or other new art.
 
 ## Environment assets
 
@@ -45,12 +48,9 @@ made: `gm assets register <path> --made-by-agent`). That writes the game's asset
 credits; the build ships only listed assets and fails naming any id the code uses that the list lacks. Before a
 release, run `gm assets unused` (entries the code no longer names) and say in your report why each one stays. Before
 swapping or dropping an asset, `gm assets used-in <id>` lists every file and line that names it.
-Owned packs are usable in private games, including private-use and no-redistribution ones
-([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)): never raise a licence question for one. Their raw files stay out of repos and exports.
-For optional agent-made or derived match assets, add `--phase lazy:<group>` to `gm assets register` so they load only when needed.
-Each match bundle has its own lazy-group budget. Trim an over-budget boot set instead of waiting. Register every kept
-agent-made or derived asset in the blob store as you go with `gm assets register <path> --made-by-agent`, and push the
-updated lock with it. Use `gm assets use` for installed library assets.
+Owned packs work privately, even without redistribution ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)); never ask about licences. Keep packs on host, not in repos; never export restricted ones.
+Small game-owned files may be vendored: follow the [policy and inventory steps](references/game-owned-assets.md). Skip Pixel Art Atlas rows: `gm assets use` copies them.
+Use `--from <id>` per source when registering derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
 
 ## Show a lineup
 
@@ -135,4 +135,5 @@ Clone, never modify originals: `gm-asset-variants`. Procedural models only when 
 fits, and say that you did it.
 
 ## Other skills and tools
+Start with the preferred tools for [character and item skins](../gm-core/references/external-resources.md#character-and-item-skins) when making a variant.
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets allow`, `gm assets info`, `gm assets scope`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets unused`, `gm assets use`, `gm assets used-in`, `gm py`, `gm tools add`.

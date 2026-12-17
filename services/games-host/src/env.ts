@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { cwd, env as processEnvironment } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { loadEnv } from '@ogm/config';
+import { ConfigError, loadEnv } from '@ogm/config';
 
 export const GAMES_HOST = '127.0.0.1' as const;
 const DEFAULT_WORKER_SCRIPT = fileURLToPath(new URL('../../../packages/host/dist/game-cache.js', import.meta.url));
@@ -22,7 +22,7 @@ export interface GamesHostEnv {
   enforceFrameAssetAuth: boolean;
   audioOutput: boolean;
   gamesOrigin?: string;
-  artifactProofSecret?: string;
+  artifactProofSecret: string;
 }
 
 export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnvironment): GamesHostEnv {
@@ -45,7 +45,7 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
       OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', default: 'false' },
       OGM_GAMES_AUDIO_OUTPUT: { kind: 'bool', required: false },
       OGM_GAMES_ORIGIN: { kind: 'string', required: false },
-      OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
+      OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret' },
     },
     environment,
   );
@@ -53,9 +53,6 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
   const host = environment.OGM_GAMES_BIND ?? GAMES_HOST;
   if (requireGameGrants === false) {
     throw new Error('OGM_REQUIRE_GAME_GRANTS cannot be disabled on the games host');
-  }
-  if (enforceFrameAssetAuth && !artifactProofSecret) {
-    throw new Error('OGM_ARTIFACT_PROOF_SECRET is required when OGM_ENFORCE_FRAME_ASSET_AUTH is enabled');
   }
   if (apiInternalUrl) {
     const parsed = new URL(apiInternalUrl);
@@ -70,7 +67,13 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
     )
       throw new Error('OGM_API_INTERNAL_URL must be a loopback HTTP origin');
   }
-  if (!apiInternalUrl) throw new Error('OGM_API_INTERNAL_URL or a valid OGM_API_PORT in api.env is required');
+  if (!apiInternalUrl) {
+    throw new ConfigError(
+      'games',
+      [],
+      [{ name: 'OGM_API_INTERNAL_URL', reason: 'set it or a valid OGM_API_PORT in api.env' }],
+    );
+  }
   if (host !== GAMES_HOST) {
     throw new Error(`OGM_GAMES_BIND must be ${GAMES_HOST}`);
   }
@@ -130,7 +133,7 @@ export function readGitVersion(repositoryDirectory: string = cwd()): string {
 function required(environment: NodeJS.ProcessEnv, name: string): string {
   const value = environment[name]?.trim();
   if (!value) {
-    throw new Error(`${name} is required`);
+    throw new ConfigError('games', [name], []);
   }
   return value;
 }

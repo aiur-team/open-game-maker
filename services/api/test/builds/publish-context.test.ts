@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { createApp } from '../../src/app/app.js';
 import { buildRoutes } from '../../src/builds/routes.js';
@@ -7,9 +8,11 @@ import { schema } from '@ogm/db';
 
 it('binds shared-repository jobs to their registered daemon', async () => {
   const { deps } = world();
-  deps.sqlite
-    .prepare('UPDATE games SET github_owner = ?, github_repo = ? WHERE id = ?')
-    .run('everdred-games', 'gm-g2', ids.game);
+  deps.db
+    .update(schema.games)
+    .set({ githubOwner: 'everdred-games', githubRepo: 'gm-g2', visibility: 'listed', repoVisibility: 'public' })
+    .where(eq(schema.games.id, ids.game))
+    .run();
   const addDaemon = (slug: string, port: number) =>
     deps.db
       .insert(schema.gameDaemons)
@@ -46,8 +49,22 @@ it('binds shared-repository jobs to their registered daemon', async () => {
   expect(await allowed.json()).toEqual({
     path: 'games/castle-game',
     slug: 'castle-game',
-    visibility: 'private',
+    visibility: 'public',
+    assetVisibility: 'public',
     repositoryHash: createHash('sha256').update(REPO.toLowerCase()).digest('hex'),
+    publishedSha: null,
+    publishedReleaseId: null,
+    publishedTag: null,
+  });
+  deps.config.instanceAudience = 'private';
+  expect(await (await request('shared-game')).json()).toMatchObject({
+    visibility: 'public',
+    assetVisibility: 'private',
+  });
+  deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, ids.game)).run();
+  expect(await (await request('shared-game')).json()).toMatchObject({
+    visibility: 'public',
+    assetVisibility: 'public',
   });
   addDaemon('castle-game', 4102);
   expect((await request('shared-game')).status).toBe(404);

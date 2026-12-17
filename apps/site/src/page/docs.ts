@@ -8,8 +8,10 @@ function saved(): string | null {
   }
 }
 
-/* The default entry (/docs/) opens the audience the visitor last chose. */
-if (location.pathname === '/docs/' && saved() === 'agent') location.replace('/docs/agent/');
+/* Netlify also serves the docs entry at /docs without a trailing slash. */
+if (/^\/docs\/?$/.test(location.pathname) && !location.hash && saved() === 'agent') {
+  location.replace('/docs/agent/');
+}
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('.toggle button')) {
   button.addEventListener('click', () => {

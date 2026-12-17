@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { applyHostedCheckRace, testLandingScenarios } from './core-batch-landing.mjs';
+
 const fixture = fileURLToPath(import.meta.url);
 const root = resolve(dirname(fixture), '../../..');
 const repository = 'fixture/core';
@@ -28,6 +30,7 @@ function checkout(tree, revision) {
 }
 
 function commit(tree, file) {
+  mkdirSync(dirname(join(tree, file)), { recursive: true });
   writeFileSync(join(tree, file), `${file}\n`);
   git(tree, 'add', file);
   git(tree, 'commit', '--quiet', '--message', file);
@@ -68,18 +71,67 @@ function required(sha, state) {
   };
 }
 
-function pullAfterLanding(entry, remote) {
+function pullAfterLanding(entry, remote, hiddenMerges) {
+  if (entry.merged || hiddenMerges?.includes(entry.number)) return entry;
   const merged =
     spawnSync('git', ['-C', remote, 'merge-base', '--is-ancestor', entry.head.sha, 'refs/heads/main']).status === 0;
   return merged ? { ...entry, state: 'closed', merged: true } : entry;
+}
+
+function mergeBatch(entry, data, state, remote) {
+  assert.equal(entry.state, 'open');
+  assert.deepEqual(data, { sha: entry.head.sha, merge_method: 'merge' });
+  assert.equal(state.checks[data.sha], 'success', 'the batch must have its own successful required check');
+  assert.equal(git(remote, 'rev-parse', `refs/heads/${entry.head.ref}`), data.sha, 'the merge head must still match');
+  if (state.racingHeadAtMerge) {
+    git(remote, 'update-ref', 'refs/heads/main', state.racingHeadAtMerge);
+    delete state.racingHeadAtMerge;
+  }
+  const main = git(remote, 'rev-parse', 'refs/heads/main');
+  const upToDate = spawnSync('git', ['-C', remote, 'merge-base', '--is-ancestor', main, data.sha]).status === 0;
+  if (state.strictRequired !== false && !upToDate) {
+    writeJson(process.env.CORE_BATCH_FIXTURE, state);
+    console.error('gh: Head branch is out of date (HTTP 405)');
+    process.exit(1);
+  }
+  const tree = git(remote, 'rev-parse', `${data.sha}^{tree}`);
+  const sha = git(remote, 'commit-tree', tree, '-p', main, '-p', data.sha, '-m', `Merge pull request #${entry.number}`);
+  git(remote, 'update-ref', 'refs/heads/main', sha, main);
+  Object.assign(entry, { merged: true, state: 'closed', merge_commit_sha: sha });
+  state.mergeObservations = [];
+  writeJson(process.env.CORE_BATCH_FIXTURE, state);
+  return { sha, merged: true };
 }
 
 function mockGithub(args) {
   assert.ok(!args.includes('--slurp'), 'unknown flag: --slurp');
   const state = readJson(process.env.CORE_BATCH_FIXTURE);
   const remote = process.env.CORE_BATCH_REMOTE;
+  if (state.trackHeads) {
+    for (const entry of state.pulls.filter((pull) => pull.number < 900)) {
+      entry.head.sha = git(remote, 'rev-parse', `refs/heads/${entry.head.ref}`);
+      entry.base.sha = git(remote, 'rev-parse', `refs/heads/${entry.base.ref}`);
+      git(remote, 'update-ref', `refs/pull/${entry.number}/head`, entry.head.sha);
+    }
+    writeJson(process.env.CORE_BATCH_FIXTURE, state);
+  }
   if (args[0] === 'api' && args[1] === 'user') return actor;
   assert.equal(args[0], 'api');
+  if (args[1] === 'graphql') {
+    const query = args.find((value) => value.startsWith('query='));
+    assert.ok(query?.includes('BASE_REF_CHANGED_EVENT'));
+    const numbers = [...query.matchAll(/p(\d+):pullRequest\(number:\d+\)/g)].map((match) => match[1]);
+    return {
+      data: {
+        repository: Object.fromEntries(
+          numbers.map((number) => [
+            `p${number}`,
+            { timelineItems: { nodes: state.restackOrigins?.[number] ? [state.restackOrigins[number]] : [] } },
+          ]),
+        ),
+      },
+    };
+  }
   const endpoint = args.find((value) => value.startsWith(`repos/${repository}/`));
   assert.ok(endpoint, `Unexpected gh command ${args.join(' ')}`);
   const methodIndex = args.findIndex((value) => value === '--method' || value === '-X');
@@ -94,23 +146,51 @@ function mockGithub(args) {
 
   if (method === 'GET') {
     if (kind === 'pulls' && !id) {
+      if (endpoint.includes('state=closed')) {
+        const head = new URLSearchParams(endpoint.split('?')[1]).get('head')?.split(':').at(-1);
+        return (state.closedPulls ?? []).filter((entry) => entry.head.ref === head);
+      }
       const open = state.pulls
-        .map((entry) => pullAfterLanding(entry, remote))
+        .map((entry) => pullAfterLanding(entry, remote, state.hiddenMerges))
         .filter((entry) => entry.state === 'open');
       return open.length > 1 ? paginated(open.slice(0, 1), open.slice(1)) : paginated(open);
     }
     if (kind === 'pulls' && operation === 'reviews') return paginated([]);
-    if (kind === 'pulls')
-      return pullAfterLanding(
+    if (kind === 'pulls') {
+      const response = pullAfterLanding(
         state.pulls.find((entry) => entry.number === Number(id)),
         remote,
+        state.hiddenMerges,
       );
+      if (state.mergeObservations && response.number < 900) {
+        state.mergeObservations.push({ number: response.number, merged: Boolean(response.merged) });
+        writeJson(process.env.CORE_BATCH_FIXTURE, state);
+      }
+      return response;
+    }
     if (kind === 'issues') {
       return state.issues[id] ?? { number: Number(id), title: `Issue ${id}`, labels: [], state: 'open' };
+    }
+    if (path === 'rules/branches/main') {
+      return paginated([
+        {
+          type: 'required_status_checks',
+          parameters: {
+            strict_required_status_checks_policy: state.strictRequired ?? true,
+            required_status_checks: [{ context: 'required' }],
+          },
+        },
+      ]);
+    }
+    if (kind === 'git' && id === 'commits') {
+      const [sha, tree, ...parents] = git(remote, 'show', '--no-patch', '--format=%H %T %P', operation).split(' ');
+      return { sha, tree: { sha: tree }, parents: parents.map((sha) => ({ sha })) };
     }
     if (kind === 'commits' && operation === 'check-runs') {
       const conclusion = state.checks[id];
       if (!conclusion) return paginated({ total_count: 0, check_runs: [] });
+      const batchCheck = state.pulls.some((entry) => entry.number >= 900 && entry.head.sha === id);
+      if (batchCheck && applyHostedCheckRace(state, remote, git)) writeJson(process.env.CORE_BATCH_FIXTURE, state);
       return paginated(
         { total_count: 2, check_runs: [required(id, 'success')] },
         { total_count: 2, check_runs: [{ ...required(id, conclusion), id: 2 }] },
@@ -119,7 +199,7 @@ function mockGithub(args) {
     if (kind === 'commits' && operation === 'statuses') return paginated([]);
     if (kind === 'actions' && id === 'jobs') return { run_id: 500, run_attempt: 1 };
     if (path === 'actions/runs/500/attempts/1/jobs') {
-      return paginated({ jobs: state.hostedJobs ?? [{ name: 'workspace', conclusion: 'failure' }] });
+      return paginated({ jobs: state.hostedJobs ?? [{ name: 'Open Games typecheck', conclusion: 'failure' }] });
     }
     if (kind === 'compare') {
       const [base, head] = id.split('...');
@@ -147,24 +227,13 @@ function mockGithub(args) {
 
   const entry = state.pulls.find((item) => item.number === Number(id));
   assert.ok(entry?.number >= 900, `Unexpected mutation of source PR ${id}`);
+  if (method === 'PUT' && kind === 'pulls' && operation === 'merge') return mergeBatch(entry, data, state, remote);
   if (method === 'PATCH' && kind === 'pulls' && data.state === 'closed') {
     entry.state = 'closed';
     writeJson(process.env.CORE_BATCH_FIXTURE, state);
     return entry;
   }
   throw new Error(`Unexpected mutation ${method} ${path}`);
-}
-
-function mockLanding(args) {
-  const state = readJson(process.env.CORE_BATCH_FIXTURE);
-  const remote = process.env.CORE_BATCH_REMOTE;
-  const main = git(remote, 'rev-parse', 'refs/heads/main');
-  const batchHead = args.find((arg) => arg.endsWith(':refs/heads/main')).split(':')[0];
-  assert.ok(args.includes(`--force-with-lease=refs/heads/main:${main}`), 'landing must lease the tested main');
-  assert.ok(state.pulls.some((entry) => entry.number >= 900 && entry.state === 'open' && entry.head.sha === batchHead));
-  assert.equal(state.checks[batchHead], 'success', 'the batch must have its own successful required check');
-  if (state.racingHead) git(remote, 'update-ref', 'refs/heads/main', state.racingHead, main);
-  return spawnSync(process.env.CORE_BATCH_FIXTURE_REAL_GIT, args, { stdio: 'inherit' }).status;
 }
 
 function mockRunner(runner, tree, base) {
@@ -190,13 +259,14 @@ function mockRunner(runner, tree, base) {
   return 0;
 }
 
-function setup(parent, name, entries) {
+function setup(parent, name, entries, maxSize) {
   const temp = join(parent, name);
   const tree = join(temp, 'source');
   const remote = join(temp, 'remote.git');
   const state = join(temp, 'github.json');
   const queue = join(temp, 'queue');
   const bin = join(temp, 'bin');
+  let restack = false;
   mkdirSync(tree, { recursive: true });
   mkdirSync(remote);
   mkdirSync(bin);
@@ -233,7 +303,7 @@ push=false
 for arg in "$@"; do
   case "$arg" in
     push) push=true ;;
-    *:refs/heads/main) if "$push"; then exec node "$CORE_BATCH_FIXTURE_SCRIPT" land "$@"; fi ;;
+    *:refs/heads/main) if "$push"; then echo 'protected main requires a pull request' >&2; exit 1; fi ;;
   esac
 done
 exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
@@ -246,6 +316,13 @@ exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
     tree,
     remote,
     queue,
+    hasPending: () => existsSync(join(temp, 'state', 'pending.json')),
+    setMaxSize(value) {
+      maxSize = value;
+    },
+    setRestack(value) {
+      restack = value;
+    },
     read: () => readJson(state),
     update(fn) {
       const data = readJson(state);
@@ -262,6 +339,8 @@ exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
           CORE_BATCH_CHECKOUT: root,
           CORE_BATCH_REPO: repository,
           CORE_BATCH_REMOTE: remote,
+          CORE_BATCH_MAX_SIZE: maxSize,
+          CORE_BATCH_RESTACK: restack ? '1' : '0',
           CORE_BATCH_STATE_DIR: join(temp, 'state'),
           CORE_BATCH_QUEUE_FILE: existsSync(queue) ? queue : undefined,
           CORE_BATCH_AIUR_CLI: join(bin, 'aiur-main'),
@@ -287,49 +366,102 @@ function passes(result) {
 function runTests() {
   const temp = mkdtempSync(join(tmpdir(), 'core-batch-test.'));
   try {
-    const healthy = setup(temp, 'healthy', [
-      [101, 'lower', { labels: ['priority:2'] }],
-      [102, 'held', { labels: ['hold-for-look'] }],
-      [103, 'higher', { labels: ['priority:1'], check: 'success' }],
-      [104, 'pc', { labels: ['pc:ci'] }],
-      [105, 'draft', { pull: { draft: true } }],
-      [106, 'hosted-red', { check: 'failure' }],
+    testLandingScenarios(temp, { setup, passes, git, checkout, commit });
+
+    const protectedRestack = setup(temp, 'protected-restack', [[106, 'ops/executor/restack.ts']]);
+    const protectedResult = protectedRestack.run();
+    passes(protectedResult);
+    assert.match(protectedResult.output, /#106: waiting for review of this head/);
+    assert.equal(protectedRestack.read().writes.length, 0);
+
+    const unresolved = setup(temp, 'unresolved-restack', [
+      [151, 'waiting-stack'],
+      [152, 'independent'],
     ]);
-    writeFileSync(healthy.queue, '101\n103\n');
-    healthy.update((current) => {
-      current.pulls[0].body += '\n## UI review\n\nImpeccable: Controls checked.\nDesign: docs/design/controls.md\n';
-      current.pulls[2].body += '\n## UI review\n\nImpeccable: Layout checked.\nDesign: docs/design/layout.md\n';
+    unresolved.update((current) => {
+      current.restackOrigins = {
+        151: {
+          __typename: 'BaseRefChangedEvent',
+          id: 'retarget-151',
+          previousRefName: 'aiur/150',
+          currentRefName: 'main',
+          createdAt: '2026-12-15T00:01:00Z',
+        },
+      };
     });
-    const [lower, , higher] = healthy.read().pulls.map((entry) => entry.head.sha);
-    passes(healthy.run('--dry-run'));
-    assert.equal(healthy.read().writes.length, 0, 'dry-run may not mutate GitHub');
-    assert.equal(git(healthy.remote, 'for-each-ref', 'refs/heads/executor/core-batch/'), '', 'dry-run may not push');
-    healthy.update((data) => (data.runs = []));
-
-    passes(healthy.run());
-    let data = healthy.read();
-    assert.deepEqual(
-      data.runs.map(({ runner, files, parents, base }) => [runner, files, parents, base]),
-      [['pc', ['higher', 'lower'], [lower, higher], healthy.base]],
+    const disabled = unresolved.run('--dry-run');
+    passes(disabled);
+    assert.match(disabled.output, /Core batch on \w+: \[151 152\]/);
+    unresolved.setRestack(true);
+    const heldRestack = unresolved.run();
+    passes(heldRestack);
+    assert.match(heldRestack.output, /Core batch on \w+: \[152\]/);
+    const unrelatedBatch = unresolved.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(unrelatedBatch);
+    assert.equal(
+      git(unresolved.remote, 'diff', '--name-only', unresolved.base, unrelatedBatch.head.sha),
+      'independent',
     );
-    assert.deepEqual(
-      data.writes.map(({ method, path }) => [method, path]),
-      [['POST', 'pulls']],
+
+    const successfulRestack = setup(temp, 'successful-restack', [
+      [153, 'parent'],
+      [154, 'child', { parent: 153 }],
+    ]);
+    const [parent, child] = successfulRestack.read().pulls;
+    checkout(successfulRestack.tree, successfulRestack.base);
+    git(successfulRestack.tree, 'merge', '--quiet', '--no-ff', '-m', 'Land parent', parent.head.sha);
+    const landed = git(successfulRestack.tree, 'rev-parse', 'HEAD');
+    git(
+      successfulRestack.tree,
+      'push',
+      '--quiet',
+      successfulRestack.remote,
+      'HEAD:refs/heads/main',
+      `${parent.head.sha}:refs/heads/${parent.head.ref}`,
+      `${child.head.sha}:refs/heads/${child.head.ref}`,
     );
-    const batch = data.pulls.find((entry) => entry.number === 900);
-    assert.equal(batch.draft, false);
-    assert.match(batch.body, /Impeccable: See the member critiques in #101, #103\./);
-    assert.match(batch.body, /Design: `docs\/design\/controls\.md`, `docs\/design\/layout\.md`/);
-    assert.equal(git(healthy.remote, 'rev-parse', 'refs/heads/main'), healthy.base);
+    successfulRestack.update((current) => {
+      current.pulls = current.pulls.filter((entry) => entry.number !== parent.number);
+      current.pulls[0].base.sha = landed;
+      current.closedPulls = [
+        {
+          ...parent,
+          state: 'closed',
+          merged: true,
+          merged_at: '2026-12-15T00:00:00Z',
+          merge_commit_sha: landed,
+          base: { ...parent.base, sha: successfulRestack.base },
+        },
+      ];
+      current.restackOrigins = {
+        154: {
+          __typename: 'BaseRefChangedEvent',
+          id: 'retarget-154',
+          previousRefName: parent.head.ref,
+          currentRefName: 'main',
+          createdAt: '2026-12-15T00:01:00Z',
+        },
+      };
+      current.trackHeads = true;
+    });
+    successfulRestack.setRestack(true);
+    const rewritten = successfulRestack.run();
+    passes(rewritten);
+    assert.match(rewritten.output, /#154: rebased 1 PR\(s\) onto main/);
+    assert.match(rewritten.output, /Core batch on \w+: \[\]/);
+    const newHead = git(successfulRestack.remote, 'rev-parse', `refs/heads/${child.head.ref}`);
+    assert.notEqual(newHead, child.head.sha);
+    const refreshed = successfulRestack.run();
+    passes(refreshed);
+    assert.match(refreshed.output, /Core batch on \w+: \[154\]/);
+    const refreshedBatch = successfulRestack.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(refreshedBatch);
+    assert.equal(
+      git(successfulRestack.remote, 'show', '-s', '--format=%P', refreshedBatch.head.sha).split(' ')[1],
+      newHead,
+    );
 
-    passes(healthy.run());
-    assert.equal(healthy.read().writes.length, 1, 'pending hosted check must wait');
-    assert.equal(healthy.read().runs.length, 1, 'waiting on a batch does not run CI again');
-    healthy.update((current) => (current.checks[batch.head.sha] = 'success'));
-    passes(healthy.run());
-    assert.equal(git(healthy.remote, 'rev-parse', 'main'), batch.head.sha, 'main must receive the tested commit');
-    for (const head of [lower, higher]) git(healthy.remote, 'merge-base', '--is-ancestor', head, 'main');
-
+    let data;
     const ranked = setup(temp, 'live-queue', [
       [107, 'unranked', { labels: ['priority:1'] }],
       [108, 'second-set', { labels: ['priority:1'] }],
@@ -440,6 +572,29 @@ function runTests() {
       'a ready child cannot bring a held ancestor into the batch',
     );
 
+    const forked = setup(temp, 'fork-ancestor', [
+      [131, 'fork-parent'],
+      [132, 'fork-child', { parent: 131 }],
+      [133, 'independent'],
+    ]);
+    const [forkParent, forkChild] = forked.read().pulls;
+    checkout(forked.tree, forkChild.head.sha);
+    git(forked.tree, 'rm', '--quiet', 'fork-parent');
+    git(forked.tree, 'commit', '--quiet', '-m', 'Remove fork content');
+    const forkChildHead = git(forked.tree, 'rev-parse', 'HEAD');
+    git(forked.tree, 'push', '--quiet', forked.remote, 'HEAD:refs/pull/132/head');
+    git(forked.tree, 'merge-base', '--is-ancestor', forkParent.head.sha, forkChildHead);
+    assert.equal(git(forked.tree, 'ls-tree', '--name-only', forkChildHead, 'fork-parent'), '');
+    forked.update((current) => {
+      current.pulls[0].head.repo.full_name = 'fixture/fork';
+      current.pulls[1].head.sha = forkChildHead;
+      current.checks[forkChildHead] = 'queued';
+    });
+    passes(forked.run());
+    const forkBatch = forked.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(forkBatch);
+    assert.equal(git(forked.remote, 'diff', '--name-only', forked.base, forkBatch.head.sha), 'independent');
+
     const readyStack = setup(temp, 'ready-ancestor', [
       [141, 'ready-parent'],
       [142, 'ready-child', { parent: 141 }],
@@ -466,28 +621,6 @@ function runTests() {
       'independent',
       'a child cannot reintroduce an ancestor rejected during bisection',
     );
-
-    const movedBase = setup(temp, 'base-drift', [[123, 'one']]);
-    passes(movedBase.run());
-    checkout(movedBase.tree, movedBase.base);
-    const newBase = commit(movedBase.tree, 'concurrent merge');
-    git(movedBase.tree, 'push', '--quiet', movedBase.remote, 'HEAD:refs/heads/main');
-    movedBase.update((current) => (current.checks[current.pulls.at(-1).head.sha] = 'success'));
-    movedBase.run();
-    assert.equal(movedBase.read().pulls.find((entry) => entry.number === 900).state, 'closed');
-    assert.equal(git(movedBase.remote, 'rev-parse', 'main'), newBase, 'stale batch base cannot land');
-
-    const racing = setup(temp, 'lease-race', [[136, 'one']]);
-    passes(racing.run());
-    checkout(racing.tree, racing.base);
-    const racer = commit(racing.tree, 'other merge');
-    git(racing.tree, 'push', '--quiet', racing.remote, 'HEAD:refs/heads/concurrent-merge');
-    racing.update((current) => {
-      current.checks[current.pulls.at(-1).head.sha] = 'success';
-      current.racingHead = racer;
-    });
-    racing.run();
-    assert.equal(git(racing.remote, 'rev-parse', 'main'), racer, 'the lease must preserve a merge racing the push');
 
     const hosted = setup(temp, 'hosted-red', [[125, 'first head']]);
     passes(hosted.run());
@@ -561,8 +694,6 @@ if (command === 'aiur-main') {
   console.log(args.includes('--paginate') ? response : JSON.stringify(response));
 } else if (command === 'pc' || command === 'nuc') {
   process.exitCode = mockRunner(command, ...args);
-} else if (command === 'land') {
-  process.exitCode = mockLanding(args);
 } else {
   runTests();
 }

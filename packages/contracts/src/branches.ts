@@ -59,7 +59,11 @@ export const MergePlanSchema = z.looseObject({
   id: StableIdSchema,
   gameId: GameIdSchema,
   sourceBranchId: StableIdSchema,
-  /** Set when the source version belongs to another game: a variant's change offered back to its original. */
+  /** Source revision captured when this merge plan was created. */
+  sourceHeadRev: RevisionSchema.optional(),
+  /** Immutable source build used by an offer, even if its branch advances. */
+  sourceBuildId: StableIdSchema.optional(),
+  /** Set when the source version belongs to another game: a fork's change offered back to its original. */
   sourceGameId: GameIdSchema.optional(),
   targetBranchId: StableIdSchema,
   baseRev: RevisionSchema,

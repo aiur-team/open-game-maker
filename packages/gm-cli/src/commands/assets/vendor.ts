@@ -1,14 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, rename, rm } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
+import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
+import { derivativeFailures } from '@ogm/game-repo-template';
 
+import { checkedGameInventory } from '../../asset-inventory.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
 import { readLock, sha256File, writeLock } from '../../lock.js';
-import { entrySource, repoPaths, resolveEntry, type Locations, type ResolvedFile } from '../../resolve.js';
+import {
+  entrySource,
+  isLibraryVendor,
+  repoPaths,
+  resolveEntry,
+  type Locations,
+  type ResolvedFile,
+} from '../../resolve.js';
 
 type Refusal = { id: string; rule: string; detail: string; fix: string };
 type PlannedFile = ResolvedFile & { destination: string; repoPath: string; present: boolean };
@@ -211,9 +221,9 @@ async function applyPlans(cwd: string, lock: AssetsLock, plans: VendorPlan[]): P
 
 export const command: GmCommand = {
   name: 'assets vendor',
-  summary: 'copy redistributable locked assets into this game repo',
+  summary: 'copy redistributable game-owned assets; library packs must stay on the host',
   usage: '<id...>',
-  example: 'assets vendor t1:kenney-mini-dungeon/character-orc@2.0',
+  example: 'assets vendor t3:coin-hop/model/door',
   flags: {},
   async run(ctx, args) {
     const ids = [...new Set(args)];
@@ -222,6 +232,66 @@ export const command: GmCommand = {
     if (lock === null) throw new UsageError('assets.lock.json not found', 'gm assets use <id>');
 
     const byId = new Map(lock.assets.map((entry) => [entry.id, entry]));
+    const library = ids.find((id) => byId.has(id) && isLibraryVendor(id));
+    if (library) throw new UsageError('library assets must be referenced, not vendored', `gm assets use ${library}`);
+    const hashes = (entry: LockEntry) => [entry.sha256, ...(entry.files ?? []).map((file) => file.sha256)];
+    const wanted = new Set(ids.flatMap((id) => (byId.has(id) ? hashes(byId.get(id)!) : [])));
+    const forbidden = new Set(
+      lock.assets
+        .filter(
+          (entry) => entry.source === 'library' || (entry.source === 'blob' && entry.rights.redistribution !== 'free'),
+        )
+        .flatMap(hashes),
+    );
+    if ([...wanted].some((hash) => forbidden.has(hash))) {
+      throw new UsageError('library asset or restricted blob bytes cannot be vendored', 'gm assets use <id>');
+    }
+    if (wanted.size > 0) {
+      try {
+        const snapshot = new Map<string, number>();
+        for (const entry of lock.assets.filter(
+          (asset) => entrySource(asset) === 'vendored' || ids.includes(asset.id),
+        )) {
+          const result = await resolveEntry(entry, {
+            cwd: ctx.cwd,
+            assetsRoot: ctx.assetsRoot,
+            blobRoot: ctx.blobRoot,
+          });
+          if (!result.ok) {
+            ctx.err(refusalLine({ id: entry.id, rule: result.rule, detail: result.detail, fix: result.fix }));
+            return EXIT.usage;
+          }
+          for (const file of result.files) {
+            const size = (await stat(file.absolute)).size;
+            if (size > 25 * 1024 * 1024) {
+              throw new UsageError(`${file.path} exceeds 25 MiB`, `gm assets why ${entry.id}`);
+            }
+            const path = entrySource(entry) === 'vendored' ? file.path : vendorPath(entry, file.path);
+            if (path !== null) snapshot.set(path, size);
+          }
+        }
+        if ([...snapshot.values()].reduce((sum, size) => sum + size, 0) > 64 * 1024 * 1024) {
+          throw new UsageError('vendored game assets exceed 64 MiB in total', 'gm assets vendor <id>');
+        }
+        const { inventory } = await checkedGameInventory(ctx.cwd, ctx.assetsRoot);
+        const sources = inventorySources(inventory);
+        const proposed = lock.assets.map((entry) =>
+          ids.includes(entry.id) ? { ...entry, source: 'vendored' as const } : entry,
+        );
+        const failure = derivativeFailures(proposed, [], sources)[0];
+        if (failure) throw new UsageError(failure.detail, `gm assets why ${failure.entry.id}`);
+        for (const hash of inventoryMatches(inventory, wanted, lock.assets)) forbidden.add(hash);
+      } catch (error) {
+        if (error instanceof UsageError) throw error;
+        throw new UsageError(
+          error instanceof Error ? error.message : 'asset inventory unavailable',
+          'gm assets inventory',
+        );
+      }
+    }
+    if ([...wanted].some((hash) => forbidden.has(hash))) {
+      throw new UsageError('library asset or restricted blob bytes cannot be vendored', 'gm assets use <id>');
+    }
     const held = new Map<string, string>(
       lock.assets.flatMap((entry) => repoPaths(entry).map((path) => [path.replaceAll('\\', '/'), entry.id] as const)),
     );

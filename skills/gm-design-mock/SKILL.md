@@ -78,4 +78,5 @@ a mock, an in-engine render offered as a mock, an option without media, a built-
 - `gm check images` when the round adds or changes an image slot in `gm.manifest.json`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check`, `gm design spec`, `gm check images`, `gm context`, `gm decisions answer`, `gm design current`, `gm look check`, `gm options check`.

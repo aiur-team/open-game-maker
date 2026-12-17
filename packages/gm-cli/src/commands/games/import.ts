@@ -5,8 +5,11 @@ import { resolve } from 'node:path';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { loadSupportedGamesCatalog } from '../../external-import/catalog.js';
+import { importFlowFlags, isImportFlow, runImportFlow } from '../../external-import/flow-cli.js';
 import { forkImport } from '../../external-import/import.js';
 import { parseRecipe } from '../../external-import/recipe.js';
+
+const legacyFlags = ['recipe', 'owner', 'name', 'checkout', 'catalog', 'entry', 'release'];
 
 function catalogRelease(cwd: string, { catalog, entry, release }: Record<string, unknown>) {
   if (catalog === undefined && entry === undefined && release === undefined) return undefined;
@@ -30,10 +33,13 @@ function catalogRelease(cwd: string, { catalog, entry, release }: Record<string,
 
 export const command: GmCommand = {
   name: 'games import',
-  summary: 'fork an external game at a reviewed upstream pin',
+  summary: 'import a reviewed GitHub source into a private standalone game',
   usage:
+    '<url> --slug <slug> --dry-run [--title <title>] [--state-dir <dir>] | ' +
+    '(--apply <plan-id> | --resume <run-id> [--from-api]) [--rights <file>] [--host <file>] [--state-dir <dir>] | ' +
     '--recipe <file> --owner <github-owner> --checkout <new-path> [--name <fork-name>] [--catalog <file> --entry <id> --release <version>]',
   flags: {
+    ...importFlowFlags,
     recipe: { type: 'string', help: 'operator-reviewed local JSON import recipe' },
     owner: { type: 'string', help: 'GitHub account or organization that will own the fork' },
     name: { type: 'string', help: 'fork repository name (default the upstream name)' },
@@ -43,12 +49,12 @@ export const command: GmCommand = {
     release: { type: 'string', help: 'exact supported release version from the catalog' },
   },
   async run(ctx, args, flags) {
-    if (
-      args.length ||
-      typeof flags.recipe !== 'string' ||
-      typeof flags.owner !== 'string' ||
-      typeof flags.checkout !== 'string'
-    )
+    if (isImportFlow(args, flags)) {
+      if (legacyFlags.some((flag) => flags[flag] !== undefined))
+        throw new UsageError('URL imports and recipe forks use separate options', 'gm help games import');
+      return runImportFlow(ctx, args, flags);
+    }
+    if (typeof flags.recipe !== 'string' || typeof flags.owner !== 'string' || typeof flags.checkout !== 'string')
       throw new UsageError('recipe, owner and checkout are required', 'gm help games import');
     const selected = catalogRelease(ctx.cwd, flags);
     let bytes: Buffer;

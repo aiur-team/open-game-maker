@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withGamesCacheBrowser } from '../../qa.js';
 import { operatorArtifactRead } from '../../qa-artifact-access.js';
@@ -34,7 +34,7 @@ export const command: GmCommand = {
   usage: '[--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]',
   example: 'qa games-cache --origin https://app.example.com --game blobs --json',
   flags: {
-    origin: { type: 'string', help: 'production app origin (default OGM_APP_ORIGIN in api.env)' },
+    origin: { type: 'string', help: 'app origin (default: the QA origin, the tailnet preview)' },
     game: { type: 'string', default: 'blobs', help: 'game slug to measure (default: blobs)' },
     'after-publish': { type: 'string', help: 'compare this published build with the previous build' },
   },
@@ -42,7 +42,7 @@ export const command: GmCommand = {
     if (args.length) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help qa games-cache');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const api = readEnvFile(join(envDir, 'api.env'));
-    const configuredOrigin = api.OGM_APP_ORIGIN ?? ctx.env?.OGM_APP_ORIGIN;
+    const configuredOrigin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir });
     const origin = (flags.origin as string | undefined)?.replace(/\/$/u, '') ?? configuredOrigin;
     const game = flags.game as string;
     if (!origin)
@@ -62,7 +62,7 @@ export const command: GmCommand = {
       throw new UsageError('--origin must be an origin without a path or credentials', 'gm help qa games-cache');
     if (!matchesConfiguredOrigin(origin, configuredOrigin))
       throw new UsageError(
-        '--origin must match OGM_APP_ORIGIN in api.env to protect the QA session',
+        '--origin must match the QA app origin (the tailnet preview) to protect the QA session',
         'gm help qa games-cache',
       );
 

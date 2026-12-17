@@ -1,8 +1,8 @@
 import {
   browserCountOrder,
   browserMatches,
+  browserPathForQuery,
   browserViews,
-  catalogBrowserPath,
   isBrowserAudio,
   type BrowserCategory,
   type BrowserNode,
@@ -895,7 +895,7 @@ function* searchCatalogPageSteps(
   const root = browse?.path.length === 0;
   const describe = (asset: CatalogAsset, amount: number, samples: readonly CatalogAsset[] = [asset]) => {
     if (!browse || amount === 0) return;
-    const path = catalogBrowserPath(asset, generatedSets.get(asset));
+    const path = browserPathForQuery(asset, browse, generatedSets.get(asset));
     const next = path[browse.path.length];
     trail = path.slice(0, browse.path.length);
     if (path[1]?.id === 'pixel' && browse.path.length >= 2) for (const view of browserViews(asset)) views.add(view);
@@ -981,7 +981,7 @@ function* searchCatalogPageSteps(
       const atlasCategories =
         includeFacets &&
         browse?.mode === 'categories' &&
-        (categories.size > 0 || browse.path.length < catalogBrowserPath(exemplar).length);
+        (categories.size > 0 || browse.path.length < browserPathForQuery(exemplar, browse).length);
       // Navigation only needs a few representatives. Alphabetical ordering applies to asset result pages.
       const atlasSort = atlasCategories || browse?.mode === 'facets' ? undefined : sort;
       const atlasRanked = normalized.length > 0 || !!atlasSort;

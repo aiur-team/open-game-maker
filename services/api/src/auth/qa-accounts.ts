@@ -4,8 +4,10 @@ import { schema, type Db } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
 import { normalizeEmail } from './access.js';
 
-// Three QA accounts exist, one per account type (#2953). No code path makes any other.
-export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'player'] as const;
+export { isQaAddedBy } from '@ogm/contracts';
+
+// One fixed account per role. The platform QA account has read-only review access.
+export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'player', 'qa'] as const;
 export type QaAccountRole = (typeof QA_ACCOUNT_ROLES)[number];
 
 // A QA session ends this long after it was minted, however much it is used.
@@ -13,9 +15,6 @@ export const QA_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const qaAccountEmail = (role: QaAccountRole, appOrigin: string) =>
   `qa-health-${role}@${new URL(appOrigin).hostname}`;
-
-// `allowed_users.added_by` as QA code writes it, including the retired invite check's `<admin>:qa:<run>`.
-export const isQaAddedBy = (addedBy: string) => addedBy === 'qa' || addedBy === 'qa-health' || addedBy.includes(':qa:');
 
 /** Every QA account's address. They never appear in another account's lists. */
 export function qaEmails(db: Db): Set<string> {

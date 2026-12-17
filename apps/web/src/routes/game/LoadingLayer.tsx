@@ -3,12 +3,14 @@ import { VIEWPORTS, type ViewportId } from '@ogm/contracts/browser';
 
 import { GlassProgress } from '../../components/glass';
 import type { GameFrameState } from '../../features/editor/frame';
+import { apiMediaProps, apiOrigin, apiResourceUrl, apiUrl } from '../../lib/api/origin';
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
 import type { DisplayImage, GameSummary } from '../games/types';
 
 type LoadingGame = {
   title: string;
+  releaseState?: GameSummary['releaseState'];
   coverUrl?: string | null;
   logoUrl?: string | null;
   logoInArt?: boolean;
@@ -88,6 +90,7 @@ export function LoadingLayer({
   return (
     <div
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
+      data-coming-soon={game.releaseState === 'coming_soon' || undefined}
     >
       <div className="game-loading-cover">
         <Cover game={game} />
@@ -125,12 +128,12 @@ function fallbackUrl(path: string, gameId?: string, buildId?: string): string | 
   try {
     const url = new URL(path, window.location.origin);
     if (
-      url.origin === window.location.origin &&
+      (url.origin === window.location.origin || url.origin === apiOrigin) &&
       url.pathname.startsWith('/api/v1/artifacts/media/d/') &&
       /\.(png|webp|avif)$/u.test(url.pathname)
     ) {
       if (url.pathname.endsWith('.png')) url.searchParams.set('loadingPreview', '1');
-      return `${url.pathname}${url.search}`;
+      return apiUrl(`${url.pathname}${url.search}`);
     }
     const gamesOrigin = new URL(import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000').origin;
     if (url.origin !== gamesOrigin) return undefined;
@@ -143,7 +146,8 @@ function fallbackUrl(path: string, gameId?: string, buildId?: string): string | 
     const build = scoped?.[2] ?? scoped?.[4] ?? (shared ? buildId : undefined);
     const file = scoped?.[5] ?? (shared ? `a/${shared[1]}` : undefined);
     if (!game || !build || !file || file.split('/').some((part) => part === '.' || part === '..')) return undefined;
-    return `/api/v1/artifacts/media/d/${encodeURIComponent(game)}/${encodeURIComponent(build)}/${file}${file.endsWith('.png') ? '?loadingPreview=1' : ''}`;
+    const query = file.endsWith('.png') ? '?loadingPreview=1' : '';
+    return apiUrl(`/api/v1/artifacts/media/d/${encodeURIComponent(game)}/${encodeURIComponent(build)}/${file}${query}`);
   } catch {
     return undefined;
   }
@@ -209,7 +213,7 @@ function ResponsiveLoadingArt({
 }) {
   const staged = Object.keys(art) as ViewportId[];
   const set = (image: DisplayImage, format: 'avif' | 'webp' | 'png') =>
-    image.sources[format].map(({ path, width }) => `${path} ${width}w`).join(', ');
+    image.sources[format].map(({ path, width }) => `${apiResourceUrl(path)} ${width}w`).join(', ');
   const portrait = art[closestLoadingVariant('phone-portrait', staged)!]!;
   const fallback =
     (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.png[0]?.path) ?? EMPTY_ART;
@@ -237,7 +241,7 @@ function ResponsiveLoadingArt({
         ];
       })}
       <img
-        src={fallback}
+        {...apiMediaProps(fallback)}
         alt=""
         fetchPriority={fill ? undefined : 'high'}
         onLoad={() => onStatus?.('ready')}

@@ -1,4 +1,6 @@
 import type { CatalogAsset } from './catalog.js';
+import { ATLAS_COLLECTION_ID } from './atlas-identity.js';
+import { catalogTaxonomy, catalogTaxonomyEvidence } from './catalog-taxonomy.js';
 import { loadFamilies, packsOfFamily, type StyleSet } from './families.js';
 
 export type BrowserNode = { id: string; label: string };
@@ -20,33 +22,45 @@ const flat = { id: 'flat2d', label: '2D' };
 const families = loadFamilies();
 const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
 const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
+const taxonomySets = new Map([...packSets].map(([id, set]) => [id, set.id]));
 const packFamilies = new Map(families.flatMap((family) => packsOfFamily(family).map((id) => [id, family.id] as const)));
 const node = (id: string, label: string): BrowserNode => ({ id, label });
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const cache = new WeakMap<CatalogAsset, BrowserNode[]>();
 
+function unclassifiedLook(asset: CatalogAsset): BrowserNode {
+  return asset.kind === 'model' || asset.kind === 'animation' ? hd : flat;
+}
+
 function styleOf(asset: CatalogAsset, set: StyleSet | undefined): BrowserNode {
   const style = asset.style && asset.style !== 'any' ? asset.style : packFamilies.get(asset.pack.id);
   if (style === 'pixel-art' || style === 'isometric-2d' || set?.picker_families?.includes('pixel-art')) return pixel;
   if (style?.endsWith('-low-poly')) return lowPoly;
-  if (style === 'photoreal' || asset.kind === 'model' || asset.kind === 'animation') return hd;
-  return flat;
+  return style === 'photoreal' ? hd : unclassifiedLook(asset);
 }
 
 function visualCategory(asset: CatalogAsset): BrowserNode {
   const type = asset.type ?? '';
   if (asset.kind === 'ui-kit' || asset.kind === 'font') return node('ui', 'UI');
   if (asset.kind === 'effect') return node('effects', 'Effects');
+  const sheet =
+    asset.kind !== 'map' && asset.pack.id.startsWith('smallscaleint-')
+      ? catalogTaxonomyEvidence(asset)?.subkind
+      : undefined;
+  if (sheet === 'character')
+    return catalogTaxonomy(asset, taxonomySets).content === 'monsters'
+      ? node('monsters', 'Monsters')
+      : node('characters', 'Characters');
+  if (sheet === 'environment') return node('environment', 'Environment');
+  if (sheet === 'item') return node('items', 'Items');
+  if (sheet === 'unknown') return node('other', 'Other');
   if (/^(monster|enemy|creature|boss|undead)s?$/.test(type)) return node('monsters', 'Monsters');
   if (/^(character|player|humanoid|npc|animal)s?$/.test(type)) return node('characters', 'Characters');
-  if (
-    asset.kind === 'tile' ||
-    asset.kind === 'map' ||
-    /^(environment|building|terrain|nature|tileset|scenery)s?$/.test(type)
-  )
-    return node('environment', 'Environment');
+  if (asset.kind === 'map') return node('environment', 'Environment');
   if (/^(item|prop|weapon|furniture|accessory|equipment|collectible|vehicle)s?$/.test(type))
     return node('items', 'Items');
+  if (asset.kind === 'tile' || /^(environment|building|terrain|nature|tileset|scenery)s?$/.test(type))
+    return node('environment', 'Environment');
   return node('other', 'Other');
 }
 
@@ -96,12 +110,28 @@ export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): 
 }
 
 export function browserViews(asset: CatalogAsset): readonly string[] {
-  if (asset.povFit?.length) return asset.povFit;
-  return asset.style === 'isometric-2d' ? ['iso'] : [];
+  if (asset.id === ATLAS_COLLECTION_ID) return [];
+  return catalogTaxonomy(asset, taxonomySets).views;
+}
+
+/** Keep saved pack paths working when curation moves a pack into a set. */
+export function browserPathForQuery(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): BrowserNode[] {
+  const path = catalogBrowserPath(asset, inheritedSet);
+  const [branch, look, group] = path;
+  const [requestedBranch, requestedLook, requestedGroup] = query.path;
+  const pack = asset.pack;
+  if (requestedGroup !== pack.id || requestedBranch !== branch?.id || (branch !== visual && branch !== animation))
+    return path;
+  const canonicalLook = look?.id === requestedLook;
+  if (canonicalLook && (group?.id === pack.id || styles.has(pack.id))) return path;
+  const aliasLook = canonicalLook ? look : unclassifiedLook(asset);
+  return aliasLook?.id === requestedLook && aliasLook
+    ? [branch, aliasLook, node(pack.id, pack.title), ...path.slice(3)]
+    : path;
 }
 
 export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {
-  const path = catalogBrowserPath(asset, inheritedSet);
+  const path = browserPathForQuery(asset, query, inheritedSet);
   return (
     query.path.every((id, i) => path[i]?.id === id) &&
     (!query.view || (path[1]?.id === 'pixel' && browserViews(asset).includes(query.view)))

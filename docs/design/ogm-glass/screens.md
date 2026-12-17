@@ -17,14 +17,16 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
 | New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
 | New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
-| New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary | #2580 |
+| New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary groups wanted and unwanted choices into separate dark, divided lists. | #2580, #2929 |
 | New Game Fonts | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NgFontsLandscape, NgFontsDesktop | existing | `/new?step=fonts` FontsStep | #2580 |
 | New Game Logo | [NgLogo, NgLogoLandscape, NgLogoDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | `/new?step=logo`, step 10 of 11 between Sound and Talk. The separate logo chat generates transparent images and accepts optional catalogue font feedback. Skip uses the first generated option. | #2590 |
 | New Game interview | [NewGameChat](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-NewGameChat) | existing | `/new?step=talk` ScopeChat, with draft Command replies and the shared composer | #1424, #1412, #1413, #2580 |
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability. StudioMenu uses the translucent 48 px GlassOrb with a 22 px hamburger, 14 px inside the top and right safe insets. The deeper glass fill keeps the icon legible over bright artwork. When the game exposes Back, it aligns with Menu. | #1420, #1394, #2395, #2582 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Handheld text entry | [PlayerName](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName), [PlayerName640](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName640) | approved | `host.textEntry` overlay, `packages/host/src/text-entry-view.ts` | #2711 |
-| Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
+| Play view, virtual cursor | [Cursor](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-Cursor), [CursorDrag](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorDrag), [CursorPad](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPad), [CursorPortrait](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPortrait) | R6 | Host `TouchOverlay`, preview in `/admin/ui#host-pointer` | #2701 |
+| Play view, PC control legend | [CursorPC](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPC) | R7 | Host `TouchOverlay` with declared PC bindings, preview in `/admin/ui#host-pointer` | #2701 |
+| Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family. More includes Share this moment for signed-in players when the build supports snapshots. | #1420, #2155, #3143 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |
 | Steam Deck download and guide | [ExportDeck](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ExportDeck), [ExportDeckDone](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ExportDeckDone) | existing | PlatformHud → More → Download, `features/handheld-export/DeckExportSheet` | #2683 |
 | Editor | [Editor](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Editor) | existing | `/g/:id?mode=edit` EditWorkspace, features/editor | #1420 (chrome), #1449 |
@@ -56,9 +58,10 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Game access | [Game access](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#page-access) | Round 2 | Owner's game access list; Admin users and invite | #1497 |
 | Versions + rollback | [Versions](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Versions) | future | `/g/:id/versions`, releases | #1453 |
 | Cloud saves | [Saves, SavesSlot, SavesLandscape, SavesDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | Pause menu → More → Saves (`SaveSlotsSheet`) | #2618, #1454 |
+| Imported save recovery | [Save recovery](../ux-canvas/project/SavesRecovery1386.dc.html) | existing | Pause menu → More → Saves (`SaveRecoverySheet`) | #1386 |
 | Forks + contributions | [Forks](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Forks) | future | `/g/:id/merge` | #1455 |
 | Map builder browse | [MapBrowse](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-MapBrowse) | future | editor/library, map | #1459 |
-| External games | [ExternalGames](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ExternalGames) | future | none | #1379, #1380, #1386 |
+| External games | [ExternalGames](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ExternalGames) | implemented | Games → imported game → settings cog → Source & updates; `/all/game/:gameId/source` | #2958, #1379, #1380, #1386 |
 | Model + effort | [ModelSettings](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ModelSettings) | future | none | #1458 |
 | Home, one game per row with opt-in scroll parallax (second list style, awaiting review) | [GamesListOpen](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GamesListOpen), [GamesListClosed](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GamesListClosed), [GamesListLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GamesListLandscape), [GamesListTablet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GamesListTablet); interactive states in `prototypes/ogm-glass/GamesList.html` | existing restyle | `/all` GamesScreen, GameDetail | #1639; builds with #1638, #1633 |
 | Game settings behind a cog (awaiting review): Versions with Publish inside, Activity, Access | [AccessEntry](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-AccessEntry), [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet), [Versions](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Versions) | existing restyle | GameDetail actions, releases PublishDialog, `/g/:id/versions` | #1639; supersedes the Publish artboard |
@@ -81,6 +84,9 @@ People links to All agents, Mail and Import a game. Mail and Import open full-wi
 
 Admins and maintainers use the game cog's Settings for release, early access and moderation. They can reopen Settings
 for a game marked Delisted in their Games library.
+
+**2026-12-14 (#2974).** Top navigation floats in place while lists scroll underneath. Use the shared pinned navigation
+and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 
@@ -150,4 +156,4 @@ In New Game, Genre shows “Pick up to 3” and three selection dots above Next.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

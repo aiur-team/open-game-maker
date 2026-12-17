@@ -1,0 +1,1785 @@
+{
+ "AccessEntry": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "Prod opens the game tools inline inside the opened game card as a 2x2 tile grid (Activity, Versions, Variants, Access); design is a bottom sheet titled with the game name with a card list (Versions with live/testing line, Activity with working/needs-you counts, Access with people count, Download)",
+   "Prod tile says Variants; design has no Variants row (forks live elsewhere)",
+   "No Download row in prod (handheld export entry)",
+   "No status sublines for Versions and Activity in prod"
+  ],
+  "covering_tickets": [
+   2966,
+   2933,
+   3037
+  ],
+  "uncovered": [],
+  "note": "gaps.md recorded pick 'prod' (#2041 approved settings design), but the r7 canvas changed AccessEntry to card lists plus Download; the two conflict and need Kevin's call. Captured on QA Review (QA account owns only that game)."
+ },
+ "ExportMorePlayer": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
+  "differences": [
+   "Player's opened game card has no settings cog at all, so there is no player settings sheet and no Download row"
+  ],
+  "covering_tickets": [
+   2933,
+   3037
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 etc.) were closed as superseded by #2933 on 12-14; the design still shows a Download row."
+ },
+ "Versions": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/versions",
+  "differences": [
+   "Prod is a full page with a text 'Back' pill, '1 of 5' counter, 'New version from here', a Publish card with 'Coming soon / Card on home' toggle, Releases row and a 'main' branch card with Switch to main / Play / Edit main; design is a sheet with a Private/Soon/Playable segmented control, a Main row and an accordion list of versions (v3.0.0 Live) with Play and bullet changelogs",
+   "No changelog bullets per version in prod",
+   "Prod uses separate rounded cards; design uses one card list",
+   "Back button is a text pill in prod, an orb in design"
+  ],
+  "covering_tickets": [
+   2969
+  ],
+  "uncovered": [],
+  "note": "#2969 (open) covers changelogs, list component and semver; its body should name the Versions board as the layout target, including the Private/Soon/Playable control replacing the Publish card + Card-on-home toggle."
+ },
+ "Forks": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Variants)",
+  "differences": [
+   "Prod 'Variants' tool opens an empty panel (header only) inside the game card",
+   "No Original card, fork list with Play, Offered back section, or 'Make my own version' button"
+  ],
+  "covering_tickets": [
+   2966,
+   2967
+  ],
+  "uncovered": [],
+  "note": "#2967 asks for a new Forks design (version tree, fork card, merge estimate) beyond this board."
+ },
+ "Access": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Access)",
+  "differences": [
+   "Prod shows Access inline inside the opened game card; design is a full screen with Back orb and title",
+   "Prod Hide/Play/Edit are icon orbs; design uses labelled Hide/Play/Edit segmented pills",
+   "Design shows the owner as a separate card at top; prod lists the owner/admin inside the user list",
+   "Prod has an Invited section and 'Invite by email' row (not on the board)"
+  ],
+  "covering_tickets": [],
+  "uncovered": [
+   "Access as its own screen with labelled Hide/Play/Edit segments and an owner card (design Access)"
+  ],
+  "note": "gaps.md pick was 'prod layout, canvas user list' (#2041 + #2583, both closed). If that split pick stands, prod matches the user-list half and only the role-avatar colours need checking; the design board itself differs."
+ },
+ "AssetScope": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope",
+  "differences": [
+   "Layout, tabs (Artists/Styles/Packs), 2-column tile grid with checkboxes and counts match",
+   "Prod thumbnails are raw sheet crops (e.g. Leartes purple tile, empty Hivemind/Chierit tiles) where design shows curated art"
+  ],
+  "covering_tickets": [
+   2252,
+   2426
+  ],
+  "uncovered": [],
+  "note": "Close-candidate evidence for #2382 (already closed). Thumbnail gaps are asset backlog."
+ },
+ "AssetScopeStyles": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope (Styles)",
+  "differences": [
+   "Same layout as design; style tiles show packs' raw sheets instead of curated thumbnails"
+  ],
+  "covering_tickets": [
+   2252
+  ],
+  "uncovered": [],
+  "note": ""
+ },
+ "NgGenre": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=genre",
+  "differences": [
+   "Prod keeps the GM logo and a menu orb in the header; design has only the Back orb and title",
+   "Prod has a 16th option 'Tabletop' (design 15 options)",
+   "Otherwise matches: tile grid, Pick up to 3 dots, Skip and arrow"
+  ],
+  "covering_tickets": [
+   2934
+  ],
+  "uncovered": [],
+  "note": "#2580 closed (merged). Tabletop may be newer than the board; flag for the canvas."
+ },
+ "NgVibe": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=vibe",
+  "differences": [
+   "Layout, 12 options, Pick up to 3 dots, Skip and arrow match (selection state differs only)"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "#2580 closed: done in prod."
+ },
+ "NgLook": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=family",
+  "differences": [
+   "Prod tiles show a line icon on an empty card; design shows each family's art thumbnail with a pack count badge",
+   "Prod has no 'AI-generated' toggle row above Skip/Next"
+  ],
+  "covering_tickets": [
+   3042
+  ],
+  "uncovered": [],
+  "note": "#2580 (closed) claimed New Game parity; the art may be missing because of catalogue thumbnails under load. Recheck when the host is idle before filing."
+ },
+ "NgWorld": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=world",
+  "differences": [
+   "Layout and 12 options match"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "NgPlayers": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=players",
+  "differences": [
+   "Solo / Multiplayer / Other tiles match"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "Account": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all (menu orb)",
+  "differences": [
+   "No Account screen in prod: the menu orb opens a sheet (Minerals/Gas pill, Tasks, Activity, Catalogue, Report a bug, Settings, Sign out)",
+   "Account content (avatar, name, email, Role pills, View the app as) lives at the top of /settings instead",
+   "No 'Sign-in' section listing passkeys (with Add) and email link anywhere in prod"
+  ],
+  "covering_tickets": [
+   2948,
+   3041
+  ],
+  "uncovered": [],
+  "note": "gaps.md marked Account shipped-matches via SettingsAccount.tsx; the role/view-as half is in /settings, but the board's own screen and sign-in methods are not. #2948 is about passkeys on the preview, not this section."
+ },
+ "Join": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/join (signed in); /join signed out redirects to /signin?next=/join",
+  "differences": [
+   "Without a live invite token prod /join shows 'Join room' (room code or invite link); the invite screen itself could not be reached",
+   "Design 'You're invited' card with Play / Make games chips, email field, Join, and 'Join with a passkey' could not be compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Not reachable: needs a live invite token, and agents never create invites (Kevin does invites). ProdJoinInvalid covers the bad-token state."
+ },
+ "EditMenu": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit (menu orb)",
+  "differences": [
+   "Prod title reads 'Menu'; design shows the game name",
+   "Prod: green Play orb alone, then a full-width grey Leave pill with arrow icon; design: Play (green) and Leave (red, exit door) side by side, half width each",
+   "Prod adds a Tasks row (count badge) and Access and Settings tiles; design shows Activity, Versions, Variants only",
+   "Bottom orbs (sound, chat, bug, more) match"
+  ],
+  "covering_tickets": [
+   2971,
+   2975,
+   2966
+  ],
+  "uncovered": [],
+  "note": "Captured on QA Review (setup failed, so the editor behind is blank). Tasks row and the extra tiles may be intended (#2975 keeps Tasks); confirm the canvas matches before building. On Goblin Cellar the pre-boot menu is titled with the game name, so the 'Menu' title shows only until the game's manifest loads (also seen briefly on Goblin Cellar); QA Review never loads one."
+ },
+ "NgSummary": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=summary",
+  "differences": [
+   "Layout matches: six count tiles, liked and disliked lists, filter orb and arrow",
+   "Prod showed 'No asset choices yet' because nothing was picked in this session"
+  ],
+  "covering_tickets": [
+   2929
+  ],
+  "uncovered": [],
+  "note": "#2929 (darker background) is open; prod background here already reads dark, so check it against Kevin's evidence and close if done."
+ },
+ "NgLogo": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=logo",
+  "differences": [
+   "Layout matches (checkerboard logo preview, chat, font button, composer, Skip/arrow)",
+   "Prod keeps the GM logo and menu orb in the header (design: Back + title only)",
+   "Prod showed 'Generating logos...' and in an earlier probe 'Logos couldn't be generated' with Retry: no logo was produced for the QA account during this pass"
+  ],
+  "covering_tickets": [
+   2590,
+   3049,
+   2934
+  ],
+  "uncovered": [],
+  "note": "#2590 closed (merged). The failed generation may be a QA-account budget or broker limit; verify before filing."
+ },
+ "NewGameChat": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=talk",
+  "differences": [
+   "Layout matches (title, progress dots, chat, composer, Make the plan)",
+   "Prod showed 'Connecting...' and no pick chips because no earlier steps were picked in this session"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "Activity": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/activity",
+  "differences": [
+   "Header, game picker ('All my games'), List/Board/Timeline/Build-order switch match",
+   "QA account has no work, so prod shows 'Nothing running'; the summary card, Needs you, Working and Next sections with image work cards could not be compared"
+  ],
+  "covering_tickets": [
+   1427,
+   2598
+  ],
+  "uncovered": [],
+  "note": "Data-limited: needs an account with running tickets to compare the cards."
+ },
+ "ActivityBoard": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Board)",
+  "differences": [
+   "In progress / In review columns with page dots match; columns empty for QA so work cards could not be compared"
+  ],
+  "covering_tickets": [
+   2598
+  ],
+  "uncovered": [],
+  "note": "Data-limited."
+ },
+ "Admin": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "Users": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/users (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "UsersInvite": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/invites (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "UserType": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/users (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "AdminImport": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "AdminImportError": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "AdminImportDone": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "AdminMail": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/mail (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "AdminMailOpen": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/mail/:messageId (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "ResourcesAdmin": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/admin/energy (redirects to /all for QA)",
+  "differences": [
+   "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
+  ],
+  "covering_tickets": [
+   3050
+  ],
+  "uncovered": [],
+  "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
+ },
+ "ActivityBuildOrder": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Build order)",
+  "differences": [
+   "Header and view switch match; prod shows 'Build order unavailable.' for the QA account, so waves, path and summary row could not be compared"
+  ],
+  "covering_tickets": [
+   2598,
+   1427
+  ],
+  "uncovered": [],
+  "note": "Data-limited; 'unavailable' may also be a permission state for non-owners."
+ },
+ "BuildOrder": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Timeline)",
+  "differences": [
+   "Header and view switch match; prod shows 'Nothing scheduled.' for the QA account, so phases and the Gantt could not be compared"
+  ],
+  "covering_tickets": [
+   2598
+  ],
+  "uncovered": [],
+  "note": "Data-limited."
+ },
+ "PauseMenu": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=play (menu orb; QA Review never boots)",
+  "differences": [
+   "Captured menu is the pre-boot app menu (QA Review's setup failed): title 'Menu', lone green Play orb, full-width grey Leave pill, Tasks row, Activity/Versions/Variants/Access tiles, orb row sound/chat/bug/more",
+   "Design maker menu: game name, Play + red Leave side by side, Restart, orb row sound/edit/bug/more",
+   "The in-game maker menu (game running) could not be captured: QA owns no game that boots"
+  ],
+  "covering_tickets": [
+   2971,
+   2966,
+   2975
+  ],
+  "uncovered": [],
+  "note": "Not fully reachable. Compare PauseMenuPlayer for the running-game menu. On Goblin Cellar the pre-boot menu is titled with the game name, so the 'Menu' title shows only until the game's manifest loads (also seen briefly on Goblin Cellar); QA Review never loads one."
+ },
+ "PauseMenuPlayer": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu orb, game running)",
+  "differences": [
+   "Title (game name), Restart, and the sound/bug/more orb row match",
+   "Prod: full-width green 'Resume' button with a label, then Restart and a grey Leave pill (arrow-out icon) side by side; design: green Play and red Leave (exit door) side by side at half width each, Restart full width below"
+  ],
+  "covering_tickets": [
+   2971
+  ],
+  "uncovered": [],
+  "note": "Captured with Goblin Cellar running (~45 s boot at load ~60). Before the game is ready the orb opens a different menu (app menu family: 'Menu' title, lone Play orb, grey Leave pill, Tasks row, 'Ask for a change' chat orb); that pre-boot menu also differs from the board. #2971 covers the swap exactly; its body should say Restart moves to its own full-width row."
+ },
+ "PlayView": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play",
+  "differences": [
+   "Menu orb top right matches; game HUD (hearts, potion counters) is the game's own and fine",
+   "Prod shows only a Block (shield) button at bottom centre; the move and aim sticks are invisible floating zones until touched, and the potion buttons sit in the top HUD",
+   "Design shows a visible glass stick at bottom left and hand, rotate and pencil (edit) orbs at bottom right",
+   "No edit (pencil) orb in play for the player (expected: player has no edit access)"
+  ],
+  "covering_tickets": [
+   2395,
+   2521,
+   3048
+  ],
+  "uncovered": [],
+  "note": "Gameplay reached after ~45 s at load ~60 (a first capture after 9 s was black: #2993). gaps.md marked PlayView shipped-matches from the host overlay; the visible-stick difference is new from this capture. #2395 covers heart/flame mid-left/right buttons."
+ },
+ "BugReport": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (game running, menu > Report a bug)",
+  "differences": [
+   "Sheet layout matches: 'Report a bug' header with close X, screenshot strip with 'now', game + version chip (Goblin Cellar · 142.0.0), Logs chip, 'Private issue'",
+   "Only the 'now' screenshot was captured; prod notes 'Some recent screenshots could not be captured' (design shows now, -5 s, -10 s)",
+   "Prod ends with a text field and Send; design is voice-first: the spoken words as a bubble, a live status line, and waveform / record / keyboard controls",
+   "No errors chip (Goblin Cellar had no errors, so this may be state)"
+  ],
+  "covering_tickets": [
+   1802,
+   3038
+  ],
+  "uncovered": [],
+  "note": "Before the game is ready, Report a bug opens a different, smaller 'File a bug' panel inside the app menu (captured in the first run). The running-game sheet is close to the board."
+ },
+ "ReportReviewList": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review",
+  "differences": [
+   "Prod shows the game title header and 'That review is not open. It may already be answered.' for QA Review; design lists bug-report cards (game thumbnail, 'Bug report · ...' title, select circle) under 'Reviews'",
+   "No list of open reviews when none target this game"
+  ],
+  "covering_tickets": [
+   2968,
+   1426,
+   3051
+  ],
+  "uncovered": [],
+  "note": "Data-limited: QA Review has no open bug reports. The empty state itself differs: design has no empty state; prod's copy reads like an error."
+ },
+ "ReportReview": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
+  "differences": [
+   "Prod: 'Review' header and 'The review could not be loaded.' with Retry (no such review for QA)",
+   "Design: player's quoted words, reporter and date, Play/Latest build/device chips, screenshot, folded Diagnostics, Approve (start a fix) / Decline / Needs info"
+  ],
+  "covering_tickets": [
+   2968
+  ],
+  "uncovered": [],
+  "note": "Not reachable with real data (no bug report on a QA-owned game). #2968 is the open ticket for this card."
+ },
+ "Settings": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x970)",
+  "differences": [
+   "Design account row is one card (name, role, email) with a chevron; prod shows avatar, name and email, then separate Role pills and a 'View the app as' segmented control",
+   "Design GitHub row shows 'Connected as @kim' plus a New games Public/Private control; prod shows 'Connect GitHub' (not connected) and no visibility control",
+   "Design has a Sound section (Music and Effects sliders); prod has none",
+   "Design text size is S/M/L segments; prod is an A-A slider",
+   "Design 'Buttons' touch-side control; prod 'Touch buttons' left/right icons (similar)",
+   "Design Voice section (Talk live with agents, Read replies aloud); prod has none",
+   "Design Resources row shows Minerals and Gas bars; prod 'Resources 100% gas' row",
+   "Prod has Light mode, Devices, Activity, Game files and Sign out rows that the board does not show; design ends with Credits"
+  ],
+  "covering_tickets": [
+   2616,
+   2489,
+   3040
+  ],
+  "uncovered": [],
+  "note": "Conflict: gaps.md recorded the pick 'prod layout' for Settings (#2041), but the board was redrawn in the held pass (#2616) and wave 3 sign-off. Kevin should confirm which wins before a worker builds it. #2583 (Settings parity) closed with PR merged."
+ },
+ "SettingsControls": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x1030)",
+  "differences": [
+   "No 'On-screen' Auto/Show/Hide control in prod Settings (prod has only Touch buttons left/right)",
+   "Rest of the board repeats the Settings differences (Sound, Voice, S/M/L text, Minerals/Gas bars, Credits)"
+  ],
+  "covering_tickets": [
+   2933,
+   3039,
+   3040
+  ],
+  "uncovered": [],
+  "note": "#2640 closed 12-14 as superseded by #2933 (full web app on handhelds)."
+ },
+ "Resources": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/settings/energy",
+  "differences": [
+   "Prod is the older Energy layout: GM logo header, Minerals and Gas cards (Gas shows 'estimate', no reset date), New games and Edits counters, Voice and Images bars, Build quality Save/Balanced/Best",
+   "Design: header with Back, 'Resources' and the game context line; Minerals/Gas cards with % left, reset date and period; 'This game, this period' totals; 'Working now' image work cards with agent, minutes and per-task Minerals/Gas; 'Previous work' accordion",
+   "No per-task cost cards in prod"
+  ],
+  "covering_tickets": [
+   2158,
+   1429,
+   3050
+  ],
+  "uncovered": [],
+  "note": "#2539 (Resources by context) was closed 12-14 as 'replaced by Editor v2 (#2871)', which does not carry this screen: the closure looks wrong. #2158 (usage view, open) covers only part."
+ },
+ "ResourcesGames": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/settings/energy",
+  "differences": [
+   "Same prod screen as Resources: no all-games context, no per-game rows or work cards"
+  ],
+  "covering_tickets": [
+   2158,
+   3050
+  ],
+  "uncovered": [],
+  "note": "Prod capture is the Resources one (same route, no context switch in prod). See Resources."
+ },
+ "ImportDrop": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/settings/devices",
+  "differences": [
+   "Prod /settings/devices shows 'Devices' and 'No paired devices'; no 'Import from a card' drop zone or Choose folder button"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "#2667 (SD import UX) closed 12-14 as superseded by #2933. The board is obsolete unless #2933 keeps card import."
+ },
+ "Sync": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/settings/devices",
+  "differences": [
+   "No import preview (counts) in prod; same Devices screen as ImportDrop"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Superseded with #2667. Prod capture reused from ImportDrop."
+ },
+ "SignIn": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/signin (signed out)",
+  "differences": [
+   "Matches the card, copy, email field and Send sign-in link",
+   "Prod (preview build) has no 'or' divider and no 'Use a passkey' button"
+  ],
+  "covering_tickets": [
+   2948
+  ],
+  "uncovered": [],
+  "note": "Preview builds force passkeys off (SignInScreen.tsx, VITE_WEB_PREVIEW); #2948 covers sign-in from the home-screen app on the preview."
+ },
+ "Games": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all",
+  "differences": [
+   "One game per row with New / Coming soon badges, GM logo, menu orb and the yellow + orb match",
+   "QA sees its own 'QA Review' card with SETUP FAILED in the list (design shows only real games)",
+   "Top bar band and background glow are the subjects of open tickets (#2974 blur-not-opaque, #2949 flowing gradient, #2952 coming-soon logo desaturation)"
+  ],
+  "covering_tickets": [
+   2974,
+   2949,
+   2952,
+   2950
+  ],
+  "uncovered": [],
+  "note": "Kevin picked prod for Games (#2551). QA test games showing in a list is #2950 (open)."
+ },
+ "GamesOpen": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167",
+  "differences": [
+   "Prod opened card shows title, owner and plays, a round Play orb and the settings cog",
+   "Design adds the version line, description, tag chips (Puzzle/Versus/Online), a wide green Play button and a gold Edit (pencil) button",
+   "No Edit button in prod for the owner here (QA Review's setup failed, which may hide it)"
+  ],
+  "covering_tickets": [
+   3044
+  ],
+  "uncovered": [],
+  "note": "gaps.md marked GamesOpen shipped-matches from GameDetail.tsx (Close, tags, Play, Edit, cog), so the missing parts may be data-driven: QA Review has no description, tags or build. Needs an owner capture on a real game."
+ },
+ "GamesOpenPlayer": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
+  "differences": [
+   "Prod player card: title, 'Player', version, plays, round Play orb; no settings cog",
+   "Design: wide Play button, description, tag chips and a settings cog (with Download, see ExportMorePlayer)"
+  ],
+  "covering_tickets": [
+   2933,
+   3044
+  ],
+  "uncovered": [],
+  "note": "Captured as a player on Goblin Cellar."
+ },
+ "ABAllowlist": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets",
+  "differences": [
+   "Header, Allowed / All assets toggle and Assets breadcrumb match",
+   "Prod shows 'No assets found.' (QA Review has no allowed assets), so the tile states could not be compared",
+   "Design breadcrumb row has filter and sort orbs; prod shows only the 'Assets' crumb (plus a scope orb in the header)",
+   "Prod took over 100 s to answer the catalogue request (POST /api/catalog/browser, 101.5 s measured at host load ~60)"
+  ],
+  "covering_tickets": [
+   2538,
+   3045
+  ],
+  "uncovered": [],
+  "note": "#2538 (one asset browser) closed with PR merged. Data-limited."
+ },
+ "Main": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/ (signed in)",
+  "differences": [
+   "Title town, logo and solid green Start match (Start stays solid green per #2977)",
+   "Prod logo is 'Open Game Maker' without the '2000' star banner the board shows",
+   "Prod title has no menu orb at top right; the board has one"
+  ],
+  "covering_tickets": [
+   2977,
+   3047
+  ],
+  "uncovered": [],
+  "note": "The logo comes from InstanceLogo (/brand/logo.webp), an instance asset; the board's '2000' logo may simply be older art. Confirm with Kevin which logo is current before changing either side. #2977 is a canvas-side change (drop tinted Start) and needs no prod work: close once the canvas records Start = A."
+ },
+ "TitleSound": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/ (signed out)",
+  "differences": [
+   "Same title as Main; the 'Tap for sound' pill did not render because the capture browser allowed autoplay (prod renders it when sound is blocked, TitleScreen.tsx)",
+   "Same logo ('2000' banner) and menu-orb differences as Main"
+  ],
+  "covering_tickets": [
+   3047
+  ],
+  "uncovered": [],
+  "note": "Capture artifact for the pill; code shows it is built."
+ },
+ "ProdJoinInvalid": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/join/:inviteToken",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdWelcome": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/welcome",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdReleasesGc": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/releases",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdMergeGc": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/merge/:planId",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdSliceGc": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/play",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdPlayRef": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/play/:ref",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdLive": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/live/:slug/:ticket",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdNotFound": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444*",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdConnectGithub": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/connect/github",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdSettingsCredits": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/settings",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdAdminInvites": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/admin/invites",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdAdminBudgets": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/admin/budgets",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdAdminBuilds": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/admin/builds",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdAdminBuildDetail": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/admin/builds/:jobId",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "ProdAdminIntake": {
+  "prod_status": "missing design",
+  "prod_url": "https://<tailnet-host>:8444/admin/intake",
+  "differences": [],
+  "covering_tickets": [],
+  "uncovered": [
+   "No design board exists for this screen (the canvas shows a prod still)"
+  ],
+  "note": "Gap board: prod still only, diff skipped."
+ },
+ "Player": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerMatch": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerOnline": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerNearby": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerWaiting": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerName": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "#2711 (host.textEntry letter grid) merged in the host package; the OGM Player app itself was superseded by #2933 (#2657, #2691 closed). No prod web screen."
+ },
+ "PlayerSettings": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "PlayerScoreQR": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "OGM Player (752x560 handheld app) has no prod web screen"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Native player tickets (#2657, #2691, #2711) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds). The board is obsolete unless #2933 reuses it."
+ },
+ "NgAdjust": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust",
+  "differences": [
+   "Prod title 'Assets' with the GM logo, menu orb and a Next orb in the header; design title 'Adjust' with Back only and the Next arrow at the bottom",
+   "Prod filters are a breadcrumb (Assets > Visual > Pixel art) plus Isometric/Top-down/Side chips; design has dropdown pills (Isometric, Dungeon/Forest, Epic) and Sprites/Models/Animations tabs",
+   "Prod pack tiles show an empty placeholder icon and a select circle; design tiles show art with In-game/CC0/Credit/NoAI badges and like/dislike buttons under each",
+   "No bottom bar with the likes/dislikes count in prod",
+   "The asset list took ~100 s to load"
+  ],
+  "covering_tickets": [
+   2538,
+   3043,
+   2934
+  ],
+  "uncovered": [],
+  "note": "gaps.md marked NgAdjust shipped-matches (AdjustStep.tsx), but prod now renders the one asset browser (#2538) here, which replaced the adjust layout. Needs Kevin's call: the asset-browser version or the board. #2580 (New Game parity) closed."
+ },
+ "NgFonts": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=fonts",
+  "differences": [
+   "After 3-4 minutes the font list loads and the layout matches: preview card, Title search with dictate, style chips, 3-column font tiles, Game text row, Skip and arrow",
+   "The preview card is black with 'New game' (no picks made in this session; the board shows the game's art and name)",
+   "Tiles carry a 'NoAI' badge where the board shows 'OFL'; some font names show raw braces ('{PixelFlag}', '{Weymouth Ribbon}')",
+   "First run: 'Loading fonts...' never finished within 200 s at host load ~60"
+  ],
+  "covering_tickets": [
+   3045
+  ],
+  "uncovered": [],
+  "note": "Capture from the second, longer run. NgFonts prod capture = NgFontsPicked capture."
+ },
+ "NgSoundA": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
+  "differences": [
+   "Prod opens at the top level (Music, SFX, Ambience, Voices tiles); the board shows Music > Chiptune with artist cards, nested albums, waveforms and like/dislike circles (a deeper state, not compared)",
+   "Prod keeps the GM logo and menu orb; Back sits below the logo",
+   "Skip button is more transparent in prod"
+  ],
+  "covering_tickets": [
+   2934,
+   3045
+  ],
+  "uncovered": [],
+  "note": "#2934 (open) covers the logo, Back position and Skip opacity."
+ },
+ "ABCatalogue": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue",
+  "differences": [
+   "Header, search with dictate, Assets crumb, Visual/Audio/Animation/Tools tiles with select circles and counts match",
+   "Prod tiles show asset counts (1910966, 146684, 565) where design shows pack counts ('19 packs')",
+   "The catalogue request took ~100 s"
+  ],
+  "covering_tickets": [
+   2844,
+   3045
+  ],
+  "uncovered": [],
+  "note": "#2844 (catalogue matches the approved design) is open; this level already matches."
+ },
+ "V2CellarArena": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's nav shell with category tiles, tool rail (Select/Hand/Trash/Edit), arena panel with Monsters/Items/Environment tabs, Minerals/Gas chip, pinned 'Ask for a change' composer exists in prod"
+  ],
+  "covering_tickets": [
+   3012,
+   3013,
+   3015,
+   3019,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2NavCollapsed": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's collapsed category and tool navs exists in prod"
+  ],
+  "covering_tickets": [
+   3013
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2CellarSound": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Sound category with Music and Effects slots exists in prod"
+  ],
+  "covering_tickets": [
+   3018,
+   3013
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SettingsArena": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's per-category Settings (Quick spawn, Floor shown sliders) exists in prod"
+  ],
+  "covering_tickets": [
+   3017
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SettingsMap": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Map settings (Scenes slider) exists in prod"
+  ],
+  "covering_tickets": [
+   3017,
+   3020
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2PlaceDrag": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's catalogue drawer drag of a monster onto the stage exists in prod"
+  ],
+  "covering_tickets": [
+   3016,
+   3015
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2PlaceDrop": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's placed entity state exists in prod"
+  ],
+  "covering_tickets": [
+   3016
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2PlaceEdit": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's entity properties panel exists in prod"
+  ],
+  "covering_tickets": [
+   3017
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2PlacePlay": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Try it from placement exists in prod"
+  ],
+  "covering_tickets": [
+   3016,
+   2521
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SceneNew": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's new map scene exists in prod"
+  ],
+  "covering_tickets": [
+   3020
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SceneFloors": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's floors and walls painting exists in prod"
+  ],
+  "covering_tickets": [
+   3020
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SceneCrypt": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's set dressing from the catalogue exists in prod"
+  ],
+  "covering_tickets": [
+   3020,
+   3016
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SceneSettings": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's scene settings (How often slider) exists in prod"
+  ],
+  "covering_tickets": [
+   3020,
+   3017
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2ScenePool": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's scene in the dungeon pool exists in prod"
+  ],
+  "covering_tickets": [
+   3020
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2SceneTry": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Try it for a scene exists in prod"
+  ],
+  "covering_tickets": [
+   3020
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2BlobsSound": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Blobs VS Blocks Rules/Sound categories exists in prod"
+  ],
+  "covering_tickets": [
+   3018,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2DuskArena": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Dusk Helm arena exists in prod"
+  ],
+  "covering_tickets": [
+   3019,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2LokiArena": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's House of Loki arena: Enemies/Bosses with health, damage, speed, count, Test exists in prod"
+  ],
+  "covering_tickets": [
+   3019,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2LokiTuning": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's House of Loki tuning with an Arena tile first exists in prod"
+  ],
+  "covering_tickets": [
+   3017,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "V2RestoreBound": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's RestoreBound sound exists in prod"
+  ],
+  "covering_tickets": [
+   3018,
+   3021
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "ABEditorPicks": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "differences": [
+   "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's catalogue picker sheet (Allowed/All assets, Visual/Audio tiles) over the stage exists in prod"
+  ],
+  "covering_tickets": [
+   3016,
+   2538
+  ],
+  "uncovered": [],
+  "note": "Editor not reachable for comparison: the QA account edits only 'QA Review', whose setup failed, so edit mode shows the top bar (Play orb, menu orb) over a blank stage with 'Try again'; QA is a player on Goblin Cellar and Blobs and cannot see Dusk Helm or House of Loki. Editor v2 tickets (#3012-#3021) are all open and agent:parked with no merged PR, so prod is behind by construction."
+ },
+ "SettingsGithubOff": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x970, GitHub not connected)",
+  "differences": [
+   "GitHub row 'Connect GitHub' with chevron matches the board",
+   "Rest as Settings: no Sound or Voice sections, slider instead of S/M/L, no Minerals/Gas bars, no Credits; prod adds Role pills, View the app as, Light mode, Devices, Activity, Game files, Sign out"
+  ],
+  "covering_tickets": [
+   2616,
+   3040
+  ],
+  "uncovered": [],
+  "note": "The GitHub-off row itself is done (#2616 closed, PR #2728 merged); the remaining differences are Settings-wide (see Settings)."
+ },
+ "Review": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/game/<gameId>/review/<commandId>",
+  "differences": [
+   "No open review Command addressed to the QA account, so the one-question review screen could not be opened"
+  ],
+  "covering_tickets": [
+   1426
+  ],
+  "uncovered": [],
+  "note": "gaps.md: prod is a review deck (swipe/matrix), the board is one question per screen; Kevin signed off the canvas. Needs a live Command to capture."
+ },
+ "ReportReviewText": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
+  "differences": [
+   "No bug report on a QA-owned game: prod shows 'The review could not be loaded.'"
+  ],
+  "covering_tickets": [
+   2968
+  ],
+  "uncovered": [],
+  "note": "Prod capture reused from ReportReview."
+ },
+ "ReportReviewNext": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
+  "differences": [
+   "As ReportReviewText: no data; the 'next decision' flow after an answer could not be exercised"
+  ],
+  "covering_tickets": [
+   2968,
+   3051
+  ],
+  "uncovered": [],
+  "note": "Prod capture reused from ReportReview."
+ },
+ "ReportReviewSent": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
+  "differences": [
+   "As ReportReviewText: the Needs-info-sent state could not be exercised"
+  ],
+  "covering_tickets": [
+   2968,
+   3051
+  ],
+  "uncovered": [],
+  "note": "Prod capture reused from ReportReview."
+ },
+ "ReportNeedsInfoPlayer": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "No player-facing 'more details needed' notification screen found in prod (no route; QA has no reports)"
+  ],
+  "covering_tickets": [
+   2968,
+   3051
+  ],
+  "uncovered": [],
+  "note": "#2968's body covers the owner's review card only."
+ },
+ "ReportNeedsInfoRetry": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "No player screen to retry opening the game from a needs-info notification"
+  ],
+  "covering_tickets": [
+   2968,
+   3051
+  ],
+  "uncovered": [],
+  "note": ""
+ },
+ "TicketChat": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/all/activity",
+  "differences": [
+   "The QA account has no tickets in Activity, so no ticket conversation could be opened"
+  ],
+  "covering_tickets": [
+   2598,
+   2973
+  ],
+  "uncovered": [],
+  "note": "gaps.md: prod's ticket chat has its own markup, the board uses the shared chat and composer with work cards. Prod capture reused from Activity (empty)."
+ },
+ "LimitReached": {
+  "prod_status": "not reachable",
+  "prod_url": "",
+  "differences": [
+   "Shown only when a build pauses for budget; not triggerable from QA without spending"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "#2255 (closed) built LimitReached from this board (gaps.md: shipped-matches by code)."
+ },
+ "ExportDevice": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
+  "differences": [
+   "The 'Play on a handheld' device picker matches the board (Miyoo Mini Flip, Steam Deck, Android and Other handhelds with Soon badges, Back and close X)",
+   "Entry point differs: prod opens it from the in-game menu (More > Download); the board opens it from the game settings cog (Kevin 12-12: export from the game select settings cog, not in game)",
+   "Prod marks Steam Deck live; the board's ExportDevice still shows it as Soon (ExportDeck shows it live)"
+  ],
+  "covering_tickets": [
+   2933,
+   3037
+  ],
+  "uncovered": [],
+  "note": "The picker itself is done. The handheld tickets that would have moved it (#2664) were closed as superseded by #2933."
+ },
+ "ExportChecking": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Miyoo Mini Flip)",
+  "differences": [
+   "Tapping Miyoo Mini Flip leaves the device picker on screen; no 'Checking the game' progress step"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Miyoo export flow superseded by #2933 (#2664 closed)."
+ },
+ "Export": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no check-and-choose step screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ExportBlocked": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no personal-use-only flag on a licence conflict screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ExportIncompatible": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no 'not a handheld game' state screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ExportDone": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no install guide screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ExportSdWriting": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no write-to-SD progress screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ExportSdWritten": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no SD written state screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ScoresFlagged": {
+  "prod_status": "missing in prod",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "differences": [
+   "No Download entry in the game settings and no owner review of flagged scores screen in prod"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "Handheld export tickets (#2664 export UX, #2668 SD card, #2670, #2671 score claim, #2672 flagged scores) were closed 12-14 as superseded by #2933 (full OGM web app on handhelds, no native player). No open ticket builds these boards; they are obsolete unless #2933 reuses them. Prod capture: the owner's game settings (QA Review), which has no Download row."
+ },
+ "ScoreClaim": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "No QR claim route in prod (score claim by QR)"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "#2671 (QR score claim) closed 12-14 as superseded by #2933; no prod capture (no route)."
+ },
+ "ScoreClaimed": {
+  "prod_status": "missing in prod",
+  "prod_url": "",
+  "differences": [
+   "No QR claim route in prod (score claimed)"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "#2671 (QR score claim) closed 12-14 as superseded by #2933; no prod capture (no route)."
+ },
+ "GameMore": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More, game running)",
+  "differences": [
+   "Prod More: Controls, Accessibility, Download, Credits, Invite rows with coloured icon tiles, in a short centred card with Back and no close X",
+   "Design More: Controls, Saves, Credits only, plain icons, tall sheet with Back and close X",
+   "Prod keeps Download in the in-game More; the board (r7) moves Download to the game settings cog and drops it here",
+   "No Saves row for Goblin Cellar in prod (Saves shows only for games with saves)",
+   "Accessibility and Invite are prod-only rows"
+  ],
+  "covering_tickets": [
+   2933,
+   3037
+  ],
+  "uncovered": [
+   "In-game More: add a close X and plain icons; decide Accessibility and Invite on the canvas (design GameMore); Download's move is #3037"
+  ],
+  "note": "Before the game is ready the More panel is the app menu family's (Activity, Share this moment, Join room, Settings, Minerals, Sign out, Invite, Catalogue), which also differs."
+ },
+ "GameControls": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Controls)",
+  "differences": [
+   "Prod Controls page says only 'Controls are set by this game.'",
+   "Design: On-screen Auto/Show/Hide, Buttons side (left/right), and the game's controls listed (Move, Attack, Drink potion) with their glyphs"
+  ],
+  "covering_tickets": [
+   2933,
+   2395,
+   3039
+  ],
+  "uncovered": [],
+  "note": "#2640 (On-screen controls setting) closed 12-14 as superseded by #2933, which does not name this page."
+ },
+ "Saves": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
+  "differences": [
+   "Goblin Cellar's in-game More has no Saves row (PlatformHud shows Saves only for games with save support), so the Saves page could not be opened",
+   "Board: slot cards with a screenshot at the left behind a gradient, date/time, no 'Slot X' circles (Kevin's #2618 note)"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "#2618 (Cloud saves screen) closed with PR #2733 merged; the screen exists in PlatformHud. Needs a game with saves (and a QA account that can play it) to compare. Prod capture shows the More panel without Saves."
+ },
+ "SavesSlot": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
+  "differences": [
+   "As Saves: no Saves row for Goblin Cellar"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": "Prod capture reused from GameMore."
+ },
+ "ExportDeck": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
+  "differences": [
+   "Device picker matches with Steam Deck live; only the selection highlight (state) differs",
+   "Same entry-point difference as ExportDevice"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [],
+  "note": "#2683 (Steam Deck installer) merged."
+ },
+ "CatAnim": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0",
+  "differences": [
+   "Header with flag orb, CC0 badge, 3D stage, play bar with loop and 0.5x/1x/2x, compare button and the clip list match",
+   "Prod has no rig toggle (person/skeleton pills) at the stage's top right",
+   "Prod clip rows have no thumbnails; design rows show a pose thumbnail"
+  ],
+  "covering_tickets": [
+   3046
+  ],
+  "uncovered": [],
+  "note": "Different asset than the board (KayKit rig vs Quaternius UAL)."
+ },
+ "CatAudio": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Aabstraction-music-loop-2024-q1%2Fsketchbook-2023-11-29%402026-11-02",
+  "differences": [
+   "Music/SFX/Voices tabs, A/B compare cards with waveforms, transport row and track list match",
+   "Prod list rows add the bundle name as a second line"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "CatModel": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0",
+  "differences": [
+   "Stage with zoom orbs, CC0 badge, turntable slider with degrees and the sibling strip match"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "CatMap": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Aprofantasy-cc3%2Fannual%2Fissue-01%2Fglobe-example%40v1",
+  "differences": [
+   "Layout matches (title, flag orb, zoom orbs, bottom card with thumbnail, %, Reference)",
+   "The map image does not load in prod: the stage is empty, a broken-image alt text shows at top left and the card thumbnail is blank"
+  ],
+  "covering_tickets": [
+   2844,
+   3046
+  ],
+  "uncovered": [],
+  "note": "#2844 lists 'no images load' for the catalogue; check whether maps are in its scope, else file."
+ },
+ "AgentChat": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "differences": [
+   "Could not open the edit chat half sheet with work card, progress lines and an A/B pick"
+  ],
+  "covering_tickets": [
+   2490,
+   2973
+  ],
+  "uncovered": [],
+  "note": "Chat not reachable for the QA account: on Goblin Cellar (player) the menu's chat orb ('Ask for a change') is disabled, and on QA Review (owner) the editor never loads (setup failed), so its Chat button is hidden. Prod capture shows the player menu with the disabled chat orb."
+ },
+ "ComposerCost": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "differences": [
+   "Could not open the Minerals estimate pill at the card's top right (#2622 merged, PR #2731)"
+  ],
+  "covering_tickets": [
+   2490
+  ],
+  "uncovered": [],
+  "note": "Chat not reachable for the QA account: on Goblin Cellar (player) the menu's chat orb ('Ask for a change') is disabled, and on QA Review (owner) the editor never loads (setup failed), so its Chat button is hidden. Prod capture shows the player menu with the disabled chat orb."
+ },
+ "ComposerCostOver": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "differences": [
+   "Could not open the over-balance warning pill (#2622 merged)"
+  ],
+  "covering_tickets": [
+   2490
+  ],
+  "uncovered": [],
+  "note": "Chat not reachable for the QA account: on Goblin Cellar (player) the menu's chat orb ('Ask for a change') is disabled, and on QA Review (owner) the editor never loads (setup failed), so its Chat button is hidden. Prod capture shows the player menu with the disabled chat orb."
+ },
+ "VoiceLive": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "differences": [
+   "Could not open the live voice in the conversation sheet (#2617 merged)"
+  ],
+  "covering_tickets": [
+   2490,
+   1425
+  ],
+  "uncovered": [],
+  "note": "Chat not reachable for the QA account: on Goblin Cellar (player) the menu's chat orb ('Ask for a change') is disabled, and on QA Review (owner) the editor never loads (setup failed), so its Chat button is hidden. Prod capture shows the player menu with the disabled chat orb."
+ },
+ "VoiceLiveFull": {
+  "prod_status": "not reachable",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "differences": [
+   "Could not open the full-screen two-way voice with chat-bubble transcript (#2617 merged, PRs #2754, #2944)"
+  ],
+  "covering_tickets": [
+   1425
+  ],
+  "uncovered": [],
+  "note": "Chat not reachable for the QA account: on Goblin Cellar (player) the menu's chat orb ('Ask for a change') is disabled, and on QA Review (owner) the editor never loads (setup failed), so its Chat button is hidden. Prod capture shows the player menu with the disabled chat orb."
+ },
+ "ExportDeckDone": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Steam Deck)",
+  "differences": [
+   "Installer guide matches: file row (ogm-deck-install.desktop), three numbered steps with art (Desktop Mode, Open the installer, Back to Gaming Mode), Done",
+   "Prod steps are three separate rounded cards; the board uses one card list (Kevin 12-12: always card lists)",
+   "Prod file is 780 B vs 6 KB on the board (content, not layout)"
+  ],
+  "covering_tickets": [
+   2933
+  ],
+  "uncovered": [
+   "Steam Deck installer guide: put the three steps in one card list"
+  ],
+  "note": "#2683 merged. Entry point is in game (see ExportDevice)."
+ },
+ "CatAnimCompare": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0 (Compare two)",
+  "differences": [
+   "Compare header, A/B stages with the B stage highlighted, shared play bar and the A/B-tagged clip list match",
+   "Clip rows have no thumbnails (as CatAnim)"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "CatFlag": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0 (Useful for a game)",
+  "differences": [
+   "Bottom sheet with the asset row, close X, game tiles, note field, add / mic / send match",
+   "QA owns only 'QA Review', so one game tile without art shows (design: three games with art)"
+  ],
+  "covering_tickets": [],
+  "uncovered": [],
+  "note": ""
+ },
+ "NgAdjustPacks": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust (first pack opened)",
+  "differences": [
+   "Opening a pack shows the asset browser's next level: a truncated breadcrumb ('...PG Effects 64x64, free tier (BDragon1...'), filter and sort orbs, and one 'Other, 241 assets' tile with a placeholder icon",
+   "Design: the set's title with like/dislike in the header, Sprites/Models/Animations tabs, a grid of packs with art, In-game badges, asset counts and like/dislike under each, and the likes count bar",
+   "No art loads on the tiles; no like/dislike controls"
+  ],
+  "covering_tickets": [
+   2538,
+   3043
+  ],
+  "uncovered": [],
+  "note": "Same decision as NgAdjust (board vs one asset browser), see draft D7. Took several minutes to load at host load ~60."
+ },
+ "NgAdjustAssets": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust (pack level)",
+  "differences": [
+   "Could not open the asset level (the pack shows a single 'Other' category tile); design shows asset tiles with art, In-game badges, like/dislike and an opened preview card with flag and like/dislike",
+   "Prod capture reused from NgAdjustPacks"
+  ],
+  "covering_tickets": [
+   2538,
+   3043
+  ],
+  "uncovered": [],
+  "note": "Same decision as NgAdjust (draft D7)."
+ },
+ "NgFontsPicked": {
+  "prod_status": "matches",
+  "prod_url": "https://<tailnet-host>:8444/new?step=fonts",
+  "differences": [
+   "Same screen as NgFonts; the picked state (search 'medieval', a selected tile, preview in the picked font) was not exercised"
+  ],
+  "covering_tickets": [
+   3045
+  ],
+  "uncovered": [],
+  "note": "Picked state not captured."
+ },
+ "NgSoundAEffects": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
+  "differences": [
+   "The SFX level could not be opened in time (catalogue API ~100 s per level at host load ~60); prod capture is the sound step's top level",
+   "Board: SFX > Combat with artist cards, nested sound rows with waveforms, durations and like/dislike circles"
+  ],
+  "covering_tickets": [
+   2934
+  ],
+  "uncovered": [],
+  "note": "Kevin approved the effects view; #2581 merged the sound screens and #2934 (open) tracks his Needs-changes notes (logo, Back, Skip). Prod capture reused from NgSoundA."
+ },
+ "NgSoundFilters": {
+  "prod_status": "behind",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
+  "differences": [
+   "The sort and filter sheet could not be opened in time; prod has a 'Filter by pack' and a 'Sort: pack order' orb on the crumb row",
+   "Board: Sort and filter sheet with Sort (A-Z/Artist/Genre/Length), Type (All/Music/Effects), Genre chips, Artist checklist with counts, Reset and confirm"
+  ],
+  "covering_tickets": [
+   2934
+  ],
+  "uncovered": [],
+  "note": "Kevin approved the Filters screen in #2934 ('leave unchanged'), which implies prod matched it at review time. Prod capture reused from NgSoundA."
+ }
+}

@@ -83,6 +83,7 @@
 .ev .ctop .r+.r .ctile{width:40px;height:40px;border-radius:14px}
 .ev .ctop .r+.r .navx{width:30px}
 .ev .scr{flex:1;min-height:0;overflow-y:auto}
+.ev .scr.fade{padding-bottom:44px;-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
 .ev .drawer{max-height:560px}
 .ev .strip .pick{width:40px;height:38px}
 .ev .strip .navx{height:30px}

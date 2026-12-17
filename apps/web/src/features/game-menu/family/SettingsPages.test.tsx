@@ -36,6 +36,12 @@ it('builds every settings page from the UI library', () => {
 
 afterEach(cleanup);
 
+it('keeps conversation voice choices out of in-game Controls', () => {
+  render(<ControlsPage actions={{}} bindings={{ Space: 'jump' }} onChange={vi.fn()} onReset={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Reset controls' })).toBeVisible();
+  expect(screen.queryByText(/talk live|read repli(?:es|cas)/i)).toBeNull();
+});
+
 // A binding the browser or the game keeps for itself would leave the player unable to act or to get out.
 it('takes only a free, unmodified key as a new binding', () => {
   const onChange = vi.fn();

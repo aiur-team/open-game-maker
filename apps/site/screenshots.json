@@ -1,4 +1,5 @@
 {
+  "captureGames": ["house-of-loki"],
   "images": {
     "public/captures/blobs-versus-p1.mp4": {
       "sha256": "c6801d57684ff26e558a57b2091974ed2b4d7d2b345654160c56cd9d1d829199",
@@ -26,41 +27,57 @@
     },
     "public/factory/canvas/dusk-helm-desktop.jpg": {
       "sha256": "637fff2a7ab1c679ecc74b237d06223cb7887073d68e29e935374f1313eba2ee",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/factory/canvas/dusk-helm-phone-landscape.jpg": {
       "sha256": "d6438b282bbdc14dcd6f0b4a0820aa23e43cbe7338d9e6420dabb86da30c147f",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/factory/canvas/dusk-helm-phone-portrait.jpg": {
       "sha256": "af707b47aba4d23d78604f0038bccab528f1f02f95f1e46c601132ec2029f64b",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/factory/canvas/dusk-helm-tablet.jpg": {
       "sha256": "44679999ddee7b289a8cba890364ee087d3a163f1ee897b80cf6ccc6ba48af2c",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/factory/canvas/games-landscape.webp": {
-      "sha256": "58899bacb6b532a89d4f7619a2d63b2972f775b8a72203fdaac3f5ab72c32ae3",
+      "sha256": "43aa6e729560a186e0b6a245b7d8fde3f4123a18a9cdf6226a56e987659bd737",
       "builds": {
-        "blobs": null
+        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM"
+      },
+      "buildShas": {
+        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876"
+      },
+      "releaseIds": {
+        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0"
       }
     },
     "public/factory/canvas/games-phone.webp": {
-      "sha256": "a4ac34b5e5e4729d6977ea46e4ddf79640c545d32c4546dee0b3dee1796937d7",
+      "sha256": "f5b631458fdb0c60ccf09c50119731a4f34731787e57c264513a40ced62a6999",
       "builds": {
-        "goblin-cellar": null,
-        "blobs": null,
-        "dusk-helm": null,
-        "restorebound": null
+        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM",
+        "goblin-cellar": "build_01M9Q82FKF612YG6WVTT8RKBAW"
+      },
+      "buildShas": {
+        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876",
+        "goblin-cellar": "cf02d1e45ceebfe3ade1cf33a93dca450c6c90fa"
+      },
+      "releaseIds": {
+        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0",
+        "goblin-cellar": "rel_01M9Q830FEF2HPH40ND07CVM36"
       }
     },
     "public/factory/review/mine-hall-landscape.webp": {
@@ -107,18 +124,21 @@
     },
     "public/step6-desktop-edit.webp": {
       "sha256": "8b0c63af2b95fb35e160a9192bc5dc220fc7d9b7333a3166ec1f0c1766327e79",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/step6-phone-edit.webp": {
       "sha256": "3dc2fd9b94f72809c41f6134f2457f949c4189352f41047c3a07b03745cf3710",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }
     },
     "public/step6-phone-picks.webp": {
       "sha256": "0dea59817e9582e2daee0e689ad0e2b39bbbdc3fbe167bb03bee7096fcdcf00a",
+      "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": null
       }

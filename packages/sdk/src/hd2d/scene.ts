@@ -13,7 +13,7 @@ const vec3 = z.tuple([finite, finite, finite]);
 const unit = finite.min(-1).max(1);
 const presetNames = Object.keys(PARTICLE_PRESETS) as [string, ...string[]];
 
-const emitterSchema = z.strictObject({
+export const emitterSchema = z.strictObject({
   preset: z.enum(presetNames),
   /** Where it emits, in the particle target's units (y up). */
   at: vec3,

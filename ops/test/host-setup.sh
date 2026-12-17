@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "44" "$unit_count" "installer should render all forty-four unit files"
+assert_eq "48" "$unit_count" "installer should render all unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -162,6 +162,10 @@ assert_grep 'Unit=ogm-qa-game-health-trigger.service' "$unit_dir/ogm-qa-game-hea
 assert_grep "ExecStart=$repo/ops/bin/ogm-qa-game-health-queue --repo $repo" "$unit_dir/ogm-qa-game-health-trigger.service"
 assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-qa-release-health.timer"
 assert_grep "ExecStart=$repo/ops/bin/ogm-qa-release-health --repo $repo" "$unit_dir/ogm-qa-release-health.service"
+assert_grep 'OnUnitInactiveSec=5min' "$unit_dir/ogm-qa-screenshot-refresh.timer"
+assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-qa-screenshot-refresh.service"
+assert_grep 'UMask=0077' "$unit_dir/ogm-qa-screenshot-refresh.service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-qa-screenshot-refresh --repo $repo" "$unit_dir/ogm-qa-screenshot-refresh.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-milestone-unblock" "$unit_dir/ogm-milestone-unblock.service"
 assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-milestone-unblock.timer"
 assert_grep 'OnCalendar=*-*-* 05:00:00 America/Los_Angeles' "$unit_dir/ogm-web-deploy-nightly.timer"
@@ -170,6 +174,20 @@ assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-web-deploy-nightly.timer"
 assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-web-deploy-nightly.service"
 assert_grep 'EnvironmentFile=%h/.config/ogm/env/web-deploy.env' "$unit_dir/ogm-web-deploy-nightly.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-web-deploy-nightly" "$unit_dir/ogm-web-deploy-nightly.service"
+assert_grep 'OnCalendar=hourly' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'Persistent=true' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'RandomizedDelaySec=120' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'FixedRandomDelay=true' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'AccuracySec=1us' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+netlify_service=$unit_dir/ogm-netlify-bandwidth-watch.service
+assert_grep 'Type=oneshot' "$netlify_service"
+assert_grep 'EnvironmentFile=-%h/.config/ogm/env/api.env' "$netlify_service"
+assert_grep 'EnvironmentFile=-%h/.config/ogm/env/qa-hook.env' "$netlify_service"
+assert_grep 'EnvironmentFile=%h/.config/ogm/env/netlify-bandwidth-watch.env' "$netlify_service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-netlify-bandwidth-watch" "$netlify_service"
+assert_grep 'NoNewPrivileges=yes' "$netlify_service"
+assert_grep 'UMask=0077' "$netlify_service"
 
 node_dir=$(dirname -- "$(type -P node)")
 for file in "$unit_dir"/*.service; do
@@ -211,7 +229,7 @@ rendered_path=$(sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "$health")
 env_mode=$(stat -c '%a' "$home/.config/ogm/env")
 assert_eq "700" "$env_mode" "environment directory should be private"
 
-expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-milestone-unblock.timer ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
+expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
 actual_log=$(cat "$systemctl_log")
 assert_eq "$expected_log" "$actual_log" "systemctl calls should follow the required order"
 
@@ -247,7 +265,7 @@ HOME=$home \
   OGM_SYSTEMCTL_LOG=$stop_log \
   PATH=$fake_bin:$PATH \
   "$repo/ops/bin/ogm-host-setup.sh" --stop
-expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-milestone-unblock.timer ogm-telemetry-listen'
+expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-telemetry-listen'
 actual_stop=$(cat "$stop_log")
 assert_eq "$expected_stop" "$actual_stop" "stop mode should disable every enabled unit"
 

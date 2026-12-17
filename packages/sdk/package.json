@@ -108,6 +108,10 @@
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite/index.js"
     },
+    "./external": {
+      "types": "./dist/external/index.d.ts",
+      "import": "./dist/external/index.js"
+    },
     "./scenery": {
       "types": "./dist/scenery/index.d.ts",
       "import": "./dist/scenery/index.js"
@@ -120,6 +124,22 @@
       "types": "./dist/shim-core/stage.d.ts",
       "import": "./dist/shim-core/stage.js"
     },
+    "./shim-emscripten": {
+      "types": "./dist/shim-emscripten/index.d.ts",
+      "import": "./dist/shim-emscripten/index.js"
+    },
+    "./shim-emscripten/stage": {
+      "types": "./dist/shim-emscripten/stage.d.ts",
+      "import": "./dist/shim-emscripten/stage.js"
+    },
+    "./shim-emscripten/love": {
+      "types": "./dist/shim-emscripten/love/stage.d.ts",
+      "import": "./dist/shim-emscripten/love/stage.js"
+    },
+    "./shim-emscripten/love/runtime": {
+      "types": "./dist/shim-emscripten/love/runtime.d.ts",
+      "import": "./dist/shim-emscripten/love/runtime.js"
+    },
     "./shim-freeciv": {
       "types": "./dist/shim-freeciv/index.d.ts",
       "import": "./dist/shim-freeciv/index.js"
@@ -128,6 +148,14 @@
       "types": "./dist/shim-luanti/index.d.ts",
       "import": "./dist/shim-luanti/index.js"
     },
+    "./shim-openrct2": {
+      "types": "./dist/shim-openrct2/index.d.ts",
+      "import": "./dist/shim-openrct2/index.js"
+    },
+    "./shim-openrct2/stage": {
+      "types": "./dist/shim-openrct2/stage.d.ts",
+      "import": "./dist/shim-openrct2/stage.js"
+    },
     "./shim-mgba": {
       "types": "./dist/shim-mgba/index.d.ts",
       "import": "./dist/shim-mgba/index.js"
@@ -135,6 +163,14 @@
     "./shim-mgba/stage": {
       "types": "./dist/shim-mgba/stage.d.ts",
       "import": "./dist/shim-mgba/stage.js"
+    },
+    "./shim-jsloop": {
+      "types": "./dist/shim-jsloop/index.d.ts",
+      "import": "./dist/shim-jsloop/index.js"
+    },
+    "./shim-jsloop/stage": {
+      "types": "./dist/shim-jsloop/stage.d.ts",
+      "import": "./dist/shim-jsloop/stage.js"
     },
     "./vfx": {
       "types": "./dist/vfx/index.d.ts",
@@ -149,27 +185,31 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "node scripts/list-pixelfx.mjs --check && tsc -b",
     "test": "vitest run",
-    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && tsx src/mini/fixture/build.ts && playwright test --config playwright.config.ts",
+    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && tsx src/mini/fixture/build.ts && playwright test --config playwright.config.ts && pnpm run test:shim-jsloop:browser",
+    "test:shim-jsloop:browser": "playwright test --config playwright.shim-jsloop.config.ts",
     "lint": "eslint src"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
     "@ogm/contracts": "workspace:*",
     "@ogm/iframe-bridge": "workspace:*",
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.5",
     "fastnoise-lite": "1.1.1",
+    "fflate": "0.8.3",
     "idb": "8.0.3",
     "meshoptimizer": "1.3.0",
+    "parse5": "8.0.1",
     "phaser": "4.2.1",
     "three": "0.186.1",
-    "zzfx": "1.4.0",
-    "zod": "4.6.7"
+    "typescript": "6.0.3",
+    "zod": "4.6.7",
+    "zzfx": "1.4.0"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
     "@types/jsdom": "27.0.0",
     "@types/three": "0.186.0",
-    "esbuild": "0.28.2",
-    "fake-indexeddb": "6.2.5",
     "jsdom": "27.4.0",
     "recast-navigation": "0.43.1",
     "tone": "15.1.22",

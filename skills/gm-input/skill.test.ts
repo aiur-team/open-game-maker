@@ -33,6 +33,13 @@ describe('gm-input skill', () => {
     expect(text).toContain('`phone-touch.json`');
     expect(text).toContain('`laptop-keys.json`');
     expect(text).toContain('injected standard gamepad');
+    expect(text).toContain('references/external-game-adapter.md');
+    const externalGuide = readFileSync(
+      fileURLToPath(new URL('./references/external-game-adapter.md', import.meta.url)),
+      'utf8',
+    );
+    expect(externalGuide).toContain('__GM_BUILD__');
+    expect(externalGuide).toContain('gm-sdk check');
     /* Controls drawn over a title cover its Play button (#1298): games pick each screen's layout. */
     expect(text).toContain('host.controls?.set({ layout })');
     expect(text).toMatch(/`'none'` on the\s+title \(players tap Play\), cutscenes/);

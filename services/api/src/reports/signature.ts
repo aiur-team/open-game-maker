@@ -5,7 +5,8 @@ import { PlaySnapshotIdSchema, type ReportError, type ReportFrame } from '@ogm/c
 export type SignatureScope = 'game' | 'platform';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
-const snapshotLinkLine = /^Snapshot: https?:\/\/[^/\s]+\/g\/[^/?#\s]+\?build=[^&#\s]+&snapshot=([^&#\s]+)$/gmu;
+const snapshotLinkLine =
+  /^Snapshot: https?:\/\/[^/\s]+\/g\/[^/?#\s]+\?build=[^&#\s]+&snapshot=([^&#\s]+)(?:&scenario=[^&#\s]+(?:&seed=\d{1,10})?)?$/gmu;
 
 export function normaliseMessage(message: string): string {
   return message

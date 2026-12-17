@@ -2,6 +2,7 @@ import { FocusContext, init, setFocus, setKeyMap, useFocusable } from '@noriginm
 import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ZONE_EVENT } from './gamepad';
+import { installControllerFocus } from './controller-focus';
 
 // Spatial focus for the menus (Norigin, MIT, 491 stars: Kevin's approved exception to the 1k rule). Arrow keys, real or
 // synthesised by the gamepad poller, move focus between focusables; LB/RB jump between zones in page order.
@@ -10,15 +11,16 @@ export function initFocus(): void {
   if (started) return;
   started = true;
   document.documentElement.dataset.focusInput = 'pointer';
-  window.addEventListener('keydown', () => setFocusInput('keyboard'), true);
+  window.addEventListener('keydown', (event) => setFocusInput(event.isTrusted ? 'keyboard' : 'gamepad'), true);
   window.addEventListener('pointerdown', () => setFocusInput('pointer'), true);
+  installControllerFocus();
   init({ shouldFocusDOMNode: true });
   // Spatial navigation moves focus. Native controls and the gamepad bridge handle Enter.
   setKeyMap({ enter: [] });
   window.addEventListener(ZONE_EVENT, (e) => cycleZone((e as CustomEvent<'prev' | 'next'>).detail));
 }
 
-function setFocusInput(input: 'keyboard' | 'pointer'): void {
+function setFocusInput(input: 'keyboard' | 'gamepad' | 'pointer'): void {
   document.documentElement.dataset.focusInput = input;
 }
 

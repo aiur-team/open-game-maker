@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { SCENARIO_NAME } from '@ogm/contracts';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { workspaceRoot } from '../../outbox.js';
 import { inventoryFile, inventoryGameSlug, namedGameIsRoot } from '../../decision-inventory.js';
 import { DECISIONS, reviewScreens, SCREEN } from '../../look/screens.js';
@@ -29,7 +29,6 @@ import { cleanHead } from '../../look/run-provenance.js';
 import { decisionsAtHead } from '../../look/parity-check.js';
 import { exceptionRects, maskImage, parityExceptions } from '../../look/parity-exceptions.js';
 import { buildFingerprint, verifyLocalBuild } from '../../look/parity-build.js';
-import { readEnvFile } from '../publish/index.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
 import { appParity } from '../../look/parity-app.js';
 
@@ -179,7 +178,7 @@ export const command: GmCommand = {
         } else {
           const home = ctx.home ?? homedir();
           const envDir = ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
-          const origin = ctx.env?.OGM_APP_ORIGIN || readEnvFile(join(envDir, 'api.env')).OGM_APP_ORIGIN;
+          const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, ctx.env?.OGM_APP_ORIGIN);
           if (!origin) throw new Error('OGM_APP_ORIGIN is required for published capture');
           const url = new URL(`/play/${encodeURIComponent(slug)}`, origin);
           url.searchParams.set('build', flags.build as string);

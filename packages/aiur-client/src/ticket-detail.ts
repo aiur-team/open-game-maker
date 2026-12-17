@@ -27,7 +27,7 @@ export const TicketDetailMediaSchema = z
 
 const TimelineEntrySchema = z
   .object({
-    at: z.string(),
+    at: z.string().nullable(),
     kind: z.string(),
     round: z.number().int().nullish(),
     label: z.string().nullish(),
@@ -40,6 +40,7 @@ export const TicketDetailSchema = z
     identifier: z.string(),
     title: z.string(),
     url: z.string().nullish(),
+    version: z.string().optional(),
     state: z.string(),
     status: z.string(),
     phase: z.string().nullish(),
@@ -47,9 +48,20 @@ export const TicketDetailSchema = z
     pr: PrSchema.nullish(),
     media: z.array(TicketDetailMediaSchema).default([]),
     timeline: z.array(TimelineEntrySchema).default([]),
+    // Aiur's cursor encodes the full timeline entry. Keep it on the server.
+    next_cursor: z.string().nullish(),
     live: z.object({ running: z.boolean(), activity: z.string().nullish() }).loose().nullish(),
   })
   .loose();
 
 export type TicketDetail = z.output<typeof TicketDetailSchema>;
 export type TicketDetailMedia = z.output<typeof TicketDetailMediaSchema>;
+export type TicketDetailQuery = { timelineLimit?: number; cursor?: string };
+
+export function ticketDetailPath(id: string, query: TicketDetailQuery = {}): string {
+  const params = new URLSearchParams();
+  if (query.timelineLimit !== undefined) params.set('timeline_limit', String(query.timelineLimit));
+  if (query.cursor !== undefined) params.set('cursor', query.cursor);
+  const suffix = params.size === 0 ? '' : `?${params.toString()}`;
+  return `/api/v1/tickets/${encodeURIComponent(id)}/detail${suffix}`;
+}

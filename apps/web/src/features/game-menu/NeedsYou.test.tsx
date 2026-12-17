@@ -60,6 +60,59 @@ it('shows the age of a round beside its question', () => {
   expect(screen.getByRole('button', { name: /^Does this work\?/ })).toHaveTextContent('3h');
 });
 
+it('switches from this conversation to its game and all games, keeping earlier verdicts in the conversation', () => {
+  const review = (gameId: string, ticket: string, question: string) => ({
+    kind: 'round' as const,
+    gameId,
+    round: { id: `${gameId}-${ticket}`, ticket, question, media: [] },
+  });
+  render(
+    <NeedsYou
+      workers={[]}
+      reviews={[review('g1', '1', 'Forest road'), review('g1', '2', 'Knight'), review('g2', '1', 'Dungeon')]}
+      commands={[]}
+      targets={[]}
+      decisions={[]}
+      directCommands={[]}
+      sessions={[]}
+      scopeContext={{ gameId: 'g1', ticket: '1', title: 'Road' }}
+      sections={
+        new Map([
+          ['g1:1', { part: 'World', section: 'Looks' }],
+          ['g1:2', { part: 'Characters', section: 'Looks' }],
+          ['g2:1', { part: 'World', section: 'Looks' }],
+        ])
+      }
+      history={[{ id: 'old', title: 'Earlier road', summary: 'Approved · Round 1', at: '' }]}
+      gameTitles={
+        new Map([
+          ['g1', 'Helm'],
+          ['g2', 'Cellar'],
+        ])
+      }
+      readOnlyReviewGames={[]}
+      error={false}
+      incomplete={false}
+      onDecision={vi.fn()}
+      onQuestions={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Tasks, 3 open/ }));
+  const list = screen.getByRole('dialog', { name: 'Tasks' });
+  expect(within(list).getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
+  expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
+  expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
+  fireEvent.click(within(list).getByRole('button', { name: 'Helm' }));
+  expect(within(list).getByRole('region', { name: 'World' })).toHaveTextContent('Forest road');
+  expect(within(list).getByRole('region', { name: 'Characters' })).toHaveTextContent('Knight');
+  expect(within(list).queryByText('Earlier road')).toBeNull();
+  fireEvent.click(within(list).getByRole('button', { name: 'All games' }));
+  const looks = within(list).getByRole('region', { name: 'Looks' });
+  expect(within(looks).getByRole('button', { name: /Dungeon, Cellar/ })).toBeVisible();
+  expect(within(looks).getByRole('button', { name: /Forest road, Helm/ })).toBeVisible();
+});
+
 it('dismisses and restores a voice session', async () => {
   render(
     <NeedsYou
@@ -223,7 +276,8 @@ it('opens grouped reviews from the counted menu entry', () => {
   expect(within(list).getByRole('button', { name: 'Back to menu' })).toHaveFocus();
   fireEvent.keyDown(within(list).getByRole('button', { name: 'Back to menu' }), { key: 'Tab', shiftKey: true });
   expect(within(list).getByRole('button', { name: 'Dismiss: Quick voice chat' })).toHaveFocus();
-  expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('4 questions');
+  expect(within(list).getByRole('region', { name: 'Other' })).toHaveTextContent('Blobs');
+  expect(within(list).getByRole('region', { name: 'Other' })).toHaveTextContent('4 questions');
   fireEvent.click(within(list).getByRole('button', { name: /Menu prototype/ }));
   expect(screen.getByText('Opened Menu prototype')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
@@ -321,7 +375,7 @@ it('opens ordinary creator questions in their decision deck', () => {
   );
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Question/ }));
-  expect(onDecision).toHaveBeenCalledWith(command);
+  expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
 });
 
 it('opens a text question omitted from the direct feed while keeping other games read-only', () => {
@@ -352,10 +406,16 @@ it('opens a text question omitted from the direct feed while keeping other games
   };
   const view = render(<NeedsYou {...props} readOnlyReviewGames={[]} />);
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).toHaveAttribute(
+    'data-decision-pending',
+  );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
-  expect(onDecision).toHaveBeenCalledWith(command);
+  expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
   onDecision.mockClear();
   view.rerender(<NeedsYou {...props} readOnlyReviewGames={['g1']} />);
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).not.toHaveAttribute(
+    'data-decision-pending',
+  );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
   expect(onDecision).not.toHaveBeenCalled();
 });

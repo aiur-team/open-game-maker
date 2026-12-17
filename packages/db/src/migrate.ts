@@ -31,15 +31,19 @@ export function migrate(input: { sqlite: Sqlite; dir?: string }): { applied: str
     // Rows that were already orphaned before the migration (old ledger rows of deleted jobs) don't fail it.
     const keys = sqlite.pragma('foreign_keys', { simple: true }) === 1;
     // Counted per (table, parent): a rebuild renumbers rowids, so the same old orphans come back with new ones.
-    const brokenKeys = () => {
+    const renamedTables: Record<string, string> =
+      file === '20261214154816_fork_offers.sql' ? { variant_offers: 'fork_offers' } : {};
+    const brokenKeys = (before = false) => {
       const counts = new Map<string, number>();
       for (const row of sqlite.pragma('foreign_key_check') as { table: string; parent: string }[]) {
-        const key = `${row.table} -> ${row.parent}`;
+        const table = before ? (renamedTables[row.table] ?? row.table) : row.table;
+        const parent = before ? (renamedTables[row.parent] ?? row.parent) : row.parent;
+        const key = `${table} -> ${parent}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
       return counts;
     };
-    const orphansBefore = brokenKeys();
+    const orphansBefore = brokenKeys(true);
     if (keys) sqlite.pragma('foreign_keys = OFF');
     try {
       sqlite.transaction(() => {

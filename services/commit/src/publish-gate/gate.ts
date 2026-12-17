@@ -2,6 +2,7 @@ import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
+import { withVerifiedSources } from '../boundary/verified-sources.js';
 import type { BlocklistLoader } from '../boundary/blocklist.js';
 import { evaluateBoundary } from '../boundary/evaluate.js';
 import {
@@ -14,6 +15,7 @@ import {
 import type { BoundaryGate, GateInput } from '../gate.js';
 import { allowed } from '../result.js';
 import type { GitHubApp } from '../types.js';
+import type { BoundaryInput } from '../boundary/types.js';
 
 class BoundaryGateInputError extends Error {
   constructor(field: string) {
@@ -49,11 +51,17 @@ export class RealBoundaryGate implements BoundaryGate {
   readonly #app: GitHubApp;
   readonly #api: BoundaryApi;
   readonly #blocklist: BlocklistLoader;
+  readonly #assetsRoot: string | undefined;
 
-  constructor(options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader }) {
+  constructor(options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader; assetsRoot?: string }) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
+    this.#assetsRoot = options.assetsRoot;
+  }
+
+  async #evaluate(input: BoundaryInput, requireHost = false): Promise<BoundaryVerdict> {
+    return evaluateBoundary(await withVerifiedSources(input, this.#assetsRoot, { requireHost }));
   }
 
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
@@ -63,7 +71,7 @@ export class RealBoundaryGate implements BoundaryGate {
     try {
       const [blocklist, profileNames] = await Promise.all([this.#blocklist.load(), this.#api.piiTerms(input.gameId)]);
       if (input.kind === 'set_visibility' && input.files !== undefined) {
-        return evaluateBoundary(
+        return this.#evaluate(
           buildInlineTreeInput({
             files: input.files,
             visibility: 'public',
@@ -81,7 +89,7 @@ export class RealBoundaryGate implements BoundaryGate {
         input.kind === 'update_asset_allowlist' ||
         input.kind === 'lock_slot_assets'
       ) {
-        return evaluateBoundary(
+        return this.#evaluate(
           await buildInlineDiffInput({
             request: github.request,
             repository: input.repository,
@@ -112,23 +120,29 @@ export class RealBoundaryGate implements BoundaryGate {
             reasons: [{ code: 'denylist', detail: 'pull request head changed during boundary check' }],
           };
         }
-        return evaluateBoundary(built.input);
+        return this.#evaluate(built.input);
       }
 
       const sha =
         input.kind === 'release' || input.kind === 'restore_game'
           ? required(input.sha, 'sha')
           : (input.sha ?? (await mainHead(github.request, input.repository)));
-      return evaluateBoundary(
-        await buildTreeInput({
-          request: github.request,
-          repository: input.repository,
-          sha,
-          visibility: input.kind === 'set_visibility' ? 'public' : input.repository.visibility,
-          blocklist,
-          profileNames,
-          ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
-        }),
+      const tree = await buildTreeInput({
+        request: github.request,
+        repository: input.repository,
+        sha,
+        visibility: input.kind === 'set_visibility' ? 'public' : input.repository.visibility,
+        blocklist,
+        profileNames,
+        ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
+      });
+      return this.#evaluate(
+        {
+          ...tree,
+          ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),
+          ...(input.kind === 'release' ? { reportAllFindings: true } : {}),
+        },
+        input.kind === 'release',
       );
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;

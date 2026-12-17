@@ -14,6 +14,7 @@ export const NotificationKind = z.enum([
   'asset.update',
   // Remind me on the Limit reached sheet (#2255): agents can work again.
   'energy.reminder',
+  'report.needs_info',
 ]);
 export const Notification = z.object({
   id: Id,

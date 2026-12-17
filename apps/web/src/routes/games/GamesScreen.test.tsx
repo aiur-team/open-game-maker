@@ -1041,13 +1041,13 @@ describe('GamesScreen', () => {
     expect(screen.getByRole('button', { name: /^Access/ })).toBeInTheDocument();
     session.capability = 'player';
     act(() =>
-      client.setQueryData(
-        ['games', 'u_1', 'creator'],
-        gamesResponse.map((game) => ({ ...game, tagline: 'changed' })),
-      ),
+      window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId: 'u_1', capability: 'player' } })),
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Access/ })).toBeNull());
-    expect(screen.queryByRole('button', { name: 'Midnight Crumbs settings' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Midnight Crumbs settings' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   }, 30_000);
 
   it('does not restore a denied creator library after a later network error', async () => {

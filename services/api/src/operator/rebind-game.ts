@@ -16,6 +16,7 @@ import { and, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
+import type { AppDeps } from '../app/types.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
@@ -156,7 +157,7 @@ function targetDaemon(db: Db, slug: string, target: Plan['target']) {
   };
 }
 
-export function rebindOperatorGame(db: Db, slug: string, request: Request) {
+export function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
   const { apply, expectedTarget, target: requestedTarget, ...source } = request;
   const { gameId, expected } = source;
   registrationSlug(requestedTarget.repo.path, slug);
@@ -205,7 +206,7 @@ export function rebindOperatorGame(db: Db, slug: string, request: Request) {
       )
         throw new HttpError(409, 'rebind_target_changed');
       if (game.visibility === 'listed') {
-        assertGameListable(tx, { ...game, githubPath: target.repo.path }, daemon.checkoutPath);
+        assertGameListable({ db: tx, config }, { ...game, githubPath: target.repo.path }, daemon.checkoutPath);
       }
 
       if (apply) {

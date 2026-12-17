@@ -11,6 +11,10 @@
   z-index: 50;
 }
 
+.app-chrome:has(.versioning-screen) > .studio-menu-control {
+  z-index: 51;
+}
+
 .versioning-head {
   position: sticky;
   top: 0;
@@ -18,22 +22,31 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: max(10px, var(--safe-t)) max(16px, var(--safe-r)) 10px max(16px, var(--safe-l));
-  border-bottom: 3px solid var(--ink);
-  background: color-mix(in srgb, var(--night-2) 92%, transparent);
-  backdrop-filter: var(--glass);
+  padding: max(10px, var(--safe-t)) calc(max(16px, var(--safe-r)) + 56px) 10px max(16px, var(--safe-l));
 }
 
 .versioning-head h1 {
   flex: 1;
+  min-width: 0;
   margin: 0;
-  font: 700 clamp(1.7rem, 4vw, 3.2rem) / 1 var(--display);
+  overflow: hidden;
+  font: 700 clamp(1.5rem, 4vw, 2.5rem) / 1 var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .versioning-body {
   width: min(1120px, calc(100% - 32px));
   margin: 0 auto;
   padding-block: clamp(20px, 5vw, 56px) max(32px, var(--safe-b));
+}
+
+.versioning-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .version-list {
@@ -120,17 +133,9 @@
 }
 
 @media (max-width: 600px) {
-  .versioning-head {
+  .versioning-actions {
     align-items: stretch;
-    flex-wrap: wrap;
-  }
-
-  .versioning-head h1 {
-    min-width: 50%;
-  }
-
-  .version-new {
-    width: 100%;
+    flex-direction: column;
   }
 
   .version-row-actions > .ogm-glass-button {

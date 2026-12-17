@@ -10,6 +10,7 @@ import { isGameAllowlistPath } from './allowlist-path.js';
 import { buildDiffInput, pullChangedFiles } from './inputs.js';
 import { scopedLockfile } from './lockfile-scope.js';
 import { verifiedLockfileMetadata } from './lockfile-metadata.js';
+import { withVerifiedSources } from './verified-sources.js';
 import type { BoundaryCheckRequest } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
@@ -41,6 +42,7 @@ export class BoundaryChecker {
   readonly #blocklist: BlocklistLoader;
   readonly #poster: BoundaryCheckPoster;
   readonly #registryFetch: typeof fetch;
+  readonly #assetsRoot: string | undefined;
 
   constructor(options: {
     app: GitHubApp;
@@ -48,12 +50,14 @@ export class BoundaryChecker {
     blocklist: BlocklistLoader;
     poster?: BoundaryCheckPoster;
     registryFetch?: typeof fetch;
+    assetsRoot?: string;
   }) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#poster = options.poster ?? new BoundaryCheckPoster();
     this.#registryFetch = options.registryFetch ?? fetch;
+    this.#assetsRoot = options.assetsRoot;
   }
 
   async check(request: BoundaryCheckRequest): Promise<void> {
@@ -129,7 +133,7 @@ export class BoundaryChecker {
         }
       }
     }
-    const verdict = evaluateDiff(built.input);
+    const verdict = evaluateDiff(await withVerifiedSources(built.input, this.#assetsRoot));
     await this.#poster.post(github.request, request.repository, built.headSha, verdict);
   }
 }

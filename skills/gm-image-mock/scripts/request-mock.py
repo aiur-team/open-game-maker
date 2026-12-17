@@ -23,6 +23,8 @@ ap.add_argument('--game', default=None, help='game slug whose asset scope (docs/
 ap.add_argument('--any-scope', default='', metavar='REASON', help='send pack refs outside the game\'s asset scope; the broker logs the reason')
 ap.add_argument('--model', default=None, help='image model id (default: the broker\'s)')
 ap.add_argument('--name', default=None, help='file stem for the image (default: a random id)')
+ap.add_argument('--bakeoff', default='auto', choices=['auto', 'on', 'off'],
+                help='Executor broker only: auto skips derivative names; on includes them within the daily caps; off skips the paid comparison')
 ap.add_argument('--no-look-log', action='store_true', help='do not update the still look gate')
 ap.add_argument('--wait', type=int, default=600, help='seconds to wait for the broker')
 a = ap.parse_args()
@@ -58,6 +60,7 @@ req = {
     'model': a.model,
     'game': game,
     'any_scope': a.any_scope,
+    'bakeoff': {'auto': None, 'on': True, 'off': False}[a.bakeoff],
 }
 # The git blob id of each ref as sent, so `gm look check` can tell which version of a still a look judged.
 blobs = []

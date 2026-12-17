@@ -4,6 +4,7 @@ import { createFrameGovernor, DEFAULT_FRAME_BUDGET, type FrameBudget, type Hd2dQ
 import type { VfxCamera } from './camera.js';
 import { createFinishPass, parsePalette } from './finish.js';
 import { loadEffekseer } from './runtime.js';
+import { effectCapacity } from './quality.js';
 
 export type VfxQuality = Hd2dQuality;
 
@@ -26,7 +27,7 @@ export interface VfxOptions {
   /** Starting quality; `pickQuality` from `@gm/sdk/hd2d` gives the device default. Default `high`. */
   quality?: VfxQuality;
   /**
-   * Slow frames step quality down (high, low, off) and never back up. `false` leaves the tier to `setQuality`: a
+   * Slow frames step quality down (high, low, minimal) and never back up. `false` leaves the tier to `setQuality`: a
    * capture, or a game-level `createQualityController` from `@gm/sdk/hd2d` that drives HD-2D and effects together.
    */
   budget?: FrameBudget | false;
@@ -127,7 +128,6 @@ export async function createVfx(options: VfxOptions): Promise<Vfx> {
   context.init(gl, { instanceMaxCount: maxInstances, squareMaxCount: options.maxSprites ?? DEFAULTS.maxSprites });
 
   const effects = new Map<string, EffekseerEffect>();
-  /** Loads by name: a second load of a name shares the first, so effects are never loaded twice or orphaned. */
   const loads = new Map<string, Promise<void>>();
   /** Loads still waiting on textures: the native context outlives them, or their callbacks would touch freed memory. */
   const inflight = new Set<Promise<unknown>>();
@@ -140,7 +140,7 @@ export async function createVfx(options: VfxOptions): Promise<Vfx> {
   let drawMs = 0;
   let destroyed = false;
 
-  const cap = () => (quality === 'high' ? maxEffects : quality === 'low' ? Math.floor(maxEffects / 2) : 0);
+  const cap = () => effectCapacity(quality, maxEffects);
   const prune = () => {
     for (let i = playing.length - 1; i >= 0; i--) if (!playing[i]!.handle.exists) playing.splice(i, 1);
   };

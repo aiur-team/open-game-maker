@@ -1,0 +1,34 @@
+.ogm-loading-rows {
+  width: min(732px, 100%);
+  margin-inline: auto;
+}
+
+.ogm-loading-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--ogm-radius-lg);
+  background: var(--ogm-glass-fill);
+}
+
+.ogm-loading-row > span,
+.ogm-loading-row > div > span {
+  display: block;
+  border-radius: var(--ogm-radius-md);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 12%, transparent);
+}
+
+.ogm-loading-row > span {
+  height: 72px;
+}
+
+.ogm-loading-row > div > span {
+  width: 70%;
+  height: 14px;
+  margin: 8px 0;
+}
+
+.ogm-loading-row > div > span + span {
+  width: 40%;
+}

@@ -38,14 +38,17 @@
 }
 
 .studio-reviews-page header {
-  position: relative;
-  z-index: 1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 12px;
   justify-content: center;
   height: 48px;
   margin-bottom: 16px;
+  max-width: 760px;
+  margin-inline: auto;
 }
 
 .studio-reviews-page header h2 {
@@ -59,6 +62,11 @@
   left: 0;
 }
 
+.studio-reviews-page header > .studio-tasks-menu {
+  left: auto;
+  right: 0;
+}
+
 .studio-reviews-page header > span {
   display: grid;
   place-items: center;
@@ -69,12 +77,29 @@
   background: var(--orange-b);
 }
 
+.studio-reviews-page > .ogm-glass-segmented {
+  position: relative;
+  z-index: 1;
+  width: min(732px, 100%);
+  margin: 0 auto 16px;
+}
+
+.studio-reviews-page[data-task-scope='all'] .studio-review-thumb {
+  width: 44px;
+  height: 44px;
+}
+
 .studio-reviews-page section {
   position: relative;
   z-index: 1;
   display: grid;
   gap: 8px;
   margin-bottom: 18px;
+}
+
+.studio-reviews-page > section {
+  max-width: 732px;
+  margin-inline: auto;
 }
 
 .studio-reviews-page > section > h3 {
@@ -151,8 +176,12 @@
   visibility: hidden;
 }
 
-.studio-review-row:has([data-selected]) {
-  border-color: transparent;
+.studio-review-row[data-decision-pending] {
+  border-color: var(--ogm-role-needs-you);
+}
+
+.studio-review-row[data-decision-pending]:has([data-selected]) {
+  border-color: var(--ogm-role-needs-you);
   box-shadow:
     0 0 0 2px var(--orange-b),
     0 14px 34px -14px var(--orange-b);
@@ -198,6 +227,28 @@
   flex: 1;
   gap: 7px;
   padding-top: 1px;
+}
+
+.studio-task-history .ogm-glass-status {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.studio-reviews-page[data-task-scope='all'] .studio-review-row .game-menu-rev {
+  gap: 10px;
+  padding: 4px 0 4px 8px;
+}
+
+.studio-reviews-page[data-task-scope='all'] .game-menu-rev-text {
+  gap: 2px;
+}
+
+.studio-reviews-page[data-task-scope='all'] .studio-review-age {
+  height: 18px;
 }
 
 .studio-review-dismiss {
@@ -295,8 +346,6 @@
 .studio-reviews-page .studio-review-thumb-fallback img {
   position: absolute;
   inset: 0;
-  filter: blur(5px) brightness(0.62) saturate(0.85);
-  transform: scale(1.15);
 }
 .studio-review-thumb-fallback .icon {
   position: relative;
@@ -348,8 +397,9 @@
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
-  .studio-reviews-page > section {
+  body:has(.studio-review-detail) .studio-reviews-page > section {
     width: 38%;
+    margin-inline: 0;
   }
 
   .studio-review-detail.job-conversation-dialog.build-review-dialog {
@@ -383,6 +433,8 @@
   z-index: 2;
   left: max(10px, var(--safe-l));
   right: max(10px, var(--safe-r));
+  max-width: 732px;
+  margin-inline: auto;
   bottom: max(12px, var(--safe-b));
   display: flex;
   align-items: center;

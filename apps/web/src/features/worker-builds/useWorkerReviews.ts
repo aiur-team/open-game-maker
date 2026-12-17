@@ -19,14 +19,14 @@ export function useWorkerReviews(games: readonly Game[], creatorId?: string) {
         enabled: Boolean(creatorId),
         queryFn: () =>
           api<{ rounds: Round[] }>(`/games/${encodeURIComponent(game.id)}/review-rounds?includeGameplay=1`),
-        refetchInterval: 5_000,
+        refetchInterval: 30_000,
         retry: false,
       },
       {
         queryKey: ['game-previews', game.id, creatorId],
         enabled: Boolean(creatorId),
         queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(game.id)}/previews`),
-        refetchInterval: 5_000,
+        refetchInterval: 30_000,
         retry: false,
       },
     ]),

@@ -1,5 +1,7 @@
+import { changelogBackfillRoutes } from './changelog-routes.js';
+import { facts } from './game-facts.js';
 import { createHash } from 'node:crypto';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -7,16 +9,16 @@ import { RepositoryRebindRequestSchema, ReviewSubmission, reviewPath } from '@og
 import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { hasInternalCredential } from '../app/internal-auth.js';
+import { requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
+import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
-import { daemonRowForGame } from '../jobs/daemons.js';
 import { PUBLISH_ACTOR, publishArchive } from './publish.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reconcileStale } from '../review-rounds/heartbeat.js';
@@ -67,10 +69,6 @@ const releaseCheckBody = z.union([
   z.object({ result: z.literal('failed'), releaseId: z.string().min(1).max(200) }).strict(),
 ]);
 
-function requireOperator(c: Context<ApiBindings>): void {
-  if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
-}
-
 function gameFor(deps: AppDeps, ref: string) {
   const game = findGameBySlugOrId(deps.db, ref);
   if (!game) throw new HttpError(404, 'game_not_found');
@@ -89,77 +87,9 @@ function releaseOutcome(deps: AppDeps, buildId: string) {
     : { publishResult: outcome };
 }
 
-// What the host script needs to build the game at a SHA and to say what it is replacing: the game's folder in the
-// instance repository, the checkout the daemon row registered and the build the main branch serves now.
-function facts(deps: AppDeps, game: ReturnType<typeof gameFor>) {
-  const daemon = daemonRowForGame(deps.db, game.id);
-  const branch = deps.db
-    .select({ id: schema.branches.id, latestBuildId: schema.branches.latestBuildId })
-    .from(schema.branches)
-    .where(and(eq(schema.branches.gameId, game.id), eq(schema.branches.name, 'main')))
-    .get();
-  const build = branch?.latestBuildId
-    ? deps.db
-        .select({
-          id: schema.builds.id,
-          gitSha: schema.builds.gitSha,
-          status: schema.builds.status,
-          createdAt: schema.builds.createdAt,
-        })
-        .from(schema.builds)
-        .where(eq(schema.builds.id, branch.latestBuildId))
-        .get()
-    : undefined;
-  const latestPrototypeReview = deps.db
-    .select({ id: schema.reviewRounds.id, sha: schema.reviewRounds.sha, postedAt: schema.reviewRounds.postedAt })
-    .from(schema.reviewRounds)
-    .where(and(eq(schema.reviewRounds.gameId, game.id), eq(schema.reviewRounds.track, 'prototype-publish')))
-    .orderBy(sql`julianday(${schema.reviewRounds.postedAt}) DESC`, sql`rowid DESC`)
-    .get();
-  const baseline = deps.db
-    .select()
-    .from(schema.appMeta)
-    .where(eq(schema.appMeta.key, `review:publish-baseline:${game.id}`))
-    .get();
-  let lastReviewed = latestPrototypeReview;
-  try {
-    const saved = baseline ? (JSON.parse(baseline.value) as { sha?: unknown; at?: unknown }) : null;
-    if (
-      saved &&
-      typeof saved.sha === 'string' &&
-      SHA.test(saved.sha) &&
-      typeof saved.at === 'string' &&
-      (!lastReviewed || saved.at > lastReviewed.postedAt)
-    )
-      lastReviewed = { id: '', sha: saved.sha, postedAt: saved.at };
-  } catch {
-    /* Invalid baseline cannot replace a review. */
-  }
-  return {
-    game: {
-      id: game.id,
-      slug: game.slug,
-      title: game.title,
-      repo: { owner: game.githubOwner, name: game.githubRepo, path: game.githubPath },
-      repoVisibility: game.repoVisibility,
-    },
-    visibility: game.visibility,
-    daemon: daemon
-      ? {
-          port: daemon.port,
-          checkoutPath: daemon.checkoutPath,
-          unit: daemon.unit,
-          envFile: daemon.envFile,
-          status: daemon.status,
-        }
-      : null,
-    branch: branch ? { id: branch.id, name: 'main', latestBuildId: branch.latestBuildId } : null,
-    build: build ?? null,
-    latestPrototypeReview: lastReviewed ?? null,
-  };
-}
-
 const routes = new Hono<ApiBindings>()
+  .route('/game-imports', operatorGameImportRoutes)
+  .route('/', changelogBackfillRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
@@ -321,7 +251,7 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    return c.json(rebindOperatorGame(c.get('deps').db, c.req.param('slug'), body));
+    return c.json(rebindOperatorGame(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',

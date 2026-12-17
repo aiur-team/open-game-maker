@@ -15,7 +15,7 @@ export function useEditConversation(gameId: string, branchId: string, canEdit = 
     enabled: gameId !== '' && canReadJobs,
     retry: false,
     refetchInterval: ({ state }) =>
-      state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : 5_000,
+      state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : 30_000,
   });
   const rows = jobs.data?.jobs;
   const [admittedJobId, setAdmittedJobId] = useState<string>();

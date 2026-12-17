@@ -8,7 +8,7 @@ import { queryClient } from '../../app/query';
 import { mountGameFrame } from '../../features/editor/frame';
 import { api } from '../../lib/api/client';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
@@ -28,12 +28,22 @@ export function usePreviews(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
 }
 
-export function PreviewReviews({ gameId, previews }: { gameId: string; previews: Preview[] }) {
+export function PreviewReviews({
+  gameId,
+  previews,
+  creatorId,
+  readOnly,
+}: {
+  gameId: string;
+  previews: Preview[];
+  creatorId?: string;
+  readOnly?: boolean;
+}) {
   const { hash } = useLocation();
   useEffect(() => {
     if (hash.startsWith('#preview-')) {
@@ -47,7 +57,13 @@ export function PreviewReviews({ gameId, previews }: { gameId: string; previews:
   return (
     <>
       {previews.map((preview) => (
-        <PreviewCard key={preview.buildId} gameId={gameId} preview={preview} />
+        <PreviewCard
+          key={preview.buildId}
+          gameId={gameId}
+          preview={preview}
+          creatorId={creatorId}
+          readOnly={readOnly}
+        />
       ))}
     </>
   );
@@ -62,15 +78,17 @@ export function PreviewCard({
   media = [],
   roundId,
   readOnly = false,
+  creatorId,
 }: {
   gameId: string;
   preview: Preview;
-  onAnswered?(): void;
+  onAnswered?(choice?: string): void;
   swipe?: boolean;
   onPendingChange?(pending: boolean): void;
   media?: readonly Round['media'][number][];
   roundId?: string;
   readOnly?: boolean;
+  creatorId?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
@@ -109,6 +127,7 @@ export function PreviewCard({
       api(`${path}/answer`, {
         method: 'POST',
         reauthenticate: true,
+        ...(creatorId ? { expectedUserId: creatorId } : {}),
         json: {
           buildId: preview.buildId,
           verdict,
@@ -118,7 +137,7 @@ export function PreviewCard({
           ...(answerNote.trim() ? { note: answerNote } : {}),
         },
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
@@ -127,7 +146,7 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: key(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
-      onAnswered?.();
+      onAnswered?.(variables.verdict === 'looks right' ? 'Looks right' : 'Needs work');
     },
     onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
   });
@@ -138,7 +157,7 @@ export function PreviewCard({
       api<{ status: 'open' | 'pending' | 'sent'; nextPhase?: { phase: string; ticket: string }; newRound?: boolean }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(roundId!)}/status`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   useEffect(() => {
@@ -193,6 +212,7 @@ export function PreviewCard({
       id={`preview-${preview.buildId}`}
       className="review-deck"
       aria-label={`Preview for ticket ${preview.ticket}`}
+      data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
     >
       {readOnly ? (
         content
@@ -244,6 +264,9 @@ export function PreviewCard({
       )}
       {answer.isSuccess && (
         <p role="status">
+          <GlassStatus tone="done">
+            {answer.variables.verdict === 'looks right' ? 'Looks right' : 'Needs work'}
+          </GlassStatus>{' '}
           Saved · {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase

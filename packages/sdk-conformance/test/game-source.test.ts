@@ -6,10 +6,40 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { loadGame, loadPrevious, writeRunRecord } from '../src/game-source.js';
+import { MANIFEST } from './fake-session.js';
 
 const template = fileURLToPath(new URL('../../../templates/game-2d', import.meta.url));
 
 describe('game source', () => {
+  it('loads an external game descriptor without importing the upstream source layout', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gm-external-source-'));
+    const work = join(dir, 'work');
+    mkdirSync(work);
+    mkdirSync(join(dir, 'src'));
+    mkdirSync(join(dir, 'design'));
+    writeFileSync(join(dir, 'design/level.json'), JSON.stringify({ entities: { upstreamPlayer: {} } }));
+    writeFileSync(join(dir, 'src/game.ts'), 'throw new Error("upstream file is not an SDK module")');
+    writeFileSync(
+      join(dir, 'gm.manifest.json'),
+      JSON.stringify({
+        ...MANIFEST,
+        id: 'external-fixture',
+        capabilities: ['external-game'],
+        saves: false,
+        palette: { categories: [], items: [] },
+        tools: [],
+        gizmos: {},
+      }),
+    );
+    const game = await loadGame(dir, work);
+    expect(game.manifest.id).toBe('external-fixture');
+    expect(game.controls).toEqual([]);
+    expect(game.design).toEqual({ schemaVersion: 1, globals: {}, entities: {} });
+    expect(game.entityIds).toEqual([]);
+    await writeRunRecord(work, game);
+    expect((await loadPrevious(work)).entityIds).toEqual([]);
+  });
+
   it('reads controls, design and entity ids from the template module, and records them as a --previous', async () => {
     const work = mkdtempSync(join(tmpdir(), 'gm-sdk-source-'));
     const game = await loadGame(template, work);

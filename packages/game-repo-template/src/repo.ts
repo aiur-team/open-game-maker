@@ -4,11 +4,20 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 import { AssetsLockSchema, gameManifestSchema, renderCredits, type AssetsLock } from '@ogm/contracts';
+import {
+  isVerifiedAssetSources,
+  LIBRARY_INVENTORY_FILE,
+  type InventoryHostVerification,
+  type LibraryVerification,
+} from '@ogm/asset-cards';
 
 import type { CorePinBundle } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
 import { fill, isExecutable, readTemplate, WORKSPACE_ROOT } from './files.js';
 import { LABELS, type TemplateLabel } from './labels.js';
+import { checkedVendoredFiles } from './vendored-files.js';
+import { checkedStandaloneInventory } from './standalone-inventory.js';
+import { derivativeFailures, type DerivativeSource } from './derivative-rights.js';
 
 export type FileMode = '100644' | '100755' | '120000';
 // A `120000` entry is a symlink whose content is its relative target.
@@ -87,8 +96,17 @@ export type StandaloneCtx = {
   repo: string;
   port: number;
   pin: CorePinBundle;
-  // Licensed blob references the host stages and verifies; the bytes never enter the repository.
+  // Licensed blob references or game-owned vendored assets.
   assets?: AssetsLock['assets'];
+  vendoredFiles?: Pick<StandaloneFile, 'path' | 'content'>[];
+  /** Inventory bytes to commit alongside any vendored files. */
+  inventoryText?: string;
+  /** Evidence that the complete snapshot matched the current host library. */
+  inventoryVerification?: InventoryHostVerification;
+  /** Source rights resolved from the host catalogue, never from the submitted asset lock. */
+  verifiedSources?: ReadonlyMap<string, DerivativeSource>;
+  /** Evidence produced by checking these exact files against the trusted host inventory. */
+  libraryVerification?: LibraryVerification;
 };
 export type StandaloneFile = { path: string; content: string | Uint8Array; mode?: FileMode };
 export type StandaloneTemplate = Omit<RepoTemplate, 'files'> & { files: StandaloneFile[] };
@@ -131,8 +149,25 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`invalid server port: ${port}`);
 
   const lock = AssetsLockSchema.parse({ version: 1, family: 'any', pov: 'side', assets: ctx.assets ?? [] });
-  const loose = lock.assets.find((entry) => entry.source !== 'blob');
-  if (loose) throw new Error(`${loose.id}: a standalone game records licensed assets as blob references`);
+  // The existing credit source distinguishes game-generated and upstream-owned repo files without a new lock field.
+  const loose = lock.assets.find(
+    (entry) =>
+      entry.source !== 'blob' &&
+      !(
+        entry.source === 'vendored' &&
+        entry.id.startsWith('t3:') &&
+        entry.rights.redistribution === 'free' &&
+        (/^(?:generated|agent-generated|upstream)$/i.test(entry.credit?.source.label ?? '') ||
+          ((entry.derived_from?.length ?? 0) > 0 && /^derived from\s+\S/i.test(entry.credit?.source.label ?? '')))
+      ),
+  );
+  if (loose)
+    throw new Error(
+      `${loose.id}: use blob references or a free game-owned vendored asset with generated/upstream provenance`,
+    );
+  const verifiedSources = isVerifiedAssetSources(ctx.verifiedSources) ? ctx.verifiedSources : undefined;
+  const derivative = derivativeFailures(lock.assets, [], verifiedSources)[0];
+  if (derivative) throw new Error(`${derivative.entry.id}: ${derivative.detail}`);
   const extra = lock.assets.flatMap((entry) => [
     ...Object.keys(entry).filter((key) => !LOCK_FIELDS.includes(key)),
     ...Object.keys(entry.rights).filter((key) => !RIGHTS_FIELDS.includes(key)),
@@ -179,6 +214,10 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     { path: UPSTREAM, content: upstream },
     ...pin.files,
   ];
+  const hasVendored = lock.assets.some((entry) => entry.source === 'vendored');
+  if (hasVendored) files.push({ path: LIBRARY_INVENTORY_FILE, content: ctx.inventoryText ?? '' });
+  files.push(...checkedVendoredFiles(lock, ctx.vendoredFiles ?? [], files, ctx.libraryVerification));
+  if (hasVendored) checkedStandaloneInventory(lock, ctx.inventoryText, verifiedSources, ctx.inventoryVerification);
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     labels: LABELS.map((label) => ({ ...label })),

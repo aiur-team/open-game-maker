@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../components/Icon';
-import { GlassOrb } from '../components/glass/Glass';
+import { GlassOrb, GlassPinnedNav } from '../components/glass';
 import { InstanceLogo } from './InstanceLogo';
 import { GlowBackdrop } from '../features/commands-inbox/GlowBackdrop';
 import '../features/commands-inbox/review-glass.css';
@@ -44,20 +44,22 @@ export function StudioPageHeader({
   title,
   onBack,
   backRef,
+  backLabel = 'Back',
   action,
 }: {
   title: string;
   onBack: () => void;
   backRef?: Ref<HTMLButtonElement>;
+  backLabel?: string;
   action?: ReactNode;
 }) {
   return (
-    <header className="studio-page-header">
-      <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
+    <GlassPinnedNav className="studio-page-header">
+      <GlassOrb ref={backRef} size="sm" aria-label={backLabel} onClick={onBack}>
         <Icon name="caretLeft" />
       </GlassOrb>
       <h1>{title}</h1>
       {action && <div className="studio-page-action">{action}</div>}
-    </header>
+    </GlassPinnedNav>
   );
 }

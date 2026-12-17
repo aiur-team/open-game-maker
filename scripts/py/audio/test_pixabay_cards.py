@@ -102,6 +102,20 @@ class PixabayCardTests(unittest.TestCase):
         r = subprocess.run(["node", str(pc.VALIDATOR), "--paths-stdin"], input=json.dumps(paths), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_measure_recovers_peak_when_diagnostics_include_non_utf8_metadata(self):
+        run = subprocess.run
+
+        def fake_tool(command, **options):
+            if command[0] == "ffprobe":
+                probe = '{"streams":[{"sample_rate":"44100","channels":2}],"format":{"duration":"2.0"}}'
+                return subprocess.CompletedProcess(command, 0, probe, "")
+            stderr = b" title: bad \xee tag\nmax_volume: -12.0 dB\n"
+            return run([sys.executable, "-I", "-c", f"import sys; sys.stderr.buffer.write({stderr!r})"], **options)
+
+        with mock.patch.object(pc.subprocess, "run", side_effect=fake_tool):
+            facts = pc.measure(self.packs / "synthetic.wav", local_only=True)
+        self.assertEqual(facts, {"duration_s": 2.0, "sample_rate": 44100, "channels": 2, "peak_dbfs": -12.0})
+
     @unittest.skipIf(not HAS_FFMPEG, "ffmpeg not installed")
     def test_measure_reads_duration_rate_channels_and_peak(self):
         tone = self.packs / "tone.mp3"

@@ -27,8 +27,11 @@ import {
   buildIndex,
   catalogTaxonomyPage,
   catalogTaxonomyTree,
+  searchCatalogPage,
 } from '../src/index.js';
 import { FIXTURE } from './helpers.js';
+import { browserViews } from '../src/catalog-browser.js';
+import { toCatalogAsset } from '../src/catalog.js';
 
 it('bounds atlas subject filters to a page while preserving content and cursors', async () => {
   const root = mkdtempSync(join(tmpdir(), 'taxonomy-atlas-pages-'));
@@ -39,7 +42,13 @@ it('bounds atlas subject filters to a page while preserving content and cursors'
       ...base,
       id: ATLAS_COLLECTION_ID,
       generation: ATLAS_GENERATION,
-      resolved: { ...base.resolved, style_family: 'pixel-art' as const, set: 'angais-pixel-art-atlas' },
+      collection_info: { ...base.collection_info!, vendor: 'angais', version: '1.4m', counts: { 'sprite/item': 300 } },
+      resolved: {
+        ...base.resolved,
+        style_family: 'isometric-2d' as const,
+        pov_fit: ['iso' as const],
+        set: 'angais-pixel-art-atlas',
+      },
     };
     cards.collections[ATLAS_COLLECTION_ID] = collection;
     cards.cards.push(collection);
@@ -51,6 +60,13 @@ it('bounds atlas subject filters to a page while preserving content and cursors'
     });
     const catalogue = buildCatalog(cards, [{ id: 'angais-pixel-art-atlas' }]);
     catalogue.atlas = { root, cards };
+    const exemplar = toCatalogAsset(collection, 'sprite', { id: ATLAS_PACK, title: 'Atlas' }, collection);
+    expect(browserViews(exemplar)).toEqual([]);
+    const browse = { path: ['visual', 'pixel'] };
+    expect(searchCatalogPage(catalogue, { packs: [ATLAS_PACK], browse }, 10).assets.length).toBeGreaterThan(0);
+    expect(
+      searchCatalogPage(catalogue, { packs: [ATLAS_PACK], browse: { ...browse, view: 'iso' } }, 10).assets,
+    ).toEqual([]);
     catalogue.usedIn = new Map([
       ['t1:angais-pixel-art-atlas/sprites/1@1.4m', [{ game: 'sample', file: 'scene.ts', line: 4 }]],
     ]);

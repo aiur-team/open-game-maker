@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { NewGameQaApi } from '../../qa-new-game-api.js';
 import { cleanupQaGame } from '../../qa-new-game-cleanup.js';
@@ -72,7 +72,7 @@ export const command: GmCommand = {
   example: 'qa new-game-e2e --sha 56d3dc1a2',
   flags: {
     sha: { type: 'string', help: 'deployed commit used for the evidence folder' },
-    origin: { type: 'string', help: 'app origin (default: OGM_APP_ORIGIN in api.env)' },
+    origin: { type: 'string', help: 'app origin (default: the QA origin, the tailnet preview; never the public app)' },
     api: { type: 'string', help: 'loopback API origin (default: OGM_API_PORT in api.env)' },
     out: { type: 'string', help: 'stills, MP4s and recovery state folder' },
   },
@@ -92,7 +92,7 @@ export const command: GmCommand = {
     }
     const instanceRepo = (apiEnv.OGM_INSTANCE_REPO ?? '').toLowerCase();
     const repo = (apiEnv.OGM_QA_INSTANCE_REPO ?? '').toLowerCase();
-    const origin = (flags.origin as string | undefined) ?? apiEnv.OGM_APP_ORIGIN ?? '';
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, flags.origin as string | undefined);
     const apiUrl =
       (flags.api as string | undefined) ?? (apiEnv.OGM_API_PORT ? `http://127.0.0.1:${apiEnv.OGM_API_PORT}` : '');
     if (

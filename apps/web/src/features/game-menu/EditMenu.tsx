@@ -3,22 +3,23 @@ import { Link } from 'react-router';
 
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassMenuItem, GlassOrb, GlassPlayButton, GlassRow } from '../../components/glass';
+import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
+import { MenuActions } from './family/MenuActions';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import { decisionSub, type ReviewCard } from './model';
 import './game-menu.css';
 
 /** Links take the library's look: a full-width button, or a list row. */
-const BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-md ogm-block';
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item';
 
 export type EditMenuAction = {
@@ -51,6 +52,7 @@ type EditMenuProps = {
     incomplete: boolean;
   };
   creatorId?: string;
+  answerScope?: AnsweredScope;
   gamePath?: string;
   title?: string;
   onBug?(): void;
@@ -87,6 +89,7 @@ export function EditMenu({
   decisions,
   inbox,
   creatorId,
+  answerScope,
   gamePath,
   title = 'Menu',
   onBug,
@@ -124,15 +127,14 @@ export function EditMenu({
   const tools: ToolName[] = [
     'activity',
     'versions',
-    'variants',
+    'forks',
     ...(toolGame?.canManageAccess ? (['access'] as const) : []),
     ...(switches.length ? (['settings'] as const) : []),
   ];
-
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
-      (view ? back : first).current?.focus();
+      if (view !== 'forks') (view ? back : first).current?.focus();
       return;
     }
     // Whatever closes the menu (a room's resume included) takes its review and tool layers with it.
@@ -140,7 +142,6 @@ export function EditMenu({
     setSoundOpen(false);
     setReview(undefined);
   }, [open, view]);
-
   const escape = (event: KeyboardEvent<HTMLDivElement>) => {
     // A dialog portalled out of the menu handles its own keys.
     if (!event.currentTarget.contains(event.target as Node)) return;
@@ -150,7 +151,6 @@ export function EditMenu({
       setView(undefined);
     }
   };
-
   useEffect(() => {
     const container = shade.current;
     if (!container || !open || suspended) return;
@@ -175,12 +175,6 @@ export function EditMenu({
     container.addEventListener('keydown', trapTab);
     return () => container.removeEventListener('keydown', trapTab);
   }, [open, suspended]);
-
-  const leave = () => {
-    onClose();
-    games?.onSelect();
-  };
-
   return (
     <MenuShade
       id="studio-menu-panel"
@@ -209,28 +203,7 @@ export function EditMenu({
           <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
-          {play ? (
-            <GlassPlayButton
-              size="lg"
-              disabled={play.disabled}
-              onClick={() => {
-                onClose();
-                play.onSelect();
-              }}
-            />
-          ) : null}
-          <div className="mf-pair">
-            {games ? (
-              <GlassButton block aria-label="Leave game" disabled={games.disabled} onClick={leave}>
-                <Icon name="signOut" />
-              </GlassButton>
-            ) : (
-              <Link className={BUTTON_LINK} to="/all" onClick={onClose}>
-                <Icon name="games" />
-                Games
-              </Link>
-            )}
-          </div>
+          <MenuActions play={play} games={games} onClose={onClose} />
           {reviewsEntry ??
             (reviewCount > 0 ? (
               <section className="game-menu-sec" aria-label="Review">
@@ -327,6 +300,7 @@ export function EditMenu({
             tool={view}
             game={toolGame}
             onNavigate={onClose}
+            onBack={() => setView(undefined)}
             settings={
               <div className="mf-rows">
                 {switches.map((action) => (
@@ -407,6 +381,7 @@ export function EditMenu({
       {review ? (
         <ReviewInbox
           creatorId={creatorId}
+          answerScope={answerScope}
           workers={inbox.workers}
           reviews={inbox.reviews}
           commands={inbox.commands}
@@ -423,7 +398,6 @@ export function EditMenu({
     </MenuShade>
   );
 }
-
 // Resource readings use the same data as the resource screen.
 function EnergySection({ onClose }: { onClose(): void }) {
   const energy = useEnergy();

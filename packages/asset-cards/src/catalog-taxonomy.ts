@@ -2,6 +2,7 @@ import type { CatalogAsset } from './catalog.js';
 import { setFor } from './families.js';
 import { classifyTaxonomy, type TaxonomyEvidence } from './taxonomy.js';
 import { taxonomyCardContext, taxonomyCardView } from './taxonomy-card.js';
+import { smallscaleintCardContent } from './smallscaleint-content.js';
 import type { ResolvedCard } from './types.js';
 
 // Keep only the facts lost by the catalogue projection, not whole cards or per-file media.
@@ -19,11 +20,13 @@ export function rememberRecoveredTaxonomy(asset: CatalogAsset, facts: Partial<Ta
 }
 
 export function rememberCatalogTaxonomy(asset: CatalogAsset, card: ResolvedCard, collection?: ResolvedCard): void {
+  const content = smallscaleintCardContent(asset.pack.id, card);
   if (card.kind === 'audio') {
     const sourceHash = card.source?.files.find((file) => file.role === 'primary')?.sha256;
     if (sourceHash) audioHashes.set(asset, sourceHash);
   }
   const facts: Partial<TaxonomyEvidence> = {};
+  if (content) facts.subkind = content;
   const { styleFamily, pov } = taxonomyCardContext(card, collection);
   if (styleFamily && (styleFamily === 'isometric-2d' || styleFamily !== asset.style)) facts.styleFamily = styleFamily;
   else if (!styleFamily && asset.style === 'isometric-2d') facts.styleFamily = null;

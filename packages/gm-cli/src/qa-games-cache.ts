@@ -55,6 +55,11 @@ export function selectGameImageUrls(images: readonly { className: string; src: s
   return { logo: url('game-logo'), thumbnail: url('game-cover-image') };
 }
 
+// Card art is either never stored (a viewer-scoped proxy file) or immutable and served from the browser's cache.
+const keptOrPrivate = (image: ResourceSample): boolean =>
+  image.cacheControl?.includes('no-store') === true ||
+  (image.cache === 'cache (memory/disk unknown)' && image.transferSize === 0);
+
 /** Build the second-load report from captured browser measurements. */
 export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
   const matching = (url: string | undefined) => {
@@ -64,7 +69,7 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
     return second
       ? {
           ...second,
-          url: second.url.replace(/(\/d\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>'),
+          url: second.url.replace(/(\/[dm]\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>'),
           cache:
             second.cache === 'cache (memory/disk unknown)' &&
             second.transferSize === 0 &&
@@ -88,11 +93,8 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
       thumbnail &&
       logo.status === 200 &&
       thumbnail.status === 200 &&
-      ((logo.cacheControl?.includes('no-store') && thumbnail.cacheControl?.includes('no-store')) ||
-        (logo.cache === 'cache (memory/disk unknown)' &&
-          thumbnail.cache === 'cache (memory/disk unknown)' &&
-          logo.transferSize === 0 &&
-          thumbnail.transferSize === 0)),
+      keptOrPrivate(logo) &&
+      keptOrPrivate(thumbnail),
     ),
   };
 }

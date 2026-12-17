@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router';
@@ -415,4 +415,33 @@ it('closes the global menu when a game extra navigates', () => {
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('button', { name: 'Open version' }));
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+});
+
+it('keeps game scope for a verified collaborator and clears it when edit access is lost', () => {
+  function SharedEditor() {
+    const [allowed, setAllowed] = useState(true);
+    const controls = useMemo(
+      () => ({ actions: [], extras: [], editorGameId: allowed ? 'g_shared' : undefined }),
+      [allowed],
+    );
+    useGameMenuControls(controls);
+    return <button onClick={() => setAllowed(false)}>Revoke edit</button>;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/g/g_shared?mode=edit']}>
+        <GameMenuProvider>
+          <StudioMenu />
+          <SharedEditor />
+        </GameMenuProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name: /Tasks,/ }));
+  const list = screen.getByRole('dialog', { name: 'Tasks' });
+  expect(within(list).getByRole('button', { name: 'This game' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke edit' }));
+  expect(within(list).getByRole('button', { name: 'This game' })).toBeDisabled();
+  expect(within(list).getByRole('button', { name: 'All games' })).toHaveAttribute('aria-pressed', 'true');
 });

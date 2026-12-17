@@ -18,9 +18,31 @@ Use the host's single pause and resume lifecycle. Pause native simulation and au
 2. The adapter consumes `host.startupRestore` when available. `{ kind: 'available', save }` supplies a loaded `SaveData`. `{ kind: 'pending', wait }` supplies a promise with the host's configured timeout. `undefined` is an explicit no-save result from the host. The family applies compatible saved state before the engine reads it. A deadline rejects with `TimeoutError`. Keep startup held on that failure and use the host's restore recovery flow. Host disposal rejects a pending wait with `AbortError`, ending the startup path.
 3. Call `loadProgress` during startup. When the engine renders its first actual frame, call `host.ready()`. The helper signals `gm-frame-ready` for the existing SDK to report `load.frame`, then sends the ready progress and `load.done` using the supplied `loadReport()` callback. Completion is sent once and requires a successful startup restore result when a wait was provided.
 
+## Shared browser helpers
+
+`fitFrame(view, touch, screen, controls, options)` returns a safe-area rectangle. It aspect-fits freely by default;
+set `integerScale: true` for the existing mGBA device-pixel fit. It reserves room for host touch controls when requested.
+`observeFirstFrame` reports a visible, non-uniform WebGL frame and returns a cleanup function.
+
+`createKeyInput(bindings, clock, page, target?)` delivers synthetic host-action edges to a private target, or to the
+supplied target. It releases held keys on pause, blur and disposal; a held action must be released before it can fire
+again. Keypad arrow codes are normalized to the corresponding arrow codes. The adapter must separately mask the
+game's physical input when it supplies a target. To resolve physical keypad arrows before host-action lookup, set an
+external adapter's `input.keyboardAlias` to `alternateKeyCode`; explicit bindings take precedence over aliases, including
+after player remapping.
+
+`createAudioContextController(page, makeContext?)` controls game-owned contexts through a master gain. Use `context()`
+for the injected factory, or `register(context)` after a wrapped game constructor creates a context. Route the game's
+connections to `destination(context)` so volume and mute apply; forward host settings and pause, and dispose the
+controller with the frame. Registered contexts route `resume()` through the controller until disposal. Resume remains
+gated by activation or the host's audio mirror and cannot resume the context while the host is paused.
+
 ## Node staging
 
 Import `ShimStageV1<Config>` from `@gm/sdk/shim-core/stage` in staging code. Its `stage(config, pins)` receives the expected upstream version and root-relative paths with SHA-256 hashes. Its result records the upstream version and output paths and hashes. The family stage implementation verifies containment, exact versions and hashes, and any required native patch anchors before exposing build output. Browser shims import their runtime contract from `@gm/sdk/shim-core`. [mGBA staging example](shim-mgba.md#what-a-game-supplies)
+
+The same Node entry exports `replaceOnce` for an exact unique anchor and `replaceAnchors` for an ordered section.
+Both reject missing or duplicate boundaries; `replaceAnchors` preserves the end boundary.
 
 ## Compatibility and version policy
 

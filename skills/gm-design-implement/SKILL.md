@@ -39,4 +39,5 @@ Follow `gm-design-loop` for every turn; this skill adds only what the implement 
   URL knobs offered as playable variants (`gm-playtest`, "Tuning and variants").
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm design parity`, `gm live-build`, `gm look check`, `gm look sheet`, `gm qa playtest`, `gm verify scene`.

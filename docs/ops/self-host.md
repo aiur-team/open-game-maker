@@ -11,7 +11,8 @@ everything else comes from env files ([runbook.md](runbook.md) "Per-unit values"
 
 - `<user>`: the Linux account that runs OGM.
 - `<tailnet-host>`: the machine's Tailscale name, for example `box.tailXXXX.ts.net`.
-- `<app-origin>`: the Netlify site URL, for example `https://<site>.netlify.app`.
+- `<app-origin>`: the custom app HTTPS origin.
+- `<api-host>`: a separate public API hostname on the same site as the app.
 
 ## Files
 
@@ -22,15 +23,15 @@ everything else comes from env files ([runbook.md](runbook.md) "Per-unit values"
 
 `apps/web/tools/deploy.sh` reads its deployment values from `~/.config/ogm/env/web.env` (`ogm-env-init web`) and refuses
 to deploy without the required origins. `VITE_GAMES_ORIGIN` is baked into the web build for the games frame
-(`apps/web/src/routes/game/GameScreen.tsx` falls back to `http://127.0.0.1:10000`). `VITE_API_ORIGIN` is where Netlify
-proxies `/api/*` and `/auth/*`; deploy writes `_redirects` from it, so the repo keeps no copy:
+(`apps/web/src/routes/game/GameScreen.tsx` falls back to `http://127.0.0.1:10000`). `VITE_API_ORIGIN` is also baked in
+so the browser calls the API directly. The tailnet preview build uses its own same-origin proxy.
 
 ```
 OGM_PUBLIC_APP_ORIGIN=<app-origin>
 OGM_APP_ALIAS_ORIGINS=<other-app-domain>
 OGM_INSTANCE_ALL_ASSETS=1
 VITE_GAMES_ORIGIN=https://<tailnet-host>:10000
-VITE_API_ORIGIN=https://<tailnet-host>:8443
+VITE_API_ORIGIN=https://<api-host>
 VITE_INSTANCE_LOGO_URL=/branding/logo.webp
 ```
 
@@ -60,6 +61,8 @@ The commit unit needs no edit: `ops/systemd/ogm-commit.service` uses `@REPO@` li
 
 ```
 OGM_PUBLIC_ORIGIN=https://<tailnet-host>:8443
+OGM_PUBLIC_API_ORIGIN=https://<api-host>
+OGM_AUTH_COOKIE_DOMAIN=.<site-domain>
 OGM_GAMES_ORIGIN=https://<tailnet-host>:10000
 OGM_APP_ORIGIN=<app-origin>
 OGM_VOICE_WS_URL=wss://<tailnet-host>:8443/ws/voice
@@ -81,8 +84,8 @@ Check: `loginctl show-user <user> --property=Linger` prints `Linger=yes`.
 `ops/bin/ogm-ingress.sh` mounts the API on `:8443` and games on `:10000` ([ingress.md](ingress.md)). It needs
 `sudo tailscale set --operator=<user>` once, plus HTTPS certificates enabled in the tailnet admin console.
 
-- Funnel (default): public HTTPS. Needed for invite links opened by people who are not on your tailnet, and for the
-  Netlify app's `/api` and `/auth` rewrites, which come from Netlify's servers. Funnel must be allowed for the node in
-  the tailnet policy.
-- `--tailnet-only`: `tailscale serve`, reachable only from devices on your tailnet. The Netlify-hosted app cannot
-  reach the API this way, so sign-in through `<app-origin>` stops working.
+- Funnel (default) provides public HTTPS for the games host and socket ingress. Funnel must be allowed for the node
+  in the tailnet policy.
+- `--tailnet-only` uses `tailscale serve`. Games and sockets on those ports are then reachable only from the tailnet.
+
+See [Public app API origin](api-own-origin.md) for the custom-domain TLS ingress and API cookie setup.

@@ -9,7 +9,7 @@ const [repo, base, head] = process.argv.slice(2);
 if (!repo || !base || !head) throw new Error('usage: og-affected-games.ts REPO BASE HEAD');
 const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
 const load = (rev: string, path: string) => yaml.parse(git('show', `${rev}:${path}`)) || {};
-const paths = git('diff', '--no-renames', '--name-only', base, head).trim().split('\n');
+const paths = git('diff', '--no-renames', '--name-only', '-z', base, head).split('\0').filter(Boolean);
 const games = new Set<string>();
 let shared = paths.some((p) => p === 'tsconfig.base.json' || p.startsWith('packages/'));
 for (const p of paths) {
@@ -78,7 +78,7 @@ if (paths.some((p) => p.startsWith('vendor/core/'))) {
     shared = true;
 }
 if (shared) {
-  for (const path of git('ls-tree', '-r', '--name-only', head, '--', 'games/').split('\n')) {
+  for (const path of git('ls-tree', '-r', '--name-only', '-z', head, '--', 'games/').split('\0')) {
     const match = /^games\/([^/]+)\/package\.json$/.exec(path);
     if (match) games.add(match[1]);
   }

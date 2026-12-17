@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 import { Link } from 'react-router';
@@ -135,7 +136,7 @@ export function BuildPanel({
                     View update
                   </a>
                   <img
-                    src={`/api/v1/asset-updates/${encodeURIComponent(update.asset.noticeId)}/screenshot`}
+                    {...apiMediaProps(`/api/v1/asset-updates/${encodeURIComponent(update.asset.noticeId)}/screenshot`)}
                     alt="Store page"
                   />
                 </div>

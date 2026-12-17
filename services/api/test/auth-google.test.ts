@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, SESSION_COOKIE, cookiePair } from './auth-helpers.js';
-import { makeApp } from './helpers.js';
+import { makeApp, makeDeps } from './helpers.js';
 
-// Google is the main sign-in method. Its callback must only ever open a session for an address on
-// the allow-list, and it must go through the app origin (the Netlify same-origin proxy) like every
-// other auth path.
+// Google callbacks must only open a session for an address on the allow-list.
 
 type App = Awaited<ReturnType<typeof makeApp>>['app'];
 
@@ -45,11 +43,15 @@ function fakeGoogleTokenEndpoint(email: string) {
   return fetch;
 }
 
-async function startGoogle(app: App) {
-  const response = await app.request('/auth/sign-in/social', {
+async function startGoogle(app: App, appOrigin = APP_ORIGIN, apiOrigin = appOrigin) {
+  const response = await app.request(apiOrigin + '/auth/sign-in/social', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: APP_ORIGIN },
-    body: JSON.stringify({ provider: 'google', callbackURL: '/all', errorCallbackURL: '/signin' }),
+    headers: { 'content-type': 'application/json', origin: appOrigin },
+    body: JSON.stringify({
+      provider: 'google',
+      callbackURL: appOrigin + '/all',
+      errorCallbackURL: appOrigin + '/signin',
+    }),
   });
   expect(response.status).toBe(200);
   const url = new URL(((await response.json()) as { url: string }).url);
@@ -80,6 +82,30 @@ describe('Google sign-in', () => {
     );
     expect(url.origin).toBe('https://accounts.google.com');
     expect(url.searchParams.get('redirect_uri')).toBe(`${APP_ORIGIN}/auth/callback/google`);
+  });
+
+  it('finishes on the public API host before returning the signed-in user to the app', async () => {
+    const appOrigin = 'https://app.example.test';
+    const apiOrigin = 'https://api.example.test';
+    configureGoogle();
+    vi.stubEnv('OGM_APP_ORIGIN', appOrigin);
+    vi.stubEnv('OGM_PUBLIC_API_ORIGIN', apiOrigin);
+    vi.stubEnv('OGM_AUTH_COOKIE_DOMAIN', '.example.test');
+    const deps = makeDeps();
+    deps.config.appOrigin = appOrigin;
+    const { app } = await makeApp(deps);
+    const { url, cookies } = await startGoogle(app, appOrigin, apiOrigin);
+    expect(url.searchParams.get('redirect_uri')).toBe(apiOrigin + '/auth/callback/google');
+
+    const tokenEndpoint = fakeGoogleTokenEndpoint('kim@example.com');
+    const callbackUrl = new URL('/auth/callback/google', apiOrigin);
+    callbackUrl.search = new URLSearchParams({ code: 'google-code', state: url.searchParams.get('state')! }).toString();
+    const callback = await app.request(callbackUrl, { headers: { cookie: cookies, 'sec-fetch-site': 'cross-site' } });
+    expect(tokenEndpoint).toHaveBeenCalled();
+    expect(callback.headers.get('location')).toBe(appOrigin + '/all');
+    const session = callback.headers.getSetCookie().find((line) => line.startsWith(SESSION_COOKIE + '='));
+    expect(session).toMatch(/; Domain=\.example\.test;/u);
+    expect(session).toMatch(/; SameSite=Lax\b/iu);
   });
 
   it('opens a session for an allow-listed Google address', async () => {

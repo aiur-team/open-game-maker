@@ -54,7 +54,7 @@ import {
 } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
 import { inverseCommandsForControls } from './inverse-commands.js';
-import { publishedSnapshotWithRelease } from './published-snapshot.js';
+import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
 import { capturedSnapshotDesign, isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { issueSnapshotPermit } from '../snapshots/permit.js';
 import {
@@ -716,14 +716,16 @@ const routes = new Hono<ApiBindings>()
   /* One build's own design, so a link to a reviewed build plays that build rather than the branch head. */
   .get('/games/:gameId/builds/:buildId/design', async (c) => {
     const snapshotId = c.req.query('snapshot');
-    if (snapshotId) c.header('Cache-Control', 'private, no-store');
+    const release = c.req.query('release');
+    if (snapshotId || release !== undefined) c.header('Cache-Control', 'private, no-store');
     const game = readableGame(c);
+    if (snapshotId && release !== undefined) throw new HttpError(400, 'invalid_request');
     const issuedAt = Date.now();
     const buildId = stableRouteParam(c, 'buildId');
     const principal = requirePrincipal(c, ['user']);
-    const source = getDesignRuntime(c.get('deps')).source;
+    const deps = c.get('deps');
+    const source = getDesignRuntime(deps).source;
     if (snapshotId) {
-      const deps = c.get('deps');
       const captured = capturedSnapshotDesign(deps, game.id, buildId, snapshotId)?.design;
       if (!captured) throw new HttpError(404, 'build_not_found');
       const design = { rev: captured.rev, buildId, doc: captured.doc };
@@ -733,23 +735,21 @@ const routes = new Hono<ApiBindings>()
       if (!canAccessDraft(deps, game, principal)) throw new HttpError(404, 'build_not_found');
       return c.json(await withBuildWasmRuntime(source, game.id, design));
     }
+    if (release !== undefined) {
+      const { design, branchId, releaseId } = await publishedSnapshotForPlay(deps, source, game, buildId, release);
+      return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
+    }
     if (principal.capability === 'player') {
-      if (currentPublishedBuild(c.get('deps'), game.id) !== buildId) throw new HttpError(404, 'build_not_found');
-      if (c.get('deps').config.artifactReleaseGate) {
-        const { design, branchId, releaseId } = await publishedSnapshotWithRelease(
-          c.get('deps'),
-          source,
-          game.id,
-          buildId,
-        );
+      if (currentPublishedBuild(deps, game.id) !== buildId) throw new HttpError(404, 'build_not_found');
+      if (deps.config.artifactReleaseGate) {
+        const { design, branchId, releaseId } = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
         return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
       }
-      const branch = resolveBranch(c.get('deps').sqlite, game.id, 'main');
-      const design = await snapshotAt(c.get('deps').sqlite, source, branch.id);
+      const branch = resolveBranch(deps.sqlite, game.id, 'main');
+      const design = await snapshotAt(deps.sqlite, source, branch.id);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
-    if (principal.platformRole === 'none' && !isCurrentGameEditor(c.get('deps'), game, principal)) {
-      const deps = c.get('deps');
+    if (principal.platformRole === 'none' && !isCurrentGameEditor(deps, game, principal)) {
       const release = deps.db
         .select({ buildId: schema.releases.buildId, snapshotId: schema.releases.snapshotId })
         .from(schema.releases)
@@ -796,9 +796,8 @@ const routes = new Hono<ApiBindings>()
     } catch {
       throw new HttpError(404, 'build_not_found');
     }
-    const build = c
-      .get('deps')
-      .db.select({ branchId: schema.builds.branchId })
+    const build = deps.db
+      .select({ branchId: schema.builds.branchId })
       .from(schema.builds)
       .where(and(eq(schema.builds.gameId, game.id), eq(schema.builds.id, buildId)))
       .get();

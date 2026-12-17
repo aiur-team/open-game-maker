@@ -4,7 +4,7 @@ import type { TestArt } from './testart.js';
 export type ClearingScene = Phaser.Scene & { created: Promise<void>; step(ms: number): void };
 
 /** The forest clearing in Phaser: the same layout as the three.js scene. */
-export function createPhaserScene(art: TestArt, seed: number): ClearingScene {
+export function createPhaserScene(art: TestArt, seed: number, nested = false): ClearingScene {
   let markCreated!: () => void;
   const created = new Promise<void>((resolve) => (markCreated = resolve));
 
@@ -34,13 +34,14 @@ export function createPhaserScene(art: TestArt, seed: number): ClearingScene {
         const canopy = this.add.image(x, y - 60, 'canopy').setDepth(10.5 + y / 10);
         if (i === 2) this.sway = canopy;
       }
-      this.hero = this.add.image(320, 252, 'hero').setScale(2).setDepth(50);
+      this.hero = this.add.image(320, 252, 'hero').setScale(2).setDepth(50).setName('hero');
       for (let i = 0; i < 8; i += 1)
         this.add
           .image(40 + i * 80, 350, 'leaves')
           .setScale(1.5)
           .setTint(0x2c4a3a)
           .setDepth(60);
+      if (nested) this.add.container(0, 0, [...this.children.list]);
       markCreated();
     }
 

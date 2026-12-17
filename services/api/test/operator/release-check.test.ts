@@ -1,5 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
@@ -10,7 +8,8 @@ import { expect, it, vi } from 'vitest';
 import { FsBaseDocSource } from '../../src/design/base-doc.js';
 import { recentlySupersededBuild } from '../../src/artifacts/published.js';
 import { setReleaseRuntime } from '../../src/releases/routes.js';
-import { builtFiles, manifest } from '../builds/fixtures.js';
+import { manifest } from '../builds/fixtures.js';
+import { makeUpload } from './release-check-fixture.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp } from '../helpers.js';
 import { designDoc, ids, insertBuild, now, publish, setup, sha } from '../release-fixtures.js';
 
@@ -24,35 +23,7 @@ it('serves the last release while a broken build is checked, then restores it if
   setReleaseRuntime(deps, { ...runtime, source: new FsBaseDocSource(deps.config.gamesRoot) });
   const { app } = await makeApp(deps);
 
-  async function upload(gitSha: string, bad = false) {
-    const dir = builtFiles();
-    if (bad) writeFileSync(join(dir, 'assets/main.js'), "throw new Error('Cannot start the level');\n");
-    const archive = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
-    const checks = await app.request(`${game}/publish-checks`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        gitSha,
-        artifactSha256: createHash('sha256').update(archive).digest('hex'),
-        surface: 'game',
-        sizes: [],
-        checks: [
-          { name: 'pnpm run build', result: 'passed' },
-          { name: 'pnpm run test', result: 'passed' },
-        ],
-      }),
-    });
-    expect(checks.status).toBe(201);
-    const { id } = (await checks.json()) as { id: string };
-    const staged = await app.request(`${game}/builds`, {
-      method: 'POST',
-      headers: { ...headers, 'x-gm-sha': gitSha, 'x-gm-check-id': id, 'content-type': 'application/gzip' },
-      body: archive,
-    });
-    const body = (await staged.json()) as { buildId: string; publishResult: string };
-    expect(staged.status, JSON.stringify(body)).toBe(201);
-    return body;
-  }
+  const upload = makeUpload(deps, app);
 
   const live = async () => {
     const response = await app.request(`/api/v1/games/${ids.game}/published`, { headers: asUser(ids.user) });

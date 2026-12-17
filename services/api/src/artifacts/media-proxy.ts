@@ -4,14 +4,14 @@ import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { authorizedPreview } from './authorized-preview.js';
-import { allowedAppOrigin } from './app-origin.js';
+import { allowedArtifactRequest, allowedPassiveMedia } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
 import { currentArtifactSession } from './current-session.js';
 import { artifactEpoch } from './session-grants.js';
 import { issueLegacyFrameGrant } from './legacy-frame.js';
 
-// Only media is exposed on the app origin. Game HTML and scripts must remain on the isolated games origin.
+// Only media may be rendered directly. Game HTML and scripts remain on the isolated games origin.
 const MEDIA_FILE = '(.+)';
 const MEDIA_PATH = new RegExp(`^/d/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/${MEDIA_FILE}$`, 'u');
 const PREVIEW_MEDIA_PATH = new RegExp(
@@ -35,8 +35,8 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const preview = PREVIEW_MEDIA_PATH.exec(path);
   const match = preview ?? MEDIA_PATH.exec(path);
   if (!match || path.split('/').some((part) => part === '.' || part === '..')) return c.notFound();
-  const site = c.req.header('sec-fetch-site');
-  if ((site && site !== 'same-origin') || !allowedAppOrigin(c.get('deps'), c.req.header('origin'))) return c.notFound();
+  const protection = allowedPassiveMedia(c, 'image') ? 'same-site' : allowedArtifactRequest(c) ? 'same-origin' : null;
+  if (!protection) return c.notFound();
   const gameId = match[1]!;
   const principal = c.get('principal');
   if (principal.kind !== 'user') return c.notFound();
@@ -66,6 +66,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     if (!segments.at(-1)!.includes('.')) return c.notFound();
     extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
     if (!Object.hasOwn(TYPES, extension)) return c.notFound();
+    if (protection === 'same-site' && !TYPES[extension]!.startsWith('image/')) return c.notFound();
     file = segments.map(encodeURIComponent).join('/');
   } catch {
     return c.notFound();
@@ -127,8 +128,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
       return c.text('Media unavailable', 503, {
         'Retry-After': '1',
         'Cache-Control': 'no-store',
-        'Access-Control-Allow-Origin': '*',
-        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Cross-Origin-Resource-Policy': protection,
       });
     }
     return c.notFound();
@@ -142,8 +142,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Cross-Origin-Resource-Policy': protection,
     'Referrer-Policy': 'no-referrer',
   });
   if (loadingPreview) {

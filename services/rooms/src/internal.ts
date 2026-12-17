@@ -6,7 +6,7 @@ import { healthResponse } from '@ogm/health';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { type GameRoom, roomCount } from './game-room.js';
+import { type GameRoom, revokeDevice, roomCount } from './game-room.js';
 import { droppedSnapshot } from './metrics.js';
 
 const createRoomBody = z
@@ -83,6 +83,11 @@ export function createInternalApp(options: InternalAppOptions): Hono {
     } catch {
       return context.body(null, 404);
     }
+  });
+
+  app.post('/internal/devices/:deviceId/revoke', (context) => {
+    revokeDevice(context.req.param('deviceId'));
+    return context.body(null, 204);
   });
 
   app.get('/internal/rooms/:roomId/options', async (context) => {

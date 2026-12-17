@@ -1,6 +1,7 @@
 import { Fragment, useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { preload } from 'react-dom';
 import type { ViewportId } from '@ogm/contracts';
+import { apiMediaProps, apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
 import type { DisplayImage } from './types';
 
 type Props = {
@@ -24,7 +25,7 @@ type Layer = {
 };
 
 const srcSet = (entries: DisplayImage['sources']['avif']) =>
-  entries.map(({ path, width }) => `${path} ${width}w`).join(', ');
+  entries.map(({ path, width }) => `${apiResourceUrl(path)} ${width}w`).join(', ');
 
 export function preloadDisplayImage(
   image: DisplayImage | null | undefined,
@@ -45,8 +46,10 @@ export function preloadDisplayImage(
       const variant = variants[viewport];
       if (!variant) continue;
       preloadedVariant = true;
-      preload(variant.sources.avif[0]!.path, {
+      const { src, crossOrigin } = apiMediaProps(variant.sources.avif[0]!.path);
+      preload(src!, {
         as: 'image',
+        crossOrigin,
         type: 'image/avif',
         imageSrcSet: srcSet(variant.sources.avif),
         imageSizes: sizes,
@@ -57,14 +60,16 @@ export function preloadDisplayImage(
     if (preloadedVariant) return;
   }
   if (image) {
-    preload(image.sources.avif[0]!.path, {
+    const { src, crossOrigin } = apiMediaProps(image.sources.avif[0]!.path);
+    preload(src!, {
       as: 'image',
+      crossOrigin,
       type: 'image/avif',
       imageSrcSet: srcSet(image.sources.avif),
       imageSizes: sizes,
       fetchPriority: 'high',
     });
-  } else preload(src, { as: 'image', fetchPriority: 'high' });
+  } else preload(apiResourceUrl(src), { as: 'image', crossOrigin: apiResourceCredentials(src), fetchPriority: 'high' });
 }
 
 const viewportMedia: Record<ViewportId, string> = {
@@ -91,7 +96,7 @@ export function DisplayImage(props: Props) {
     className: props.className,
     onLoad,
     style: tiny
-      ? { backgroundImage: `url("${tiny}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
+      ? { backgroundImage: `url("${apiResourceUrl(tiny)}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
       : undefined,
   });
   if (!props.keepShown) return current;
@@ -150,7 +155,7 @@ function renderImage(
             className={className}
             onLoad={onLoad}
             style={style}
-            src={image.sources.webp[0]!.path}
+            {...apiMediaProps(image.sources.webp[0]!.path)}
             srcSet={srcSet(image.sources.webp)}
             sizes={sizes}
             width={image.width}
@@ -165,7 +170,7 @@ function renderImage(
             className={className}
             onLoad={onLoad}
             style={style}
-            src={src}
+            {...apiMediaProps(src)}
             alt=""
             data-parallax-art={art}
             width={320}
@@ -183,7 +188,7 @@ function renderImage(
         className={className}
         onLoad={onLoad}
         style={style}
-        src={src}
+        {...apiMediaProps(src)}
         alt=""
         data-parallax-art={art}
         width={320}
@@ -200,7 +205,7 @@ function renderImage(
         className={className}
         onLoad={onLoad}
         style={style}
-        src={image.sources.webp[0]!.path}
+        {...apiMediaProps(image.sources.webp[0]!.path)}
         srcSet={srcSet(image.sources.webp)}
         sizes={sizes}
         width={image.width}

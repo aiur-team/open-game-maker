@@ -1,0 +1,14 @@
+:root {
+  --ogm-coming-soon-logo-saturation: 0.5;
+}
+
+.games-screen .game-cover[data-coming-soon] .game-logo {
+  filter: saturate(var(--ogm-coming-soon-logo-saturation)) drop-shadow(0 6px 14px var(--shadow-color-strong));
+}
+
+.games-spotlight:has(.game-cover[data-coming-soon]) .games-detail-logo,
+.game-loading-layer[data-coming-soon] .game-loading-logo,
+img[data-coming-soon-logo],
+[data-coming-soon-logo] > img {
+  filter: saturate(var(--ogm-coming-soon-logo-saturation));
+}

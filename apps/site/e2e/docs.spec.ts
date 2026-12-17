@@ -27,16 +27,30 @@ test.afterAll(async () => {
 
 test('switches audiences, remembers the choice and navigates on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${origin}/docs/`);
+  await page.goto(`${origin}/`);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Docs', exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/$/);
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
   await expect(page).toHaveURL(/\/docs\/agent\/$/);
-  await page.goto(`${origin}/docs/`);
+  await page.goto(`${origin}/docs`);
   await expect(page).toHaveURL(/\/docs\/agent\/$/);
   await page.getByLabel('Browse docs').selectOption({ label: 'Skills' });
   await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
   await page.getByRole('button', { name: 'Human', exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/tools\/$/);
+  await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/agent\/skills\/$/);
+  await page.getByRole('button', { name: 'Human', exact: true }).click();
   await page.getByLabel('Browse docs').selectOption({ label: 'Create a game' });
   await expect(page.getByRole('heading', { level: 1, name: 'Create a game' })).toBeVisible();
+});
+
+test('jumps to a generated command group on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/docs/agent/cli/`);
+  await page.getByRole('link', { name: 'scene', exact: true }).click();
+  await expect(page).toHaveURL(/#scene$/);
+  await expect(page.getByRole('heading', { name: 'scene', exact: true })).toBeInViewport();
 });
 
 test('the toggle opens the same topic in the other audience on desktop', async ({ page }) => {

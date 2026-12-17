@@ -69,7 +69,7 @@ Work from your output folder, e.g. `<out>/{raw,strips,sheet}`; never write into 
    (QC flagged 1 px floating feet on E and W). Read the Gait QC: `floatingFootRows`, `maxBobSpanPx`, `maxNeckShearPx`, `maxHeadPixelBoilPct`.
 5. **Look** ([gm-verify](../gm-verify/SKILL.md)): zoom the sheet 4x nearest, check one head per direction, legs
    not crossing wrong, no mixed pixel sizes. Reject what fails; do not patch it by hand.
-6. **Record** `metadata.json`: `ai_generated: true`, skill, model (the broker reports `codex-cli` native image_gen; no
+6. **Record** `metadata.json`: `ai_generated: true`, skill, model (the broker reports `codex:<model>/<effort>` native image_gen; no
    Nano Banana here), generation count, prompts.
 
 ## Mode A and B (our path)
@@ -88,4 +88,5 @@ Original "Mode A" (an image tool in the agent) is `request-mock.py` -> mock brok
 | feet float | frames shifted by head top | extractor maps by grid; do not re-align by head |
 | magenta fringe on pink clothes | key collision | avoid pure magenta in the design |
 
+Start with the preferred tools for [sprites and animation](../gm-core/references/external-resources.md#sprites-and-animation).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

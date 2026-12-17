@@ -1,86 +1,20 @@
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { cp, lstat, mkdir, open, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 
 import { collectionParts, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { cardById, type ResolvedCard } from '@ogm/asset-cards';
-import { AssetsLockSchema, lockEntrySchema, type AssetsLock, type LockEntry } from '@ogm/contracts';
+import type { LockEntry } from '@ogm/contracts';
 import { FsBlobStore } from '@ogm/blob-store';
-import { z } from 'zod';
 
+import { checkedPublishInventory, STAGED_INVENTORY_MARKER } from './asset-inventory.js';
 import { planUsed } from './assets-export/plan.js';
 import { sha256File } from './lock.js';
 import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
+import { writePublishCard } from './publish-asset-card.js';
 import { loadPublishIndex } from './publish-index-cache.js';
-
-// Special files must reach the descriptor's type check without blocking the worker on open.
-const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
-
-export async function readPublishLock(game: string): Promise<AssetsLock | null> {
-  const lockPath = join(game, 'assets.lock.json');
-  const file = await open(lockPath, inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    if (error.code === 'ELOOP') throw new Error('assets.lock.json must be a regular file');
-    throw error;
-  });
-  if (!file) return null;
-  try {
-    if (!(await file.stat()).isFile()) throw new Error('assets.lock.json must be a regular file');
-    return AssetsLockSchema.parse(JSON.parse(await file.readFile('utf8')));
-  } finally {
-    await file.close();
-  }
-}
-
-const hostAssetsSchema = z.looseObject({ assets: z.array(lockEntrySchema) });
-const inventoryFacts = (entry: LockEntry) => ({
-  source: entry.source,
-  path: entry.path,
-  sha256: entry.sha256,
-  files: entry.files,
-  license: entry.license,
-  rights: entry.rights,
-});
-
-/**
- * Host media is kept outside the game lock so texture budgets do not count it. Both legacy inventories are staged
- * alongside the game lock, with the same rights checks.
- */
-export async function readPublishInventory(game: string): Promise<AssetsLock | null> {
-  const lock = await readPublishLock(game);
-  const entries = [...(lock?.assets ?? [])];
-  const hostDir = await lstat(join(game, 'host-media')).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  });
-  if (hostDir && !hostDir.isDirectory()) throw new Error('host-media must be a directory');
-  for (const path of ['loading-assets.json', ...(hostDir ? ['host-media/assets.lock.json'] : [])]) {
-    const file = await open(join(game, path), inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null;
-      if (error.code === 'ELOOP') throw new Error(`${path} must be a regular file`);
-      throw error;
-    });
-    if (!file) continue;
-    let loading: LockEntry[];
-    try {
-      if (!(await file.stat()).isFile()) throw new Error(`${path} must be a regular file`);
-      loading = hostAssetsSchema.parse(JSON.parse(await file.readFile('utf8'))).assets as LockEntry[];
-    } finally {
-      await file.close();
-    }
-    if (!lock) throw new Error(`${path} needs an assets.lock.json`);
-    for (const entry of loading) {
-      const prior = entries.find((item) => item.id === entry.id);
-      if (prior && !isDeepStrictEqual(inventoryFacts(prior), inventoryFacts(entry)))
-        throw new Error(`conflicting inventory entry ${entry.id}`);
-      if (!prior) entries.push(entry);
-    }
-  }
-  return lock ? { ...lock, assets: entries } : null;
-}
+import { readPublishInventory } from './publish-inventory.js';
 
 /** The error `gm publish` reports when staging fails; shared so CI checks print the same text. */
 export function stagingError(error: unknown): string {
@@ -106,7 +40,7 @@ export type PublishBlobGrant = { license: string; rights: LockEntry['rights'] };
  * rights are not independent ownership or licence evidence; per-game provenance is still required.
  */
 export async function legacyBlobGrants(game: string): Promise<Map<string, PublishBlobGrant>> {
-  const lock = await readPublishInventory(game);
+  const { lock } = await readPublishInventory(game);
   const grants = new Map<string, PublishBlobGrant>();
   for (const entry of lock?.assets ?? []) {
     if (entry.source !== 'blob') continue;
@@ -131,9 +65,12 @@ export async function stagePublishAssets(
   visibility: 'public' | 'private' = 'public',
   authorizedBlobs: ReadonlyMap<string, PublishBlobGrant> = new Map(),
   cacheRoot: string | null = null,
+  inventoryRoot = game,
 ): Promise<void> {
-  const lock = await readPublishInventory(game);
+  const { lock } = await readPublishInventory(inventoryRoot);
+  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? []);
   await mkdir(join(destination, 'packs'), { recursive: true });
+  if (inventoryDigest) await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
     ? await loadPublishIndex(
@@ -181,26 +118,18 @@ export async function stagePublishAssets(
         `asset ${entry.id} cannot be used in a published build: ${refusals.map((item) => item.rule).join(', ')}`,
       );
   }
-  // in-build licences are allowed here: only this game's pinned files enter its build sandbox.
+  // Stage only this game's pinned files, their cards, and the associated collection metadata.
   const plan = await planUsed([{ id: 'publish', dir: game, lock }], assetsRoot, blobRoot, index, true, false);
   if (plan.missing.length) throw new Error(`cannot stage assets: ${plan.missing.join('; ')}`);
-  // Do not copy other assets' cards from a shared pack. Write only locked cards and their collection metadata.
-  const writeCard = async (target: string, card: ResolvedCard) => {
-    const raw = Object.fromEntries(
-      Object.entries(card).filter(([key]) => key !== 'resolved' && key !== 'library_root'),
-    );
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, JSON.stringify(raw));
-  };
   for (const card of cards.values()) {
     if (!card.collection) continue;
     const { slug } = collectionParts(card.id);
     const collection = index?.collections[card.collection];
     if (!collection) throw new Error(`missing collection for ${card.id}`);
     const pack = join(destination, 'packs', slug);
-    await writeCard(join(pack, 'collection.card.json'), collection);
+    await writePublishCard(join(pack, 'collection.card.json'), collection);
     const name = createHash('sha256').update(card.id).digest('hex');
-    await writeCard(join(pack, 'cards', `${name}.card.json`), card);
+    await writePublishCard(join(pack, 'cards', `${name}.card.json`), card);
   }
   const blobStore = blobRoot
     ? new FsBlobStore({ root: blobRoot, signingKey: 'unused', publicOrigin: 'http://127.0.0.1' })

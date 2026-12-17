@@ -465,18 +465,6 @@
   }
 }
 
-/* Released New Game frame: the wizard supplies its own Back and progress. */
-.app-chrome:has(.new-game-screen[data-frame='canvas']):not(:has(.new-style-detail)) {
-  padding: max(0px, var(--safe-t)) max(14px, var(--safe-r)) max(0px, var(--safe-b)) max(14px, var(--safe-l));
-}
-.app-chrome:has(.new-game-screen[data-frame='canvas']):not(:has(.new-style-detail)) > main {
-  width: 100%;
-}
-.app-chrome:has(.new-game-screen[data-frame='canvas']):not(:has(.new-style-detail))
-  > :is(.studio-logo, .studio-menu-control) {
-  display: none;
-}
-
 .new-game-screen[data-frame='canvas']:not(:has(.new-style-detail)) {
   --new-left-inset: max(14px, var(--safe-l));
   --new-right-inset: max(14px, var(--safe-r));

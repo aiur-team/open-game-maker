@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""OGM post-deploy test-game check (#2950): an admin's game lists, which is what Kevin sees, hold no QA test game.
+
+Reads GET /api/v1/games and /api/v1/admin/games as the admin health account and compares their ids with the games
+flagged `test` in the database. Read-only.
+
+usage: ogm-qa-test-games [--api <url>] [--db <ogm.sqlite3>]
+  defaults: http://127.0.0.1:$OGM_API_PORT and $OGM_DATA_DIR/ogm.sqlite3 from $OGM_ENV_DIR/api.env (~/.config/ogm/env);
+  the session from qa-health-admin.env (ops/bin/ogm-qa-health-sessions).
+Prints one line per list and `exit=<n> qa-test-games`. exit 0 no test game listed; 1 one is listed or a list could not
+be read; 64 bad usage or missing configuration.
+"""
+
+import json
+import os
+import sqlite3
+import sys
+import urllib.error
+import urllib.request
+
+
+def env_file(path):
+    values = {}
+    try:
+        with open(path) as handle:
+            for line in handle:
+                if '=' in line and not line.lstrip().startswith('#'):
+                    key, value = line.split('=', 1)
+                    values[key.strip()] = value.strip().strip('"')
+    except FileNotFoundError:
+        pass
+    return values
+
+
+def done(status):
+    print(f'exit={status} qa-test-games')
+    sys.exit(status)
+
+
+def main(args):
+    options = dict(zip(args[::2], args[1::2]))
+    if len(args) % 2 or not set(options) <= {'--api', '--db'}:
+        print(__doc__, file=sys.stderr)
+        done(64)
+    env_dir = os.environ.get('OGM_ENV_DIR') or os.path.expanduser('~/.config/ogm/env')
+    api_env = env_file(os.path.join(env_dir, 'api.env'))
+    session = env_file(os.path.join(env_dir, 'qa-health-admin.env'))
+    api = options.get('--api') or (api_env.get('OGM_API_PORT') and f'http://127.0.0.1:{api_env["OGM_API_PORT"]}')
+    db = options.get('--db') or (api_env.get('OGM_DATA_DIR') and os.path.join(api_env['OGM_DATA_DIR'], 'ogm.sqlite3'))
+    name, cookie = session.get('OGM_QA_SESSION_COOKIE_NAME'), session.get('OGM_QA_SESSION_COOKIE')
+    if not (api and db and os.path.isfile(db) and name and cookie):
+        print('ogm-qa-test-games: missing API port, database or qa-health-admin.env', file=sys.stderr)
+        done(64)
+    connection = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+    tests = {row[0] for row in connection.execute('select id from games where test = 1')}
+    status = 0
+    for path in ('/api/v1/games', '/api/v1/admin/games'):
+        request = urllib.request.Request(f'{api}{path}', headers={'cookie': f'{name}={cookie}'})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                listed = {game['id'] for game in json.load(response)['games']}
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as error:
+            print(f'{path}: could not read ({error})')
+            status = 1
+            continue
+        found = sorted(listed & tests)
+        print(f'{path}: {"lists test games " + " ".join(found) if found else "no test game"}')
+        status = 1 if found else status
+    done(status)
+
+
+main(sys.argv[1:])

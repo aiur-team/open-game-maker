@@ -1,0 +1,13 @@
+{
+  "id": "Sync.dc.html",
+  "order": 277504,
+  "board": {
+    "x": 2350,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Import: preview counts (#2667)",
+    "is_interactive": true
+  }
+}

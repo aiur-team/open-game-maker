@@ -33,3 +33,9 @@ it('keeps gamepad zone navigation inside the focused modal', () => {
   cycle();
   expect(setFocus).toHaveBeenCalledWith('editor');
 });
+
+it('marks gamepad navigation so focused controls show a visible focus ring', () => {
+  initFocus();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  expect(document.documentElement.dataset.focusInput).toBe('gamepad');
+});

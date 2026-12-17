@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   BLANK_STDDEV,
@@ -82,7 +82,7 @@ export const command: GmCommand = {
     device: { type: 'string', help: 'iphone WebKit or android Chromium' },
     out: { type: 'string', help: 'failure still and diagnostic report directory' },
     'expect-build': { type: 'boolean', help: 'require the selected build to match the supplied build id' },
-    app: { type: 'string', help: 'app origin to open instead of OGM_APP_ORIGIN, such as the internal preview' },
+    app: { type: 'string', help: 'app origin to open instead of the QA origin (the tailnet preview)' },
   },
   async run(ctx, args, flags) {
     const [gameId, buildId] = args;
@@ -98,7 +98,6 @@ export const command: GmCommand = {
       typeof flags.out !== 'string'
     )
       throw new UsageError('game, build, role, device and output are required', 'gm help qa health-check');
-
     const out = resolve(ctx.cwd, flags.out);
     mkdirSync(out, { recursive: true });
     const failures: string[] = [];
@@ -159,7 +158,7 @@ export const command: GmCommand = {
     const shared = join(envDir, `qa-health-${role}.env`);
     const sessionFile = role === 'owner' && existsSync(shared) ? shared : existsSync(perGame) ? perGame : shared;
     const session = readEnvFile(sessionFile);
-    const app = (typeof flags.app === 'string' ? flags.app : api.OGM_APP_ORIGIN)?.replace(/\/$/u, '');
+    const app = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, typeof flags.app === 'string' ? flags.app : undefined);
     const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
     const safeText = (value: string) => {
       const withoutSession = session.OGM_QA_SESSION_COOKIE
@@ -274,7 +273,7 @@ export const command: GmCommand = {
       let browser: Awaited<ReturnType<typeof verify.launch>> | undefined;
       try {
         let dns: Awaited<ReturnType<typeof healthChromiumDns>> | undefined;
-        if (device === 'android') {
+        if (device === 'android' && new URL(app).hostname !== new URL(games).hostname) {
           try {
             dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS');
           } catch {
@@ -606,6 +605,7 @@ export const command: GmCommand = {
                         device,
                         software: ctx.config.verifySoftwareGl,
                         dnsArgs: dns?.args,
+                        singleBrowser: ctx.env?.OGM_QA_SINGLE_BROWSER === '1',
                       },
                       () => canvas.evaluate(sampleCanvasFrames),
                     );

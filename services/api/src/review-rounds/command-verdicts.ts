@@ -120,7 +120,7 @@ export function verdictOf(
 // A Command opts in with `--key <round-id>` and explicit verdict option IDs. Only the game owner's answer counts.
 export async function syncCommandVerdicts(
   db: Db,
-  clientForGame: (gameId: string) => Promise<AiurClient>,
+  clientForGame: (gameId: string) => Promise<Pick<AiurClient, 'decisions'>>,
   now: () => string,
   log: (line: Record<string, unknown>) => void,
 ): Promise<void> {

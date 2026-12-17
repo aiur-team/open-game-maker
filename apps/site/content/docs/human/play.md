@@ -8,27 +8,33 @@ pair: publishing
 ---
 ## Play anywhere
 
-Games run in the browser on phones, tablets and computers. Touch controls are built in, and saves follow you between devices.
-
-The game host provides on-screen controls where needed, along with the menu and settings.
+Play on phones, tablets and computers with touch controls and cross-device saves. In supported imports, recover saves
+from **Menu → More → Saves**.
 
 ## Bring your own game files
 
-In **Settings → Game files**, import your RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device
-and can be deleted here or when signing out from Settings. Playing requires a supported OpenRCT2 build.
+Import a RollerCoaster Tycoon 2 ZIP or folder in **Settings → Game files** using a supported OpenRCT2 build. Files stay
+on-device. Delete them here or at sign-out.
 
 ## Share
 
-Invite people to play with a link. Each game gets its own short address.
+Invite players with a short link.
+
+In supported games, sign in and choose **Menu → More → Share this moment**. The link reopens the build, moment and any
+scenario. Regular saves stay separate.
 
 ## Versions
 
-Every approved change becomes a new version. Preview design changes on a copy. Map maker saves update a shared scene. Agent edits need the main version.
+Approved changes become versions. Preview designs on copies. Map maker saves update shared scenes. Agent edits require main.
+
+## Forks
+
+Fork published games or inspect copies in **Forks**. Owners review offers in a new version; direct merge awaits private staging.
 
 ## Replay a run
 
-For games that support it, open a session replay in the editor to revisit a run or jump to an event.
+In supported games, use editor replays to revisit runs or jump to events.
 
-## Handheld export
+## Steam Deck and handhelds
 
-[Install Open Game Maker on Steam Deck and set up its controls](/docs/steam-deck/).
+Use the [online Steam Deck shortcut](/docs/steam-deck/). Native offline handheld export is planned.

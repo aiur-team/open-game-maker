@@ -6,9 +6,12 @@
   background: var(--catalogue-background);
 }
 .ogm-catalogue-detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   box-sizing: border-box;
-  height: 72px;
-  padding: 14px 14px 0;
+  height: calc(72px + var(--safe-t, 0px));
+  padding: calc(14px + var(--safe-t, 0px)) 14px 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -44,15 +47,7 @@
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: 72px;
-}
-.ogm-catalogue-detail-overlay .ogm-catalogue-detail-header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 96px;
-  z-index: -1;
-  background: var(--catalogue-overlay-fade);
+  height: calc(72px + var(--safe-t, 0px));
 }
 .ogm-catalogue-detail-overlay .ogm-catalogue-detail-content {
   padding: 0;

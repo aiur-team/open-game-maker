@@ -1,61 +1,25 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SaveData } from '@ogm/contracts/browser';
+import { FOCUS_POLL_MS, readAway, useEarlyAwayHold } from './away-pause';
+import { fakeFrame, mount, setVisibility } from './away-pause.test-fixture';
 
-import type { GameFrameController } from '../../features/editor/frame';
-import { FOCUS_POLL_MS, readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
+let focused = true;
 
-function fakeFrame() {
-  const saveListeners = new Set<(save: SaveData<unknown>) => void>();
-  const frame = {
-    pause: vi.fn(),
-    restoreSave: vi.fn(),
-    onSaveWrite: vi.fn((callback: (save: SaveData<unknown>) => void) => {
-      saveListeners.add(callback);
-      return () => saveListeners.delete(callback);
-    }),
-    observeSaveWrite: vi.fn((callback: (save: SaveData<unknown>) => void) => {
-      saveListeners.add(callback);
-      return () => saveListeners.delete(callback);
-    }),
-  };
-  const write = (save: SaveData<unknown> & { reason?: string }) => {
-    for (const listener of saveListeners) listener(save);
-  };
-  return { frame, controller: frame as unknown as GameFrameController, write };
-}
+beforeEach(() => {
+  focused = true;
+  vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+  sessionStorage.clear();
+});
 
-function setVisibility(state: DocumentVisibilityState): void {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-  document.dispatchEvent(new Event('visibilitychange'));
-}
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(document, 'visibilityState');
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-type Props = Parameters<typeof useAwayPause>[0];
-
-function mount(props: Partial<Props> & Pick<Props, 'frame'>) {
-  const openMenu = vi.fn();
-  const initial: Props = { gameId: 'game', buildId: 'b1', solo: true, menuOpen: false, openMenu, ...props };
-  const hook = renderHook((current: Props) => useAwayPause(current), { initialProps: initial });
-  return { ...hook, openMenu, initial };
-}
-
-describe('useAwayPause (#874)', () => {
-  let focused = true;
-
-  beforeEach(() => {
-    focused = true;
-    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
-    sessionStorage.clear();
-  });
-
-  afterEach(() => {
-    cleanup();
-    Reflect.deleteProperty(document, 'visibilityState');
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
+describe('useAwayPause snapshots', () => {
   it('opens the pause menu when the page hides and keeps the game save for a reload', () => {
     const { frame, controller, write } = fakeFrame();
     const { openMenu } = mount({ frame: controller });
@@ -73,6 +37,26 @@ describe('useAwayPause (#874)', () => {
     });
   });
 
+  it('keeps only an away marker for binary saves, which live in the durable outbox', () => {
+    const { controller, write } = fakeFrame();
+    mount({ frame: controller });
+    write({ saveSchemaVersion: 1, data: new Uint8Array([1, 2, 3]) });
+    act(() => setVisibility('hidden'));
+    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1' });
+  });
+
+  it('does not expose an away save to another account or branch', () => {
+    const { controller, write } = fakeFrame();
+    mount({ frame: controller, scope: { userId: 'user_a', branch: 'main' } });
+    write({ saveSchemaVersion: 1, data: { level: 7 } });
+    act(() => setVisibility('hidden'));
+    expect(readAway('game', 'b1', { userId: 'user_a', branch: 'main' })?.save?.data).toEqual({ level: 7 });
+    expect(readAway('game', 'b1', { userId: 'user_b', branch: 'main' })?.save).toBeUndefined();
+    expect(readAway('game', 'b1', { userId: 'user_a', branch: 'other' })?.save).toBeUndefined();
+  });
+});
+
+describe('useAwayPause (#874)', () => {
   it('tracks a connecting frame without consuming startup save writes', () => {
     const { frame, controller } = fakeFrame();
     const { rerender, initial } = mount({ frame: controller, captureSaves: false });

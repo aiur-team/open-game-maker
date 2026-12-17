@@ -46,6 +46,18 @@ describe('play snapshots', () => {
     expect(api.createPlaySnapshot).not.toHaveBeenCalled();
   });
 
+  it('does not send binary imported saves through the JSON snapshot-link endpoint', async () => {
+    await expect(
+      captureSnapshot({
+        gameId: 'g',
+        buildId: 'b',
+        name: 'x',
+        capture: async () => ({ saveSchemaVersion: 1, data: new Uint8Array([1, 2]) }),
+      }),
+    ).rejects.toThrow('binary snapshot links');
+    expect(api.createPlaySnapshot).not.toHaveBeenCalled();
+  });
+
   it("restores the snapshot's payload at startup and reports a build that cannot open it", async () => {
     const save = { saveSchemaVersion: 1, data: {} };
     api.getPlaySnapshot.mockResolvedValue({ id: 'snap_1', buildId: 'build_1', save });

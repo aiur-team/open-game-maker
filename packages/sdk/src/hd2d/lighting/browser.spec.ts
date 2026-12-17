@@ -98,6 +98,15 @@ for (const renderer of ['phaser', 'three'] as const)
       expect(laterGain - startGain).toBeGreaterThan(20);
     });
 
+test('phaser lighting stays visible at the minimal tier', async ({ page }) => {
+  await open(page, 'phaser', 'minimal', 0);
+  const unlit = await sample(page, 1000, [LANTERN]);
+  await open(page, 'phaser', 'minimal', 1);
+  const lit = await sample(page, 1000, [LANTERN]);
+  expect(lit.hash).not.toBe(unlit.hash);
+  expect(lit.luma[0]!).toBeGreaterThan(unlit.luma[0]!);
+});
+
 /** Keeps boxes clear of the lantern, whose own glow would swamp the sky light. */
 const clearOfLantern = ({ x, y }: Box) => Math.hypot(x - LANTERN.x, y - LANTERN.y) > 110;
 

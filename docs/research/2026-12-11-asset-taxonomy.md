@@ -128,6 +128,40 @@ catalogue also synthesizes uncarded files and lazily serves the atlas. A full
 backfill must report its own asset-level denominator and unknown counts for each
 level and facet, rather than presenting these pack counts as coverage.
 
+## Backfill coverage
+
+Run on 2026-12-14: 2,058,224 assets assigned (1,911,531 visual, 146,684 audio,
+9 other), no card validation errors. 1,409,404 of them are atlas sprites. The
+output is `assets-local/experiments/taxonomy-2555/backfill-v5.sqlite`.
+
+| Level or facet | Assigned | Eligible | Coverage |
+| --- | --- | --- | --- |
+| Type | 2,058,224 | 2,058,224 | 100% |
+| Licence | 2,058,218 | 2,058,224 | 100.0% (6 unknown) |
+| Look | 1,911,339 | 1,911,531 | 100.0% (192 unknown) |
+| Style family | 1,854,844 | 1,911,531 | 97.0% |
+| Content | 1,588,443 | 1,911,531 | 83.1% |
+| 2D view | 322,775 | 1,868,366 | 17.3% |
+| 3D camera | 10,844 | 43,165 | 25.1% |
+| Audio kind | 47,016 | 146,684 | 32.1% |
+| Audio mood or genre | 2,391 | 146,684 | 1.6% |
+
+Largest gaps:
+
+- **Audio kind:** 99,668 files are unclassified; 999 of 1,000 sampled have the
+  subkind `voice`, which Music, SFX and Ambience do not cover.
+- **2D view:** atlas sprites (1,409,404) have no drawn view. Of the remaining
+  136,187, the LimeZu Modern Interiors and Exteriors packs account for 93,298:
+  their collection cards give `pov_fit: topdown` but no `drawn_view`.
+- **Content:** 323,088 unclassified, led by SmallScaleInt sprite packs whose
+  collection cards list several roles.
+
+No paid tagging was run.
+
+The run fails if the library changes under it. It ignores the atlas
+`-shm` file and each pack folder's own timestamps, which change without any
+asset changing.
+
 ## Related work
 
 #1504 defines the catalogue and per-game allowlist. #2517 added on-demand and

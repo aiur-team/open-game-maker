@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { GameManifest, HostApi } from '@ogm/contracts';
+import type { ActionFrame, GameManifest, HostApi } from '@ogm/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { boot } from '../core/boot.js';
@@ -8,7 +8,7 @@ import { bootMgba } from './boot.js';
 vi.mock('../core/boot.js', () => ({ boot: vi.fn() }));
 vi.mock('./standalone.js', () => ({ installStandaloneHost: vi.fn() }));
 const { firstFrames } = vi.hoisted(() => ({ firstFrames: [] as Array<() => void> }));
-vi.mock('./first-frame.js', () => ({
+vi.mock('../shim-core/web/first-frame.js', () => ({
   observeFirstFrame: (onFrame: () => void) => {
     firstFrames.push(onFrame);
     return () => {};
@@ -113,5 +113,52 @@ it.each([false, true])('starts and restores with a playback callback (throws: %s
   } finally {
     game?.dispose();
     warn.mockRestore();
+  }
+});
+
+it('releases the START pulse after menu resume even with no new input frames', async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = '<div id="game"></div>';
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.stubGlobal('performance', { mark() {}, clearMarks() {}, clearMeasures() {}, getEntriesByType: () => [] });
+  const simulateInput = vi.fn();
+  const requestPause = vi.fn();
+  vi.stubGlobal('EJS_emulator', { gameManager: { simulateInput } });
+  const viewport = { w: 800, h: 600, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
+  let step!: (_dt: number, frames: ActionFrame[]) => void;
+  const runtime = {
+    host: {
+      capabilities: new Set(['host.menuResume', 'host.pause']),
+      requestPause,
+      viewport: { current: () => viewport, onChange: () => () => {} },
+    },
+    attachInput() {},
+    onStep(callback: typeof step) {
+      step = callback;
+    },
+    hooks: { ready: false },
+    send: vi.fn(),
+  };
+  vi.mocked(boot).mockResolvedValue(runtime as unknown as Awaited<ReturnType<typeof boot>>);
+
+  try {
+    await bootMgba({ build: 'test', manifest: { inputs: { actions: {} } } as GameManifest });
+    const start: ActionFrame = { playerIndex: 0, tick: 1, source: 'gamepad', actions: { start: true } };
+    step(1 / 60, [start]);
+    step(1 / 60, [start]);
+    expect(requestPause).toHaveBeenCalledOnce();
+    expect(simulateInput).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('gm-menu-resume'));
+    expect(simulateInput).toHaveBeenCalledExactlyOnceWith(0, 3, 1);
+    for (let i = 0; i < 6; i++) step(1 / 60, []);
+    expect(simulateInput.mock.calls).toEqual([
+      [0, 3, 1],
+      [0, 3, 0],
+    ]);
+  } finally {
+    window.dispatchEvent(new Event('pagehide'));
+    firstFrames.pop();
   }
 });

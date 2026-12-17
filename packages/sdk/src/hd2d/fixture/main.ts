@@ -4,8 +4,10 @@ import { createPhaserScene, type ClearingScene } from './phaser-scene.js';
 import { createThreeScene } from './three-scene.js';
 import { createTestArt } from './testart.js';
 import { parseHd2dScene } from '../scene.js';
+import { findPhaserObject } from '../phaser-object.js';
 import { linkedHd2d } from '../../core/hd2d-link.js';
 import type { FrameStats } from './hooks.js';
+import type { Hd2dQuality } from '../quality.js';
 import type { MountContext, Mounted } from './mount.js';
 import mountLighting from './mount-lighting.js';
 import mountFocus from './mount-focus.js';
@@ -13,7 +15,7 @@ import mountParticles from './mount-particles.js';
 import mountFacade, { type FacadeHooks } from './mount-facade.js';
 
 type RendererName = 'phaser' | 'three';
-type Quality = 'off' | 'low' | 'high';
+type Quality = Hd2dQuality;
 const capabilities = [
   ['lighting', mountLighting],
   ['focus', mountFocus],
@@ -24,7 +26,11 @@ const params = new URLSearchParams(location.search);
 const rendererName: RendererName = params.get('renderer') === 'phaser' ? 'phaser' : 'three';
 const seed = Number(params.get('seed') ?? 1) || 1;
 const qualityValue = params.get('quality');
-const quality: Quality = qualityValue === 'low' || qualityValue === 'high' ? qualityValue : 'off';
+const quality: Quality =
+  qualityValue === 'minimal' || qualityValue === 'low' || qualityValue === 'high' ? qualityValue : 'off';
+const phone = params.get('phone') === '1';
+const width = phone ? 844 : 640;
+const height = phone ? 390 : 360;
 const enabled = capabilities.filter(([name]) => params.get(name) === '1');
 const facade = params.get('facade') === '1';
 if (facade && enabled.length !== capabilities.length)
@@ -33,6 +39,8 @@ const art = createTestArt(seed);
 const found = document.querySelector<HTMLCanvasElement>('#game');
 if (!found) throw new Error('HD-2D fixture canvas is missing');
 const canvas: HTMLCanvasElement = found;
+canvas.style.width = `${width}px`;
+canvas.style.height = `${height}px`;
 
 const mounts: Mounted[] = [];
 let threeRenderer: WebGLRenderer | undefined;
@@ -40,7 +48,7 @@ let threeScene: ReturnType<typeof createThreeScene> | undefined;
 let phaserScene: ClearingScene | undefined;
 let facadeHooks: FacadeHooks | undefined;
 /** Wall-clock ms of each `frame()` call, by the quality tier it ran at. */
-const frameTimes: Record<Quality, number[]> = { off: [], low: [], high: [] };
+const frameTimes: Record<Quality, number[]> = { off: [], minimal: [], low: [], high: [] };
 
 function frameStats(): FrameStats {
   const stats: FrameStats = {};
@@ -71,27 +79,32 @@ function hash(): string {
   return value.toString(16).padStart(8, '0');
 }
 
-async function frame(ms: number): Promise<void> {
-  const started = performance.now();
-  const tier = facadeHooks?.hd2d.quality ?? quality;
+function step(ms: number): void {
   phaserScene?.step(ms);
   threeScene?.step(ms);
   for (const mounted of mounts) mounted.update(ms);
   if (threeRenderer && threeScene) threeRenderer.render(threeScene.scene, threeScene.camera);
+}
+
+async function frame(ms: number): Promise<void> {
+  const started = performance.now();
+  const tier = facadeHooks?.hd2d.quality ?? quality;
+  step(ms);
   // Phaser draws on its own loop; two animation frames guarantee one render after the step.
-  else await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  if (!threeRenderer)
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   frameTimes[tier].push(performance.now() - started);
 }
 
 async function start(): Promise<void> {
   let context: MountContext;
   if (rendererName === 'phaser') {
-    phaserScene = createPhaserScene(art, seed);
+    phaserScene = createPhaserScene(art, seed, params.get('nested') === '1');
     new Phaser.Game({
       type: Phaser.WEBGL,
       canvas,
-      width: 640,
-      height: 360,
+      width,
+      height,
       backgroundColor: '#172128',
       pixelArt: true,
       audio: { noAudio: true },
@@ -99,10 +112,11 @@ async function start(): Promise<void> {
       render: { antialias: false, pixelArt: true, preserveDrawingBuffer: true },
     });
     await phaserScene.created;
+    if (phone) phaserScene.cameras.main.setZoom(height / 360).centerOn(320, 180);
     context = { renderer: 'phaser', phaser: { scene: phaserScene }, art, quality, seed };
   } else {
     threeRenderer = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
-    threeRenderer.setSize(640, 360, false);
+    threeRenderer.setSize(width, height, false);
     threeScene = createThreeScene(art, seed);
     context = {
       renderer: 'three',
@@ -121,12 +135,14 @@ async function start(): Promise<void> {
   for (const times of Object.values(frameTimes)) times.length = 0;
   window.__hd2d = {
     ready: true,
+    step,
     frame,
     hash,
     info: () => ({
       renderer: rendererName,
       mounted: enabled.map(([name]) => name),
       frameMs: frameStats(),
+      nestedHero: phaserScene ? !!findPhaserObject(phaserScene.children.list, 'hero')?.parentContainer : undefined,
       scene: facadeHooks?.scene(),
     }),
     applyScene: facadeHooks && ((json) => facadeHooks!.hd2d.applyScene(parseHd2dScene(json))),

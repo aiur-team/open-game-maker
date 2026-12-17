@@ -1,0 +1,34 @@
+.studio-scroll-edge {
+  position: fixed;
+  z-index: 45;
+  inset: 0 0 auto;
+  height: calc(var(--safe-t) + 80px);
+}
+
+.app-chrome.is-game-playing > .studio-scroll-edge,
+.app-chrome:has(.game-screen.is-editing) > .studio-scroll-edge,
+.app-chrome:has(
+    :is(
+      .studio-page-header,
+      .settings-glass-header,
+      .activity-header,
+      .catalogue-header,
+      .versioning-screen,
+      .ogm-catalogue-detail,
+      .review-screen
+    )
+  )
+  > .studio-scroll-edge {
+  display: none;
+}
+
+.studio-page-header.ogm-pinned-nav {
+  position: sticky;
+  top: 0;
+}
+
+.activity-header.ogm-pinned-nav {
+  position: sticky;
+  top: var(--safe-t, 0px);
+  z-index: 5;
+}

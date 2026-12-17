@@ -40,6 +40,7 @@ export function GameModerationActions({
   const queryClient = useQueryClient();
   const spotlightActive = useContext(GameSpotlightActive);
   const flagButton = useRef<HTMLButtonElement>(null);
+  const completedListing = useRef(false);
   const [action, setAction] = useState<Action | null>(null);
   const comingSoon = game.releaseState === 'coming_soon';
   const listing = game.delistedAt ? 'relist' : 'delist';
@@ -57,6 +58,7 @@ export function GameModerationActions({
       });
     },
     onSuccess: async (updated, { kind }) => {
+      completedListing.current = kind === 'delist' || kind === 'relist';
       const refreshes: Promise<void>[] = [];
       if (kind === 'early-access' || kind === 'release-state') {
         refreshes.push(queryClient.invalidateQueries({ queryKey: gameAccessKey(game.id) }));
@@ -82,6 +84,7 @@ export function GameModerationActions({
     if (!spotlightActive || change.isSuccess) setAction(null);
   }, [spotlightActive, change.isSuccess]);
   const open = (next: Action) => {
+    completedListing.current = false;
     change.reset();
     setAction(next);
   };
@@ -160,8 +163,9 @@ export function GameModerationActions({
           returnFocus={(invoker) => {
             const fallback = flagButton.current;
             if (!fallback || fallback.closest('[inert]')) return;
-            if (invoker?.isConnected && invoker !== document.body) invoker.focus();
-            if (document.activeElement !== invoker || invoker === document.body) fallback.focus();
+            if (!completedListing.current && invoker?.isConnected && invoker !== document.body) invoker.focus();
+            if (completedListing.current || document.activeElement !== invoker || invoker === document.body)
+              fallback.focus();
           }}
         >
           <p>{game.title}</p>

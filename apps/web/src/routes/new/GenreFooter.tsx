@@ -11,7 +11,9 @@ export function GenreFooter({ count, onSkip, onNext }: { count: number; onSkip()
         <GlassSelectionDots count={count} max={max} />
       </div>
       <div className="new-genre-actions">
-        <GlassButton onClick={onSkip}>Skip</GlassButton>
+        <GlassButton material="catalogue" onClick={onSkip}>
+          Skip
+        </GlassButton>
         <GlassButton tone="info" aria-label="Next" onClick={onNext}>
           <Icon name="arrowRight" />
         </GlassButton>

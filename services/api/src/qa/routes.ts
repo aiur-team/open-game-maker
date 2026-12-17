@@ -12,6 +12,7 @@ import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
 import { ensureQaAccount } from './account.js';
 import { mintQaSession } from './fixed-accounts.js';
 import { healthSession } from './health-account.js';
+import { runPinnedPreviewPlay } from './preview-play.js';
 import { activeEnergyProbe, beginEnergyProbe, endEnergyProbe } from './energy-probe.js';
 import { cardGames } from './cards.js';
 import { deleteTicketFixtures, seedTicketFixtures } from './tickets.js';
@@ -29,6 +30,7 @@ export const prefix = '/internal/qa';
 const RUN = /^[a-z0-9-]{1,40}$/u;
 const SessionBody = z.object({ email: z.string().email() }).strict();
 const HealthSessionBody = z.object({ email: z.string().email(), role: z.enum(QA_ACCOUNT_ROLES) }).strict();
+const PreviewPlayBody = z.object({ url: z.string().max(2048) }).strict();
 const Base64 = z.string().min(1).max(4_000_000);
 const RunBody = z.object({ run: z.string().regex(RUN) }).strict();
 const DaemonLease = z.object({ lease: z.string().regex(/^[a-f0-9]{32}$/u) }).strict();
@@ -216,6 +218,12 @@ export default new Hono<ApiBindings>()
     });
     c.header('cache-control', 'no-store');
     return c.json(session);
+  })
+  .post('/preview-play', bodyLimit({ maxSize: 4096 }), async (c) => {
+    requireOperator(c);
+    const { url } = await parseBody(c, PreviewPlayBody);
+    c.header('cache-control', 'no-store');
+    return c.json(await runPinnedPreviewPlay(c.get('deps'), url, c.req.raw.signal));
   })
   .post('/review-fixtures', bodyLimit({ maxSize: 12_000_000 }), async (c) => {
     requireOperator(c);

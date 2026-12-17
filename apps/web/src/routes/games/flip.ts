@@ -95,7 +95,7 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
   }
 }
 
-export type CoverRect = { id: string; rect: DOMRect; clipPath?: string };
+export type CoverRect = { id: string; rect: DOMRect; clipPath?: string; fixedScroll?: { x: number; y: number } };
 
 function coverInset(art: DOMRect, frame: DOMRect): string | undefined {
   const edges = [
@@ -114,6 +114,7 @@ export function measureCovers(container: HTMLElement | null): Map<string, CoverR
     const host = cell.querySelector<HTMLElement>('.game-cover-host');
     const id = cell.dataset.gameId;
     if (!host || !id) continue;
+    const fixedScroll = hasFixedPanel(cell) ? { x: window.scrollX, y: window.scrollY } : undefined;
     // The moving host carries the art's old geometry and the crop that was visible inside the tile.
     const art = host.closest('[data-scroll-parallax]')
       ? host.querySelector('[data-parallax-art]:not([data-painted="false"])')
@@ -121,11 +122,11 @@ export function measureCovers(container: HTMLElement | null): Map<string, CoverR
     const frame = documentRect(host);
     const artRect = art && documentRect(art);
     if (artRect?.width && artRect.height) {
-      covers.set(id, { id, rect: artRect, clipPath: coverInset(artRect, frame) });
+      covers.set(id, { id, rect: artRect, clipPath: coverInset(artRect, frame), fixedScroll });
     } else {
       // Back can interrupt an opening glide while the cover is still cropped.
       const clipPath = host.getAnimations?.().length ? getComputedStyle(host).clipPath : undefined;
-      covers.set(id, { id, rect: frame, clipPath: clipPath?.startsWith('inset(') ? clipPath : undefined });
+      covers.set(id, { id, rect: frame, clipPath: clipPath?.startsWith('inset(') ? clipPath : undefined, fixedScroll });
     }
   }
   return covers;
@@ -144,7 +145,8 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   const oldCell = before.get(cover.id);
   if (!cell || !host || !oldCell || !host.animate) return;
   // A fixed panel's cover glides from its old place on screen; it does not ride its cell.
-  const nextCell = hasFixedPanel(cell) ? oldCell : documentRect(cell);
+  const fixedPanel = hasFixedPanel(cell);
+  const nextCell = fixedPanel ? oldCell : documentRect(cell);
   const nextCover = documentRect(host);
   if (!nextCell.width || !nextCell.height || !nextCover.width || !nextCover.height || !oldCell.width || !oldCell.height)
     return;
@@ -156,7 +158,9 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   const dy = (cover.rect.top - oldCell.top) / sy - (nextCover.top - nextCell.top);
   const xScale = cover.rect.width / sx / nextCover.width;
   const yScale = cover.rect.height / sy / nextCover.height;
+  const fixedScroll = fixedPanel ? undefined : cover.fixedScroll;
   if (
+    !fixedScroll &&
     !cover.clipPath &&
     Math.abs(dx) < 0.01 &&
     Math.abs(dy) < 0.01 &&
@@ -178,17 +182,42 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
       );
     }
   }
-  track(
-    host.animate(
-      [
-        {
-          transformOrigin: 'top left',
-          transform: `translate(${dx}px, ${dy}px) scale(${xScale}, ${yScale})`,
-          clipPath: cover.clipPath,
-        },
-        { transformOrigin: 'top left', transform: 'none', clipPath: cover.clipPath ? 'inset(0)' : undefined },
-      ],
-      options,
-    ),
-  );
+  let scrollX = window.scrollX;
+  let scrollY = window.scrollY;
+  let correctionX = fixedScroll ? (scrollX - fixedScroll.x) / sx : 0;
+  let correctionY = fixedScroll ? (scrollY - fixedScroll.y) / sy : 0;
+  const endFrame = {
+    transformOrigin: 'top left',
+    transform: 'none',
+    clipPath: cover.clipPath ? 'inset(0)' : undefined,
+  };
+  const keyframes = () => [
+    {
+      transformOrigin: 'top left',
+      transform: `translate(${dx + correctionX}px, ${dy + correctionY}px) scale(${xScale}, ${yScale})`,
+      clipPath: cover.clipPath,
+    },
+    endFrame,
+  ];
+  const animation = host.animate(keyframes(), options);
+  track(animation);
+  const effect = animation?.effect as KeyframeEffect | null | undefined;
+  if (fixedScroll && effect?.setKeyframes && animation.finished) {
+    // A fixed cover stays on screen while browser Back restores the document's scroll position.
+    const onScroll = () => {
+      const current = cell.getBoundingClientRect();
+      const currentScaleX = current.width / nextCell.width || sx;
+      const currentScaleY = current.height / nextCell.height || sy;
+      const dxScroll = (window.scrollX - scrollX) / currentScaleX;
+      const dyScroll = (window.scrollY - scrollY) / currentScaleY;
+      if (!dxScroll && !dyScroll) return;
+      correctionX += dxScroll;
+      correctionY += dyScroll;
+      scrollX = window.scrollX;
+      scrollY = window.scrollY;
+      effect.setKeyframes(keyframes());
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    void animation.finished.catch(() => undefined).finally(() => window.removeEventListener('scroll', onScroll));
+  }
 }

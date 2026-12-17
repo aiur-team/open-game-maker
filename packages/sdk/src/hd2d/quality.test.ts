@@ -22,31 +22,31 @@ describe('pickQuality', () => {
 describe('createFrameGovernor', () => {
   const budget = { frameMs: 33, slowFrames: 5 };
 
-  it('drops one tier after N slow frames, then the next tier after N more, and never below off', () => {
+  it('drops to a visible minimal tier after sustained slow frames without turning effects off', () => {
     const governor = createFrameGovernor(budget);
     const tiers = [];
-    let quality: 'off' | 'low' | 'high' = 'high';
+    let quality: Hd2dQuality = 'high';
     for (let frame = 0; frame < 15; frame += 1) tiers.push((quality = governor.sample(50, quality)));
-    expect(tiers).toEqual([...Array(4).fill('high'), ...Array(5).fill('low'), ...Array(6).fill('off')]);
+    expect(tiers).toEqual([...Array(4).fill('high'), ...Array(5).fill('low'), ...Array(6).fill('minimal')]);
   });
 
   it('keeps the tier while frames are within budget, and lets fast frames forgive slow ones', () => {
     const governor = createFrameGovernor(budget);
-    let quality: 'off' | 'low' | 'high' = 'high';
+    let quality: Hd2dQuality = 'high';
     for (let frame = 0; frame < 100; frame += 1) quality = governor.sample(frame % 2 ? 50 : 16, quality);
     expect(quality).toBe('high');
   });
 
   it('counts a game stuck at a few frames per second as slow', () => {
     const governor = createFrameGovernor(budget);
-    let quality: 'off' | 'low' | 'high' = 'high';
+    let quality: Hd2dQuality = 'high';
     for (let frame = 0; frame < 5; frame += 1) quality = governor.sample(400, quality);
     expect(quality).toBe('low');
   });
 
   it('treats a long gap as a pause, not a slow frame', () => {
     const governor = createFrameGovernor(budget);
-    let quality: 'off' | 'low' | 'high' = 'high';
+    let quality: Hd2dQuality = 'high';
     for (let frame = 0; frame < 20; frame += 1) quality = governor.sample(2000, quality);
     expect(quality).toBe('high');
   });

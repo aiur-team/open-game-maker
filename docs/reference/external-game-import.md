@@ -1,8 +1,102 @@
 # Importing a standalone external game
 
-An operator can fork an approved source repository, pin its provenance and build it outside the instance monorepo.
-This workflow prepares an import; it does not register, publish or list a game as supported. The source and any changes
-stay in the fork. A successful build is not a rights decision, a play test or a claim that a capability works.
+An operator can plan an external game from a GitHub source URL and apply the reviewed plan on the isolated import host.
+Each imported game gets a dedicated private repository and a private root registration. The recipe-based fork workflow
+is also available below.
+
+## Plan a private import
+
+```sh
+gm games import https://github.com/example/game --slug example-game --title "Example Game" --dry-run --json
+gm games import --apply <plan-id> --rights <rights.json> --host <host.json> --json
+gm games import --resume <run-id> --host <host.json> --json
+gm games import-status --run <run-id> --json
+```
+
+For a run admitted by the [admin import API](../research/2621.md), use its ID on the isolated Executor host.
+
+```sh
+gm games import --resume <run-id> --from-api --json
+gm games import --resume <run-id> --from-api --rights <rights.json> --host <host.json> --json
+```
+
+The command uses the existing loopback API port and internal credential from the Executor's API environment. It
+claims the current run revision, saves the inspected plan privately, and posts stage receipts as work proceeds.
+Read the plan evidence in the protected `api/<run-id>.json` record under the import state directory. Reuse that
+directory on each resume so the worker can reconcile a previous write and reuse its verified receipts.
+
+A local status read for an API-admitted run uses
+`gm games import-status --run <run-id> --state-dir <import-state-dir>/api --json`. The default import state
+directory is `~/.local/state/ogm/imports`.
+
+A cancellation request fences new progress. The current stage can stop or reconcile its result before a worker
+acknowledges cancellation. A lease or revision conflict stops the worker at its next checkpoint. Keep the local
+record and any completed artifacts for reconciliation. The admin API returns the sanitized status and game ID.
+
+Planning reads the advertised Git SHA and bounded tracked metadata. It saves a private local record under
+`~/.local/state/ogm/imports`. Use `--state-dir <directory>` consistently to select another operator-only state
+directory. The dry run reports the install and build commands, artifact path, plan digest, evidence and blockers. It
+does not create a GitHub repository, execute source or change the game registry. An explicit pin can be supplied as
+`https://github.com/example/game/tree/<full-sha>`. Conflicting lockfiles, ambiguous project roots and unrecognized build
+outputs require recipe input before a standalone import can proceed.
+
+Save the rights approval as an operator-owned `0600` JSON file. Use the plan's exact `planDigest` and `evidence` map
+of tracked relative paths to SHA-256 values. Include the complete reviewed scope and add hashes for any other tracked
+rights evidence. Review the pinned source and its reachable Git history because the destination preserves that
+history. The approval binds the reviewed source to private draft use.
+
+```json
+{
+  "planDigest": "<plan digest>",
+  "distribution": "private",
+  "reviewed": { "source": true, "history": true, "assets": true, "dependencies": true, "attribution": true },
+  "evidence": {
+    "LICENSE": "<SHA-256>",
+    "package.json": "<SHA-256>",
+    "pnpm-lock.yaml": "<SHA-256>"
+  }
+}
+```
+
+The apply and resume paths recheck the pinned revision and evidence. Before proceeding, run the host stages with the
+authorized GitHub and loopback API credentials on the isolated Executor host. Keep the host descriptor in an
+operator-owned `0600` file. Add sections as the host becomes ready. Use absolute host paths in this local file.
+
+- Set `planDigest` to the dry-run digest. Provisioning uses the authorized destination account and creates a private
+  repository with an import identity once the candidate setup and core pin are available. The original commit is
+  preserved as a parent of the candidate.
+- Set `candidate` with `coreRoot`, `coreRevision`, `adapter` and the reserved daemon `port`. The adapter directory
+  holds the reviewed `package.json`, `pnpm-lock.yaml`, `gm.manifest.json`, `index.html`, `vite.config.ts`,
+  `src/main.ts` and `src/adapter.ts`. Prepare the adapter using the pinned
+  [external game scaffold](external-game-adapter.md). Import retains the original under `upstream/source/` and uses
+  the standalone template and its core-package pinning to assemble the root. The initial push uses an empty branch
+  lease and requires GitHub Actions to be disabled.
+- Set `checkout` to the isolated clone of the candidate at its verified SHA. Set `build.sandboxBinary` to the installed
+  Linux sandbox binary and stage the offline inputs with `build.toolchains`, `build.corepackCache`,
+  `build.pnpmStore` or `build.npmCache` as required. Run the build against the clean checkout before staging daemon
+  configuration.
+- Set `conformance.conformanceToolchain` to the staged SDK runner directory containing `bin/gm-sdk` and
+  `conformance.browserCache` to the matching browser cache. The host needs an isolated loopback namespace so the
+  conformance runner can start its own HTTP server. Set `conformance.softwareGl` when the host uses SwiftShader.
+- After build and conformance, stage the actual ignored `.aiur/config` with the reserved port in the isolated checkout.
+  Resume to register a private draft. Registration uses the root path and create-only mode. Check Play signed in as
+  the authorized owner. Then add `play` with the registered `gameId`, GitHub `repositoryId`, candidate `revision`,
+  `artifactDigest`, `visibility: "private"`, `outcome: "passed"` and `evidenceDigest` from the private Play check.
+  Copy the artifact digest from the build entry in `receipts`. Use the run's status command above or the admin
+  progress endpoint for an API-admitted run.
+  Resume once more to finish the run.
+
+A lost write response leaves its intent in the run record. Resume reads the private repository, candidate branch or
+registry to reconcile that exact identity. If the result remains unknown or collides with existing data, status
+reports the blocker and preserves the existing repository and registration. The run reports stage receipts and
+digests. Host paths, command output and credentials stay on the host.
+
+Use the existing [release workflow](../ops/external-game-release-proof.md) for publication and the
+[supported catalog workflow](supported-games.md) for a catalog candidate.
+
+## Recipe-based fork workflow
+
+The fork workflow prepares a reviewed pinned build. Registration, publication and catalog entry are separate operations.
 
 ## Before starting
 
@@ -131,6 +225,23 @@ path, `:`, its byte length, `:`, its decimal permission mask, `:`, and its raw b
 relative path. Older `sha256-tree-v1` records remain readable but are stale until rebuilt.
 The digest identifies the output, but does not establish a reproducible build: use a fresh isolated checkout and compare
 independent builds when reproducibility is required.
+
+### Source and updates in Games
+
+An owner can open **Source & updates** from an imported game's settings cog. It shows the recorded fork and upstream;
+the browser build and adapter coverage remain **Not checked** until there is evidence for those claims. The app checks
+for a newer public GitHub default-branch commit when this page opens. It only reports an update when the import receipt's
+repository ID matches GitHub, the registered checkout's committed recipe and origin agree, and the declared pin belongs
+to the recorded upstream history. The check uses the host's local checkout, which can lag the remote main branch. Private
+upstreams cannot currently be checked. A missing receipt or checkout, an identity mismatch, an unreachable upstream,
+or divergent history leaves the update unknown or shows a check failure. Older local import records identify their source
+as unverified. The app does not monitor in the background; successful checks are cached for 15 minutes and rate limited.
+
+**Later** is saved for that account in the current browser. **Integrate with an agent** opens a draft describing the
+specific revisions; no job starts until the creator sends it. It requests a fresh rights approval for the new pin before
+copying source. The job and review flow decide the outcome, and a completed job alone does not prove that a new source
+pin was integrated. When the same pin pair is still shown after a finished job, review the previous conversation and
+the remote source before choosing the explicit retry; the app cannot confirm that the host checkout is current.
 
 After preparing the fork's OGM manifest and daemon configuration, use `gm games register <slug> --repo <owner/repo>
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing

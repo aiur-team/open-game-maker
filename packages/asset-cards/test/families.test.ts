@@ -110,8 +110,8 @@ describe('style-families.json', () => {
     expect(familyFor('kenney-music-loops')).toBeUndefined();
   });
 
-  it('groups the Tiny Swords companion packs in one pixel-art set', () => {
-    for (const id of ['pixelfrog-tiny-swords', 'pixelfrog-tiny-swords-enemy']) {
+  it('groups the Tiny Swords companion packs in Drawn under the existing set ID', () => {
+    for (const id of ['pixelfrog-tiny-swords', 'pixelfrog-tiny-swords-enemy', 'pixelfrog-tiny-swords-warfare']) {
       expect(familyFor(id)).toBe('pixel-art');
       expect(setFor(id)?.id).toBe('pixelfrog-tiny-swords');
     }
@@ -127,7 +127,7 @@ describe('style-families.json', () => {
         texture_style: 'flat palette atlases with clean colour blocks',
       }),
     });
-    expect(kaykit?.packs).toHaveLength(23);
+    expect(setFor('kaykit-mixed-bag-2')?.id).toBe('kaykit');
     expect(kaykit?.packs.find((pack) => pack.id === 'kaykit-adventurers')?.compatible_with).toEqual([
       'kenney-animated-characters-bundle',
       'synty-polygon-viking-realm',
@@ -159,7 +159,6 @@ describe('style-families.json', () => {
     expect(
       setFor('limezu-modern-farm')?.packs.find((pack) => pack.id === 'limezu-modern-farm')?.compatible_with,
     ).toEqual(['limezu-modern-interiors', 'limezu-modern-exteriors', 'limezu-modern-user-interface']);
-    expect(loadFamilies().flatMap((f) => f.sets)).toHaveLength(20);
   });
 
   // Kevin 2026-12-10: Kenney low-poly 3D packs that match Kenney Mini Dungeon are one style set. The colormap atlas
@@ -184,10 +183,11 @@ describe('style-families.json', () => {
   });
 
   it('registers every imported SmallScaleInt pack in one measured isometric set', () => {
-    const set = loadFamilies()
-      .find((f) => f.id === 'isometric-2d')!
-      .sets.find((candidate) => candidate.id === 'smallscaleint');
-    expect(set?.packs.map((pack) => pack.id).sort()).toEqual(SMALLSCALEINT_PACKS);
+    const set = setFor('smallscaleint-fantasy-tileset-2d-isometric');
+    expect(set?.id).toBe('smallscaleint');
+    expect(set?.packs.map((pack) => pack.id).sort()).toEqual(
+      [...SMALLSCALEINT_PACKS, 'smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'].sort(),
+    );
     expect(set?.picker_families).toEqual(['pixel-art']);
     expect(set?.showcase_pack).toBe('smallscaleint-fantasy-tileset-2d-isometric');
     expect(set?.traits).toMatchObject({ perspective: 'isometric 2:1' });

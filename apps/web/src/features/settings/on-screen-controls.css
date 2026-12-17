@@ -1,0 +1,14 @@
+.on-screen-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.on-screen-controls-row > span {
+  flex: 1;
+}
+
+.on-screen-controls-row .settings-touch-side-icon {
+  width: 24px;
+  height: 24px;
+}

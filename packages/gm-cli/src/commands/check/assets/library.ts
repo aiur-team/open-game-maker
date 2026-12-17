@@ -1,23 +1,52 @@
 import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 
 import { buildPackIndex, cardById, packOf, resolve as resolveCard, type ResolvedCard } from '@ogm/asset-cards';
 import { collectionParts } from '@ogm/asset-cards/lock-entry';
+import { isAtlasSpriteId } from '@ogm/asset-cards/lookup';
+import type { LockEntry } from '@ogm/contracts';
 
 import type { GmContext } from '../../../command.js';
 import { requireAssetsRoot, resolveContainedPath } from '../../../context.js';
+import { entrySource } from '../../../resolve.js';
+import type { Refusal } from '../../../rules.js';
 
 export function isLibrarySource(id: string): boolean {
   return /^t[12]:/.test(id);
 }
 
+async function unavailableLibrary(root: string | null): Promise<boolean> {
+  if (!root) return true;
+  try {
+    await stat(root);
+    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
+async function offlineAtlasCheck(root: string | null, entries: LockEntry[], skipFiles: boolean): Promise<boolean> {
+  return skipFiles && entries.some((entry) => isAtlasSpriteId(entry.id)) && (await unavailableLibrary(root));
+}
+
+export function includeRefusal(refusal: Refusal, entry: LockEntry, offlineAtlas: boolean): boolean {
+  return (
+    !offlineAtlas || entrySource(entry) !== 'vendored' || !isAtlasSpriteId(entry.id) || refusal.rule !== 'unknown-id'
+  );
+}
+
 export async function readAssetLibrary(
   ctx: GmContext,
-  directIds: string[],
+  entries: LockEntry[],
   sourceIds: ReadonlySet<string>,
   checkingExport: boolean,
+  skipFiles: boolean,
 ) {
+  const directIds = entries.map((entry) => entry.id);
   const hasLibraryEntries = directIds.some((id) => !id.startsWith('t3:'));
-  const assetsRoot = hasLibraryEntries && !checkingExport ? requireAssetsRoot(ctx) : ctx.assetsRoot;
+  const needsLibraryFiles = entries.some((entry) => entrySource(entry) === 'library');
+  const assetsRoot = needsLibraryFiles && !checkingExport ? requireAssetsRoot(ctx) : ctx.assetsRoot;
   /* Only the relevant packs: the library-wide index can be stale and rebuilding it waits on a host lock (#2102). */
   const packIds = new Set([...directIds, ...sourceIds].map((id) => packOf(id) ?? ''));
   let unreadableLibrary = false;
@@ -70,6 +99,7 @@ export async function readAssetLibrary(
   return {
     assetsRoot,
     collections,
+    offlineAtlas: await offlineAtlasCheck(ctx.assetsRoot, entries, skipFiles),
     cachedCard: (id: string) => byId.get(id),
     findCard,
     findExportCard,

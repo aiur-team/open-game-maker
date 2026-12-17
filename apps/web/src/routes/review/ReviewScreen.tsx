@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import { gamePath, reviewPath, type GameCommand } from '@ogm/contracts/browser';
@@ -8,6 +8,7 @@ import { withoutLinks } from '../../features/commands-inbox/review';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial, usePlayLink } from '../play/api';
 import { queryClient } from '../../app/query';
+import { useSession } from '../../lib/api/session';
 import { gameCommandsQueryKey, useGameCommands } from '../../features/commands-inbox/commands';
 import {
   DecisionVoiceControl,
@@ -15,12 +16,19 @@ import {
   useDucking,
   type DecisionVoiceTarget,
 } from '../../features/commands-inbox/decision-voice';
-import { reopenDraft, useIsSent, useServerDrafts } from '../../features/commands-inbox/drafts';
+import {
+  reopenDraft,
+  useDeckSendStatus,
+  useIsSent,
+  useSentChoice,
+  useServerDrafts,
+} from '../../features/commands-inbox/drafts';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
+import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
 import { ReviewRows } from '../../features/commands-inbox/ReviewRows';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPinnedNav, GlassStatus } from '../../components/glass';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
@@ -36,6 +44,7 @@ import './review-screen.css';
 export function ShortReviewScreen() {
   const { slug = '', number } = useParams();
   const link = usePlayLink(slug);
+  const { data: session } = useSession();
 
   if (link.isError) return <PlayLinkMessage denial={playLinkDenial(link.error)} />;
   if (!link.data) {
@@ -52,12 +61,20 @@ export function ShortReviewScreen() {
     if (number === undefined) return <Navigate replace to={reviewsPath(current)} />;
     if (/^[1-9]\d*$/.test(number)) return <Navigate replace to={reviewPath(current, Number(number))} />;
   }
-  if (number === undefined) return <ReviewList gameId={link.data.id} slug={current} title={link.data.title} />;
+  if (number === undefined)
+    return (
+      <ReviewList
+        key={JSON.stringify([session?.user.id, session?.session?.id])}
+        gameId={link.data.id}
+        slug={current}
+        title={link.data.title}
+      />
+    );
   // Keyed by the review so a deck's local view (its swipe, its open viewer) starts fresh; the votes themselves are
   // drafts kept per question, so moving between reviews never loses them or carries them across.
   return (
     <ReviewScreen
-      key={`${link.data.id}:${number}`}
+      key={JSON.stringify([link.data.id, number, session?.user.id, session?.session?.id])}
       gameId={link.data.id}
       slug={current}
       number={Number(number)}
@@ -83,7 +100,7 @@ function ReviewFrame({ head, children }: { head?: ReactNode; children?: ReactNod
   return (
     <div className="review-screen">
       <GlowBackdrop presentation={head ? 'studio' : 'canvas'} />
-      {head && <header className="review-screen-head">{head}</header>}
+      {head && <GlassPinnedNav className="review-screen-head">{head}</GlassPinnedNav>}
       {children}
     </div>
   );
@@ -100,6 +117,7 @@ function CloseButton({ onClose }: { onClose(): void }) {
 // The game's inbox on its own screen: every open question as a row. The X goes back to the game.
 function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; title: string }) {
   const navigate = useNavigate();
+  const { data: session } = useSession();
   const { commands, isPending } = useGameCommands(gameId);
   useServerDrafts(gameId);
   const rows = numbered(commands);
@@ -115,8 +133,18 @@ function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; tit
       }
     >
       <div className="review-screen-body">
-        <PreviewReviews gameId={gameId} previews={previews.data?.previews ?? []} />
-        <RoundReviews gameId={gameId} rounds={rounds.data?.rounds ?? []} />
+        <PreviewReviews
+          gameId={gameId}
+          creatorId={session?.user.id}
+          readOnly={!session?.user.id}
+          previews={previews.data?.previews ?? []}
+        />
+        <RoundReviews
+          gameId={gameId}
+          creatorId={session?.user.id}
+          readOnly={!session?.user.id}
+          rounds={rounds.data?.rounds ?? []}
+        />
         {previews.isError || rounds.isError ? (
           <p className="review-screen-state" role="alert">
             Previews could not be loaded.
@@ -126,7 +154,17 @@ function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; tit
           <ReviewRows
             commands={rows}
             hrefOf={(command) => reviewPath(slug, command.review_number!)}
-            actions={(command) => <ReviewChoice gameId={gameId} command={command} />}
+            actions={(command) =>
+              command.report ? null : (
+                <ReviewChoice
+                  gameId={gameId}
+                  command={command}
+                  creatorId={session?.user.id}
+                  sessionId={session?.session?.id}
+                  disabled={!session?.user.id}
+                />
+              )
+            }
           />
         ) : isPending || previews.isPending || previews.isError || rounds.isPending || rounds.isError ? null : (previews
             .data?.previews.length ?? 0) === 0 && (rounds.data?.rounds?.length ?? 0) === 0 ? (
@@ -160,6 +198,7 @@ function StepLink({ to, label, icon }: { to: string | undefined; label: string; 
 export function LegacyReviewScreen() {
   const { gameId = '', commandId = '' } = useParams();
   const game = usePlayLink(gameId);
+  const { data: session } = useSession();
   const { commands, isPending } = useGameCommands(gameId);
   const command = findCommand(commands, commandId);
 
@@ -168,7 +207,13 @@ export function LegacyReviewScreen() {
   if (slug && command?.review_number !== undefined) {
     return <Navigate replace to={reviewPath(slug, command.review_number)} />;
   }
-  return <ReviewScreen key={`${gameId}:${commandId}`} gameId={gameId} find={(open) => findCommand(open, commandId)} />;
+  return (
+    <ReviewScreen
+      key={JSON.stringify([gameId, commandId, session?.user.id, session?.session?.id])}
+      gameId={gameId}
+      find={(open) => findCommand(open, commandId)}
+    />
+  );
 }
 
 // The review deck on its own screen (A3). It renders the same deck the game's inbox renders, in the studio's own look
@@ -187,7 +232,8 @@ function ReviewScreen({
   find(commands: readonly GameCommand[]): GameCommand | undefined;
 }) {
   const navigate = useNavigate();
-  const { commands, isPending, isFetching, isError, refetch } = useGameCommands(gameId);
+  const { commands, isPending, isFetching, isError, refetch, accessDenied } = useGameCommands(gameId);
+  const { data: session } = useSession();
   const command = find(commands);
   // A review sent earlier (moved away from, then back to) stays sent: no second deck to answer it again.
   const sentBefore = useIsSent(command);
@@ -213,19 +259,32 @@ function ReviewScreen({
   useEffect(() => {
     if (command !== undefined) setSeen(command);
   }, [command]);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string>();
+  const [savedChoice, setSavedChoice] = useState<{ version: string; choice?: string }>();
+  const storedChoice = useSentChoice(command ?? seen);
+  const correctionStatus = useDeckSendStatus(command ?? seen);
+  const activeVersion = useRef('');
+  activeVersion.current = `${(command ?? seen)?.decision_id}:${(command ?? seen)?.version}`;
+  const currentChoice = savedChoice?.version === activeVersion.current ? savedChoice.choice : undefined;
   const [correcting, setCorrecting] = useState(0);
   const [voiceUsed, setVoiceUsed] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [reportSending, setReportSending] = useState(false);
+  const [reviewSending, setReviewSending] = useState(false);
+  const [reportSaved, setReportSaved] = useState<{ version: string; verdict: ReportVerdict }>();
+  const currentReportSaved = reportSaved?.version === activeVersion.current ? reportSaved.verdict : undefined;
   useDucking(speaking);
-  const shown = command ?? (correcting > 0 ? seen : undefined);
+  const shown = accessDenied
+    ? undefined
+    : (command ?? (correcting > 0 || reportSending || reviewSending || currentReportSaved ? seen : undefined));
 
   // A spoken choice is saved by the voice agent, not by this screen: once a call has run and the decision is no longer
   // open on a fresh read, the answer landed. Worked out during render, so the screen goes straight to Saved and the
   // voice button stays mounted (an effect would render the "not open" state first and hang up the call).
-  const spokenSave = voiceUsed && seen !== undefined && command === undefined && !isFetching && correcting === 0;
+  const spokenSave =
+    !accessDenied && voiceUsed && seen !== undefined && command === undefined && !isFetching && correcting === 0;
   // Latched, so a later refetch (each spoken turn asks for one) cannot drop the screen out of Saved mid-call.
-  if (spokenSave && !saved) setSaved(true);
+  if (spokenSave && saved !== activeVersion.current) setSaved(activeVersion.current);
 
   // The Command's job is what gives the screen the app's voice support: the same build-chat voice target the composer
   // uses, naming this decision so the agent is briefed on it first. A Command without a job in hand keeps typing only.
@@ -254,9 +313,33 @@ function ReviewScreen({
   });
   const voice = <DecisionVoiceControl controller={voiceController} />;
 
-  const answered = seen ?? command;
+  if (shown?.report) {
+    return (
+      <ReviewFrame>
+        <ReportReview
+          key={`${shown.decision_id}:${shown.version}`}
+          gameId={gameId}
+          command={shown}
+          creatorId={session?.user.id}
+          onClose={back}
+          onAnswered={(verdict) => {
+            const version = `${shown.decision_id}:${shown.version}`;
+            if (activeVersion.current === version) setReportSaved({ version, verdict });
+          }}
+          onSending={setReportSending}
+          saved={currentReportSaved}
+          onNext={stepTo(after) ? () => navigate(stepTo(after)!, { replace: true }) : undefined}
+        />
+      </ReviewFrame>
+    );
+  }
+
+  const answered = accessDenied ? undefined : (command ?? seen);
   // While a change is open the earlier answer is still on record, but the deck is what the creator is answering.
-  if ((saved || spokenSave || (sentBefore && correcting === 0)) && answered !== undefined) {
+  if (
+    ((saved && saved === activeVersion.current) || spokenSave || (sentBefore && correcting === 0)) &&
+    answered !== undefined
+  ) {
     return (
       <ReviewFrame
         head={
@@ -268,14 +351,17 @@ function ReviewScreen({
         }
       >
         <div className="review-screen-body review-screen-steps">
+          {(currentChoice || storedChoice) && <GlassStatus tone="done">{currentChoice || storedChoice}</GlassStatus>}
+          {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}
           {answered.job_id === null ? null : (
             <GlassButton
+              disabled={correctionStatus === 'pending'}
               onClick={() => {
                 // A correction starts from a fresh deck rather than the votes already sent.
-                reopenDraft(answered);
-                setSaved(false);
+                if (!reopenDraft(answered)) return;
+                setSaved(undefined);
                 setCorrecting((count) => count + 1);
               }}
             >
@@ -312,8 +398,10 @@ function ReviewScreen({
     );
   }
 
-  const onAnswered = () => {
-    setSaved(true);
+  const onAnswered = (choice?: string) => {
+    if (activeVersion.current !== `${shown.decision_id}:${shown.version}`) return;
+    setSavedChoice({ version: `${shown.decision_id}:${shown.version}`, choice });
+    setSaved(`${shown.decision_id}:${shown.version}`);
     setCorrecting(0);
   };
   if (isPictureReview(shown)) {
@@ -335,6 +423,7 @@ function ReviewScreen({
           onClose={back}
           onSkip={() => (next ? navigate(next, { replace: true }) : back())}
           onAnswered={onAnswered}
+          onSendingChange={setReviewSending}
           onCloseConversation={voiceController.end}
         />
       </ReviewFrame>
@@ -351,7 +440,16 @@ function ReviewScreen({
       }
     >
       <div className="review-screen-body review-screen-deck">
-        <ReviewDeck key={correcting} gameId={gameId} command={shown} voice={voice} onAnswered={onAnswered} />
+        <ReviewDeck
+          key={`${shown.version}:${correcting}`}
+          gameId={gameId}
+          command={shown}
+          owner={session?.user.id ? { creatorId: session.user.id, sessionId: session.session?.id } : undefined}
+          voice={voice}
+          onAnswered={onAnswered}
+          onSendingChange={setReviewSending}
+          correcting={correcting > 0}
+        />
         <details className="review-screen-question">
           <summary>{withoutLinks(shown.question)}</summary>
         </details>

@@ -1,0 +1,13 @@
+{
+  "id": "GamesLandscape.dc.html",
+  "order": 72704,
+  "board": {
+    "x": 924,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "Game opened",
+    "page": "layouts",
+    "is_interactive": true
+  }
+}

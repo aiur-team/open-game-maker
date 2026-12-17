@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { checkAppRoute, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
 import { withBrowser } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
@@ -14,7 +14,6 @@ export const command: GmCommand = {
   async run(ctx, args) {
     if (args.length) throw new UsageError(`unexpected argument ${args[0]}`, 'gm qa app-routes');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
     const qa = readEnvFile(join(envDir, 'qa.env'));
     const done = (code: number) => {
       ctx.out(`exit=${code} qa-app-routes`);
@@ -22,7 +21,7 @@ export const command: GmCommand = {
     };
     let origin: URL;
     try {
-      origin = new URL(ctx.env?.OGM_APP_ORIGIN || api.OGM_APP_ORIGIN || '');
+      origin = new URL(qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, ctx.env?.OGM_APP_ORIGIN));
       if (
         !['http:', 'https:'].includes(origin.protocol) ||
         origin.pathname !== '/' ||
@@ -33,7 +32,7 @@ export const command: GmCommand = {
       )
         throw new Error('not an origin');
     } catch {
-      ctx.err('qa app-routes: OGM_APP_ORIGIN must be an HTTP(S) origin');
+      ctx.err('qa app-routes: the QA app origin must be an HTTP(S) origin and not the public app');
       return done(EXIT.failed);
     }
     if (!qa.OGM_QA_GAME_ID || !qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) {

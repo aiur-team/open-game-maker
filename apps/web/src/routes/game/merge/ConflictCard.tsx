@@ -30,8 +30,8 @@ export function ConflictCard({
   disabled?: boolean;
   onResolve(resolution: ConflictResolution): void;
 }) {
-  const mineValue = sideValue(conflict.ours);
-  const theirsValue = sideValue(conflict.theirs);
+  const mineValue = sideValue(conflict.theirs);
+  const theirsValue = sideValue(conflict.ours);
   const scalar = scalarValue(mineValue) ?? scalarValue(theirsValue);
   const selected = typeof resolution === 'string' ? resolution : resolution === undefined ? undefined : 'value';
   const customId = useId();
@@ -87,8 +87,8 @@ export function ConflictCard({
           value={selected ?? ''}
           disabled={disabled}
           options={[
-            { value: 'ours', label: 'Mine' },
-            { value: 'theirs', label: 'Theirs' },
+            { value: 'theirs', label: 'Mine' },
+            { value: 'ours', label: 'Theirs' },
             ...(allowsBoth(conflict) ? [{ value: 'both', label: 'Both' }] : []),
           ]}
           onValueChange={(value) => onResolve(value as 'ours' | 'theirs' | 'both')}
@@ -100,7 +100,11 @@ export function ConflictCard({
               aria-label="Custom value"
               disabled={disabled}
               value={custom}
-              onBlur={saveCustom}
+              onBlur={(event) => {
+                if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-controller-keyboard]'))
+                  return;
+                saveCustom();
+              }}
               onChange={(event) => setCustom(event.currentTarget.value)}
               onKeyDown={onCustomKeyDown}
             />

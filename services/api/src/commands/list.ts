@@ -6,9 +6,8 @@ import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Prin
 
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
-import { getChatRow, listCommands, parseCommand, type MediaSigner } from '../build-chat/store.js';
-import { getGameAccess, hasGameGrant, listGames, type GameRow } from '../games/games.js';
-import { listJobs } from '../jobs/repo.js';
+import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.js';
+import { getGameAccess, hasGameGrant, listGames, listsGame, type GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
@@ -17,6 +16,7 @@ import { isCreatorCommand } from './audience.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { reportApprovalCommands } from '../reports/approval.js';
+import { localCommandJobs } from './local.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -39,18 +39,18 @@ async function resolveGameCommands(
   game: GameRow,
   onUnavailable?: () => void,
   decisionIds?: Set<string>,
+  origin?: string,
 ): Promise<GameCommand[]> {
-  const sign: MediaSigner = (hash) => reviewMediaUrl(deps, `game:${game.id}`, hash);
+  const sign: MediaSigner = (hash) => reviewMediaUrl(deps, `game:${game.id}`, hash, origin);
   const commands: GameCommand[] = [];
   const unverifiable = new Set<string>();
   const locallyRequiresPlay = new Set<string>();
-  const jobs = listJobs(deps.db, game.id);
+  const jobs = localCommandJobs(deps, game.id);
   const jobTickets = new Set(
     jobs.flatMap((job) => (job.aiurIssueNumber === null ? [] : [String(job.aiurIssueNumber)])),
   );
-
   for (const job of jobs) {
-    for (const row of listCommands(deps.sqlite, job.id)) {
+    for (const row of job.commands) {
       const stored = parseCommand(row);
       // A Command is answerable only once aiur's decision is correlated (decision id and version known).
       if (!stored || stored.status !== 'open') continue;
@@ -227,16 +227,19 @@ function missingMediaReviewCommands(game: GameRow, commands: GameCommand[]) {
     .map((command) => ({ game_id: game.id, decision_id: command.decision_id }));
 }
 
-// One game's reviewable Commands, newest first, with stable numbers assigned only to cards shown in the inbox.
 export async function listGameCommands(
   deps: AppDeps,
   game: GameRow,
   onUnavailable?: () => void,
+  origin?: string,
 ): Promise<GameCommand[]> {
-  return numberedReviewableCommands(deps, game.id, await resolveGameCommands(deps, game, onUnavailable));
+  return numberedReviewableCommands(
+    deps,
+    game.id,
+    await resolveGameCommands(deps, game, onUnavailable, undefined, origin),
+  );
 }
 
-// Notifications also cover incomplete Commands so creators can open the inbox and repair missing review media.
 export async function listGameCommandRefs(
   deps: AppDeps,
   game: GameRow,
@@ -247,24 +250,22 @@ export async function listGameCommandRefs(
     ticket,
   }));
 }
-
 export async function listGameCommandPage(
   deps: AppDeps,
   game: GameRow,
   principal: Principal,
-  onUnavailable?: () => void,
+  origin?: string,
 ): Promise<GameCommandsPage> {
-  const resolved = await resolveGameCommands(deps, game, onUnavailable);
+  const resolved = await resolveGameCommands(deps, game, undefined, undefined, origin);
   const commands = [
     ...shownOneByOne(deps, numberedReviewableCommands(deps, game.id, resolved)),
-    ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId) : []),
+    ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId, origin) : []),
   ];
   const missingMediaCommands =
     principal.kind === 'user' && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
   return { commands, missing_media_commands: missingMediaCommands };
 }
 
-// Find a Command regardless of card completeness, for repair and answer-ledger ownership checks.
 export async function findGameCommand(
   deps: AppDeps,
   game: GameRow,
@@ -273,7 +274,6 @@ export async function findGameCommand(
   return (await resolveGameCommands(deps, game)).find((command) => command.decision_id === decisionId);
 }
 
-// How many queued product questions open a voice session when `OGM_VOICE_QUESTIONS_AT` is not set.
 export const DEFAULT_VOICE_QUESTIONS_AT = 5;
 
 // Product questions are asked in a voice session only when voice is configured; without it they are listed one by one
@@ -287,10 +287,8 @@ export function shownOneByOne<T extends GameCommand>(deps: AppDeps, commands: T[
   if (!voiceConfigured(deps)) return commands;
   return commands.filter((command) => command.text_only !== true);
 }
-
-// A game's queued product questions, oldest first: the order a voice session asks them in.
-export async function listProductQuestions(deps: AppDeps, game: GameRow): Promise<GameCommand[]> {
-  return (await listGameCommands(deps, game))
+export async function listProductQuestions(deps: AppDeps, game: GameRow, origin?: string): Promise<GameCommand[]> {
+  return (await listGameCommands(deps, game, undefined, origin))
     .filter((command) => command.text_only === true)
     .sort((left, right) => left.opened_at.localeCompare(right.opened_at));
 }
@@ -303,6 +301,7 @@ export async function listCreatorCommands(
   principal: UserPrincipal,
   includeQuestions = false,
   ownOnly = false,
+  origin?: string,
 ): Promise<CreatorCommandsPage & { unavailable?: boolean }> {
   if (!isReviewAdmin(deps, principal) && principal.capability !== 'creator')
     return { commands: [], question_sessions: [] };
@@ -310,7 +309,7 @@ export async function listCreatorCommands(
   const actor = actorFromPrincipal(principal);
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
-      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all()
+      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all().filter(listsGame(actor))
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||
@@ -336,6 +335,7 @@ export async function listCreatorCommands(
             unavailable = true;
           },
           decisionIds,
+          origin,
         );
         const titled = (command: GameCommand) => ({
           ...command,
@@ -344,7 +344,7 @@ export async function listCreatorCommands(
         });
         const commands = numberedReviewableCommands(deps, game.id, resolved).map(titled);
         // Report approvals are always listed one by one, even text-only ones: they are not voice-session questions.
-        const reports = reportApprovalCommands(deps, game, principal.userId).map(titled);
+        const reports = reportApprovalCommands(deps, game, principal.userId, origin).map(titled);
         const missingMediaCommands =
           includeQuestions && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
         for (const command of resolved) decisionIds.add(command.decision_id);

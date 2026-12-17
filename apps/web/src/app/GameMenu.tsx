@@ -64,14 +64,19 @@ const GameMenuContext = createContext<GameMenuState | undefined>(undefined);
 export function GameMenuProvider({ children }: { children: ReactNode }) {
   const [controls, setControls] = useState<GameMenuControls>();
   const [open, setOpenState] = useState(false);
-  const [globalOpen, setGlobalOpen] = useState(false);
+  const [globalOpen, setGlobalOpenState] = useState(false);
   const closeLocked = useRef(false);
   const setCloseLocked = useCallback((locked: boolean) => {
     closeLocked.current = locked;
+    if (locked) setGlobalOpenState(false);
   }, []);
   const setOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
     if (closeLocked.current) return;
     setOpenState(next);
+  }, []);
+  const setGlobalOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
+    if (closeLocked.current) return;
+    setGlobalOpenState(next);
   }, []);
   const [moreHost, setMoreHost] = useState<HTMLElement | null>(null);
   const [pausePanelVisible, setPausePanelVisible] = useState(false);
@@ -92,7 +97,7 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
       setCloseLocked,
       setPausePanelVisible,
     }),
-    [controls, open, globalOpen, moreHost, pausePanelVisible, hostsPlayMenu, setOpen, setCloseLocked],
+    [controls, open, globalOpen, moreHost, pausePanelVisible, hostsPlayMenu, setOpen, setGlobalOpen, setCloseLocked],
   );
   return <GameMenuContext.Provider value={value}>{children}</GameMenuContext.Provider>;
 }

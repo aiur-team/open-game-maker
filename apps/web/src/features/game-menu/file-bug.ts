@@ -19,6 +19,20 @@ type Report = (input: {
 /** The report route caps a report's text; the description comes first so the log is what gets cut. */
 export const REPORT_TEXT_MAX = 2000;
 
+/** Keep generated diagnostics recognizable when a long description fills the report. */
+export function boundedReportText(text: string, log: string, snapshotLink?: string): string {
+  const snapshot = snapshotLink ? `Snapshot: ${snapshotLink}` : '';
+  if (snapshot.length > REPORT_TEXT_MAX - 2) throw new Error('snapshot_link_too_long');
+  const description = snapshot ? text.slice(0, REPORT_TEXT_MAX - snapshot.length - 2) : text;
+  const room = REPORT_TEXT_MAX - description.length - 2;
+  const lines = log.split('\n');
+  const count = lines[0]?.startsWith('time ') ? 4 : lines[0]?.startsWith('game ') ? 3 : 0;
+  const header = count && lines.length >= count ? lines.slice(0, count).join('\n') : '';
+  const minimum = `${snapshot ? `${snapshot}\n` : ''}${header}`;
+  const reportLog = room < minimum.length ? snapshot : snapshot ? `${snapshot}\n${log}` : log;
+  return (reportLog ? `${description}\n\n${reportLog}` : description).slice(0, REPORT_TEXT_MAX);
+}
+
 /**
  * Files a bug from the play menu (#1326). The owner's becomes a fix request with an agent they can keep talking to:
  * its `edit:` key makes the bug the conversation's first message, and one key per bug lets a retry after a lost
@@ -41,11 +55,9 @@ export async function fileBug(
 ): Promise<{ jobId?: string }> {
   bug.signal?.throwIfAborted();
   const snapshot = bug.snapshotLink ? `Snapshot: ${bug.snapshotLink}` : '';
-  if (snapshot.length > REPORT_TEXT_MAX - 2) throw new Error('snapshot_link_too_long');
-  const description = snapshot ? bug.text.slice(0, REPORT_TEXT_MAX - snapshot.length - 2) : bug.text;
   const log = snapshot ? `${snapshot}\n${bug.log}` : bug.log;
   const report = await deps.report({
-    text: `${description}\n\n${log}`.slice(0, REPORT_TEXT_MAX),
+    text: boundedReportText(bug.text, bug.log, bug.snapshotLink),
     skipRepair: true,
     ...(bug.omitScreenshot ? { omitScreenshot: true } : {}),
     requestKey: `bug-${bug.attempt}`,

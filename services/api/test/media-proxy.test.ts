@@ -12,7 +12,12 @@ vi.mock('../src/artifacts/session-grants.js', () => ({ artifactEpoch: () => 'unc
 const app = new Hono<ApiBindings>();
 app.use('*', async (c, next) => {
   c.set('deps', {
-    config: { gamesOrigin: 'https://games.example.test', artifactProofSecret: 'fixture-proof' },
+    config: {
+      appOrigin: 'https://app.example.test',
+      publicApiOrigin: 'https://api.example.test',
+      gamesOrigin: 'https://games.example.test',
+      artifactProofSecret: 'fixture-proof',
+    },
   } as ApiBindings['Variables']['deps']);
   c.set('principal', {
     kind: 'user',
@@ -58,6 +63,31 @@ it('rejects executable paths and upstream redirects', async () => {
   expect(fetch.mock.calls[0]![1].redirect).toBe('manual');
 });
 
+it('permits the app’s passive poster request and restricts it to image media and the exact referrer', async () => {
+  const upstream = vi.fn(async () => new Response('image'));
+  vi.stubGlobal('fetch', upstream);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const path = 'https://api.example.test/api/v1/artifacts/media/d/game/build/media/cover.png';
+  const headers = {
+    'sec-fetch-site': 'same-site',
+    'sec-fetch-mode': 'no-cors',
+    'sec-fetch-dest': 'image',
+    referer: 'https://app.example.test/games',
+  };
+  const approved = await app.request(path, { headers });
+  expect(approved.status).toBe(200);
+  expect(approved.headers.get('cross-origin-resource-policy')).toBe('same-site');
+  for (const rejected of [
+    { ...headers, referer: 'https://games.example.test/' },
+    { ...headers, 'sec-fetch-dest': 'empty' },
+    { ...headers, origin: 'null' },
+  ]) {
+    expect((await app.request(path, { headers: rejected })).status).toBe(404);
+  }
+  expect((await app.request(path.replace('.png', '.mp4'), { headers })).status).toBe(404);
+  expect(upstream).toHaveBeenCalledOnce();
+});
+
 it('rejects file extensions that are inherited properties of the media type table', async () => {
   const fetch = vi.fn(async () => new Response('non-media bytes'));
   vi.stubGlobal('fetch', fetch);
@@ -98,8 +128,8 @@ it('preserves an upstream temporary authorization failure without exposing its b
   expect(response.status).toBe(503);
   expect(response.headers.get('retry-after')).toBe('1');
   expect(response.headers.get('cache-control')).toBe('no-store');
-  expect(response.headers.get('access-control-allow-origin')).toBe('*');
-  expect(response.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  expect(response.headers.get('access-control-allow-origin')).toBeNull();
+  expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
   expect(await response.text()).not.toContain('private upstream details');
 });
 

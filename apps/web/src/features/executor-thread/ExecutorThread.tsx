@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorCommand } from '@ogm/contracts/browser';
 
-import { GlassChatMessage, GlassDialog, GlassOrb, GlassPane, GlassPictureChoice } from '../../components/glass';
+import {
+  GlassChatMessage,
+  GlassDialog,
+  GlassOrb,
+  GlassPane,
+  GlassPictureChoice,
+  GlassPinnedNav,
+} from '../../components/glass';
+import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { Conversation } from '../build-chat/Conversation';
 import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
@@ -171,6 +179,11 @@ export function ExecutorThread({
       title={title}
       className="conversation-dialog executor-thread"
       onClose={closeThread}
+      renderHeading={(heading, id) => (
+        <GlassPinnedNav className="conversation-dialog-head">
+          <h2 id={id}>{heading}</h2>
+        </GlassPinnedNav>
+      )}
     >
       <GlassOrb className="conversation-dialog-close" size="sm" aria-label="Close" onClick={closeThread}>
         <Icon name="close" />
@@ -180,7 +193,8 @@ export function ExecutorThread({
           beforeComposer={
             pointed ? (
               <GlassPane className="executor-thread-pointed">
-                {cropUrl ? <img src={cropUrl} alt="" /> : null}
+                {/* Keep image presence in sync with the crop while its URL is prepared. */}
+                {pointed.crop ? <img src={cropUrl} alt="" /> : null}
                 <div>
                   <strong>{pointed.component}</strong>
                   <small>
@@ -274,7 +288,7 @@ function ThreadRow({ message }: { message: ThreadMessage }) {
           className={`executor-thread-audio ${actor}`}
           controls
           preload="metadata"
-          src={media.url}
+          {...apiMediaProps(media.url)}
         />
       ))}
     </>
@@ -285,10 +299,10 @@ function Picture({ media }: { media: ThreadMedia }) {
   return (
     <figure className="build-chat-media-frame">
       {media.kind === 'video' ? (
-        <video controls muted loop playsInline preload="metadata" src={media.url} />
+        <video controls muted loop playsInline preload="metadata" {...apiMediaProps(media.url)} />
       ) : (
-        <a href={media.url} target="_blank" rel="noreferrer">
-          <img alt="" src={media.url} />
+        <a href={apiResourceUrl(media.url)} target="_blank" rel="noreferrer">
+          <img alt="" {...apiMediaProps(media.url)} />
         </a>
       )}
     </figure>
@@ -309,9 +323,15 @@ function CommandCard({ command, onOpen }: { command: CreatorCommand; onOpen(): v
             media={
               option.media && option.media.kind !== 'audio' ? (
                 option.media.kind === 'video' ? (
-                  <video muted playsInline preload="metadata" poster={option.media.poster} src={option.media.url} />
+                  <video
+                    muted
+                    playsInline
+                    preload="metadata"
+                    poster={apiResourceUrl(option.media.poster)}
+                    {...apiMediaProps(option.media.url)}
+                  />
                 ) : (
-                  <img alt="" src={option.media.url} />
+                  <img alt="" {...apiMediaProps(option.media.url)} />
                 )
               ) : undefined
             }

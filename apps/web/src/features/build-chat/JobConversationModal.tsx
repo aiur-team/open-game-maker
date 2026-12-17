@@ -4,7 +4,7 @@ import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
-import { GlassDialog, GlassOrb } from '../../components/glass';
+import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { useAgentModelSettings } from './AgentModelSettings';
 import { Chat } from './Chat';
@@ -66,6 +66,11 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
         className="conversation-dialog job-conversation-models"
         onClose={close}
         inert={settingsOpen}
+        renderHeading={(heading, id) => (
+          <GlassPinnedNav className="conversation-dialog-head">
+            <h2 id={id}>{heading}</h2>
+          </GlassPinnedNav>
+        )}
       >
         <div className="job-conversation-actions">
           {settingsButton}

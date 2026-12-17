@@ -256,7 +256,11 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "closing": {
+                  "type": "boolean"
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -569,6 +573,116 @@
               },
               "required": [
                 "mode"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "mode:edit"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "mode:play"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "scene.apply"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "doc": {}
+              },
+              "required": [
+                "doc"
               ],
               "additionalProperties": {}
             },
@@ -1871,6 +1985,61 @@
                 "cancelPending": {
                   "type": "boolean"
                 },
+                "relativeLook": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "touches": {
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "move",
+                          "end",
+                          "cancel"
+                        ]
+                      },
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "position"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "actions": {
                   "type": "object",
                   "propertyNames": {
@@ -2080,6 +2249,14 @@
                     "right"
                   ]
                 },
+                "onScreenControls": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "show",
+                    "hide"
+                  ]
+                },
                 "gameOptions": {
                   "type": "object",
                   "propertyNames": {
@@ -2227,6 +2404,9 @@
               "type": "object",
               "properties": {
                 "forAutoSave": {
+                  "type": "boolean"
+                },
+                "closing": {
                   "type": "boolean"
                 }
               },
@@ -4288,6 +4468,61 @@
                 "cancelPending": {
                   "type": "boolean"
                 },
+                "relativeLook": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "touches": {
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "move",
+                          "end",
+                          "cancel"
+                        ]
+                      },
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "position"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "actions": {
                   "type": "object",
                   "propertyNames": {
@@ -4510,6 +4745,158 @@
                 "maxLength"
               ],
               "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "host.external.openURL"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s/?#]+",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "host.external.textInput"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "rect": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": -8192,
+                      "maximum": 8192
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -8192,
+                      "maximum": 8192
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 8192
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "options": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "initials",
+                        "name",
+                        "code"
+                      ]
+                    },
+                    "maxLength": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    },
+                    "charset": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "initial": {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "maxLength"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "enabled",
+                "rect"
+              ],
+              "additionalProperties": false
             },
             "replyTo": {
               "type": "string",
@@ -4977,6 +5364,72 @@
                                   "tap"
                                 ]
                               },
+                              "kind": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "pointer": {
+                                "type": "object",
+                                "properties": {
+                                  "position": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  },
+                                  "primary": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  },
+                                  "secondary": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  },
+                                  "drag": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  },
+                                  "zoom": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  }
+                                },
+                                "required": [
+                                  "position",
+                                  "primary",
+                                  "secondary",
+                                  "drag",
+                                  "zoom"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "touchEvents": {
+                                "type": "boolean"
+                              },
+                              "pc": {
+                                "type": "object",
+                                "properties": {
+                                  "walk": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  },
+                                  "look": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  }
+                                },
+                                "required": [
+                                  "walk",
+                                  "look"
+                                ],
+                                "additionalProperties": false
+                              },
                               "stick": {
                                 "type": "string",
                                 "minLength": 1,
@@ -5106,7 +5559,33 @@
                               "layout",
                               "buttons"
                             ],
-                            "additionalProperties": {}
+                            "additionalProperties": {},
+                            "allOf": [
+                              {
+                                "if": {
+                                  "properties": {
+                                    "touchEvents": {
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "touchEvents"
+                                  ]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "pointer": {},
+                                    "kind": {
+                                      "const": "pointer"
+                                    }
+                                  },
+                                  "required": [
+                                    "pointer",
+                                    "kind"
+                                  ]
+                                }
+                              }
+                            ]
                           }
                         },
                         "icons": {
@@ -5599,6 +6078,121 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "asyncSaves": {
+                      "type": "boolean"
+                    },
+                    "importedSave": {
+                      "type": "object",
+                      "properties": {
+                        "upstream": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "engine": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "game": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "mods": {
+                          "maxItems": 64,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "shim": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "format": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "namespace": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "upstream",
+                        "engine",
+                        "game",
+                        "mods",
+                        "shim",
+                        "format",
+                        "namespace"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "importedSaveMigratesFrom": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "upstream": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "engine": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "game": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "mods": {
+                            "maxItems": 64,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "shim": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "namespace": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "upstream",
+                          "engine",
+                          "game",
+                          "mods",
+                          "shim",
+                          "format",
+                          "namespace"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "net": {
                       "type": "object",
                       "properties": {
@@ -5865,6 +6459,61 @@
                     "cancelPending": {
                       "type": "boolean"
                     },
+                    "relativeLook": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    "touches": {
+                      "minItems": 1,
+                      "maxItems": 256,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "start",
+                              "move",
+                              "end",
+                              "cancel"
+                            ]
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "position": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "y": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "actions": {
                       "type": "object",
                       "propertyNames": {
@@ -6110,6 +6759,104 @@
               "required": [
                 "rev",
                 "result"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "mode.changed"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "play",
+                    "edit"
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "mode",
+                "ok"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "scene.applied"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok"
               ],
               "additionalProperties": {}
             },
@@ -7000,6 +7747,52 @@
               "required": [
                 "code",
                 "down"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "input.modality"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "touch",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
               ],
               "additionalProperties": {}
             },

@@ -7,6 +7,7 @@ import { parseEnv } from 'node:util';
 
 import { MUTED_AUDIO_ENV } from '../../packages/gm-verify/src/mute.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
+import { qaAppOrigin } from './qa-app-origin.ts';
 
 const require = createRequire(join(import.meta.dirname, '../../packages/gm-verify/package.json'));
 const { devices, webkit } = require('playwright') as typeof import('playwright');
@@ -198,8 +199,8 @@ async function journey(browser: Browser, app: string, game: Game, hostCookie: Co
 }
 
 async function main() {
-  const app = new URL(readEnv('api.env').OGM_APP_ORIGIN ?? '').origin;
-  if (!app.startsWith('https://')) throw new CheckError('production app origin must use HTTPS');
+  const app = qaAppOrigin();
+  if (!app.startsWith('https://')) throw new CheckError('QA app origin must use HTTPS');
   const qa = readEnv('qa.env');
   const host = session(qa, 'creator');
   const peer = session(readEnv('qa-health-player.env'), 'player');

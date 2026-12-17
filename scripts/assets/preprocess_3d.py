@@ -10,6 +10,7 @@ Run: gm py -- -I scripts/assets/preprocess_3d.py [options]
     --scale FLOAT      source unit scale handed to Blender (default 1.0)
     --no-normalize     skip standing each converted model on Y = 0
     --skip-render      write no thumbnails or lineups (analysis is unavailable without the renderer)
+    --skip-rebuild     defer rebuilding the shared catalog and card index
     --qa PATH          QA report path
 
 The pipeline is the KayKit one made vendor-agnostic: `three_d.py` decides which file represents each
@@ -206,8 +207,6 @@ def describe(style: three_d.StyleEntry) -> dict:
 def build_card(model: kaykit.Model, style: three_d.StyleEntry, analysis: dict, generated: str,
                cell_m: float, source_cache: dict | None = None) -> dict:
     source_files = [kaykit.source_entry(model, item, source_cache) for item in model.files]
-    texture_keys = [item.path.as_posix() for item in model.files if item.role == "texture"]
-    geometry = three_d.geometry_facts(analysis, texture_keys, cell_m)
     card = {
         "schema": "ogm.asset-card/1.0", "vocab": kaykit.VOCAB,
         "id": f"t1:{model.pack_id}/{model.key}@{model.version}", "card_type": "asset", "status": "measured",
@@ -217,9 +216,6 @@ def build_card(model: kaykit.Model, style: three_d.StyleEntry, analysis: dict, g
                    "content_hash": next(row["sha256"] for row in source_files if row["role"] == "primary")},
         "previews": {"thumb": f"packs/{model.pack_id}/thumbnails/{model.key}.png"},
         "describe": describe(style),
-        "geometry": geometry,
-        "kind": "model",
-        "subkind": kaykit.subkind(model, analysis),
         "provenance": {
             "*": {"by": "code", "tool": TOOL, "at": generated,
                   "input": "glTF/GLB loaded by three.js; source files hashed"},
@@ -230,10 +226,17 @@ def build_card(model: kaykit.Model, style: three_d.StyleEntry, analysis: dict, g
     if style.set_id:
         card["provenance"]["describe.set"] = {"by": "code", "tool": TOOL, "at": generated,
                                               "input": "packages/asset-cards/data/style-families.json"}
-    if analysis.get("rig"):
-        rig = {key: value for key, value in analysis["rig"].items() if key != "bones"}
-        rig["clips"] = kaykit.clips(analysis.get("clips", []))
-        card["rig"] = rig
+    rig = analysis.get("rig")
+    clips = kaykit.clips(analysis.get("clips", []))
+    if analysis["triangles"] == 0 and rig and clips:
+        card.update(kind="anim", subkind=kaykit.animation_subkind(rig["rig_type"]),
+                    anim={"target_rig_id": rig["rig_id"], "clips": clips})
+        return card
+    texture_keys = [item.path.as_posix() for item in model.files if item.role == "texture"]
+    card.update(kind="model", subkind=kaykit.subkind(model, analysis),
+                geometry=three_d.geometry_facts(analysis, texture_keys, cell_m))
+    if rig:
+        card["rig"] = {key: value for key, value in rig.items() if key != "bones"} | {"clips": clips}
     if not three_d.fits_mobile(analysis["triangles"]):
         card["flags"] = ["oversized-for-mobile"]
     return card
@@ -241,7 +244,8 @@ def build_card(model: kaykit.Model, style: three_d.StyleEntry, analysis: dict, g
 
 # Top-level keys this pipeline measures and therefore owns on every run.
 OWNED = ("schema", "vocab", "id", "card_type", "status", "title", "collection", "source", "previews",
-         "kind", "subkind", "rig", "geometry", "describe", "provenance")
+         "kind", "subkind", "rig", "anim", "geometry", "describe", "provenance")
+KIND_FIELDS = {"*", "kind", "subkind", "geometry", "rig", "anim"}
 TIER_FLAG = "oversized-for-mobile"
 
 
@@ -252,14 +256,20 @@ def carry_forward(old: dict, new: dict) -> dict:
     name tags) that a 3D run over the same pack must not throw away. The source `content_hash` is
     the cache key the schema already defines for exactly this, so nothing is carried when the bytes
     moved. Fields this pipeline measures always win, and curation flags survive except the tier flag
-    it decides.
+    it decides. Keep the old card when a kind change would invalidate locked fields.
     """
+    if old.get("kind") != new.get("kind") and any(
+        entry.get("locked") and path.partition(".")[0] in KIND_FIELDS
+        for path, entry in old.get("provenance", {}).items()
+    ):
+        return old
     if old.get("source", {}).get("content_hash") != new.get("source", {}).get("content_hash"):
         return new
     merged = {key: value for key, value in json.loads(json.dumps(old)).items() if key not in OWNED}
     merged.update(json.loads(json.dumps(new)))
     for section in ("describe", "geometry", "provenance"):
-        merged[section] = {**old.get(section, {}), **new.get(section, {})}
+        if section in new:
+            merged[section] = {**old.get(section, {}), **new[section]}
     flags = [flag for flag in old.get("flags", []) if flag != TIER_FLAG] + list(new.get("flags", []))
     merged.pop("flags", None)
     if flags:
@@ -319,13 +329,13 @@ def qa_markdown(results: dict, packs: dict, styles: dict, failures: list[dict], 
         body = "\n".join(f"- {row}" for row in rows) if rows else "- None."
         return f"## {title}\n\n{body}\n"
 
-    families = sorted({(styles[pack_id].style_family, styles[pack_id].set_id) for pack_id in packs})
+    families = dict.fromkeys(f"{styles[pack_id].style_family}/{styles[pack_id].set_id}" for pack_id in packs)
     total = sum(len(models) for models in packs.values())
     measured = sum(1 for result in results.values() if result.get("ok"))
     return (f"# 3D pack QA\n\nGenerated: {generated} by `{TOOL}`.\n\n"
             f"Checked {len(packs)} packs and {total} canonical glTF/GLB assets: {measured} measured, "
             f"{len(load)} load failures, {len(failures)} conversion failures.\n\n"
-            f"Families in creation-choice order: {', '.join(f'{family}/{set_id}' for family, set_id in families)}.\n\n"
+            f"Families in creation-choice order: {', '.join(families)}.\n\n"
             + section("Conversion failures", [f"`{row['uid']}` ({row['source']}): {row['error']}" for row in failures])
             + "\n" + section("Load failures", [f"`{uid}`: {error}" for uid, error in load]) + "\n"
             + section("Over the mobile budget", heavy) + "\n"
@@ -339,6 +349,8 @@ def main() -> int:
     parser.add_argument("--pack", action="append", default=[])
     parser.add_argument("--skip-convert", action="store_true")
     parser.add_argument("--skip-render", action="store_true")
+    parser.add_argument("--skip-rebuild", action="store_true",
+                        help="defer rebuilding the shared catalog and card index")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--no-normalize", action="store_true")
@@ -362,14 +374,14 @@ def main() -> int:
                           **three_d.conversion_summary(plans)}, indent=2))
         return 1 if three_d.conversion_summary(plans)["errors"] else 0
 
-    failures = []
+    failures = [{"uid": plan.uid, "source": "plan", "error": plan.error} for plan in plans if plan.error]
     if not args.skip_convert:
         pending = [plan for plan in plans if plan.needs_conversion]
         if pending:
             blender = shutil.which("blender")
             if not blender:
                 parser.error("blender is not on PATH; pass --skip-convert to card existing glTF only")
-            failures = convert(plans, roots, blender, args.scale, not args.no_normalize)
+            failures.extend(convert(plans, roots, blender, args.scale, not args.no_normalize))
 
     packs: dict[str, list[kaykit.Model]] = defaultdict(list)
     for model in models_for(chosen, roots, failures):
@@ -389,11 +401,12 @@ def main() -> int:
                                                      generated, args.cell_m)
     args.qa.parent.mkdir(parents=True, exist_ok=True)
     args.qa.write_text(qa_markdown(results, packs, styles, failures, generated))
-    subprocess.run([sys.executable, "-I", str(kaykit.CATALOG_BUILDER), "--root", str(root)],
-                   check=True, cwd=REPO)
-    if not args.skip_render:
-        subprocess.run(["pnpm", "--filter", "@ogm/asset-cards", "index:build", "--", str(root)],
+    if not args.skip_rebuild:
+        subprocess.run([sys.executable, "-I", str(kaykit.CATALOG_BUILDER), "--root", str(root)],
                        check=True, cwd=REPO)
+        if not args.skip_render:
+            subprocess.run(["pnpm", "--filter", "@ogm/asset-cards", "index:build", "--", str(root)],
+                           check=True, cwd=REPO)
     total = sum(len(models) for models in packs.values())
     unmeasured = sum(1 for result in results.values() if not result.get("ok"))
     print(f"{len(packs)} packs, {total} canonical models, {written} cards, "

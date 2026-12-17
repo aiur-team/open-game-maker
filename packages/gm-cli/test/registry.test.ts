@@ -52,7 +52,7 @@ describe('command registry', () => {
     expect([...registry.keys()].sort()).toEqual(expectedNames);
     for (const command of registry.values()) expect(commandHelp(command).length).toBeLessThanOrEqual(15);
     const help = await gm(['help', 'assets', 'search']);
-    expect(help.out[0]).toBe('usage: gm assets search <words...> [filters]');
+    expect(help.out[0]).toBe('usage: gm assets search [<words...>] [filters]');
   }, 10_000);
 
   it('exits 2 with one cause line and a suggested command on unknown commands and flags', async () => {
@@ -61,6 +61,15 @@ describe('command registry', () => {
     expect(bad.code).toBe(2);
     expect(bad.err).toHaveLength(1);
     expect(bad.err[0]).toMatch(/--colour.*\. Try: gm help assets search$/);
+  });
+
+  it('keeps asset command help aligned with the host library policy', async () => {
+    const use = (await gm(['help', 'assets', 'use'])).out.join('\n');
+    const vendor = (await gm(['help', 'assets', 'vendor'])).out.join('\n');
+    expect(use).toContain('Pixel Art Atlas');
+    expect(use).toContain('library pack assets');
+    expect(vendor).toContain('library packs must stay on the host');
+    expect(vendor).not.toContain('t1:kenney-mini-dungeon');
   });
 
   it('lists group commands for bare groups, help, and unknown subcommands', async () => {

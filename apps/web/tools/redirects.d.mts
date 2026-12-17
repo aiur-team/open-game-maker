@@ -1,1 +1,1 @@
-export function renderRedirects(apiOrigin: string, publicAppOrigin: string, aliasOrigins?: string[]): string;
+export function renderRedirects(publicAppOrigin: string, aliasOrigins?: string[]): string;

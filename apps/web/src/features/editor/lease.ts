@@ -1,3 +1,4 @@
+import { awakeInterval, onAwakeChange } from '../../lib/awake';
 import type { Lease, LeaseResult } from './api';
 
 const INITIAL_ACQUIRE_RETRIES = 2;
@@ -19,7 +20,7 @@ export type LeaseControllerOptions = {
 
 export class LeaseController {
   private lease: Lease | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private stopTimer: (() => void) | undefined;
   private stopped = true;
   private heartbeatInFlight = false;
   private generation = 0;
@@ -52,7 +53,7 @@ export class LeaseController {
     }
 
     this.lease = result.lease;
-    this.timer = setInterval(() => void this.heartbeat(), this.options.heartbeatMs ?? 15_000);
+    this.stopTimer = this.startHeartbeats();
     return result;
   }
 
@@ -60,13 +61,30 @@ export class LeaseController {
     this.generation += 1;
     if (this.stopped) return;
     this.stopped = true;
-    if (this.timer !== undefined) clearInterval(this.timer);
-    this.timer = undefined;
+    this.clearHeartbeats();
     const token = this.lease?.token;
     this.lease = undefined;
     if (token === undefined) return;
     const result = await this.options.api.release(token);
     if (!result.ok) this.report(result);
+  }
+
+  /* No heartbeats while the tab sleeps; one at once on wake takes the lease back if nobody else has it. */
+  private startHeartbeats(): () => void {
+    const beat = () => void this.heartbeat();
+    const stopInterval = awakeInterval(beat, this.options.heartbeatMs ?? 15_000);
+    const stopWake = onAwakeChange((awake) => {
+      if (awake) beat();
+    });
+    return () => {
+      stopInterval();
+      stopWake();
+    };
+  }
+
+  private clearHeartbeats(): void {
+    this.stopTimer?.();
+    this.stopTimer = undefined;
   }
 
   private async heartbeat(): Promise<void> {
@@ -84,8 +102,7 @@ export class LeaseController {
       if (result.kind === 'lease-lost') {
         this.stopped = true;
         this.lease = undefined;
-        if (this.timer !== undefined) clearInterval(this.timer);
-        this.timer = undefined;
+        this.clearHeartbeats();
       }
     } finally {
       this.heartbeatInFlight = false;

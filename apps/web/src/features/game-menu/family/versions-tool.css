@@ -1,0 +1,49 @@
+/* Release history shares the grouped user list; only the expanded content needs layout. */
+/* The shared menu follows its root height; Versions has a fixed, centered design. */
+.mf.mf-panel:has(.mf-versions-list) {
+  min-height: min(492px, calc(100svh - 20px - var(--safe-b)));
+  max-height: min(492px, calc(100svh - 20px - var(--safe-b)));
+  margin-top: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .mf .mf-vis {
+    margin-bottom: 0;
+  }
+}
+.mf-version-fold {
+  gap: 0;
+}
+.mf-version-fold .mf-fold-body {
+  gap: 0;
+  padding: 0 18px 16px;
+}
+.mf-version-play {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 600 15px var(--m-display);
+}
+.mf-changelog section + section {
+  margin-top: 12px;
+}
+.mf-changelog h3 {
+  margin: 0 0 4px;
+  color: var(--m-ink-2);
+  font: 600 14px var(--m-display);
+}
+.mf-changelog ul {
+  margin: 0;
+  padding-left: 19px;
+  font: 700 14px / 1.45 var(--body);
+}
+.mf-changelog li + li {
+  margin-top: 3px;
+}
+.mf-changelog p {
+  margin: 0;
+  font: 700 14px / 1.45 var(--body);
+}
+.mf-changelog ul {
+  list-style-type: disc;
+}

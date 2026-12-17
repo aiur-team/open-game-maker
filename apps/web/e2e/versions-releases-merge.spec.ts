@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installVersioningRoutes } from './fixtures/versioning-routes';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -91,21 +92,25 @@ test('plays the live and kept releases, older ones are history only', async ({ p
   await expect(page.getByRole('button', { name: 'Roll back to 1.9.0' })).toHaveCount(0);
   const play = kept.getByRole('button', { name: 'Play', exact: true });
   if (testInfo.project.name === 'phone') await expectTarget(play, 44);
-  await page.screenshot({ path: testInfo.outputPath('releases-live.png') });
+  await artifactShot(page, { path: testInfo.outputPath('releases-live.png') });
   await history.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('releases-history.png') });
+  await artifactShot(page, { path: testInfo.outputPath('releases-history.png') });
 
   await play.click();
   await expect(page).toHaveURL(/\/g\/game\?build=build_old$/);
 });
 
 test('resolves the AE3 conflict, previews, and lands with one target lease', async ({ page }, testInfo) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return url.hostname === '127.0.0.1' || url.hostname === 'localhost' ? route.fallback() : route.abort();
+  });
   const api = await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game/merge/plan_ae3?target=main');
 
-  await expect(page.getByText('Mine:')).toContainText('false');
-  await expect(page.getByText('Theirs:')).toContainText('true');
+  await expect(page.getByText('Mine:')).toContainText('true');
+  await expect(page.getByText('Theirs:')).toContainText('false');
   await expect(page.getByLabel('Mine')).toBeVisible();
   await expect(page.getByLabel('Theirs')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Both' })).toHaveCount(0);
@@ -114,10 +119,11 @@ test('resolves the AE3 conflict, previews, and lands with one target lease', asy
     await expectTarget(page.getByRole('button', { name: 'Abandon' }), 44);
   }
   await page.getByRole('button', { name: 'Keep all of mine' }).click();
-  await expect.poll(() => api.resolveAll).toEqual([{ resolution: 'ours' }]);
+  await expect.poll(() => api.resolveAll).toEqual([{ resolution: 'theirs' }]);
 
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByRole('heading', { name: 'Preview ready' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mine', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Land' })).toBeEnabled();
   await page.getByRole('button', { name: 'Land' }).click();
   await expect(page).toHaveURL(/\/g\/game\?v=main$/);

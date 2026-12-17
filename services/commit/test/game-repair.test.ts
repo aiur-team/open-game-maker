@@ -98,7 +98,6 @@ describe('game repair delivery', () => {
       expect(issues).toHaveLength(1);
       expect(issues[0]?.body).toContain('`build_first`. The candidate failed before promotion.');
       expect(calls.filter(({ route }) => route.startsWith('PATCH '))).toHaveLength(0);
-
       issues[0]!.state = 'closed';
       issues[0]!.body = `${issues[0]!.body}\n\nOperator notes.`;
       expect(await run('build_second', 'live')).toEqual(delivered);
@@ -109,11 +108,12 @@ describe('game repair delivery', () => {
       });
       expect(issues[0]?.body).toContain('Operator notes.');
       expect(calls.filter(({ route }) => route.startsWith('PATCH '))).toHaveLength(1);
-
       expect(await run('build_third', 'promotion')).toEqual(delivered);
       expect(issues).toHaveLength(1);
       expect(issues[0]?.body).toContain('refused promotion for build `build_third`');
       expect(issues[0]?.body).toContain('Operator notes.');
+      expect(await run('missing-build', 'unavailable')).toEqual(delivered);
+      expect(issues).toMatchObject([{ body: expect.stringContaining('no usable published build') }]);
     } finally {
       vi.unstubAllEnvs();
       await new Promise<void>((resolve) => server.close(() => resolve()));

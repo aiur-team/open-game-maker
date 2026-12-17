@@ -743,9 +743,10 @@ describe('games routes', () => {
     );
     const draftPath = (path: string) =>
       expect.stringMatching(new RegExp(`^/api/v1/artifacts/media/d/${id}/build1/${path.replace('.', '\\.')}$`));
+    const direct = (path: string) => expect.stringMatching(new RegExp(`/m/${id}/build1/[\\w-]+/${path}$`));
     const pendingMedia = await list();
-    expect(pendingMedia.logoUrl).toEqual(draftPath(`a/${'1'.repeat(64)}.png`));
-    expect(pendingMedia.coverUrl).toEqual(draftPath(`a/${'2'.repeat(64)}.png`));
+    expect(pendingMedia.logoUrl).toEqual(direct(`a/1{64}.png`));
+    expect(pendingMedia.coverUrl).toEqual(direct(`a/2{64}.png`));
     expect(pendingMedia.loadingUrls).toMatchObject({
       portrait: draftPath(`a/${'3'.repeat(64)}.png`),
       landscape: draftPath(`a/${'4'.repeat(64)}.png`),
@@ -797,7 +798,7 @@ describe('games routes', () => {
       coverImage: {
         width: 640,
         sources: {
-          avif: [{ width: 320, path: draftPath(`media/ogm-variants/${'a'.repeat(64)}.avif`) }],
+          avif: [{ width: 320, path: direct(`media/ogm-variants/a{64}.avif`) }],
         },
       },
       logoImage: { height: 360 },
@@ -805,7 +806,7 @@ describe('games routes', () => {
         tile: {
           'phone-portrait': {
             sources: {
-              avif: [{ path: draftPath(`media/ogm-variants/${'a'.repeat(64)}.avif`) }],
+              avif: [{ path: direct(`media/ogm-variants/a{64}.avif`) }],
             },
           },
         },
@@ -832,13 +833,12 @@ describe('games routes', () => {
         portrait: draftPath(`a/${'3'.repeat(64)}.png`),
         landscape: draftPath(`a/${'4'.repeat(64)}.png`),
       },
-      trailerUrl: draftPath(`media/trailer-landscape.mp4`),
+      trailerUrl: direct(`media/trailer-landscape.mp4`),
     });
-    // The web renders tile art only when logoUrl/coverUrl are set (Cover.tsx, Tile.tsx): the image objects add
-    // srcsets on top, so dropping the URLs blanked every tile on prod (2026-11-21).
+    // The web renders tile art only when logoUrl/coverUrl are set; dropping them blanked every tile (2026-11-21).
     expect(await list()).toMatchObject({
-      logoUrl: draftPath(`a/${'1'.repeat(64)}.png`),
-      coverUrl: draftPath(`a/${'2'.repeat(64)}.png`),
+      logoUrl: direct(`a/1{64}.png`),
+      coverUrl: direct(`a/2{64}.png`),
     });
     // An older build's portrait cut is never offered: every game shows its one 16:9 trailer.
     expect(await list()).not.toHaveProperty('portraitTrailerUrl');
@@ -858,7 +858,7 @@ describe('games routes', () => {
       );
       const game = await list();
       expect(game).not.toHaveProperty('coverImage');
-      expect(game.coverUrl).toEqual(draftPath(`a/${'2'.repeat(64)}.png`));
+      expect(game.coverUrl).toEqual(direct(`a/2{64}.png`));
     }
 
     writeFileSync(

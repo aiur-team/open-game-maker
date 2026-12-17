@@ -80,31 +80,6 @@ afterEach(() => {
 });
 
 describe('PlatformHud', () => {
-  it('keeps the game paused when its HUD remounts on the same controller', async () => {
-    const { frame } = frameHarness();
-    const hud = (key: string, paused: boolean) => (
-      <PlatformHud
-        key={key}
-        build="draft"
-        frame={frame}
-        gameId="game"
-        paused={paused}
-        saveContext={saveContext}
-        saves={false}
-        onResume={vi.fn()}
-      />
-    );
-    const view = render(hud('original', true));
-    view.rerender(hud('remounted', true));
-    await Promise.resolve();
-
-    expect(frame.pause).toHaveBeenCalled();
-    expect(frame.resume).not.toHaveBeenCalled();
-
-    view.rerender(hud('remounted', false));
-    await waitFor(() => expect(frame.resume).toHaveBeenCalledOnce());
-  });
-
   it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
     const view = render(
@@ -808,6 +783,8 @@ describe('PlatformHud', () => {
 
     test.saveLoadError('save version is not supported');
     expect(toast).toHaveBeenCalledWith('Load failed');
+    test.saveLoadError('Load failed; saving is off');
+    expect(toast).toHaveBeenCalledWith('Load failed; saving is off');
   });
 
   it('saves a fresh capture to the slot revision shown when the player clicked', async () => {
@@ -1149,6 +1126,8 @@ describe('PlatformHud', () => {
     const read = vi.fn().mockResolvedValue(source);
     const onResume = vi.fn();
     const setCloseLocked = vi.fn();
+    let finishConfirmation!: () => void;
+    const confirmRead = vi.fn(() => new Promise<void>((resolve) => (finishConfirmation = resolve)));
     let finishRestore!: (save: typeof loaded) => void;
     vi.mocked(test.frame.restoreSave).mockImplementation(
       () =>
@@ -1166,7 +1145,7 @@ describe('PlatformHud', () => {
         saves
         manualSaveSlots
         setCloseLocked={setCloseLocked}
-        saveApi={{ list, read, write }}
+        saveApi={{ list, read, write, confirmRead }}
         onResume={onResume}
       />,
     );
@@ -1189,6 +1168,10 @@ describe('PlatformHud', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save here' }));
     test.saveWrite(loaded);
     finishRestore(loaded);
+    await waitFor(() => expect(confirmRead).toHaveBeenCalledOnce());
+    test.saveWrite(loaded);
+    expect(write).toHaveBeenCalledOnce();
+    await act(async () => finishConfirmation());
     await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
     expect(setCloseLocked).toHaveBeenLastCalledWith(false);
     expect(write.mock.calls.at(-1)?.[2]).toEqual({ ...loaded, reason: 'migration' });

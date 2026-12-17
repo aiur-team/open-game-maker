@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html data-proto="ProdSettings" lang="en">
 <head>
 <meta charset="utf-8">
 <title>Settings</title>
 <script src="./support.js"></script>
+<script src="./proto.js"></script>
 </head>
 <body>
 <x-dc>
@@ -12,11 +13,19 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; overflow: hidden; background: #0e0b14">
-<img src="prod/ProdSettings.jpg" alt="Settings" style="display: block; width: 390px; height: 844px; object-fit: cover; object-position: top">
+<div style="position: relative; width: 390px; height: 970px; overflow: hidden; background: #0e0b14">
+<img src="/_blob/93c73f8e99e13081c8d3008d2373e8e4" alt="Settings" style="display: block; width: 390px; height: 970px; object-fit: cover; object-position: top">
+<a href="Games.dc.html" aria-label="Back" style="position:absolute;left:14px;top:21px;width:42px;height:42px;border-radius:21px"></a>
+<a href="EditMenu.dc.html" aria-label="Menu" style="position:absolute;left:332px;top:20px;width:44px;height:44px;border-radius:22px"></a>
+<a href="Account.dc.html" aria-label="Account" style="position:absolute;left:14px;top:77px;width:362px;height:92px;border-radius:24px"></a>
+<a href="ProdConnectGithub.dc.html" aria-label="Connect GitHub" style="position:absolute;left:14px;top:202px;width:362px;height:56px;border-radius:24px"></a>
+<a href="Resources.dc.html" aria-label="Resources" style="position:absolute;left:14px;top:652px;width:362px;height:60px;border-radius:24px"></a>
+<a href="ImportDrop.dc.html" aria-label="Devices" style="position:absolute;left:14px;top:715px;width:362px;height:60px;border-radius:24px"></a>
+<a href="Activity.dc.html" aria-label="Activity" style="position:absolute;left:14px;top:778px;width:362px;height:61px;border-radius:24px"></a>
+<a href="Main.dc.html" aria-label="Sign out" style="position:absolute;left:14px;top:925px;width:362px;height:45px;border-radius:24px"></a>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":970}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};

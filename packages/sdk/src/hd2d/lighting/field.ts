@@ -39,7 +39,7 @@ export interface ScreenLight {
 }
 
 /** Light-field resolution per tier: the shafts, dapple and light glow are drawn this small and stretched. */
-export const FIELD_SIZE = { low: [80, 45], high: [160, 90] } as const;
+export const FIELD_SIZE = { minimal: [40, 23], low: [80, 45], high: [160, 90] } as const;
 
 export function hexToRgb01(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);

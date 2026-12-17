@@ -109,3 +109,42 @@ it('keeps a key added to an action whose only default is Escape', () => {
   localStorage.setItem('ogm.controls.g', JSON.stringify(stored));
   expect(loadBindings('g', bound, { pause: 'button', hardDrop: 'button' })).toEqual(stored);
 });
+
+it('shares on-screen controls with the game host and keeps side controls disabled when hidden', async () => {
+  const frame = openControls();
+  for (const name of ['Automatic', 'Show', 'Hide']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button.textContent).toBe('');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+  await waitFor(() =>
+    expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ onScreenControls: 'hide' })),
+  );
+  expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+  await waitFor(() =>
+    expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ onScreenControls: 'show' })),
+  );
+  expect(screen.getByRole('button', { name: 'Left' })).toBeEnabled();
+});
+
+it('uses settings changed in another tab without overwriting them on a binding change', async () => {
+  const frame = openControls();
+  localStorage.setItem(
+    'ogm.settings',
+    JSON.stringify({ mute: false, volume: 1, textScale: 1, reduceMotion: false, onScreenControls: 'hide' }),
+  );
+  fireEvent(window, new StorageEvent('storage', { key: 'ogm.settings' }));
+  await waitFor(() =>
+    expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ onScreenControls: 'hide' })),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'swap: no key' }));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'swap: press a key' }), { code: 'KeyJ' });
+  await waitFor(() =>
+    expect(frame.setSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onScreenControls: 'hide', keyboardBindings: { ...defaults, KeyJ: 'swap' } }),
+    ),
+  );
+  expect(JSON.parse(localStorage.getItem('ogm.settings')!)).toMatchObject({ onScreenControls: 'hide' });
+});

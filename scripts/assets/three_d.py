@@ -136,7 +136,7 @@ def model_key(path: Path, pack_id: str) -> str:
     if pack_id.startswith("kaykit-"):
         return kaykit.canonical_key(path)
     engines = {"unity", "unreal", "godot", "ue"}
-    formats = {"fbx", "glb", "gltf", "obj", "blend", "blender"}
+    formats = {"fbx", "glb", "gltf", "obj", "dae", "blend", "blender"}
     parts = []
     for part in path.parts[:-1]:
         words = [word for word in kaykit.slug(part).split("-") if word]
@@ -170,7 +170,7 @@ def plan_pack(manifest: dict, extracted: Path, glb_dir: str = GLB_DIR) -> list[S
         # Unity output has a dedicated directory so neither vendor GLBs nor older
         # output of uncertain origin is overwritten.
         if is_unity:
-            sources = [path for path in paths if path.suffix.lower() in SOURCE_EXTS]
+            sources = _preferred_sources([path for path in paths if path.suffix.lower() in SOURCE_EXTS])
             managed = extracted / UNITY_GLB_DIR / Path(key).with_suffix(".glb")
             if len(sources) == 1:
                 if binding_current(managed, fingerprint):
@@ -200,7 +200,7 @@ def plan_pack(manifest: dict, extracted: Path, glb_dir: str = GLB_DIR) -> list[S
                                     None, tuple(path.relative_to(extracted) for path in paths
                                                 if path != chosen)))
             continue
-        sources = _ordered_sources(paths)
+        sources = _preferred_sources(paths)
         chosen = _single(sources)
         if chosen is None:
             plans.extend(_ambiguous(sources, key, pack_id, version))
@@ -222,13 +222,25 @@ def _ambiguous(paths: list[Path], key: str, pack_id: str, version: str) -> list[
                        f"canonical model key {pack_id}/{key!r} is shared by {names}")]
 
 
-def _ordered_sources(paths: list[Path]) -> list[Path]:
-    def rank(path: Path) -> tuple[int, str]:
-        suffix = path.suffix.lower()
-        order = SOURCE_PREFERENCE.index(suffix) if suffix in SOURCE_PREFERENCE else len(SOURCE_PREFERENCE)
-        return order, path.as_posix().lower()
+def _source_identity(path: Path) -> tuple[str, ...]:
+    """Keep the original logical path apart from known export and authoring folders."""
+    suffix = path.suffix.lower().lstrip(".")
+    export_dirs = {suffix, f"{suffix} format"}
+    if suffix == "blend":
+        export_dirs.update({"blender", "blender format", "source", "sources"})
+    return tuple(part for part in path.parent.parts if part.casefold() not in export_dirs) + (path.stem,)
 
-    return sorted(paths, key=rank)
+
+def _preferred_sources(paths: list[Path]) -> list[Path]:
+    """Choose one of a model's named format exports; leave collisions visible."""
+    by_format = {path.suffix.lower(): path for path in paths}
+    if len(by_format) != len(paths) or len({_source_identity(path) for path in paths}) != 1:
+        return paths
+    for suffix in SOURCE_PREFERENCE:
+        path = by_format.get(suffix)
+        if path is not None:
+            return [path]
+    return paths
 
 
 def conversion_argv(script: Path, source: Path, target: Path, *, scale: float = 1.0,

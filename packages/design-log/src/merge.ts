@@ -39,6 +39,7 @@ function valueAt(doc: DesignDoc, path: readonly (string | number)[]): unknown {
   let value: unknown = doc;
   for (const part of path) {
     if (typeof value !== 'object' || value === null) return undefined;
+    if (!Object.hasOwn(value, part)) return undefined;
     value = (value as Record<string | number, unknown>)[part];
   }
   return value;
@@ -52,13 +53,19 @@ function fromPointer(pointer: string): Patch['path'] {
     .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
 }
 
-function normalizedPath(path: Patch['path'], baseDoc: DesignDoc, finalDoc: DesignDoc): Patch['path'] {
+function normalizedPath(
+  path: Patch['path'],
+  baseDoc: DesignDoc,
+  finalDoc: DesignDoc,
+  preserveChunks: boolean,
+): Patch['path'] {
   if (path[0] === 'entities' && typeof path[1] === 'string') {
     const entityId = path[1];
     if (path.length === 2 || baseDoc.entities[entityId] === undefined || finalDoc.entities[entityId] === undefined) {
       return ['entities', entityId];
     }
   }
+  if (preserveChunks) return path;
   const chunks = path.findIndex((part) => part === 'chunks');
   return chunks >= 0 && path.length > chunks + 1 ? path.slice(0, chunks + 2) : path;
 }
@@ -101,17 +108,24 @@ function conflictId(index: number): string {
  * design path. Entity creates/deletes stay at the entity root, while stroke
  * cell edits collapse to their chunk key.
  */
-export function sideDelta(baseDoc: DesignDoc, transactions: readonly Transaction[]): SideDelta {
+export function sideDelta(
+  baseDoc: DesignDoc,
+  transactions: readonly Transaction[],
+  effectiveDoc?: DesignDoc,
+  options: { preserveChunks?: boolean } = {},
+): SideDelta {
   const sorted = [...transactions].sort((left, right) => left.rev - right.rev);
-  const finalDoc = apply(
-    baseDoc,
-    sorted.flatMap((transaction) => transaction.patches),
-  );
+  const finalDoc =
+    effectiveDoc ??
+    apply(
+      baseDoc,
+      sorted.flatMap((transaction) => transaction.patches),
+    );
 
   const touched = new Map<string, { path: Patch['path']; txId: string }>();
   for (const transaction of sorted) {
     for (const patch of transaction.patches) {
-      const path = normalizedPath(patch.path, baseDoc, finalDoc);
+      const path = normalizedPath(patch.path, baseDoc, finalDoc, options.preserveChunks ?? false);
       touched.set(toPointer(path), { path, txId: transaction.id });
     }
   }
@@ -145,7 +159,7 @@ export function sideDelta(baseDoc: DesignDoc, transactions: readonly Transaction
 const OUTSIDE_TX_ID = 'tx_00000000000000000000000000';
 
 /**
- * The target's side of a merge whose target has no transaction log shared with the source (a variant's change offered
+ * The target's side of a merge whose target has no transaction log shared with the source (a fork's change offered
  * back to its original): for each path the source changed, what the target holds now, where it differs from the
  * source's base. An entity the target no longer has reads as deleted, so the plan raises the same delete-vs-edit card.
  */

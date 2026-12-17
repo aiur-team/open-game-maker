@@ -5,6 +5,43 @@ integration candidate based on the source build, solo play and save restoration 
 [#1387 viability research](../research/2026-12-10-civ-viability-1387.md). The standalone game and supported catalog entry
 require the verification below.
 
+## V1 entry and capabilities
+
+`freecivV1Adapter` implements `ShimAdapterV1<FreecivV1Config, never>` around the existing client and worker bridge;
+`mountFreecivClient` and `createFreecivWorkerBridge` keep their existing signatures and behavior. Its `startup`
+requires both client startup and a rendered-frame callback from the caller's dedicated-frame `port`. A `listening`
+notification or socket handoff alone must not be used as that callback. Startup is bounded by the client timeout,
+and disposal stops the bridge, subscriptions and the caller-owned frame. `requestSnapshot()` and `serverExited()`
+remain available on the V1 runtime.
+
+The port must provide a genuine native pause of both client and worker, including audio, and destroy the frame on
+`dispose`. The pinned build does not yet have a verified worker pause; `Module.wgHeld` alone cannot meet that
+requirement. Do not use a no-op pause to claim support.
+
+| V1 capability | Status |
+| --- | --- |
+| Input | `false`; existing native client input is unchanged and not an OGM host-input proof. |
+| Audio | `false`; host audio routing and native pause are unverified. |
+| Saves | `false`; the V1 manifest disables saves and V1 host restore is rejected. The legacy `client.restore` and `onSave` paths remain available to their caller. |
+| Pause and disposal | Required port callbacks; the pinned server worker still needs a real pause and frame teardown proof. |
+
+`saved` is the only worker message carrying save bytes. A `snapshotted` acknowledgement can arrive without a save or
+without identifying a particular save, so the V1 adapter never presents it as a successful capture. The synthetic
+results below do not establish real-game support; the fixture simulates transport readiness and startup hold, so
+`boot.transport-hold` remains unverified against a real host (#2699). [#1387's viability research](../research/2026-12-10-civ-viability-1387.md)
+is the starting evidence for the following named follow-ups:
+
+| Shared check | Result and follow-up |
+| --- | --- |
+| `boot.after-render`, `teardown.releases` | Pass with a synthetic client, worker and first-frame marker. The Freeciv hosted-frame and real-worker proof remains in #2699. |
+| `input.once`, `pause.owned` | Skipped: the Freeciv hosted input and native worker-pause integration remains in #2699. |
+| `pause.frozen`, `audio.settings` | Skipped: the Freeciv worker-pause and SDL audio integration remains in #2699. |
+| `save.round-trip` | Skipped: V1 save capture and restore need a reliable native checkpoint and the hosted binary-save integration (#1386 and #2699). |
+| `stage.reject-before-output` | Skipped: this adapter does not declare a V1 staging implementation; the pinned standalone recipe remains the staging boundary. Track a V1 stage in #2699. |
+
+The shared `bootExternalGame` hosted path is not yet connected for this experimental entry; that integration remains in
+#2699 after its native input, pause and save boundaries are resolved.
+
 ## Pinned port and build inputs
 
 The shim targets the `wasmgame/freeciv.diff` in `wasmga-me/freeciv-wasm` at

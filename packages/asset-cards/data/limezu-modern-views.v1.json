@@ -1,0 +1,4 @@
+{
+  "packs": ["limezu-modern-interiors", "limezu-modern-exteriors"],
+  "ambiguousPattern": "(^|/)(?:ui|gui|interface|icons?|portraits?|side[-_ ]?view|screenshots?|previews?|references?|guides?|mockups?)(?:/|[_ .-]|$)"
+}

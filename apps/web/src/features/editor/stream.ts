@@ -1,5 +1,6 @@
 import type { Transaction } from '@ogm/contracts/browser';
 
+import { whileAwake } from '../../lib/awake';
 import { openTransactionStream, parseTransactionEvent } from './api';
 
 type TransactionEventListener = (event: MessageEvent<string>) => void;
@@ -20,22 +21,25 @@ export type TransactionStreamOptions = {
 };
 
 export function connectTransactionStream(options: TransactionStreamOptions): { close(): void } {
-  const source = (options.open ?? defaultOpen)(options.gameId, options.branch, options.after);
-  const receive: TransactionEventListener = (event) => options.receive(parseTransactionEvent(event));
-  const error: TransactionEventListener = () => options.onError?.();
-  source.addEventListener('tx', receive);
-  source.addEventListener('error', error);
-  let closed = false;
-
-  return {
-    close() {
-      if (closed) return;
-      closed = true;
+  let after = options.after;
+  /* An idle tab disconnects; the server replays from the last revision seen when it wakes. */
+  const stop = whileAwake(() => {
+    const source = (options.open ?? defaultOpen)(options.gameId, options.branch, after);
+    const receive: TransactionEventListener = (event) => {
+      const transaction = parseTransactionEvent(event);
+      after = Math.max(after, transaction.rev);
+      options.receive(transaction);
+    };
+    const error: TransactionEventListener = () => options.onError?.();
+    source.addEventListener('tx', receive);
+    source.addEventListener('error', error);
+    return () => {
       source.removeEventListener('tx', receive);
       source.removeEventListener('error', error);
       source.close();
-    },
-  };
+    };
+  });
+  return { close: stop };
 }
 
 function defaultOpen(gameId: string, branch: string, after: number): TransactionEventSource {

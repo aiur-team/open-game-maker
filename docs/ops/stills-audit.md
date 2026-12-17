@@ -39,8 +39,8 @@ So every consumer reads worker-made or publish-made evidence. Nothing reads host
    already in `games/blobs/gm.manifest.json` (`playArea.tap`); a worker captures other modes with `--tap`. Delete the
    fan-out with the host stills block.
 
-## What is left on #1598
+## Executor cutover
 
-- Delete the host stills block in `host-steps.sh` (Executor folder, host step; it is dormant today).
-- Retire `shell-local/` once (1) has a replacement for lanes, and update CLAUDE.md's shell-stills paragraphs.
-- Done-when needs three visual rounds with worker-made stills and no host stills run, which needs the worker fleet.
+The [cutover](../../ops/patches/og-retire-stills.md) patches the host loop and both live worker prompts, installs capped
+Codex capture placement, and records the three-round verification. For fresh stills of a specific scene in a serving
+build, use the signed-in `gm qa drive` journey described in the [UX canvas](../design/ux-canvas/README.md).

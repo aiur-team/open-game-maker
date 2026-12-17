@@ -60,13 +60,13 @@ describe('useActiveJobs', () => {
     unmount();
     client.clear();
   });
-  it('selects a 10-second interval only while a job is active', () => {
-    expect(nextActiveJobsPoll([activeJob])).toBe(10_000);
+  it('selects a 30-second interval only while a job is active', () => {
+    expect(nextActiveJobsPoll([activeJob])).toBe(30_000);
     expect(nextActiveJobsPoll([{ ...activeJob, state: 'done' }])).toBe(false);
     expect(nextActiveJobsPoll([])).toBe(false);
   });
 
-  it('polls the jobs route every 10 seconds and stops after the job becomes terminal', async () => {
+  it('polls the jobs route every 30 seconds and stops after the job becomes terminal', async () => {
     vi.useFakeTimers();
     const fetchMock = vi
       .fn()
@@ -82,10 +82,10 @@ describe('useActiveJobs', () => {
     await vi.waitFor(() => expect(result.current.data).toEqual([activeJob]));
     expect(fetchMock).toHaveBeenCalledOnce();
 
-    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
-    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     unmount();

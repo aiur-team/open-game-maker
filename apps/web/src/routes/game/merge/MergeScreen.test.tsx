@@ -72,13 +72,13 @@ afterEach(() => {
 });
 
 describe('MergeScreen', () => {
-  // core#2340: an offer's source version lives in the variant, so its side is read from this game's target version.
-  it("shows a variant's offered change against this game's own version, never the variant's", async () => {
+  // core#2340: an offer's source version lives in the fork, so its side is read from this game's target version.
+  it("shows a fork's offered change against this game's own version, never the fork's", async () => {
     plan = { ...plan, sourceGameId: 'copy', sourceBranchId: 'copy_main' };
     stubMergeApi();
     renderMerge();
 
-    expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+    expect(await screen.findByText(/Mine true Theirs false/)).toBeVisible();
     expect(editor.getDesignSnapshot).toHaveBeenCalledWith('game', 'target');
     expect(editor.getDesignSnapshot).not.toHaveBeenCalledWith('game', 'copy_main');
     expect(editor.getDesignSnapshot).not.toHaveBeenCalledWith('copy', 'copy_main');
@@ -88,7 +88,7 @@ describe('MergeScreen', () => {
     const fetchMock = stubMergeApi();
     renderMerge();
 
-    expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+    expect(await screen.findByText(/Mine true Theirs false/)).toBeVisible();
     expect(editor.listJobs).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Both' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Land' })).toBeDisabled();
@@ -103,7 +103,7 @@ describe('MergeScreen', () => {
     expect(editor.acquireLease).toHaveBeenCalledWith('game', 'target', expect.any(String));
     expect(editor.releaseLease).toHaveBeenCalledWith('game', 'target', expect.any(String), 8);
     expect(fetchMock.mock.calls.find(([path]) => path.toString().endsWith('/resolve-all'))?.[1]).toEqual(
-      expect.objectContaining({ body: JSON.stringify({ resolution: 'ours' }) }),
+      expect.objectContaining({ body: JSON.stringify({ resolution: 'theirs' }) }),
     );
     expect(fetchMock.mock.calls.find(([path]) => path.toString().endsWith('/land'))?.[1]).toEqual(
       expect.objectContaining({ method: 'POST', body: expect.stringContaining('"token":8') }),
@@ -156,7 +156,7 @@ describe('MergeScreen', () => {
     expect(await screen.findByText('Comparison unavailable.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+    expect(await screen.findByText(/Mine true Theirs false/)).toBeVisible();
   });
 
   it('submits abandon only once while the request is pending', async () => {
@@ -223,7 +223,7 @@ function stubMergeApi(landStatus = 200, abandonResponse?: Promise<Response>) {
   const fetchMock = vi.fn((input: string | URL | Request, init?: RequestInit) => {
     const path = input.toString();
     if (path.endsWith('/resolve-all')) {
-      plan = { ...plan, conflicts: plan.conflicts.map((conflict) => ({ ...conflict, resolution: 'ours' })) };
+      plan = { ...plan, conflicts: plan.conflicts.map((conflict) => ({ ...conflict, resolution: 'theirs' })) };
       return Promise.resolve(json(plan));
     }
     if (path.endsWith('/preview')) {
@@ -258,7 +258,7 @@ it('builds the merge screen and its abandon dialog from the UI library', async (
   stubMergeApi();
   renderMerge();
 
-  expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+  expect(await screen.findByText(/Mine true Theirs false/)).toBeVisible();
   const land = screen.getByRole('button', { name: 'Land' });
   expect(land).toHaveClass('ogm-glass-button', 'ogm-tone-go');
   expect(land.parentElement).toHaveClass('ogm-glass-pane', 'merge-actions');

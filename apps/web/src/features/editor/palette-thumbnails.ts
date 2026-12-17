@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import type { GameManifest } from '@ogm/contracts/browser';
 
 /** Resolve palette images through the app's session-checked media endpoint. */
@@ -60,7 +61,7 @@ export function resolvePaletteThumbnails(
           if (parts.some((part) => !part || part === '.' || part === '..' || /[/\\\0]/u.test(part)))
             return withoutThumbnail;
           if (!/\.(?:png|jpe?g|gif|webp|avif|svg)$/iu.test(parts.at(-1)!)) return withoutThumbnail;
-          return { ...item, thumbnail: prefix + parts.map(encodeURIComponent).join('/') };
+          return { ...item, thumbnail: apiUrl(prefix + parts.map(encodeURIComponent).join('/')) };
         } catch {
           return withoutThumbnail;
         }

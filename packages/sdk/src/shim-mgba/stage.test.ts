@@ -120,6 +120,13 @@ describe('EmulatorJS patches for the OGM host', () => {
     expect(() => patchGameManager('nothing')).toThrow(/audio configuration/u);
     expect(() => patchCoreGlue('nothing')).toThrow(/Wake Lock/u);
   });
+
+  it('refuses duplicate core-loader boundaries rather than patching an ambiguous source', () => {
+    for (const boundary of ['    downloadGameCore() {', '    initGameCore(js, wasm, thread) {']) {
+      const duplicate = emulatorSource.replace(boundary, `${boundary}\n${boundary}`);
+      expect(() => patchEmulator(duplicate)).toThrow(/core loader/u);
+    }
+  });
 });
 
 describe('stageMgbaRuntime', () => {

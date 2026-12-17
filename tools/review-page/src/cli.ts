@@ -1,5 +1,5 @@
 import { checkedPlay, type PlayGateConfig } from './play-gate.ts';
-import { publishedPlayLink } from './published-play-link.ts';
+import { resolvePlay } from './resolve-play.ts';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -19,12 +19,13 @@ import { addAppPreview } from './app-preview.ts';
 import { isReviewable, selectCards, renderPage } from './build.ts';
 import { filesDelta } from './bundle.ts';
 import type { Card } from './cards.ts';
+import { feedCards, type FeedCard } from './feeds.ts';
 import { commandMedia, encodeMedia, hashFile, MediaStager, stageTextPaths } from './media.ts';
 import { gateParityRounds } from './parity-round.ts';
 import { phaseFor, updatePhase } from './phase.ts';
 import { duplicateRounds, oneCardPerRound } from './rounds.ts';
 import { isComplete, readPicks, relayPicks, validatePick, type Pick } from './relay.ts';
-import { collectCommands, collectReviewTickets, feedCards, type Source } from './sources.ts';
+import { collectCommands, collectReviewTickets, type Source } from './sources.ts';
 
 interface Config {
   sources: Source[];
@@ -168,14 +169,7 @@ function build(config: Config): void {
   }
   if (config.playLinks && !existsSync(config.playLinks)) throw new Error('Missing play-links file');
   const playLinks = config.playLinks ? readJson<Record<string, string>>(config.playLinks, {}) : {};
-  for (const card of open) {
-    const explicitPlay = card.playSource === 'preview' || card.playSource === 'command';
-    delete card.playSource;
-    if (explicitPlay || !playLinks[card.key]) continue;
-    const url = new URL(playLinks[card.key]!);
-    if (url.protocol !== 'https:') throw new Error(`Invalid play link for ${card.key}`);
-    card.play = card.requiresPlay ? publishedPlayLink(url.href) : url.href;
-  }
+  resolvePlay(open, playLinks, sources, run);
   const blockedKeys = new Set<string>();
   for (let i = open.length - 1; i >= 0; i--) {
     const card = open[i]!;
@@ -230,9 +224,15 @@ function build(config: Config): void {
     if (phase) card.phase = phase;
   }
   const picks = readJson<Record<string, number>>(join(config.state, 'picks-at.json'), {});
-  const previous = previousCards(config);
   const baselines = readJson<Record<string, { at: number; card: Card }>>(join(config.state, 'baselines.json'), {});
-  const selected = selectCards(open, previous, picks, Date.now(), baselines, blockedKeys);
+  const selected: FeedCard[] = selectCards(open, previousCards(config), picks, Date.now(), baselines, blockedKeys);
+  const openKeys = new Set(open.map((card) => card.key));
+  resolvePlay(
+    selected.filter((card) => card.prNumber && !openKeys.has(card.key)),
+    playLinks,
+    sources,
+    run,
+  );
   writeFileSync(join(config.state, 'quarantined-commands.json'), JSON.stringify(quarantined, null, 2) + '\n', {
     mode: 0o600,
   });

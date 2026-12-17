@@ -46,7 +46,7 @@ require('node:fs').writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.s
 NODE
 PNPM
 mkdir -p "$scratch/bin"
-for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
+for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-test-games ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
   cat > "$scratch/bin/$check" << CHECK
 #!/usr/bin/env bash
 echo "$check \$*" >> "\$OGM_TEST_CALLS"

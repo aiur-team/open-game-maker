@@ -1,4 +1,5 @@
-export type Hd2dQuality = 'off' | 'low' | 'high';
+export const HD2D_QUALITIES = ['off', 'minimal', 'low', 'high'] as const;
+export type Hd2dQuality = (typeof HD2D_QUALITIES)[number];
 
 export interface DeviceProfile {
   /** `window.devicePixelRatio`. */
@@ -36,7 +37,7 @@ export const DEFAULT_FRAME_BUDGET: FrameBudget = { frameMs: 1000 / 30, slowFrame
 /** A gap this long is a pause (a hidden tab, a debugger, a stepped clock), not a slow frame; 1 fps still counts. */
 const PAUSE_MS = 1000;
 
-const STEP_DOWN: Record<Hd2dQuality, Hd2dQuality> = { high: 'low', low: 'off', off: 'off' };
+const STEP_DOWN: Record<Hd2dQuality, Hd2dQuality> = { high: 'low', low: 'minimal', minimal: 'minimal', off: 'off' };
 
 /** Counts slow frames and answers the tier to run next: one step lower once the budget is spent, never higher. */
 export function createFrameGovernor(budget: FrameBudget = DEFAULT_FRAME_BUDGET) {

@@ -56,8 +56,47 @@ Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in
 under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
 to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
-it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
-with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
+it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Automatic
+restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
+restore acknowledgement without a save payload. Loading a slot during play requires an acknowledgement containing the save.
+
+Implement `GameInstance.onStartupRestored(save)` to select a renderer from restored state. The SDK calls it
+synchronously once after the startup save has been migrated and applied, before acknowledging the restore to the host.
+On a fresh launch, choose the default renderer during startup. Use `restore` or `restoreAsync` to apply save data.
+
+Imported games can keep native save files in an OGM bundle using `packImportedSave` and `unpackImportedSave` from
+`@ogm/contracts/browser`. The adapter supplies only its declared save/config files, with relative paths, and declares
+the same `importedSave` compatibility facts in the manifest. Do not include licensed game data, executables, or caches.
+The bundle checks each file and its manifest; paths must be portable, unique, and free of traversal. It is limited to
+256 files and 8 MiB decoded, including the manifest. Uploads are limited to 8 MiB plus 128 KiB compressed. The service
+also limits retained save data to 256 MiB per player/game, 512 MiB per player, and 2 GiB per instance.
+
+For a native asynchronous save, implement `serializeAsync` and, when needed, `restoreAsync` on the game instance.
+`serialize` must still return the last complete safe snapshot and its schema version. Flush the upstream filesystem at
+a completed native checkpoint before resolving `serializeAsync`. Hold the native engine's file-reading/start step until
+`restoreAsync` has installed the files; the host waits for hydration before resuming play. For an upgrade, declare the
+exact previous compatibility facts in `importedSaveMigratesFrom` and implement `migrate` or `migrateAsync` for the
+previous schema. A successful migration retains its source revision for rollback. Different branches or incompatible
+formats cannot silently overwrite one another; a migration must name the revision it replaces.
+
+The player saves to an account-, game-, and branch-scoped local outbox first and retries uploads when it reconnects.
+A branch can hold up to 32 MiB of pending compressed snapshots. When it is full, new writes fail with
+`QuotaExceededError` and existing snapshots remain intact until they synchronize or are explicitly resolved.
+Hosts can suspend background sync with `SaveClient.suspend()` while retaining the live game's revision baseline;
+call `resume()` and reacquire the play lease before resuming synchronization.
+A local legacy JSON save may expand to at most 64 MiB when read; imported bundles use their 8 MiB decoded limit.
+A conflict keeps the cloud head and a local copy. Hosts integrating their own import/export controls can use
+`SaveClient.conflictCopies`, `loadLocal(slot, key)`, `discardConflict`, `retry`, and `lease(true)`; `loadLocal` returns
+the bundle bytes, and `unpackImportedSave` returns its original files. Discard and lease takeover are explicit actions.
+The current slot menu does not yet expose conflict-copy export/import controls.
+`SaveClient.loadRevision(slot, revision)` reads a retained rollback revision without changing the cloud head;
+choosing that revision for play or migration is an explicit host action.
+After `SaveClient.load()` returns and the game has successfully applied the returned state, call
+`adoptRevision(slot, result.revision)` before writing from it. A failed restore must not advance that baseline.
+For a local snapshot, call `confirmLocal(slot, save)` after restoration; merely inspecting `loadLocal()` never adopts it.
+Integrators upgrading from an older SDK can inspect `await (await Outbox.open('ogm-saves')).legacyRecords()` for
+unattributed queued records. Their gzip bodies remain local; export and attribute them explicitly before importing into
+an account. They are never automatically replayed under whichever user happens to sign in.
 
 To let players change keyboard controls, declare the complete code-to-action `controlBindings` mapping in the manifest,
 matching the mapping passed to `runtime.attachInput`. The shared menu sends `keyboardBindings`, and the runtime applies
@@ -169,6 +208,28 @@ advertises the hook when the game is ready. Apply the document to the running ga
 the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
 the failure. The hook receives the persisted scene revision. The game owns its save and design state.
 A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
+
+### Live play and edit
+
+Games can opt into the live-edit bridge by declaring `live-edit` in their manifest capabilities and implementing both
+`GameInstance.liveEdit.setMode(mode)` and `GameInstance.liveEdit.applyScene(doc)`. The SDK advertises the capability
+only when both hooks are present. The app's play/edit controls must also support the bridge before creators can use it.
+
+The host sends `mode:edit {}` and `mode:play {}`. The SDK replies with
+`mode.changed { mode: 'edit' | 'play', ok, error? }`, using `replyTo` to identify the request. In edit mode, the SDK
+holds its fixed-step clock without calling the lifecycle pause hook; the game keeps rendering and controls its ambient
+animation. `setMode` must also stop any simulation the game runs outside that clock. A separate lifecycle or network
+pause remains in effect when edit mode ends; game-owned simulation must respect those separate pauses too. If a mode
+hook fails or a live hook does not finish, the SDK disposes the game because its state can no longer be confirmed.
+Live edit starts only outside a multiplayer room. Close an active Arena session before returning to Play.
+
+The host sends `scene.apply { doc: SceneDoc }` while the edit hold is active. The SDK validates the scene and replies
+`scene.applied { ok, error? }`. The game should validate its own assets and apply the scene in place, leaving the old
+scene intact if it rejects the change. Both hooks may return a promise. The SDK processes live mode and scene requests,
+design updates, scene loads, editor actions, and arena operations in order; acknowledgements follow the corresponding hook. A scene update has the
+same 16,777,216-character envelope limit as a scene load. Existing `design.apply` transactions carry entity edits.
+Hooks must finish within eight seconds; preload assets before a transition or scene update.
+The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
 
 ## Editor camera
 

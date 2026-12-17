@@ -6,7 +6,8 @@ unencrypted, in one volume, and use stored or deflate entries. Files are streame
 against the ZIP checksum. Imports allow up to 10,000 files, 4 GiB per file, and 8 GiB in total.
 
 The player can remove a pack from **Game files** or choose **Delete files and sign out** from Settings. An imported
-pack is available only on that device and browser profile. OpenRCT2 playback still needs a reviewed adapter and build.
+pack is available only on that device and browser profile. OpenRCT2 playback still needs a reviewed adapter and build;
+the [experimental worker proof](shim-openrct2.md) is not yet approved for play.
 
 A game's optional `ownedData` manifest declaration describes a pack ID, title, supported input kinds, required marker
 paths, optional SHA-256 edition markers, and an intended mount. It contains metadata, not file bytes. The declaration
@@ -36,19 +37,27 @@ uploads the files.
 ## Delivering files to a reviewed game
 
 The host's `OwnedDataFrameLaunch` option requires the exact approved game and archived build, the chosen pack, the
-adapter's SHA-256 integrity value, and an in-memory browser session check. The approved build is served via a private
-`/d/` grant in published play mode. Launching a reviewed adapter with `OGM_ENFORCE_FRAME_ASSET_AUTH` enabled requires
-an authenticated asset transport that preserves this script pin. Scenario parameters, replay, rooms, and host audio
-mirroring are unavailable in this frame. The host creates an opaque `srcdoc` document containing only the integrity-pinned classic adapter script
-`ogm-owned-data-adapter.js`. The script calls `receiveOwnedData` synchronously to open a dedicated port using a
-per-document challenge. The host rechecks the session before delivering Blob files over that port. A replacement
-document cannot inherit the port. The ordinary JSON bridge carries no pack data.
+adapter's SHA-256 integrity value, and an in-memory browser session check. In published play mode the host can use a
+private `/d/` grant or the authenticated asset transport. Scenario parameters, replay, snapshots, rooms, and host audio
+mirroring are unavailable in this frame. The legacy route creates an opaque `srcdoc` document containing only the
+integrity-pinned classic script `ogm-owned-data-adapter.js`. The authenticated route also creates an app-authored opaque
+document: its binding proof and per-document challenge never go to the games host. The document fetches only that script
+through its authenticated asset channel and checks the exact bytes before running it. It does not read the game's HTML.
+The script calls `receiveOwnedData` synchronously to open a dedicated port using the challenge. The host rechecks the
+session before delivering Blob files over that port. A replacement document cannot inherit the port. The ordinary JSON
+bridge carries no pack data.
 
-Pass the returned `hostOrigin` to SDK boot and use `assetBase` for approved build files. The adapter must verify the
-integrity of any executable dependencies it loads, including worker and WASM bytes. Reject redirects for those loads.
-Verify the script digest against the reviewed bytes as served by `/d/`, where the games host can rewrite legacy paths.
-Before enabling a build, audit its network, worker, boot, and save paths. Test on the deployed app and game origins
-with a synthetic pack, including a changed script digest, navigation, and a change of account during the read.
+Authenticated private frames currently reject threaded WASM builds until the bootstrap supports cross-origin isolation.
+
+Pass the returned `hostOrigin` to SDK boot and use `assetBase` for approved build files. When `assetPort` is present,
+install the authenticated transport using `installOwnedDataAssets` from `@gm/host/owned-data-assets`. The adapter must
+verify the integrity of any executable dependencies it loads, including worker and WASM bytes. Reject redirects for
+those loads. Dynamic scripts loaded from the authenticated build require an integrity value; the adapter is responsible
+for verifying any script or worker blob bytes it creates. Workers must use blobs instead of a build URL. Verify the
+adapter digest against the exact bytes delivered by the selected asset transport. Before
+enabling a build, audit its network, worker, boot, and save paths. Test on the deployed app and game origins with a
+synthetic pack, including a changed script digest, navigation, and a change of account during the read. A CSP inherited
+from the app must allow the trusted inline bootstrap and approved adapter.
 
 In an Emscripten worker with WORKERFS linked and exported, an adapter can import `mountOwnedData` from
 `@gm/sdk/owned-data` with the explicit WORKERFS backend and Blob files. Before mounting the pack, configure all

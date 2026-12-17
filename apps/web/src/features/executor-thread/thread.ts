@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
+import { awakeTimeout } from '../../lib/awake';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { codedError } from '../build-chat/composer-errors';
 
@@ -35,8 +36,9 @@ export type ThreadAttachment = {
 };
 
 const PAGE_LIMIT = 100;
-export const OPEN_POLL_MS = 3_000;
-export const CLOSED_POLL_MS = 30_000;
+export const POLL_MS = 30_000;
+/* A live voice call speaks each reply, so it cannot wait that long. */
+export const VOICE_POLL_MS = 3_000;
 const SEEN_KEY = 'ogm:executor-thread:seen';
 
 type ThreadStore = {
@@ -48,6 +50,7 @@ type ThreadStore = {
   loaded: boolean;
   open: boolean;
   pointed: Pointed | undefined;
+  voice: boolean;
   setOpen(open: boolean): void;
 };
 
@@ -60,6 +63,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   loaded: false,
   open: false,
   pointed: undefined,
+  voice: false,
   setOpen: (open) => set({ open }),
 }));
 
@@ -176,13 +180,14 @@ function matchesSend(message: ThreadMessage, item: ThreadMessage): boolean {
   );
 }
 
-// Polls the thread for the signed-in owner: often while it is open, rarely otherwise (enough for the badge).
+// Polls the thread for the signed-in owner while the tab is awake, and at once when it is opened.
 export function useThreadPolling(creatorId: string | undefined, enabled: boolean, sessionId?: string): void {
   const open = useThreadStore((state) => state.open);
+  const voice = useThreadStore((state) => state.voice);
   useEffect(() => {
     if (!creatorId || !enabled) return;
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     const tick = async () => {
       try {
         await pull(creatorId, sessionId);
@@ -190,14 +195,14 @@ export function useThreadPolling(creatorId: string | undefined, enabled: boolean
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
         // The next tick tries again; the thread keeps what it has.
       }
-      if (!stopped) timer = setTimeout(() => void tick(), open ? OPEN_POLL_MS : CLOSED_POLL_MS);
+      if (!stopped) cancel = awakeTimeout(() => void tick(), voice ? VOICE_POLL_MS : POLL_MS);
     };
     void tick();
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      cancel?.();
     };
-  }, [creatorId, enabled, open, sessionId]);
+  }, [creatorId, enabled, open, sessionId, voice]);
 }
 
 // What the thread shows: aiur's journal in order, then operator messages still queued for a session, then this

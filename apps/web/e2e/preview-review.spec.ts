@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 import { bridgeOrigin } from './support/visibility';
 import {
@@ -73,12 +73,12 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
     if (path.endsWith('/previews/42/answer')) {
       answer = route.request().postDataJSON();
       buildId = null;
-      return json({ status: 'answered' });
+      return authenticatedJson(route, { status: 'answered' });
     }
     if (path.endsWith('/commands/d1/answer')) {
       choice = route.request().postDataJSON();
       commandOpen = false;
-      return json({ status: 'answered' });
+      return authenticatedJson(route, { status: 'answered' });
     }
     return json({});
   });
@@ -101,20 +101,18 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
       body: bootstrapPreviewHtml(html),
     });
   });
-  await page.route('**/api/v1/artifacts/preview-bytes/**/bridge.js', (route) =>
-    route.fulfill({
-      contentType: 'application/octet-stream',
-      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
-      body: gameScript,
-    }),
-  );
-  await page.route(`**/api/v1/artifacts/preview-bytes/**/${PREVIEW_BOOTSTRAP_FILE}`, (route) =>
-    route.fulfill({
-      contentType: 'application/octet-stream',
-      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
-      body: PREVIEW_BOOTSTRAP,
-    }),
-  );
+  for (const [file, body] of [
+    ['bridge.js', () => gameScript],
+    [PREVIEW_BOOTSTRAP_FILE, () => PREVIEW_BOOTSTRAP],
+  ] as const)
+    await page.route(`**/api/v1/artifacts/preview-bytes/**/${file}`, (route) =>
+      route.fulfill({
+        contentType: 'application/octet-stream',
+        headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+        body: body(),
+      }),
+    );
+  await page.clock.install();
   await page.goto('/blobs/review');
   const card = page.getByRole('region', { name: 'Preview for ticket 42' });
   await expect(card).toBeVisible();
@@ -139,7 +137,9 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   await expect(card).toHaveCount(0);
   expect(answer).toEqual({ buildId: first, verdict: 'looks right', note: '  The jump feels good  ', reReview: false });
   buildId = second;
-  await expect(card).toBeVisible({ timeout: 10_000 });
+  // Previews poll every 30 s while awake (#3002): run the page clock to the next poll instead of waiting for it.
+  await page.clock.fastForward(30_000);
+  await expect(card).toBeVisible();
   await expect(card.locator('iframe')).not.toHaveAttribute('src');
   await expect
     .poll(() => page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/${second}/index.html`)))

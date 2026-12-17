@@ -10,9 +10,11 @@ import { taxonomyThumbnailNodePaths } from './taxonomy-thumbnail-selection.js';
 import { taxonomyThumbnailNodeKey, thumbnailRightsKey, type TaxonomyThumbnail } from './taxonomy-thumbnail-store.js';
 import type { TaxonomyAssignment } from './taxonomy.js';
 
-async function eligibleSources(catalog: CatalogSource, ids: ReadonlySet<string>) {
+async function eligibleSources(catalog: CatalogSource, ids: ReadonlySet<string>, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const sets = taxonomyPackSets();
   const byId = catalog.snapshot ?? (await taxonomyAssetIndex(catalog.assets)).byId;
+  signal?.throwIfAborted();
   const assignments = new Map<string, { nodes: Set<string>; rights: string; canAppearInScene: boolean }>();
   const record = (source: TaxonomyAssignment, rights: Parameters<typeof thumbnailRightsKey>[0]) => {
     assignments.set(source.id, {
@@ -25,7 +27,12 @@ async function eligibleSources(catalog: CatalogSource, ids: ReadonlySet<string>)
   const atlas = taxonomyAtlas(catalog);
   const collection = atlas?.collection;
   const atlasIds: string[] = [];
+  let processed = 0;
   for (const id of ids) {
+    if (++processed % 128 === 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      signal?.throwIfAborted();
+    }
     if (atlas && atlasRow(id) !== undefined) {
       atlasIds.push(id);
       continue;
@@ -57,11 +64,13 @@ async function eligibleSources(catalog: CatalogSource, ids: ReadonlySet<string>)
 export async function taxonomyThumbnailEligibility(
   catalog: CatalogSource,
   entries: Iterable<Pick<TaxonomyThumbnail, 'assetIds'>>,
+  signal?: AbortSignal,
 ): Promise<(key: string, entry: Pick<TaxonomyThumbnail, 'kind' | 'assetIds' | 'rights'>) => boolean> {
+  signal?.throwIfAborted();
   const ids = new Set<string>();
   for (const entry of entries) for (const id of entry.assetIds) ids.add(id);
   if (!ids.size) return () => false;
-  const sources = await eligibleSources(catalog, ids);
+  const sources = await eligibleSources(catalog, ids, signal);
   if (catalog.snapshot && !catalog.snapshot.isCurrent()) return () => false;
   return (key, entry) => {
     if (!entry.assetIds.length) return false;

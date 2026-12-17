@@ -141,4 +141,5 @@ facts. The SDK graph wins when a vendor reference suggests a separate context, m
 Gameplay timing (hitstop frames, shake, flashes): `gm-game-feel`. Trailer cuts on the beat: `gm-trailer`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Audio](../gm-core/references/external-resources.md#audio).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets facets`, `gm assets info`, `gm assets search`, `gm assets unused`, `gm assets use`, `gm build assets`, `gm decide`, `gm qa playtest`, `gm run`, `gm trailer`.

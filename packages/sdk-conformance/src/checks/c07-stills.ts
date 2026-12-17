@@ -69,6 +69,11 @@ export const c07Stills: Check = {
         const { colours } = await session.still(path);
         stills.push(path);
         if (colours < 2) return `${name} still is a single colour`;
+        if (session.manifest.capabilities.includes('external-game')) {
+          unlocated = true;
+          notes.push(`${name} ${colours} colours, external editor picking unavailable`);
+          return null;
+        }
         const players = playerIds(await session.text());
         if (players.length === 0) {
           unlocated = true;
@@ -94,7 +99,7 @@ export const c07Stills: Check = {
     if (unlocated) {
       return {
         status: 'unchecked',
-        detail: `renderGameToText reports no players; safe area not checked; ${notes.join('; ')}`,
+        detail: `safe area not checked; ${notes.join('; ')}`,
         artifacts: stills,
       };
     }

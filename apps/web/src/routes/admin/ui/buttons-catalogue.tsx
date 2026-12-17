@@ -119,6 +119,7 @@ export const BUTTONS_COLLECTION: Collection = {
         <>
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
+            <GlassButton material="catalogue">Skip</GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
@@ -131,6 +132,9 @@ export const BUTTONS_COLLECTION: Collection = {
             </GlassButton>
             <GlassButton size="sheet">Sheet</GlassButton>
             <GlassButton disabled>Disabled</GlassButton>
+            <GlassButton tone="danger" retainDanger disabled>
+              Disabled danger
+            </GlassButton>
           </div>
           <div className="ui-demo-row">
             <GlassButton tone="glassy" accent="info">
@@ -177,6 +181,7 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassPlayButton />
           <GlassPlayButton size="lg" disabled />
           <GlassPlayButton wide />
+          <GlassPlayButton wide tone="glass" label="Play this fork" />
         </div>
       ),
     },
@@ -184,7 +189,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-orb',
       name: 'GlassOrb',
       status: 'preferred',
-      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls. A toggle takes pressed.',
+      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls and quiet for a secondary action inside a row. A toggle takes pressed.',
       importLine: "import { GlassOrb } from '../components/glass';",
       exports: ['GlassOrb'],
       material: 'glass',
@@ -213,6 +218,9 @@ export const BUTTONS_COLLECTION: Collection = {
           </GlassOrb>
           <GlassOrb aria-label="Lighting" pressed>
             <Icon name="sun" />
+          </GlassOrb>
+          <GlassOrb tone="quiet" aria-label="Dismiss">
+            <Icon name="close" />
           </GlassOrb>
         </div>
       ),

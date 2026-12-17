@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, cpSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +19,7 @@ await build({
     'camera/index': 'src/camera/index.ts',
     'core/index': 'src/core/index.ts',
     'feel/index': 'src/feel/index.ts',
+    'external/index': 'src/external/index.ts',
     'fx/index': 'src/fx/index.ts',
     'hd2d/index': 'src/hd2d/index.ts',
     'hd2d/schemas': 'src/hd2d/schemas.ts',
@@ -33,9 +34,13 @@ await build({
     'saves/index': 'src/saves/index.ts',
     'scenery/index': 'src/scenery/index.ts',
     'shim-core/index': 'src/shim-core/index.ts',
+    'shim-emscripten/index': 'src/shim-emscripten/index.ts',
+    'shim-emscripten/love/runtime': 'src/shim-emscripten/love/runtime.ts',
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
+    'shim-openrct2/index': 'src/shim-openrct2/index.ts',
     'shim-mgba/index': 'src/shim-mgba/index.ts',
+    'shim-jsloop/index': 'src/shim-jsloop/index.ts',
     'test/index': 'src/test/index.ts',
     'three/index': 'src/three/index.ts',
     'vfx/index': 'src/vfx/index.ts',
@@ -56,4 +61,31 @@ await build({
   logLevel: 'info',
 });
 
+await build({
+  absWorkingDir: packageRoot,
+  entryPoints: { 'shim-jsloop/stage': 'src/shim-jsloop/stage.ts' },
+  outdir: 'dist',
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  packages: 'external',
+  sourcemap: true,
+  logLevel: 'info',
+});
+
 copyFileSync(EFFEKSEER_WASM, resolve(packageRoot, 'dist/vfx/effekseer.wasm'));
+// TypeScript emits the Node-only stage. Keep its native sources beside it.
+cpSync(resolve(packageRoot, 'src/shim-openrct2/native'), resolve(packageRoot, 'dist/shim-openrct2/native'), {
+  recursive: true,
+});
+cpSync(resolve(packageRoot, 'src/shim-emscripten/native'), resolve(packageRoot, 'dist/shim-emscripten/native'), {
+  recursive: true,
+});
+for (const directory of ['ogm-boot', 'vendor']) {
+  cpSync(
+    resolve(packageRoot, `src/shim-emscripten/love/${directory}`),
+    resolve(packageRoot, `dist/shim-emscripten/love/${directory}`),
+    { recursive: true },
+  );
+}

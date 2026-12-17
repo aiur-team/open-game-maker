@@ -34,6 +34,7 @@ export type AssetBrowserCategory = {
   icon?: string;
   thumb?: AssetBrowserImage;
   thumbnail?: AssetBrowserImage;
+  thumbnailRevision?: string | number;
   thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;
@@ -94,7 +95,7 @@ export type AssetBrowserWaveformLoader = (
 
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
-  game?: { name: string; image?: string };
+  game?: { name: string; image?: string; comingSoonLogo?: boolean };
   scope?: AssetBrowserScope;
   onScopeChange?: (scope: AssetBrowserScope) => void;
   breadcrumbs: readonly { id: string; label: string; onClick(): void }[];

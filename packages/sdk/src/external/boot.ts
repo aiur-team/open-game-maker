@@ -1,0 +1,84 @@
+import type { GameManifest, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
+import type { GameToHost } from '@ogm/contracts/bridge';
+import { z } from 'zod';
+
+import { resolveBuildKind, type BuildKind, type Runtime } from '../core/runtime.js';
+import { installStandaloneHost } from '../shim-mgba/standalone.js';
+import { createExternalInput, type ExternalInput } from './input.js';
+import type { ExternalStorage, ExternalStorageConfig } from './storage.js';
+import { externalManifest } from './boot-manifest.js';
+import { ExternalSession } from './boot-session.js';
+
+export interface ExternalGameContext {
+  host: HostApi;
+  /** Report the first visible game frame, not merely an initialized canvas or downloaded assets. */
+  firstFrame(): void;
+  /** Notify the SDK immediately after each external render for screenshots and frame listeners. */
+  renderedFrame(): void;
+  /** Report genuine download or initialization progress while startup is still in flight. */
+  progress(value: Extract<GameToHost, { t: 'load.progress' }>['payload']): void;
+  /** Report a terminal engine failure after the adapter has finished starting. */
+  fail?(error: Error, code?: 'runtime-out-of-memory'): void;
+  /** Persist a completed checkpoint once startup is ready to capture it. */
+  checkpoint?(): void;
+  /** Report a save failure without stopping the running game. */
+  saveFailed?(): void;
+  /** Attach the canvas if the game creates it during startup. */
+  attachCanvas(canvas: HTMLCanvasElement): void;
+  /** Check this after asynchronous startup before advancing the simulation. */
+  isPaused(): boolean;
+  signal: AbortSignal;
+  /** Scoped data is available before the adapter evaluates or starts upstream code. */
+  storage?: ExternalStorage;
+}
+
+/** Game-specific hooks. The game must pause simulation, workers and audio, and hide its duplicate pause menu. */
+export interface ExternalGameAdapter {
+  start(context: ExternalGameContext): void | Promise<void>;
+  /** Safe as soon as start is called, including while its promise is pending. */
+  pause(): void;
+  resume(): void;
+  /** Run the game's final callback while its storage and bridge are still available. */
+  prepareDispose?(): void;
+  dispose(): void;
+  input: ExternalInput;
+  storage?: {
+    config: ExternalStorageConfig;
+    /** Finish the engine's native checkpoint before the SDK captures its declared files. */
+    beforeCapture?(): void | Promise<void>;
+    canCapture?(): boolean;
+  };
+  settings?(settings: PlayerSettings): void;
+  viewport?(viewport: Viewport): void;
+  /** JSON-safe simulation state with a monotonic simulation tick, sampled only in test builds. */
+  state?(): { tick: number; [key: string]: unknown };
+}
+
+export interface ExternalGameOptions {
+  manifest: GameManifest;
+  adapter: ExternalGameAdapter;
+  build: BuildKind;
+  hostOrigin?: string;
+  /** Existing canvas for the SDK keyboard mapping; omit when the game receives only host action frames. */
+  canvas?: HTMLCanvasElement;
+}
+
+const emptyDesign = z
+  .object({
+    schemaVersion: z.literal(1).default(1),
+    globals: z.looseObject({}).prefault({}),
+    entities: z.record(z.string(), z.never()).default({}),
+  })
+  .prefault({});
+export type EmptyDesign = z.infer<typeof emptyDesign>;
+
+/** Boot an existing game through the SDK while keeping its source and build in its own repository. */
+export async function bootExternalGame(options: ExternalGameOptions): Promise<Runtime<EmptyDesign, unknown>> {
+  const build = resolveBuildKind(options.build);
+  const manifest = externalManifest(options, build);
+  // Validate the mapping before starting or creating the bridge.
+  createExternalInput(manifest, options.adapter.input, undefined, () => 0);
+  const standalone = !options.hostOrigin && window.parent === window;
+  if (standalone) installStandaloneHost(build);
+  return new ExternalSession(options, manifest, emptyDesign, build, standalone).run();
+}

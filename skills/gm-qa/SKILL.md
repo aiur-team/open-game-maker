@@ -52,8 +52,9 @@ When to run it in a round: `gm-playtest`.
 
 ## The real path
 
-"Working" means it boots on iPhone Safari (WebKit) through the signed-in prod app, as the owner and as a player
-(Kevin, 2026-11-29); Chromium QA alone never counts. After a publish, on the host:
+"Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
+(Kevin, 2026-11-29); Chromium QA alone never counts. Automated checks open the tailnet preview (pre-prod staging,
+same API and games host as prod), never the public Netlify app (Kevin 2026-12-14, #2999). After a publish, on the host:
 
 - `gm qa health-check <game id> <build id> --role owner --device iphone --expect-build --out <dir>` opens the game
   from its real signed-in tile in iPhone WebKit with the owner's provisioned session
@@ -124,11 +125,12 @@ A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit
 
 - Name the worst visible defect first, from the stills and the clip, not from the step list. Use gm-playtest's
   playtest-notes block, so hosted QA and the local playtest share one report format.
-- A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
+- For a full two-account match with crossed-state evidence and a side-by-side clip, use `gm-qa-multiplayer`. A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
 - `unchecked` in the report (no ffmpeg, an unanswered look) is not green: say what was not checked.
 - After a publish that changes what the creator can do or see, the build's prototype review must be raised with
   this hosted build's play link and the run's clip, and its works and limitation lines must hold on the hosted
   build (`../gm-core/references/decision-inventory.md`). None raised is a fail line: raise it, or tell the Executor.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm run`.

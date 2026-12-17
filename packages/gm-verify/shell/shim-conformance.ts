@@ -4,7 +4,15 @@ import type { PlayerSettings } from '@ogm/contracts';
 export function shimConformanceShell() {
   const stats = { bridgeReady: false, startupHold: false, progress: 0, completions: 0, hostPauses: 0 };
   const settings: PlayerSettings = { mute: false, volume: 1, textScale: 1, reduceMotion: false };
+  let pause: (() => boolean) | undefined;
+  let resumePointer: (() => void) | undefined;
   return {
+    requestPause() {
+      return pause?.() ?? false;
+    },
+    resumePointer() {
+      resumePointer?.();
+    },
     ready(startupHold: boolean) {
       stats.bridgeReady = true;
       stats.startupHold = startupHold;
@@ -13,14 +21,15 @@ export function shimConformanceShell() {
       if (event.t === 'load.progress') stats.progress += 1;
       if (event.t === 'load.done') stats.completions += 1;
     },
-    attach(frame: GameFrame) {
+    attach(frame: GameFrame, onResume?: () => void) {
       let paused = true;
-      const pause = () => {
-        if (paused) return;
+      pause = () => {
+        if (paused) return false;
         paused = true;
         stats.hostPauses += 1;
         frame.gamepads.setMode('edit');
         frame.send('lifecycle.pause', {});
+        return true;
       };
       const neutral = () => {
         if (paused) return;
@@ -29,12 +38,18 @@ export function shimConformanceShell() {
       };
       const resume = () => {
         paused = false;
+        onResume?.();
         frame.gamepads.setMode('play');
         frame.send('lifecycle.resume', {});
       };
+      resumePointer = () => {
+        if (!paused) return;
+        resume();
+        frame.send('navigation.menuResume', {});
+      };
       frame.on('host.pause', pause);
       window.addEventListener('keydown', (event) => {
-        if (event.code === 'Escape' && !event.repeat) pause();
+        if (event.code === 'Escape' && !event.repeat) pause?.();
       });
       window.addEventListener('blur', neutral);
       Reflect.set(window, '__ogmConformanceHost', {

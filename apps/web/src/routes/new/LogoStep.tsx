@@ -116,7 +116,7 @@ export function LogoStep({
             </GlassComposerChrome>
           </div>
           <footer className="new-logo-actions" data-part="logo-actions">
-            <GlassButton className="ogm-logo-skip" onClick={() => advance('skip')}>
+            <GlassButton className="ogm-logo-skip" material="catalogue" onClick={() => advance('skip')}>
               Skip
             </GlassButton>
             <GlassButton

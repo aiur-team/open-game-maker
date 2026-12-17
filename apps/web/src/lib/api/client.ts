@@ -1,6 +1,13 @@
 /// <reference types="vite/client" />
 
-export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean; maxResponseBytes?: number };
+import { apiUrl } from './origin';
+
+export type ApiInit = RequestInit & {
+  json?: unknown;
+  reauthenticate?: boolean;
+  maxResponseBytes?: number;
+  expectedUserId?: string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -22,11 +29,23 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return responseBody as T;
 }
 
+export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+
+export async function optionalApi<T>(path: string, init?: ApiInit): Promise<OptionalCapability<T>> {
+  try {
+    return { available: true, value: await api<T>(path, init) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { available: false };
+    throw error;
+  }
+}
+
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
   requireApiPath(path);
-  const { json, reauthenticate = false, ...requestInit } = init;
+  const { json, reauthenticate = false, expectedUserId, ...requestInit } = init;
   delete requestInit.maxResponseBytes;
   const headers = new Headers(requestInit.headers);
+  if (expectedUserId) headers.set('x-ogm-expected-user-id', expectedUserId);
   const webBuild = import.meta.env.VITE_WEB_BUILD_SHA as string | undefined;
   if (webBuild && /^[0-9a-f]{40}$/u.test(webBuild)) headers.set('x-ogm-web-build', webBuild);
   let body = requestInit.body;
@@ -34,7 +53,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     headers.set('content-type', 'application/json');
     body = JSON.stringify(json);
   }
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await fetch(apiUrl(`/api/v1${path}`), {
     ...requestInit,
     body,
     credentials: 'include',
@@ -57,6 +76,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     }
   }
   const userId = response.headers.get('x-ogm-user-id');
+  if (expectedUserId && response.ok && userId !== expectedUserId) throw new ApiError(409, { error: 'account_changed' });
   const capability = response.headers.get('x-ogm-capability');
   const platformRole = response.headers.get('x-ogm-platform-role');
   if (
@@ -73,7 +93,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
 
 export function sse(path: string): EventSource {
   requireApiPath(path);
-  return new EventSource(`/api/v1${path}`);
+  return new EventSource(apiUrl(`/api/v1${path}`), { withCredentials: true });
 }
 
 function requireApiPath(path: string): void {

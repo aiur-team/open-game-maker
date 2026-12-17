@@ -183,9 +183,8 @@ describe('branch merge routes', () => {
   it('plans AE3, previews, lands exactly one merge transaction, and rolls it back', async () => {
     const context = await setup();
     const plan = await createPlan(context, 'main', context.branch.id);
+    expect([plan.baseRev, plan.sourceHeadRev, plan.status]).toEqual([0, 1, 'resolving']);
     expect(plan).toMatchObject({
-      baseRev: 0,
-      status: 'resolving',
       conflicts: [{ kind: 'both_changed', path: `/entities/${ids.entity}/props/door.locked` }],
     });
     expect(

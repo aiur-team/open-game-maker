@@ -79,7 +79,12 @@ export function FlagForGame({ asset, image, onClose }: { asset: FlaggedAsset; im
       <div className="ogm-asset-flag-scrim" aria-hidden="true" onClick={onClose} />
       <GlassAssetFlag
         asset={{ title: asset.title, pack: asset.pack, image: image ?? '' }}
-        games={editable.map((game) => ({ id: game.id, title: game.title, image: game.coverUrl ?? game.logoUrl ?? '' }))}
+        games={editable.map((game) => ({
+          id: game.id,
+          title: game.title,
+          image: game.coverUrl ?? game.logoUrl ?? '',
+          comingSoonLogo: game.releaseState === 'coming_soon' && !game.coverUrl && !!game.logoUrl,
+        }))}
         note={note}
         pending={pending}
         attached={!!file}

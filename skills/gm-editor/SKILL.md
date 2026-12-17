@@ -72,4 +72,5 @@ player can do, what evidence proves it, and which tempting mechanics stay exclud
 instead of quietly blending them into the build.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Maps and levels](../gm-core/references/external-resources.md#maps-and-levels).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm ask`, `gm build park`, `gm context`, `gm decide`, `gm decisions next`, `gm decisions raise`, `gm prefs list`, `gm scene pull`, `gm scene push`.

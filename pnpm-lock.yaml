@@ -381,6 +381,9 @@ importers:
 
   packages/game-repo-template:
     dependencies:
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../asset-cards
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -430,6 +433,9 @@ importers:
       '@ogm/blob-store':
         specifier: workspace:*
         version: link:../blob-store
+      '@ogm/commit':
+        specifier: workspace:*
+        version: link:../../services/commit
       '@ogm/config':
         specifier: workspace:*
         version: link:../config
@@ -703,21 +709,36 @@ importers:
       '@ogm/iframe-bridge':
         specifier: workspace:*
         version: link:../iframe-bridge
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      fake-indexeddb:
+        specifier: 6.2.5
+        version: 6.2.5
       fastnoise-lite:
         specifier: 1.1.1
         version: 1.1.1
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       idb:
         specifier: 8.0.3
         version: 8.0.3
       meshoptimizer:
         specifier: 1.3.0
         version: 1.3.0
+      parse5:
+        specifier: 8.0.1
+        version: 8.0.1
       phaser:
         specifier: 4.2.1
         version: 4.2.1
       three:
         specifier: 0.186.1
         version: 0.186.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -734,12 +755,6 @@ importers:
       '@types/three':
         specifier: 0.186.0
         version: 0.186.0
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
-      fake-indexeddb:
-        specifier: 6.2.5
-        version: 6.2.5
       jsdom:
         specifier: 27.4.0
         version: 27.4.0(@noble/hashes@2.4.0)
@@ -928,6 +943,9 @@ importers:
       '@octokit/request':
         specifier: 10.0.16
         version: 10.0.16
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../../packages/asset-cards
       '@ogm/config':
         specifier: workspace:*
         version: link:../../packages/config

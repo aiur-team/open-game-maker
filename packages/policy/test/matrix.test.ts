@@ -29,18 +29,19 @@ const own = [
   'game.delist',
   'report.file',
 ] as const satisfies readonly Action[];
+const maintainerActions = ACTIONS.filter((action) => action !== 'admin.game_import.manage');
 
 // Kevin 2026-12-09: a player plays and never edits, a maker creates and edits their own games, an admin does everything.
 // A listed game is playable by every account; there is no family scope.
 const otherAllowed = {
-  maintainer: ACTIONS,
+  maintainer: maintainerActions,
   admin: ACTIONS,
   creator: ['game.create', 'game.play', 'game.fork', 'member.invite', 'report.file'],
   player: ['game.play', 'report.file'],
 } as const satisfies Record<ActorName, readonly Action[]>;
 
 const ownAllowed = {
-  maintainer: ACTIONS,
+  maintainer: maintainerActions,
   admin: ACTIONS,
   creator: own,
   player: ['game.play', 'report.file'],

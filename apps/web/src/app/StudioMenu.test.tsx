@@ -98,7 +98,7 @@ function GlobalMenuState() {
 
 const state = vi.hoisted(() => ({
   admin: { data: { platformRole: 'none', capability: 'creator' }, attested: true } as {
-    data?: { platformRole: 'maintainer' | 'admin' | 'none'; capability?: 'creator' | 'player' };
+    data?: { platformRole: 'maintainer' | 'admin' | 'none'; capability?: 'creator' | 'player'; commandOwner?: boolean };
     attested?: boolean;
   },
   adminReviewGames: null as null | { games: { id: string; ownerId: string; title: string; slug: string | null }[] },
@@ -350,11 +350,7 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible();
     state.admin = { data: { platformRole: 'admin', capability: 'player' }, attested: true };
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(
       within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Activity' }),
     ).toBeVisible();
@@ -511,11 +507,7 @@ describe('StudioMenu', () => {
     const view = renderMenu('/games');
     expect(screen.getByText('1', { selector: '.studio-menu-badge' })).toBeVisible();
     state.admin = { data: { platformRole: 'none', capability: 'player' } };
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByText('1', { selector: '.studio-menu-badge' })).toBeNull();
     expect(screen.queryByText(job.plan.title)).toBeNull();
   });
@@ -546,11 +538,7 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByText('Private build update')).toBeVisible();
     state.admin = { data: { platformRole: 'none', capability: 'player' } };
-    view.rerender(
-      <MemoryRouter initialEntries={['/g/game-blobs']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/g/game-blobs'));
     expect(screen.queryByText('Private build update')).toBeNull();
     setUpdateOwner(undefined);
   });
@@ -1211,11 +1199,7 @@ describe('StudioMenu', () => {
       terminalAt: new Date().toISOString(),
     });
     state.jobs = { jobs: [finished], active: [], games: [{ id: 'game-1', title: 'Moon Vault' }] };
-    remounted.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    remounted.rerender(menuAt('/games'));
 
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('data-building', 'false');
     expect(screen.getByRole('status')).toHaveTextContent('Finished building Moon Vault');
@@ -1510,18 +1494,10 @@ describe('StudioMenu', () => {
     const view = renderMenu('/games');
     state.decisions = [decision('d1')];
     state.reviewLoading = false;
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('button', { name: 'New review ready' })).not.toBeInTheDocument();
     state.decisions = [decision('d1'), decision('d2')];
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('button', { name: 'New review ready' })).not.toBeInTheDocument();
   });
 
@@ -1548,11 +1524,7 @@ describe('StudioMenu', () => {
     state.workers = [{ ticket: 'game:42', title: 'New build', percent: 50, etaSeconds: null, state: 'in-progress' }];
     const view = renderMenu('/games');
     state.workers = [{ ticket: 'game:42', title: 'New build', percent: null, etaSeconds: null, state: 'human-review' }];
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByText('New build')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Menu' }).querySelector('.studio-menu-badge')).toHaveTextContent('1');
     expect(screen.queryByRole('button', { name: 'New review ready' })).not.toBeInTheDocument();
@@ -1571,21 +1543,13 @@ describe('StudioMenu', () => {
     state.jobsLoading = false;
     state.jobs.games = [{ id: 'game', title: 'Game', ownerId: 'user-1' }];
     state.workerReviewsLoading = true;
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('dialog', { name: 'Needs Review' })).toBeNull();
     state.workerReviewsLoading = false;
     state.workerReviews = [
       { kind: 'round', gameId: 'game', round: { id: 'r', ticket: '3', question: null, media: [] } },
     ];
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('dialog', { name: 'Needs Review' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Review this round, Review, ticket 3' }));
@@ -1602,11 +1566,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
     state.session = { data: { user: { id: 'user-2' } } };
     state.decisions = [decision('d2')];
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('dialog', { name: /Topic d1/ })).not.toBeInTheDocument();
   });
 
@@ -1651,11 +1611,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
     state.decisions = [];
     state.reviewLoading = true;
-    view.rerender(
-      <MemoryRouter initialEntries={['/g/game-blobs']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/g/game-blobs'));
     expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
   });
 
@@ -1670,22 +1626,28 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
 
     state.session = { data: { user: { id: 'user-2' } } };
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
 
     expect(screen.queryByRole('dialog', { name: /Topic d1/ })).not.toBeInTheDocument();
 
     // Nor does it come back when the first creator signs in again.
     state.session = { data: { user: { id: 'user-1' } } };
-    view.rerender(
-      <MemoryRouter initialEntries={['/games']}>
-        <TestStudioMenu />
-      </MemoryRouter>,
-    );
+    view.rerender(menuAt('/games'));
     expect(screen.queryByRole('dialog', { name: /Topic d1/ })).not.toBeInTheDocument();
+  });
+
+  it('closes an open decision if command ownership is revoked', () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    state.admin = { data: { platformRole: 'none', capability: 'creator', commandOwner: true } };
+    state.decisions = [decision('d1')];
+    const view = renderMenu('/games');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Which d1/ }));
+    expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
+    state.admin = { data: { platformRole: 'none', capability: 'creator', commandOwner: false } };
+    view.rerender(menuAt('/games'));
+    expect(screen.queryByRole('dialog', { name: /Topic d1/ })).toBeNull();
   });
 
   it('groups jobs by game and distinguishes paused, parked, and playable work', () => {
@@ -1966,10 +1928,14 @@ function ringOf(circle: HTMLElement) {
   return circle.querySelector('.menu-circle-ring circle:nth-child(2)')?.getAttribute('stroke-dasharray');
 }
 
-function renderMenu(path: string) {
-  return render(
+function menuAt(path: string) {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <TestStudioMenu />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderMenu(path: string) {
+  return render(menuAt(path));
 }

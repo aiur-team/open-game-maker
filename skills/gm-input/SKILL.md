@@ -74,7 +74,7 @@ handling. Check menu confirm with a gm-qa journey step on a `'menu'` screen. Cho
 `host.controls?.set({ layout })`: `'none'` on the title (players tap Play), cutscenes and self-advancing dialogue,
 a declared menu set on other menus, and `'gameplay'` (the default) when play starts. Set the title's while mounting.
 An external game keeps its own start menu, but START opens the OGM pause first; closing it passes START to the game
-(Kevin, 2026-12-01).
+(Kevin, 2026-12-01). Follow the [external adapter guide](references/external-game-adapter.md) for its integration and checks.
 
 ## Verify
 
@@ -93,8 +93,8 @@ Report only the devices those journeys passed on, and distinguish the injected g
 Open `vendor/gamedev/input-systems` for buffering and accessibility, and `vendor/phaser/input-keyboard-mouse-touch`
 only for engine integration details. The host contract wins when a vendor reference suggests reading devices inside
 game code. Feel windows (buffer, coyote, acceleration) are gm-game-feel's; for platformers also open
-`gm-genre-platformer/references/cards/jump-buffer-coyote.md` and `run-accel-turn.md` (movement feel). Attack and dodge
-presses buffer on the rising edge and are consumed once: gm-combat's `attack-phases` card (`gm docs pattern attack-phases`).
+`gm-genre-platformer/references/cards/jump-buffer-coyote.md` and `run-accel-turn.md` for movement. Buffer attack and dodge on the rising edge and consume each press once (`gm docs pattern attack-phases`).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check controls`, `gm docs pattern`, `gm run`.

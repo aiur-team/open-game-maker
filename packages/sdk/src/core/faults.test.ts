@@ -2,16 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { installFaultRelay } from './faults.js';
 
+let stop: (() => void) | undefined;
+afterEach(() => stop?.());
+
+function relay() {
+  const report = vi.fn();
+  stop = installFaultRelay(window, report);
+  return report;
+}
+
 describe('installFaultRelay', () => {
-  let stop: (() => void) | undefined;
-  afterEach(() => stop?.());
-
-  function relay() {
-    const report = vi.fn();
-    stop = installFaultRelay(window, report);
-    return report;
-  }
-
   /* The shell can't see inside the game frame: these are the crashes Kevin only found by screenshot. */
   it('relays an uncaught error with its stack so the crash can be grouped by top frame', () => {
     const report = relay();
@@ -37,6 +37,59 @@ describe('installFaultRelay', () => {
     image.remove();
     expect(report).toHaveBeenCalledWith({ kind: 'asset', message: 'img https://games.example/g/g_1/b_1/art/helm.png' });
   });
+
+  it('removes draft credentials and signed URL details from asset faults, messages and stacks', () => {
+    const report = relay();
+    const url = 'https://games.example/d/game/build/credential-do-not-log/art.png?signature=secret#fragment';
+    const image = document.createElement('img');
+    image.src = url;
+    document.body.append(image);
+    image.dispatchEvent(new Event('error'));
+    image.remove();
+    const error = new Error(`Failed to load ${url}`);
+    error.stack = `Error: failed\n  at ${url}:2:4`;
+    window.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+    const sent = JSON.stringify(report.mock.calls);
+    expect(sent).not.toContain('credential-do-not-log');
+    expect(sent).not.toContain('signature=secret');
+    expect(sent).not.toContain('#fragment');
+    expect(sent).toContain('art.png');
+  });
+
+  it.each([
+    'https://games.example/p/game/preview-capability/art.png?signature=secret',
+    'https://games.example/l/game/live-capability/version/art.png?signature=secret',
+  ])('removes preview or live capabilities from asset faults and stacks', (url) => {
+    const report = relay();
+    const image = document.createElement('img');
+    image.src = url;
+    document.body.append(image);
+    image.dispatchEvent(new Event('error'));
+    image.remove();
+    const error = new Error(`Failed to load ${url}`);
+    error.stack = `Error: failed\n at ${url}:2:4`;
+    window.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+    const sent = JSON.stringify(report.mock.calls);
+    expect(sent).not.toContain('preview-capability');
+    expect(sent).not.toContain('live-capability');
+    expect(sent).not.toContain('signature=secret');
+    expect(sent).toContain('art.png');
+  });
+});
+
+describe('installFaultRelay source sanitizing', () => {
+  it.each(['sprite.png?signature=secret', 'sprite(2)?signature=secret'])(
+    'removes query secrets from relative asset paths in exception messages and stacks',
+    (path) => {
+      const report = relay();
+      const error = new Error(`Failed to load ${path}`);
+      error.stack = `Error: failed at ${path}`;
+      window.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+      const sent = JSON.stringify(report.mock.calls);
+      expect(sent).not.toContain('signature=secret');
+      expect(sent).toContain('sprite');
+    },
+  );
 
   it('relays a CSP block and a WebGL context loss (neither bubbles to window)', () => {
     const report = relay();

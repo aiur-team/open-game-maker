@@ -20,8 +20,6 @@ const listen = (server: Server) =>
     server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)),
   );
 
-// The internal preview (#1660) must route like the Netlify deploy: a path that reaches the API on prod but the SPA
-// (or a 404) on the preview would make the preview pass where prod fails, or the other way round.
 describe('internal app preview server', () => {
   const seen: { method?: string; url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
   let api: Server;
@@ -67,7 +65,6 @@ describe('internal app preview server', () => {
     preview = createPreviewServer({
       dir: join(scratch, 'current'),
       api: apiBase,
-      origin: 'https://preview.example.test:8444',
     });
     base = await listen(preview);
   });
@@ -100,7 +97,7 @@ describe('internal app preview server', () => {
     expect((await fetch(`${base}/assets/app-1.js`)).status).toBe(200);
   });
 
-  it('proxies the API, auth and web shell with method, body, query, origin and cookies intact', async () => {
+  it('proxies the API, auth, blobs and web shell with method, body, query, origin and cookies intact', async () => {
     const signIn = await fetch(`${base}/auth/sign-in/magic-link?x=1`, {
       method: 'POST',
       headers: {
@@ -121,6 +118,7 @@ describe('internal app preview server', () => {
     expect(auth.headers['x-nf-client-connection-ip']).toBeUndefined();
 
     expect(await (await fetch(`${base}/api/v1/me`)).text()).toBe('api /api/v1/me');
+    expect(await (await fetch(`${base}/blobs/sha256/example`)).text()).toBe('api /blobs/sha256/example');
     // The web shell decides access; an allowed page is this build's index.html, not the API's (prod's) copy.
     vi.mocked(statSync).mockClear();
     expect(await (await fetch(`${base}/g/abc`)).text()).toContain('<title>app</title>');
@@ -154,8 +152,7 @@ describe('internal app preview server', () => {
     const release = join(scratch, 'build.bbbbbbbbbbbb.second');
     await mkdir(release);
     await writeFile(join(release, 'index.html'), '<title>second</title>');
-    await writeFile(join(release, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
-    await mkdir(join(release, '_redirects'));
+    await mkdir(join(release, '_headers'));
     await writeFile(join(release, 'ogm-build.json'), JSON.stringify({ sha: 'b'.repeat(40) }));
     await symlink(release, join(scratch, 'next'));
     await rename(join(scratch, 'next'), join(scratch, 'current'));
@@ -164,11 +161,9 @@ describe('internal app preview server', () => {
     expect(unavailable.status).toBe(503);
     expect(unavailable.headers.get('cache-control')).toBe('no-store');
 
-    await rm(join(release, '_redirects'), { recursive: true });
-    await writeFile(
-      join(release, '_redirects'),
-      '/moved https://api.example.test/api/v1/me 200\n/assets/* /404 404\n/* /index.html 200\n',
-    );
+    await rm(join(release, '_headers'), { recursive: true });
+    await writeFile(join(release, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
+    await writeFile(join(release, '_redirects'), '/* /index.html 200\n');
 
     const marker = await fetch(`${base}/ogm-build.json`);
     expect(marker.headers.get('cache-control')).toBe('no-store');
@@ -180,6 +175,6 @@ describe('internal app preview server', () => {
     expect(asset.status).toBe(200);
     expect(await asset.text()).toContain('retained');
     expect((await fetch(`${base}/assets/old.txt`)).status).toBe(404);
-    expect(await (await fetch(`${base}/moved?x=1`)).text()).toBe('api /api/v1/me?x=1');
+    expect(await (await fetch(`${base}/api/v1/me?x=1`)).text()).toBe('api /api/v1/me?x=1');
   });
 });

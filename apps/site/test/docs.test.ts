@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { run } from '@ogm/gm-cli';
 import { describe, expect, it } from 'vitest';
-import { cliReference, generatedSections, gmCommands, type GmRun } from '../src/docs/generate.js';
+import { cliReference, firstTable, generatedSections, gmCommands, type GmRun } from '../src/docs/generate.js';
 import { checkPages, fillGenerated, HUMAN_WORD_BUDGET, loadPages, parsePage, wordCount } from '../src/docs/pages.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -25,6 +25,7 @@ describe('CLI reference', () => {
     expect(before).not.toContain('### gm scene diff');
     expect(after).toContain('### gm scene diff');
     expect(after).toContain('usage: gm scene diff --flag');
+    expect(after).toContain('[scene](#scene)');
   });
 
   it('documents every command the real gm lists, each with its own --help', async () => {
@@ -58,6 +59,13 @@ describe('published docs', () => {
     expect(() => checkPages([...pages, long])).toThrow(/long\.md has \d+ words/);
   });
 
+  it('rejects a blank article while allowing links like Self-host', () => {
+    const pages = loadPages(contentRoot);
+    const page = parsePage('agent', 'blank', '---\ntitle: Blank\nsummary: s\nsection: s\norder: 9\n---\n');
+    expect(() => checkPages([...pages, page])).toThrow(/blank\.md has no content/);
+    expect(() => checkPages(pages)).not.toThrow();
+  });
+
   it('fill every generated section and name no person or private path', async () => {
     const sections = await generatedSections(repositoryRoot, run);
     const pages = loadPages(contentRoot).map((page) => fillGenerated(page, sections));
@@ -78,6 +86,13 @@ it('includes runtime and package skills in the generated index', async () => {
   expect(reference).toContain('`gm-assets`');
   expect(reference).toContain('`gm-design-loop`');
   expect(reference).toContain('`gm-audio`');
+});
+
+it('keeps unquoted skill names intact when adapting role table prose', () => {
+  const roles = firstTable(fileURLToPath(new URL('../../../skills/gm-core/references/roles.md', import.meta.url)));
+  expect(roles).toContain('asset adapters, variants and showcases');
+  expect(roles).toContain('gm-pack-adapter');
+  expect(roles).not.toContain('gm-asset-adapter');
 });
 
 it('renders unsupported heading syntax as text without hanging', async () => {

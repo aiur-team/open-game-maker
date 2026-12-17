@@ -1,0 +1,13 @@
+{
+  "id": "ExportDeck.dc.html",
+  "order": 274432,
+  "board": {
+    "x": 940,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Device: Steam Deck live (#2683)",
+    "is_interactive": true
+  }
+}

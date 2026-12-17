@@ -54,8 +54,9 @@ async function removePrivateFiles(root, directory = root) {
 }
 
 function wrapIndex(fragment) {
+  // The static host can serve the directory index at either /proto or /proto/.
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><style>[hidden]{display:none!important}body{margin:0}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><base href="/proto/"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><style>[hidden]{display:none!important}body{margin:0}</style></head><body>
 ${fragment}
 </body></html>
 `;

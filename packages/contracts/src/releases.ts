@@ -41,6 +41,27 @@ export const ChangeNoteSchema = z.looseObject({
   jobId: StableIdSchema.optional(),
   txId: StableIdSchema.optional(),
   kind: z.enum(['fix', 'add', 'change', 'remove']),
+  source: z
+    .string()
+    .regex(/^[a-zA-Z0-9:._-]{1,200}$/u)
+    .optional(),
+  revision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/u)
+    .optional(),
+  impact: z.enum(['major', 'minor', 'patch']).optional(),
+  url: z
+    .string()
+    .max(2048)
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && !url.username && !url.password;
+      } catch {
+        return false;
+      }
+    })
+    .optional(),
   text: z.string(),
 });
 export type ChangeNote = z.infer<typeof ChangeNoteSchema>;

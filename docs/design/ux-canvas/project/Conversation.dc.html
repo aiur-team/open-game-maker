@@ -1,0 +1,152 @@
+<!doctype html>
+<html data-proto="Conversation" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game conversation</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.conversation-board .chat-sheet{top:0;border-radius:inherit}
+.conversation-board .chat-head{position:relative}
+.conversation-board .chat-head p{margin:4px 0 0}
+.conversation-board .chat-thread{overflow:auto;justify-content:flex-start}
+.conversation-board .conversation-preview{padding:8px 14px;display:grid;gap:8px}
+.conversation-board .conversation-options{display:flex;gap:6px;flex-wrap:wrap}
+.conversation-board .conversation-options button{font:inherit;cursor:pointer}
+.conversation-board .conversation-options [aria-pressed=true]{outline:2px solid var(--blue);outline-offset:1px}
+</style>
+</helmet>
+<div class="g phone rim chat conversation-board">
+<div class="pane strong chat-sheet">
+<header class="chat-head pinned-nav">
+<div class="tt"><h1 class="h3">Dusk Helm</h1><p class="sub">{{threadScope}}</p></div>
+<a class="orb sm" href="{{backLink}}" aria-label="{{backLabel}}">‹</a>
+</header>
+
+<div class="conversation-preview" aria-label="Prototype controls">
+<div class="sub">Preview a surface and scenario</div>
+<div class="conversation-options" role="group" aria-label="Conversation surface">
+<sc-for list="{{surfaces}}" as="surface"><button type="button" class="pill wait" aria-pressed="{{surface.active}}" onClick="{{surface.select}}">{{surface.label}}</button></sc-for>
+</div>
+<div class="conversation-options" role="group" aria-label="Conversation scenario">
+<sc-for list="{{scenarios}}" as="scenario"><button type="button" class="pill wait" aria-pressed="{{scenario.active}}" onClick="{{scenario.select}}">{{scenario.label}}</button></sc-for>
+</div>
+<sc-if value="{{hasVariants}}"><div class="conversation-options" role="group" aria-label="{{variantLabel}}">
+<sc-for list="{{states}}" as="state"><button type="button" class="pill wait" aria-pressed="{{state.active}}" onClick="{{state.select}}">{{state.label}}</button></sc-for>
+</div></sc-if>
+</div>
+
+<div class="thread chat-thread" role="log" aria-label="Conversation history">
+<sc-if value="{{reconnecting}}">
+<p class="msg sys" role="status">Reconnecting. Your conversation is saved.</p>
+</sc-if>
+<sc-if value="{{loading}}"><p class="msg sys" role="status">Loading conversation…</p></sc-if>
+<sc-if value="{{showMessage}}"><div class="msg me">{{message}}</div></sc-if>
+<sc-if value="{{sending}}"><p class="msg sys" role="status">Sending message…</p></sc-if>
+<sc-if value="{{answered}}"><div class="msg a">{{answer}}</div></sc-if>
+<sc-if value="{{proposed}}"><div class="msg a">I can widen the forest road near the camp. Should I queue that change?</div>
+<button type="button" class="btn sm info" onClick="{{queueChange}}">Queue change</button></sc-if>
+<sc-if value="{{refused}}"><div class="msg a">Main is locked. I couldn't queue the road change.</div></sc-if>
+<sc-if value="{{queued}}">
+<div class="msg a">I queued a change to widen the forest road near the camp.</div>
+<a class="msg a" href="TicketChat.dc.html" aria-label="Open queued work: Forest road">Queued · Forest road</a>
+</sc-if>
+<sc-if value="{{failed}}">
+<div class="msg a" role="alert">Message could not be sent. <button type="button" class="pill wait" onClick="{{retry}}">Retry message</button></div>
+</sc-if>
+<sc-if value="{{silent}}">
+<p class="msg sys" role="status">Listening… Nothing sent yet.</p>
+</sc-if>
+</div>
+<div class="chat-foot">
+<sc-if value="{{player}}"><p class="sub">Ask about the game. <a href="BugReport.dc.html">Report a bug</a></p></sc-if>
+<dc-import name="ChatComposer" placeholder="Message the agent" silent="{{silent}}" on-send="{{send}}" hint-size="100%,52px"></dc-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const surfaces = [
+  { id: 'editor', label: 'Editor', back: 'Editor.dc.html' },
+  { id: 'game', label: 'In-game', back: 'PauseMenu.dc.html' },
+  { id: 'games', label: 'Games list', back: 'Games.dc.html' },
+  { id: 'player', label: 'Player', back: 'GamesOpenPlayer.dc.html' }
+];
+const scenarios = [
+  { label: 'Chat', states: [{ id: 'answer', label: 'Answer' }] },
+  { label: 'Work decision', editorOnly: true, states: [
+    { id: 'proposed', label: 'Proposed' },
+    { id: 'queued', label: 'Work queued' },
+    { id: 'refused', label: 'Work refused' }
+  ] },
+  { label: 'Delivery', states: [
+    { id: 'loading', label: 'Loading' },
+    { id: 'sending', label: 'Sending' },
+    { id: 'reconnecting', label: 'Reconnecting' },
+    { id: 'failed', label: 'Send failed' }
+  ] },
+  { label: 'Voice silence', states: [{ id: 'silent', label: 'Voice silence' }] }
+];
+
+class Component extends DCLogic {
+  selectSurface(id) {
+    this.setState({ surface: id, status: 'answer', message: '' });
+  }
+
+  submit(text) {
+    if (text.trim()) this.setState({ status: 'answer', message: text.trim() });
+  }
+
+  renderVals() {
+    const view = this.state || {};
+    const surface = surfaces.find((item) => item.id === view.surface) || surfaces[0];
+    const player = surface.id === 'player';
+    const status = view.status || 'answer';
+    const visibleScenarios = scenarios.filter((item) => !player || !item.editorOnly);
+    const activeScenario = visibleScenarios.find((item) => item.states.some((state) => state.id === status)) || visibleScenarios[0];
+    const selectState = (id) => this.setState({ status: id, message: '' });
+    const queued = status === 'queued' && !player;
+    const proposed = status === 'proposed' && !player;
+    const refused = status === 'refused' && !player;
+    let message = 'Hi';
+    let answer = 'Hi! What would you like to know about Dusk Helm?';
+    if (queued || proposed || refused) message = 'Can you widen the bend in the forest road near the camp?';
+    if (player) {
+      message = 'How do I open the forest gate?';
+      answer = view.message
+        ? 'Hi! Ask me about the controls or where to go next.'
+        : 'Find the silver key near the camp, then use it at the gate.';
+    }
+    return {
+      player, queued, proposed, refused,
+      answered: status === 'answer' || status === 'reconnecting',
+      reconnecting: status === 'reconnecting', failed: status === 'failed', sending: status === 'sending', silent: status === 'silent',
+      loading: status === 'loading', showMessage: status !== 'loading' && status !== 'silent',
+      message: view.message || message,
+      answer,
+      threadScope: player ? 'Private player chat' : 'Private chat · Main',
+      backLink: surface.back,
+      backLabel: 'Back to ' + surface.label.toLowerCase(),
+      surfaces: surfaces.map((item) => ({ ...item, active: item.id === surface.id, select: () => this.selectSurface(item.id) })),
+      scenarios: visibleScenarios.map((item) => ({
+        label: item.label, active: item === activeScenario, select: () => selectState(item.states[0].id)
+      })),
+      hasVariants: activeScenario.states.length > 1,
+      variantLabel: activeScenario.label + ' examples',
+      states: activeScenario.states.map((item) => ({ ...item, active: item.id === status, select: () => selectState(item.id) })),
+      send: (text) => this.submit(text),
+      queueChange: () => this.setState({ status: 'queued' }),
+      retry: () => this.submit(view.message || 'Hi')
+    };
+  }
+}
+</script>
+</body>
+</html>

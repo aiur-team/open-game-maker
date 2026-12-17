@@ -58,9 +58,25 @@ to the current main build. For an unlabeled core round or a link straight to a s
 `feeds.rounds` entry to an HTTPS URL on that same origin. Include the ticket number and attach any photo or clip for
 the round. The review page preserves the link's path and query, and game Play links keep their existing verification.
 
-`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin. Its `storageState` is the fixed QA admin's Playwright session, the only QA account that can open any build: run `ops/bin/ogm-qa-signin --role admin --out <qa-storage-state>` before building, since a QA session ends after 24 hours. The checker verifies the session before and after the run. Live links use `liveStorageState` when provided, otherwise `storageState`. Do not grant new access or change a game's visibility for the gate. Both session files must be kept private. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, missing session, failed result, or unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session, access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The build reports
+`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a
+configured origin. Create its `storageState` with `ops/bin/ogm-qa-signin --role qa --out <qa-storage-state>`.
+The checker verifies the read-only platform QA role before and after the run. If the saved session has expired on
+the configured QA origin, it refreshes the dedicated storage file and retries once. For `/live/` links, configure
+`liveStorageState` with a session already authorized for the editor-only live build. The previous fallback to
+`storageState` still requires that session to have live access. Keep both files private. Only an exact URL with a
+passing 60-second iPhone WebKit result gets a Play button. An unavailable checker, missing session, failed result, or
+unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session,
+access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation.
+The app refuses the link if that generation changes. The build reports
 and omits media-free cards without a review or play link; Executor-only and
 explicit non-product Commands are omitted from the creator-facing page.
+
+For a game round, include its PR number as `prNumber` (or `pr`) and use `preview_url` for the workspace build. Once
+the PR is merged and its change is published, set `play` or the private `playLinks` entry to the current release route
+`https://<app-host>/g/<gameId>/play?scenario=<name>`. Supply that URL only after confirming the reviewed scenario is in
+the published release. The builder checks the round’s PR state and sends only the canonical scenario URL to WebKit for
+a merged PR. It withholds Play while the round still supplies a preview or build pin without a matching release URL.
+
 It fails the build and identifies a Command with unavailable media, incomplete audio picks,
 or new distinct media picks with fewer than eight options. The previous published page remains available.
 Incomplete historical audio Commands are quarantined: the build records their IDs, versions and repair reasons in the

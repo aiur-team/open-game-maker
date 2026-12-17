@@ -119,6 +119,8 @@ it.each([
     });
     const fetchFromHost = vi.fn((url: URL, init: RequestInit) => host.request(url.href, init));
     vi.stubGlobal('fetch', fetchFromHost);
+    const direct = (build: string) =>
+      expect.stringMatching(new RegExp(`/m/${ids.game}/${build}/[\\w-]+/media/trailer-landscape\\.mp4$`, 'u'));
     const expectedUrl = `/api/v1/artifacts/media/d/${ids.game}/${buildId}/media/trailer-landscape.mp4`;
     const read = async (session: string) => {
       const path = route === 'list' ? '/api/v1/games' : `/api/v1/games/${ids.game}`;
@@ -131,8 +133,8 @@ it.each([
     for (const session of [owner.session, qa, player.session]) {
       const card = await read(session);
       expect(card.releaseState).toBe('coming_soon');
-      expect(card.trailerUrl).toBe(expectedUrl);
-      expect(card.coverUrl).toMatch(/^\/api\/v1\/games\/.*\/card-image\//u);
+      expect(card.trailerUrl).toEqual(direct(buildId));
+      expect(card.coverUrl).toEqual(expect.stringContaining(`${deps.config.gamesOrigin}/m/${ids.game}/${buildId}/`));
       const media = await app.request(expectedUrl, { headers: { cookie: session } });
       expect(media.status).toBe(200);
       expect(media.headers.get('content-type')).toBe('video/mp4');
@@ -143,7 +145,7 @@ it.each([
     const publicCard = games.find((game) => game.id === ids.game)!;
     expect(publicCard.canPlay).toBe(false);
     expect(publicCard).not.toHaveProperty('trailerUrl');
-    expect(await (await app.request(publicCard.coverUrl as string)).text()).toBe('card image');
+    expect(await (await host.request(publicCard.coverUrl as string)).text()).toBe('card image');
     expect((await app.request(`/api/v1/games/${ids.game}`, { headers: { cookie: stranger.session } })).status).toBe(
       403,
     );
@@ -157,7 +159,7 @@ it.each([
     const draftId = insertBuild(deps, source, { id: ids.build2, createdAt: '2026-11-02T00:00:00.000Z' });
     deps.db.update(schema.branches).set({ latestBuildId: draftId }).where(eq(schema.branches.id, ids.main)).run();
     for (const session of [owner.session, qa, player.session]) {
-      expect((await read(session)).trailerUrl).toBe(expectedUrl);
+      expect((await read(session)).trailerUrl).toEqual(direct(buildId));
       expect((await app.request(expectedUrl, { headers: { cookie: session } })).status).toBe(200);
     }
 
@@ -166,24 +168,24 @@ it.each([
     mkdirSync(draftMedia, { recursive: true });
     writeFileSync(join(draftMedia, 'trailer-landscape.mp4'), 'draft trailer');
     const draftUrl = expectedUrl.replace(buildId, draftId);
-    expect((await read(owner.session)).trailerUrl).toBe(expectedUrl);
-    expect((await read(qa)).trailerUrl).toBe(expectedUrl);
+    expect((await read(owner.session)).trailerUrl).toEqual(direct(buildId));
+    expect((await read(qa)).trailerUrl).toEqual(direct(buildId));
     unlinkSync(trailer);
     mkdirSync(trailer);
-    expect((await read(owner.session)).trailerUrl).toBe(draftUrl);
-    expect((await read(qa)).trailerUrl).toBe(draftUrl);
+    expect((await read(owner.session)).trailerUrl).toEqual(direct(draftId));
+    expect((await read(qa)).trailerUrl).toEqual(direct(draftId));
     rmdirSync(trailer);
     writeFileSync(trailer, 'trailer bytes');
     const marker = join(directory, '.complete');
     unlinkSync(marker);
     mkdirSync(marker);
-    expect((await read(owner.session)).trailerUrl).toBe(draftUrl);
-    expect((await read(qa)).trailerUrl).toBe(draftUrl);
+    expect((await read(owner.session)).trailerUrl).toEqual(direct(draftId));
+    expect((await read(qa)).trailerUrl).toEqual(direct(draftId));
     rmdirSync(marker);
     writeFileSync(marker, 'complete');
     unlinkSync(trailer);
     for (const session of [owner.session, qa]) {
-      expect((await read(session)).trailerUrl).toBe(draftUrl);
+      expect((await read(session)).trailerUrl).toEqual(direct(draftId));
       expect((await app.request(draftUrl, { headers: { cookie: session } })).status).toBe(200);
     }
     expect(await read(player.session)).not.toHaveProperty('trailerUrl');
@@ -195,12 +197,12 @@ it.each([
     expect(await read(owner.session)).not.toHaveProperty('trailerUrl');
     expect(await read(qa)).not.toHaveProperty('trailerUrl');
     writeFileSync(trailer, 'trailer bytes');
-    expect((await read(owner.session)).trailerUrl).toBe(expectedUrl);
-    expect((await read(qa)).trailerUrl).toBe(expectedUrl);
+    expect((await read(owner.session)).trailerUrl).toEqual(direct(buildId));
+    expect((await read(qa)).trailerUrl).toEqual(direct(buildId));
 
     // Early-access players may see the tested card trailer even before a first release, but no other build files.
     deps.db.update(schema.games).set({ publishedReleaseId: null }).where(eq(schema.games.id, ids.game)).run();
-    expect((await read(player.session)).trailerUrl).toBe(expectedUrl);
+    expect((await read(player.session)).trailerUrl).toEqual(direct(buildId));
     fetchFromHost.mockClear();
     const partial = await app.request(expectedUrl, { headers: { cookie: player.session, range: 'bytes=0-6' } });
     expect(partial.status).toBe(206);
@@ -222,9 +224,7 @@ it.each([
     expect((await app.request(expectedUrl, { headers: { cookie: stranger.session } })).status).toBe(404);
     const otherMedia = expectedUrl.replace('trailer-landscape.mp4', 'thumbnail.png');
     expect((await app.request(otherMedia, { headers: { cookie: player.session } })).status).toBe(404);
-    expect(
-      (await app.request(expectedUrl.replace(buildId, draftId), { headers: { cookie: player.session } })).status,
-    ).toBe(404);
+    expect((await app.request(draftUrl, { headers: { cookie: player.session } })).status).toBe(404);
     const grant = await app.request('/api/v1/artifacts/grant', {
       method: 'POST',
       headers: { cookie: player.session, 'content-type': 'application/json' },
@@ -249,7 +249,7 @@ it.each([
         createdAt: now,
       })
       .run();
-    expect((await read(player.session)).trailerUrl).toBe(expectedUrl);
+    expect((await read(player.session)).trailerUrl).toEqual(direct(buildId));
     expect((await app.request(expectedUrl, { headers: { cookie: player.session } })).status).toBe(200);
     expect((await app.request(expectedUrl, { headers: { cookie: stranger.session } })).status).toBe(404);
     expect((await app.request(otherMedia, { headers: { cookie: player.session } })).status).toBe(404);
@@ -273,7 +273,7 @@ it.each([
       .set({ releaseState: 'released', publishedReleaseId: 'release_soon' })
       .where(eq(schema.games.id, ids.game))
       .run();
-    expect((await read(stranger.session)).trailerUrl).toBe(expectedUrl);
+    expect((await read(stranger.session)).trailerUrl).toEqual(direct(buildId));
     expect((await app.request(expectedUrl, { headers: { cookie: stranger.session } })).status).toBe(200);
   },
   60_000,

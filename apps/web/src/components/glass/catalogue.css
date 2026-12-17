@@ -104,6 +104,16 @@
   border: 1px solid var(--ogm-component-button-edge);
   font-size: 24px;
 }
+
+.ogm-pinned-nav .catalogue-search {
+  background: color-mix(in srgb, var(--ogm-ground-night) 55%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.ogm-pinned-nav .catalogue-search input::placeholder {
+  color: var(--ogm-ink-ink-2);
+}
 .catalogue-search input {
   flex: 1;
   min-width: 0;
