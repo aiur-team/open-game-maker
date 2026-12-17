@@ -19,10 +19,7 @@ export const EditorView = z
       .string()
       .regex(/^[^\r\n<>]{1,120}$/u)
       .optional(),
-    category: z
-      .string()
-      .regex(/^[a-z0-9][a-z0-9-]{0,39}$/u)
-      .optional(),
+    category: z.enum(['art', 'gameplay', 'sound']).optional(),
     still: z
       .string()
       .regex(/^sha256:[0-9a-f]{64}$/u)
@@ -39,7 +36,7 @@ export type CreatorEditRecord =
       repo: string;
       ticket: string;
       url: string;
-      category?: string;
+      category?: EditorView['category'];
       version?: string;
       roundId?: string;
     };
@@ -114,7 +111,8 @@ export async function fileCreatorEdit(
   const issues = deps.registry.issueStateWriter;
   if (!issues?.create || !game.slug || !game.githubOwner || !game.githubRepo) return false;
   if (readRecord(deps.db, turn.id)?.state === 'filed' || !claim(deps.db, turn.id, game.id)) return true;
-  if (view?.still && !(await isReviewStill(deps.blobStore, view.still))) view = { ...view, still: undefined };
+  if (view?.still && !(await isReviewStill(deps.blobStore, view.still).catch(() => false)))
+    view = { ...view, still: undefined };
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   try {
     const issue = await issues.create(repo, {

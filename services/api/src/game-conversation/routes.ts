@@ -100,7 +100,13 @@ async function fileOwnerEdit(
   view?: EditorView,
 ) {
   const { deps, principal, game, scope } = ctx;
-  if (!turn.proposalJson || scope.kind !== 'edit' || scope.branch !== 'main' || game.ownerId !== principal.userId)
+  if (
+    !turn.proposalJson ||
+    turn.jobId ||
+    scope.kind !== 'edit' ||
+    scope.branch !== 'main' ||
+    game.ownerId !== principal.userId
+  )
     return turn;
   const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
   await fileCreatorEdit(deps, game, turn, proposal.plan.title, view, resourceOrigin(deps.config, c.req.raw));

@@ -110,11 +110,17 @@ async function setup() {
   };
   const capture = vi.fn(async (dist: string) => Buffer.from(`png of ${dist}`));
   const deliver = vi.fn(async () => undefined);
-  const notify = createReadyReviewNotifier(deps, {
+  const raise = createCreatorEditRounds(deps, { capture, home });
+  const notifier = createReadyReviewNotifier(deps, {
     deliver,
     commands: async () => [],
-    raiseRounds: createCreatorEditRounds(deps, { capture, home }),
+    raiseRounds: async () => false,
   });
+  // Production runs the scan beside each notifier pass; here one pass follows the settled scan.
+  const notify = async () => {
+    await raise();
+    await notifier();
+  };
   return { app, deps, post, create, generate, capture, deliver, notify, live };
 }
 
@@ -233,4 +239,73 @@ it('sends a thumbs down with words to the worker through the rework delivery', a
   await sync();
   expect(rework).toHaveBeenCalledOnce();
   expect(JSON.stringify(rework.mock.calls[0])).toContain('Make the road wider still');
+});
+
+it('files nothing for a reply without a proposal or a turn on a draft branch', async () => {
+  const { deps, post, create } = await setup();
+  vi.mocked(deps.gameConversation!.answer).mockResolvedValueOnce({ reply: 'Hello!' });
+  expect((await (await post(conversation, { requestId: 'hi', message: 'Hi' })).json()).ticket).toBeNull();
+  deps.db
+    .insert(schema.branches)
+    .values({
+      id: 'draft-id',
+      name: 'draft',
+      gitRef: 'draft',
+      gameId,
+      status: 'active',
+      createdBy: owner,
+      createdAt: '2026-12-17T00:00:00.000Z',
+    })
+    .run();
+  const draft = conversation.replace('branch=main', 'branch=draft-id');
+  expect((await (await post(draft, { requestId: 'ask-1', message: 'Change this map' })).json()).ticket).toBeNull();
+  expect(create).not.toHaveBeenCalled();
+});
+
+it('files the ticket on a retry after the tracker refused it', async () => {
+  const { post, create } = await setup();
+  create.mockRejectedValueOnce(new Error('tracker down'));
+  const request = { requestId: 'ask-1', message: 'Change this map' };
+  expect((await (await post(conversation, request)).json()).ticket).toBeNull();
+  expect((await (await post(conversation, request)).json()).ticket).toMatchObject({ state: 'working', number: 12 });
+  expect(create).toHaveBeenCalledTimes(2);
+});
+
+it('raises the card without a still when the capture fails, and none after approval', async () => {
+  const { app, deps, post, generate, capture, notify } = await setup();
+  capture.mockRejectedValueOnce(new Error('capture timed out'));
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await generate('11111111-1111-4111-8111-111111111111');
+  await notify();
+  const round = latestRoundForTicket(deps.db, gameId, '12')!;
+  expect(JSON.parse(round.media)).toEqual([{ kind: 'build', ref: `live-${round.id}` }]);
+  const approved = await app.request(`${rounds}/${round.id}/answer`, {
+    method: 'POST',
+    headers: { ...asUser(owner), 'content-type': 'application/json' },
+    body: JSON.stringify({ verdict: 'approved' }),
+  });
+  expect(approved.status).toBe(200);
+  await generate('22222222-2222-4222-8222-222222222222');
+  await notify();
+  expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(1);
+});
+
+it('runs another notifier pass as soon as the scan beside it posts a round', async () => {
+  const deps = makeDeps();
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: gameId,
+      ownerId: owner,
+      title: 'Demo',
+      visibility: 'listed',
+      repoVisibility: 'private',
+      createdAt: '2026-12-17T00:00:00.000Z',
+    })
+    .run();
+  const commands = vi.fn(async () => []);
+  const raiseRounds = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+  await createReadyReviewNotifier(deps, { deliver: vi.fn(), commands, raiseRounds })();
+  // The pass the scan's new round triggers, beyond the interval's own pass.
+  await vi.waitFor(() => expect(commands).toHaveBeenCalledTimes(2));
 });
