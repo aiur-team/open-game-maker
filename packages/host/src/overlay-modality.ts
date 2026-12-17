@@ -30,6 +30,11 @@ export class OverlayModality {
     this.refresh();
   }
 
+  /** The app relays gamepad presses as keydowns marked `ogmGamepad`; those count as the pad. */
+  noteKey(at: number, deactivate: boolean, event?: Event): void {
+    this.noteOther(at, true, deactivate, event && Reflect.get(event, 'ogmGamepad') ? 'gamepad' : 'keyboard');
+  }
+
   noteTouch(): void {
     if (this.input === 'touch') return;
     this.setInput('touch');

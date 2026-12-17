@@ -54,3 +54,4 @@ export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } fr
 export { SettingsController, type Settings } from './settings.js';
 export { ViewportTracker, type ViewportTrackerOptions } from './viewport.js';
 export { bindControlSet, type BoundControls } from './binding.js';
+export { externalPadBinding } from './gamepad-external.js';

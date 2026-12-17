@@ -1,4 +1,4 @@
-import { bindControlSet, profileFor } from '@gm/host';
+import { bindControlSet, externalPadBinding, profileFor } from '@gm/host';
 import type { GameManifest } from '@ogm/contracts/browser';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 import { actionIcon, actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
@@ -35,6 +35,7 @@ const PAD_NAMES: Record<string, string> = {
   faceDiamond: 'Face buttons',
   leftStick: 'Left stick',
   rightStick: 'Right stick',
+  dpad: 'D-pad',
 };
 const PAD_KEYS: Record<string, string> = {
   l1: 'L1',
@@ -52,11 +53,38 @@ const PAD_KEYS: Record<string, string> = {
   shoulders: 'L1 R1',
 };
 
+/* The host's pointer overlay names and binds these itself (frame-pointer.ts, pointer-overlay-view.ts). */
+const POINTER_LABELS: Record<string, string> = {
+  position: 'Move',
+  primary: 'Click',
+  secondary: 'Right-click',
+  drag: 'Drag',
+  zoom: 'Zoom',
+  walk: 'Walk',
+  look: 'Look',
+};
+const POINTER_PAD: Record<string, string> = {
+  position: 'leftStick',
+  primary: 'south',
+  secondary: 'west',
+  drag: 'north',
+  zoom: 'shoulders',
+};
+const POINTER_KEYS: Record<string, string[]> = {
+  position: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'],
+  primary: ['Enter', 'Space'],
+  secondary: ['KeyQ'],
+  drag: ['KeyF'],
+  walk: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
+};
+
 function padGlyph(binding: string): ControlGlyph {
-  if (binding === 'leftStick' || binding === 'rightStick') return { label: PAD_NAMES[binding]!, svg: STICK };
+  const stick = /^(left|right)Stick[XY]?$/u.exec(binding);
+  if (stick) return { label: PAD_NAMES[`${stick[1]}Stick`]!, svg: STICK };
+  if (binding === 'dpad') return { label: PAD_NAMES.dpad!, key: '✛' };
   if (binding === 'faceDiamond') return { label: PAD_NAMES[binding]!, svg: faceGlyph(FACE) };
   if (PAD_NAMES[binding]) return { label: PAD_NAMES[binding], svg: faceGlyph([binding]) };
-  return { label: binding, key: PAD_KEYS[binding] ?? binding };
+  return { label: PAD_KEYS[binding] ?? binding, key: PAD_KEYS[binding] ?? binding };
 }
 
 /** Every control the game declares, once, in the order its control sets list them. */
@@ -68,6 +96,8 @@ function declaredControls(inputs: Inputs): Map<string, string> {
   };
   const sets = Object.values(inputs.controls ?? {});
   for (const set of sets) {
+    for (const [field, action] of Object.entries(set.pointer ?? {})) add(action, POINTER_LABELS[field]);
+    for (const [field, action] of Object.entries(set.pc ?? {})) add(action, POINTER_LABELS[field]);
     if (set.layout !== 'tap') add(set.stick);
     if (set.layout === 'two-stick') add(set.secondStick);
     for (const button of set.buttons) add(button.action, button.label);
@@ -84,18 +114,56 @@ function touchGlyph(inputs: Inputs, action: string, label: string): ControlGlyph
   return { label, svg: TOUCH_ICON_SVG[declared?.icon ?? actionIcon(action, inputs.icons)] };
 }
 
-function padBindings(inputs: Inputs, profile: InputProfile, portablePad: PortablePad): Map<string, Set<string>> {
-  const sets = Object.values(inputs.controls ?? {});
-  const result = new Map<string, Set<string>>();
-  for (const set of sets.length ? sets : [undefined]) {
-    const { mapping } = bindControlSet({ set, actions: inputs.actions, profile, portablePad });
-    for (const [action, binding] of Object.entries(mapping))
-      result.set(action, (result.get(action) ?? new Set()).add(binding));
+/* Mirrors the host's choice per layout: a pointer set's fixed map, an external game's own map, else bindControlSet. */
+function layoutPadMapping(
+  inputs: Inputs,
+  layout: string | undefined,
+  profile: InputProfile,
+  portablePad: PortablePad,
+): Record<string, string> {
+  const set = layout === undefined ? undefined : inputs.controls?.[layout];
+  if (set?.pointer)
+    return Object.fromEntries(Object.entries(set.pointer).map(([field, action]) => [action, POINTER_PAD[field]!]));
+  const external = inputs.externalGamepadMappings;
+  if (external && typeof external === 'object' && !Array.isArray(external)) {
+    const bindings: unknown = layout === undefined ? undefined : (external as Record<string, unknown>)[layout];
+    const mapping: Record<string, string> = {};
+    if (bindings && typeof bindings === 'object')
+      for (const [action, alias] of Object.entries(bindings)) {
+        const kind = Object.hasOwn(inputs.actions, action) ? inputs.actions[action] : undefined;
+        const binding = kind && externalPadBinding(kind, alias);
+        if (binding) mapping[action] = binding;
+      }
+    const pause = inputs.externalPauseAction;
+    if (typeof pause === 'string' && inputs.actions[pause] === 'button') mapping[pause] = 'start';
+    return mapping;
   }
+  return bindControlSet({ set, actions: inputs.actions, profile, portablePad }).mapping;
+}
+
+function padBindings(inputs: Inputs, profile: InputProfile, portablePad: PortablePad): Map<string, Set<string>> {
+  const layouts = Object.keys(inputs.controls ?? {});
+  const result = new Map<string, Set<string>>();
+  for (const layout of layouts.length ? layouts : [undefined])
+    for (const [action, binding] of Object.entries(layoutPadMapping(inputs, layout, profile, portablePad)))
+      result.set(action, (result.get(action) ?? new Set()).add(binding));
   return result;
 }
 
-function keyGlyphs(bindings: Record<string, string> | undefined, action: string): ControlGlyph[] {
+function pointerField(inputs: Inputs, action: string): string | undefined {
+  for (const set of Object.values(inputs.controls ?? {}))
+    for (const [field, bound] of Object.entries({ ...set.pointer, ...set.pc })) if (bound === action) return field;
+  return undefined;
+}
+
+function keyGlyphs(inputs: Inputs, bindings: Record<string, string> | undefined, action: string): ControlGlyph[] {
+  const field = pointerField(inputs, action);
+  if (field === 'zoom')
+    return [
+      { label: 'Plus', key: '+' },
+      { label: 'Minus', key: '−' },
+    ];
+  if (field) return (POINTER_KEYS[field] ?? []).map((code) => ({ label: code, key: keyName(code) }));
   return Object.entries(bindings ?? {})
     .filter(([, bound]) => bound === action || bound.startsWith(`${action}.`))
     .map(([code]) => ({ label: code, key: keyName(code) }));
@@ -123,6 +191,6 @@ export function gameControlRows({
         ? [touchGlyph(inputs, action, label)]
         : pad
           ? [...(pad.get(action) ?? [])].map(padGlyph)
-          : keyGlyphs(keyboardBindings, action),
+          : keyGlyphs(inputs, keyboardBindings, action),
   }));
 }

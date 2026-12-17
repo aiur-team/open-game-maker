@@ -187,8 +187,8 @@ export class TouchOverlay {
     this.modality.noteOther(at, fresh, !this.pointer, 'gamepad');
   }
 
-  noteKeyboardInput(at = this.now()): void {
-    this.modality.noteOther(at, true, !this.pointer);
+  noteKeyboardInput(at = this.now(), event?: Event): void {
+    this.modality.noteKey(at, !this.pointer, event);
   }
 
   acceptPointerGamepad(frame: ActionFrame, pad = 0): boolean {
@@ -928,7 +928,6 @@ export class TouchOverlay {
     }
   }
 
-  private readonly onKeydown = (event: KeyboardEvent) =>
-    Reflect.get(event, 'ogmGamepad') ? this.noteGamepadInput() : this.noteKeyboardInput();
+  private readonly onKeydown = (event: KeyboardEvent) => this.noteKeyboardInput(this.now(), event);
   private readonly preventGesture = (event: Event) => event.preventDefault();
 }
