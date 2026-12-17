@@ -179,7 +179,7 @@ test('Account keeps the email sign-in address when the provider does not offer p
 
 test('Account offers to sign in again before adding a passkey with an older session', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
-  await page.route('**/auth/passkey/generate-register-options', (route) =>
+  await page.route('**/auth/passkey/generate-register-options?*', (route) =>
     route.fulfill({ status: 403, json: { code: 'SESSION_NOT_FRESH', message: 'Session is not fresh' } }),
   );
   await page.goto('/settings/account');
