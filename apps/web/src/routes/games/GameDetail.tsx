@@ -18,7 +18,7 @@ import { GameTrailer } from './GameTrailer';
 import { DetailTagIcon } from './DetailIcons';
 import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
-import './game-detail-edit.css';
+import './game-detail-board.css';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };

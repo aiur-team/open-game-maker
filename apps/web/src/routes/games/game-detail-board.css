@@ -1,3 +1,13 @@
+/* The opened game, copied from docs/design/ux-canvas/project/GamesOpen.dc.html: its ring and tint are the boards'
+   aqua --k (:147), and the plays pill takes the board's tag fill (glass.css:89). */
+.games-screen .games-grid [role='gridcell'].is-selected {
+  --k: var(--aqua-b);
+}
+
+.games-screen .games-plays-pill {
+  background: var(--ogm-glass-card-fill-hi);
+}
+
 /* The opened game's Edit pill, as the board draws a glassy pill: no white glass rim, the gold edge instead
    (docs/design/ux-canvas/project/glass.css:46, :83, :240). A transparent border keeps it as wide as Play. */
 .games-screen .games-spotlight-actions > .games-edit.ogm-tone-glassy {

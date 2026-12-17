@@ -139,11 +139,7 @@
   z-index: 5;
 }
 
-/* The opened game. Its ring and tint are the boards' aqua --k (GamesOpen.dc.html:147). */
-.games-screen .games-grid [role='gridcell'].is-selected {
-  --k: var(--aqua-b);
-}
-
+/* The opened game */
 .games-screen .games-grid [role='gridcell'].is-selected > .game-cell-tile {
   opacity: 0;
   animation: none;
@@ -234,7 +230,6 @@
 .games-screen .games-plays-pill {
   flex: none;
   gap: 4px;
-  background: var(--ogm-glass-card-fill-hi);
 }
 
 .games-screen .games-plays-pill .icon {
@@ -347,6 +342,7 @@
 /* Landscape */
 @media (orientation: landscape) {
   .games-screen {
+    --bar: calc(var(--safe-t) + 56px);
     --rail: clamp(220px, 31vw, 380px);
     --rowpeek: 0.4;
     --cols: 2;
@@ -538,10 +534,10 @@
     flex: none;
     justify-content: safe center;
     width: var(--column);
-    /* Keep scrolled content between the GM logo and the pinned chat. */
+    /* Keep scrolled content between the GM logo and the pinned chat, centred on the screen as on the board. */
     margin-top: var(--bar);
-    margin-bottom: var(--executor-chat-clearance, 0px);
-    padding: 0 16px calc(14px + var(--safe-b)) calc(16px + var(--safe-l));
+    margin-bottom: max(var(--bar), var(--executor-chat-clearance, 0px));
+    padding: 0 16px var(--safe-b) calc(16px + var(--safe-l));
   }
 
   .games-screen.is-open .games-close {

@@ -16,7 +16,7 @@ it('colours the board tags with their own tokens', () => {
     tags: ['Puzzle', 'Versus', 'Online'],
   };
   expect(detailOf(game).tags.map(({ color }) => color)).toEqual([
-    'var(--ogm-game-tag-puzzle)',
+    'var(--option-puzzle)',
     'var(--ogm-game-tag-versus)',
     'var(--ogm-game-tag-online)',
   ]);
@@ -38,4 +38,10 @@ it("draws the board's line icons for its tags and the shared artwork for the res
 it('treats a creator tag named like an object property as an ordinary tag', () => {
   const { container } = render(<DetailTagIcon tag="constructor" />);
   expect(container.querySelector('svg')?.getAttribute('viewBox')).not.toBe('0 0 24 24');
+});
+
+// GamesLandscape.dc.html draws Goblin Cellar's "Toy 3D" tag with the toy3d cube and colour, not the generic sparkle.
+it('reads a published "Toy 3D" tag as the toy3d tag', () => {
+  const game = { id: 'g', title: 'Goblin', ownerId: 'u', repo: null, createdAt: '', tags: ['Toy 3D'] };
+  expect(detailOf(game).tags[0]).toMatchObject({ key: 'toy3d', color: 'var(--ogm-game-tag-toy3d)' });
 });
