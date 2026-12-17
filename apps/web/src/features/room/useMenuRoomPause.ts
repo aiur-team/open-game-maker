@@ -14,11 +14,14 @@ export function useMenuRoomPause({
   mode,
   roomId,
   room,
+  inLobby = false,
 }: {
   menuOpen: boolean;
   mode: 'play' | 'edit';
   roomId?: string;
   room: Pick<RoomRuntime, 'session' | 'snapshot'>;
+  /** The match lobby is up: no match runs yet, and a pause would cover every player's lobby until it is lifted. */
+  inLobby?: boolean;
 }): (away?: boolean) => void {
   const pauseRequested = useRef(false);
   const awayRequested = useRef(false);
@@ -27,7 +30,7 @@ export function useMenuRoomPause({
   const requestPause = useCallback(
     (away = false) => {
       if (away) awayIntent.current = true;
-      if (room.snapshot?.status !== 'connected') {
+      if (room.snapshot?.status !== 'connected' || inLobby) {
         pauseRequested.current = false;
         awayRequested.current = false;
         return;
@@ -44,7 +47,7 @@ export function useMenuRoomPause({
         if (awayIntent.current) awayRequested.current = true;
       }
     },
-    [roomId, room.session, room.snapshot?.status, room.snapshot?.phase],
+    [inLobby, roomId, room.session, room.snapshot?.status, room.snapshot?.phase],
   );
   useEffect(() => {
     if (!menuOpen) {

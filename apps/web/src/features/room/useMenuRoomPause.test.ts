@@ -10,6 +10,7 @@ type Props = {
   paused: boolean;
   status?: RoomSessionSnapshot['status'];
   phase?: RoomSessionSnapshot['phase'];
+  inLobby?: boolean;
 };
 
 function setup(initial: Props) {
@@ -23,12 +24,13 @@ function setup(initial: Props) {
       ...(paused ? { matchPause: { by: 'u1' } } : {}),
     }) as unknown as RoomSessionSnapshot;
   const hook = renderHook(
-    ({ menuOpen, mode, paused, status, phase }: Props) =>
+    ({ menuOpen, mode, paused, status, phase, inLobby }: Props) =>
       useMenuRoomPause({
         menuOpen,
         mode,
         roomId: 'room-1',
         room: { session, snapshot: snapshot(paused, status, phase) },
+        inLobby,
       }),
     { initialProps: initial },
   );
@@ -43,6 +45,17 @@ afterEach(() => vi.useRealTimers());
 
 // The editor's menu only closes (#1326): unless it lifts the pause it asked for, every other player stays frozen.
 describe('room pause from the game menu', () => {
+  /*
+   * The host opens the menu to invite players while the lobby is up. A pause there covers every guest's lobby with
+   * the pause menu, so nobody can press Ready (#3370), and nothing lifts it in play mode.
+   */
+  it('asks for no pause while the match lobby is up, and pauses once the match starts', () => {
+    const { send, rerender } = setup({ menuOpen: true, mode: 'play', paused: false, inLobby: true });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ menuOpen: true, mode: 'play', paused: false, inLobby: false });
+    expect(send.mock.calls).toEqual([[{ t: 'match.pause.request' }]]);
+  });
+
   it('deduplicates an immediate away request when the menu subsequently opens', () => {
     const { send, rerender, requestPause } = setup({ menuOpen: false, mode: 'play', paused: false });
     requestPause(true);
