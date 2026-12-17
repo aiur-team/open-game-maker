@@ -17,14 +17,10 @@ vi.mock('../../lib/api/client', async (original) => {
 });
 
 const mockedApi = vi.mocked(api);
-
-function jwt(exp: number): string {
+function jwt(exp = Math.floor(Date.now() / 1000) + 10 * 60): string {
+  expect(exp * 1000).toBeGreaterThan(Date.now());
   const payload = btoa(JSON.stringify({ exp })).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
   return `header.${payload}.signature`;
-}
-
-function liveGrantExpiry(): number {
-  return Math.floor(Date.now() / 1000) + 10 * 60;
 }
 
 function Location() {
@@ -79,8 +75,7 @@ describe('JoinScreen', () => {
   afterEach(() => cleanup());
 
   it('accepts the invitation, keeps the grant in memory, and enters the game', async () => {
-    const expiresAt = liveGrantExpiry();
-    expect(expiresAt * 1000).toBeGreaterThan(Date.now());
+    const expiresAt = Math.floor(Date.now() / 1000) + 10 * 60;
     mockedApi.mockResolvedValue({
       roomId: 'room-1',
       grant: jwt(expiresAt),
@@ -106,7 +101,7 @@ describe('JoinScreen', () => {
   it('preserves explicit test mode when following an invitation', async () => {
     mockedApi.mockResolvedValue({
       roomId: 'room-1',
-      grant: jwt(liveGrantExpiry()),
+      grant: jwt(),
       pin: { gameId: 'game-1', branchId: 'branch-1', buildId: 'build-1' },
       roomsUrl: 'wss://rooms.test',
     });
@@ -120,7 +115,7 @@ describe('JoinScreen', () => {
   ])('takes a submitted %s straight to the same room as the invitation URL', async (value, reference) => {
     mockedApi.mockResolvedValue({
       roomId: 'room-1',
-      grant: jwt(liveGrantExpiry()),
+      grant: jwt(),
       pin: { gameId: 'game-1', branchId: 'branch-1', buildId: 'build-1' },
       roomsUrl: 'wss://rooms.test',
     });
