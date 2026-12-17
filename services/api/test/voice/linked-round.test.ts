@@ -1,11 +1,20 @@
 import { CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER, decisionKeyMarker } from '@ogm/contracts';
+import { createHash } from 'node:crypto';
+import { AiurHttpError } from '@ogm/aiur-client';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 import { insertChatRow, findCommand, parseCommand } from '../../src/build-chat/store.js';
 import { answerRound, getRound, postRound } from '../../src/review-rounds/store.js';
+import { assignRoundCommand, mayResolveRound, releaseRoundCommand } from '../../src/review-rounds/command-ownership.js';
+import { syncCommandVerdicts } from '../../src/review-rounds/command-verdicts.js';
 import { answerVoiceCommand } from '../../src/voice/command-answer.js';
-import { reconcileReviewDeliveries } from '../../src/commands/review-delivery.js';
+import {
+  deliverReview,
+  queueReviewDelivery,
+  reconcileReviewDeliveries,
+  type ReviewDelivery,
+} from '../../src/commands/review-delivery.js';
 import { ids, NOW } from '../budget/fixture.js';
 import { asUser, makeApp } from '../helpers.js';
 import { worked } from './access-fixture.js';
@@ -77,7 +86,7 @@ function seedVoiceJob(deps: ReturnType<typeof worked>, chat: boolean) {
     });
 }
 
-async function setup(chat: boolean, linked = true) {
+async function setup(chat: boolean, linked = true, answered = true) {
   const deps = worked();
   seedVoiceJob(deps, chat);
   const decision = {
@@ -144,12 +153,13 @@ async function setup(chat: boolean, linked = true) {
     media: '[]',
     postedAt: NOW.toISOString(),
   });
-  answerRound(deps.db, ids.game, 'round', {
-    verdict: 'approved',
-    notes: null,
-    source: 'command',
-    at: NOW.toISOString(),
-  });
+  if (answered)
+    answerRound(deps.db, ids.game, 'round', {
+      verdict: 'approved',
+      notes: null,
+      source: 'command',
+      at: NOW.toISOString(),
+    });
   const { app } = await makeApp(deps);
   return { deps, app, client, decision, answerAsCreator, decide, message };
 }
@@ -286,4 +296,191 @@ it('fails closed when a linked job preflight is unavailable and permits a retry'
   ).toEqual({ status: 'answered' });
   expect(answerAsCreator).toHaveBeenCalledTimes(1);
   expect(message).toHaveBeenCalledTimes(1);
+});
+
+async function assertLosingConflictPreservesWinner(
+  sameChannel = false,
+  reservation: 'resolved' | 'owner' | 'direct' = 'resolved',
+) {
+  const other = await setup(false, true, reservation === 'resolved');
+  const rival = 'dec_0000000000000002';
+  if (reservation === 'direct') assignRoundCommand(other.deps.db, ids.game, 'round', rival);
+  let both!: () => void;
+  let allowWinner!: () => void;
+  let count = 0;
+  const ready = new Promise<void>((resolve) => {
+    both = resolve;
+  });
+  const blocked = new Promise<void>((resolve) => {
+    allowWinner = resolve;
+  });
+  other.answerAsCreator.mockImplementation(async (_decisionId, body) => {
+    if (++count === 2) {
+      both();
+      throw new AiurHttpError(409, 'conflict');
+    }
+    await blocked;
+    other.decision.answer = {
+      actor: { kind: 'operator', id: ids.creator },
+      option_id: body.option,
+      custom_response: body.response,
+    };
+    other.decision.decision_status = 'answered';
+  });
+  const gameAgain = other.app.request(`/api/v1/games/${ids.game}/commands/${id}/answer`, {
+    method: 'POST',
+    headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+    body: JSON.stringify({ version: 3, option_id: 'needs_work' }),
+  });
+  const second = sameChannel
+    ? other.app
+        .request(`/api/v1/games/${ids.game}/commands/${id}/answer`, {
+          method: 'POST',
+          headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+          body: JSON.stringify({ version: 3, option_id: 'needs_work' }),
+        })
+        .then((response) => `game:${response.status}`)
+    : answerVoiceCommand(other.deps, {
+        target,
+        command_id: id,
+        choice: 'needs work',
+        idempotency_key: 'voice-conflict',
+      }).then((response) => `voice:${response.status}`);
+  await ready;
+  const loser = await Promise.race([gameAgain.then((response) => `game:${response.status}`), second]);
+  expect(['game:409', 'voice:stale']).toContain(loser);
+  if (reservation === 'owner') expect(mayResolveRound(other.deps.db, ids.game, 'round', rival)).toBe(false);
+  if (reservation === 'direct') {
+    releaseRoundCommand(other.deps.db, ids.game, 'round', rival);
+    expect(mayResolveRound(other.deps.db, ids.game, 'round', id)).toBe(false);
+  }
+  expect(
+    other.deps.db
+      .select()
+      .from(schema.appMeta)
+      .all()
+      .some(({ key }) => key.startsWith('command:linked-review-delivered:')),
+  ).toBe(false);
+  allowWinner();
+  await Promise.all([gameAgain, second]);
+  if (reservation === 'owner') {
+    await syncCommandVerdicts(
+      other.deps.db,
+      async () => other.client as never,
+      () => NOW.toISOString(),
+      () => {},
+    );
+    expect(getRound(other.deps.db, ids.game, 'round')?.verdict).toBe('needs_work');
+  }
+  await reconcileReviewDeliveries(other.deps);
+  expect(other.message).toHaveBeenCalledTimes(reservation === 'owner' ? 0 : 1);
+}
+
+it('preserves a shared round-owner reservation when a concurrent answer loses', async () => {
+  await assertLosingConflictPreservesWinner(true, 'owner');
+});
+
+it('preserves a direct reservation when a concurrent answer loses', async () => {
+  await assertLosingConflictPreservesWinner(false, 'direct');
+});
+
+it('delivers one feedback when game and voice submit the same linked answer concurrently', async () => {
+  const { deps, app, decision, answerAsCreator, message } = await setup(false);
+  let started!: () => void;
+  let release!: () => void;
+  let calls = 0;
+  const bothStarted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  answerAsCreator.mockImplementation(async (_id, body) => {
+    if (++calls === 2) started();
+    await barrier;
+    decision.answer = {
+      actor: { kind: 'operator', id: ids.creator },
+      option_id: body.option,
+      custom_response: body.response,
+    };
+    decision.decision_status = 'answered';
+  });
+  const gameAnswer = app.request(`/api/v1/games/${ids.game}/commands/${id}/answer`, {
+    method: 'POST',
+    headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+    body: JSON.stringify({ version: 3, option_id: 'needs_work' }),
+  });
+  const spoken = answerVoiceCommand(deps, {
+    target,
+    command_id: id,
+    choice: 'needs work',
+    idempotency_key: 'voice-concurrent',
+  });
+  await bothStarted;
+  release();
+  expect((await gameAnswer).status).toBe(200);
+  expect(await spoken).toEqual({ status: 'answered' });
+  await reconcileReviewDeliveries(deps);
+  expect(message).toHaveBeenCalledTimes(1);
+  await assertLosingConflictPreservesWinner();
+  await assertLosingConflictPreservesWinner(true);
+});
+
+it('shares linked answer identity without collapsing different answers or legacy keys', async () => {
+  const { deps } = await setup(false);
+  const legacy: ReviewDelivery = {
+    source: { kind: 'game', id: ids.game },
+    repo: { owner: 'owner', name: 'game' },
+    ticket: '7',
+    reviewRoundId: 'round',
+    decisionId: id,
+    version: 3,
+    principal: ids.creator,
+    option: 'approved',
+    text: 'old',
+  };
+  const legacyId = queueReviewDelivery(deps, legacy);
+  expect(legacyId).toBe(`command:review-delivery:${createHash('sha256').update(JSON.stringify(legacy)).digest('hex')}`);
+  const first = { ...legacy, option: 'needs_work', text: 'one', linkedRoundAnswer: true };
+  const same = {
+    linkedRoundAnswer: true,
+    text: 'two',
+    option: 'needs_work',
+    principal: ids.creator,
+    version: 3,
+    decisionId: id,
+    reviewRoundId: 'round',
+    ticket: '7',
+    repo: { name: 'game', owner: 'owner' },
+    source: { id: ids.game, kind: 'game' as const },
+  };
+  const distinct = { ...first, option: 'approved' };
+  const firstId = queueReviewDelivery(deps, first);
+  const sameId = queueReviewDelivery(deps, same);
+  const distinctId = queueReviewDelivery(deps, distinct);
+  const message = vi.fn(async (...args: unknown[]) => {
+    expect(args).toHaveLength(4);
+    return {};
+  });
+  const client = { message } as never;
+  await deliverReview(deps, firstId, first, client);
+  await deliverReview(deps, sameId, same, client);
+  await deliverReview(deps, distinctId, distinct, client);
+  expect(message).toHaveBeenCalledTimes(2);
+  expect(message.mock.calls[0]![2]).not.toBe(message.mock.calls[1]![2]);
+  expect(
+    deps.db
+      .select()
+      .from(schema.appMeta)
+      .all()
+      .filter(({ key }) => key.startsWith('command:linked-review-delivered:')),
+  ).toHaveLength(2);
+  const retried = { ...first, text: 'a retry from another surface' };
+  await deliverReview(deps, queueReviewDelivery(deps, retried), retried, client);
+  expect(message).toHaveBeenCalledTimes(2);
+  deps.db.update(schema.games).set({ slug: 'owner-new' }).where(eq(schema.games.id, ids.game)).run();
+  deps.db.update(schema.gameDaemons).set({ slug: 'owner-new' }).where(eq(schema.gameDaemons.slug, 'owner-game')).run();
+  const rebound = { ...first, text: 'same answer on a new daemon' };
+  await deliverReview(deps, queueReviewDelivery(deps, rebound), rebound, client);
+  expect(message).toHaveBeenCalledTimes(3);
 });

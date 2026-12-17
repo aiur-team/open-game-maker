@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, like, or, sql } from 'drizzle-orm';
 import type { Decision } from '@ogm/aiur-client';
 import { decisionKeyFromMarker } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
@@ -27,8 +27,41 @@ export function assignRoundCommand(db: Db, gameId: string, roundId: string, comm
 }
 
 // A definitive failure can be retried or replaced. Ambiguous transport failures retain their reservation.
-export function releaseRoundCommand(db: Db, gameId: string, roundId: string, commandId: string): void {
+export function releaseRoundCommand(
+  db: Db,
+  gameId: string,
+  roundId: string,
+  commandId: string,
+  attempt?: { exclude: string[]; version: number },
+): void {
   db.transaction((tx) => {
+    if (attempt) {
+      const rows = tx
+        .select({ key: schema.appMeta.key })
+        .from(schema.appMeta)
+        .where(
+          and(
+            or(
+              ...[
+                'command:review-delivery:',
+                'command:review-delivered:',
+                'command:advance:',
+                'command:advance-done:',
+              ].map((prefix) => like(schema.appMeta.key, `${prefix}%`)),
+            ),
+            sql`CASE WHEN json_valid(${schema.appMeta.value}) THEN
+          json_extract(${schema.appMeta.value}, '$.source.kind') = 'game' AND
+          json_extract(${schema.appMeta.value}, '$.source.id') = ${gameId} AND
+          json_extract(${schema.appMeta.value}, '$.reviewRoundId') = ${roundId} AND
+          json_extract(${schema.appMeta.value}, '$.decisionId') = ${commandId} AND
+          (json_extract(${schema.appMeta.value}, '$.version') IS NULL OR
+           json_extract(${schema.appMeta.value}, '$.version') = ${attempt.version})
+          ELSE 0 END`,
+          ),
+        )
+        .all();
+      if (rows.some(({ key }) => !attempt.exclude.includes(key))) return;
+    }
     const key = ownerKey(gameId, roundId);
     const owner = tx.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
     if (owner?.value === commandId) tx.delete(schema.appMeta).where(eq(schema.appMeta.key, key)).run();

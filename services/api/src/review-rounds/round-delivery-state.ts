@@ -27,7 +27,8 @@ export function recordRoundCommandVerdict(db: Db, round: ReviewRound, decision: 
 }
 
 export function roundOwnerDeliveryState(db: Db, input: ReviewDelivery): 'pending' | 'owned' | 'direct' {
-  if (!input.roundOwnerFallback || input.source.kind !== 'game' || !input.reviewRoundId) return 'direct';
+  if ((!input.roundOwnerFallback && !input.linkedRoundAnswer) || input.source.kind !== 'game' || !input.reviewRoundId)
+    return 'direct';
   const round = getRound(db, input.source.id, input.reviewRoundId);
   const value = db
     .select()
@@ -53,6 +54,7 @@ export function roundOwnerDeliveryState(db: Db, input: ReviewDelivery): 'pending
   } catch {
     /* Invalid provenance cannot suppress feedback. */
   }
+  if (!input.roundOwnerFallback) return 'direct';
   if (
     !round ||
     round.ticket !== input.ticket ||

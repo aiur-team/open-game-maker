@@ -25,10 +25,13 @@ export type ReviewDelivery = {
   reviewRoundId?: string;
   forceMessage?: boolean;
   roundOwnerFallback?: boolean;
+  linkedRoundAnswer?: boolean;
+  linkedRoundAttemptId?: string;
 };
 const prefix = 'command:review-delivery:';
 const historyPrefix = 'command:review-history:';
 const donePrefix = 'command:review-delivered:';
+const linkedDonePrefix = 'command:linked-review-delivered:';
 const modePrefix = 'command:review-mode:';
 const sourcePrefix = 'command:review-source:';
 const inFlight = new Set<string>();
@@ -36,6 +39,25 @@ let retryOffset = 0;
 const historyScope = (daemon: string, repo: { owner: string; name: string }, ticket: string) =>
   `${historyPrefix}${daemon}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}:`;
 const digest = (input: ReviewDelivery) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
+
+function linkedReceipt(input: ReviewDelivery, source: string | null): string | undefined {
+  if (!input.linkedRoundAnswer || !source) return undefined;
+  const identity = [
+    'linked-round-answer-v1',
+    input.source.kind,
+    input.source.id,
+    source,
+    input.repo.owner.toLowerCase(),
+    input.repo.name.toLowerCase(),
+    input.ticket,
+    input.reviewRoundId ?? null,
+    input.decisionId,
+    input.version,
+    input.principal,
+    input.option === undefined ? ['response', input.response ?? null] : ['option', input.option],
+  ];
+  return `${linkedDonePrefix}${createHash('sha256').update(JSON.stringify(identity)).digest('hex')}`;
+}
 
 function currentSource(deps: AppDeps, input: ReviewDelivery): string | null {
   const repo = `${input.repo.owner}/${input.repo.name}`.toLowerCase();
@@ -55,17 +77,26 @@ function currentSource(deps: AppDeps, input: ReviewDelivery): string | null {
     : null;
 }
 
+function storedSource(deps: AppDeps, input: ReviewDelivery): string | null {
+  return (
+    deps.db
+      .select()
+      .from(schema.appMeta)
+      .where(eq(schema.appMeta.key, `${sourcePrefix}${digest(input)}`))
+      .get()?.value ?? null
+  );
+}
+
 function sourceMatches(deps: AppDeps, input: ReviewDelivery): boolean {
-  const stored = deps.db
-    .select()
-    .from(schema.appMeta)
-    .where(eq(schema.appMeta.key, `${sourcePrefix}${digest(input)}`))
-    .get();
-  return Boolean(stored?.value && stored.value === currentSource(deps, input));
+  const stored = storedSource(deps, input);
+  return Boolean(stored && stored === currentSource(deps, input));
 }
 
 export function queueReviewDelivery(deps: AppDeps, input: ReviewDelivery): string {
   const id = `${prefix}${digest(input)}`;
+  const source = currentSource(deps, input);
+  const receipt = linkedReceipt(input, source);
+  if (receipt && deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, receipt)).get()) return id;
   if (
     !deps.db
       .select()
@@ -81,7 +112,7 @@ export function queueReviewDelivery(deps: AppDeps, input: ReviewDelivery): strin
         .run();
       if (inserted.changes)
         tx.insert(schema.appMeta)
-          .values({ key: `${sourcePrefix}${digest(input)}`, value: currentSource(deps, input) ?? '' })
+          .values({ key: `${sourcePrefix}${digest(input)}`, value: source ?? '' })
           .onConflictDoNothing()
           .run();
     });
@@ -102,10 +133,21 @@ export function discardReviewDelivery(deps: AppDeps, id: string): void {
   });
 }
 
-function completeDelivery(deps: AppDeps, id: string, input: ReviewDelivery): void {
+function completeDelivery(deps: AppDeps, id: string, input: ReviewDelivery, receipt?: string): void {
   deps.db.transaction((tx) => {
+    if (receipt) tx.insert(schema.appMeta).values({ key: receipt, value: 'done' }).onConflictDoNothing().run();
     tx.insert(schema.appMeta)
-      .values({ key: `${donePrefix}${digest(input)}`, value: 'done' })
+      .values({
+        key: `${donePrefix}${digest(input)}`,
+        value: input.linkedRoundAnswer
+          ? JSON.stringify({
+              source: input.source,
+              reviewRoundId: input.reviewRoundId,
+              decisionId: input.decisionId,
+              version: input.version,
+            })
+          : 'done',
+      })
       .onConflictDoNothing()
       .run();
     tx.delete(schema.appMeta).where(eq(schema.appMeta.key, id)).run();
@@ -124,18 +166,24 @@ export async function deliverReview(
   input: ReviewDelivery,
   client: AiurClient,
 ): Promise<void> {
-  if (inFlight.has(id)) return;
-  inFlight.add(id);
+  const receipt = linkedReceipt(input, storedSource(deps, input));
+  const lock = receipt ?? id;
+  if (inFlight.has(lock)) return;
+  inFlight.add(lock);
   try {
     if (!deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, id)).get()) return;
     if (!sourceMatches(deps, input)) {
       logSourceUnverified(deps.log, 'review_delivery', id.slice(prefix.length));
       throw new Error('review_source_changed');
     }
+    if (receipt && deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, receipt)).get()) {
+      completeDelivery(deps, id, input, receipt);
+      return;
+    }
     const ownerState = roundOwnerDeliveryState(deps.db, input);
     if (ownerState === 'pending') return;
     if (ownerState === 'owned') {
-      completeDelivery(deps, id, input);
+      completeDelivery(deps, id, input, receipt);
       return;
     }
     if (input.source.kind === 'core')
@@ -150,8 +198,9 @@ export async function deliverReview(
     if (!deps.registry.reviewLabels || !deps.registry.reviewHold) throw new Error('review_state_unavailable');
     const repo = `${input.repo.owner}/${input.repo.name}`;
     if (await deps.registry.reviewHold(repo, input.ticket)) throw new Error('review_ticket_held');
-    const key = input.idempotencyKey ?? `review-${digest(input)}`;
-    const marker = `<!-- gm-command-review:${digest(input)} -->`;
+    const deliveryDigest = receipt ? receipt.slice(linkedDonePrefix.length) : digest(input);
+    const key = input.idempotencyKey ?? `review-${deliveryDigest}`;
+    const marker = `<!-- gm-command-review:${deliveryDigest} -->`;
     const modeKey = `${modePrefix}${digest(input)}`;
     const storedMode = deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, modeKey)).get()?.value;
     const retry = Boolean(storedMode);
@@ -202,9 +251,9 @@ export async function deliverReview(
       const receipt = await client.message(input.ticket, input.text, key, AbortSignal.timeout(30000));
       if (receipt.warning) throw new Error('review_message_unconfirmed');
     }
-    completeDelivery(deps, id, input);
+    completeDelivery(deps, id, input, receipt);
   } finally {
-    inFlight.delete(id);
+    inFlight.delete(lock);
   }
 }
 

@@ -111,6 +111,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     }),
   );
   let dismissed = false;
+  let dismissalBody: unknown;
   const question =
     'Where should the character stand beside the board, and does the stump placement look right next to it?';
   const rounds = [
@@ -142,9 +143,14 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     json(route, { rounds: dismissed ? rounds.slice(1) : rounds }),
   );
   await page.route(/\/api\/v1\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-  await page.route(/\/review-rounds\/r1\/dismiss$/, (route) => {
-    dismissed = route.request().method() === 'POST';
-    return json(route, dismissed ? { status: 'dismissed', remainingMs: 5000 } : { status: 'restored' });
+  await page.route(`**/commands/${taskCommandId(101)}/dismiss`, (route) => {
+    dismissed = true;
+    dismissalBody = route.request().postDataJSON();
+    return json(route, { id: 'dismissal-101', remainingMs: 5000 });
+  });
+  await page.route('**/inbox-dismissals/dismissal-101', (route) => {
+    dismissed = false;
+    return json(route, { status: 'restored' });
   });
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -177,6 +183,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await list.getByRole('button', { name: `Dismiss: ${question}` }).click();
   await expect(list.getByText('Dismissed', { exact: true })).toBeVisible();
+  expect(dismissalBody).toEqual({ version: 1 });
   await capturePhone(page, testInfo, 'reviews-undo');
   await list.getByRole('button', { name: 'Undo' }).click();
   await expect(list.getByText(question, { exact: true })).toBeVisible();
@@ -191,7 +198,7 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   let choiceAnswer: unknown;
   let asked = 0;
   await installReviewTaskFixtures(page, gameId);
-  await page.route(/\/review-rounds\/r2\/missing-media$/, (route) => {
+  await page.route(/\/review-rounds\/r2\/missing-media(?:\?.*)?$/, (route) => {
     asked++;
     return json(route, { status: 'asked' });
   });

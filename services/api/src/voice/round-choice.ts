@@ -1,17 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { decisionKeyFromMarker } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
-import { assignCommandAnswer } from '../commands/round-answer.js';
-import {
-  discardReviewDelivery,
-  deliverVerifiedReview,
-  queueReviewDelivery,
-  type ReviewDelivery,
-} from '../commands/review-delivery.js';
+import { assignCommandAnswer, releaseCommandAttempt } from '../commands/round-answer.js';
+import { deliverVerifiedReview, queueReviewDelivery, type ReviewDelivery } from '../commands/review-delivery.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
-import { releaseRoundCommand } from '../review-rounds/command-ownership.js';
 import { getRound } from '../review-rounds/store.js';
 import { readTaskSource } from '../review-rounds/task-provenance.js';
 import { ticketOpenForDelivery } from '../review-rounds/task-retirement.js';
@@ -55,22 +50,27 @@ export async function answerVoiceRoundChoice(
   )
     throw new Error('voice_round_scope_changed');
   if (!(await ticketOpenForDelivery(deps, `game:${game.id}`, input.ticket))) throw new Error('review_ticket_not_open');
-  const assignment =
-    assignCommandAnswer(deps.db, round, decision, game.ownerId, input.principal, input.option, undefined) ?? 'direct';
-  const delivery: ReviewDelivery = {
-    source: { kind: 'game', id: game.id },
-    repo: { owner: game.githubOwner, name: game.githubRepo },
-    ticket: input.ticket,
-    reviewRoundId: round.id,
-    decisionId: input.decisionId,
-    version: input.version,
-    principal: input.principal,
-    option: input.option,
-    text: `Creator review:\nSelected ${decision.options.find((option) => option.id === input.option)?.label ?? input.option}`,
-    forceMessage: true,
-    ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
-  };
-  const deliveryId = queueReviewDelivery(deps, delivery);
+  const { delivery, deliveryId } = deps.db.transaction((tx) => {
+    const assignment =
+      assignCommandAnswer(tx, round, decision, game.ownerId, input.principal, input.option, undefined) ?? 'direct';
+    const delivery: ReviewDelivery = {
+      source: { kind: 'game', id: game.id },
+      repo: { owner: game.githubOwner!, name: game.githubRepo! },
+      ticket: input.ticket,
+      reviewRoundId: round.id,
+      linkedRoundAnswer: true,
+      linkedRoundAttemptId: randomUUID(),
+      decisionId: input.decisionId,
+      version: input.version,
+      principal: input.principal,
+      option: input.option,
+      text: `Creator review:\nSelected ${decision.options.find((option) => option.id === input.option)?.label ?? input.option}`,
+      forceMessage: true,
+      ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
+    };
+    const deliveryId = queueReviewDelivery({ ...deps, db: tx }, delivery);
+    return { delivery, deliveryId };
+  });
   try {
     await client.answerAsCreator(input.decisionId, {
       ticket: input.ticket,
@@ -94,8 +94,7 @@ export async function answerVoiceRoundChoice(
           !latest.active_answer &&
           ['open', 'pending', 'deferred'].includes(latest.decision_status)))
     ) {
-      releaseRoundCommand(deps.db, game.id, round.id, input.decisionId);
-      discardReviewDelivery(deps, deliveryId);
+      releaseCommandAttempt(deps, game.id, round.id, input.decisionId, input.version, deliveryId);
     }
     throw error;
   }

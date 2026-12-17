@@ -9,7 +9,7 @@ import { StudioMenu } from './StudioMenu';
 const game = 'g_70000000-0000-4000-8000-000000000001';
 const ids = ['dec_0000000000000001', 'dec_0000000000000002'];
 const state = vi.hoisted(() => ({ tasks: [] as TaskItem[], reviews: [] as unknown[] }));
-const api = vi.hoisted(() => vi.fn(async (_path: string, _options?: unknown) => ({})));
+const api = vi.hoisted(() => vi.fn<(path: string, options?: unknown) => Promise<object>>(async () => ({})));
 vi.mock('../lib/api/client', async (original) => ({ ...(await original<typeof import('../lib/api/client')>()), api }));
 vi.mock('../features/build-chat/jobs', () => ({
   isTerminal: () => false,

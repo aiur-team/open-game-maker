@@ -917,11 +917,14 @@ describe('a registered game’s own Commands', () => {
     ]);
   });
   it('delivers a picked option and note to the waiting worker and exposes them in the ticket conversation', async () => {
-    const { app, deps, answerAsCreator } = await appWithAiur([
-      decision({
-        context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n${decisionKeyMarker('round-choice')}` },
-      }),
-    ]);
+    const item = decision({
+      context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n${decisionKeyMarker('round-choice')}` },
+    });
+    const { app, deps, answerAsCreator } = await appWithAiur([item]);
+    answerAsCreator.mockImplementation(async () => {
+      const sent = answerAsCreator.mock.calls.at(-1)![1] as { response: string };
+      item.answer = { custom_response: sent.response, actor: { kind: 'operator', id: ids.user } };
+    });
     postRound(deps.db, {
       id: 'round-choice',
       gameId: ids.game,

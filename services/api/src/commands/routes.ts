@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { AiurHttpError } from '@ogm/aiur-client';
 import { Hono } from 'hono';
@@ -15,14 +16,8 @@ import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/r
 import { tryRecordReview } from '../reviews/store.js';
 import { answerReportApproval, isReportDecision } from '../reports/approval.js';
 import { toGameCommand } from './aiur.js';
-import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance } from './advance.js';
-import {
-  queueReviewDelivery,
-  discardReviewDelivery,
-  deliverReview,
-  deliverVerifiedReview,
-  type ReviewDelivery,
-} from './review-delivery.js';
+import { currentRung, deliverQueuedAdvance, queueAdvance } from './advance.js';
+import { queueReviewDelivery, deliverReview, deliverVerifiedReview, type ReviewDelivery } from './review-delivery.js';
 import coreRoutes from './core.js';
 import missingMediaRoutes from './missing-media.js';
 import { isForCreator } from '../job-commands/correlate.js';
@@ -35,9 +30,8 @@ import {
   readReviewEpisode,
 } from '../review-rounds/answer-guard.js';
 import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '../review-rounds/store.js';
-import { releaseRoundCommand } from '../review-rounds/command-ownership.js';
 import { latestTaskRound } from '../review-rounds/task-links.js';
-import { assignCommandAnswer, roundAlreadyHandled } from './round-answer.js';
+import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
 import { requireCommandOwner } from './owner.js';
 import {
@@ -302,39 +296,48 @@ export default new Hono<ApiBindings>()
           decisionId,
           createdAt: new Date().toISOString(),
           principal: requirePrincipal(c, ['user']).userId,
-          ...(round?.ticket === canonical.ticket ? { reviewRoundId: round.id } : {}),
+          ...(round?.ticket === canonical.ticket
+            ? { reviewRoundId: round.id, version: body.version, linkedRoundAttemptId: randomUUID() }
+            : {}),
           ...(answerOption ? { option: answerOption } : { response: fields!.response }),
           ...(ledgerInput ? { ledgerInput } : {}),
         }
       : undefined;
     const pendingAdvanceId = pendingAdvance ? queueAdvance(deps, pendingAdvance) : undefined;
-    const principalId = requirePrincipal(c, ['user']).userId;
-    const assignment = assignCommandAnswer(
-      deps.db,
-      round,
-      decision,
-      game.ownerId,
-      principalId,
-      answerOption,
-      fields?.response,
-    );
-    const delivery: ReviewDelivery | undefined =
-      !advance && repo && (review || assignment)
-        ? {
-            source: { kind: 'game', id: game.id },
-            repo,
-            ticket: canonical.ticket,
-            ...(round?.ticket === canonical.ticket ? { reviewRoundId: round.id } : {}),
-            ...(assignment ? { forceMessage: true } : {}),
-            ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
-            decisionId,
-            version: body.version,
-            principal: requirePrincipal(c, ['user']).userId,
-            ...(answerOption ? { option: answerOption } : { response: fields!.response }),
-            text: `Creator review:\n${review ? reviewMessage(command.options, review) : `Selected ${command.options.find((option) => option.id === body.option_id)?.label ?? body.option_id}`}`,
-          }
-        : undefined;
-    const deliveryId = delivery ? queueReviewDelivery(deps, delivery) : undefined;
+    const { userId } = requirePrincipal(c, ['user']);
+    const { assignment, delivery, deliveryId } = deps.db.transaction((tx) => {
+      const assignment = assignCommandAnswer(tx, round, decision, game.ownerId, userId, answerOption, fields?.response);
+      const delivery: ReviewDelivery | undefined =
+        !advance && repo && (review || assignment)
+          ? {
+              source: { kind: 'game', id: game.id },
+              repo,
+              ticket: canonical.ticket!,
+              ...(round?.ticket === canonical.ticket
+                ? { reviewRoundId: round.id, linkedRoundAnswer: true, linkedRoundAttemptId: randomUUID() }
+                : {}),
+              ...(assignment ? { forceMessage: true } : {}),
+              ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
+              decisionId,
+              version: body.version,
+              principal: requirePrincipal(c, ['user']).userId,
+              ...(answerOption ? { option: answerOption } : { response: fields!.response }),
+              text: `Creator review:\n${review ? reviewMessage(command.options, review) : `Selected ${command.options.find((option) => option.id === body.option_id)?.label ?? body.option_id}`}`,
+            }
+          : undefined;
+      const deliveryId = delivery ? queueReviewDelivery({ ...deps, db: tx }, delivery) : undefined;
+      return { assignment, delivery, deliveryId };
+    });
+    const release = () =>
+      releaseCommandAttempt(
+        deps,
+        game.id,
+        assignment && round ? round.id : undefined,
+        decisionId,
+        body.version,
+        deliveryId,
+        pendingAdvanceId,
+      );
     try {
       // A review's answer is its like/dislike map; aiur takes one of an option or a response, never both.
       await client.answerAsCreator(decisionId, {
@@ -349,14 +352,9 @@ export default new Hono<ApiBindings>()
         ...(fields === undefined || singlePick ? { option: body.option_id } : { response: fields.response }),
       });
     } catch (error) {
-      if (assignment && round && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
-        releaseRoundCommand(deps.db, game.id, round.id, decisionId);
-      if (pendingAdvanceId && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
-        discardAdvance(deps, pendingAdvanceId);
+      if (error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status)) release();
       if (guard && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
         discardReviewAnswer(deps.db, game.id, canonical.ticket, guard);
-      if (deliveryId && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
-        discardReviewDelivery(deps, deliveryId);
       // Another writer answered first: aiur's status is final and the inbox refetches.
       if (error instanceof AiurHttpError && error.status === 409) {
         if (guard || assignment) {
@@ -368,8 +366,7 @@ export default new Hono<ApiBindings>()
             ['open', 'deferred', 'pending'].includes(latest.decision_status)
           ) {
             if (guard) discardReviewAnswer(deps.db, game.id, canonical.ticket, guard);
-            if (assignment && round) releaseRoundCommand(deps.db, game.id, round.id, decisionId);
-            if (deliveryId) discardReviewDelivery(deps, deliveryId);
+            release();
           }
         }
         return c.json({ status: 'conflict' as const, by: 'other' as const }, 409);

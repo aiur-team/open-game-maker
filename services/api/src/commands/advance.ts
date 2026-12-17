@@ -25,6 +25,8 @@ type PendingAdvance = {
   response?: string;
   ledgerInput?: RecordReviewInput;
   reviewRoundId?: string;
+  version?: number;
+  linkedRoundAttemptId?: string;
 };
 const pendingPrefix = 'command:advance:';
 const donePrefix = 'command:advance-done:';
@@ -54,7 +56,17 @@ function completeAdvance(deps: AppDeps, id: string, input: PendingAdvance): void
   unconfirmedLogged.delete(id);
   deps.db.transaction((tx) => {
     tx.insert(schema.appMeta)
-      .values({ key: completionKey(input), value: 'done' })
+      .values({
+        key: completionKey(input),
+        value: input.reviewRoundId
+          ? JSON.stringify({
+              source: input.source,
+              reviewRoundId: input.reviewRoundId,
+              decisionId: input.decisionId,
+              version: input.version,
+            })
+          : 'done',
+      })
       .onConflictDoNothing()
       .run();
     tx.delete(schema.appMeta).where(eq(schema.appMeta.key, id)).run();
