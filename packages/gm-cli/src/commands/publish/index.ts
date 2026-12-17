@@ -6,7 +6,6 @@ import {
   cpSync,
   existsSync,
   fstatSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -46,8 +45,13 @@ import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
 import { standaloneBlobGrants } from '../../standalone-blob-grants.js';
-import { checkPublishBinding } from '../../publish-binding.js';
-import { copyRegularTree } from '../../publish-cache.js';
+import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
+import {
+  copyPublishNpmCache,
+  copyRegularTree,
+  copyStandaloneDependencySeed,
+  resolvePublishPnpmStore,
+} from '../../publish-cache.js';
 import { publishAssetManifests, readPublishInventory } from '../../publish-inventory.js';
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
@@ -363,6 +367,7 @@ export const command: GmCommand = {
       commit = revParse('refs/remotes/origin/main');
       if (!commit) throw new CommandError(`origin/main does not name a commit in ${checkout}`);
     }
+    if (binding) assertForwardStandalonePublish(commit, facts, git);
     say(`building ${facts.repoPath || '.'} at ${commit}`);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
@@ -414,22 +419,11 @@ export const command: GmCommand = {
       const manager = recipe?.packageManager ?? 'pnpm';
       let storePath: string | undefined;
       if (manager === 'pnpm') {
-        // pnpm installs need its store; builds and tests need only its project registry.
-        // Resolve the host store outside the worktree so the game's .npmrc cannot choose a writable path.
-        const storeCommand = hostCommand('pnpm', { HOME: home });
-        const store = spawnSync(storeCommand.executable, ['store', 'path'], {
-          cwd: workRoot,
-          env: storeCommand.env,
-          encoding: 'utf8',
-          timeout: 60_000,
-        });
-        storePath = store.status === 0 ? store.stdout.trim() : '';
-        if (!isAbsolute(storePath)) {
-          throw new CommandError(
-            `cannot find the pnpm store: ${tail(`${store.stdout ?? ''}\n${store.stderr ?? ''}${store.error?.message ?? ''}`, 3) || '(no output)'}\nexit status ${store.status ?? 'none'}, signal ${store.signal ?? 'none'}`,
-          );
-        }
-        mkdirSync(join(storePath, 'projects'), { recursive: true });
+        const seed = binding ? join(scratch, 'pnpm-store') : undefined;
+        if (seed)
+          copyStandaloneDependencySeed(home, manager, `${facts.repo.owner}/${facts.repo.name}`, facts.slug, seed);
+        const storeCommand = hostCommand('pnpm', { HOME: home, ...(seed ? { npm_config_store_dir: seed } : {}) });
+        storePath = resolvePublishPnpmStore(storeCommand, workRoot, seed);
         childEnv.npm_config_store_dir = storePath;
       } else {
         delete childEnv.npm_config_store_dir;
@@ -517,21 +511,7 @@ export const command: GmCommand = {
       checks.push({ name: 'asset references', result: 'passed' });
       const pkg = readGamePackage(game, standalone);
       if (recipe) {
-        const { owner, name } = facts.repo;
-        if (
-          typeof owner !== 'string' ||
-          !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/u.test(owner) ||
-          typeof name !== 'string' ||
-          !/^[A-Za-z0-9._-]+$/u.test(name) ||
-          name === '.' ||
-          name === '..'
-        )
-          throw new CommandError('npm build recipe needs a registered repository owner and name');
-        const repoHash = createHash('sha256').update(`${owner}/${name}`.toLowerCase()).digest('hex');
-        const source = join(home, '.config', 'ogm', 'npm-cache', repoHash, facts.slug);
-        if (existsSync(source) && (realpathSync(source) !== source || !lstatSync(source).isDirectory()))
-          throw new CommandError('unsafe npm cache source');
-        copyRegularTree(source, npmCache);
+        copyPublishNpmCache(home, facts.repo, facts.slug, npmCache, !!binding);
         childEnv.npm_config_cache = npmCache;
         childEnv.npm_config_logs_max = '0';
       }

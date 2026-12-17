@@ -37,7 +37,7 @@ function onMain(checkout, commit, main) {
 function published(receipt, current) {
   if (
     current.gameId !== receipt.gameId ||
-    current.publishedBuildSha !== receipt.sha ||
+    current.servingBuildSha !== receipt.sha ||
     current.publishedReleaseId !== receipt.releaseId ||
     current.servingBuildId !== receipt.buildId
   )
@@ -126,23 +126,12 @@ export async function finishRelease({ target, head, base, publisher, executor, r
     const game = createHash('sha256').update(ci.gameId).digest('hex');
     const intentPath = join(intents, `${game}-${sha}.json`);
     const pending = join(state.dir, 'pending.json');
-    let publishStartedAt = new Date().toISOString();
-    try {
-      save(intentPath, {
-        gameId: ci.gameId,
-        head,
-        base,
-        sha,
-        startedAt: publishStartedAt,
-      });
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+    if (existsSync(intentPath)) {
       if (!existsSync(pending) || existsSync(state.release))
         throw new Error('merge already submitted; reconcile the existing publish before retrying');
       const intent = read(intentPath);
       if (intent.gameId !== ci.gameId || intent.sha !== sha || !Number.isFinite(Date.parse(intent.startedAt)))
         throw new Error('publish intent is invalid');
-      publishStartedAt = intent.startedAt;
       return finishReceipt(
         state,
         ci,
@@ -150,7 +139,7 @@ export async function finishRelease({ target, head, base, publisher, executor, r
         parseResult(JSON.stringify(read(pending)), ci, sha),
         publisher,
         target,
-        publishStartedAt,
+        intent.startedAt,
       );
     }
     const binding = Buffer.from(
@@ -164,6 +153,8 @@ export async function finishRelease({ target, head, base, publisher, executor, r
         daemonPort: target.port,
       }),
     ).toString('base64url');
+    const publishStartedAt = new Date().toISOString();
+    const intent = JSON.stringify({ gameId: ci.gameId, head, base, sha, startedAt: publishStartedAt });
     let output;
     try {
       output = run('bash', [
@@ -174,9 +165,15 @@ export async function finishRelease({ target, head, base, publisher, executor, r
         sha,
         publisher,
         binding,
+        intentPath,
+        intent,
       ]);
     } catch (error) {
       output = String(error.stdout ?? '');
+      if (!existsSync(intentPath)) {
+        if (output.trim()) process.stderr.write(`${output.trim()}\n`);
+        throw new Error('publish preflight failed; rerun after correcting the error');
+      }
       const result = parseResult(output, ci, sha);
       save(pending, result);
       throw new Error('publish is not complete; reconcile before retrying');
@@ -210,7 +207,12 @@ export async function verifyQa({ target, head, base, gm, health, gameHealth, roo
   return locked(state.lock, async () => {
     const release = receiptFor(target, head, base, state.release);
     published(release, currentFacts(publisher, target));
-    run(health, ['--repo', root]);
+    try {
+      run(health, ['--repo', root]);
+    } catch (error) {
+      if (error.status !== 75) throw error;
+      process.stderr.write('Release-health sweep has pending work. Checking the exact release.\n');
+    }
     try {
       run(gameHealth, ['--repo', root, '--game', release.gameId, '--build', release.buildId]);
     } catch (error) {

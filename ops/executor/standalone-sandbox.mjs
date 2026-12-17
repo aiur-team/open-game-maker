@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -45,25 +44,12 @@ function registeredRoots(data) {
   }
 }
 
-function dependencySeed(home, manager, target) {
-  const repoHash = createHash('sha256').update(target.repo.toLowerCase()).digest('hex');
-  const seed = join(home, '.config/ogm', manager === 'npm' ? 'npm-cache' : 'pnpm-ci-store', repoHash, target.slug);
-  const info = statSync(seed);
-  if (
-    !info.isDirectory() ||
-    info.uid !== process.getuid?.() ||
-    (info.mode & 0o077) !== 0 ||
-    realpathSync(seed) !== resolve(seed)
-  )
-    throw new Error('standalone CI dependency seed must be private and host-owned');
-  return seed;
-}
-
 export async function prepareSandbox(tree, state, target) {
   const { publishSandboxEnv, sandboxExecutable, sandboxPath, trustedExecutable, writePublishSandbox } =
     await import('../../packages/gm-cli/dist/publish-sandbox.js');
   const { hostEnv } = await import('../../packages/gm-cli/dist/commands/publish/index.js');
   const { forkBuildRecipe } = await import('../../packages/gm-cli/dist/fork-build.js');
+  const { copyStandaloneDependencySeed } = await import('../../packages/gm-cli/dist/publish-cache.js');
   const { readApiEnv } = await import('../bin/release-check-host.ts');
   const home = homedir();
   const workspaces = [target.checkout, tree];
@@ -81,7 +67,6 @@ export async function prepareSandbox(tree, state, target) {
   roots.push(target.checkout);
   if (roots.some((root) => inside(root, tree) || inside(tree, root) || inside(root, state) || inside(state, root)))
     throw new Error('candidate workspace overlaps a host asset store');
-  const seed = dependencySeed(home, manager, target);
   const scratch = mkdtempSync(join(state, 'sandbox-work-'));
   const profile = join(scratch, 'sandbox');
   const temp = join(scratch, 'tmp');
@@ -90,7 +75,7 @@ export async function prepareSandbox(tree, state, target) {
   try {
     mkdirSync(profile, { recursive: true, mode: 0o700 });
     mkdirSync(temp, { recursive: true, mode: 0o700 });
-    cpSync(seed, store, { recursive: true, mode: constants.COPYFILE_FICLONE, errorOnExist: true });
+    copyStandaloneDependencySeed(home, manager, target.repo, target.slug, store);
     mkdirSync(join(store, 'projects'), { recursive: true });
     writePublishSandbox(
       profile,

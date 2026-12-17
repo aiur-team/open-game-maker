@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 import type { JobPlan, Reservation } from '@ogm/contracts';
-import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { schema, type Db } from '@ogm/db';
+import { and, eq, type SQL } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
@@ -16,6 +16,28 @@ import { assertPublishBinding, parsePublishBinding } from './publish-binding.js'
 // The operator's publish job carries this creator id. It is shaped like a user id (`Id`) so the job reads like any
 // other in the game's history, and no user row carries it, so it never matches a member filter or an inbox.
 export const PUBLISH_ACTOR = 'u_00000000-0000-4000-8000-000000000000';
+
+/** A checked operator upload can finish before its staged build advances the release. */
+export function hasPendingOperatorRelease(db: Db, scope: SQL): boolean {
+  return (
+    db
+      .select({ id: schema.publishChecks.id })
+      .from(schema.publishChecks)
+      .innerJoin(schema.games, eq(schema.games.id, schema.publishChecks.gameId))
+      .innerJoin(schema.builds, eq(schema.builds.id, schema.publishChecks.buildId))
+      .innerJoin(schema.jobs, eq(schema.jobs.id, schema.builds.jobId))
+      .where(
+        and(
+          scope,
+          eq(schema.jobs.creatorId, PUBLISH_ACTOR),
+          eq(schema.jobs.state, 'done'),
+          eq(schema.builds.status, 'tested'),
+          eq(schema.publishChecks.publishResult, 'pending'),
+        ),
+      )
+      .get() !== undefined
+  );
+}
 
 export type PublishResult =
   | { state: 'done'; jobId: string; buildId: string }

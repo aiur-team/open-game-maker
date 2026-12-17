@@ -20,6 +20,7 @@ export type Facts = {
   publishedBuildSha: string | null;
   publishedReleaseId: string | null;
   servingBuildId: string | null;
+  servingBuildSha: string | null;
   publishedTag: string | null;
 };
 
@@ -73,6 +74,8 @@ export async function readFacts(api: string, token: string, slug: string, reques
   if (!gameId) throw new CommandError(`the API's answer for "${slug}" carried no game id`);
   if (repoPath == null)
     throw new UsageError(`game "${slug}" has no repository folder registered`, 'register the game first');
+  const serving = answer.servingBuild;
+  const servingRelease = serving?.releaseId && serving.releaseId === published?.releaseId ? serving : null;
   return {
     gameId,
     publishBindingVersion: answer.publishBindingVersion ?? null,
@@ -90,12 +93,8 @@ export async function readFacts(api: string, token: string, slug: string, reques
     previousBuildSha: answer.build?.gitSha ?? null,
     publishedBuildSha: answer.publishedBuild?.gitSha ?? null,
     publishedReleaseId: answer.publishedBuild?.releaseId ?? null,
-    servingBuildId:
-      answer.servingBuild?.releaseId &&
-      answer.servingBuild.releaseId === answer.publishedBuild?.releaseId &&
-      answer.servingBuild.gitSha === answer.publishedBuild.gitSha
-        ? (answer.servingBuild.id ?? null)
-        : null,
+    servingBuildId: servingRelease?.id ?? null,
+    servingBuildSha: servingRelease?.gitSha ?? null,
     publishedTag: answer.publishedBuild?.gitTag ?? null,
   };
 }

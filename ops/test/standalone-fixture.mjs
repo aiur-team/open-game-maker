@@ -46,7 +46,7 @@ function installTools({ dir, bin, bare, meta, factsPath, calls, assets, blobs, u
   const publisher = join(bin, 'publisher');
   executable(
     publisher,
-    `const fs=require('node:fs'); const a=process.argv.slice(2); const p=${JSON.stringify(factsPath)}; const f=JSON.parse(fs.readFileSync(p)); const transient=${JSON.stringify(join(dir, 'transient-facts'))}; if(a.includes('--check')) {fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({candidateGate:a})+'\\n'); if(${JSON.stringify(realGates)}) {const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(cli)},'publish',...a],{encoding:'utf8'});fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({policyStatus:r.status,policyOutput:r.stdout})+'\\n');process.stdout.write(r.stdout||'');process.stderr.write(r.stderr||'');process.exit(r.status??1)} const rejected=fs.existsSync(${JSON.stringify(join(dir, 'policy-fail'))}); console.log(JSON.stringify({allowed:!rejected,reasons:rejected?[{code:'secret',detail:'fixture refusal'}]:[]})); process.exit(0)} if(a.includes('--dry-run')) {if(f.publishedReleaseId==='rel_1'&&fs.existsSync(transient)){fs.unlinkSync(transient);process.exit(1)} console.log(JSON.stringify(f)); process.exit(0)} fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({publish:a})+'\\n'); const sha=a[a.indexOf('--sha')+1]; if(fs.existsSync(${JSON.stringify(join(dir, 'pending'))})) {console.log(JSON.stringify({state:'done',gameId:f.gameId,sha,buildId:'build_1',artifactSha256:'e'.repeat(64),publishResult:'pending'})); process.exit(1)} Object.assign(f,{publishedBuildSha:sha,publishedReleaseId:'rel_1',servingBuildId:'build_1'}); fs.writeFileSync(p,JSON.stringify(f)); const noisy=fs.existsSync(${JSON.stringify(join(dir, 'noisy'))}); if(noisy) console.error('attention: {"error":"review post failed"}'); console.log(JSON.stringify({state:'done',gameId:f.gameId,sha,buildId:'build_1',artifactSha256:'e'.repeat(64),...(noisy?{prototypeReview:{state:'failed'}}:{})}));`,
+    `const fs=require('node:fs'); const a=process.argv.slice(2); const p=${JSON.stringify(factsPath)}; const f=JSON.parse(fs.readFileSync(p)); const transient=${JSON.stringify(join(dir, 'transient-facts'))}; if(a.includes('--check')) {fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({candidateGate:a})+'\\n'); if(${JSON.stringify(realGates)}) {const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(cli)},'publish',...a],{encoding:'utf8'});fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({policyStatus:r.status,policyOutput:r.stdout})+'\\n');process.stdout.write(r.stdout||'');process.stderr.write(r.stderr||'');process.exit(r.status??1)} const rejected=fs.existsSync(${JSON.stringify(join(dir, 'policy-fail'))}); console.log(JSON.stringify({allowed:!rejected,reasons:rejected?[{code:'secret',detail:'fixture refusal'}]:[]})); process.exit(0)} if(a.includes('--dry-run')) {if(f.publishedReleaseId==='rel_1'&&fs.existsSync(transient)){fs.unlinkSync(transient);process.exit(1)} console.log(JSON.stringify(f)); process.exit(0)} fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({publish:a})+'\\n'); const sha=a[a.indexOf('--sha')+1]; if(fs.existsSync(${JSON.stringify(join(dir, 'pending'))})) {console.log(JSON.stringify({state:'done',gameId:f.gameId,sha,buildId:'build_1',artifactSha256:'e'.repeat(64),publishResult:'pending'})); process.exit(1)} Object.assign(f,{servingBuildSha:sha,publishedReleaseId:'rel_1',servingBuildId:'build_1'}); fs.writeFileSync(p,JSON.stringify(f)); const noisy=fs.existsSync(${JSON.stringify(join(dir, 'noisy'))}); if(noisy) console.error('attention: {"error":"review post failed"}'); console.log(JSON.stringify({state:'done',gameId:f.gameId,sha,buildId:'build_1',artifactSha256:'e'.repeat(64),...(noisy?{prototypeReview:{state:'failed'}}:{})}));`,
   );
   const gm = join(bin, 'gm');
   executable(
@@ -56,7 +56,7 @@ function installTools({ dir, bin, bare, meta, factsPath, calls, assets, blobs, u
   const health = join(bin, 'health');
   executable(
     health,
-    `require('node:fs').appendFileSync(${JSON.stringify(calls)},JSON.stringify({health:process.argv.slice(2)})+'\\n');`,
+    `const fs=require('node:fs'); const code=${JSON.stringify(join(dir, 'health-exit'))}; fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({health:process.argv.slice(2)})+'\\n'); if(fs.existsSync(code)) process.exit(Number(fs.readFileSync(code,'utf8')));`,
   );
   const gameHealth = join(bin, 'game-health');
   executable(
@@ -295,6 +295,7 @@ export function fixture({ manager = 'pnpm', testScript = 'true', realGates = fal
     daemonPort: 4210,
     repo: { owner: 'example', name: 'lantern' },
     publishedBuildSha: base,
+    servingBuildSha: base,
     publishedReleaseId: 'rel_old',
     servingBuildId: 'build_old',
   });

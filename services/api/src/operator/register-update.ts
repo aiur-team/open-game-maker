@@ -3,7 +3,7 @@ import { and, eq, notInArray, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
-import { PUBLISH_ACTOR } from './publish.js';
+import { hasPendingOperatorRelease, PUBLISH_ACTOR } from './publish.js';
 
 type Registration = {
   title: string;
@@ -37,10 +37,8 @@ export function updateOperatorRegistration(
         (body.visibility !== undefined && liveGame.visibility !== body.visibility);
       if (changesDaemon || changesGame) {
         const scope = changesDaemon
-          ? and(
-              sql`lower(${schema.games.githubOwner}) = ${body.repo.owner.toLowerCase()}`,
-              sql`lower(${schema.games.githubRepo}) = ${body.repo.name.toLowerCase()}`,
-            )
+          ? sql`lower(${schema.games.githubOwner}) = ${body.repo.owner.toLowerCase()}
+                AND lower(${schema.games.githubRepo}) = ${body.repo.name.toLowerCase()}`
           : eq(schema.games.id, liveGame.id);
         const publishing = tx
           .select({ id: schema.jobs.id })
@@ -54,7 +52,7 @@ export function updateOperatorRegistration(
             ),
           )
           .get();
-        if (publishing) throw new HttpError(409, 'publish_binding_in_use');
+        if (publishing || hasPendingOperatorRelease(tx, scope)) throw new HttpError(409, 'publish_binding_in_use');
       }
       tx.update(schema.gameDaemons)
         .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })

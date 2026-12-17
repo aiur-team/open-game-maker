@@ -2,15 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import type { GmContext } from '../src/command.js';
+import { command } from '../src/commands/publish/index.js';
 import { checkPublishBinding } from '../src/publish-binding.js';
-import { gm } from './helpers.js';
 
 it('rejects an expected binding in non-publishing modes', async () => {
-  for (const mode of ['--check', '--dry-run']) {
-    const result = await gm(['publish', 'fixture', mode, '--expected-binding', 'encoded']);
-    expect(result.code).not.toBe(0);
-    expect(result.err.join(' ')).toContain('--expected-binding requires a publish');
-  }
+  for (const mode of ['check', 'dry-run'])
+    await expect(
+      command.run({} as GmContext, ['fixture'], { [mode]: true, 'expected-binding': 'encoded' }),
+    ).rejects.toThrow('--expected-binding requires a publish');
 });
 
 it('binds a standalone publish to the verified game, repository, checkout and daemon', () => {

@@ -112,6 +112,7 @@ async function checkCandidate(tree, state, before, registration, head, base) {
       throw new Error('candidate source changed during CI');
   };
   verify();
+  process.stderr.write(`Checking ${target.repo}#${target.pr} head ${head} against main base ${base}\n`);
   const steps = await locked(join(state.root, 'ci.lock'), () =>
     rootGates(tree, state.dir, target, verify, join(state.root, 'ci-worker.lock')),
   );
