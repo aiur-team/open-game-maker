@@ -91,10 +91,20 @@ function numbered(commands: readonly GameCommand[]): GameCommand[] {
 
 // The glossy review surface: the games screen's drifting glows behind glass, with the app's own header for
 // getting around.
-function ReviewFrame({ head, headClass, children }: { head?: ReactNode; headClass?: string; children?: ReactNode }) {
+function ReviewFrame({
+  head,
+  headClass,
+  glow,
+  children,
+}: {
+  head?: ReactNode;
+  headClass?: string;
+  glow?: 'studio' | 'canvas';
+  children?: ReactNode;
+}) {
   return (
     <div className="review-screen">
-      <GlowBackdrop presentation={head ? 'studio' : 'canvas'} />
+      <GlowBackdrop presentation={glow ?? (head ? 'studio' : 'canvas')} />
       {head && (
         <GlassPinnedNav className={['review-screen-head', headClass].filter(Boolean).join(' ')}>{head}</GlassPinnedNav>
       )}
@@ -105,8 +115,8 @@ function ReviewFrame({ head, headClass, children }: { head?: ReactNode; headClas
 
 function CloseButton({ onClose }: { onClose(): void }) {
   return (
-    <GlassOrb className="review-screen-close" onClick={onClose} aria-label="Close">
-      <Icon name="close" />
+    <GlassOrb className="review-screen-close" material="canvas" onClick={onClose} aria-label="Close">
+      <Icon name="canvasClose" size={18} />
     </GlassOrb>
   );
 }
@@ -123,6 +133,7 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
   return (
     <ReviewFrame
       headClass="review-screen-list-head"
+      glow="canvas"
       head={
         <>
           <h1>Reviews</h1>
@@ -156,6 +167,7 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
         ) : null}
         {rows.length > 0 ? (
           <ReviewRows
+            canvas
             commands={rows}
             hrefOf={(command) => reviewPath(slug, command.review_number!)}
             actions={(command) =>

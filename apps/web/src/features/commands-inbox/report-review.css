@@ -54,7 +54,7 @@
 
 .report-review-meta {
   margin: 0;
-  color: var(--muted);
+  color: var(--ogm-ink-muted);
   font: 700 13px/1.4 var(--body);
 }
 
@@ -110,9 +110,6 @@
   display: grid;
   gap: 8px;
   margin-top: auto;
-  padding: 12px;
-  border: 1px solid var(--ogm-role-needs-you);
-  border-radius: var(--ogm-radius-lg);
 }
 .report-review-action {
   display: flex;
@@ -123,7 +120,7 @@
   min-width: 132px;
 }
 .report-review-action span {
-  color: var(--muted);
+  color: var(--ogm-ink-muted);
   font: 700 13px/1.3 var(--body);
 }
 .report-review-sent {
@@ -135,6 +132,10 @@
   font: 600 24px/1.15 var(--display);
 }
 .report-review-sent p {
-  margin: 12px 0;
-  color: var(--muted);
+  margin: 12px 0 0;
+  color: var(--ogm-ink-muted);
+  font: 600 15px/1.35 var(--body);
+}
+.report-review-sent .ogm-glass-button {
+  margin-top: 12px;
 }

@@ -79,7 +79,8 @@ describe('bug report review', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
     expect(await screen.findByText('Needs info sent')).toBeVisible();
-    expect(screen.getByText('Needs info sent')).toHaveClass('ogm-status-done');
+    // The ReportReviewSent board (Kevin 12-17: copy it exactly) heads the sent state with plain text, not a status pill.
+    expect(screen.getByRole('heading', { name: 'Needs info sent' })).not.toHaveClass('ogm-status-done');
     expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'needs_info');
     expect(onAnswered).toHaveBeenCalledWith('needs_info');
   });

@@ -12,6 +12,7 @@ import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
+import './glass-canvas-button.css';
 import './glass-quiet-orb.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
@@ -35,8 +36,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
-  /** The catalogue's darker secondary button material. */
-  material?: 'catalogue';
+  /** The catalogue's darker secondary button material, or the UX canvas's plain `.btn` (screens ported from it). */
+  material?: 'catalogue' | 'canvas';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -76,6 +77,7 @@ export function GlassButton({
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
         material === 'catalogue' && 'ogm-button-catalogue',
+        material === 'canvas' && 'ogm-button-canvas',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
@@ -96,6 +98,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   glow?: boolean;
   /** A deeper translucent fill keeps glass orbs readable over game artwork. */
   overArtwork?: boolean;
+  /** The UX canvas's plain `.orb`, for screens ported from a canvas board. */
+  material?: 'canvas';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -109,6 +113,7 @@ export function GlassOrb({
   badge,
   glow,
   overArtwork,
+  material,
   pressed,
   className,
   type = 'button',
@@ -129,6 +134,7 @@ export function GlassOrb({
         classes(
           glow === false && 'ogm-no-action-glow',
           overArtwork && 'ogm-orb-over-artwork',
+          material === 'canvas' && 'ogm-orb-canvas',
           pressed !== undefined && 'ogm-toggle',
           className,
         ),

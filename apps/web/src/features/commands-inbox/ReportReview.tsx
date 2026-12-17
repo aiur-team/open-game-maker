@@ -2,7 +2,7 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import type { GameCommand } from '@ogm/contracts';
 
-import { GlassButton, GlassOrb, GlassStatus, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { queryClient } from '../../app/query';
 import { ApiError } from '../../lib/api/client';
@@ -83,13 +83,13 @@ export function ReportReview({
     <div className="report-review">
       <GlowBackdrop presentation="canvas" />
       <header className="report-review-top">
-        <GlassOrb size="sm" aria-label="Close" disabled={sending} onClick={onClose}>
-          <Icon name="close" />
+        <GlassOrb size="sm" material="canvas" aria-label="Close" disabled={sending} onClick={onClose}>
+          <Icon name="canvasClose" size={18} />
         </GlassOrb>
         <h1>Bug report</h1>
         {onNext && !sent && !saved ? (
-          <GlassOrb size="sm" aria-label="Next decision" disabled={sending} onClick={onNext}>
-            <Icon name="caretRight" />
+          <GlassOrb size="sm" material="canvas" aria-label="Next decision" disabled={sending} onClick={onNext}>
+            <Icon name="canvasNext" size={18} />
           </GlassOrb>
         ) : (
           <span aria-hidden="true" />
@@ -107,17 +107,13 @@ export function ReportReview({
         {sent || saved ? (
           <div className="report-review-sent" role="status">
             <h2>
-              {(saved ?? sent) === 'already_answered' ? (
-                'Already answered'
-              ) : (
-                <GlassStatus tone="done">
-                  {(saved ?? sent) === 'needs_info'
-                    ? 'Needs info sent'
-                    : (saved ?? sent) === 'approve'
-                      ? 'Approved'
-                      : 'Declined'}
-                </GlassStatus>
-              )}
+              {(saved ?? sent) === 'already_answered'
+                ? 'Already answered'
+                : (saved ?? sent) === 'needs_info'
+                  ? 'Needs info sent'
+                  : (saved ?? sent) === 'approve'
+                    ? 'Approved'
+                    : 'Declined'}
             </h2>
             <p>
               {(saved ?? sent) === 'already_answered'
@@ -146,11 +142,12 @@ export function ReportReview({
                 />
                 <GlassOrb
                   size="sm"
+                  material="canvas"
                   className="report-review-open"
                   aria-label="Open full screenshot"
                   onClick={() => window.open(report.screenshot!.url, '_blank', 'noopener,noreferrer')}
                 >
-                  <Icon name="activityExternal" />
+                  <Icon name="canvasOpen" size={18} />
                 </GlassOrb>
               </div>
             )}
@@ -158,6 +155,7 @@ export function ReportReview({
               <section className="report-review-details">
                 <GlassButton
                   tone="ghost"
+                  material="canvas"
                   size="sm"
                   aria-expanded={detailsOpen}
                   onClick={() => setDetailsOpen(!detailsOpen)}
@@ -199,6 +197,7 @@ export function ReportReview({
                 <div className="report-review-action" key={id}>
                   <GlassButton
                     tone={id === 'approve' ? 'warn' : 'glass'}
+                    material="canvas"
                     size="sm"
                     disabled={sending}
                     onClick={() => void submit(id)}

@@ -1,3 +1,4 @@
+import { CANVAS_ICONS } from './canvas-icons';
 // Icons: Phosphor duotone (MIT, phosphoricons.com), inlined from prototypes/studio-v0/icons.js plus close, paperclip, carets
 // and send. The line icons (menu circles: volume, bug, energy, build, decisions, credits, sign out, admin, game actions)
 // and the duotone tag icons for pixel art, turn-based and story, and the Tabletop genre pawn, are drawn here.
@@ -492,7 +493,7 @@ const CENTRE: Record<string, [number, number]> = {
 };
 
 export const ICONS: Record<string, string> = Object.fromEntries(
-  Object.entries(artwork).map(([name, icon]) => {
+  Object.entries({ ...artwork, ...CANVAS_ICONS }).map(([name, icon]) => {
     const [x, y] = CENTRE[name] ?? [0, 0];
     return [name, icon.replace('viewBox="0 0 256 256"', `viewBox="${x} ${y} 256 256"`)];
   }),

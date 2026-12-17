@@ -1,0 +1,48 @@
+/*
+ * The UX canvas's plain controls, for screens ported from a canvas board (Kevin 12-17: copy the board exactly). Values
+ * are the canvas's own (docs/design/ux-canvas/project/glass.css `.btn`, `.btn.warn`, `.btn.ghost`, `.orb`): a 1 px edge
+ * and its sharp gloss instead of the glass rim. Dark theme only, like the canvas.
+ */
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-canvas {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: var(--gloss), rgba(14, 13, 20, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 6px 18px rgba(0, 0, 0, 0.25);
+}
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+  :is(.ogm-glass-button.ogm-button-canvas, .ogm-glass-orb.ogm-orb-canvas)::after {
+  content: none;
+}
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+  .ogm-glass-button.ogm-button-canvas:is(
+    .ogm-tone-go,
+    .ogm-tone-create,
+    .ogm-tone-warn,
+    .ogm-tone-info,
+    .ogm-tone-danger
+  ) {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: var(--gloss), var(--ogm-action-color);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-canvas.ogm-tone-ghost {
+  border-color: var(--ogm-ink-rule);
+  background: transparent;
+  box-shadow: none;
+}
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass {
+  border: 1px solid var(--orb-edge);
+  background: var(--gloss), var(--ogm-component-orb-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 22px rgba(0, 0, 0, 0.3);
+}
+
+/* The canvas's report list row (ReportReviewList `.report-link`): a flat ink edge and fill, no shine or drop shadow.
+   Draft and sent rows keep their state colour. */
+.ogm-canvas-row:not([data-state='draft'], [data-state='sent']) {
+  border: 1.5px solid rgba(242, 234, 214, 0.35);
+  background: rgba(42, 40, 50, 0.72);
+  box-shadow: none;
+}

@@ -118,16 +118,23 @@ function ReportNotice({ toast }: { toast: Toast }) {
         <div className="report-notice-actions">
           <GlassOrb
             size="sm"
+            material="canvas"
             aria-label={
               game ? `Open ${game.gameTitle}` : contextStatus === 'error' ? 'Retry opening game' : 'Open games'
             }
             disabled={busy || contextStatus === 'loading'}
             onClick={() => void acknowledge(true)}
           >
-            <Icon name="games" />
+            <Icon name="canvasGames" size={18} />
           </GlassOrb>
-          <GlassOrb size="sm" aria-label="Dismiss notification" disabled={busy} onClick={() => void acknowledge(false)}>
-            <Icon name="close" />
+          <GlassOrb
+            size="sm"
+            material="canvas"
+            aria-label="Dismiss notification"
+            disabled={busy}
+            onClick={() => void acknowledge(false)}
+          >
+            <Icon name="canvasClose" size={18} />
           </GlassOrb>
         </div>
       }

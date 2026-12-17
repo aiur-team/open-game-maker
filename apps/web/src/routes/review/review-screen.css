@@ -58,6 +58,11 @@
   white-space: nowrap;
 }
 
+.review-screen-list-head h1 {
+  font: 700 22px/1.1 var(--display);
+  text-shadow: none;
+}
+
 .review-screen-step {
   display: grid;
   flex: none;
