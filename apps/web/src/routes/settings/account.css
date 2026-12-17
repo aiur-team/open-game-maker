@@ -48,12 +48,7 @@
   padding: calc(80px + var(--safe-t, 0px)) 14px calc(14px + var(--safe-b, 0px));
 }
 .account-profile {
-  --ogm-component-rim: linear-gradient(
-    to bottom,
-    var(--access-art-32),
-    color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent) 45%,
-    var(--access-art-33)
-  );
+  --ogm-component-rim: var(--ogm-component-pane-edge);
   display: flex;
   align-items: center;
   gap: 14px;
