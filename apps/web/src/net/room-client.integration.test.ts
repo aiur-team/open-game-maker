@@ -17,10 +17,10 @@ import { signGrant } from '@ogm/room-protocol';
 import { createRoomsServer } from '@ogm/rooms';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createRoomConnection } from './index';
 import { RoomClient } from './room-client';
 import { attachBridgeForwarding } from './bridge-forwarding';
 import { createRoomStore } from './room-store';
-import { WatcherSync } from './watcher-sync';
 
 const grantSecret = 'rooms-integration-grant-secret-32-bytes';
 const pin: RoomPin = { gameId: 'game-integration', branchId: 'main', buildId: 'build-1' };
@@ -174,18 +174,15 @@ describe('RoomClient with GameRoom', () => {
       store: ownerStore,
       clientFactory: () => testServer!.sdk,
     });
-    const watcher = new RoomClient({
-      roomsUrl: `ws://127.0.0.1:${port}`,
-      store: watcherStore,
-      clientFactory: () => testServer!.sdk,
-    });
     const appliedRevisions = new Set<number>();
     const applyListeners = new Set<() => void>();
     const subscribeToApply = (listener: () => void) => {
       applyListeners.add(listener);
       return () => applyListeners.delete(listener);
     };
-    const sync = new WatcherSync({
+    const watcherConnection = createRoomConnection({
+      roomsUrl: `ws://127.0.0.1:${port}`,
+      clientFactory: () => testServer!.sdk,
       bridge: {
         send: (envelope) => {
           if (envelope.t !== 'design.apply') return;
@@ -196,15 +193,10 @@ describe('RoomClient with GameRoom', () => {
       fetchSnapshot: async () => ({ rev: 0, doc: initialDoc }),
       store: watcherStore,
     });
-    watcher.subscribe((message) => {
-      if (message.t === 'welcome') void sync.onWelcome(message.state);
-      if (message.t === 'design.tx') sync.onTransaction(message.tx);
-      if (message.t === 'resync') void sync.onResync(message.fromRev);
-    });
 
     await Promise.all([
       owner.join({ roomId: room.roomId, grant: ownerGrant, pin, expiresAt: Date.now() + 600_000 }),
-      watcher.join({ roomId: room.roomId, grant: watcherGrant, pin, expiresAt: Date.now() + 600_000 }),
+      watcherConnection.client.join({ roomId: room.roomId, grant: watcherGrant, pin, expiresAt: Date.now() + 600_000 }),
     ]);
     /* A protocol-2 join sends the seat table beside the welcome, and the real room/socket setup runs beside
      * eighteen jsdom files; the existing 25 s test budget covers setup and all sync revisions under load. */
@@ -220,11 +212,11 @@ describe('RoomClient with GameRoom', () => {
       hostDoc = apply(hostDoc, patches);
       ownerStore.getState().publishTransaction(transaction(rev, patches));
       await waitForSignal(subscribeToApply, () => appliedRevisions.has(rev));
-      expect(sync.appliedRev).toBe(rev);
-      expect(sync.doc).toEqual(hostDoc);
+      expect(watcherConnection.watcher?.appliedRev).toBe(rev);
+      expect(watcherConnection.watcher?.doc).toEqual(hostDoc);
     }
 
-    await Promise.all([watcher.leave(), owner.leave()]);
+    await Promise.all([watcherConnection.destroy(), owner.leave()]);
   }, 25_000);
 });
 
