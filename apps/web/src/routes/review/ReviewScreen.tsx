@@ -115,7 +115,7 @@ function CloseButton({ onClose }: { onClose(): void }) {
 function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
   const navigate = useNavigate();
   const { data: session } = useSession();
-  const { commands, isPending } = useGameCommands(gameId);
+  const { commands, isPending, isError, accessDenied, refetch } = useGameCommands(gameId);
   useServerDrafts(gameId);
   const rows = numbered(commands);
   const previews = usePreviews(gameId);
@@ -148,6 +148,12 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
             Previews could not be loaded.
           </p>
         ) : null}
+        {isError && !accessDenied && rows.length === 0 ? (
+          <div className="review-screen-state">
+            <p role="alert">Reviews could not be loaded.</p>
+            <GlassButton onClick={() => void refetch()}>Retry</GlassButton>
+          </div>
+        ) : null}
         {rows.length > 0 ? (
           <ReviewRows
             commands={rows}
@@ -164,8 +170,13 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
               )
             }
           />
-        ) : isPending || previews.isPending || previews.isError || rounds.isPending || rounds.isError ? null : (previews
-            .data?.previews.length ?? 0) === 0 && (rounds.data?.rounds?.length ?? 0) === 0 ? (
+        ) : isPending ||
+          (isError && !accessDenied) ||
+          previews.isPending ||
+          previews.isError ||
+          rounds.isPending ||
+          rounds.isError ? null : (previews.data?.previews.length ?? 0) === 0 &&
+          (rounds.data?.rounds?.length ?? 0) === 0 ? (
           <p className="review-screen-state" role="status">
             No reviews right now.
           </p>

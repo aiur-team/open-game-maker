@@ -109,6 +109,16 @@ it('says there is nothing to review, not an error, for a review that is not open
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
+// A failed read of the game's reviews must not claim the list is empty.
+it('offers Retry, not the empty copy, when the game’s reviews fail to load', async () => {
+  serve(new ApiError(500, { error: 'boom' }));
+  renderAt('/blobs/review');
+
+  expect(await screen.findByText('Reviews could not be loaded.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
+  expect(screen.queryByText('No reviews right now.')).not.toBeInTheDocument();
+});
+
 // Retrying cannot help a review this account may not see, so it gets the plain copy and no Retry.
 it('shows plain copy without Retry when the reviews are not open to this account', async () => {
   serve(new ApiError(403, { error: 'forbidden' }));
