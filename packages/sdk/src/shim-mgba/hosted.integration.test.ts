@@ -116,6 +116,28 @@ function checkOpposingDirections(runtime: Awaited<ReturnType<typeof launch>>, in
   runtime.clock.advance(20);
 }
 
+function checkSameTickRelease(runtime: Awaited<ReturnType<typeof launch>>, input: ReturnType<typeof vi.fn>) {
+  input.mockClear();
+  const frame = (tick: number, a: boolean) =>
+    message('input.frame', { playerIndex: 0, tick, source: 'gamepad', actions: { a } });
+  frame(1, true);
+  runtime.clock.advance(20);
+  message('lifecycle.pause', {});
+  message('lifecycle.resume', {});
+  runtime.clock.advance(20);
+  frame(2, false);
+  frame(3, true);
+  runtime.clock.advance(20);
+  frame(4, false);
+  runtime.clock.advance(20);
+  expect(input.mock.calls.filter(([, button]) => button === 8)).toEqual([
+    [0, 8, 1],
+    [0, 8, 0],
+    [0, 8, 1],
+    [0, 8, 0],
+  ]);
+}
+
 function checkIgnoredShortcut(runtime: Awaited<ReturnType<typeof launch>>, input: ReturnType<typeof vi.fn>) {
   const canvas = document.getElementById('game')!;
   const frame = (tick: number, a: boolean) => {
@@ -309,6 +331,7 @@ it('routes START through one host pause and a native button pulse after menu res
     expect(module.callMain).toHaveBeenCalledOnce();
     checkHostedSave(runtime, module._cmd_savefiles);
     checkHeldInputs(runtime, input);
+    checkSameTickRelease(runtime, input);
     checkOpposingDirections(runtime, input);
     checkIgnoredShortcut(runtime, input);
     checkCanvasBlur(runtime, input);

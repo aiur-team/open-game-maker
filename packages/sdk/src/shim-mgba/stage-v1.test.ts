@@ -17,6 +17,7 @@ function syntheticGlue(): string {
     'canvas.addEventListener("ogm-test",listener);',
     'var listenOnce=(object,event,func)=>object.addEventListener(event,func,{once:true});',
     'listenOnce(document,"ogm-once",listener);',
+    'Module.testAudio=ctx=>listenOnce(document,"ogm-audio",()=>{if(ctx.state==="suspended")ctx.resume()});',
     'Promise.resolve(battery).then(function(battery){',
     'battery.addEventListener("ogm-test",listener);'.repeat(2),
     '});',
@@ -44,6 +45,7 @@ it('requires the pinned core anchors and adds host input and lifecycle hooks', (
   expect(() => patchMgbaV1(source.replace('var keyEventHandlerFunc=e=>{', ''))).toThrow(/keyboard/i);
   expect(() => patchMgbaV1(`${source}Module["FS"]=FS;`)).toThrow(/lifecycle/i);
   expect(() => patchMgbaV1(source.replace('document.addEventListener(', 'document.other('))).toThrow(/document/i);
+  expect(() => patchMgbaV1(source.replace('ctx.resume()', 'ctx.other()'))).toThrow(/audio resume/i);
 });
 
 it('removes native listeners and timers on disposal, including a late battery response', async () => {
@@ -95,11 +97,25 @@ it('removes native listeners and timers on disposal, including a late battery re
     () => {},
     () => 0,
     request,
-  ) as { ogmDispose(): void; ogmHostInput: boolean; testKey(event: object): void };
+  ) as {
+    ogmDispose(): void;
+    ogmHostInput: boolean;
+    testKey(event: object): void;
+    testAudio(context: { state: 'suspended'; resume(): Promise<void> }): void;
+  };
   module.ogmHostInput = true;
   module.testKey({ isTrusted: true });
   expect(listener).not.toHaveBeenCalled();
+  let rejectResume!: (error: Error) => void;
+  const pendingResume = new Promise<void>((_resolve, reject) => (rejectResume = reject));
+  // The fixture handles the rejection separately so a missing glue handler fails the assertion directly.
+  void pendingResume.catch(() => {});
+  const handleResumeFailure = vi.spyOn(pendingResume, 'catch');
+  module.testAudio({ state: 'suspended', resume: () => pendingResume });
+  documentTarget.dispatchEvent(new Event('ogm-audio'));
+  expect(handleResumeFailure).toHaveBeenCalledOnce();
   module.ogmDispose();
+  rejectResume(new Error('Audio context closed'));
   finishWake({ release });
   await Promise.resolve();
   for (const target of [windowTarget, documentTarget, canvas, battery]) target.dispatchEvent(new Event('ogm-test'));

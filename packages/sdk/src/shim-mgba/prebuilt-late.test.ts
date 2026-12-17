@@ -5,7 +5,11 @@ import { makeMemfs } from '../external/storage/test-fixture.js';
 import type { ShimHostV1 } from '../shim-core/contract.js';
 import { bootMgbaV1, type MgbaV1Config } from './prebuilt.js';
 
-function fixture(onPlaybackStarted?: () => void, allowLate = true) {
+function fixture(
+  onPlaybackStarted?: () => void,
+  allowLate = true,
+  separate?: { loading: Promise<void>; late: Promise<SaveData<string | null>> },
+) {
   document.body.innerHTML = '<canvas id="game"></canvas>';
   const fs = makeMemfs();
   const module = {
@@ -48,7 +52,7 @@ function fixture(onPlaybackStarted?: () => void, allowLate = true) {
     settings: { onChange: () => () => undefined },
     onInput: () => () => undefined,
     startupRestore: allowLate
-      ? { kind: 'pending', wait: () => pending, late: () => pending, releaseHold }
+      ? { kind: 'pending', wait: () => pending, late: () => separate?.late ?? pending, releaseHold }
       : { kind: 'pending', wait: () => pending },
     loadProgress() {},
     reportError,
@@ -83,6 +87,7 @@ function fixture(onPlaybackStarted?: () => void, allowLate = true) {
   const runtime = bootMgbaV1(config, host, {
     fetchFile: async () => new Response(Uint8Array.of(1)),
     loadClassic: async () => {
+      await separate?.loading;
       Reflect.set(
         globalThis,
         'EJS_Runtime',
@@ -167,6 +172,30 @@ it('reports a rejected late restore to the direct V1 host', async () => {
     reject(new Error('host restore failed'));
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledExactlyOnceWith('runtime'));
   } finally {
+    runtime.dispose();
+  }
+});
+
+it('observes a separate late restore rejection while the core is still loading', async () => {
+  let finishLoading!: () => void;
+  let rejectLate!: (error: Error) => void;
+  const loading = new Promise<void>((resolve) => {
+    finishLoading = resolve;
+  });
+  const late = new Promise<SaveData<string | null>>((_resolve, reject) => {
+    rejectLate = reject;
+  });
+  const { runtime, releaseHold, reportError } = fixture(undefined, true, { loading, late });
+  try {
+    await vi.waitFor(() => expect(releaseHold).toHaveBeenCalledOnce());
+    rejectLate(new Error('host restore failed during runtime loading'));
+    // The promise must have a rejection handler before yielding to the next task.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finishLoading();
+    await runtime.startup;
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledExactlyOnceWith('runtime'));
+  } finally {
+    finishLoading();
     runtime.dispose();
   }
 });

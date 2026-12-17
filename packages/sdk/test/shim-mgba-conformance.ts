@@ -14,6 +14,7 @@ import { createMgbaSavePort } from '../src/shim-mgba/save.js';
 import { createSramStore } from '../src/shim-mgba/sram.js';
 
 const sample: ShimSaveSample = { format: 1, bytes: [1, 2, 3, 4], slot: 'sram' };
+const savePath = '/data/saves/mGBA/game.srm';
 const viewport: Viewport = {
   w: 320,
   h: 240,
@@ -150,6 +151,11 @@ function observation(): ShimObservation {
 
 function nativePeer(observed: ShimObservation, order: ShimObservation['order'][number][]) {
   const fs = makeMemfs();
+  const write = fs.writeFile.bind(fs);
+  fs.writeFile = (path, data) => {
+    write(path, data);
+    if (path === savePath) order.push('restore');
+  };
   let paused = false;
   let audio: FakeAudio | undefined;
   const module = {
@@ -173,8 +179,9 @@ function nativePeer(observed: ShimObservation, order: ShimObservation['order'][n
     _cmd_savefiles() {},
     _refresh_save_files() {},
     _system_restart() {},
-    cwrap: () => () => '/data/saves/mGBA/game.srm',
+    cwrap: () => () => savePath,
     callMain() {
+      if (order.includes('restore')) fs.readFile(savePath);
       order.push('engine-read');
       audio = new (window.AudioContext as unknown as typeof FakeAudio)();
       return 0;
@@ -286,7 +293,6 @@ function openMgbaFixture(): ShimConformanceSession {
       restore(next) {
         if (observed.startupHold && next.format === 1 && next.slot === sample.slot) {
           restored = next;
-          order.push('restore');
           return true;
         }
         if (next.slot !== sample.slot) return false;

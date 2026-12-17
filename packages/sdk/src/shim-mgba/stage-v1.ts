@@ -46,6 +46,13 @@ export function patchMgbaV1(source: string): string {
       1,
       'audio listeners',
     ],
+    // The shared audio gate can reject a queued resume when the host disposes the frame.
+    [
+      'if(ctx.state==="suspended")ctx.resume()',
+      'if(ctx.state==="suspended")ctx.resume().catch(()=>{})',
+      1,
+      'audio resume',
+    ],
     ['then(function(battery){', 'then(function(battery){if(ogmDisposed)return;', 1, 'battery startup'],
     [
       'var _emscripten_async_wget2_data=(url,request,param,userdata,free,onload,onerror,onprogress)=>{',

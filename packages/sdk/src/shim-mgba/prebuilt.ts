@@ -81,7 +81,10 @@ async function restoreBeforeBoot(
       if (!restore.releaseHold || !restore.late)
         throw new DOMException('mGBA startup restore timed out while held', 'TimeoutError');
       restore.releaseHold();
-      return { late: restore.late() };
+      const late = restore.late();
+      // A separate host restore promise can reject before the engine finishes loading.
+      void late.catch(() => undefined);
+      return { late };
     }
     if (restored) save.restore(restored);
     return {};

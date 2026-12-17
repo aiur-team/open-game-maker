@@ -88,25 +88,25 @@ A game with an SRAM editor can keep its existing editor configuration as the thi
 `createMgbaGameAdapter(config, manifest, editorConfig)`. The
 editor and V1 runtime then share the same SRAM store, panels, actions and rollback snapshots.
 
-With a direct V1 host, `restoreWaitMs` bounds the pending save wait and a compatible host can deliver a late save.
+With a direct V1 host, `restoreWaitMs` bounds the pending save wait. A host that exposes the V1 hold-release and
+late-restore hooks can release startup at the deadline and deliver a late save. An older host with only `wait()`
+keeps its restore hold on timeout.
 In the hosted path the app holds startup while its own asynchronous save lookup runs; the shim reports the unchanged
 waiting phase until the hold ends. Test builds expose the versioned SRAM in an `__ogmExternalSave` snapshot so the
 shared L1 and save-round-trip checks can distinguish an empty save from an unavailable probe.
 
 | Capability | V1 behavior and evidence |
 | --- | --- |
-| Input and pause | Host actions use the existing GBA keypad mapping; START opens the host menu and pulses the ROM after it closes. Synthetic conformance and the hosted START test pass. Real-device input and pause remain for open-games #1358. |
-| Audio and viewport | The prebuilt audio gate follows host mute, volume and pause; the GBA fit keeps whole-device-pixel scaling and touch clearance. Synthetic conformance covers the audio gate; real audio and frame pacing remain for open-games #1358. |
-| Startup and first frame | Startup waits a bounded time for SRAM before main, reports progress and waits for a visible frame. A save arriving after the wait is applied with a paused reload. The shared conformance fixture covers the ordering; a real-frame check remains for open-games #1358. |
-| Saves | Version-1 base64 SRAM or null remains the host save format and namespace. Restores are bounded to 128 KiB, and in-game SRAM is flushed before capture. Synthetic restore, rejection and round-trip checks pass; real-ROM save and reload remain for open-games #1358. |
-| Staging and teardown | Pinned version and glue anchors are checked; synthetic conformance rejects an invalid version before output and verifies cleanup. Real core teardown remains for open-games #1358. |
+| Input and pause | The existing GBA keypad routes host actions. START opens the host menu and pulses the ROM after it closes. The synthetic `input.once` and `pause.owned` checks and the separate hosted START test pass. |
+| Audio and viewport | The prebuilt audio gate follows host mute, volume and pause. The GBA fit keeps whole-device-pixel scaling and touch clearance. The synthetic `audio.settings` and `pause.frozen` checks pass. |
+| Startup and first frame | Startup reports progress, applies SRAM before main and waits for a visible frame. A late save uses a paused reload. The synthetic `boot.transport-hold`, `boot.restore-first` and `boot.after-render` checks pass. |
+| Saves | Version-1 base64 SRAM or null remains the host save format and namespace. Restores are bounded to 128 KiB, and in-game SRAM is flushed before capture. The synthetic `save.round-trip` check passes. |
+| Staging and teardown | Staging checks the pinned version and glue anchors. The synthetic `stage.reject-before-output` and `teardown.releases` checks pass. |
 
-The synthetic checks do not establish native game compatibility. The Executor verifies first frame, host-owned input,
-START after menu close, pause and audio, SRAM capture and late restore, viewport fit and cleanup using an authorized
-game on the real host before migrating its consumer.
-The direct synthetic conformance fixture stubs the host and native-reader boundaries for `input.once` and
-`pause.owned`; its zero native-event counts are not native-core evidence. The separate hosted START test and patched
-keyboard-handler test cover those paths synthetically. Real keyboard, Escape and controller checks remain in #1358.
+The synthetic fixtures exercise the fake core. The hosted START test and patched keyboard-handler test add coverage
+for the host and native-reader boundaries of `input.once` and `pause.owned`. The Executor verifies these gates on the
+real host before the game switches adapters, including keyboard, Escape and controller actions, the first frame, audio
+and frame pacing, SRAM capture and late restore, viewport fit and teardown. [House of Loki migration](https://github.com/its-everdred/open-games/issues/1358)
 
 ## What the shim guarantees
 

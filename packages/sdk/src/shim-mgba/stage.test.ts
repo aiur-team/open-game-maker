@@ -67,6 +67,7 @@ const v1GlueSource = [
   'Module.canvas.addEventListener("x",f);'.repeat(2),
   'canvas.addEventListener("x",f);',
   'object.addEventListener(event,func,{once:true});',
+  'if(ctx.state==="suspended")ctx.resume();',
   'Promise.resolve(battery).then(function(battery){',
   'battery.addEventListener("x",f);'.repeat(2),
   '});',

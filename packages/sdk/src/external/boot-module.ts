@@ -32,9 +32,9 @@ function editorHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefin
   };
   return {
     applyDesign(next: D, patches: Parameters<Editor<D>['applyDesign']>[1]) {
+      if (!editor) return 'live';
       const compensating = failedEdit && session.nativeWorkPending && !session.saveWorking;
       if (!compensating) requireIdle();
-      if (!editor) return 'live';
       try {
         const result = editor.applyDesign(next, patches);
         if (!session.started) session.lastSave = editor.serialize();

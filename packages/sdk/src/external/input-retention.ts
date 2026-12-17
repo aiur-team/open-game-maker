@@ -34,6 +34,12 @@ export function createInputRetention(options: {
     else names.delete(name);
     neutralWhilePaused.set(player, names);
   };
+  const rearm = (player: number, name: string, type: Actions[string]) => {
+    const neutral = zero(type);
+    values.get(player)?.set(name, neutral);
+    releasedActions.get(player)?.delete(name);
+    input.bindings[name]?.(neutral, player);
+  };
   return {
     retainReleased(): void {
       if (!input.retainReleasedUntilNeutral) return;
@@ -65,7 +71,11 @@ export function createInputRetention(options: {
               ? sample === true || (typeof sample === 'number' && sample > 0.5)
               : !same(type === 'axis' && typeof sample === 'boolean' ? Number(sample) : sample, neutral);
         setSource(frame.playerIndex, name, `host:${frame.source}`, held);
-        if (isPaused()) noteNeutral(frame.playerIndex, name, !heldByAny(frame.playerIndex, name));
+        const neutralAcrossSources = !heldByAny(frame.playerIndex, name);
+        if (isPaused()) noteNeutral(frame.playerIndex, name, neutralAcrossSources);
+        // The input merger can coalesce a release and a fresh press within one tick.
+        else if (neutralAcrossSources && releasedActions.get(frame.playerIndex)?.has(name))
+          rearm(frame.playerIndex, name, type);
       }
     },
     observeKeyboardAction(name: string, held: boolean): void {
@@ -80,10 +90,7 @@ export function createInputRetention(options: {
       const player = localPlayer();
       setSource(player, name, 'local:keyboard', false);
       if (heldByAny(player, name)) return;
-      const neutral = zero(type);
-      values.get(player)?.set(name, neutral);
-      releasedActions.get(player)?.delete(name);
-      input.bindings[name]?.(neutral, player);
+      rearm(player, name, type);
     },
     resumeNeutral(): void {
       for (const [player, names] of neutralWhilePaused) {
@@ -91,10 +98,7 @@ export function createInputRetention(options: {
           if (heldByAny(player, name)) continue;
           const type = actions[name];
           if (!type) continue;
-          const neutral = zero(type);
-          values.get(player)?.set(name, neutral);
-          releasedActions.get(player)?.delete(name);
-          input.bindings[name]?.(neutral, player);
+          rearm(player, name, type);
         }
       }
       neutralWhilePaused.clear();
