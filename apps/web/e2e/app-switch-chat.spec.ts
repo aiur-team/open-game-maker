@@ -120,7 +120,8 @@ async function expectChatScrollIsolation(page: Page) {
   await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');
   await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
-  await expect(page.locator('.build-chat-messages')).toHaveCSS('overflow-y', 'auto');
+  const chat = page.locator('.build-chat-dock[data-state="chat"]');
+  await expect(chat.getByRole('log')).toHaveCSS('overflow-y', 'auto');
 }
 
 async function applyIOSTouchStyles(page: Page) {
