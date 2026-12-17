@@ -13,7 +13,7 @@ export function GlassLogoPreview({
 }: HTMLAttributes<HTMLDivElement> & { logo?: string; title: string }) {
   return (
     <GlassPane {...props} className={['ogm-logo-preview', className].filter(Boolean).join(' ')}>
-      {logo && <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt={`${title} logo`} />}
+      {logo && <img className="ogm-logo-artwork lgo" {...apiMediaProps(logo)} alt={`${title} logo`} />}
       {logo && <AiGenerated />}
     </GlassPane>
   );
@@ -32,7 +32,7 @@ export function GlassLogoOption({
 }) {
   return (
     <GlassButton className="ogm-logo-option" shape="card" aria-label={label} aria-pressed={selected} onClick={onSelect}>
-      <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt="" />
+      <img className="ogm-logo-artwork lgo" {...apiMediaProps(logo)} alt="" />
       <AiGenerated />
     </GlassButton>
   );
@@ -49,7 +49,7 @@ function AiGenerated() {
 
 export function GlassLogoFontChip({ preference, font }: { preference: 'like' | 'dislike'; font: string }) {
   return (
-    <span className="ogm-logo-font-chip">
+    <span className="ogm-logo-font-chip fchip">
       <span role="img" aria-label={preference === 'like' ? 'Like' : 'Dislike'}>
         <CatalogueIcon name={preference === 'like' ? 'logoLike' : 'logoDislike'} size={15} />
       </span>

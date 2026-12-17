@@ -21,9 +21,13 @@ the resource capture.
 
 The `new-game-logo` entry uses the [NgLogo canvas](../../../docs/design/ux-canvas/project/NgLogo.dc.html) at
 390×844 ([Kevin approved the board in #3049](https://github.com/its-everdred/open-game-maker/issues/3049#issuecomment-7806440433)).
-Its fixture visits `/new?step=logo` and answers the logo request with two ready options (`/brand/logo.webp`), so the
-board's sample word-marks and the app's logo image differ by design. Parity compares the header, preview, composer and
-Skip/Next row.
+Its fixture visits `/new?step=logo` and reaches the board's sample state: it attaches Lilita One (like) and Cinzel
+Decorative (dislike) from the fonts dialog, sends "Chunky storybook letters, warm orange and gold", and answers with
+the two "Cozy Adventure" word marks in `new-game-logo/` (rendered from the board's `.lgo-t a` and `.lgo-t d` styles at
+the phone preview's size, on transparent backgrounds). The opening request stays pending so only that exchange shows.
+`new-game-logo-typed` and `new-game-logo-fonts` continue to the board's typed and fonts-dialog states. The word marks
+are images in the app and live text on the board, so their edges and, outside the phone preview, their size differ.
+Parity compares the header, preview, composer and Skip/Next row.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the

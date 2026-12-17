@@ -80,8 +80,8 @@ export function LogoStep({
           title={model.title}
         />
         <div className="new-logo-controls">
-          <div className="new-logo-history" role="log" aria-label="Logo chat" ref={history}>
-            <div className="new-logo-thread">
+          <div className="new-logo-history lg-history" role="log" aria-label="Logo chat" ref={history}>
+            <div className="new-logo-thread thread lg-thread">
               {model.turns.map((turn) => (
                 <LogoTurn
                   key={turn.id}
@@ -92,7 +92,7 @@ export function LogoStep({
               ))}
             </div>
           </div>
-          <div className="new-logo-compose" data-part="logo-compose">
+          <div className="new-logo-compose lg-compose" data-part="logo-compose">
             {showDraftFonts && (model.fonts.like || model.fonts.dislike) && (
               <div className="new-logo-draft-fonts">
                 <FontChips fonts={model.fonts} />
@@ -122,7 +122,7 @@ export function LogoStep({
               />
             </GlassComposerChrome>
           </div>
-          <footer className="new-logo-actions" data-part="logo-actions">
+          <footer className="new-logo-actions lg-foot" data-part="logo-actions">
             <GlassButton className="ogm-logo-skip" material="catalogue" onClick={() => advance('skip')}>
               Skip
             </GlassButton>
@@ -186,14 +186,14 @@ function LogoTurn({
   return (
     <>
       {(turn.text || turn.fonts?.like || turn.fonts?.dislike) && (
-        <GlassChatMessage tone="self" className="new-logo-message">
+        <GlassChatMessage tone="self" className="new-logo-message lg-me">
           {turn.text && <span>{turn.text}</span>}
           {turn.fonts && <FontChips fonts={turn.fonts} />}
         </GlassChatMessage>
       )}
       {batch && options.length > 0 && (
-        <GlassChatMessage tone="agent" className="new-logo-response">
-          <div className="new-logo-options" role="group" aria-label="Generated logos" data-part="logo-options">
+        <GlassChatMessage tone="agent" className="new-logo-response lg-a">
+          <div className="new-logo-options lg-gen" role="group" aria-label="Generated logos" data-part="logo-options">
             {options.map(({ index, url }, position) => (
               <GlassLogoOption
                 key={index}
@@ -246,7 +246,7 @@ function LogoTurn({
 function FontChips({ fonts }: { fonts: LogoFontFeedback }) {
   if (!fonts.like && !fonts.dislike) return null;
   return (
-    <div className="new-logo-font-chips">
+    <div className="new-logo-font-chips fchips">
       {fonts.like && <GlassLogoFontChip preference="like" font={fonts.like.label} />}
       {fonts.dislike && <GlassLogoFontChip preference="dislike" font={fonts.dislike.label} />}
     </div>
