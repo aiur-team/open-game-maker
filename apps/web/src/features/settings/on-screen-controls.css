@@ -1,7 +1,13 @@
-/* GameControls.dc.html:22 and SettingsControls.dc.html:18: .lbl{font:600 16px Fredoka;width:84px;flex:none} */
+/* Larger text can push the segments onto their own line instead of clipping them. */
+.on-screen-controls-row {
+  flex-wrap: wrap;
+}
+
+/* GameControls.dc.html:22 and SettingsControls.dc.html:18: .lbl{font:600 16px Fredoka;width:84px;flex:none},
+   scaled with the player's text size. */
 .on-screen-controls-label {
   flex: none;
-  width: 84px;
+  width: calc(84px * var(--ogm-text-scale, 1));
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
   white-space: nowrap;
 }
@@ -11,7 +17,15 @@
 }
 
 .on-screen-controls-row > .ogm-glass-segmented {
-  flex: 1;
+  flex: 1 1 176px;
+  min-width: 0;
+}
+
+.on-screen-controls-row > .ogm-glass-segmented > button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .on-screen-controls-row .settings-touch-side-icon {

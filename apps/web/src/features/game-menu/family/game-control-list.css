@@ -8,6 +8,17 @@
   white-space: nowrap;
 }
 
+/* Several layouts or keys wrap under each other rather than pushing past the sheet. */
+.game-control-glyphs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  max-width: 60%;
+}
+
 /* GameControls.dc.html:41-43: 26px glyphs in ink. */
 .game-control-icon,
 .game-control-icon svg {

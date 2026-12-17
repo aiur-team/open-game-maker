@@ -119,3 +119,28 @@ for (const size of [
     await page.screenshot({ path: testInfo.outputPath(`settings-controls-${size.width}.png`) });
   });
 }
+
+test('the largest text size keeps the On-screen segments inside their row on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 2 })));
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
+  await installAuthRoutes(page, { signedIn: true });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
+  });
+  await page.goto('/settings');
+
+  const controls = page.getByRole('group', { name: 'On-screen' });
+  await expect(controls).toBeVisible({ timeout: 4000 });
+  const row = await controls.locator('xpath=..').boundingBox();
+  const label = await page.locator('.on-screen-controls-label', { hasText: 'On-screen' }).boundingBox();
+  expect(row && label).toBeTruthy();
+  for (const name of ['Auto', 'Show', 'Hide']) {
+    const box = (await controls.getByRole('button', { name, exact: true }).boundingBox())!;
+    /* A player who needs 2x text can still read and press every mode: none clips or sits under the label. */
+    expect(box.x).toBeGreaterThanOrEqual(row!.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(row!.x + row!.width);
+    expect(box.x >= label!.x + label!.width || box.y >= label!.y + label!.height).toBe(true);
+  }
+});

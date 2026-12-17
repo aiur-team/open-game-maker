@@ -12,20 +12,24 @@ export function GameControlList({ rows }: { rows: ControlRow[] }) {
         <li key={action}>
           <GlassRow className="ogm-user-row game-control-row">
             <span className="game-control-name">{label}</span>
-            {glyphs.map((glyph) =>
-              glyph.svg ? (
-                <span
-                  key={glyph.label}
-                  className="game-control-icon"
-                  role="img"
-                  aria-label={glyph.label}
-                  dangerouslySetInnerHTML={{ __html: glyph.svg }}
-                />
-              ) : (
-                <kbd key={glyph.label} aria-label={glyph.label}>
-                  {glyph.key}
-                </kbd>
-              ),
+            {glyphs.length > 0 && (
+              <span className="game-control-glyphs">
+                {glyphs.map((glyph) =>
+                  glyph.svg ? (
+                    <span
+                      key={glyph.label}
+                      className="game-control-icon"
+                      role="img"
+                      aria-label={glyph.label}
+                      dangerouslySetInnerHTML={{ __html: glyph.svg }}
+                    />
+                  ) : (
+                    <kbd key={glyph.label} aria-label={glyph.label}>
+                      {glyph.key}
+                    </kbd>
+                  ),
+                )}
+              </span>
             )}
           </GlassRow>
         </li>
