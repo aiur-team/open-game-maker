@@ -1,7 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
-import { artifactShot } from './artifact-shot';
-
 /** The build chat spec's job, messages and routes, shared so specs stay within their size allowance. */
 export const jobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 export const imageId = `sha256:${'a'.repeat(64)}`;
@@ -148,17 +146,4 @@ export function media(id: string) {
 
 export async function json(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-}
-
-/** Kevin 2026-12-17 ("where is there duplicate chat?"): Live voice's transcript is the only chat on screen. */
-export async function expectVoiceTranscriptAlone(page: Page, reply: string, still: string) {
-  const live = page.getByRole('dialog', { name: 'Live voice' });
-  const composer = page.locator('aiur-composer');
-  await expect(live.getByText(reply)).toBeVisible();
-  await expect(composer).toBeHidden();
-  await expect(page.getByText(reply)).toHaveCount(2);
-  await expect(page.getByText(reply).filter({ visible: true })).toHaveCount(1);
-  await artifactShot(page, { path: still, scale: 'css' });
-  await live.getByRole('button', { name: 'Back to chat' }).click();
-  await expect(composer).toBeVisible();
 }

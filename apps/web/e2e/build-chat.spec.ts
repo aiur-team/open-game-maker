@@ -4,16 +4,9 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
-import {
-  expectVoiceTranscriptAlone,
-  imageUrl,
-  installBuildRoutes,
-  job,
-  jobId,
-  json,
-  openBuildChat,
-} from './support/build-chat-fixtures';
+import { imageUrl, installBuildRoutes, job, jobId, json, openBuildChat } from './support/build-chat-fixtures';
 import { artifactShot } from './support/artifact-shot';
+import { startVoiceTranscriptAlone } from './support/voice-transcript-alone';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -627,8 +620,7 @@ test('build composer fits the shared controls through dictation and live voice',
   await expect(mic).toHaveAccessibleName('Voice');
   await mic.click();
   await expect.poll(() => dictationSockets).toBe(2);
-  await talkLive.click();
-  await expectVoiceTranscriptAlone(page, 'I started the run.', testInfo.outputPath('composer-live-voice.png'));
+  await startVoiceTranscriptAlone(page, talkLive, 'I started the run.', testInfo.outputPath('live-voice.png'));
   await expect(composer).toHaveAttribute('data-live-call', '');
   await expect(talkLive).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Math.abs((await talkLive.boundingBox())!.x - idleMic!.x)).toBeLessThanOrEqual(1);
