@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 import { replaceAnchors, replaceOnce } from '../shim-core/stage-patch.js';
+import { patchMgbaV1 } from './stage-v1.js';
 
 /** The EmulatorJS release the patches below were written against; the game pins the same version. */
 export const EMULATORJS_VERSION = '4.2.3';
@@ -19,12 +20,41 @@ export interface StageMgbaOptions {
   blobs: { root: string; ids: string[] };
   /** Apply the checked CSS-times-DPR resize patch to a core with the known mGBA canvas handler. */
   canvasSizing?: 'css-dpr';
+  /** Add the pinned prebuilt-runtime lifecycle and host-input hooks. */
+  shimV1?: boolean;
   /** The core's build report and licence, copied beside the core. */
   coreReport: string;
   coreLicense: string;
 }
 
 type LockEntry = { id: string; source: string; path: string; sha256: string };
+
+async function stageInputs(options: StageMgbaOptions, ejs: string) {
+  const { gameDir } = options;
+  const lock = JSON.parse(await readFile(join(gameDir, 'assets.lock.json'), 'utf8')) as { assets: LockEntry[] };
+  const assets: { path: string; bytes: Buffer }[] = [];
+  for (const id of options.blobs.ids) {
+    const asset = lock.assets.find((entry) => entry.id === id && entry.source === 'blob');
+    if (!asset) throw new Error(`Missing runtime asset ${id}`);
+    const bytes = await readFile(join(options.blobs.root, 'blobs/sha256', asset.sha256));
+    if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256) throw new Error(`Corrupt blob ${id}`);
+    assets.push({ path: asset.path, bytes });
+  }
+  const source = async (file: string) => {
+    const asset = [...assets].reverse().find(({ path }) => path === `runtime/data/${file}`);
+    return asset ? asset.bytes.toString('utf8') : readFile(join(ejs, 'data', file), 'utf8');
+  };
+  const core = patchCoreGlue(await source('cores/mgba_libretro.js'), options.canvasSizing);
+  return {
+    assets,
+    core: options.shimV1 ? patchMgbaV1(core) : core,
+    manager: patchGameManager(await source('src/GameManager.js')),
+    emulator: patchEmulator(await source('src/emulator.js')),
+    report: await readFile(options.coreReport),
+    license: await readFile(options.coreLicense),
+    emulatorLicense: await readFile(join(ejs, 'LICENSE')),
+  };
+}
 
 /**
  * Stage EmulatorJS and the mGBA core into `<gameDir>/public/runtime` for `bootMgba`, patched to run inside the OGM
@@ -42,33 +72,25 @@ export async function stageMgbaRuntime(options: StageMgbaOptions): Promise<void>
     throw new Error(`@emulatorjs/emulatorjs ${version} is not the supported ${EMULATORJS_VERSION}`);
   }
   const ejs = dirname(ejsPackage);
+  const inputs = await stageInputs(options, ejs);
   const runtime = join(gameDir, 'public/runtime');
   await mkdir(runtime, { recursive: true });
   await cp(join(ejs, 'data'), join(runtime, 'data'), { recursive: true });
 
-  const lock = JSON.parse(await readFile(join(gameDir, 'assets.lock.json'), 'utf8')) as { assets: LockEntry[] };
-  for (const id of options.blobs.ids) {
-    const asset = lock.assets.find((entry) => entry.id === id && entry.source === 'blob');
-    if (!asset) throw new Error(`Missing runtime asset ${id}`);
-    const data = await readFile(join(options.blobs.root, 'blobs/sha256', asset.sha256));
-    if (createHash('sha256').update(data).digest('hex') !== asset.sha256) throw new Error(`Corrupt blob ${id}`);
+  for (const asset of inputs.assets) {
     const destination = join(gameDir, 'public', asset.path);
     await mkdir(dirname(destination), { recursive: true });
-    await writeFile(destination, data);
+    await writeFile(destination, asset.bytes);
   }
 
   const data = join(runtime, 'data');
-  await patchFile(join(data, 'cores/mgba_libretro.js'), (source) => patchCoreGlue(source, options.canvasSizing));
+  await writeFile(join(data, 'cores/mgba_libretro.js'), inputs.core);
   await mkdir(join(data, 'cores/reports'), { recursive: true });
-  await copyFile(options.coreReport, join(data, 'cores/reports/mgba.json'));
-  await copyFile(options.coreLicense, join(data, 'cores/mgba-license.txt'));
-  await copyFile(join(ejs, 'LICENSE'), join(data, 'emulatorjs-license.txt'));
-  await patchFile(join(data, 'src/GameManager.js'), patchGameManager);
-  await patchFile(join(data, 'src/emulator.js'), patchEmulator);
-}
-
-async function patchFile(path: string, patch: (source: string) => string): Promise<void> {
-  await writeFile(path, patch(await readFile(path, 'utf8')));
+  await writeFile(join(data, 'cores/reports/mgba.json'), inputs.report);
+  await writeFile(join(data, 'cores/mgba-license.txt'), inputs.license);
+  await writeFile(join(data, 'emulatorjs-license.txt'), inputs.emulatorLicense);
+  await writeFile(join(data, 'src/GameManager.js'), inputs.manager);
+  await writeFile(join(data, 'src/emulator.js'), inputs.emulator);
 }
 
 function assertCanvasSizing(value: unknown): void {

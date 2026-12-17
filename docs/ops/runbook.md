@@ -665,26 +665,36 @@ games, and declines the pending bug reports QA filed. It keeps maintainers, the 
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
-## Check new game creation on prod
+## Check New Game on the tailnet preview
 
-`ops/bin/ogm-qa-session` signs the QA maker in at the start of each host run.
+For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
+Confirm which backend serves it before changing host configuration. Set `OGM_QA_INSTANCE_REPO` in that API's `api.env` to
+the approved `owner/repository`, distinct from `OGM_INSTANCE_REPO`. The existing commit service GitHub App and builder
+and intake credentials need access there. After the API loads the setting, sign in with `ops/bin/ogm-qa-session` and
+run `gm qa new-game-e2e --preflight --sha <sha>` on the host. Preflight checks the served SHA, the loopback API's
+repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
-On the host after deploy, run `gm qa new-game-e2e --sha <deployed sha>` with the QA creator session from
-`ops/bin/ogm-qa-session`. The host needs ffmpeg, its user service manager, and a `gh` credential with write access to
-the QA repository (and the instance repository when cleaning older runs). The command creates a game at each phone orientation, sends two text messages,
-finishes creation, and checks the private context, privacy-safe parent issue, and library progress. It saves stills,
-MP4s, a result, and private recovery state under `assets-local/review/app/new-game-e2e/<sha>/`.
-Set `OGM_QA_INSTANCE_REPO` in `api.env` to a separate `owner/repository` before running this check. Install the commit
-service's GitHub App and grant the builder and intake credentials access to that repository. The QA creator's new games
-are refused if this setting is absent or names `OGM_INSTANCE_REPO`.
+Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
+scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
+Sound, visits Logo, sends two text turns, finishes creation, checks the private context and privacy-safe parent issue,
+and opens the starter in Edit. It records the status shown during the flow, stills, MP4s, the verified preview SHA and
+private recovery state under `assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json`
+to locate the current run's media under `runs/`.
+
+For the launch acceptance, check generated Logo options and a voice turn in Talk on that deployed SHA. The existing
+`gm qa voice-e2e` exercises New Game dictation. Check delivery of the media-backed choices in the instance owner's
+Requests. Use the creator's phone to confirm the full launch path, including the
+first agent build's notification. Reserve a QA game for the first-agent-build check separately from this smoke, whose
+cleanup is limited to New Game and scope jobs. In Development Activity, open the game's first build ticket and check
+its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
+game opens. A phone notification also requires a subscribed device.
 
 It removes the QA games and their associated repository, scope and issue artifacts, including earlier QA leftovers. Cleanup
 can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
 cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
-If a run fails, preserve its recovery state and rerun with the same SHA; an ambiguous game or unexpected repository
-change stops cleanup for inspection. `--out` selects another
-evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
-only the internal token.
+If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
+repository change stops cleanup for inspection. `--out` selects another evidence directory. `--origin` verifies the
+configured QA app origin and `--api` selects the loopback API. The internal QA routes accept only the internal token.
 
 ## Register an existing game and read mail
 
@@ -782,9 +792,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    A failed or missing measurement is not a pass. For each budget miss, file a separate performance issue with the
    deploy SHA, the measured value, budget and report; investigate an unavailable measurement before drawing conclusions.
 
-   The hook also runs `gm qa new-game-e2e` when game templates, the game repository template, games API routes,
+   The hook also runs `gm qa new-game-e2e --preflight` when game templates, the game repository template, games API routes,
    or commit service change. `ops/bin/ogm-host-setup.sh` installs and enables `ogm-qa-new-game.timer` for a daily
-   run; it uses the deployed checkout's HEAD and saves stills under `assets-local/review/app/new-game-e2e/<sha>/`.
+   preflight. The hook saves `new-game-preflight/<stack sha>.log` with the preview SHA when the checks pass.
+   Run the [New Game preview smoke](#check-new-game-on-the-tailnet-preview) deliberately to create QA games and save media.
    The hook remembers the attention file passed by auto-update for the timer; alternatively set `OGM_QA_ATTENTION`
    in `~/.config/ogm/env/qa-hook.env`. Check the timer and its journal with `systemctl --user status
 ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
@@ -796,10 +807,14 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
    The publish comparison uses the QA account, game origin and internal operator credential.
 
    `ops/bin/ogm-host-setup.sh` also installs `ogm-qa-publish-review.timer`, which runs `gm qa publish-review-check
---all` every ten minutes. It finds published builds whose review state is still pending and appends one line per
-   sweep to the configured QA attention file; explicit `Prototype review: none` results are recorded as complete and
+--all` every minute. It retries queued submissions and reports each pending post or published-build gap once until it
+   clears; explicit `Prototype review: none` results are recorded as complete and
    do not alert. Check it with `systemctl --user status ogm-qa-publish-review.timer` and `journalctl --user -u
 ogm-qa-publish-review.service`.
+
+   `ogm-qa-held-review.timer` retries phone checks for held reviews independently of release-health processing.
+   Its review plays run one at a time, so a slow play can delay other held rounds. A rejected release's queued post
+   is retained in the private retry directory's `rejected/` subdirectory for diagnosis.
 
 The host routes behind it, `/internal/qa/session`, `/internal/qa/review-fixtures[/<run>]`,
 `/internal/qa/ticket-fixtures[/<run>]` and `/internal/qa/voice-fixtures[/<run>]`, take only the internal
@@ -883,6 +898,33 @@ send, thread and delivery as the dedicated QA creator and confirms the owner-onl
 ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `worker-progress`, `qa`, `build-chat` or
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
+
+## Check real chat replies on the preview
+
+Run the WebKit text checks from the host of an isolated QA preview with a real agent connection, an editable QA
+game on its main branch, and an existing ticket with a worker listening for messages. Use an isolated
+instance-owner session for the pinned Executor chat. Set up a mode-0600 `qa-chat.env` in the host's env directory.
+Set `OGM_QA_CHAT_ORIGIN` to the private HTTPS preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
+SQLite database, and `OGM_QA_CHAT_REPOS` to every tracker repository the isolated instance can file in, separated by
+spaces. Set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` from the isolated session. The host also needs
+read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work off the isolated instance during the run.
+
+```sh
+gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e executor --sha <deployed-sha>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
+```
+
+The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
+in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
+issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
+or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
+`assets-local/review/app/chat-e2e/<sha>/<run>/`.
+Use an empty private directory for `--out`. Inspect the evidence before posting to the ticket and keep session files
+and unrelated chat history private.
 
 ## Check paid APIs stay off during gameplay
 

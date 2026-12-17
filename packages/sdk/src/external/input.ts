@@ -1,4 +1,5 @@
 import type { ActionFrame, ActionValue, GameManifest } from '@ogm/contracts';
+import { createInputRetention } from './input-retention.js';
 
 export type ExternalInputBinding = (value: ActionValue, playerIndex: number) => void;
 export type ExternalGamepadBinding =
@@ -27,6 +28,10 @@ export interface ExternalInput {
   disableNativeReaders(): () => void;
   /** Release any held engine input when the host pauses or the game is disposed. */
   release(): void;
+  /** Keep prior action samples until the host sends a neutral sample after a release. */
+  retainReleasedUntilNeutral?: boolean;
+  /** Override neutral detection for an engine's action deadzone. */
+  isNeutral?(action: string, value: ActionValue): boolean | undefined;
   /** A declared button action reserved for the host pause menu when available. */
   pauseAction?: string;
   /** Optional fallback for equivalent keyboard codes; explicit bindings take precedence. */
@@ -229,6 +234,51 @@ function createPauseObserver(requestPause: (() => void) | undefined, isPaused: (
   };
 }
 
+function inputObservers(
+  input: ExternalInput,
+  retention: ReturnType<typeof createInputRetention>,
+  requestPause: (() => void) | undefined,
+  localPlayer: () => number,
+  isPaused: () => boolean,
+) {
+  const observePause = createPauseObserver(requestPause, isPaused);
+  return {
+    observeHost(frame: ActionFrame): void {
+      retention.observeHost(frame);
+      if (frame.playerIndex !== localPlayer() || !input.pauseAction || !requestPause) return;
+      if (!Object.hasOwn(frame.actions, input.pauseAction)) return;
+      const value = frame.actions[input.pauseAction];
+      observePause(frame.source, value === true || (typeof value === 'number' && value > 0.5));
+    },
+    observeKeyboard(held: boolean, repeat: boolean): void {
+      observePause('keyboard', held, repeat);
+    },
+  };
+}
+
+function createMenuPulse(input: ExternalInput, localPlayer: () => number, requestPause: (() => void) | undefined) {
+  let ticks = 0;
+  let player = 0;
+  const end = () => {
+    const wasPulsing = ticks > 0;
+    ticks = 0;
+    if (wasPulsing && input.pauseAction) input.bindings[input.pauseAction]?.(false, player);
+  };
+  return {
+    end,
+    step() {
+      if (ticks && --ticks === 0 && input.pauseAction) input.bindings[input.pauseAction]?.(false, player);
+    },
+    resume() {
+      if (!requestPause || !input.pauseAction) return;
+      end();
+      player = localPlayer();
+      input.bindings[input.pauseAction]?.(true, player);
+      ticks = 6;
+    },
+  };
+}
+
 export function createExternalInput(
   manifest: GameManifest,
   input: ExternalInput,
@@ -240,16 +290,11 @@ export function createExternalInput(
   const actions = manifest.inputs.actions;
   validateExternalInput(actions, input);
   const values = new Map<number, Map<string, ActionValue>>();
+  const retention = createInputRetention({ actions, input, values, localPlayer, isPaused, zero, same });
   const pointer = createPointerInput(manifest, input, localPlayer, values, requestPause, isActive);
   pointer.setLayout('gameplay');
-  const observePause = createPauseObserver(requestPause, isPaused);
-  let pulseTicks = 0;
-  let pulsePlayer = 0;
-  const endPulse = () => {
-    const wasPulsing = pulseTicks > 0;
-    pulseTicks = 0;
-    if (wasPulsing && input.pauseAction) input.bindings[input.pauseAction]?.(false, pulsePlayer);
-  };
+  const observers = inputObservers(input, retention, requestPause, localPlayer, isPaused);
+  const pulse = createMenuPulse(input, localPlayer, requestPause);
   return {
     accept(frame: ActionFrame, orderedPointer = false, retiredNames?: ReadonlySet<string>): void {
       const previous = values.get(frame.playerIndex) ?? new Map<string, ActionValue>();
@@ -271,7 +316,20 @@ export function createExternalInput(
         }
         const neutral = zero(type);
         const sample = Object.hasOwn(frame.actions, name) ? (frame.actions[name] ?? neutral) : neutral;
-        const value = type === 'axis' && typeof sample === 'boolean' ? Number(sample) : sample;
+        const normalized =
+          type === 'axis' && typeof sample === 'boolean'
+            ? Number(sample)
+            : input.retainReleasedUntilNeutral && type === 'button' && typeof sample === 'number'
+              ? sample > 0.5
+              : sample;
+        const value = input.isNeutral?.(name, normalized) === true ? neutral : normalized;
+        if (
+          input.retainReleasedUntilNeutral &&
+          same(value, neutral) &&
+          retention.holdsReleased(frame.playerIndex, name)
+        )
+          continue;
+        if (same(value, neutral)) retention.clearReleased(frame.playerIndex, name);
         const binding = input.bindings[name];
         const pointerDelta = name === 'look' && frame.source === 'pointer' && !same(value, neutral);
         const firstPosition = pointer.positions.has(name) && Object.hasOwn(frame.actions, name) && !previous.has(name);
@@ -291,31 +349,18 @@ export function createExternalInput(
     finishPointerStep: pointer.finishStep,
     isPointerKeyActive: pointer.activeKey,
     setPointerLayout: pointer.setLayout,
-    observeHost(frame: ActionFrame): void {
-      if (frame.playerIndex !== localPlayer() || !input.pauseAction || !requestPause) return;
-      if (!Object.hasOwn(frame.actions, input.pauseAction)) return;
-      const value = frame.actions[input.pauseAction];
-      observePause(frame.source, value === true || (typeof value === 'number' && value > 0.5));
-    },
-    observeKeyboard(held: boolean, repeat: boolean): void {
-      observePause('keyboard', held, repeat);
-    },
-    step(): void {
-      if (pulseTicks && --pulseTicks === 0 && input.pauseAction)
-        input.bindings[input.pauseAction]?.(false, pulsePlayer);
-    },
-    menuResume(): void {
-      if (!requestPause || !input.pauseAction) return;
-      endPulse();
-      pulsePlayer = localPlayer();
-      input.bindings[input.pauseAction]?.(true, pulsePlayer);
-      pulseTicks = 6;
-    },
+    ...observers,
+    observeKeyboardAction: retention.observeKeyboardAction,
+    rearmKeyboardAction: retention.rearmKeyboardAction,
+    resumeNeutral: retention.resumeNeutral,
+    step: pulse.step,
+    menuResume: pulse.resume,
     release(): void {
       try {
-        endPulse();
+        pulse.end();
       } finally {
-        values.clear();
+        retention.retainReleased();
+        if (!input.retainReleasedUntilNeutral) values.clear();
         pointer.reset();
         input.release();
       }

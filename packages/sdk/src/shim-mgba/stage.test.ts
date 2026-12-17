@@ -57,6 +57,27 @@ const observedCanvasSize =
 const handlerStart = 'var entry=e.find(i=>i.target==Module.canvas);if(!entry)return;';
 const handlerEnd = 'RPE.canvasWidth=width;RPE.canvasHeight=height;';
 const glueSource = `navigator.wakeLock.request("screen");${handlerStart}${observedCanvasSize}${handlerEnd}`;
+const v1GlueSource = [
+  glueSource,
+  'Module["FS"]=FS;',
+  'var keyEventHandlerFunc=e=>{return 0};',
+  'window.addEventListener("x",f);',
+  'addEventListener("message",MainLoop_setImmediate_messageHandler,true);',
+  'document.addEventListener("x",f);'.repeat(12),
+  'Module.canvas.addEventListener("x",f);'.repeat(2),
+  'canvas.addEventListener("x",f);',
+  'object.addEventListener(event,func,{once:true});',
+  'if(ctx.state==="suspended")ctx.resume();',
+  'Promise.resolve(battery).then(function(battery){',
+  'battery.addEventListener("x",f);'.repeat(2),
+  '});',
+  'function PlatformEmscriptenUpdateMemoryUsage(){setTimeout(PlatformEmscriptenUpdateMemoryUsage,5e3)}',
+  'async function PlatformEmscriptenDoSetWakeLock(state){}',
+  'async function resize(){await new Promise(r=>setTimeout(r,0));window.resizeTo();',
+  'await new Promise(r=>setTimeout(r,50));var oldWidth=0;',
+  'await new Promise(r=>setTimeout(r,50));var projX=0}',
+  'var _emscripten_async_wget2_data=(url,request,param,userdata,free,onload,onerror,onprogress)=>{return 0};',
+].join('');
 
 describe('EmulatorJS patches for the OGM host', () => {
   it('loads the staged core without blob: scripts or eval and leaves input to the host', () => {
@@ -185,6 +206,26 @@ describe('stageMgbaRuntime', () => {
     const core = await readFile(join(options.gameDir, 'public/runtime/data/cores/mgba_libretro.js'), 'utf8');
     expect(core).not.toContain('devicePixelContentBoxSize');
     expect(core).toContain(`${handlerStart}${dprCanvasSize};${handlerEnd}`);
+  });
+
+  it('stages the V1 hooks into the real staged core', async () => {
+    const options = await fixture();
+    const upstream = join(options.gameDir, 'node_modules/@emulatorjs/emulatorjs/data/cores/mgba_libretro.js');
+    await writeFile(upstream, v1GlueSource);
+    await stageMgbaRuntime({ ...options, shimV1: true });
+    const core = await readFile(join(options.gameDir, 'public/runtime/data/cores/mgba_libretro.js'), 'utf8');
+    expect(core).toContain('Module["ogmDispose"]');
+    expect(core).toContain('if(Module["ogmHostInput"])return;');
+  });
+
+  it('rejects an invalid V1 core before replacing existing staged output', async () => {
+    const options = await fixture();
+    const previous = join(options.gameDir, 'public/runtime/data/src/GameManager.js');
+    await mkdir(dirname(previous), { recursive: true });
+    await writeFile(previous, 'previous runtime');
+    await expect(stageMgbaRuntime({ ...options, shimV1: true })).rejects.toThrow(/prebuilt lifecycle/i);
+    expect(await readFile(previous, 'utf8')).toBe('previous runtime');
+    await expect(readFile(join(options.gameDir, 'public/runtime/game.gba'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('rejects an unsupported canvas sizing option from a JavaScript caller', async () => {

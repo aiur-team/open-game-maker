@@ -22,13 +22,8 @@ export function stagingError(error: unknown): string {
 }
 
 /** Offline half of staging: every manifest publish stages parses with publish's schema. Null when it would stage. */
-export async function checkPublishManifests(game: string): Promise<string | null> {
-  try {
-    await readPublishInventory(game);
-    return null;
-  } catch (error) {
-    return stagingError(error);
-  }
+export function checkPublishManifests(game: string): Promise<string | null> {
+  return readPublishInventory(game).then(() => null, stagingError);
 }
 
 /** A host-trusted grant, derived independently of the game-controlled lock. */
@@ -56,10 +51,10 @@ export async function legacyBlobGrants(game: string): Promise<Map<string, Publis
   return grants;
 }
 
-/** Copy only verified, in-game licensed lock entries into the game sandbox. */
+/** Validate in-game licensed lock entries; copy them into the sandbox when a destination is given. */
 export async function stagePublishAssets(
   game: string,
-  destination: string,
+  destination: string | null,
   assetsRoot: string | null,
   blobRoot: string | null,
   visibility: 'public' | 'private' = 'public',
@@ -69,8 +64,9 @@ export async function stagePublishAssets(
 ): Promise<void> {
   const { lock } = await readPublishInventory(inventoryRoot);
   const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? []);
-  await mkdir(join(destination, 'packs'), { recursive: true });
-  if (inventoryDigest) await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
+  if (destination !== null) await mkdir(join(destination, 'packs'), { recursive: true });
+  if (destination !== null && inventoryDigest)
+    await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
     ? await loadPublishIndex(
@@ -78,6 +74,7 @@ export async function stagePublishAssets(
         lock.assets.map((entry) => entry.id),
         cacheRoot,
         basename(game),
+        destination === null,
       )
     : null;
   const cards = new Map<string, ResolvedCard>();
@@ -126,11 +123,13 @@ export async function stagePublishAssets(
     const { slug } = collectionParts(card.id);
     const collection = index?.collections[card.collection];
     if (!collection) throw new Error(`missing collection for ${card.id}`);
+    if (destination === null) continue;
     const pack = join(destination, 'packs', slug);
     await writePublishCard(join(pack, 'collection.card.json'), collection);
     const name = createHash('sha256').update(card.id).digest('hex');
     await writePublishCard(join(pack, 'cards', `${name}.card.json`), card);
   }
+  if (destination === null) return;
   const blobStore = blobRoot
     ? new FsBlobStore({ root: blobRoot, signingKey: 'unused', publicOrigin: 'http://127.0.0.1' })
     : null;

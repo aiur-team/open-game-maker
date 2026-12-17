@@ -47,6 +47,9 @@ it('never restores or selects a blocked card, even when it was recently answered
 
 it('escapes script closing tags in card data', () => {
   expect(renderPage('<script>__DATA__</script>', [card('</script><script>')])).toContain('<\\/script>');
+  expect(renderPage('<script>__DATA__</script>', [{ ...card('x'), reviewAudit: 'private-round' }])).not.toContain(
+    'private-round',
+  );
 });
 
 it('shows a changed Command re-raised after an old pick', () => {
