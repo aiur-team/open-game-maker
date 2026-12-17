@@ -12,6 +12,7 @@ import { build, preview } from 'vite';
 
 import { startBrowserSystem } from '../../../../services/api/test/browser-system-harness';
 import { createPreviewServer } from '../../tools/preview-server.mjs';
+import { BYTE_ROUTES } from '../../tools/redirects.mjs';
 
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
@@ -20,7 +21,8 @@ const previewHost = 'preview.other.test';
 const gamesHost = 'games.other.test';
 // The proxied public app's asset origin sits on another site, as the NUC's API does from the app domain (#3305).
 const assetHost = 'assets.other.test';
-const byteRoute = /^\/(?:blobs\/|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob)\/)/u;
+// The edge refuses the same byte routes the generated _redirects does.
+const byteRoutes = BYTE_ROUTES.map((route) => new RegExp(`^${route.replace('*', '')}`, 'u'));
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
 const pixelPng = Buffer.from(
@@ -99,6 +101,32 @@ async function startApp(outDir: string, api: string, usePreviewProxy: boolean): 
   return (await preview({ root: webRoot, build: { outDir }, preview: { port: 0, host: '127.0.0.1' } })).httpServer;
 }
 
+function routeEdge(
+  input: IncomingMessage,
+  output: ServerResponse,
+  upstreams: Map<string, string>,
+  netlifyProxy: boolean,
+  port: number,
+): void {
+  const host = (input.headers.host ?? '').split(':')[0]!;
+  const url = input.url ?? '';
+  const target = upstreams.get(host);
+  if (
+    netlifyProxy &&
+    host === appHost &&
+    !byteRoutes.some((route) => route.test(url)) &&
+    /^\/(api|auth)\//u.test(url)
+  ) {
+    forward(input, output, upstreams.get(assetHost)!, `${assetHost}:${port}`);
+    return;
+  }
+  if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(url))) {
+    output.writeHead(404).end();
+    return;
+  }
+  forward(input, output, target, host !== appHost);
+}
+
 /** `netlifyProxy`: the public app's Netlify rules, /api and /auth proxied and every byte route refused (#3305). */
 export async function startDirectOriginSystem(usePreviewProxy = false, netlifyProxy = false) {
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
@@ -118,24 +146,9 @@ export async function startDirectOriginSystem(usePreviewProxy = false, netlifyPr
     }
   };
   try {
-    edge = createServer(await tlsOptions(directory), (input, output) => {
-      const host = (input.headers.host ?? '').split(':')[0]!;
-      const target = upstreams.get(host);
-      if (
-        netlifyProxy &&
-        host === appHost &&
-        !byteRoute.test(input.url ?? '') &&
-        /^\/(api|auth)\//u.test(input.url ?? '')
-      ) {
-        forward(input, output, upstreams.get(assetHost)!, `${assetHost}:${port}`);
-        return;
-      }
-      if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(input.url ?? ''))) {
-        output.writeHead(404).end();
-        return;
-      }
-      forward(input, output, target, host !== appHost);
-    });
+    edge = createServer(await tlsOptions(directory), (input, output) =>
+      routeEdge(input, output, upstreams, netlifyProxy, port),
+    );
     const port = await listen(edge);
     const publicAppOrigin = `https://${appHost}:${port}`;
     const previewOrigin = `https://${previewHost}:${port}`;

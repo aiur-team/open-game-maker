@@ -4,6 +4,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.resetModules();
+  vi.restoreAllMocks();
 });
 
 const hex = 'a'.repeat(64);
@@ -41,15 +42,29 @@ it('sends JSON through the app proxy and every asset byte to the asset origin wi
   expect(apiResourceUrl('/api/catalog/assets/rain/waveform')).toBe('/api/catalog/assets/rain/waveform');
 });
 
-it('asks for a new pass once when the signed-in account changes', async () => {
+it('asks for a new pass when the account changes, retrying a failure at most once a minute', async () => {
   vi.resetModules();
   vi.stubEnv('VITE_ASSET_ORIGIN', 'https://assets.example.test');
   const fetcher = vi.fn(async () => new Response(null, { status: 404 }));
   vi.stubGlobal('fetch', fetcher);
-  const { noteSessionUser } = await import('./asset-pass');
+  const { noteSessionUser, refreshAssetPass } = await import('./asset-pass');
+
+  let now = 1_000_000;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
 
   noteSessionUser(null);
+  expect(fetcher).toHaveBeenCalledTimes(0);
+  noteSessionUser('u1');
+  await refreshAssetPass();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  // Every API response reports the account; a failed pass must not turn each into another request.
   noteSessionUser('u1');
   noteSessionUser('u1');
-  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  now += 61_000;
+  noteSessionUser('u1');
+  await refreshAssetPass();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  noteSessionUser('u2');
+  expect(fetcher).toHaveBeenCalledTimes(3);
 });

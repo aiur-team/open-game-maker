@@ -43,8 +43,9 @@ if (!preparePlayDocument()) {
   const root = document.querySelector('#root');
   if (!root) throw new Error('missing #root');
 
-  // Media and blob URLs built during the first render already carry the session's asset pass.
-  void refreshAssetPass().finally(() =>
+  // Media and blob URLs built during the first render already carry the session's asset pass; a stalled request
+  // only delays the first paint briefly.
+  void Promise.race([refreshAssetPass(), new Promise((resolve) => setTimeout(resolve, 1500))]).finally(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>

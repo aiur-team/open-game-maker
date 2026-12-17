@@ -41,3 +41,10 @@ export function allowedPassiveMedia(c: Context<ApiBindings>, destination: 'image
     isPublicApiRequest(config, c.req.url)
   );
 }
+
+/** A passive image gets a resource policy the embedding app can load; a CORS read stays same-origin. */
+export function mediaProtection(c: Context<ApiBindings>): 'cross-origin' | 'same-site' | 'same-origin' | null {
+  // On the cross-site asset origin the image's URL holds its pass, so the app (another site) may embed it.
+  if (allowedPassiveMedia(c, 'image')) return c.get('assetAuthenticated') ? 'cross-origin' : 'same-site';
+  return allowedArtifactRequest(c) ? 'same-origin' : null;
+}

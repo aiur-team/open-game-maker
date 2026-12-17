@@ -4,7 +4,7 @@ import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { authorizedPreview } from './authorized-preview.js';
-import { allowedArtifactRequest, allowedPassiveMedia } from './app-origin.js';
+import { mediaProtection } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
 import { currentArtifactSession } from './current-session.js';
@@ -36,9 +36,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const preview = PREVIEW_MEDIA_PATH.exec(path);
   const match = preview ?? MEDIA_PATH.exec(path);
   if (!match || path.split('/').some((part) => part === '.' || part === '..')) return c.notFound();
-  // A passive image on the cross-site asset origin needs a cross-origin resource policy; its URL holds the pass.
-  const passive = c.get('assetAuthenticated') ? 'cross-origin' : 'same-site';
-  const protection = allowedPassiveMedia(c, 'image') ? passive : allowedArtifactRequest(c) ? 'same-origin' : null;
+  const protection = mediaProtection(c);
   if (!protection) return c.notFound();
   const gameId = match[1]!;
   const principal = c.get('principal');
@@ -69,7 +67,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     if (!segments.at(-1)!.includes('.')) return c.notFound();
     extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
     if (!Object.hasOwn(TYPES, extension)) return c.notFound();
-    if (protection === passive && !TYPES[extension]!.startsWith('image/')) return c.notFound();
+    if (protection !== 'same-origin' && !TYPES[extension]!.startsWith('image/')) return c.notFound();
     file = segments.map(encodeURIComponent).join('/');
   } catch {
     return c.notFound();

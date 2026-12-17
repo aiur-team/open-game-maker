@@ -6,7 +6,8 @@ type Pass = { token: string; userId: string; refreshAt: number };
 
 let current: Pass | null = null;
 let pending: Promise<void> | null = null;
-let askedFor: string | null | undefined;
+let asked: { userId: string | null; at: number } | undefined;
+const RETRY_MS = 60_000;
 
 export function assetPassQuery(): string {
   if (current && Date.now() >= current.refreshAt) void refreshAssetPass();
@@ -37,7 +38,9 @@ export function refreshAssetPass(): Promise<void> {
 
 /** Re-issue when the API reports a different account than the pass names (sign-in, sign-out, switch). */
 export function noteSessionUser(userId: string | null): void {
-  if ((current?.userId ?? null) === userId || askedFor === userId) return;
-  askedFor = userId;
+  if ((current?.userId ?? null) === userId) return;
+  // A failed request is retried at most once a minute, not on every API response.
+  if (asked?.userId === userId && Date.now() - asked.at < RETRY_MS) return;
+  asked = { userId, at: Date.now() };
   void refreshAssetPass();
 }

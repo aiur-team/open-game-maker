@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
 import artifacts from '../src/artifacts/routes.js';
-import { invalidateArtifactGrants } from '../src/artifacts/session-grants.js';
 import { blobRoutes } from '../src/blobs/routes.js';
 import { ids, insertBuild, setup } from './release-fixtures.js';
 
@@ -106,8 +105,8 @@ it('serves frame bytes on the asset origin from the frame binding alone, never a
   expect((await app.request(url, { headers: broker })).status).toBe(404);
 });
 
-it('serves blobs on the asset origin only with a live, unrevoked asset pass', async () => {
-  const { deps, app, pass, blobUrl } = await fixture();
+it('serves blobs on the asset origin only with a live, unexpired asset pass', async () => {
+  const { deps, app, pass, binding, blobUrl } = await fixture();
   const image = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
   const withPass = `${blobUrl}?ogm_pass=${encodeURIComponent(pass)}`;
 
@@ -123,8 +122,43 @@ it('serves blobs on the asset origin only with a live, unrevoked asset pass', as
   const elsewhere = withPass.replace(assetOrigin, 'https://assets.example.test:8444');
   expect((await app.request(elsewhere, { headers: image })).status).toBe(401);
 
-  invalidateArtifactGrants(deps.db, 'user', ids.user);
+  // A frame binding names the same session but opens only frame bytes, never the user's blobs.
+  expect((await app.request(blobUrl, { headers: { ...image, 'x-ogm-frame-binding': binding } })).status).toBe(401);
+
+  // The pass expires on its own, and signing out ends it at once.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 13 * 3_600_000 });
+  try {
+    expect((await app.request(withPass, { headers: image })).status).toBe(401);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect((await app.request(withPass, { headers: image })).status).toBe(200);
+  deps.db.delete(schema.session).where(eq(schema.session.id, 'owner-session')).run();
   expect((await app.request(withPass, { headers: image })).status).toBe(401);
+});
+
+it('serves game media on the asset origin with the pass, embeddable by the app, and answers only its CORS preflight', async () => {
+  const { app, pass } = await fixture();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('png', { headers: { 'content-type': 'image/png' } })),
+  );
+  const media = `${assetOrigin}/api/v1/artifacts/media/d/${ids.game}/${buildId}/media/cover.png`;
+  const image = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
+  const response = await app.request(`${media}?ogm_pass=${encodeURIComponent(pass)}`, { headers: image });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  expect((await app.request(media, { headers: image })).status).toBe(404);
+
+  const preflight = (origin: string) =>
+    app.request(media, {
+      method: 'OPTIONS',
+      headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'range' },
+    });
+  const allowed = await preflight(appOrigin);
+  expect(allowed.status).toBe(204);
+  expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+  expect((await preflight('https://evil.example.test')).status).toBe(404);
 });
 
 it('issues no asset pass without a session or when no asset origin is configured', async () => {

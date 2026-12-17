@@ -4,15 +4,15 @@ import type { Context } from 'hono';
 import type { Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { artifactEpoch } from './session-grants.js';
 
 // The public app proxies /api and /auth through Netlify but reads asset bytes from a separate origin on another site,
 // where its session cookie never arrives (#3305). Byte routes there authorize from a signed token instead: the frame
 // binding the broker already sends, or an asset pass that media and blob URLs carry. Both name the user and a digest
-// of the session, so signing out, a revoked session or an epoch bump still ends access.
+// of the session, so signing out or a revoked session ends access; each route still authorizes the resource itself.
 
 const PASS_TTL_MS = 12 * 60 * 60 * 1000;
 const ASSET_PATH = /^\/(?:blobs\/|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media)\/)/u;
+const FRAME_PATH = /^\/api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes)\//u;
 const TOKEN = /^([A-Za-z0-9_-]{1,3072})\.([A-Za-z0-9_-]{43})$/u;
 
 export const sign = (secret: string, label: string, value: string) =>
@@ -42,10 +42,10 @@ export function readSigned(secret: string, label: string, token: string): Record
 }
 
 function claims(c: Context<ApiBindings>, secret: string): { user: string; session: string } | null {
-  const binding = c.req.header('x-ogm-frame-binding');
-  if (binding) {
-    // The binding's own scope, expiry and epochs are checked by the byte route; here it only names the session.
-    const entry = readSigned(secret, 'frame-binding-v1', binding);
+  // Frame bytes take only the frame binding, whose scope, expiry and epochs the byte route checks; here it only names
+  // the session. Media and blobs take only the asset pass.
+  if (FRAME_PATH.test(c.req.path)) {
+    const entry = readSigned(secret, 'frame-binding-v1', c.req.header('x-ogm-frame-binding') ?? '');
     return typeof entry?.user === 'string' && typeof entry.session === 'string'
       ? { user: entry.user, session: entry.session }
       : null;
@@ -56,8 +56,7 @@ function claims(c: Context<ApiBindings>, secret: string): { user: string; sessio
     typeof pass.user !== 'string' ||
     typeof pass.session !== 'string' ||
     typeof pass.expires !== 'number' ||
-    pass.expires <= Date.now() ||
-    pass.userEpoch !== artifactEpoch(c.get('deps').db, 'user', pass.user)
+    pass.expires <= Date.now()
   )
     return null;
   return { user: pass.user, session: pass.session };
@@ -111,7 +110,6 @@ export function issueAssetPass(c: Context<ApiBindings>): Response | Promise<Resp
     JSON.stringify({
       user: principal.userId,
       session: sessionDigest(secret, sessionId),
-      userEpoch: artifactEpoch(deps.db, 'user', principal.userId),
       expires: now + PASS_TTL_MS,
     }),
   ).toString('base64url');
