@@ -4,7 +4,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { catalogueDeploymentSha, requireCatalogueDeployment } from '../../qa-catalogue-check.js';
+import { requireCatalogueDeployment } from '../../qa-catalogue-check.js';
 import { chatWorkSnapshot } from '../../qa-chat-audit.js';
 import { chatE2e } from '../../qa-chat-e2e.js';
 import type { ChatTarget } from '../../qa-chat-surfaces.js';
@@ -83,8 +83,7 @@ export const command: GmCommand = {
       if (isPublicAppOrigin(url.origin, publicOrigins)) throw new Error('a private preview is required');
       const origin = qaAppOrigin(env, configuredOrigin);
       const request: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'error' });
-      const deployed = await catalogueDeploymentSha(origin, request);
-      if (deployed !== sha) throw new Error(`preview serves ${deployed}, expected ${sha}`);
+      await requireCatalogueDeployment(origin, sha, request);
       const { encodeMp4, hasFfmpeg } = await import('@ogm/gm-verify');
       if (!hasFfmpeg()) throw new Error('ffmpeg is required to record the chat check');
       const result = await withWebkit(ctx, (browser) =>
