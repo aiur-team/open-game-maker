@@ -193,7 +193,8 @@ export function ExecutorThread({
           beforeComposer={
             pointed ? (
               <GlassPane className="executor-thread-pointed">
-                {cropUrl ? <img src={cropUrl} alt="" /> : null}
+                {/* Keep image presence in sync with the crop while its URL is prepared. */}
+                {pointed.crop ? <img src={cropUrl} alt="" /> : null}
                 <div>
                   <strong>{pointed.component}</strong>
                   <small>

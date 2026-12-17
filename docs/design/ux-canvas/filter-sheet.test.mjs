@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
+import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
+
+it('registers the filter review board beside the catalogue', () => {
+  const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
+  expect(canvas.boards['ABCatalogueFilters.dc.html']).toMatchObject({
+    title: 'Catalogue: pack filter review (#2844)',
+    page: 'catalogue',
+    is_interactive: true,
+  });
+  expect(canvas.order.indexOf('ABCatalogueFilters.dc.html')).toBe(canvas.order.indexOf('ABCatalogue.dc.html') + 1);
+});
 
 function button(root, name) {
   const found = Array.from(root.querySelectorAll('button')).find(

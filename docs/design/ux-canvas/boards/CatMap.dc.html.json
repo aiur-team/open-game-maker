@@ -1,0 +1,14 @@
+{
+  "id": "CatMap.dc.html",
+  "order": 55296,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Map preview",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

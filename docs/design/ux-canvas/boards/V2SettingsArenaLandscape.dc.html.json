@@ -1,0 +1,13 @@
+{
+  "id": "V2SettingsArenaLandscape.dc.html",
+  "order": 329728,
+  "board": {
+    "x": 940,
+    "y": 9928,
+    "w": 844,
+    "h": 390,
+    "title": "Settings · Arena, landscape (right panel)",
+    "page": "editorv2",
+    "is_interactive": true
+  }
+}

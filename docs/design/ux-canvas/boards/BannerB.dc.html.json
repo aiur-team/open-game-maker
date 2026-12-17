@@ -1,0 +1,13 @@
+{
+  "id": "BannerB.dc.html",
+  "order": 92160,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Activity B: ring on menu orb",
+    "page": "choices",
+    "radius": 38
+  }
+}

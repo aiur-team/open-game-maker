@@ -4,6 +4,7 @@ import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { SeededRng, type Rng } from './rng.js';
+import { zeroRenderInfo } from './runtime-render-info.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
@@ -58,14 +59,6 @@ export type RuntimeInputOptions = Omit<InputMergerOptions, 'bridge' | 'localPlay
 
 type ActionRelease = { source: ActionFrame['source']; value: ActionValue };
 type HostInputListener = (frames: ActionFrame[], tick: number, applied: boolean) => void;
-
-const zeroRenderInfo = (): RenderInfo => ({
-  calls: 0,
-  triangles: 0,
-  frameMs: 0,
-  textureBytes: 0,
-  backend: 'headless',
-});
 
 export class RuntimeImpl<D, S> implements Runtime<D, S> {
   readonly clock: FixedClock;
@@ -217,6 +210,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       },
     });
     this.inputMerger = merger;
+    merger.setPointerLockHeld(this.clock.isEditHeld);
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
     if (this.localInputHeld) merger.setLocalInputHeld(true, this.localInputHeld === 'all');
@@ -243,6 +237,11 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
     this.clock.discardInput();
     this.inputMerger?.discardTransient();
+  }
+
+  setEditHeld(held: boolean): void {
+    this.clock.setEditHeld(held);
+    this.inputMerger?.setPointerLockHeld(held);
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {

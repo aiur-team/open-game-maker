@@ -1,0 +1,13 @@
+{
+  "id": "NgLogo.dc.html",
+  "order": 235520,
+  "board": {
+    "x": 6580,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "10 Logo chat (#2590)",
+    "page": "newgame",
+    "is_interactive": true
+  }
+}

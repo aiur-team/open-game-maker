@@ -1,0 +1,13 @@
+{
+  "id": "CellarPlay.dc.html",
+  "order": 178176,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Cellar UI · play, phone",
+    "page": "playedit",
+    "radius": 38
+  }
+}

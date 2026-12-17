@@ -1,0 +1,13 @@
+{
+  "id": "AppChatEmbeddedReview.dc.html",
+  "order": 47104,
+  "board": {
+    "x": 4480,
+    "y": 0,
+    "w": 1320,
+    "h": 960,
+    "title": "Chat with an embedded review (#2956)",
+    "page": "review",
+    "is_interactive": true
+  }
+}

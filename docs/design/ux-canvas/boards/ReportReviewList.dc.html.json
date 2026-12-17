@@ -1,0 +1,14 @@
+{
+  "id": "ReportReviewList.dc.html",
+  "order": 337920,
+  "board": {
+    "x": 3290,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Bug reports · review list",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

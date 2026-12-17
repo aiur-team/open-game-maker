@@ -1,0 +1,13 @@
+{
+  "id": "ProdNewPlayers.dc.html",
+  "order": 120832,
+  "board": {
+    "x": 6110,
+    "y": 5428,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Players",
+    "page": "archive",
+    "radius": 38
+  }
+}
