@@ -33,7 +33,7 @@ not only Blobs.
 ### Round trip to the rooms service
 
 [`measure/ws-rtt.mjs`](measure/ws-rtt.mjs) uses the app's own Colyseus SDK. It creates a real protocol-2 Blobs room as
-the QA maker, joins it with an API grant, and times the room's `ping` → `pong`, 200 samples at 10 per second. The
+the QA maker, joins it with an API grant, and times the room's `ping` → `pong`, 200 samples sent one at a time, 100 ms apart. The
 *Funnel* runs dial the public Funnel ingress, which is the path an outside player's browser takes. The *tailnet* runs
 dial the node directly.
 
@@ -76,7 +76,8 @@ publishes it.
 **Blobs 1 v 1: about 16 KB/s up and 16 KB/s down per player, ≈ 1 MB each way per player per minute.** In a 4-seat
 match, each player still uploads ≈ 16 KB/s but downloads ≈ 48 KB/s. The relay sends ≈ 32 KB/s for a 1 v 1 and ≈ 190 KB/s
 for four seats. A state message is about twice the 540 B that Blobs' own budget assumes (open-games
-`games/blobs/docs/research/57-online-play.md` §3.12), because the SDK base64-encodes the whole JSON slice.
+`games/blobs/docs/research/57-online-play.md` §3.12). That budget assumes a compact base64 grid, but Blobs publishes
+its boards as JSON (about 970 B by the same document), and the SDK's base64 wrapping adds another third.
 
 **Compression.** The same stream run through deflate with a shared window (WebSocket `permessage-deflate` with context
 takeover, which every browser offers) shrinks to **5.3%** of its size. Deflating each message on its own only reaches
@@ -134,21 +135,24 @@ the NUC.
 browser ──HTTPS──▶ API (NUC today, #3308 later) ── issues grant {sub, roomId, role, exp ≤ 600 s}, HMAC
 browser ──WSS────▶ rooms on Fly lax ── verifies the grant offline, relays state, events, inputs (deflate on)
 API ─────HTTPS───▶ rooms /internal/* (Bearer OGM_ROOMS_INTERNAL_SECRET) ── create, revoke, options
-API ── every 60 s: open rooms → GET /internal/rooms/:id/options; 404 → ended ('relay_gone')
+API ── on grant issue and every 60 s: GET /internal/rooms/:id/options; 404 → ended ('relay_gone')
 ```
 
 1. **Image.** `services/rooms/Dockerfile`: `pnpm deploy --filter @ogm/rooms --prod`, Node 24 slim, `node dist/main.js`.
-   Add `OGM_ROOMS_HOST` (default `127.0.0.1`, set to `0.0.0.0` on Fly) to `config.ts`. Ship no game files, art or audio.
+   Add `OGM_ROOMS_HOST` (default `127.0.0.1`, set to `0.0.0.0` on Fly) to `config.ts` and pass it to `listen()` in
+   `main.ts`, which binds `127.0.0.1` today. Ship no game files, art or audio.
 2. **Fly app.** A `fly.toml` with one Machine in `lax`, 512 MB, `auto_stop_machines = "off"`, `/healthz` as the check,
-   and secrets `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`.
+   `OGM_ROOMS_PORT` set to the port the Fly service routes to, and secrets `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`.
 3. **Deploy from main.** A workflow job runs after the required checks pass on `main` and calls
    `flyctl deploy --remote-only` with `FLY_API_TOKEN`. It skips the deploy when `services/rooms` and the packages it
    depends on are unchanged, so live rooms are rarely cut.
 4. **API.** Add `OGM_ROOMS_PUBLIC_URL`, which overrides `roomsUrl()`. Point `OGM_ROOMS_INTERNAL_URL` at the Fly URL. The
    grant and its secret do not change.
 5. **The one inbound call.** Make the rooms → API `ended` callback optional, so it is skipped when no API URL is
-   reachable. Extend the existing `relay_gone` reconciliation (`services/api/src/rooms/rooms.ts`) into a sweep of open
-   rooms on a timer. Nothing then needs to call into the NUC, so it can become tailnet-only (#3308).
+   reachable. Extend the existing `relay_gone` reconciliation (`services/api/src/rooms/rooms.ts`) in two places. First,
+   check the room's options before issuing a grant, and return `410 room_ended` on a 404, so a player is never handed a
+   grant for a room the relay has lost. Second, run a sweep of open rooms on a timer as background cleanup. Nothing then
+   needs to call into the NUC, so it can become tailnet-only (#3308).
 6. **Compression.** Turn on `perMessageDeflate` with context takeover in `WebSocketTransport` and confirm the ≈ 1/8
    figure with the measuring journey.
 7. **Turn off Funnel for `/ws/rooms`.** Remove the `/ws/rooms` line from `ops/bin/ogm-ingress.sh`. The NUC preview's
@@ -158,7 +162,9 @@ API ── every 60 s: open rooms → GET /internal/rooms/:id/options; 404 → e
 
 **Threat notes.** `/internal/*` becomes reachable from the internet. It stays behind a bearer secret of at least 32
 bytes, compared in constant time, and Phase 2 can add a Fly-side allowlist of the API's egress address. The grant secret
-now lives in two places (the API and Fly secrets). Rotating it ends open joins for at most one TTL (600 s). The relay
+now lives in two places (the API and Fly secrets), and each side holds exactly one secret today. Rotating one side
+before the other would refuse every join until both match. Phase 2 lets the relay accept a second, next secret: add the
+new secret to the relay, switch the API to sign with it, wait one grant TTL (600 s), then remove the old one. The relay
 stores no user data and logs no payloads.
 
 ## Sources
