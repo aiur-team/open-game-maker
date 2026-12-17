@@ -263,16 +263,22 @@ function FontTile({
   );
   const licence = face && assetLicence(face);
   const openFontLicense = face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license);
+  const restriction = [
+    openFontLicense && licence === 'NoAI' ? 'No AI reference or vision input' : undefined,
+    family === null ? 'Font preview unavailable' : undefined,
+  ]
+    .filter(Boolean)
+    .join('; ');
   return (
     <GlassFontTile
       ref={ref}
       name={group.family}
-      sample={sample}
+      sample={family === null ? 'No preview' : sample}
       sampleStyle={fontStyle(family, choice)}
       detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
       licence={openFontLicense && (licence === 'In-game' || licence === 'NoAI') ? 'OFL' : licence}
       openFontLicense={openFontLicense}
-      restriction={openFontLicense && licence === 'NoAI' ? 'No AI reference or vision input' : undefined}
+      restriction={restriction || undefined}
       selected={Boolean(selection)}
       onFocus={onFocus}
       onSelect={() => {
@@ -294,7 +300,7 @@ function fontFaceStyle(face: FontAsset | undefined): string {
   return face?.font.italic ? 'italic' : 'normal';
 }
 
-function fontStyle(family: string | undefined, selection?: FontSelection): CSSProperties | undefined {
+function fontStyle(family: string | null | undefined, selection?: FontSelection): CSSProperties | undefined {
   return family
     ? {
         fontFamily: `"${family}"`,

@@ -328,8 +328,7 @@ async function openSnapshot(
         return now[1] === dep[1] && now[2] === dep[2];
       });
       const stamped = inputsUnchanged ? await indexStampsCurrent(root) : false;
-      const current =
-        toolsCurrent && meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION && !!meta.browserPaths;
+      const current = toolsCurrent && meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION;
       const fresh = current && (stamped ?? legacyInputsUnchanged(root, db, built));
       return { db, meta, fresh, verify: stamped === true };
     }
@@ -714,7 +713,8 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     const open = await openSnapshot(root);
     open?.db.close();
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
-    if (open?.fresh && Number(open.meta.built) >= requested) return;
+    // Missing browser summaries are handled by the controlled host index rebuild, not by CLI searches.
+    if (open?.fresh && open.meta.browserPaths && Number(open.meta.built) >= requested) return;
     const { index, catalogue, started } = await loadInputs(root);
     await writeCatalogSnapshot(root, catalogue, index, started);
     rmSync(log, { force: true });

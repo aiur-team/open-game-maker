@@ -1,7 +1,7 @@
-import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   ATLAS_COLLECTION_ID,
@@ -82,6 +82,16 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   db.close();
   expect(openPublishedCatalog(root)).toBeDefined();
   expect(isCatalogSnapshotPublished(root)).toBe(false);
+  const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+  chmodSync(join(root, 'index'), 0o555);
+  try {
+    const hits = await searchCatalogue(root, { words: 'orc' }, 1);
+    expect(hits[0]?.asset.title).toBe('Orc');
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    chmodSync(join(root, 'index'), 0o755);
+    warning.mockRestore();
+  }
   await refreshCatalogSnapshot(root, 0);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
 });
