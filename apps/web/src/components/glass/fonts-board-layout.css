@@ -74,10 +74,13 @@
 }
 /* Keep the game-text picker reachable as more title fonts arrive: each phone grid scrolls past two rows. */
 .ngf.cat .ngf-body .tiles {
-  /* Two board rows: three 4:3 tiles across the 14px-inset grid, plus name, pack and gaps. */
-  max-height: calc((100vw - 48px) / 2 + 84px);
+  /* Two board rows (254.5625px at 390px): three 4:3 tiles across the 14px-inset grid, plus name, pack, gap and the 3px ring room. */
+  max-height: calc((100vw - 48px) / 2 + 86.5625px);
   overflow-y: auto;
   scrollbar-width: none;
+  /* Room for the picked tile's 3px ring, which the scroller would otherwise clip; the margins keep the board's layout. */
+  padding: 3px 3px 0;
+  margin: -3px -3px 0;
 }
 .ngf .ngf-fade {
   position: absolute;

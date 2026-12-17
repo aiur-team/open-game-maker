@@ -94,14 +94,50 @@ export function groupFontAssets(assets: readonly FontAsset[]): FontGroup[] {
   );
 }
 
-export function filterFontGroups(groups: readonly FontGroup[], query: string, category?: string): FontGroup[] {
+/** Each picker's order on the NgFonts boards (NgFonts, NgFontsSearch, NgFontsFilter); other families follow alphabetically. */
+export const boardFontOrder = {
+  title: [
+    'Cinzel',
+    'Pirata One',
+    'MedievalSharp',
+    'Uncial Antiqua',
+    'Press Start 2P',
+    'Grenze Gotisch',
+    'UnifrakturMaguntia',
+    'Almendra',
+  ],
+  gameText: ['Alegreya', 'Spectral', 'IM Fell English', 'VT323', 'Patrick Hand', 'Nunito', 'Almendra'],
+} as const;
+
+/** NgFontsSearch ranks title results in its own order, which differs from the unsearched board's. */
+const boardSearchOrder: Partial<Record<keyof typeof boardFontOrder, readonly string[]>> = {
+  title: ['MedievalSharp', 'UnifrakturMaguntia', 'Grenze Gotisch', 'Pirata One', 'Almendra', 'Uncial Antiqua'],
+};
+
+export function filterFontGroups(
+  groups: readonly FontGroup[],
+  query: string,
+  category?: string,
+  slot?: keyof typeof boardFontOrder,
+): FontGroup[] {
   const words = query.trim().toLocaleLowerCase();
-  return groups.filter((group) => {
-    if (category && !group.categories.some((value) => value === category)) return false;
+  const order: readonly string[] = (slot && ((words && boardSearchOrder[slot]) || boardFontOrder[slot])) || [];
+  const rank = (group: FontGroup) => {
+    const curated = order.indexOf(group.family);
+    /* Name matches first in search, then the board's order; the rest keep groupFontAssets' alphabetical order. */
     return (
-      !words || [group.family, group.pack.title, ...group.categories].join(' ').toLocaleLowerCase().includes(words)
+      (words && !group.family.toLocaleLowerCase().includes(words) ? order.length + 1 : 0) +
+      (curated < 0 ? order.length : curated)
     );
-  });
+  };
+  return groups
+    .filter((group) => {
+      if (category && !group.categories.some((value) => value === category)) return false;
+      return (
+        !words || [group.family, group.pack.title, ...group.categories].join(' ').toLocaleLowerCase().includes(words)
+      );
+    })
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 export type FontSelection = { assetId: string; bold: boolean; italic: boolean };

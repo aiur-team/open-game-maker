@@ -183,7 +183,7 @@ function FontSection({
   const group = groups.find(({ faces }) => faces.some(({ id }) => id === value?.assetId));
   const boldChoice = group && value && changeFontStyle(group, value, { bold: !value.bold });
   const italicChoice = group && value && changeFontStyle(group, value, { italic: !value.italic });
-  const filtered = filterFontGroups(groups, query, category);
+  const filtered = filterFontGroups(groups, query, category, slot);
   const { count, sentinel } = useFontWindow(filtered.length, JSON.stringify([query, category]));
   const visible = filtered.slice(0, count);
   const pinned = filtered.slice(count).filter((item) => item.key === focused || item.key === group?.key);

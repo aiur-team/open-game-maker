@@ -91,6 +91,53 @@ it('keeps faces from different packs separate and filters family, pack and measu
   expect(filterFontGroups(groups, 'missing', undefined)).toEqual([]);
 });
 
+it('orders each picker as the boards do, with name matches first in search', () => {
+  const face = (family: string) =>
+    ({
+      id: family,
+      pack: family === 'Abel' ? { id: 'g', title: 'Google Fonts' } : { id: 'm', title: 'Medieval' },
+      font: { family, style: 'Regular', categories: [family === 'Abel' ? 'sans' : 'serif'] },
+    }) as FontAsset;
+  const groups = groupFontAssets(
+    ['Abel', 'Alegreya', 'Cinzel', 'Grenze Gotisch', 'MedievalSharp', 'Nunito', 'Pirata One', 'Spectral', 'Zilla'].map(
+      face,
+    ),
+  );
+  const names = (query: string, category: string | undefined, slot: 'title' | 'gameText') =>
+    filterFontGroups(groups, query, category, slot).map(({ family }) => family);
+  expect(names('', undefined, 'title')).toEqual([
+    'Cinzel',
+    'Pirata One',
+    'MedievalSharp',
+    'Grenze Gotisch',
+    'Abel',
+    'Alegreya',
+    'Nunito',
+    'Spectral',
+    'Zilla',
+  ]);
+  expect(names('', 'serif', 'gameText')).toEqual([
+    'Alegreya',
+    'Spectral',
+    'Nunito',
+    'Cinzel',
+    'Grenze Gotisch',
+    'MedievalSharp',
+    'Pirata One',
+    'Zilla',
+  ]);
+  expect(names('medi', undefined, 'title')).toEqual([
+    'MedievalSharp',
+    'Grenze Gotisch',
+    'Pirata One',
+    'Alegreya',
+    'Cinzel',
+    'Nunito',
+    'Spectral',
+    'Zilla',
+  ]);
+});
+
 it('keeps a font choice within its owned pack and refuses unavailable styles', async () => {
   const { selectFontGroup, changeFontStyle } = await import('./font-catalog');
   const face = (id: string, weight: number, italic = false) =>
