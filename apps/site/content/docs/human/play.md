@@ -13,9 +13,10 @@ from **Menu → More → Saves**.
 
 ## Sign-in methods
 
-Open **Settings → Sign-in** to see your passkeys and the address that receives your sign-in link. On the main app,
-choose **Add** and follow your device's prompt to save another passkey. If prompted to sign in again, return to Settings
-and choose **Add** again.
+Open **Settings**, then your name, to reach **Account**. Its **Sign-in** section shows your passkeys and the address
+that receives your sign-in link. On the main app, choose **Add** and follow your device's prompt to save another
+passkey. If prompted to sign in again, return to Account and choose **Add** again. **Sign out** is at the bottom of
+Account.
 
 ## Bring your own game files
 
