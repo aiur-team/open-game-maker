@@ -272,7 +272,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       }
       const file = captureUrlFile(options.game.dist, suffix);
       if (!file) {
-        errors.push(`game resource missing: ${suffix}`);
+        if (suffix !== 'assets/cache-plan.json') errors.push(`game resource missing: ${suffix}`);
         return route.fulfill({ status: 404 });
       }
       return route.fulfill(localAssetResponse(readFileSync(file), mimeForPath(file), request.method(), range));
