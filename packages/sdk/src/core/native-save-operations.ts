@@ -10,6 +10,8 @@ export interface SaveFlushOptions {
   onClosingCapture?(): void;
   /** @internal Prevent a resumed host frame from restarting a closing external game. */
   isClosing?(): boolean;
+  /** @internal Track native work as soon as it is queued, before its first microtask. */
+  onNativeSavePendingChange?(pending: number): void;
 }
 
 /** Serialize native save operations so capture, restore and migration cannot overlap. */
@@ -26,8 +28,10 @@ export function createNativeSaveOperations(options: SaveFlushOptions = {}) {
     },
     run<T>(work: () => Promise<T> | T): Promise<T> {
       pending += 1;
+      options.onNativeSavePendingChange?.(pending);
       const next = operation.then(work).finally(() => {
         pending -= 1;
+        options.onNativeSavePendingChange?.(pending);
       });
       operation = next.then(
         () => undefined,
