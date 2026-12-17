@@ -72,11 +72,12 @@ it('keeps faces from different packs separate and filters family, pack and measu
   const face = (id: string, pack: string, family: string, categories: string[]) =>
     ({ id, pack: { id: pack, title: pack }, font: { family, style: 'Regular', categories } }) as FontAsset;
   const groups = groupFontAssets([
-    face('a', 'First', 'Atlas', ['serif']),
+    face('a', 'First', '{Atlas}', ['serif']),
     face('b', 'First', 'Atlas', ['display']),
     face('c', 'Second', 'Atlas', ['pixel']),
   ]);
   expect(groups).toHaveLength(2);
+  expect(groups.map(({ family }) => family)).toEqual(['Atlas', 'Atlas']);
   expect(groups.find(({ pack }) => pack.id === 'First')?.faces.map(({ id }) => id)).toEqual(['a', 'b']);
   expect(filterFontGroups(groups, 'second', 'pixel').map(({ pack }) => pack.id)).toEqual(['Second']);
   expect(filterFontGroups(groups, 'atlas', 'serif').map(({ pack }) => pack.id)).toEqual(['First']);

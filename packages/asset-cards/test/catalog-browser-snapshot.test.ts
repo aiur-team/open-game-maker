@@ -1,0 +1,141 @@
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, expect, it } from 'vitest';
+
+import {
+  ATLAS_COLLECTION_ID,
+  ATLAS_GENERATION,
+  CATALOG_SNAPSHOT_PATH,
+  atlasDatabasePath,
+  buildAtlasDatabase,
+  buildCatalog,
+  loadCatalog,
+  loadIndex,
+  openPublishedCatalog,
+  searchCatalogue,
+  writeCatalogSnapshot,
+  type CatalogQuery,
+} from '../src/index.js';
+import { isCatalogSnapshotPublished, refreshCatalogSnapshot } from '../src/catalog-snapshot.js';
+import { FIXTURE, libraryCopy } from './helpers.js';
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+it('merges live Atlas counts and samples with saved browser summaries', async () => {
+  const { root, cards, catalogue } = await fixture();
+  const base = cards.collections['t1:kenney-mini-dungeon@2.0']!;
+  const collection = {
+    ...base,
+    id: ATLAS_COLLECTION_ID,
+    title: 'Pixel Art Atlas',
+    generation: ATLAS_GENERATION,
+    collection_info: { ...base.collection_info!, vendor: 'angais', version: '1.4m', counts: { 'sprite/item': 2 } },
+    resolved: { ...base.resolved, style_family: 'pixel-art', set: 'angais-pixel-art-atlas' },
+  };
+  cards.collections[ATLAS_COLLECTION_ID] = collection;
+  cards.cards.push(collection);
+  buildAtlasDatabase(atlasDatabasePath(root), {
+    captions: ['red potion', 'blue sword'],
+    subjects: ['potion', 'sword'],
+    storageFiles: [{ path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1024, format: 'npy' }],
+  });
+  const atlas = buildCatalog(cards, [{ id: 'angais-pixel-art-atlas' }]);
+  catalogue.packs.push(...atlas.packs);
+  catalogue.atlas = { root, cards };
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const fast = openPublishedCatalog(root)!.snapshot;
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  expect(db.prepare("SELECT value FROM meta WHERE key = 'browserPaths'").get()).toBeDefined();
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  db.close();
+  const legacy = openPublishedCatalog(root)!.snapshot;
+  for (const path of [[], ['visual']]) {
+    const query: CatalogQuery = { browse: { path, mode: 'categories' } };
+    const expected = await legacy.search(query, 48);
+    expect(expected.facets.pack['angais-pixel-art-atlas']).toBe(2);
+    expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(JSON.parse(JSON.stringify(expected)));
+  }
+});
+
+async function fixture() {
+  const root = libraryCopy();
+  roots.push(root);
+  const packs = readdirSync(join(FIXTURE, 'packs')).map((id) => ({ id, title: id }));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs }));
+  const cards = await loadIndex(root);
+  const catalogue = await loadCatalog(root, cards);
+  const model = catalogue.assets.find((asset) => asset.kind === 'model' && asset.cardType !== 'collection')!;
+  expect(model).toBeDefined();
+  return { root, cards, catalogue, model };
+}
+
+it('keeps an old browser projection readable but marks it for a host rebuild', async () => {
+  const { root } = await fixture();
+  await searchCatalogue(root, { words: 'orc' }, 1);
+  expect(isCatalogSnapshotPublished(root)).toBe(true);
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  db.close();
+  expect(openPublishedCatalog(root)).toBeDefined();
+  expect(isCatalogSnapshotPublished(root)).toBe(false);
+  await refreshCatalogSnapshot(root, 0);
+  expect(isCatalogSnapshotPublished(root)).toBe(true);
+});
+
+it('serves root and first-level categories without rereading every snapshot row', async () => {
+  const { root, cards, catalogue, model } = await fixture();
+  for (let i = 0; i < 64; i++) {
+    catalogue.assets.push({ ...model, id: `scan-only-${i}`, title: `Extra ${i}`, previews: {} });
+  }
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const snapshot = openPublishedCatalog(root)!.snapshot;
+  const queries: CatalogQuery[] = [
+    { browse: { path: [], mode: 'categories' } },
+    { browse: { path: ['visual'], mode: 'categories' }, use: 'in-game' },
+    { browse: { path: [], mode: 'categories' }, allowedIds: [], allowedPacks: [] },
+    { browse: { path: [], mode: 'categories' }, allowedIds: [model.id], allowedPacks: [] },
+  ];
+  const expected = await Promise.all(queries.map((query) => snapshot.search(query, 48)));
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("UPDATE rows SET lean = 'invalid' WHERE id LIKE 'scan-only-%'").run();
+  db.close();
+  const actual = await Promise.all(queries.map((query) => snapshot.search(query, 48)));
+  expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(expected)));
+});
+
+it('matches legacy browser scans for both rights scopes and preserves their fallback', async () => {
+  const { root, cards, catalogue, model } = await fixture();
+  catalogue.assets.push({ ...model, id: 'extra-tool', kind: 'tool', pack: { ...model.pack, title: 'Old name' } });
+  catalogue.assets.push({ ...model, id: 'reference-only', rights: { ...model.rights, uses: ['style-reference'] } });
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const fast = openPublishedCatalog(root)!.snapshot;
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  expect(db.prepare("SELECT value FROM meta WHERE key = 'browserPaths'").get()).toBeDefined();
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  db.close();
+  const legacy = openPublishedCatalog(root)!.snapshot;
+  for (const use of [undefined, 'in-game'] as const) {
+    for (const path of [[], ['visual'], ['audio'], ['animation'], ['tools'], ['constructor']]) {
+      const query: CatalogQuery = { browse: { path, mode: 'categories' }, use };
+      expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(
+        JSON.parse(JSON.stringify(await legacy.search(query, 48))),
+      );
+    }
+  }
+  const audio: CatalogQuery = {
+    browse: { path: ['audio'], mode: 'categories', sort: 'az' },
+    use: 'in-game',
+    kinds: ['music', 'sfx', 'voice'],
+  };
+  expect(JSON.parse(JSON.stringify(await fast.search(audio, 48)))).toEqual(
+    JSON.parse(JSON.stringify(await legacy.search(audio, 48))),
+  );
+  const filtered: CatalogQuery = { browse: { path: [], mode: 'categories' }, packs: [model.pack.id] };
+  expect(JSON.parse(JSON.stringify(await fast.search(filtered, 48)))).toEqual(
+    JSON.parse(JSON.stringify(await legacy.search(filtered, 48))),
+  );
+});

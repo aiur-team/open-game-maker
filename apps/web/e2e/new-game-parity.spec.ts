@@ -97,7 +97,9 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   await installNewRoutes(page);
   await installSummaryChoices(page);
   await page.goto('/new?step=adjust');
-  await expect(page.locator('.studio-scroll-edge')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible();
+  await expect(page.locator('.studio-scroll-edge')).toBeAttached();
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
   await page.getByRole('button', { name: 'Knight', exact: true }).click();

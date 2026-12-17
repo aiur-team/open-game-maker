@@ -21,7 +21,11 @@ export type FontGroup = {
 };
 
 /** Load all usable font faces from the same rights-filtered catalogue as the asset picker. */
-export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = true): Promise<FontAsset[]> {
+export async function fetchFontAssets(
+  signal?: AbortSignal,
+  allowAiGenerated = true,
+  onPage?: (assets: FontAsset[]) => void,
+): Promise<FontAsset[]> {
   const assets: FontAsset[] = [];
   const seenCursors = new Set<string>();
   const seenAssets = new Set<string>();
@@ -33,6 +37,7 @@ export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = t
     const response = await fetch(apiUrl(`/api/catalog/assets?${query}`), { credentials: 'include', signal });
     if (!response.ok) throw new Error('Font catalogue unavailable');
     const page = (await response.json()) as { assets: FontAsset[]; nextCursor: string | null };
+    const previousCount = assets.length;
     for (const asset of page.assets) {
       if (
         !asset.font ||
@@ -44,6 +49,7 @@ export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = t
       assets.push(asset);
       seenAssets.add(asset.id);
     }
+    if (assets.length > previousCount && !signal?.aborted) onPage?.([...assets]);
     cursor = page.nextCursor ?? undefined;
     if (cursor && seenCursors.has(cursor)) throw new Error('Font catalogue cursor repeated');
     if (cursor) seenCursors.add(cursor);
@@ -71,10 +77,11 @@ export function groupFontAssets(assets: readonly FontAsset[]): FontGroup[] {
   const groups = new Map<string, FontGroup>();
   for (const asset of assets) {
     if (!asset.pack?.id || !asset.font?.family) continue;
-    const key = JSON.stringify([asset.pack.id, asset.font.family]);
+    const family = asset.font.family.replace(/^\{(.+)\}$/u, '$1');
+    const key = JSON.stringify([asset.pack.id, family]);
     let group = groups.get(key);
     if (!group) {
-      group = { key, family: asset.font.family, pack: asset.pack, faces: [], categories: [] };
+      group = { key, family, pack: asset.pack, faces: [], categories: [] };
       groups.set(key, group);
     }
     group.faces.push(asset);

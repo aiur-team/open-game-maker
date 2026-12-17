@@ -24,6 +24,8 @@ import {
   type FontSelection,
 } from './font-catalog';
 import { useFontPreview } from './useFontPreview';
+import { useFontWindow } from './useFontWindow';
+import { useVisibleFont } from './useVisibleFont';
 import './fonts-step.css';
 
 type FontChoices = NonNullable<ScopeChoices['fonts']>;
@@ -52,14 +54,24 @@ export function FontsStep({
   onFontProvenance?(asset: FontAsset): void;
 }) {
   const [activeSlot, setActiveSlot] = useState<Slot>('title');
+  const [partial, setPartial] = useState<{ allowAiGenerated: boolean; assets: FontAsset[] }>();
   const fonts = useQuery({
     queryKey: ['catalog', 'fonts', allowAiGenerated],
-    queryFn: ({ signal }) => fetchFontAssets(signal, allowAiGenerated),
+    queryFn: ({ signal }) =>
+      fetchFontAssets(signal, allowAiGenerated, (assets) => {
+        setPartial((previous) => {
+          const existing = previous?.allowAiGenerated === allowAiGenerated ? previous.assets : [];
+          const merged = new Map(existing.map((asset) => [asset.id, asset]));
+          for (const asset of assets) merged.set(asset.id, asset);
+          return { allowAiGenerated, assets: [...merged.values()] };
+        });
+      }),
     retry: false,
   });
-  const groups = useMemo(() => groupFontAssets(fonts.data ?? []), [fonts.data]);
-  const selectedFace = (selection: FontSelection | undefined) =>
-    fonts.data?.find(({ id }) => id === selection?.assetId);
+  // Only completed fetches enter React Query's cache. Partial pages must not become a fresh cache hit on remount.
+  const assets = fonts.data ?? (partial?.allowAiGenerated === allowAiGenerated ? partial.assets : undefined);
+  const groups = useMemo(() => groupFontAssets(assets ?? []), [assets]);
+  const selectedFace = (selection: FontSelection | undefined) => assets?.find(({ id }) => id === selection?.assetId);
   const titleFace = selectedFace(value.title);
   const textFace = selectedFace(value.gameText);
   const titleFamily = useFontPreview(titleFace?.previews.source, fontWeightRange(titleFace), fontFaceStyle(titleFace));
@@ -73,9 +85,9 @@ export function FontsStep({
         titleStyle={fontStyle(titleFamily, value.title)}
         subtitleStyle={fontStyle(textFamily, value.gameText)}
       />
-      {fonts.isPending ? (
+      {fonts.isPending && !assets?.length ? (
         <p role="status">Loading fonts…</p>
-      ) : fonts.isError ? (
+      ) : fonts.isError && !assets?.length ? (
         <p role="alert">
           Fonts are unavailable. <GlassButton onClick={() => void fonts.refetch()}>Retry</GlassButton>
         </p>
@@ -92,6 +104,11 @@ export function FontsStep({
             />
           </div>
           <div className="new-font-sections">
+            {fonts.isError && (
+              <p className="new-font-error" role="alert">
+                Some fonts are unavailable. <GlassButton onClick={() => void fonts.refetch()}>Retry</GlassButton>
+              </p>
+            )}
             {fontSlots.map(({ value: slot, label }) => (
               <FontSection
                 key={slot}
@@ -100,9 +117,10 @@ export function FontsStep({
                 active={slot === activeSlot}
                 sample={slot === 'title' ? title : subtitle}
                 groups={groups}
+                loadingMore={fonts.isFetching}
                 value={value[slot]}
                 onChange={(choice) => {
-                  const face = fonts.data?.find(({ id }) => id === choice.assetId);
+                  const face = assets?.find(({ id }) => id === choice.assetId);
                   if (face) onFontProvenance?.(face);
                   onChange({ ...value, [slot]: choice });
                 }}
@@ -121,6 +139,7 @@ function FontSection({
   active,
   sample,
   groups,
+  loadingMore,
   value,
   onChange,
 }: {
@@ -129,15 +148,20 @@ function FontSection({
   active: boolean;
   sample: string;
   groups: FontGroup[];
+  loadingMore: boolean;
   value?: FontSelection;
   onChange(value: FontSelection): void;
 }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>();
+  const [focused, setFocused] = useState<string>();
   const group = groups.find(({ faces }) => faces.some(({ id }) => id === value?.assetId));
   const boldChoice = group && value && changeFontStyle(group, value, { bold: !value.bold });
   const italicChoice = group && value && changeFontStyle(group, value, { italic: !value.italic });
   const filtered = filterFontGroups(groups, query, category);
+  const { count, sentinel } = useFontWindow(filtered.length, JSON.stringify([query, category]));
+  const visible = filtered.slice(0, count);
+  const pinned = filtered.slice(count).filter((item) => item.key === focused || item.key === group?.key);
   const showBold =
     slot === 'gameText' || !value || Boolean(group && filtered.includes(group) && (value.bold || boldChoice));
   return (
@@ -185,19 +209,32 @@ function FontSection({
         ))}
       </div>
       {filtered.length ? (
-        <div className="new-font-grid">
-          {filtered.map((item) => (
+        <div
+          className="new-font-grid"
+          role="region"
+          aria-label={`${label} choices`}
+          aria-busy={loadingMore}
+          aria-description={`Showing ${visible.length + pinned.length} of ${filtered.length} loaded fonts${
+            loadingMore ? '; more fonts are loading' : ''
+          }${count < filtered.length ? '; scroll to show more' : ''}.`}
+          tabIndex={0}
+        >
+          {[...visible, ...pinned].map((item) => (
             <FontTile
               key={item.key}
               group={item}
               sample={sample}
               selection={group?.key === item.key ? value : undefined}
               onSelect={onChange}
+              onFocus={() => setFocused(item.key)}
             />
           ))}
+          {count < filtered.length && (
+            <span ref={sentinel} aria-hidden="true" data-font-more="" style={{ height: 1 }} />
+          )}
         </div>
       ) : (
-        <p role="status">No fonts match this search.</p>
+        <p role="status">{loadingMore ? 'Loading more fonts…' : 'No fonts match this search.'}</p>
       )}
     </section>
   );
@@ -208,26 +245,36 @@ function FontTile({
   sample,
   selection,
   onSelect,
+  onFocus,
 }: {
   group: FontGroup;
   sample: string;
   selection?: FontSelection;
   onSelect(choice: FontSelection): void;
+  onFocus(): void;
 }) {
   const choice = selection ?? selectFontGroup(group);
   const face: FontAsset | undefined = group.faces.find(({ id }) => id === choice?.assetId);
-  const family = useFontPreview(face?.previews.source, fontWeightRange(face), fontFaceStyle(face));
+  const { ref, visible } = useVisibleFont();
+  const family = useFontPreview(
+    visible ? face?.previews.source : undefined,
+    fontWeightRange(face),
+    fontFaceStyle(face),
+  );
   const licence = face && assetLicence(face);
   const openFontLicense = face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license);
   return (
     <GlassFontTile
+      ref={ref}
       name={group.family}
       sample={sample}
       sampleStyle={fontStyle(family, choice)}
       detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
-      licence={licence === 'In-game' && openFontLicense ? 'OFL' : licence}
+      licence={openFontLicense && (licence === 'In-game' || licence === 'NoAI') ? 'OFL' : licence}
       openFontLicense={openFontLicense}
+      restriction={openFontLicense && licence === 'NoAI' ? 'No AI reference or vision input' : undefined}
       selected={Boolean(selection)}
+      onFocus={onFocus}
       onSelect={() => {
         if (choice) onSelect(choice);
       }}

@@ -23,7 +23,15 @@ it('searches owned fonts and selects separate title and game text faces', async 
     vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          assets: [face('regular', 'Atlas', 400), face('bold', 'Atlas', 700), face('other', 'Beryl', 400, 'sans')],
+          assets: [
+            face('regular', '{Atlas}', 400),
+            face('bold', '{Atlas}', 700),
+            face('other', 'Beryl', 400, 'sans'),
+            {
+              ...face('credited', 'Credited', 400),
+              rights: { uses: ['in-game', 'style-reference'], attribution: 'Example author' },
+            },
+          ],
           nextCursor: null,
         }),
       ),
@@ -45,8 +53,18 @@ it('searches owned fonts and selects separate title and game text faces', async 
   );
   const title = await screen.findByRole('region', { name: 'Title font' });
   expect(within(title).getByRole('button', { name: 'Dictate title font search' })).toBeInTheDocument();
-  expect(within(title).getAllByLabelText('No AI reference or vision input').length).toBeGreaterThan(0);
+  expect(within(title).queryAllByLabelText('No AI reference or vision input')).toHaveLength(0);
   expect(within(title).getAllByLabelText('SIL Open Font License, free to use').length).toBeGreaterThan(0);
+  expect(within(title).getByRole('button', { name: 'Atlas' })).toHaveAccessibleDescription(
+    'No AI reference or vision input',
+  );
+  expect(within(title).getByRole('button', { name: 'Atlas' })).toHaveAttribute(
+    'title',
+    'No AI reference or vision input',
+  );
+  const credited = within(title).getByRole('button', { name: 'Credited' });
+  expect(within(credited).getByLabelText('Credit the author')).toBeInTheDocument();
+  expect(within(credited).getByLabelText('SIL Open Font License, free to use')).toBeInTheDocument();
   fireEvent.change(within(title).getByLabelText('Search title fonts'), { target: { value: 'Atlas' } });
   expect(within(title).queryByRole('button', { name: 'Beryl' })).toBeNull();
   const titleSearch = within(title).getByRole('textbox', { name: 'Search title fonts' });
@@ -77,6 +95,212 @@ it('reports an empty font catalogue without inventing choices', async () => {
   );
   expect(await screen.findByText('No usable fonts are available.')).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Title font' })).toBeNull();
+});
+
+it('shows the first usable fonts while later catalogue pages are still loading', async () => {
+  let finish!: (response: Response) => void;
+  const later = new Promise<Response>((resolve) => (finish = resolve));
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            assets: [
+              {
+                id: 'pixel',
+                pack: { id: 'one', title: 'One' },
+                license: 'OFL',
+                rights: { uses: ['in-game'] },
+                font: { family: '{PixelFlag}', style: 'Regular', weight: 400 },
+                previews: { source: '/api/catalog/pixel' },
+              },
+            ],
+            nextCursor: 'next',
+          }),
+        ),
+      )
+      .mockReturnValueOnce(later),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+    </QueryClientProvider>,
+  );
+  try {
+    const title = await screen.findByRole('region', { name: 'Title font' }, { timeout: 1_000 });
+    expect(within(title).getByRole('button', { name: 'PixelFlag' })).toBeVisible();
+    fireEvent.change(within(title).getByLabelText('Search title fonts'), { target: { value: 'Weymouth' } });
+    expect(within(title).getByRole('status')).toHaveTextContent('Loading more fonts');
+    finish(
+      new Response(
+        JSON.stringify({
+          assets: [
+            {
+              id: 'weymouth',
+              pack: { id: 'one', title: 'One' },
+              license: 'OFL',
+              rights: { uses: ['in-game'] },
+              font: { family: '{Weymouth Ribbon}', style: 'Regular', weight: 400 },
+              previews: { source: '/api/catalog/weymouth' },
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+    );
+    expect(await within(title).findByRole('button', { name: 'Weymouth Ribbon' })).toBeVisible();
+  } finally {
+    finish(new Response(JSON.stringify({ assets: [], nextCursor: null })));
+  }
+});
+
+it('reloads an interrupted partial catalogue when the step is revisited', async () => {
+  let finishInterrupted!: (response: Response) => void;
+  const interrupted = new Promise<Response>((resolve) => (finishInterrupted = resolve));
+  const face = (id: string, family: string) => ({
+    id,
+    pack: { id: 'one', title: 'One' },
+    license: 'OFL',
+    rights: { uses: ['in-game'] },
+    font: { family, style: 'Regular', weight: 400 },
+    previews: { source: `/api/catalog/${id}` },
+  });
+  const page = (assets: ReturnType<typeof face>[], nextCursor: string | null) =>
+    new Response(JSON.stringify({ assets, nextCursor }));
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(page([face('pixel', 'PixelFlag')], 'next'))
+    .mockReturnValueOnce(interrupted)
+    .mockResolvedValueOnce(page([face('pixel', 'PixelFlag')], 'next'))
+    .mockResolvedValueOnce(page([face('weymouth', 'Weymouth Ribbon')], null));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
+  const step = (
+    <QueryClientProvider client={client}>
+      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+    </QueryClientProvider>
+  );
+  try {
+    const first = render(step);
+    await screen.findAllByRole('button', { name: 'PixelFlag' });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    first.unmount();
+    render(step);
+    expect(await screen.findAllByRole('button', { name: 'Weymouth Ribbon' })).not.toHaveLength(0);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally {
+    finishInterrupted(page([], null));
+  }
+});
+
+it('keeps loaded fonts usable when a later page fails and allows retrying', async () => {
+  let finish!: (response: Response) => void;
+  const later = new Promise<Response>((resolve) => (finish = resolve));
+  const face = (id: string, family: string) => ({
+    id,
+    pack: { id: 'one', title: 'One' },
+    license: 'OFL',
+    rights: { uses: ['in-game'] },
+    font: { family, style: 'Regular', weight: 400 },
+    previews: { source: `/api/catalog/${id}` },
+  });
+  const first = () => new Response(JSON.stringify({ assets: [face('pixel', 'PixelFlag')], nextCursor: 'next' }));
+  const second = (nextCursor: string | null) =>
+    new Response(JSON.stringify({ assets: [face('weymouth', 'Weymouth Ribbon')], nextCursor }));
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(first())
+    .mockResolvedValueOnce(second('next-again'))
+    .mockReturnValueOnce(later)
+    .mockResolvedValueOnce(first())
+    .mockResolvedValueOnce(new Response('', { status: 503 }))
+    .mockResolvedValueOnce(first())
+    .mockResolvedValueOnce(second(null));
+  vi.stubGlobal('fetch', fetcher);
+  function Harness() {
+    const [value, setValue] = useState<NonNullable<ScopeChoices['fonts']>>({});
+    return <FontsStep title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+  try {
+    const title = await screen.findByRole('region', { name: 'Title font' });
+    fireEvent.click(await within(title).findByRole('button', { name: 'Weymouth Ribbon' }));
+    finish(new Response('', { status: 503 }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some fonts are unavailable');
+    expect(within(title).getByRole('button', { name: 'Weymouth Ribbon' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(5));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some fonts are unavailable');
+    expect(within(title).getByRole('button', { name: 'Weymouth Ribbon' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(within(title).getByRole('button', { name: 'Weymouth Ribbon' })).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    finish(new Response(JSON.stringify({ assets: [], nextCursor: null })));
+  }
+});
+
+it('keeps a focused and selected font mounted when later pages sort ahead of it', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  let finish!: (response: Response) => void;
+  const later = new Promise<Response>((resolve) => (finish = resolve));
+  const face = (family: string) => ({
+    id: family,
+    pack: { id: 'one', title: 'One' },
+    license: 'OFL',
+    rights: { uses: ['in-game'] },
+    font: { family, style: 'Regular', weight: 400 },
+    previews: { source: `/api/catalog/${family}` },
+  });
+  const initial = Array.from({ length: 36 }, (_, index) => face(`Zulu ${String(index).padStart(2, '0')}`));
+  const earlier = Array.from({ length: 40 }, (_, index) => face(`Alpha ${String(index).padStart(2, '0')}`));
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ assets: initial, nextCursor: 'next' })))
+      .mockReturnValueOnce(later),
+  );
+  function Harness() {
+    const [value, setValue] = useState<NonNullable<ScopeChoices['fonts']>>({});
+    return <FontsStep title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+  try {
+    const title = await screen.findByRole('region', { name: 'Title font' });
+    const selected = within(title).getByRole('button', { name: 'Zulu 34' });
+    fireEvent.click(selected);
+    const focused = within(title).getByRole('button', { name: 'Zulu 35' });
+    focused.focus();
+    expect(focused).toHaveFocus();
+    finish(new Response(JSON.stringify({ assets: earlier, nextCursor: null })));
+    await waitFor(() => expect(within(title).getByRole('button', { name: 'Alpha 00' })).toBeVisible());
+    expect(focused).toHaveFocus();
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(within(title).getByRole('region', { name: 'Title choices' })).toHaveAccessibleDescription(
+      'Showing 38 of 76 loaded fonts; scroll to show more.',
+    );
+  } finally {
+    finish(new Response(JSON.stringify({ assets: [], nextCursor: null })));
+  }
 });
 
 it('reports an unavailable catalogue and retries it on request', async () => {

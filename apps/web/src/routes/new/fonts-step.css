@@ -36,6 +36,10 @@
   min-width: 0;
 }
 
+.new-font-error {
+  grid-column: 1 / -1;
+}
+
 .new-font-label {
   display: flex;
   min-height: 28px;
@@ -74,6 +78,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* Keep the game-text picker reachable as additional title fonts arrive on a phone. */
+@media (max-width: 1023px) {
+  .new-font-grid {
+    max-height: min(260px, 32dvh);
+    overflow-y: auto;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -153,5 +165,7 @@
 
   .new-font-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: none;
+    overflow-y: visible;
   }
 }
