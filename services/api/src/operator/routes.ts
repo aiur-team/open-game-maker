@@ -543,8 +543,7 @@ const routes = new Hono<ApiBindings>()
         : {}),
     });
   })
-  // The operator's host script builds the game and posts the same archive the daemon's hook uploads, so the publisher
-  // reads one artifact shape. A second run with a newer SHA stages and publishes the next build.
+  // The host posts the same archive as the daemon's hook; a newer SHA produces the next build.
   .post(
     '/games/:ref/builds',
     async (c, next) => {
@@ -568,7 +567,8 @@ const routes = new Hono<ApiBindings>()
       const requestId = c.req.header('x-gm-request-id');
       if (requestId && !/^j_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(requestId))
         return c.json({ error: { code: 'invalid_request_id' } }, 400);
-      const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId);
+      const binding = c.req.header('x-gm-expected-binding');
+      const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId, binding);
       if (result.state === 'refused') {
         deps.log({ event: 'build_upload_refused', jobId: result.jobId, gameId: game.id, reason: result.reason });
         return c.json({ error: { code: result.reason } }, 422);

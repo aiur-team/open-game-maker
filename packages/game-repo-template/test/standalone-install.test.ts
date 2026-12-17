@@ -72,6 +72,7 @@ it.skipIf(uncommitted)(
     run('pnpm', ['install', '--frozen-lockfile', '--ignore-workspace']);
     await verifyStandaloneVendoredLock(game, pin.sha);
     run('pnpm', ['run', 'typecheck']);
+    run('pnpm', ['run', 'lint']);
     run('pnpm', ['run', 'build']);
     expect(JSON.parse(readFileSync(join(game, 'dist/manifest.json'), 'utf8'))).toMatchObject({ id: 'lantern' });
     const report = run('pnpm', ['run', 'test']);

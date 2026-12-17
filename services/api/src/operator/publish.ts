@@ -6,10 +6,12 @@ import { eq } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
+import { HttpError } from '../app/errors.js';
 import { type PublishOutcome, publishStaged, stageArtifact } from '../builds/publish.js';
 import { BadArchive } from '../builds/untar.js';
 import type { GameRow } from '../games/games.js';
 import { markTerminal } from '../jobs/spend-cap.js';
+import { assertPublishBinding, parsePublishBinding } from './publish-binding.js';
 
 // The operator's publish job carries this creator id. It is shaped like a user id (`Id`) so the job reads like any
 // other in the game's history, and no user row carries it, so it never matches a member filter or an inbox.
@@ -28,7 +30,13 @@ export type PublishResult =
 // The row is written `filed` with `releasedAt` set: the publisher needs a job that has not finished, while the
 // instance must not count an operator action against a creator's job slot or its daemon's concurrency. A publish that
 // throws before the publisher settles the row is settled here instead, so a refused archive leaves nothing behind.
-export function createPublishJob(deps: AppDeps, game: GameRow, gitSha: string, jobId?: string): string {
+export function createPublishJob(
+  deps: AppDeps,
+  game: GameRow,
+  gitSha: string,
+  jobId?: string,
+  expectedBinding?: string,
+): string {
   const at = new Date().toISOString();
   const id = jobId ?? `j_${randomUUID()}`;
   const plan: JobPlan = {
@@ -45,28 +53,37 @@ export function createPublishJob(deps: AppDeps, game: GameRow, gitSha: string, j
     ],
   };
   const reservation: Reservation = { amountMicroUsd: 0, sizeClass: 'small', confidence: 'low' };
-  deps.db
-    .insert(schema.jobs)
-    .values({
-      id,
-      gameId: game.id,
-      branchId: 'main',
-      creatorId: PUBLISH_ACTOR,
-      kind: 'feature',
-      complexity: 1,
-      state: 'filed',
-      start: 'now',
-      startAt: null,
-      slot: 'edit',
-      plan: JSON.stringify(plan),
-      reservation: JSON.stringify(reservation),
-      hardCapMicroUsd: 0,
-      usageMicroUsd: 0,
-      releasedAt: at,
-      createdAt: at,
-      updatedAt: at,
-    })
-    .run();
+  const binding = expectedBinding !== undefined ? parsePublishBinding(expectedBinding) : undefined;
+  deps.db.transaction(
+    (tx) => {
+      if (binding) {
+        if (binding.gameId !== game.id) throw new HttpError(409, 'publish_binding_changed');
+        assertPublishBinding(tx, binding);
+      }
+      tx.insert(schema.jobs)
+        .values({
+          id,
+          gameId: game.id,
+          branchId: 'main',
+          creatorId: PUBLISH_ACTOR,
+          kind: 'feature',
+          complexity: 1,
+          state: 'filed',
+          start: 'now',
+          startAt: null,
+          slot: 'edit',
+          plan: JSON.stringify(plan),
+          reservation: JSON.stringify(reservation),
+          hardCapMicroUsd: 0,
+          usageMicroUsd: 0,
+          releasedAt: at,
+          createdAt: at,
+          updatedAt: at,
+        })
+        .run();
+    },
+    { behavior: 'immediate' },
+  );
   return id;
 }
 
@@ -77,8 +94,9 @@ export async function publishArchive(
   archive: Buffer,
   requestId?: string,
   checkId?: string,
+  expectedBinding?: string,
 ): Promise<PublishResult> {
-  const jobId = createPublishJob(deps, game, gitSha, requestId);
+  const jobId = createPublishJob(deps, game, gitSha, requestId, expectedBinding);
   try {
     await stageArtifact(deps, jobId, gitSha, archive, checkId);
   } catch (error) {

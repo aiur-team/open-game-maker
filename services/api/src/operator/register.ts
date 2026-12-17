@@ -7,13 +7,13 @@ import { z } from 'zod';
 
 import { RegisterGameBody } from '../admin/shapes.js';
 import { HttpError } from '../app/errors.js';
-import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import type { AppDeps } from '../app/types.js';
 import { findGame } from '../games/games.js';
 import { assertGameListable } from '../games/listing.js';
 import { registerExistingGame, registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { existingOperatorRegistration } from './register-identity.js';
+import { updateOperatorRegistration } from './register-update.js';
 
 export const OperatorRegisterBody = RegisterGameBody.extend({
   slug: z.string().min(1).max(48),
@@ -88,23 +88,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
     if (portOwner && portOwner.slug !== current.slug) throw new HttpError(409, 'daemon_port_taken');
     if (body.visibility === 'listed' && existing.visibility !== 'listed')
       assertGameListable(deps, existing, daemon.checkoutPath);
-    db.transaction((tx) => {
-      tx.update(schema.gameDaemons)
-        .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })
-        .where(eq(schema.gameDaemons.slug, current.slug))
-        .run();
-      tx.update(schema.games)
-        .set({
-          title: body.title,
-          ownerId: ownerId,
-          ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
-          repoVisibility: body.repoVisibility,
-        })
-        .where(eq(schema.games.id, existing.id))
-        .run();
-      if (existing.ownerId !== ownerId || (body.visibility !== undefined && body.visibility !== existing.visibility))
-        invalidateArtifactGrants(tx, 'game', existing.id);
-    });
+    updateOperatorRegistration(db, body, daemon, existing, current, ownerId);
     return { game: findGame(db, existing.id), created: false, descriptionCheck };
   }
   return {

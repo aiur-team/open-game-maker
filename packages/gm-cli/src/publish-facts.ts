@@ -4,18 +4,22 @@ type Request = (url: string, init: RequestInit) => Promise<{ status: number; bod
 
 export type Facts = {
   gameId: string;
+  publishBindingVersion: number | null;
   slug: string;
   repoPath: string;
   repoVisibility: 'public' | 'private';
   listed: boolean;
+  releaseState: string | null;
   requireGameGrants: boolean;
   instanceAudience: 'public' | 'private';
   checkout: string;
+  daemonPort: number | null;
   repo: { owner: string; name: string };
   lastReviewedSha: string | null;
   previousBuildSha: string | null;
   publishedBuildSha: string | null;
   publishedReleaseId: string | null;
+  servingBuildId: string | null;
   publishedTag: string | null;
 };
 
@@ -35,13 +39,16 @@ export async function readFacts(api: string, token: string, slug: string, reques
       repoVisibility?: 'public' | 'private' | null;
       repo?: { path?: string | null; owner?: string | null; name?: string | null };
     };
+    publishBindingVersion?: number;
     visibility?: 'listed' | 'private';
+    releaseState?: string | null;
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
-    daemon?: { checkoutPath?: string | null } | null;
+    daemon?: { checkoutPath?: string | null; port?: number | null } | null;
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
     publishedBuild?: { gitSha?: string | null; releaseId?: string; gitTag?: string } | null;
+    servingBuild?: { id?: string; gitSha?: string | null; releaseId?: string | null } | null;
   };
   try {
     answer = JSON.parse(body) as typeof answer;
@@ -68,18 +75,27 @@ export async function readFacts(api: string, token: string, slug: string, reques
     throw new UsageError(`game "${slug}" has no repository folder registered`, 'register the game first');
   return {
     gameId,
+    publishBindingVersion: answer.publishBindingVersion ?? null,
     slug: answer.game?.slug || slug,
     repoPath,
     repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
     listed: answer.visibility === 'listed',
+    releaseState: answer.releaseState ?? null,
     requireGameGrants: answer.requireGameGrants === true,
     instanceAudience: answer.instanceAudience === 'private' ? 'private' : 'public',
     checkout: answer.daemon?.checkoutPath ?? '',
+    daemonPort: answer.daemon?.port ?? null,
     repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
     lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,
     previousBuildSha: answer.build?.gitSha ?? null,
     publishedBuildSha: answer.publishedBuild?.gitSha ?? null,
     publishedReleaseId: answer.publishedBuild?.releaseId ?? null,
+    servingBuildId:
+      answer.servingBuild?.releaseId &&
+      answer.servingBuild.releaseId === answer.publishedBuild?.releaseId &&
+      answer.servingBuild.gitSha === answer.publishedBuild.gitSha
+        ? (answer.servingBuild.id ?? null)
+        : null,
     publishedTag: answer.publishedBuild?.gitTag ?? null,
   };
 }
