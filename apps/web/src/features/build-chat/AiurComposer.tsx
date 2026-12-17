@@ -16,7 +16,6 @@ import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerLayout } from './composer-layout';
 import { bindComposerVoiceControls, handleComposerKey } from './composer-voice-controls';
-import { showUnavailableVoice } from './composer-unavailable-voice';
 import { codedError, describeComposerError, reportComposerError } from './composer-errors';
 import { drawComposerWave } from './composer-wave';
 import {
@@ -56,7 +55,6 @@ type Props = {
   autoFocus?: boolean;
   /** The voice conversation's target is on its way: the switch to voice shows now and says so until it lands. */
   voicePending?: boolean;
-  unavailableVoiceLabel?: string;
   openExecutorVoice?: OpenExecutorVoice;
 };
 
@@ -88,7 +86,6 @@ export function AiurComposer({
   sendDisabled = false,
   autoFocus = false,
   voicePending = false,
-  unavailableVoiceLabel,
   openExecutorVoice,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
@@ -242,9 +239,6 @@ export function AiurComposer({
         if (muted) drawComposerWave(element, 0);
       },
     });
-    const disposeUnavailableVoice = unavailableVoiceLabel
-      ? showUnavailableVoice(element, unavailableVoiceLabel)
-      : undefined;
     toggleComposerMicrophone.current = toggleMicrophone;
     const send = element.shadowRoot?.querySelector('[part="send"]');
     const blockSend = (event: Event) => {
@@ -713,7 +707,6 @@ export function AiurComposer({
       toggleComposerMicrophone.current = undefined;
       element.removeEventListener('aiur-composer-error', onError);
       disposeVoiceControls();
-      disposeUnavailableVoice?.();
       discardPreparedAudio();
       element.removeEventListener('click', blockSend, true);
       element.removeEventListener('keydown', draftKey, true);
@@ -726,7 +719,6 @@ export function AiurComposer({
     jobId,
     voiceTarget,
     voicePending,
-    unavailableVoiceLabel,
     dictationTarget,
     reading,
     draftRef,

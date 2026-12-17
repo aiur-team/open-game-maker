@@ -105,12 +105,15 @@ export function LogoStep({
             >
               <CatalogueIcon name="font" size={22} />
             </GlassOrb>
-            <GlassComposerChrome className="new-logo-composer" data-persistent-actions="">
+            <GlassComposerChrome
+              className="new-logo-composer"
+              data-persistent-actions=""
+              data-unavailable-voice-label="Live voice unavailable for logo chat"
+            >
               <AiurComposer
                 jobId="new-game-logo"
                 placeholder="Describe your logo"
                 dictationTarget={dictationTarget}
-                unavailableVoiceLabel="Live voice unavailable for logo chat"
                 attachmentsEnabled={false}
                 postText={(_id, text) => model.send(text)}
               />
