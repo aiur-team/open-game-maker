@@ -19,6 +19,7 @@ export class FixedClock implements Clock {
   private accumulatorMs = 0;
   private currentTick = 0;
   private isPaused = false;
+  private editHeld = false;
   private readonly listeners = new Set<StepListener>();
   private readonly pendingFrames: ActionFrame[] = [];
 
@@ -31,6 +32,14 @@ export class FixedClock implements Clock {
   }
 
   get paused(): boolean {
+    return this.isPaused || this.editHeld;
+  }
+
+  get isEditHeld(): boolean {
+    return this.editHeld;
+  }
+
+  get isBasePaused(): boolean {
     return this.isPaused;
   }
 
@@ -45,18 +54,18 @@ export class FixedClock implements Clock {
 
   advance(ms: number): number {
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('clock duration must be a non-negative finite number');
-    if (this.isPaused) return 0;
+    if (this.paused) return 0;
 
     this.accumulatorMs += ms;
     let steps = 0;
-    while (!this.isPaused && this.accumulatorMs >= STEP_MS - 1e-9) {
+    while (!this.paused && this.accumulatorMs >= STEP_MS - 1e-9) {
       this.accumulatorMs -= STEP_MS;
       this.currentTick += 1;
       steps += 1;
       const frames = this.pendingFrames.splice(0);
       for (const listener of this.listeners) listener(this.dt, frames);
     }
-    if (this.isPaused) this.accumulatorMs = 0;
+    if (this.paused) this.accumulatorMs = 0;
     return steps;
   }
 
@@ -66,6 +75,11 @@ export class FixedClock implements Clock {
 
   resume(): void {
     this.isPaused = false;
+  }
+
+  /** An edit hold must not release a separate lifecycle or network pause. */
+  setEditHeld(held: boolean): void {
+    this.editHeld = held;
   }
 
   inject(frame: ActionFrame): void {

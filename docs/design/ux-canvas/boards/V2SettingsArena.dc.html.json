@@ -1,0 +1,14 @@
+{
+  "id": "V2SettingsArena.dc.html",
+  "order": 327680,
+  "board": {
+    "x": 0,
+    "y": 9928,
+    "w": 390,
+    "h": 844,
+    "title": "Settings · Arena",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

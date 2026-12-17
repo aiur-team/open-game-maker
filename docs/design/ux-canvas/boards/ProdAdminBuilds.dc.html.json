@@ -1,0 +1,14 @@
+{
+  "id": "ProdAdminBuilds.dc.html",
+  "order": 144384,
+  "board": {
+    "x": 1410,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: builds",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

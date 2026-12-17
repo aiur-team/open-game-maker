@@ -1,0 +1,14 @@
+{
+  "id": "V2PlacePlay.dc.html",
+  "order": 320512,
+  "board": {
+    "x": 1410,
+    "y": 7480,
+    "w": 390,
+    "h": 844,
+    "title": "Place 4 · Play: the brute attacks",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

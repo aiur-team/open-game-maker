@@ -8,6 +8,6 @@ Both migrated games pass the same asset intake and rights boundary as other game
 
 ## Implementation and acceptance
 
-- After both game migrations ship, own the two named report-only cases and associated fixtures that land for #3103. Remove those cases wherever the merged precursor implements them, in policy or compatibility coverage. Move their reported failures into ordinary enforcement. Keep the existing audience policy and all unrelated rights and size checks.
+- After both game migrations ship, remove the two named compatibility cases in `packages/gm-cli/src/legacy-publish-rights.ts` and update the associated CLI and compatibility coverage. Make rights findings fail CI for both games as they already do at publication. Keep the existing audience policy and all unrelated rights and size checks.
 - Run `packages/gm-cli/test/publish-open-games.test.ts` against a single merged Open Games revision containing both migrations, with host library verification and the exception removed. Record the per-game `gm check` and publish preflight outputs. Confirm that a fixture mutated with an unregistered or unresolved derivative fails the new path. Neither game has a grandfathered or warning-only result.
 - Record the tested Open Games SHA and verification on #1961 so the Executor can close the umbrella once both game migrations and the core removal are merged.

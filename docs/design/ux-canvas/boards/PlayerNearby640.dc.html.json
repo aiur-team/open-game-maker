@@ -1,0 +1,13 @@
+{
+  "id": "PlayerNearby640.dc.html",
+  "order": 262144,
+  "board": {
+    "x": 2880,
+    "y": 2210,
+    "w": 640,
+    "h": 480,
+    "page": "handheld",
+    "title": "Play nearby over Wi-Fi (#2691) · 640×480",
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ProdAdminBuildDetailDesktop.dc.html",
+  "order": 162816,
+  "board": {
+    "x": 4560,
+    "y": 3440,
+    "w": 1440,
+    "h": 900,
+    "title": "Prod · Admin: build detail",
+    "page": "layouts",
+    "is_interactive": true
+  }
+}

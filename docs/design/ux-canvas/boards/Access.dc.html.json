@@ -1,0 +1,14 @@
+{
+  "id": "Access.dc.html",
+  "order": 13312,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game access: Hide / Play / Edit",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

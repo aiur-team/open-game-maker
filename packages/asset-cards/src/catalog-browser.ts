@@ -28,12 +28,15 @@ const node = (id: string, label: string): BrowserNode => ({ id, label });
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const cache = new WeakMap<CatalogAsset, BrowserNode[]>();
 
+function unclassifiedLook(asset: CatalogAsset): BrowserNode {
+  return asset.kind === 'model' || asset.kind === 'animation' ? hd : flat;
+}
+
 function styleOf(asset: CatalogAsset, set: StyleSet | undefined): BrowserNode {
   const style = asset.style && asset.style !== 'any' ? asset.style : packFamilies.get(asset.pack.id);
   if (style === 'pixel-art' || style === 'isometric-2d' || set?.picker_families?.includes('pixel-art')) return pixel;
   if (style?.endsWith('-low-poly')) return lowPoly;
-  if (style === 'photoreal' || asset.kind === 'model' || asset.kind === 'animation') return hd;
-  return flat;
+  return style === 'photoreal' ? hd : unclassifiedLook(asset);
 }
 
 function visualCategory(asset: CatalogAsset): BrowserNode {
@@ -111,8 +114,24 @@ export function browserViews(asset: CatalogAsset): readonly string[] {
   return catalogTaxonomy(asset, taxonomySets).views;
 }
 
-export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {
+/** Keep saved pack paths working when curation moves a pack into a set. */
+export function browserPathForQuery(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): BrowserNode[] {
   const path = catalogBrowserPath(asset, inheritedSet);
+  const [branch, look, group] = path;
+  const [requestedBranch, requestedLook, requestedGroup] = query.path;
+  const pack = asset.pack;
+  if (requestedGroup !== pack.id || requestedBranch !== branch?.id || (branch !== visual && branch !== animation))
+    return path;
+  const canonicalLook = look?.id === requestedLook;
+  if (canonicalLook && (group?.id === pack.id || styles.has(pack.id))) return path;
+  const aliasLook = canonicalLook ? look : unclassifiedLook(asset);
+  return aliasLook?.id === requestedLook && aliasLook
+    ? [branch, aliasLook, node(pack.id, pack.title), ...path.slice(3)]
+    : path;
+}
+
+export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {
+  const path = browserPathForQuery(asset, query, inheritedSet);
   return (
     query.path.every((id, i) => path[i]?.id === id) &&
     (!query.view || (path[1]?.id === 'pixel' && browserViews(asset).includes(query.view)))

@@ -1,0 +1,13 @@
+{
+  "id": "ProdAssetsGc.dc.html",
+  "order": 131072,
+  "board": {
+    "x": 3084,
+    "y": 6392,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Game assets (allowlist)",
+    "page": "archive",
+    "radius": 38
+  }
+}

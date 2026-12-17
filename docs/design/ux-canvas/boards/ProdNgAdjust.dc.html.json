@@ -1,0 +1,14 @@
+{
+  "id": "ProdNgAdjust.dc.html",
+  "order": 342016,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "6 Assets: prod asset browser",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

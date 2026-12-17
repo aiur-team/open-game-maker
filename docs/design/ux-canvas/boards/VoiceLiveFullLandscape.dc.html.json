@@ -1,0 +1,13 @@
+{
+  "id": "VoiceLiveFullLandscape.dc.html",
+  "order": 217088,
+  "board": {
+    "x": 4700,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "Two-way voice: full screen, landscape",
+    "page": "edit",
+    "is_interactive": true
+  }
+}

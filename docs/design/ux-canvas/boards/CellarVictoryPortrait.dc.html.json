@@ -1,0 +1,13 @@
+{
+  "id": "CellarVictoryPortrait.dc.html",
+  "order": 181248,
+  "board": {
+    "x": 2764,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Cellar UI · victory",
+    "page": "playedit",
+    "radius": 38
+  }
+}

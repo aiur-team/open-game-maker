@@ -16,6 +16,7 @@ import { isReviewAdmin } from '../games/review-admin.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
 import { bindPreview, canAccessDraft } from '../artifacts/grants.js';
+import { authorizedPreview } from '../artifacts/authorized-preview.js';
 import { artifactEpoch } from '../artifacts/session-grants.js';
 import { allowedArtifactRequest } from '../artifacts/app-origin.js';
 import { currentArtifactSession } from '../artifacts/current-session.js';
@@ -191,16 +192,22 @@ export default new Hono<ApiBindings>()
   .get('/games/:gameId/previews/:ticket/design', async (c) => {
     const game = authorizedReviewGame(c);
     const deps = c.get('deps');
+    const principal = requirePrincipal(c, ['user']);
+    const ticket = c.req.param('ticket');
     const buildId = c.req.query('buildId');
-    const available = [
-      ...(await listEditorPreviews(deps, game.id)),
-      ...(await listPreviewHistory(deps, game.id, buildId ? [buildId] : [])),
-    ];
-    const preview = available.find(
-      (item) => item.ticket === c.req.param('ticket') && item.buildId === c.req.query('buildId'),
-    );
-    if (!preview) throw new HttpError(404, 'preview_not_found');
-    const directory = previewDirectory(deps, game.id, preview.buildId);
+    if (!buildId) throw new HttpError(404, 'preview_not_found');
+    if (principal.platformRole === 'qa') {
+      if (!(await authorizedPreview(deps, principal, game.id, ticket, buildId)))
+        throw new HttpError(404, 'preview_not_found');
+    } else {
+      const available = [
+        ...(await listEditorPreviews(deps, game.id)),
+        ...(await listPreviewHistory(deps, game.id, [buildId])),
+      ];
+      if (!available.some((item) => item.ticket === ticket && item.buildId === buildId))
+        throw new HttpError(404, 'preview_not_found');
+    }
+    const directory = previewDirectory(deps, game.id, buildId);
     const [rawDesign, manifest] = await Promise.all([
       readFile(join(directory, 'design', 'design.json'), 'utf8'),
       readFile(join(directory, 'manifest.json'), 'utf8')

@@ -164,7 +164,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns.',
+      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets.',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
@@ -175,6 +175,7 @@ export const FORMS_COLLECTION: Collection = {
           <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
           <SegmentedDemo label="Catalogue selection" variant="catalogue" />
           <ActivityViewsDemo />
+          <ActivityViewsDemo touch />
           <BoardPageDemo />
         </div>
       ),

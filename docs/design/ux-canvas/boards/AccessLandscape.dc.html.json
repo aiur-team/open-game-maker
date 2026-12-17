@@ -1,0 +1,13 @@
+{
+  "id": "AccessLandscape.dc.html",
+  "order": 76800,
+  "board": {
+    "x": 4620,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "Game access",
+    "page": "layouts",
+    "is_interactive": true
+  }
+}

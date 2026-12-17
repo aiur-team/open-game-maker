@@ -74,10 +74,12 @@ describe('bug report review', () => {
     const text = 'The goblin got stuck. '.repeat(80);
     const report = { ...command.report!, text, screenshot: undefined };
     render(<ReportReview gameId="g1" command={{ ...command, report }} onClose={vi.fn()} onAnswered={onAnswered} />);
+    expect(screen.getByRole('button', { name: 'Needs info' }).closest('[data-decision-pending]')).not.toBeNull();
     expect(screen.getByText(new RegExp(text.trim()))).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
     expect(await screen.findByText('Needs info sent')).toBeVisible();
+    expect(screen.getByText('Needs info sent')).toHaveClass('ogm-status-done');
     expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'needs_info');
     expect(onAnswered).toHaveBeenCalledWith('needs_info');
   });

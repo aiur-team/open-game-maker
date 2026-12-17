@@ -6,8 +6,8 @@ import { normalizeEmail } from './access.js';
 
 export { isQaAddedBy } from '@ogm/contracts';
 
-// Three QA accounts exist, one per account type (#2953). No code path makes any other.
-export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'player'] as const;
+// One fixed account per role. The platform QA account has read-only review access.
+export const QA_ACCOUNT_ROLES = ['admin', 'maker', 'player', 'qa'] as const;
 export type QaAccountRole = (typeof QA_ACCOUNT_ROLES)[number];
 
 // A QA session ends this long after it was minted, however much it is used.

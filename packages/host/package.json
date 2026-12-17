@@ -36,7 +36,7 @@
     "build": "tsc -b && pnpm run build:sw && pnpm run build:frame",
     "build:sw": "esbuild src/sw/game-cache.ts --bundle --format=iife --platform=browser --outfile=dist/game-cache.js",
     "build:frame": "esbuild src/frame-runtime.ts --bundle --format=iife --platform=browser --global-name=OGMFrameRuntime --outfile=dist/frame-runtime.bundle.js",
-    "build:fixtures": "esbuild test/app/main.ts test/stub-game/main.ts test/menu-game/main.ts test/pointer-game/main.ts --bundle --format=esm --platform=browser --outdir=dist/test --outbase=test --entry-names=[dir]/[name]",
+    "build:fixtures": "esbuild test/app/main.ts test/stub-game/main.ts test/menu-game/main.ts test/pointer-game/main.ts test/live-edit-game/main.ts --bundle --format=esm --platform=browser --outdir=dist/test --outbase=test --entry-names=[dir]/[name]",
     "pretypecheck": "pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build",

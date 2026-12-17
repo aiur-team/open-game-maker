@@ -2,7 +2,7 @@ import { expect, test, type Frame, type Page, type Route, type TestInfo } from '
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 
 // Playable options (#608): a gameplay-feel question is answered by playing each option in the card, not by following a
@@ -203,7 +203,11 @@ async function installApi(page: Page) {
     if (path === '/api/v1/jobs' || path === '/api/v1/jobs/active') return json(route, { jobs: [] });
     if (/\/jobs\/[^/]+\/commands\/[^/]+\/answer$/.test(path)) {
       answerBodies.push(JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>);
-      return json(route, { status: 'answered', decision_id: fallSpeedCommand().decision_id, option_id: 'fast' });
+      return authenticatedJson(route, {
+        status: 'answered',
+        decision_id: fallSpeedCommand().decision_id,
+        option_id: 'fast',
+      });
     }
     return json(route, { error: 'not_mocked', path }, 404);
   });

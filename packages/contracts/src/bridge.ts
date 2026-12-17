@@ -1,7 +1,7 @@
 import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
-import { envelope, messageId } from './bridge-envelope.js';
-export { envelope, type Envelope } from './bridge-envelope.js';
+import { envelope, inputFrameSchema, messageId } from './bridge-envelope.js';
+export { envelope, inputFrameSchema, type Envelope, type InputFrame } from './bridge-envelope.js';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
@@ -49,19 +49,6 @@ export const patchSchema = z.looseObject({
   value: z.unknown().optional(),
 });
 export type Patch = z.infer<typeof patchSchema>;
-
-/*
- * Copied from T07 §4.1, owned by OGM-050 (`room.ts`). Copy, never import, so engine packages
- * stay free of room code; `test/bridge.test.ts` asserts the emitted shapes stay equal.
- * Strict, so a `text` key fails.
- */
-export const inputFrameSchema = z.strictObject({
-  seq: z.number().int().min(0),
-  tick: z.number().int().min(0),
-  axes: z.array(z.number()).max(8),
-  buttons: z.number().int().min(0),
-});
-export type InputFrame = z.infer<typeof inputFrameSchema>;
 
 export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedForHost', 'ended']);
 export type Phase = z.infer<typeof phaseSchema>;
@@ -131,6 +118,9 @@ export const hostToGameSchema = z
       }),
     ),
     envelope('mode.set', z.looseObject({ mode: playMode })),
+    envelope('mode:edit', empty),
+    envelope('mode:play', empty),
+    envelope('scene.apply', z.looseObject({ doc: z.unknown() })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
     envelope(
@@ -404,6 +394,8 @@ export const gameToHostSchema = z
       'design.applied',
       z.looseObject({ rev: z.number().int().min(0), result: z.enum(['live', 'restart-scene']) }),
     ),
+    envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
+    envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
     envelope('editor.scene.loaded', editorOperationResult),
     envelope(

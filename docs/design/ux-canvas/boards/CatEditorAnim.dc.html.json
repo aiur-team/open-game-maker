@@ -1,0 +1,13 @@
+{
+  "id": "CatEditorAnim.dc.html",
+  "order": 36864,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Picker: animation",
+    "page": "edit",
+    "radius": 38
+  }
+}

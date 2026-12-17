@@ -1,0 +1,14 @@
+{
+  "id": "CatModel.dc.html",
+  "order": 54272,
+  "board": {
+    "x": 1880,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Model turntable",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

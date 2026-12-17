@@ -255,6 +255,7 @@ export const useSchema = z.enum([
   'derive-audio',
 ]);
 
+/** Game-owned files use `t3:<game-slug>/<normalized-repo-path>`; `path` retains the actual filename. */
 export const lockAssetIdSchema = z
   .string()
   .regex(

@@ -18,7 +18,7 @@ export function initialResolutions(conflicts: readonly MergeConflict[]): Resolut
 }
 
 export function allMine(conflicts: readonly MergeConflict[]): ResolutionMap {
-  return Object.fromEntries(conflicts.map(({ id }) => [id, 'ours' as const]));
+  return Object.fromEntries(conflicts.map(({ id }) => [id, 'theirs' as const]));
 }
 
 export function canPreview(plan: MergePlan, resolutions: ResolutionMap): boolean {
