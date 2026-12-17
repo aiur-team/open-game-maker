@@ -24,7 +24,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3076, 3077, 3078, 3079, 3081, 3158, 3205]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3076, 3077, 3078, 3079, 3081, 3158, 3351, 3352]) expect(report).toContain(`#${issue}`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
   expect(quarantineCall).toContain(
@@ -40,10 +40,13 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
   ].sort();
-  for (const entry of expected.filter((item) =>
-    /: (app-switch-pause|handheld-app|multiplayer-pause|chat-bar)\.spec\.ts: /.test(item),
-  )) {
-    expect(report).toContain(`- ${entry.replace(/: [^:]+\.spec\.ts:/, ':')} ([#3205](`);
+  for (const [spec, issue] of [
+    ['app-switch-pause', 3351],
+    ['multiplayer-pause', 3352],
+  ] as const) {
+    const entry = expected.find((item) => item.includes(`: ${spec}.spec.ts: `));
+    expect(entry).toBeDefined();
+    expect(report).toContain(`- ${entry!.replace(/: [^:]+\.spec\.ts:/, ':')} ([#${issue}](`);
   }
   const list = (filter: string, shard = '') => {
     const output = execFileSync(
