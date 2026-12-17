@@ -1,8 +1,29 @@
 /* Port of docs/design/ux-canvas/project/ExternalGames.dc.html: tokens and rules copied from glass.css
    (lines 4-16, 17-25, 28-33, 37-41, 45-50, 56-59, 70-82, 89, 98-100, 102-103, 132, 136-139) and the board's own
    style block (lines 16-32), scoped to the External game screen (routes/external-game) so the short class names stay
-   local. It lives in the UI library folder because ui-lint keeps shadow and blur recipes there; the board's colours and
-   gradients are scoped tokens at the end of tokens.css (the only file allowed literals), with the values unchanged. */
+   local. It lives in the UI library folder because ui-lint keeps shadow and blur recipes there. Colours and gradients
+   point at existing tokens with the board's exact dark-theme values (`--ogm-*`, the Access board's `--access-art-*`), plain
+   alphas are `color-mix` of named colours, and the two pane edges are `--exg-*-edge` in tokens.css. */
+.external-game {
+  --night: var(--ogm-ground-night);
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --dark: var(--ogm-ink-dark);
+  --blue: var(--ogm-role-working);
+  --aqua: var(--ogm-role-focus);
+  --purple: var(--ogm-role-agents);
+  --glass-fill: var(--ogm-glass-fill);
+  --card-fill: var(--ogm-glass-card-fill);
+  --card-fill-hi: var(--ogm-glass-card-fill-hi);
+  --glass-blur: var(--ogm-glass-blur);
+  --gloss: var(--access-art-1);
+  --r-lg: var(--ogm-radius-lg);
+  --r-pill: var(--ogm-radius-pill);
+  --display: var(--ogm-font-display);
+  --body: var(--ogm-font-body);
+}
 .external-game.g * {
   box-sizing: border-box;
 }
@@ -53,22 +74,22 @@
 .external-game .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: var(--exb-glow-1);
+  background: var(--access-art-2);
 }
 .external-game .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: var(--exb-glow-2);
+  background: var(--access-art-3);
 }
 .external-game .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: var(--exb-glow-3);
+  background: var(--access-art-4);
 }
 .external-game .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: var(--exb-glow-4);
+  background: var(--access-art-5);
 }
 
 .external-game .h1 {
@@ -91,6 +112,9 @@
   color: var(--muted);
 }
 
+.external-game .pane {
+  --edge: var(--exg-pane-edge);
+}
 .external-game .pane::before {
   content: '';
   position: absolute;
@@ -100,12 +124,12 @@
   pointer-events: none;
   background: var(--edge);
   -webkit-mask:
-    var(--exb-mask-solid) content-box,
-    var(--exb-mask-solid);
+    var(--rim-mask) content-box,
+    var(--rim-mask);
   -webkit-mask-composite: xor;
   mask:
-    var(--exb-mask-solid) content-box exclude,
-    var(--exb-mask-solid);
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
 }
 .external-game .pane {
   position: relative;
@@ -113,10 +137,11 @@
   background: var(--glass-fill);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  box-shadow: 0 18px 44px var(--exb-black-32);
+  box-shadow: 0 18px 44px color-mix(in srgb, black 32%, transparent);
 }
 .external-game .pane.tint {
   --k: var(--purple);
+  --edge: var(--exg-update-edge);
   background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
 }
 
@@ -130,11 +155,11 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--exb-white-38);
-  background: var(--gloss), var(--exb-orb-50);
+  border: 1px solid var(--ogm-component-orb-edge);
+  background: var(--gloss), var(--ogm-component-orb-fill);
   box-shadow:
-    inset 0 1px 0 var(--exb-white-50),
-    0 8px 22px var(--exb-black-30);
+    inset 0 1px 0 var(--access-art-36),
+    0 8px 22px var(--access-art-37);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
 }
@@ -154,11 +179,11 @@
   border-radius: var(--r-pill);
   font: 600 18px/1 var(--display);
   color: var(--ink);
-  border: 1px solid var(--exb-white-30);
+  border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--card-fill-hi);
   box-shadow:
-    inset 0 1px 0 var(--exb-white-40),
-    0 6px 18px var(--exb-black-25);
+    inset 0 1px 0 color-mix(in srgb, white 40%, transparent),
+    0 6px 18px color-mix(in srgb, black 25%, transparent);
   text-decoration: none;
 }
 .external-game .btn.sm {
@@ -168,9 +193,9 @@
 }
 .external-game .btn.info {
   color: var(--dark);
-  border-color: var(--exb-white-55);
+  border-color: var(--ogm-component-action-edge);
   box-shadow:
-    inset 0 1px 0 var(--exb-white-60),
+    inset 0 1px 0 var(--games-button-highlight),
     0 12px 30px -10px var(--c);
 }
 .external-game .btn.info {
@@ -205,7 +230,7 @@
   padding: 10px 14px;
   border-radius: 18px;
   background: var(--card-fill);
-  border: 1px solid var(--exb-ink-08);
+  border: 1px solid var(--ogm-component-row-edge);
   width: 100%;
   text-align: left;
   color: var(--ink);
@@ -254,11 +279,11 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--exb-night-28);
+  background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  -webkit-mask-image: var(--exb-mask-fade);
-  mask-image: var(--exb-mask-fade);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
 }
 
 /* ExternalGames.dc.html lines 16-32 */
@@ -316,7 +341,7 @@
   border-bottom-color: transparent;
 }
 .external-game .ex-list .row + .row {
-  border-top-color: var(--exb-ink-08);
+  border-top-color: var(--ogm-component-row-edge);
 }
 .external-game .ex-list .row:first-child {
   border-radius: 18px 18px 0 0;
