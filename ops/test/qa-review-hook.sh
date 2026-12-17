@@ -159,13 +159,13 @@ assert_eq 1 "$rc" 'a failed rooms journey fails the deploy hook'
 assert_grep 'qa-rooms-e2e failed on' "$attention"
 rm -f "$attention"
 
-# Each New Game dependency triggers its smoke, and the daily run does so without a change.
+# Each New Game dependency triggers preflight, and the daily run does so without a change.
 for path in templates/game-2d/src/main.ts packages/game-repo-template/src/repo.ts services/api/src/games/routes.ts services/commit/src/server.ts; do
   from=$(git -C "$stack" rev-parse HEAD)
   to=$(commit "$path")
   : > "$scratch/calls"
   OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" > /dev/null
-  assert_grep 'qa new-game-e2e' "$scratch/calls"
+  assert_eq 1 "$(grep -Fxc 'qa new-game-e2e --preflight' "$scratch/calls")" 'the deploy runs read-only New Game preflight'
 done
 # A games-serving change runs the cache check and logs/alerts failures independently of New Game.
 from=$(git -C "$stack" rev-parse HEAD)
@@ -203,14 +203,14 @@ assert_grep 'exit=1 qa-games-cache' "$OGM_QA_ROOT/games-cache/$short.log"
 : > "$attention"
 : > "$scratch/calls"
 OGM_TEST_RC=0 "$hook" "$to" "$to" --daily --repo "$stack" > /dev/null
-assert_grep 'qa new-game-e2e' "$scratch/calls"
+assert_eq 1 "$(grep -Fxc 'qa new-game-e2e --preflight' "$scratch/calls")" 'the daily run checks setup without creating games'
 : > "$scratch/calls"
 set +e
 OGM_TEST_RC=1 "$hook" "$to" "$to" --daily --repo "$stack" > /dev/null
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a failing daily smoke fails'
-assert_grep 'qa-new-game-e2e failed on' "$attention"
+assert_eq 1 "$rc" 'a failing daily preflight fails'
+assert_grep 'qa-new-game-preflight failed on' "$attention"
 rm -f "$attention"
 : > "$scratch/calls"
 

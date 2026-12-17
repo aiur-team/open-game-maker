@@ -173,6 +173,10 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
+`gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
+Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
+
 `gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
 and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
 owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
@@ -391,7 +395,7 @@ loading art, or `images` slots pass without image checks.
 to its image-generation record and source image (`<composite>.provenance.json`; re-running replaces it). `gm review post`
 refuses a still whose sidecar no longer matches its files and carries verified provenance with the still.
 
-`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry and reports unresolved conflicts with their quotes and dates, and detects differing installed preference sections. `gm prefs refresh` adds a missing section without replacing local context; if a section differs, update the CLI and skill pack first so an older CLI cannot overwrite newer preferences. `gm prefs sync` refreshes the generated section in gm-core after registry edits.
+`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
 
 `gm decisions check` validates `docs/<slug>/decisions.json` and fails when its grouped `decisions.md` render is stale;
 `gm decisions render` refreshes it. `gm decisions next --ticket <n> --body <ticket-body.md>` prints the ticket's open
