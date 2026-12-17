@@ -3,13 +3,13 @@ import {
   catalogueAudioMedia,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
-  catalogueDeploymentSha,
   catalogueIdentity,
   cataloguePageProblem,
   requireCatalogueDeployment,
   requireCatalogueIdentity,
   sampleCatalogueAudio,
 } from '../src/qa-catalogue-check.js';
+import { webDeploymentSha } from '../src/qa-deployment.js';
 
 it('rejects empty, malformed and wrong-kind catalogue results', () => {
   expect(cataloguePageProblem({ assets: [] }, 'music')).toBe('no assets returned');
@@ -89,11 +89,11 @@ it('requires a valid deployment identity for every audit', async () => {
   const sha = 'a'.repeat(40);
   const ok = (async () => new Response(JSON.stringify({ sha }))) as typeof fetch;
   const bad = (async () => new Response(JSON.stringify({ sha: 'unknown' }))) as typeof fetch;
-  expect(await catalogueDeploymentSha('https://app.example', ok)).toBe(sha);
+  expect(await webDeploymentSha('https://app.example', ok)).toBe(sha);
   await expect(requireCatalogueDeployment('https://app.example', 'b'.repeat(40), ok)).rejects.toThrow(
     'deployment changed',
   );
-  await expect(catalogueDeploymentSha('https://app.example', bad)).rejects.toThrow('invalid deployment marker');
+  await expect(webDeploymentSha('https://app.example', bad)).rejects.toThrow('invalid deployment marker');
 });
 
 it('names the audio media status behind a disabled Play button', () => {

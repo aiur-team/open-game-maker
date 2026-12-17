@@ -175,9 +175,10 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
-`gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
-and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
-owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
+`gm qa voice-e2e --target build|executor` checks voice on the tailnet preview. The default `build` target exercises New
+Game and ticket chat and saves stills and a clip. The optional `--sha` pins the expected web build. The command checks
+the deployed SHA before and after the run. The `executor` target exercises text, dictation and live voice in the pinned
+chat with an isolated owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-preview) for the session and fixtures.
 
 The post-publish check runs through `ops/bin/ogm-qa-review-hook`; it also plays the published game in the production
 shell with `gm qa play-check <game id> <build id> --out <dir>` in iPhone-size WebKit (first frame, first tap path, one input, and a 60-second crash watch; see the ops
