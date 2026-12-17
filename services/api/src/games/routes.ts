@@ -125,12 +125,14 @@ export async function pruneFailedCreate(deps: AppDeps, id: string): Promise<bool
 }
 
 export function setup(deps: AppDeps): void {
-  deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({
-    baseUrl: deps.config.commitInternalUrl,
-    token: deps.config.commitServiceToken,
-    instanceRepo: deps.config.instanceRepo,
-    templateRef: deps.config.gameTemplateRef,
-  });
+  // The prod role has no commit service (OGM_COMMIT_INTERNAL_URL is studio-only), so it creates no games.
+  if (deps.config.commitInternalUrl)
+    deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({
+      baseUrl: deps.config.commitInternalUrl,
+      token: deps.config.commitServiceToken,
+      instanceRepo: deps.config.instanceRepo,
+      templateRef: deps.config.gameTemplateRef,
+    });
   deps.registry.gameResolver = async (id) => {
     const game = deps.db
       .select({ ownerId: schema.games.ownerId, visibility: schema.games.visibility })
