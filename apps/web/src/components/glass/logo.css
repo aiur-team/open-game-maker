@@ -80,7 +80,9 @@
   overflow-wrap: anywhere;
 }
 
-.ogm-logo-font-chip > svg {
+/* The thumb's role="img" wrapper must not sit the icon on the text baseline: NgLogo centres the svg itself. */
+.ogm-logo-font-chip > [role='img'] {
+  display: flex;
   flex: none;
 }
 
