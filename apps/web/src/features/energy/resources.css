@@ -144,7 +144,7 @@
 .resources-initial {
   border-radius: 50%;
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-glass-gloss), var(--ogm-role-focus);
   font: 700 16px/1 var(--ogm-font-display);
 }
 .resources-kind {
@@ -192,4 +192,23 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
+}
+
+/* The board's header row: Back, title and context line level with the Menu orb; no GM logo bar above. */
+.app-chrome:has(.resources-body) > .studio-logo {
+  display: none;
+}
+.app-chrome:has(.resources-body) {
+  --studio-orb-top: calc(var(--safe-t) + 14px);
+  --studio-orb-size: 44px;
+}
+.settings-glass:has(.resources-body) {
+  padding-top: calc(var(--safe-t) + 8px);
+}
+.settings-glass:has(.resources-body) .settings-title-stack h1 {
+  font-size: 26px;
+  line-height: 30px;
+}
+.resources-section.ogm-work-card-list {
+  gap: 0;
 }

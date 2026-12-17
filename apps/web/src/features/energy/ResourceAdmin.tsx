@@ -50,14 +50,16 @@ export function ResourceAdmin({ wide }: { wide: boolean }) {
               setPicked(undefined);
             }}
           />
-          {tab === 'players' &&
-            players.map((row) => (
-              <PlayerRow key={row.id} player={row} selected={wide && row.id === drillId} onSelect={setPicked} />
-            ))}
-          {tab === 'assets' &&
-            assets.map((row) => (
-              <AssetRow key={row.kind} asset={row} selected={wide && row.kind === drillId} onSelect={setPicked} />
-            ))}
+          <div className="ogm-work-card-list">
+            {tab === 'players' &&
+              players.map((row) => (
+                <PlayerRow key={row.id} player={row} selected={wide && row.id === drillId} onSelect={setPicked} />
+              ))}
+            {tab === 'assets' &&
+              assets.map((row) => (
+                <AssetRow key={row.kind} asset={row} selected={wide && row.kind === drillId} onSelect={setPicked} />
+              ))}
+          </div>
           {tab === 'sources' && <Sources />}
           {tab !== 'sources' && rows.length === 0 && <p className="resources-empty">Nothing used this period</p>}
         </div>
@@ -122,14 +124,16 @@ function PlayerGames({ player, onBack }: { player: ResourcePlayer; onBack?: () =
         <ResourceValues share={player} />
       </DrillHeading>
       <h3 className="resources-cap">Games, this period</h3>
-      {player.games.map((game) => (
-        <GlassWorkCard
-          key={game.id}
-          title={game.title}
-          detail={count(game.active.length + game.previous.length, 'task')}
-          metrics={<ResourceValues share={game} />}
-        />
-      ))}
+      <div className="ogm-work-card-list">
+        {player.games.map((game) => (
+          <GlassWorkCard
+            key={game.id}
+            title={game.title}
+            detail={count(game.active.length + game.previous.length, 'task')}
+            metrics={<ResourceValues share={game} />}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -141,14 +145,16 @@ function AssetUses({ asset, onBack }: { asset: ResourceAsset; onBack?: () => voi
         <ResourceValues share={asset} minerals={false} />
       </DrillHeading>
       <h3 className="resources-cap">Recent</h3>
-      {asset.items.map((item) => (
-        <GlassWorkCard
-          key={item.id}
-          title={item.label}
-          detail={item.detail}
-          metrics={<ResourceValues share={item} minerals={false} />}
-        />
-      ))}
+      <div className="ogm-work-card-list">
+        {asset.items.map((item) => (
+          <GlassWorkCard
+            key={item.id}
+            title={item.label}
+            detail={item.detail}
+            metrics={<ResourceValues share={item} minerals={false} />}
+          />
+        ))}
+      </div>
     </div>
   );
 }

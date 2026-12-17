@@ -1,8 +1,8 @@
 import type { EnergySource } from '@ogm/contracts/browser';
 
-// One decimal, the way the Resources board writes a share; an unknown share is a dash, never 0.
+// One decimal, the way the Resources board writes a share; nothing used or unknown is a dash, as on the board.
 export function shareText(percent: number | null | undefined): string {
-  if (percent === null || percent === undefined) return '—';
+  if (!percent) return '—';
   return `${Math.round(percent * 10) / 10}%`;
 }
 

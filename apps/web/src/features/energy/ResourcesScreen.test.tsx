@@ -49,7 +49,8 @@ const cellar: ResourceGame = {
   slug: 'goblin-cellar',
   title: 'Goblin Cellar',
   imageUrl: null,
-  mineralsPercent: 17.7,
+  // 46.6% of this week's recorded coding use: 17.7% of the allowance while 38% of it is used.
+  mineralsPercent: 46.6,
   gasPercent: 22,
   active: [task('j_torch', 'Torch light flicker', 3.1, null)],
   previous: [task('j_potion', 'Health potion pickup', 2, 3.2)],
@@ -157,6 +158,7 @@ describe('Resources by context (#3050)', () => {
     const row = await screen.findByRole('button', { name: /Goblin Cellar/ });
     expect(row).toHaveTextContent('1 working · 1 shipped');
     expect(row).toHaveTextContent('17.7%');
+    expect(row).not.toHaveTextContent('46.6%');
     expect(screen.getByRole('button', { name: /Dusk Helm/ })).toBeVisible();
 
     fireEvent.click(row);
@@ -177,6 +179,8 @@ describe('Resources by context (#3050)', () => {
   it('opens from admin with players, asset uses and sources, each with its drill-down', async () => {
     open('admin');
     expect(screen.getByText('Admin · all players')).toBeVisible();
+    // Admins see the Gas ledger's dollars under its card; members never fetch them.
+    expect(await screen.findByText('$2.00 of $5.00 left')).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: /Kevin/ }));
     const kevin = screen.getByRole('region', { name: 'Kevin' });
     expect(within(kevin).getByText('Games, this period')).toBeVisible();

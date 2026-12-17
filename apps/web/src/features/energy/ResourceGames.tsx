@@ -14,26 +14,27 @@ export function ResourceGames({ wide }: { wide: boolean }) {
   if (games.length === 0) return <p className="resources-empty">No games yet</p>;
   // On a phone the list and one game take turns; wide screens show both, with the first game open.
   const selected = games.find(({ id }) => id === picked) ?? (wide ? games[0] : undefined);
-  const largest = Math.max(...games.map(({ mineralsPercent }) => mineralsPercent ?? 0));
   return (
     <div className="resources-main">
       {(wide || !selected) && (
         <div className="resources-col">
           <h2 className="resources-cap">This period by game</h2>
-          {games.map((game) => (
-            <GlassWorkCard
-              key={game.id}
-              variant="game"
-              title={game.title}
-              detail={`${game.active.length} working · ${game.previous.length} shipped`}
-              image={game.imageUrl}
-              fallbackKey={game.id}
-              progress={largest > 0 ? ((game.mineralsPercent ?? 0) / largest) * 100 : null}
-              selected={wide && game.id === selected?.id}
-              metrics={<ResourceValues share={game} />}
-              onSelect={() => setPicked(game.id)}
-            />
-          ))}
+          <div className="ogm-work-card-list">
+            {games.map((game) => (
+              <GlassWorkCard
+                key={game.id}
+                variant="game"
+                title={game.title}
+                detail={`${game.active.length} working · ${game.previous.length} shipped`}
+                image={game.imageUrl}
+                fallbackKey={game.id}
+                progress={game.mineralsPercent}
+                selected={wide && game.id === selected?.id}
+                metrics={<ResourceValues share={game} />}
+                onSelect={() => setPicked(game.id)}
+              />
+            ))}
+          </div>
         </div>
       )}
       {selected && (
