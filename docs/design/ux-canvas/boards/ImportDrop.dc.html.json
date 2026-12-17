@@ -1,0 +1,13 @@
+{
+  "id": "ImportDrop.dc.html",
+  "order": 276480,
+  "board": {
+    "x": 1880,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Import from a card (#2667)",
+    "is_interactive": true
+  }
+}

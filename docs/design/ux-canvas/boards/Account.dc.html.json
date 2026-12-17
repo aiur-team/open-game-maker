@@ -1,0 +1,14 @@
+{
+  "id": "Account.dc.html",
+  "order": 4096,
+  "board": {
+    "x": 1880,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Account + role switch",
+    "page": "start",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

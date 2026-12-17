@@ -1,0 +1,14 @@
+{
+  "id": "ResourcesAdmin.dc.html",
+  "order": 208896,
+  "board": {
+    "x": 3290,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Resources · admin",
+    "page": "settings",
+    "is_interactive": true,
+    "radius": 38
+  }
+}

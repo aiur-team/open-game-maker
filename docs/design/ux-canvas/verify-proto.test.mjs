@@ -31,7 +31,8 @@ function verify(scenario) {
           : { Main: [{ area: 'all', to: 'Other' }] },
     }),
   );
-  writeFileSync(join(project, 'canvas.json'), JSON.stringify({ boards: {} }));
+  writeFileSync(join(project, 'canvas-meta.json'), JSON.stringify({ v: 3, pages: [], notes: {} }));
+  mkdirSync(join(temp, 'boards'));
   const menuPreview = '<script data-menu-preview></script>';
   writeFileSync(join(project, 'Main.dc.html'), menu ? menuPreview : '');
   writeFileSync(join(project, 'PauseMenu.dc.html'), menuPreview);

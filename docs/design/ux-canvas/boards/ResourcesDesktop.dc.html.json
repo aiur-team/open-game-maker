@@ -1,0 +1,13 @@
+{
+  "id": "ResourcesDesktop.dc.html",
+  "order": 209920,
+  "board": {
+    "x": 3760,
+    "y": 0,
+    "w": 1440,
+    "h": 900,
+    "title": "Resources · game editor, desktop",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

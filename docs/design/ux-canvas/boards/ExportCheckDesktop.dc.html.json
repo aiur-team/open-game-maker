@@ -1,0 +1,13 @@
+{
+  "id": "ExportCheckDesktop.dc.html",
+  "order": 248832,
+  "board": {
+    "x": 6062,
+    "y": 0,
+    "w": 1440,
+    "h": 900,
+    "page": "handheld",
+    "title": "Check and choose, desktop",
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "CellarLinks.dc.html",
+  "order": 177152,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Goblin Cellar: play / edit in prod",
+    "page": "playedit",
+    "is_interactive": true,
+    "radius": 38
+  }
+}

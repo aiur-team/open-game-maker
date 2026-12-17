@@ -1,0 +1,14 @@
+{
+  "id": "PlayView.dc.html",
+  "order": 25600,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Play view",
+    "page": "play",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "ABEditorPicks.dc.html",
+  "order": 198656,
+  "board": {
+    "x": 1410,
+    "y": 2400,
+    "w": 390,
+    "h": 844,
+    "title": "Editor picks",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

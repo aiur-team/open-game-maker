@@ -1,0 +1,13 @@
+{
+  "id": "SupportedGames1384.dc.html",
+  "order": 6144,
+  "board": {
+    "x": 0,
+    "y": 2200,
+    "w": 1480,
+    "h": 990,
+    "title": "Supported games discovery (#1384, superseded)",
+    "page": "games",
+    "is_interactive": true
+  }
+}

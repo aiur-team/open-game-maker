@@ -1,0 +1,13 @@
+{
+  "id": "AdminImport.dc.html",
+  "order": 225280,
+  "board": {
+    "x": 8790,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Admin: import a game (#2621)",
+    "page": "settings",
+    "is_interactive": true
+  }
+}
