@@ -257,4 +257,8 @@
     padding: 0;
     flex: none;
   }
+  .ngf.cat .ngf-act .gb.acc svg {
+    width: 20px;
+    height: 20px;
+  }
 }

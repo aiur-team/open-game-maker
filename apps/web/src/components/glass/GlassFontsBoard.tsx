@@ -1,13 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import { LicenceBadge, type LicenceKind } from './Catalogue';
+import { useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { CatalogueSearch } from './CatalogueSearch';
 import './fonts-board.css';
 import './fonts-board-layout.css';
@@ -222,7 +213,14 @@ export function FontsBoardSearch(props: {
   dictateLabel: string;
   clearLabel: string;
 }) {
-  return <CatalogueSearch {...props} className="gf search" buttonClassName="fb ic" />;
+  /* The board's own search glyph (NgFonts.dc.html:19), without CatalogueIcon's optical offset. */
+  const search = (
+    <svg {...icon} width="20" height="20" strokeWidth="2">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </svg>
+  );
+  return <CatalogueSearch {...props} className="gf search" buttonClassName="fb ic" icon={search} />;
 }
 
 export function FontsBoardTabs({
@@ -253,20 +251,12 @@ export function FontsBoardTabs({
   );
 }
 
-/** The board sizes each sample to its face (9 to 22 px): the largest size up to 22 px at which the widest word fits. */
-export function fitSampleSize(widestAt22: number, available: number): number {
-  if (!(widestAt22 > 0) || !(available > 0)) return 22;
-  return Math.max(9, Math.min(22, Math.floor((22 * available) / widestAt22)));
-}
-
 export function FontsBoardTile({
   ref,
   name,
   sample,
   detail,
   sampleStyle,
-  licence,
-  openFontLicense = false,
   selected = false,
   restriction,
   onSelect,
@@ -277,40 +267,11 @@ export function FontsBoardTile({
   sample: string;
   detail: string;
   sampleStyle?: CSSProperties;
-  licence?: LicenceKind;
-  openFontLicense?: boolean;
   selected?: boolean;
   restriction?: string;
   onSelect(): void;
   onFocus?(): void;
 }) {
-  const sampleRef = useRef<HTMLSpanElement>(null);
-  const [size, setSize] = useState(22);
-  const family = sampleStyle?.fontFamily;
-  useLayoutEffect(() => {
-    const span = sampleRef.current;
-    const box = span?.parentElement;
-    if (!span || !box) return;
-    const probe = span.cloneNode() as HTMLSpanElement;
-    Object.assign(probe.style, {
-      position: 'absolute',
-      visibility: 'hidden',
-      fontSize: '22px',
-      whiteSpace: 'nowrap',
-      maxWidth: 'none',
-    });
-    box.append(probe);
-    let widest = 0;
-    for (const word of sample.split(/\s+/)) {
-      probe.textContent = word;
-      widest = Math.max(widest, probe.getBoundingClientRect().width);
-    }
-    probe.remove();
-    const padding = getComputedStyle(box);
-    setSize(
-      fitSampleSize(widest, box.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)),
-    );
-  }, [sample, family]);
   return (
     <div ref={ref} className={selected ? 'tile ftile sel' : 'tile ftile'} onFocus={onFocus}>
       <button
@@ -322,11 +283,9 @@ export function FontsBoardTile({
         title={restriction}
         onClick={onSelect}
       >
-        <span ref={sampleRef} className="smp" style={{ ...sampleStyle, fontSize: size }}>
+        <span className="smp" style={sampleStyle}>
           {sample}
         </span>
-        {licence && <LicenceBadge kind={licence} className="lic" />}
-        {openFontLicense && licence !== 'OFL' && <LicenceBadge kind="OFL" className="lic" />}
       </button>
       <span className="nm">{name}</span>
       <span className="pk">{detail}</span>

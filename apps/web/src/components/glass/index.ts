@@ -46,7 +46,6 @@ export {
   FontsBoardStyles,
   FontsBoardTabs,
   FontsBoardTile,
-  fitSampleSize,
 } from './GlassFontsBoard';
 export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';

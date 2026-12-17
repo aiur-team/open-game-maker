@@ -70,6 +70,7 @@ vi.mock('../catalogue-detail/CatalogueDetailScreen', () => ({
 vi.mock('../../features/scope-chat/admit', () => ({ admissionRefusal: () => undefined, admitNewGame: calls.admit }));
 vi.mock('./catalog', () => ({
   useCatalog: () => ({ data: [] }),
+  lookThumbnail: () => undefined,
   styleChoices: () => [
     {
       id: 'set',

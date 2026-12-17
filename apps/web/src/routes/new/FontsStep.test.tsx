@@ -56,17 +56,11 @@ it('searches owned fonts and selects separate title and game text faces', async 
   const title = await screen.findByRole('region', { name: 'Title font' });
   expect(within(title).getByRole('button', { name: 'Dictate title font search' })).toBeInTheDocument();
   expect(within(title).queryAllByLabelText('No AI reference or vision input')).toHaveLength(0);
-  expect(within(title).getAllByLabelText('SIL Open Font License, free to use').length).toBeGreaterThan(0);
-  expect(within(title).getByRole('button', { name: 'Atlas' })).toHaveAccessibleDescription(
-    'No AI reference or vision input',
-  );
-  expect(within(title).getByRole('button', { name: 'Atlas' })).toHaveAttribute(
-    'title',
-    'No AI reference or vision input',
-  );
-  const credited = within(title).getByRole('button', { name: 'Credited' });
-  expect(within(credited).getByLabelText('Credit the author')).toBeInTheDocument();
-  expect(within(credited).getByLabelText('SIL Open Font License, free to use')).toBeInTheDocument();
+  // Tiles carry no licence tags (Kevin 12-17).
+  expect(within(title).queryAllByLabelText('SIL Open Font License, free to use')).toHaveLength(0);
+  expect(within(title).queryAllByLabelText('Credit the author')).toHaveLength(0);
+  expect(within(title).getByRole('button', { name: 'Atlas' })).not.toHaveAttribute('title');
+  expect(title.querySelector('.lic')).toBeNull();
   fireEvent.change(within(title).getByLabelText('Search title fonts'), { target: { value: 'Atlas' } });
   expect(within(title).queryByRole('button', { name: 'Beryl' })).toBeNull();
   const titleSearch = within(title).getByRole('textbox', { name: 'Search title fonts' });
@@ -86,6 +80,61 @@ it('searches owned fonts and selects separate title and game text faces', async 
   expect(within(text).getByRole('button', { name: 'Dictate game text font search' })).toBeInTheDocument();
   fireEvent.click(within(text).getByRole('button', { name: 'Beryl' }));
   await waitFor(() => expect(screen.getByTestId('choices').textContent).toContain('other'));
+});
+
+it('opens with the board picks, Cinzel title and Alegreya game text, and keeps existing picks', async () => {
+  const face = (id: string, family: string, category: string) => ({
+    id,
+    title: family,
+    pack: { id: 'pack', title: 'Pack' },
+    license: 'OFL',
+    rights: { uses: ['in-game'] },
+    font: { family, style: 'Regular', weight: 400, italic: false, categories: [category] },
+    previews: { source: `/api/catalog/${id}` },
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            assets: [face('a', 'Abel', 'sans'), face('c', 'Cinzel', 'display'), face('g', 'Alegreya', 'serif')],
+            nextCursor: null,
+          }),
+        ),
+    ),
+  );
+  const onChange = vi.fn();
+  const view = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FontsStep {...shell} title="My Game" subtitle="Adventure" value={{}} onChange={onChange} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(onChange).toHaveBeenCalledWith({
+      title: { assetId: 'c', bold: false, italic: false },
+      gameText: { assetId: 'g', bold: false, italic: false },
+    }),
+  );
+  view.unmount();
+  const kept = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FontsStep
+        {...shell}
+        title="My Game"
+        subtitle="Adventure"
+        value={{ title: { assetId: 'a', bold: false, italic: false } }}
+        onChange={kept}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(kept).toHaveBeenCalledWith({
+      title: { assetId: 'a', bold: false, italic: false },
+      gameText: { assetId: 'g', bold: false, italic: false },
+    }),
+  );
 });
 
 it('reports an empty font catalogue without inventing choices', async () => {

@@ -26,7 +26,7 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, styleChoices, useCatalog } from './catalog';
+import { adjustStyleChoices, lookThumbnail, styleChoices, useCatalog } from './catalog';
 import { NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
@@ -330,7 +330,7 @@ export function NewGameScreen({
         {...{ step: stepIndex + 1, total: 11, onBack: back, onSkip: skip, onNext: next }}
         title={titleSuggestion}
         subtitle={subtitle || 'Your game'}
-        background={selectedFamily?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl}
+        background={lookThumbnail([selectedFamily, ...families])}
         value={fonts}
         onChange={setFonts}
       />

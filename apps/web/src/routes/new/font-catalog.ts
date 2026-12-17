@@ -120,6 +120,21 @@ export function selectFontGroup(group: FontGroup): FontSelection | undefined {
   return undefined;
 }
 
+const defaultFamilies = { title: ['Cinzel', 'display'], gameText: ['Alegreya', 'serif'] } as const;
+
+/** The board's default pick for a slot (NgFonts.dc.html); other families only once the whole catalogue has loaded. */
+export function defaultFontSelection(
+  groups: readonly FontGroup[],
+  slot: keyof typeof defaultFamilies,
+  complete: boolean,
+): FontSelection | undefined {
+  const [family, category] = defaultFamilies[slot];
+  const group =
+    groups.find((item) => item.family === family) ??
+    (complete ? (groups.find((item) => item.categories.includes(category)) ?? groups[0]) : undefined);
+  return group && selectFontGroup(group);
+}
+
 /** Style toggles only select a face that exists in the same pack and family. */
 export function changeFontStyle(
   group: FontGroup,

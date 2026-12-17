@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserDictation, type DictationTranscript } from '@ogm/voice-client';
 import { CatalogueIcon } from './CatalogueIcon';
 import './catalogue.css';
@@ -11,6 +11,7 @@ export function CatalogueSearch({
   clearLabel,
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
+  icon = <CatalogueIcon name="search" size={20} />,
 }: {
   value: string;
   onChange(value: string): void;
@@ -19,6 +20,7 @@ export function CatalogueSearch({
   clearLabel?: string;
   className?: string;
   buttonClassName?: string;
+  icon?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -47,7 +49,7 @@ export function CatalogueSearch({
   };
   return (
     <div className={className}>
-      <CatalogueIcon name="search" size={20} />
+      {icon}
       <input
         ref={input}
         aria-label={searchLabel}

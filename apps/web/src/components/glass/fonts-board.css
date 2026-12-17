@@ -178,7 +178,7 @@
   }
 }
 
-/* catalogue.css 4-33, 50, 58, 71-74, 100-123 */
+/* catalogue.css 4-31, 50, 58, 71-74, 100-123 */
 
 .ngf.cat .gb {
   position: relative;
@@ -314,20 +314,6 @@
 .ngf.cat .tile.sel .im {
   box-shadow: 0 0 0 3px var(--acc);
 }
-.ngf.cat .lic {
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 11px;
-  background: var(--catalogue-dark-overlay);
-  color: var(--ink);
-  font: 800 11px/1 var(--body);
-}
 .ngf.cat .lbl {
   font: 800 11px/1 var(--body);
   letter-spacing: 0.08em;
@@ -405,6 +391,8 @@
   text-align: center;
 }
 .ngf.cat .ftile .smp {
+  /* One sample size for every tile (Kevin 12-17): the boards' most common size. */
+  font-size: 19px;
   display: block;
   max-width: 100%;
   max-height: 2.2em;
@@ -478,4 +466,8 @@
 .ngf.cat .gf::before,
 .ngf.cat .fprev::before {
   background: var(--board-rim-field);
+}
+/* NgFontsSearch.dc.html:19: the board's Clear glyph is drawn at stroke-width 2.2. */
+.ngf.cat .gf.search .fb[aria-label^='Clear'] svg {
+  stroke-width: 2.2;
 }

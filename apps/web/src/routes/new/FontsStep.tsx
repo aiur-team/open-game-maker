@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
@@ -12,9 +12,9 @@ import {
   FontsBoardTile,
   GlassButton,
 } from '../../components/glass';
-import { assetLicence } from '../catalogue/licence';
 import {
   changeFontStyle,
+  defaultFontSelection,
   fetchFontAssets,
   filterFontGroups,
   groupFontAssets,
@@ -88,6 +88,13 @@ export function FontsStep({
   const textFace = selectedFace(value.gameText);
   const titleFamily = useFontPreview(titleFace?.previews.source, fontWeightRange(titleFace), fontFaceStyle(titleFace));
   const textFamily = useFontPreview(textFace?.previews.source, fontWeightRange(textFace), fontFaceStyle(textFace));
+  const complete = !fonts.isFetching;
+  // Open with the board's picks (NgFonts.dc.html: Cinzel title, Alegreya game text) once they can be resolved.
+  useEffect(() => {
+    const title = value.title ?? defaultFontSelection(groups, 'title', complete);
+    const gameText = value.gameText ?? defaultFontSelection(groups, 'gameText', complete);
+    if (title !== value.title || gameText !== value.gameText) onChange({ ...value, title, gameText });
+  }, [groups, complete, value, onChange]);
   const ready = !(fonts.isPending && !assets?.length) && !(fonts.isError && !assets?.length) && groups.length > 0;
   return (
     <FontsBoardScreen
@@ -275,14 +282,6 @@ function FontTile({
     fontWeightRange(face),
     fontFaceStyle(face),
   );
-  const licence = face && assetLicence(face);
-  const openFontLicense = face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license);
-  const restriction = [
-    openFontLicense && licence === 'NoAI' ? 'No AI reference or vision input' : undefined,
-    family === null ? 'Font preview unavailable' : undefined,
-  ]
-    .filter(Boolean)
-    .join('; ');
   return (
     <FontsBoardTile
       ref={ref}
@@ -290,9 +289,7 @@ function FontTile({
       sample={family === null ? 'No preview' : sample}
       sampleStyle={fontStyle(family, choice)}
       detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
-      licence={openFontLicense && (licence === 'In-game' || licence === 'NoAI') ? 'OFL' : licence}
-      openFontLicense={openFontLicense}
-      restriction={restriction || undefined}
+      restriction={family === null ? 'Font preview unavailable' : undefined}
       selected={Boolean(selection)}
       onFocus={onFocus}
       onSelect={() => {

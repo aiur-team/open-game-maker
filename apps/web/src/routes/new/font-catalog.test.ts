@@ -1,6 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { fetchFontAssets, filterFontGroups, groupFontAssets, resolveFontFace, type FontAsset } from './font-catalog';
+import {
+  defaultFontSelection,
+  fetchFontAssets,
+  filterFontGroups,
+  groupFontAssets,
+  resolveFontFace,
+  type FontAsset,
+} from './font-catalog';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -98,4 +105,24 @@ it('keeps a font choice within its owned pack and refuses unavailable styles', a
   const boldOnly = groupFontAssets([face('bold-only', 700)])[0]!;
   expect(selectFontGroup(boldOnly)).toEqual({ assetId: 'bold-only', bold: true, italic: false });
   expect(changeFontStyle(boldOnly, selectFontGroup(boldOnly)!, { bold: false })).toBeUndefined();
+});
+
+it('defaults to the board families, and to other families only once the catalogue is complete', () => {
+  const face = (id: string, family: string, category: string) =>
+    ({
+      id,
+      pack: { id: 'p', title: 'p' },
+      font: { family, style: 'Regular', weight: 400, categories: [category] },
+    }) as FontAsset;
+  const partial = groupFontAssets([face('a', 'Abel', 'sans'), face('s', 'Spectral', 'serif')]);
+  expect(defaultFontSelection(partial, 'title', false)).toBeUndefined();
+  expect(defaultFontSelection(partial, 'title', true)?.assetId).toBe('a');
+  expect(defaultFontSelection(partial, 'gameText', true)?.assetId).toBe('s');
+  const full = groupFontAssets([
+    ...partial.flatMap((g) => g.faces),
+    face('c', 'Cinzel', 'display'),
+    face('g', 'Alegreya', 'serif'),
+  ]);
+  expect(defaultFontSelection(full, 'title', false)?.assetId).toBe('c');
+  expect(defaultFontSelection(full, 'gameText', false)?.assetId).toBe('g');
 });

@@ -60,7 +60,7 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
     await expect(first).not.toHaveCSS('font-family', /ogm-preview/);
     await expect(second).toHaveCSS('font-family', /ogm-preview/, { timeout: 20_000 });
     await expect(unavailable.locator('.smp')).toHaveText('No preview', { timeout: 20_000 });
-    await expect(unavailable).toHaveAccessibleDescription('No AI reference or vision input; Font preview unavailable');
+    await expect(unavailable).toHaveAccessibleDescription('Font preview unavailable');
   } finally {
     releaseFirstFont();
   }

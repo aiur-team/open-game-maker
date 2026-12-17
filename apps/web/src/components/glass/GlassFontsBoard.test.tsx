@@ -1,13 +1,6 @@
 import { render } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { FontsBoardScreen, fitSampleSize } from './GlassFontsBoard';
-
-it('sizes each font sample so its widest word fits, between the board limits', () => {
-  expect(fitSampleSize(80, 98)).toBe(22);
-  expect(fitSampleSize(120, 98)).toBe(17);
-  expect(fitSampleSize(400, 98)).toBe(9);
-  expect(fitSampleSize(0, 98)).toBe(22);
-});
+import { FontsBoardScreen } from './GlassFontsBoard';
 
 it('renders the NgFonts board shell: glows, top bar, step dots and the Skip and Next row', () => {
   const { container } = render(

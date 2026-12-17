@@ -58,7 +58,6 @@ function FontsBoardDemo() {
                 name={name}
                 sample="Dusk Helm"
                 detail="Display"
-                licence="OFL"
                 selected={name === face}
                 onSelect={() => setFace(name)}
               />
