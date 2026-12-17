@@ -64,9 +64,10 @@ MODERN = {
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-zombie-pack-2-top-down",
     "smallscaleint-free-character-16-bit-thug-outlined", "smallscaleint-free-character-hd-survivor-w-bike",
     "smallscaleint-character-creator-modern",
+    "smallscaleint-2d-hd-zombie-city-tileset",
 }
-CREATURES = {"smallscaleint-2d-animals-mega-pack-1"}
-# These two packs use the same reader, with compatibility still tracked in #2426.
+CREATURES = {"smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-dinosaurs-pack-1"}
+# Packs with published showcase media. Registry members can also have collection and item compatibility only.
 SET_PACKS = set(PACKS) - {"smallscaleint-2d-dinosaurs-pack-1", "smallscaleint-2d-hd-zombie-city-tileset"}
 def world_for(pack_id: str) -> str:
     if pack_id in CREATURES:
@@ -76,7 +77,7 @@ def world_for(pack_id: str) -> str:
 
 def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) -> dict:
     """Add the canonical set, world, and local illustration references to one collection card."""
-    if pack_id not in SET_PACKS:
+    if pack_id not in SET_PACKS and (pack_id not in PACKS or card["describe"].get("set") != "smallscaleint"):
         return card
     if card["describe"].get("style_family") == "isometric-2d":
         card["describe"].pop("style_family")
@@ -86,6 +87,8 @@ def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) 
         card["provenance"][f"describe.{field}"] = {
             "by": "code", "tool": TOOL, "at": NOW, "input": value,
         }
+    if pack_id not in SET_PACKS:
+        return card
     world = world_for(pack_id)
     card["previews"] = {
         **card.get("previews", {}),
