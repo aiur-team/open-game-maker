@@ -105,12 +105,12 @@ export function TicketWorkflow({
             <ol className="ticket-workflow-timeline">
               {[...history].reverse().map((entry, index) => (
                 <li key={`${entry.at}:${index}`}>
-                  <time dateTime={entry.at}>
-                    {new Date(entry.at).toLocaleString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
+                  {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
+                  <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
+                    {new Date(entry.at).toLocaleTimeString(undefined, {
+                      hour: '2-digit',
                       minute: '2-digit',
+                      hourCycle: 'h23',
                     })}
                   </time>
                   <span>{entry.label ?? EVENT[entry.kind] ?? entry.kind.replaceAll('_', ' ')}</span>

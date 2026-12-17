@@ -5,16 +5,17 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
-import { buildChatTitle } from '../build-chat/edit';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
-import { TicketHeading } from './TicketHeading';
+import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
+import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 import { TicketWorkflow } from './TicketWorkflow';
 import { TicketMessages, type TicketMessage } from './TicketMessages';
+import { useTicketChatHeader } from './useTicketChatHeader';
+import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassButton, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassButton, GlassDialog, GlassStatus } from '../../components/glass';
 import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
 
@@ -74,6 +75,7 @@ export function TicketConversation({
     refetchOnMount: 'always',
     refetchInterval: 30_000,
   });
+  const header = useTicketChatHeader(ticket, creatorId, showArtifacts);
   const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
   const errorBody = chatError?.body;
   const chatUnavailable =
@@ -86,6 +88,9 @@ export function TicketConversation({
   const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
   const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
+  const latestImage = blobUrl(
+    [...(chat?.messages ?? [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id,
+  );
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
@@ -141,21 +146,30 @@ export function TicketConversation({
   };
   return (
     <GlassDialog
-      title={'source' in ticket ? ticket.title : buildChatTitle('main', ticket.title)}
-      className="conversation-dialog ticket-conversation-dialog"
+      title={ticket.title}
+      className="conversation-dialog ticket-conversation-dialog ticket-chat"
       backdropClassName="job-conversation-backdrop"
       onClose={onClose}
-      renderHeading={(heading, id) => (
+      renderHeading={(_heading, id) => (
         <>
-          <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
-            <Icon name="close" />
-          </GlassOrb>
+          <GlowBackdrop presentation="canvas" />
+          <TicketChatHeader
+            title={ticket.title}
+            titleId={id}
+            percent={header.percent}
+            image={latestImage}
+            issueUrl={header.issueUrl}
+            onBack={onClose}
+          />
+          {reviewVoice}
+          {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
           <Conversation
             composerVisible={tab === 'chat'}
             composer={
               !conversation.isError
                 ? {
                     dictationTarget,
+                    placeholder: 'Message the agent',
                     jobId: ticket.ticket,
                     voiceTarget,
                     assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
@@ -168,15 +182,6 @@ export function TicketConversation({
                 : undefined
             }
           >
-            <TicketHeading
-              id={id}
-              heading={heading}
-              reviewVoice={reviewVoice}
-              hasReviews={!('source' in ticket)}
-              tab={tab}
-              onTabChange={setTab}
-              working={tab === 'chat' && chat?.workerState === 'running'}
-            />
             {tab !== 'ticket' && ticket.decisionChoice && (
               <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>
             )}

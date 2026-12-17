@@ -257,20 +257,23 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
-it('keeps a close button for a filed-ticket chat opened from the editor rail', () => {
+it('closes a filed-ticket chat from its own Back, not the bubble', () => {
   function Rail() {
     const navigation = usePanelNavigation();
     return <button onClick={navigation.openChat}>Open panel chat</button>;
   }
-  render(<EditWorkspace game={<div />} chat={<div>Conversation</div>} editor={<Rail />} panelChat ticketChat />);
-  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  function TicketChat() {
+    const navigation = usePanelNavigation();
+    return <button onClick={navigation.closeChat}>Back</button>;
+  }
+  render(<EditWorkspace game={<div />} chat={<TicketChat />} editor={<Rail />} panelChat ticketChat />);
   fireEvent.click(screen.getByLabelText('Game editor'));
   fireEvent.click(screen.getByRole('button', { name: 'Open panel chat' }));
-  const close = screen.getByRole('button', { name: 'Chat' });
-  expect(close).toHaveAttribute('aria-expanded', 'true');
-  expect(close.tabIndex).toBe(0);
-  fireEvent.click(close);
-  expect(screen.getByText('Conversation')).not.toBeVisible();
+  // PR 3149 board: the open ticket chat's header carries Back; no bubble or X floats over it.
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  expect(document.getElementById('edit-chat')).toHaveClass('ticket-chat');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(document.getElementById('edit-chat')).not.toBeVisible();
 });
 
 // Core #2423: the chat bubble is a library orb; unread shows as the orb's badge.

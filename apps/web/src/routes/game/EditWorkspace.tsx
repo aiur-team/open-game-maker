@@ -130,7 +130,12 @@ export function EditWorkspace({
           {game}
         </div>
         {editing && (
-          <GlassSheet className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen} placement="bottom">
+          <GlassSheet
+            className={ticketChat ? 'edit-workspace-chat ticket-chat' : 'edit-workspace-chat'}
+            id="edit-chat"
+            hidden={!chatOpen}
+            placement="bottom"
+          >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
               className="edit-workspace-chat-handle"
@@ -151,7 +156,7 @@ export function EditWorkspace({
             {chat}
           </GlassSheet>
         )}
-        {editing && (!panelChat || (chatOpen && ticketChat)) && (
+        {editing && !panelChat && !(chatOpen && ticketChat) && (
           <GlassOrb
             ref={bubbleRef}
             className="edit-workspace-chat-bubble"

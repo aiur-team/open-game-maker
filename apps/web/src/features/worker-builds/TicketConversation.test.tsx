@@ -52,7 +52,7 @@ it('opens as a library dialog sheet', () => {
       <TicketConversation ticket={{ gameId: 'game', ticket: '12', title: 'Build' }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('dialog', { name: 'Main version · Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
+  expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
 const composer = async () => {
@@ -114,7 +114,7 @@ it('names the main version when sending to a game ticket and displays the worker
       <TicketConversation ticket={{ gameId: 'game', ticket: '12', title: 'Build' }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Main version · Build' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Build' })).toBeVisible();
   const input = await composer();
   input.value = 'Hello worker';
   await input.send();

@@ -66,36 +66,9 @@
   background: var(--ogm-ground-night);
 }
 
-.build-chat-ticket-heading {
-  flex-basis: 100%;
-  min-width: 0;
-  /* The close orb sits outside the navigation, so reserve its width and gap. */
-  padding: 10px calc(14px + var(--ogm-orb-md) + var(--ogm-space-4)) 10px 14px;
-}
-
-.build-chat-ticket-heading > div:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.build-chat-ticket-heading h2 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  margin: 0 0 6px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 700 17px var(--display);
-}
-
-.build-chat-ticket-heading b {
-  color: var(--ogm-role-working);
-}
-
-.ogm-glass-sheet.edit-workspace-chat:has(.build-chat-ticket-heading) {
+.ogm-glass-sheet.edit-workspace-chat:has(.ticket-chat-header) {
   z-index: 51;
-  inset: max(12px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
+  inset: max(14px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
   width: min(420px, calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r))));
   height: auto;
   max-height: none;
@@ -105,48 +78,28 @@
   background: var(--ogm-glass-fill-strong);
 }
 
-/* Kevin (ticket 2954, round 3): Messages and Ticket take the pane's full width, as on the board's `.pane-tabs`. */
-.edit-workspace-chat .build-chat-tabs > .ogm-glass-segmented {
-  flex: 1 1 100%;
-  margin: 0 14px 12px;
-}
-
 /* The board's messages and Ticket cards sit on the pane, not on an opaque card colour. */
-.edit-workspace-chat:has(.build-chat-ticket-heading) .build-chat-chat {
+.edit-workspace-chat:has(.ticket-chat-header) .build-chat-chat {
   position: relative;
   z-index: 1;
   background: transparent;
 }
 
-.edit-workspace-chat:has(.build-chat-ticket-heading) .ogm-message-agent {
-  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
-}
-
-.edit-workspace-chat:has(.build-chat-ticket-heading) .ogm-message-self {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
-}
-
-.edit-workspace-chat > .canvas-glow-backdrop {
+.edit-workspace-chat > .canvas-glow-backdrop,
+.edit-workspace-chat:has(.ticket-chat-header) > .edit-workspace-chat-handle {
   display: none;
 }
 
-.edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {
-  z-index: 52;
-  top: calc(max(14px, var(--safe-t)) + 26px);
-  right: calc(max(14px, var(--safe-r)) + 14px);
-  bottom: auto;
-}
-
-.app-chrome:has(.edit-workspace-chat:not([hidden]) .build-chat-ticket-heading) main {
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .ticket-chat-header) main {
   z-index: 51;
 }
 
-.app-chrome:has(.edit-workspace-chat:not([hidden]) .build-chat-ticket-heading) > .notify-stack {
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .ticket-chat-header) > .notify-stack {
   z-index: 52;
 }
 
 @media (max-width: 699px) {
-  .ogm-glass-sheet.edit-workspace-chat:has(.build-chat-ticket-heading) {
+  .ogm-glass-sheet.edit-workspace-chat:has(.ticket-chat-header) {
     inset: 0;
     width: 100%;
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
@@ -156,13 +109,9 @@
   }
 
   /* Phone: the board's `.g.chat` night ground with its four canvas glows behind the pane. */
-  .edit-workspace-chat:has(.build-chat-ticket-heading) > .canvas-glow-backdrop {
+  .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop {
     position: absolute;
     display: block;
-  }
-
-  .edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {
-    right: calc(var(--safe-r) + 14px);
   }
 }
 

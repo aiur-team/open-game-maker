@@ -70,7 +70,13 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
                     role="img"
                     aria-label={`${name(stage.id)}: ${STATUS[stage.status]}`}
                   >
-                    <Icon name={stage.status === 'completed' ? 'check' : (ICONS[stage.id] ?? 'activity')} />
+                    <Icon
+                      name={
+                        stage.status === 'completed' && stage.id !== 'implementation'
+                          ? 'check'
+                          : (ICONS[stage.id] ?? 'activity')
+                      }
+                    />
                   </span>
                   <span>{name(stage.id)}</span>
                 </div>

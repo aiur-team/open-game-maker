@@ -84,7 +84,7 @@ export function Chat({
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible);
+  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible, messages);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -276,7 +276,7 @@ export function Chat({
           composer={{
             reading: composerReading,
             publishedChat: messages,
-            placeholder: draft ? 'Ask for a change' : undefined,
+            placeholder: ticketViews.ticketChat ? 'Message the agent' : draft ? 'Ask for a change' : undefined,
             initialDraft: streamId ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
             dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
             sendDisabled:

@@ -2,9 +2,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { MemberJob } from '@ogm/contracts';
 
-import { GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
+import { GlassPinnedNav, GlassSegmented } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { api } from '../../lib/api/client';
+import { blobUrl } from '../../lib/blob-url';
+import type { StreamedChatMessage } from './stream';
+import { usePanelNavigation } from '../editor/panel-navigation';
+import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
 import { TicketWorkflow } from '../worker-builds/TicketWorkflow';
 import { workflowPercent, type WorkflowView } from '../worker-builds/WorkflowProgress';
 
@@ -13,8 +17,10 @@ export function useJobTicketViews(
   heading: boolean,
   headerActions: ReactNode,
   visible?: boolean,
+  messages: readonly StreamedChatMessage[] = [],
 ) {
   const viewId = useId();
+  const { closeChat } = usePanelNavigation();
   const [tab, setTab] = useState<'chat' | 'ticket'>('chat');
   const { data: session } = useSession();
   const ticket = job?.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
@@ -34,35 +40,48 @@ export function useJobTicketViews(
   useEffect(() => setTab('chat'), [scopeKey]);
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
-  const navigation = (ticket || (!heading && headerActions)) && (
-    <GlassPinnedNav className="build-chat-tabs">
-      {editorHeader && ticket && job && (
-        <div className="build-chat-ticket-heading">
-          <div>
-            <h2>{job.plan.title}</h2>
-            {headerPercent !== undefined && <b>{headerPercent}%</b>}
-          </div>
-          {headerPercent !== undefined && <GlassProgress value={headerPercent} label="Ticket progress" />}
-        </div>
-      )}
-      {ticket && (
-        <GlassSegmented
-          label="Conversation"
-          value={tab}
-          options={[
-            { value: 'chat', label: 'Messages' },
-            { value: 'ticket', label: 'Ticket' },
-          ]}
-          onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
+  // The Edit pane is the #3149 ticket chat: the board's header, then full-width Messages/Ticket tabs.
+  const navigation =
+    editorHeader && ticket && job ? (
+      <>
+        <TicketChatHeader
+          title={job.plan.title}
+          percent={headerPercent}
+          image={blobUrl(
+            /* The board's header shows the request's latest still behind the title. */
+            [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
+          )}
+          onBack={closeChat}
         />
-      )}
-      {!heading && headerActions}
-    </GlassPinnedNav>
-  );
+        <TicketChatTabs tab={tab} onTab={setTab} />
+      </>
+    ) : (
+      (ticket || (!heading && headerActions)) && (
+        <GlassPinnedNav className="build-chat-tabs">
+          {ticket && (
+            <GlassSegmented
+              label="Conversation"
+              value={tab}
+              options={[
+                { value: 'chat', label: 'Messages' },
+                { value: 'ticket', label: 'Ticket' },
+              ]}
+              onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
+            />
+          )}
+          {!heading && headerActions}
+        </GlassPinnedNav>
+      )
+    );
   const content = job && ticket && tab === 'ticket' && (!editorHeader || visible) && (
     <TicketWorkflow key={scopeKey} gameId={job.gameId} ticket={ticket} creatorId={creatorId} request={request} />
   );
-  return { navigation, content, showChat: tab === 'chat' || !ticket };
+  return {
+    navigation,
+    content,
+    showChat: tab === 'chat' || !ticket,
+    ticketChat: Boolean(editorHeader && ticket && job),
+  };
 }
 
 function useEditorWorkflowPercent(
