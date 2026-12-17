@@ -24,7 +24,8 @@ The parts follow Kevin's arc in [SKILL.md](../SKILL.md#the-arc).
 | Rising stages | stage by stage from calm to the hardest bosses, each more intense; every feature, with its 1–2 word overlay | 2–4 beats early, 1–2 beats late |
 | Death | the player dying in the chaos, then the closing line | ends on the line |
 
-Until `selfcheck.py` knows the premise part, tag the first premise shot `hook` in the cut list.
+Tag each shot with its part in the cut list (`story`, `key`, a rising `stage`, `death`; [cut-list.md](cut-list.md))
+and give it its `overlay` line; `selfcheck.py` checks the order and the line lengths.
 
 Change the music between parts on a cut. A track change is itself a beat: let the first shot under the new track
 land on its downbeat.
@@ -77,7 +78,8 @@ land on its downbeat.
 ## Self-check and look
 
 `selfcheck.py` fails a cut with too few shots, a shot over 4 s, an average over 2.5 s, an inventory item never
-shown, action under 35% of the runtime, an opening that is not the hook, a cut the scene detector cannot see, or a
-frozen (0.8 s) or black stretch. Then look: the contact sheet has one still per shot in order; read it and at least
-one frame every two seconds of the video, and watch it through with sound. Every location and every battle in the
-inventory must be visible in those stills.
+shown, action under 35% of the runtime, an arc out of order (story shots with premise lines first, then the key
+moment, stages that never fall, the death with its closing line last) or an overlay over its word limit, a cut the
+scene detector cannot see, or a frozen (0.8 s) or black stretch. Then look: the contact sheet has one still per shot
+in order; read it and at least one frame every two seconds of the video, and watch it through with sound. Every
+location and every battle in the inventory must be visible in those stills.
