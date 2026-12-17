@@ -1,5 +1,5 @@
 /*
- * The approved PR 3149 ticket chat, copied from docs/design/ux-canvas/project/TicketChat.dc.html (helmet lines 15-16:
+ * The approved PR 3149 ticket chat, copied from docs/design/ux-canvas/project/TicketChat.dc.html (helmet line 16:
  * .ticket-title, .chat-switch) and WorkflowProgress.dc.html (lines 30-40: .chat-pane, .chat-header, .pane-tabs,
  * .chat-thread, .chat-composer; lines 77 and 82: the 420px pane from 700px up), with chat.css's .ticket-image-nav
  * and .chat .msg fills. `.ticket-chat` marks the host: the Edit chat pane and the Activity ticket dialog.

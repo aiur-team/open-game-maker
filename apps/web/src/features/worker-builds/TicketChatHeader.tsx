@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon';
 import './ticket-chat.css';
 
 /**
- * The approved #3149 ticket chat header (docs/design/ux-canvas/project/TicketChat.dc.html lines 20-29): back, the
+ * The approved #3149 ticket chat header (docs/design/ux-canvas/project/TicketChat.dc.html lines 20-28): back, the
  * request's title with its progress, and the issue link, over the request image when there is one.
  */
 export function TicketChatHeader({
@@ -49,7 +49,7 @@ export function TicketChatHeader({
   );
 }
 
-/** The board's full-width Messages/Ticket switch under the header (TicketChat.dc.html `.chat-switch`). */
+/** The board's full-width Messages/Ticket switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
 export function TicketChatTabs({ tab, onTab }: { tab: 'chat' | 'ticket'; onTab(tab: 'chat' | 'ticket'): void }) {
   return (
     <div className="ticket-chat-tabs">
