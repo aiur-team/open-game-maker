@@ -136,6 +136,11 @@
   white-space: pre-wrap;
 }
 
+/* NgLogo draws the creator's message with glass.css .msg.me under .rim: gloss over green, not the chat blue. */
+.new-logo-message.ogm-message-self {
+  background: var(--ogm-glass-gloss), var(--ogm-role-go);
+}
+
 .new-logo-message > button {
   align-self: start;
 }
