@@ -15,6 +15,7 @@ import { CATALOG_KINDS, catalogKind, sourceFileKind, type CatalogKind } from './
 import { ATLAS_COLLECTION_ID, ATLAS_PACK, isAtlasSpriteId, searchAtlasPage } from './atlas.js';
 import { catalogMedia, catalogMediaRefs, type CatalogMedia } from './catalog-media.js';
 import { clipMedia } from './catalog-clip-media.js';
+import { matchesRigQuery } from './catalog-rig-filter.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { randomUUID } from 'node:crypto';
 import { catalogStyle, generatedSets, rememberCatalogTaxonomy, searchableStatus, sourceTop } from './catalog-state.js';
@@ -515,6 +516,7 @@ export type CatalogQuery = {
   /** Editor-slot compatibility is applied before pagination, so incompatible rows cannot hide later matches. */
   editorKind?: 'animation' | 'music' | 'sfx';
   editorRig?: string;
+  modelRig?: string;
   /** A game lock: its style family (plus `any`) and, when set, its compatibility sets or locked packs. */
   gameFamily?: string;
   gameSets?: string[];
@@ -689,24 +691,7 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
   const inScope = query.scope ? assetScopeMatcher(query.scope) : undefined;
   const inToolScope = query.toolScope ? assetScopeMatcher(query.toolScope) : inScope;
   return (asset: CatalogAsset, tokensVerified = false) => {
-    if (query.editorKind) {
-      if (asset.unindexed || asset.cardType === 'collection') return false;
-      const ownClips =
-        query.editorKind === 'animation' &&
-        !!query.editorRig &&
-        asset.kind === 'model' &&
-        asset.rigId === query.editorRig;
-      if (!ownClips && (asset.kind !== query.editorKind || (query.editorRig && asset.targetRigId !== query.editorRig)))
-        return false;
-      const source = asset.previews.source;
-      if (!source?.startsWith('/api/catalog/') || source.includes('\\')) return false;
-      try {
-        if (!new URL(source, 'https://catalogue.invalid').pathname.startsWith('/api/catalog/')) return false;
-      } catch {
-        return false;
-      }
-      if (query.editorKind === 'animation' && asset.clips.length === 0) return false;
-    }
+    if (!matchesRigQuery(asset, query)) return false;
     if (excludedIds.has(asset.id)) return false;
     const tool = asset.kind === 'tool' && asset.cardType !== 'collection';
     const scope = tool ? inToolScope : inScope;
@@ -955,7 +940,7 @@ function* searchCatalogPageSteps(
   const styles = anyOf(query.style, query.styles);
   if (
     index.atlas &&
-    !query.editorKind &&
+    !(query.editorKind || query.modelRig) &&
     (!query.words?.trim() || normalized.length > 0) &&
     pack &&
     collection &&

@@ -45,6 +45,8 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 const PREVIEWS = new Set(['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop']);
+// The map intake renderer names these WebP derivatives by the hash of the original.
+const PRIVATE_MAP_THUMB = /^private\/previews\/([a-f0-9]{2})\/\1[a-f0-9]{14}-thumb\.webp$/u;
 
 async function tileResponse(
   root: string,
@@ -122,6 +124,15 @@ export async function safeMediaFile(root: string, path: string | undefined): Pro
     return { path: resolved, bytes: (await stat(resolved)).size, mime };
   } catch {
     return;
+  }
+}
+
+async function isPrivateMapThumbnail(root: string, declared: string, file: MediaFile): Promise<boolean> {
+  try {
+    const base = await realpath(root);
+    return file.path === join(base, declared) && (await stat(file.path)).nlink === 1;
+  } catch {
+    return false;
   }
 }
 
@@ -231,6 +242,25 @@ export async function resolveCatalogMediaFile(
       }
     }
     if (file && role !== 'source' && !recovered.rights.uses.includes('in-game') && recovered.sourcePath) {
+      if (
+        role === 'thumb' &&
+        path &&
+        PRIVATE_MAP_THUMB.test(path) &&
+        recovered.sourcePath.startsWith('inspiration/') &&
+        recovered.rights.uses.includes('vision-input') &&
+        recovered.rights.audience === 'private' &&
+        recovered.rights.redistribution === 'none'
+      ) {
+        const asset = catalogue.snapshot?.asset(id) ?? catalogue.assets.find((entry) => entry.id === id);
+        // The thumbnail can be displayed privately without ever opening the map original from the catalogue.
+        if (
+          asset?.kind === 'map' &&
+          asset.cardType !== 'collection' &&
+          recovered.sourcePath.startsWith(`inspiration/${asset.pack.id}/`) &&
+          (await isPrivateMapThumbnail(assetsRoot, path, file))
+        )
+          return file;
+      }
       const source = await safeSourceFile(assetsRoot, recovered.sourcePath);
       if (!source) file = undefined;
       else {

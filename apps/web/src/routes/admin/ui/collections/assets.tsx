@@ -214,7 +214,7 @@ export const ASSETS_COLLECTION: Collection = {
       id: 'asset-previews',
       name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',
       status: 'use',
-      rule: 'Previews of one asset by kind.',
+      rule: 'Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
       importLine: lib('AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
       exports: ['AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
       material: 'flat',

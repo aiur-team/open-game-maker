@@ -126,6 +126,7 @@
   height: 44px;
   object-fit: cover;
   border-radius: 10px;
+  background: var(--catalogue-animation-background);
 }
 .ogm-animation-clip-name {
   flex: 1;

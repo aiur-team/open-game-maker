@@ -1,32 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { GlassButton, GlassPane } from '../Glass';
 import { GlassSlider } from '../GlassForms';
-import { AnimationStage } from './animation-stage';
-import { installCapture } from './capture';
+import { apiMediaProps } from '../../../lib/api/origin';
+import { poseKey, type Clip, useAnimationStages } from './use-animation-stages';
 import { PlaybackClock } from './playback-clock';
 import './preview-license.css';
 import './animation-preview.css';
 
-type Clip = {
-  name: string;
-  duration_s: number;
-  thumb?: string;
-  source?: string;
-  resources?: readonly { path: string; url: string }[];
-  note?: string;
-};
 type Props = {
   source: string;
   clips: readonly Clip[];
   license?: string;
   rigSource?: string;
   defaultRigSource?: string;
+  fallbackRigSource?: string;
   rigResources?: readonly { path: string; url: string }[];
   mannequin?: boolean;
   onCompareChange?(compare: boolean): void;
   onClipSelect?(index: number): void;
   rigThumbnail?: string;
   resources?: readonly { path: string; url: string }[];
+  poseThumbnails?: boolean;
   /** The editor picker's layout (CatEditorAnim.html): small stage beside the clip list, one transport row. */
   compact?: boolean;
   /**
@@ -43,12 +37,14 @@ export function AnimationPreview({
   license,
   rigSource,
   defaultRigSource,
+  fallbackRigSource,
   rigResources,
   mannequin,
   onCompareChange,
   onClipSelect,
   rigThumbnail,
   resources,
+  poseThumbnails = false,
   compact = false,
   compare: compareProp,
 }: Props) {
@@ -73,14 +69,27 @@ export function AnimationPreview({
   const [loop, setLoop] = useState(true);
   const [rate, setRate] = useState(1);
   const [time, setTime] = useState(0);
-  const [error, setError] = useState(false);
   const active = clips[selected];
   const secondary = clips[other];
-  const activeName = active?.name;
-  const secondaryName = secondary?.name;
-  const activeSource = active?.source ?? source;
-  const secondarySource = secondary?.source ?? source;
-  const activeRig = useHero ? rigSource : defaultRigSource;
+  const { error, loadedBaseRig, poses } = useAnimationStages({
+    first,
+    second,
+    clock,
+    loopRef,
+    active,
+    secondary,
+    compare,
+    useHero,
+    source,
+    resources,
+    rigSource,
+    defaultRigSource,
+    fallbackRigSource,
+    rigResources,
+    mannequin,
+    poseClips: poseThumbnails ? clips : undefined,
+    setTime,
+  });
 
   useEffect(() => {
     clock.current.seek(0);
@@ -88,76 +97,6 @@ export function AnimationPreview({
     setSelected(0);
     setOther(1);
   }, [source]);
-
-  useEffect(() => {
-    if (!first.current || !activeName) return;
-    const stages: AnimationStage[] = [];
-    try {
-      stages.push(new AnimationStage(first.current, compare ? 0.9 : 1.3, 0, 0.7, true, !!mannequin && !activeRig));
-      if (compare && second.current && secondaryName)
-        stages.push(new AnimationStage(second.current, 0.9, 0, 0.7, true, !!mannequin && !activeRig));
-    } catch {
-      stages.forEach((stage) => stage.dispose());
-      setError(true);
-      return;
-    }
-    let live = true;
-    setError(false);
-    const ready = Promise.all(
-      stages.map((stage, index) => {
-        const clipSource = index === 0 ? activeSource : secondarySource;
-        const name = (index === 0 ? activeName : secondaryName)!;
-        const clipResources =
-          (index === 0 ? active?.resources : secondary?.resources) ?? (clipSource === source ? resources : undefined);
-        return !useHero && activeRig && rigResources?.length
-          ? stage.load(clipSource, name, activeRig, clipResources ?? [], rigResources)
-          : clipResources?.length
-            ? stage.load(clipSource, name, activeRig, clipResources)
-            : activeRig
-              ? stage.load(clipSource, name, activeRig)
-              : stage.load(clipSource, name);
-      }),
-    ).catch(() => {
-      if (live) setError(true);
-    });
-    let frame = 0;
-    let lastUpdate = 0;
-    const draw = (timestamp: number) => {
-      const elapsed = clock.current.frame(timestamp);
-      stages.forEach((stage) => stage.render(elapsed, loopRef.current));
-      if (timestamp - lastUpdate >= 100) {
-        setTime(elapsed);
-        lastUpdate = timestamp;
-      }
-      frame = requestAnimationFrame(draw);
-    };
-    const releaseCapture = installCapture(async (seconds) => {
-      await ready;
-      stages.forEach((stage) => stage.render(seconds, loopRef.current));
-      setTime(seconds);
-    });
-    if (!releaseCapture) frame = requestAnimationFrame(draw);
-    return () => {
-      live = false;
-      releaseCapture?.();
-      cancelAnimationFrame(frame);
-      stages.forEach((stage) => stage.dispose());
-    };
-  }, [
-    activeSource,
-    secondarySource,
-    activeName,
-    secondaryName,
-    active?.resources,
-    secondary?.resources,
-    compare,
-    activeRig,
-    rigResources,
-    useHero,
-    resources,
-    source,
-    mannequin,
-  ]);
 
   if (!active) return null;
   const duration = active.duration_s > 0 ? active.duration_s : 1;
@@ -231,7 +170,7 @@ export function AnimationPreview({
             onClipSelect?.(index);
           }}
         >
-          {clip.thumb && <img src={clip.thumb} alt="" />}
+          <ClipThumbnail src={clip.thumb ?? poses.get(poseKey(clip.source ?? source, clip.name))} />
           <span className="ogm-animation-clip-name">
             {clip.name
               .replaceAll('_', ' ')
@@ -269,7 +208,7 @@ export function AnimationPreview({
           <canvas ref={first} aria-label={active.name} />
           {compare && <span className="ogm-animation-badge">A</span>}
           {!compare && license && <span className="ogm-preview-license">{license}</span>}
-          {!compare && rigSource && (
+          {!compare && rigSource && rigSource !== loadedBaseRig && (
             <GlassPane className="ogm-animation-rig" role="group" aria-label="Rig">
               <GlassButton embedded aria-label="Mannequin" aria-pressed={!useHero} onClick={() => setUseHero(false)}>
                 <svg
@@ -287,7 +226,7 @@ export function AnimationPreview({
               </GlassButton>
               <GlassButton embedded aria-label="Game hero rig" aria-pressed={useHero} onClick={() => setUseHero(true)}>
                 {rigThumbnail ? (
-                  <img src={rigThumbnail} alt="" />
+                  <img {...apiMediaProps(rigThumbnail)} alt="" />
                 ) : (
                   <svg
                     viewBox="0 0 24 24"
@@ -369,4 +308,8 @@ export function AnimationPreview({
       {clipList}
     </div>
   );
+}
+
+function ClipThumbnail({ src }: { src?: string }) {
+  return src && <img className="ogm-animation-pose" {...apiMediaProps(src)} alt="" loading="lazy" />;
 }
