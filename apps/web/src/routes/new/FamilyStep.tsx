@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { GlassOption, UsedInBadge } from '../../components/glass';
+import { LookTile } from '../../components/glass';
 import { globalTaxonomyThumbnail } from '../../components/asset-browser/taxonomy-thumbnails';
 import { useBrowserThumbnails } from '../../components/asset-browser/use-browser-thumbnails';
 import { apiMediaProps } from '../../lib/api/origin';
@@ -18,6 +18,8 @@ const FAMILY_ICONS: Record<string, string> = {
   'isometric-2d': 'iso',
   sketch: 'edit',
 };
+/* NgLook board image classes: pixel art is shown pixelated and contained, the low-poly model contained. */
+const FAMILY_IMAGE_CLASS: Record<string, string> = { 'pixel-art': 'px', 'chunky-low-poly': 'mdl' };
 
 export function FamilyStep({
   families,
@@ -109,37 +111,37 @@ function LookChoice({
     .find((candidate) => candidate && !failedImages.includes(imageKey(candidate)));
   const packCountLabel = `${packCount} ${packCount === 1 ? 'pack' : 'packs'}`;
   return (
-    <GlassOption
+    <LookTile
       data-style-family={family.id}
       label={family.label}
       aria-label={family.label}
       aria-description={packCountLabel}
-      icon={
-        image ? (
-          <img
-            {...apiMediaProps(image.src)}
-            srcSet={'src2x' in image && image.src2x ? `${image.src} 1x, ${image.src2x} 2x` : undefined}
-            alt=""
-            onError={() =>
-              setFailures((failed) => ({
-                revision: thumbnailRevision,
-                images: [...(failed?.revision === thumbnailRevision ? failed.images : []), imageKey(image)],
-              }))
-            }
-          />
-        ) : (
-          <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />
-        )
-      }
-      selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
-      accent="info"
-      material="look"
-      badge={
+      art={
         <>
+          {image ? (
+            <img
+              {...apiMediaProps(image.src)}
+              srcSet={'src2x' in image && image.src2x ? `${image.src} 1x, ${image.src2x} 2x` : undefined}
+              alt=""
+              className={FAMILY_IMAGE_CLASS[family.id]}
+              style={family.id === 'sketch' ? { objectPosition: '50% 30%' } : undefined}
+              onError={() =>
+                setFailures((failed) => ({
+                  revision: thumbnailRevision,
+                  images: [...(failed?.revision === thumbnailRevision ? failed.images : []), imageKey(image)],
+                }))
+              }
+            />
+          ) : (
+            <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />
+          )}
           {suggestedBy && family.suggested && <SuggestedBadge genre={suggestedBy} />}
-          <UsedInBadge count={packCount} unit="pack" />
+          <span className="ngames" aria-label={packCountLabel}>
+            {packCount}
+          </span>
         </>
       }
+      selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
       onClick={onOpen}
     />
   );

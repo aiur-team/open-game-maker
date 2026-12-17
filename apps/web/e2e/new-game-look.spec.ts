@@ -130,9 +130,9 @@ for (const viewport of [
     }
     const iso = page.getByRole('button', { name: 'Isometric' });
     await expect(iso).toHaveAccessibleDescription('1 pack');
-    await expect(iso.getByLabel('1 pack')).toHaveClass('catalogue-used');
+    await expect(iso.getByLabel('1 pack')).toHaveClass('ngames');
     for (const tile of await tiles.all()) {
-      await expect(tile.locator('.catalogue-used')).toHaveCount(1);
+      await expect(tile.locator('.ngames')).toHaveCount(1);
       await expect(tile.locator('.ogm-adjust-drill-count')).toHaveCount(0);
     }
     await expect(iso.getByLabel('Used in 2 games')).toHaveCount(0);
@@ -163,7 +163,7 @@ for (const viewport of [
     await page.reload();
     await expect(tiles).toHaveCount(5);
     await expect(tiles.locator('img')).toHaveCount(0);
-    await expect(tiles.locator('.ogm-option-icon > .icon')).toHaveCount(5);
+    await expect(tiles.locator('.im > .icon')).toHaveCount(5);
     await expect(page.getByRole('button', { name: 'Isometric' })).toHaveAccessibleDescription('1 pack');
     await info.attach(`look-placeholder-${viewport.width}x${viewport.height}`, {
       body: await page.screenshot(),

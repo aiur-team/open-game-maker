@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { BrowserDictation, type DictationTranscript } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOption, GlassOrb, GlassPane, GlassTextarea } from '../../components/glass';
+import { GlassButton, GlassOption, GlassOrb, GlassPane, GlassTextarea, LookTile } from '../../components/glass';
 
 type Mode = 'face' | 'pick' | 'type';
 type OtherDictation = {
@@ -151,6 +151,23 @@ export function OtherTile({
     );
   }
 
+  const pick = () => {
+    if (full) onFull?.();
+    else setMode('pick');
+  };
+  if (look)
+    return (
+      <LookTile
+        aria-label="Other"
+        label="Other"
+        art={<Icon name="ng-other" />}
+        other
+        selected={false}
+        aria-disabled={atLimit || undefined}
+        disabled={disabled}
+        onClick={pick}
+      />
+    );
   return (
     <GlassOption
       className="new-glass-option"
@@ -159,15 +176,12 @@ export function OtherTile({
       icon={<Icon name="ng-other" />}
       selected={false}
       accent="info"
-      material={look ? 'look' : 'catalogue'}
+      material="catalogue"
       catalogueSize={tall ? 'tall' : undefined}
       aria-disabled={atLimit || undefined}
       glossy={glossy}
       disabled={disabled}
-      onClick={() => {
-        if (full) onFull?.();
-        else setMode('pick');
-      }}
+      onClick={pick}
     />
   );
 }

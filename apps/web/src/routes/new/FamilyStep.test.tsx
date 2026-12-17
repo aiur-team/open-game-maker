@@ -89,11 +89,34 @@ it('uses catalogue scene art and shows one badge for distinct packs', () => {
   renderFamilies();
   const tile = screen.getByRole('button', { name: 'Isometric' });
   expect(tile.querySelector('img')).toHaveAttribute('src', scene);
-  expect(within(tile).getByLabelText('2 packs')).toHaveClass('catalogue-used');
-  expect(tile.querySelectorAll('.catalogue-used')).toHaveLength(1);
+  expect(within(tile).getByLabelText('2 packs')).toHaveClass('ngames');
+  expect(tile.querySelectorAll('.ngames')).toHaveLength(1);
   expect(tile.querySelector('.ogm-adjust-drill-count')).not.toBeInTheDocument();
   expect(tile).toHaveAccessibleDescription('2 packs');
   expect(within(tile).queryByLabelText('Used in 7 games')).not.toBeInTheDocument();
+});
+
+it("draws the NgLook board's tile markup: look.on, .im art with the board's pixel-art class, .nm label", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <FamilyStep
+        families={pickerFamilies(catalog)}
+        catalog={catalog}
+        selected="iso"
+        suggestedTags={[]}
+        onOpen={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  const iso = screen.getByRole('button', { name: 'Isometric' });
+  expect(iso).toHaveClass('look', 'on');
+  expect(iso.querySelector(':scope > .im > img')).toHaveAttribute('src', scene);
+  expect(iso.querySelector(':scope > .nm')).toHaveTextContent('Isometric');
+  const pixel = screen.getByRole('button', { name: 'Pixel art' });
+  expect(pixel).toHaveClass('look');
+  expect(pixel).not.toHaveClass('on');
+  await waitFor(() => expect(pixel.querySelector('.im > img')).toHaveClass('px'));
 });
 
 it('uses the catalogue thumbnail for an aliased family and keeps the placeholder while it loads', async () => {
@@ -103,7 +126,7 @@ it('uses the catalogue thumbnail for an aliased family and keeps the placeholder
   }));
   renderFamilies(withoutScene);
   const tile = screen.getByRole('button', { name: 'Pixel art' });
-  expect(tile.querySelector('.ogm-option-icon svg')).toBeInTheDocument();
+  expect(tile.querySelector('.im svg')).toBeInTheDocument();
   expect(within(tile).getByLabelText('3 packs')).toBeVisible();
   await waitFor(() => expect(tile.querySelector('img')).toHaveAttribute('src', thumbnail));
 });
@@ -143,7 +166,7 @@ it('tries the next image, falls back to the icon, and retries after a catalogue 
   expect(tile.querySelector('img')).toHaveAttribute('src', '/blobs/sha256/example');
   fireEvent.error(tile.querySelector('img')!);
   expect(tile.querySelector('img')).not.toBeInTheDocument();
-  expect(tile.querySelector('.ogm-option-icon svg')).toBeInTheDocument();
+  expect(tile.querySelector('.im svg')).toBeInTheDocument();
   expect(within(tile).getByLabelText('1 pack')).toBeVisible();
 
   const key = ['asset-browser-thumbnails', 'maker', undefined, 'allowed'];

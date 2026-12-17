@@ -10,6 +10,7 @@ import {
   GlassPictureChoice,
   GlassPlayButton,
   GlassStatus,
+  LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
 import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
@@ -53,14 +54,15 @@ function OptionDemo() {
         selected={picked === 'solo'}
         onClick={() => setPicked('solo')}
       />
-      <GlassOption
-        label="Other"
-        icon={<Icon name="ng-other" />}
-        material="look"
-        accent="info"
-        selected={picked === 'other'}
-        onClick={() => setPicked('other')}
-      />
+      <div className="cat">
+        <LookTile
+          label="Other"
+          art={<Icon name="ng-other" />}
+          other
+          selected={picked === 'other'}
+          onClick={() => setPicked('other')}
+        />
+      </div>
     </div>
   );
 }
@@ -230,9 +232,9 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
-      importLine: "import { GlassOption } from '../components/glass';",
-      exports: ['GlassOption'],
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope.',
+      importLine: "import { GlassOption, LookTile } from '../components/glass';",
+      exports: ['GlassOption', 'LookTile'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-stack">

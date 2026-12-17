@@ -11,7 +11,7 @@ type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pres
   icon: ReactNode;
   selected?: boolean;
   accent: Accent;
-  material?: 'catalogue' | 'look' | 'device';
+  material?: 'catalogue' | 'device';
   catalogueSize?: 'tall';
   glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
@@ -47,12 +47,44 @@ export function GlassOption({
         className,
       )}
     >
-      <span className="ogm-option-icon" aria-hidden={material !== 'look' || undefined}>
+      <span className="ogm-option-icon" aria-hidden>
         {icon}
-        {material === 'look' && badge}
       </span>
-      {material !== 'look' && badge}
+      {badge}
       <span className="ogm-option-label">{label}</span>
+    </button>
+  );
+}
+
+type LookTileProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pressed'> & {
+  label: string;
+  /** The art (or icon) and badges drawn inside the board's `.im` frame. */
+  art: ReactNode;
+  selected?: boolean;
+  other?: boolean;
+};
+
+/** New Game Look tile: the NgLook board's `button.look > span.im + span.nm` markup, styled in new-game.css. */
+export function LookTile({
+  label,
+  art,
+  selected,
+  other,
+  className,
+  type = 'button',
+  onClick,
+  ...props
+}: LookTileProps) {
+  return (
+    <button
+      {...props}
+      type={type}
+      aria-pressed={selected}
+      onClick={glassActivation(props['aria-disabled'], onClick)}
+      className={classes('look', selected && 'on', className)}
+    >
+      <span className={other ? 'im other' : 'im'}>{art}</span>
+      <span className="nm">{label}</span>
     </button>
   );
 }
