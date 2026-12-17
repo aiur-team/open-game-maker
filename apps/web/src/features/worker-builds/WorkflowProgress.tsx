@@ -1,7 +1,34 @@
-import type { CSSProperties } from 'react';
+import type { ReactNode } from 'react';
 
-import { Icon } from '../../components/Icon';
+import { GlassProgress } from '../../components/glass';
 import './workflow-progress.css';
+
+/* The board's own inline SVGs (WorkflowProgress.dc.html line 105): the tick, Build's house and the review eye. */
+const svg = (size: number, stroke: number, body: ReactNode) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {body}
+  </svg>
+);
+const TICK = svg(16, 2.4, <path d="M5 12.5l4.5 4.5L19 7.5" />);
+const HOUSE = svg(17, 2, <path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5" />);
+const EYE = svg(
+  15,
+  2,
+  <>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+  </>,
+);
 
 type StageStatus = 'pending' | 'ready' | 'running' | 'waiting' | 'completed' | 'returned' | 'superseded' | 'skipped';
 export type WorkflowStage = {
@@ -56,26 +83,10 @@ function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {
   return gates.find((gate) => gate.status === 'waiting') ?? gates[0];
 }
 
-/* The board's `.bar` with its `<b>` fill (glass.css lines 93-95). */
-function Bar({ value, label, thin }: { value: number; label: string; thin?: boolean }) {
-  return (
-    <div
-      className={thin ? 'bar thin' : 'bar'}
-      role="progressbar"
-      aria-label={label}
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={100}
-    >
-      <b style={{ width: `${value}%` }} />
-    </div>
-  );
-}
-
 /* WorkflowProgress.dc.html line 105: `.pane.stages` with the `.stage-rail` of stage pairs. */
 function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: string }) {
   return (
-    <section className="pane stages" aria-label="Workflow stages and reviews">
+    <section className="ogm-glass-pane pane stages" aria-label="Workflow stages and reviews">
       <div className="section-title">Workflow stages</div>
       <div className="stage-rail" role="list" aria-label="Workflow stages">
         {stages
@@ -93,14 +104,18 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
                     aria-label={`${name(stage.id)}: ${STATUS[stage.status]}`}
                   >
                     {/* The board draws Build's house in every state and a tick on every other stage. */}
-                    <Icon name={stage.id === 'implementation' ? 'build' : 'stageCheck'} />
+                    {stage.id === 'implementation' ? HOUSE : TICK}
                   </span>
                   <span className="stage-name">{name(stage.id)}</span>
                 </div>
                 {/* The board's orange eye: the review this stage waits on. No link until a review card is associated. */}
                 {waiting && (
-                  <span className="review-gate waiting" role="img" aria-label={`${name(stage.id)} review waiting`}>
-                    <Icon name="reviewEye" />
+                  <span
+                    className="review-gate waiting ogm-glass-orb ogm-tone-go ogm-accent-warn"
+                    role="img"
+                    aria-label={`${name(stage.id)} review waiting`}
+                  >
+                    {EYE}
                   </span>
                 )}
               </div>
@@ -146,18 +161,11 @@ function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[];
                   {working ? 'Working' : complete ? 'Done' : blocker ? `Waits on ${name(blocker.lane)}` : 'Waiting'}
                 </span>
               </div>
-              {working || complete ? (
-                <Bar thin value={percent} label={`${name(lane)} steps complete`} />
-              ) : (
-                <div
-                  className="bar thin dash"
-                  role="progressbar"
-                  aria-label={`${name(lane)} steps complete`}
-                  aria-valuenow={percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                />
-              )}
+              <GlassProgress
+                className={working || complete ? 'bar thin' : 'bar thin dash'}
+                value={percent}
+                label={`${name(lane)} steps complete`}
+              />
             </div>
           );
         })}
@@ -184,11 +192,11 @@ export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView
   const estimate = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
   return (
     <div className={`workflow-state ${finished ? 'state-complete' : waiting ? 'state-review' : 'state-progress'}`}>
-      <section className="pane request" aria-label="Request progress">
+      <section className="ogm-glass-pane pane request" aria-label="Request progress">
         <div className="ask">{request || workflow.request || workflow.title}</div>
         {counted.length > 0 && (
           <div className="progress-row">
-            <Bar value={percent} label="Workflow steps complete" />
+            <GlassProgress className="bar" value={percent} label="Workflow steps complete" />
             <b className="percent">{percent}%</b>
           </div>
         )}
@@ -199,14 +207,8 @@ export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView
       <WorkflowStages stages={stages} lane={primary} />
       <WorkflowLanes stages={stages} primary={primary} finished={finished} />
       {!finished && next && (
-        <div
-          className="pane tint next-review"
-          style={
-            (waiting
-              ? { '--k': 'var(--orange)', '--edge': 'var(--ticket-board-tint-edge-orange)' }
-              : { '--k': 'var(--purple)' }) as Record<string, string> as CSSProperties
-          }
-        >
+        /* The board's `--k` tint: orange when the round waits on the creator, purple before it. */
+        <div className={`ogm-glass-pane pane tint next-review ${waiting ? 'ogm-accent-warn' : 'ogm-accent-live'}`}>
           <span>
             <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
             <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>

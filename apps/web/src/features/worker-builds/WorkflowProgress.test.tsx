@@ -46,7 +46,7 @@ it('shows real stages and the waiting review as the board’s eye and round card
   expect(within(stages).queryByRole('link')).toBeNull();
   expect(within(stages).queryByRole('button')).toBeNull();
   const next = screen.getByText('Round 2').closest('.next-review')!;
-  expect(next).toHaveStyle({ '--k': 'var(--orange)' });
+  expect(next).toHaveClass('ogm-accent-warn');
   expect(within(next as HTMLElement).getByText('Ready for your review')).toBeVisible();
   expect(screen.queryByText('Time estimate unavailable')).toBeNull();
   expect(screen.queryByText(/Link unavailable/)).toBeNull();
@@ -68,7 +68,7 @@ it('names the next review after its stage in the board’s purple card while wor
     />,
   );
   const next = screen.getByText('Build review').closest('.next-review')!;
-  expect(next).toHaveStyle({ '--k': 'var(--purple)' });
+  expect(next).toHaveClass('ogm-accent-live');
   expect(within(next as HTMLElement).getByText('After Build')).toBeVisible();
   expect(screen.queryByLabelText('Build review waiting')).toBeNull();
 });

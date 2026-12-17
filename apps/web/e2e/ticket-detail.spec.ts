@@ -195,7 +195,6 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
   await conversation.getByRole('button', { name: 'Ticket' }).click();
-  // Kevin (#2954 r3): "remove reviews"; the board's Ticket tab shows the workflow and timeline only.
   await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Reviews' })).toHaveCount(0);
   await conversation.getByRole('button', { name: 'Back', exact: true }).click();

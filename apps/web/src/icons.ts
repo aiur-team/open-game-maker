@@ -89,12 +89,6 @@ const artwork: Record<string, string> = {
     '<rect x="32" y="40" width="192" height="176" rx="24"/><circle cx="88" cy="96" r="16"/><path d="m44 188 56-56 28 28 36-40 48 68"/>',
   ),
   activityBuildOrder: newGame('<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>'),
-  /* WorkflowProgress.dc.html's stage tick and TicketChat.dc.html's game conversation orb. */
-  stageCheck: mock('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.4),
-  reviewEye: newGame(
-    '<circle cx="12" cy="12" r="3"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>',
-  ),
-  conversation: newGame('<path d="M4 5h16v11H9l-5 4V5z"/>'),
   activityExternal: newGame('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
   mail: newGame('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),

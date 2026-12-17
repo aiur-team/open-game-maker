@@ -42,23 +42,38 @@
   flex: none;
 }
 .ticket-workflow .pane {
-  --edge: var(--ticket-board-pane-edge);
-
   position: relative;
   border-radius: var(--r-lg);
   background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--ticket-board-pane-shadow);
 }
+/* The board's 1px edge, ink fading from 5% at the top to 42% at the bottom: an alpha ramp mask keeps the colour a
+   token (the progress-dash.svg pattern). */
 .ticket-workflow .pane::before {
   position: absolute;
   inset: 0;
   content: '';
   padding: 1px;
   border-radius: inherit;
-  background: var(--edge);
+  background: var(--ink);
   pointer-events: none;
+  -webkit-mask:
+    url('/ui/pane-edge.svg') 0 0 / 100% 100%,
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: source-in, xor;
+  mask:
+    url('/ui/pane-edge.svg') 0 0 / 100% 100% intersect,
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+/* `.pane.tint`: `--k` is the accent class's colour; its tint edge token is the board's gradient. */
+.ticket-workflow .pane.tint {
+  --k: var(--ogm-action-color);
+
+  background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
+}
+.ticket-workflow .pane.tint::before {
+  background: var(--ogm-component-tint-edge);
   -webkit-mask:
     var(--ogm-component-mask-gradient) content-box,
     var(--ogm-component-mask-gradient);
@@ -66,12 +81,6 @@
   mask:
     var(--ogm-component-mask-gradient) content-box exclude,
     var(--ogm-component-mask-gradient);
-}
-.ticket-workflow .pane.tint {
-  --k: var(--purple);
-  --edge: var(--ticket-board-tint-edge-purple);
-
-  background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
 }
 /* Flat wells, no gloss (Kevin: flat panes like the dashboard). */
 .ticket-workflow .well {
@@ -103,7 +112,7 @@
   border-radius: 4px;
   background: var(--ogm-component-progress-track);
 }
-.ticket-workflow .bar > b {
+.ticket-workflow .bar > span {
   display: block;
   height: 100%;
   border-radius: 4px;
@@ -133,7 +142,7 @@
 .ticket-workflow .progress-row .bar {
   flex: 1;
 }
-.ticket-workflow .progress-row .bar > b {
+.ticket-workflow .progress-row .bar > span {
   background: var(--purple);
 }
 .ticket-workflow .percent {
@@ -193,18 +202,10 @@
   background: var(--night-3);
   color: var(--muted);
 }
-.ticket-workflow .stage-node .icon {
-  width: 16px;
-  height: 16px;
-}
-/* The board draws Build's house at 17px. */
-.ticket-workflow .stage-node[aria-label^='Build'] .icon {
-  width: 17px;
-  height: 17px;
-}
+/* The board's 35% white edge; its dark purple base has no token, so the night-2 ground stands in. */
 .ticket-workflow .stage-node.done {
-  border-color: var(--ticket-board-stage-done-edge);
-  background: var(--gloss), color-mix(in srgb, var(--purple) 60%, var(--ticket-board-stage-done-base));
+  border-color: color-mix(in srgb, var(--access-art-36) 70%, transparent);
+  background: var(--gloss), color-mix(in srgb, var(--purple) 60%, var(--ogm-ground-night-2));
   color: var(--ink);
 }
 .ticket-workflow .stage-node.current {
@@ -231,15 +232,9 @@
   border: 1px solid var(--ogm-component-action-edge);
   border-radius: 50%;
 }
-.ticket-workflow .review-gate .icon {
-  width: 15px;
-  height: 15px;
-}
+/* The library orb (`ogm-tone-go` + `ogm-accent-warn`) gives the board's inset highlight and orange glow. */
 .ticket-workflow .review-gate.waiting {
   background: var(--gloss), var(--orange);
-  box-shadow:
-    inset 0 1px 0 var(--ticket-board-gate-highlight),
-    0 12px 30px -10px var(--orange);
   color: var(--dark);
 }
 .ticket-workflow .count {
@@ -266,8 +261,13 @@
 .ticket-workflow .lane .pill {
   font-size: 10px;
 }
+/* `.bar.dash`: 8px ink dashes at 22%, 6px gaps, drawn with the progress-dash.svg mask; no fill. */
 .ticket-workflow .bar.dash {
-  background: var(--ticket-board-dash);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  mask: url('/ui/progress-dash.svg') left center / 14px 100% repeat-x;
+}
+.ticket-workflow .bar.dash > span {
+  display: none;
 }
 .ticket-workflow .next-review {
   display: flex;

@@ -50,7 +50,20 @@ export function TicketChatHeader({
           href={conversationUrl}
           aria-label="Open game conversation"
         >
-          <Icon name="conversation" />
+          {/* TicketChat.dc.html line 25's own bubble. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 5h16v11H9l-5 4V5z" />
+          </svg>
         </a>
       )}
       {issue && (

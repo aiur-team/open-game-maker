@@ -77,12 +77,12 @@ export function TicketWorkflow({
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {!workflow.isFetchedAfterMount && (
-        <div className="workflow-state state-loading pane state-message" role="status">
+        <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…
         </div>
       )}
       {workflow.isFetchedAfterMount && workflow.isError && (
-        <div className="workflow-state state-error pane state-message" role="alert">
+        <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
           <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
             Retry
@@ -93,7 +93,7 @@ export function TicketWorkflow({
         (workflow.data.workflow ? (
           <WorkflowProgress workflow={workflow.data.workflow} request={request} />
         ) : (
-          <div className="pane state-message">
+          <div className="ogm-glass-pane pane state-message">
             <p>No workflow is available for this ticket yet.</p>
           </div>
         ))}
