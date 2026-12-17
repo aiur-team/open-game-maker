@@ -29,25 +29,27 @@ it('opens the import sheet from the selected game and returns focus on close', (
   expect(sheet?.textContent).toContain('mGBA');
   expect(sheet?.textContent).toContain('Source');
   expect(sheet?.textContent).toContain('its-everdred/house-of-loki');
-  expect(sheet?.textContent).toContain('Runtime settings');
+  expect(sheet?.textContent).toContain('Screen scaling');
   expect(document.activeElement).toBe(button(root, 'Close import info'));
   button(root, 'Close import info').click();
   expect(root.querySelector('[role="dialog"]')).toBeNull();
   expect(document.activeElement).toBe(button(root, 'Import info'));
 });
 
-it('offers runtime controls inside the import sheet and retains the choice', () => {
+it('offers runtime controls directly in the import sheet and retains the choice', () => {
   const root = preview('ImportedGame1384R2.dc.html');
   button(root, 'Open The House of Loki').click();
   button(root, 'Import info').click();
-  button(root, 'Runtime settings').click();
   expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Screen scaling');
+  expect(button(root, 'Runtime settings')).toBeNull();
+  expect(button(root, 'Back to import info')).toBeNull();
   button(root, 'Fit to screen').click();
   expect(button(root, 'Fit to screen')?.getAttribute('aria-pressed')).toBe('true');
   button(root, 'Desktop preview').click();
   expect(button(root, 'Fit to screen')?.getAttribute('aria-pressed')).toBe('true');
-  button(root, 'Back to import info').click();
-  expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Emulator');
+  button(root, 'Close import info').click();
+  button(root, 'Import info').click();
+  expect(button(root, 'Fit to screen')?.getAttribute('aria-pressed')).toBe('true');
 });
 
 it('shows no runtime entry when unavailable and no import trigger for native games', () => {
@@ -55,7 +57,7 @@ it('shows no runtime entry when unavailable and no import trigger for native gam
   button(root, 'Open Example browser game').click();
   button(root, 'Import info').click();
   expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Browser');
-  expect(button(root, 'Runtime settings')).toBeNull();
+  expect(root.querySelector('[role="dialog"]')?.textContent).not.toContain('Screen scaling');
   button(root, 'Close import info').click();
   button(root, 'Close game').click();
   button(root, 'Open Blobs VS Blocks').click();
@@ -74,6 +76,25 @@ it('reuses the six icon-bearing game tool tiles and excludes bespoke runtime row
   expect(root.querySelector('.actions [aria-label="Edit The House of Loki"]')).not.toBeNull();
 });
 
+it('matches the shipped game tool tile spacing', () => {
+  const board = readFileSync(resolve(import.meta.dirname, 'project/ImportedGame1384R2.dc.html'), 'utf8');
+  const shipped = readFileSync(resolve(import.meta.dirname, '../../../apps/web/src/features/game-menu/family/menu-family.css'), 'utf8');
+  const tokens = readFileSync(resolve(import.meta.dirname, '../../../apps/web/src/glass-tokens.css'), 'utf8');
+  const declarations = (source, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return Object.fromEntries([...source.match(new RegExp(`${escaped}\\s*\\{([^}]+)\\}`))[1].matchAll(/([\w-]+)\s*:\s*([^;]+);?/g)]
+      .map(([, name, value]) => [name, value.replace(/\s+/g, '')]));
+  };
+  for (const [selector, properties] of [['.mf-tiles', ['grid-template-columns', 'gap']], ['.mf .mf-tile', ['gap', 'min-height', 'padding']]]) {
+    const actual = declarations(board, selector);
+    const expected = declarations(shipped, selector);
+    for (const property of properties) expect(actual[property]).toBe(expected[property]);
+  }
+  const menuFont = tokens.match(/--ogm-component-menu-font:\s*([^;]+);/)[1]
+    .replace('var(--ogm-font-display)', 'var(--display)').replace(/\s+/g, '');
+  expect(declarations(board, '.mf .mf-tile').font).toBe(menuFont);
+});
+
 it('returns focus to the selected game after closing it', () => {
   const root = preview('ImportedGame1384R2.dc.html', {}, document);
   for (const label of ['Open The House of Loki', 'Open Blobs VS Blocks', 'Open Example browser game']) {
@@ -88,7 +109,7 @@ it('keeps focus on the preview toolbar after changing size and screen', () => {
   const root = preview('ImportedGame1384R2.dc.html', {}, document);
   const toolbarButton = (group, label) => [...root.querySelectorAll(`[aria-label="${group}"] button`)]
     .find((element) => element.textContent.trim() === label);
-  for (const [group, label] of [['Preview size', 'Desktop'], ['Preview screen', 'Game page'], ['Preview screen', 'Game settings'], ['Preview screen', 'Import info'], ['Preview screen', 'Runtime settings'], ['Preview screen', 'No runtime controls'], ['Preview screen', 'Library'], ['Preview size', 'Phone']]) {
+  for (const [group, label] of [['Preview size', 'Desktop'], ['Preview screen', 'Game page'], ['Preview screen', 'Game settings'], ['Preview screen', 'Import info'], ['Preview screen', 'No runtime controls'], ['Preview screen', 'Library'], ['Preview size', 'Phone']]) {
     toolbarButton(group, label).click();
     expect(document.activeElement).toBe(toolbarButton(group, label));
   }
