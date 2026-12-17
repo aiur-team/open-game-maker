@@ -1,0 +1,17 @@
+{
+  "id": "SettingsModels2158Admin.dc.html",
+  "order": [
+    "136128",
+    "147348522371042876508031940344359054790787258925517566895289001627977280876"
+  ],
+  "board": {
+    "x": 1410,
+    "y": 2300,
+    "w": 390,
+    "h": 960,
+    "title": "Admin › Resources: priority order (#2158)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -37,7 +37,7 @@ export type TrailerAudioEvent =
   | { type: 'music-gain'; timeMs: number; target: number; timeConstant: number }
   | { type: 'music-filter'; timeMs: number; frequency: number; timeConstant: number }
   | { type: 'music-duck'; timeMs: number; amount: number; timeConstant: number }
-  | { type: 'synth'; timeMs: number; samples: number[]; gain: number };
+  | { type: 'synth'; timeMs: number; samples: number[]; gain: number; musicBus?: boolean };
 
 export type TrailerAudioCapture = {
   timeMs: number;

@@ -1,0 +1,13 @@
+{
+  "id": "ProdEditShell.dc.html",
+  "order": 203776,
+  "board": {
+    "x": 8930,
+    "y": 5428,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · ?mode=edit, app shell, owner mocked: no editor chrome",
+    "page": "archive",
+    "radius": 38
+  }
+}

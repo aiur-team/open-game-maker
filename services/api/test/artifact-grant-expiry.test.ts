@@ -33,7 +33,7 @@ function owner() {
       id: 'session-one',
       userId: ids.user,
       token: 'session-token',
-      expiresAt: new Date(windowStart + 7 * 24 * 3_600_000),
+      expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000),
       createdAt: new Date(),
       updatedAt: new Date(),
     })
@@ -106,7 +106,7 @@ describe('session grant expiry', () => {
 
   it('denies a live grant after sign-out', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(windowStart);
+    vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
     const grant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
     expect(await authorize(grant)).toEqual({ allowed: true, cacheable: true });

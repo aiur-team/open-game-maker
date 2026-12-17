@@ -1,0 +1,499 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T04:52:07Z"
+  },
+  "title": "OGM app: full UX",
+  "launch": {
+    "view": "canvas",
+    "page": "start"
+  },
+  "pages": [
+    {
+      "id": "start",
+      "name": "Start"
+    },
+    {
+      "id": "games",
+      "name": "Games"
+    },
+    {
+      "id": "newgame",
+      "name": "New Game"
+    },
+    {
+      "id": "sound",
+      "name": "New Game: sound"
+    },
+    {
+      "id": "play",
+      "name": "Play"
+    },
+    {
+      "id": "edit",
+      "name": "Edit"
+    },
+    {
+      "id": "editorv2",
+      "name": "Editor v2"
+    },
+    {
+      "id": "playedit",
+      "name": "Play / Edit test"
+    },
+    {
+      "id": "review",
+      "name": "Review & activity"
+    },
+    {
+      "id": "catalogue",
+      "name": "Catalogue"
+    },
+    {
+      "id": "settings",
+      "name": "Settings & admin"
+    },
+    {
+      "id": "future",
+      "name": "Future"
+    },
+    {
+      "id": "layouts",
+      "name": "Landscape & desktop"
+    },
+    {
+      "id": "choices",
+      "name": "Open choices"
+    },
+    {
+      "id": "coverage",
+      "name": "Coverage"
+    },
+    {
+      "id": "system",
+      "name": "System"
+    },
+    {
+      "id": "handheld",
+      "name": "Handheld"
+    },
+    {
+      "id": "archive",
+      "name": "Archive"
+    }
+  ],
+  "notes": {
+    "asset-scope": {
+      "x": 0,
+      "y": 4520,
+      "text": "Asset scope (#2382): artists and styles as cards",
+      "kind": "title1",
+      "maxW": 2708,
+      "page": "catalogue"
+    },
+    "prod-start-390": {
+      "x": 0,
+      "y": 984,
+      "text": "Prod only: no design yet",
+      "kind": "title1",
+      "page": "start",
+      "maxW": 2350
+    },
+    "prod-games-390": {
+      "x": 0,
+      "y": 984,
+      "text": "Prod only: no design yet",
+      "kind": "title1",
+      "page": "games",
+      "maxW": 3760
+    },
+    "prod-play-390": {
+      "x": 0,
+      "y": 984,
+      "text": "Prod only: no design yet",
+      "kind": "title1",
+      "page": "play",
+      "maxW": 3290
+    },
+    "prod-settings-390": {
+      "x": 0,
+      "y": 984,
+      "text": "Prod only: no design yet",
+      "kind": "title1",
+      "page": "settings",
+      "maxW": 5640
+    },
+    "prod-layouts-1440": {
+      "x": 0,
+      "y": 3200,
+      "text": "Prod only: no design yet",
+      "kind": "title1",
+      "page": "layouts",
+      "maxW": 16720
+    },
+    "sound-r0": {
+      "x": 0,
+      "y": -240,
+      "text": "Round 2 (latest)",
+      "kind": "title1",
+      "page": "sound",
+      "maxW": 5200
+    },
+    "playedit-t": {
+      "x": 0,
+      "y": -240,
+      "text": "Goblin Cellar: play and edit in context",
+      "kind": "title1",
+      "page": "playedit",
+      "maxW": 7000
+    },
+    "choices-merge": {
+      "x": 0,
+      "y": 1100,
+      "page": "choices",
+      "w": 1100,
+      "size": "m",
+      "fill": "orange",
+      "text": "Open choices from the prod-mirror merge (2026-12-02):\n1. New Game steps: prod runs genre, vibe, look, sound, world, players, view, talk. The design has Genre, Look, Adjust (sets, packs, assets), Start with, Fonts, Interview. Vibe, world, players and view have no design; Adjust, Start with and Fonts are not in prod. Which list is the target?\n2. Sound step: round 2 A (list) or B (album grid)? Prod skips the step today (no carded audio).\n3. Settings: prod shows Minerals and Gas and Credits only; the Settings design shows more. Keep the design?\n4. Admin: prod has Oversight, Members, Invites, Users, Budgets, Energy, Builds, Intake; designs cover Admin, Users, Invite, User type only. Design the rest in Glass, or keep prod as is?\n5. No design yet: Executor thread, rooms (entry, members, invite, watcher), releases, merge, connect GitHub, credits."
+    },
+    "asset-browser-390": {
+      "x": 0,
+      "y": 2160,
+      "text": "One asset browser",
+      "kind": "title1",
+      "page": "catalogue",
+      "maxW": 3300
+    },
+    "hh-export": {
+      "x": 0,
+      "y": -240,
+      "text": "Play on a handheld (#2664)",
+      "kind": "title1",
+      "maxW": 9022,
+      "page": "handheld"
+    },
+    "hh-player752": {
+      "x": 0,
+      "y": 1060,
+      "text": "OGM Player on the Miyoo Mini · 752×560",
+      "kind": "title1",
+      "maxW": 5744,
+      "page": "handheld"
+    },
+    "hh-player640": {
+      "x": 0,
+      "y": 1970,
+      "text": "OGM Player · 640×480",
+      "kind": "title1",
+      "maxW": 5040,
+      "page": "handheld"
+    },
+    "hh-pointer": {
+      "x": 0,
+      "y": 2800,
+      "text": "Pointer controls and on-screen controls",
+      "kind": "title1",
+      "maxW": 4572,
+      "page": "handheld"
+    },
+    "hh-later": {
+      "x": 0,
+      "y": 4180,
+      "text": "Later phase: SD card, Steam Deck, import, saves and scores",
+      "kind": "title1",
+      "maxW": 5560,
+      "page": "handheld"
+    },
+    "ev2-t-gc": {
+      "x": 0,
+      "y": 40,
+      "text": "Goblin Cellar",
+      "kind": "title1",
+      "maxW": 5748,
+      "page": "editorv2"
+    },
+    "ev2-o-gc": {
+      "x": 5868,
+      "y": 300,
+      "w": 1100,
+      "text": "Goblin Cellar\n├─ Arena [swords-crossed]  (screenshot: arena room with goblins)\n│  ├─ › Monsters\n│  │    · Goblin Scout · Goblin Brute · Goblin Chief · Boss\n│  │    filters: type (melee/ranged/boss) · floor it appears on\n│  ├─ › Items\n│  │    · Potion · Coin · Chest · Key · Crate · Crate with bottles\n│  │    filters: pickup / breakable / container\n│  ├─ › Environment\n│  │    › Walls: wall · floor · doorway · dig a hole\n│  │    › Set dressing: torch · pillar · rocks · table · chair · pot · boulders · standing stones · mushrooms\n│  ├─ › Mechanics\n│  │    · Spike trap · Spike block · Saw · Bomb · Lever · Pressure plate · Barred gate · Lock + key · Plank bridge\n│  └─ ⚙ Settings\n│       Enemy AI (on/off) · Quick spawn: count 1–5, placement Near/Ring · Hero: health, god mode\n│       Combat: damage ×, hit-stop ms, knockback, fire duration · Boss: shield window, hits to break\n│       Layout: Reset · Save layout · Load layout\n│  Edit (entity): position, facing, enemy level, patrol on/off, drops\n├─ Map [map-folded]  (screenshot: a generated floor from above)\n│  ├─ › Scenes\n│  │    · + New scene · saved scenes (pool dot / draft warning) · History per scene\n│  │    filters: type (room / dressing set / start area) · theme · in pool\n│  ├─ › Floors & walls  (brush toggle)\n│  │    · floor · wall · doorway · dig a hole · start stairs\n│  ├─ › Set dressing\n│  │    › Cave: boulders · standing stones · mushrooms\n│  │    › Crypt: gravestones · iron fence\n│  │    › Mine: rails · damaged rails · carts · timber poles · planks · crystals · ore rock · tools\n│  │    › Decor: torch · table · chair · pot · rocks\n│  ├─ › Mechanics  (same set as Arena)\n│  ├─ › Interactables\n│  │    · Crate · Crate with bottles\n│  ├─ › Start area  (outdoor scenes, og #1731)\n│  │    › Forest · Island · Desert · Swamp · Snowy pass · Graveyard: biome pieces · dungeon entrance · training dummy\n│  └─ ⚙ Settings\n│       Scene open: name · type · size · exits/doors · theme · floors 1–9 · how often (Rare/Sometimes/Often)\n│                   · In the pool · Validate · Try it\n│       No scene open: number of floors · floor shown · scene frequency overall\n│  Edit (entity): position, rotation, variant, breakable on/off\n└─ Sound [music-note]\n   ├─ › Music  (slots by where they play)\n   │    · Menus: one track · Floors: song pool (+/−, shuffled) · Boss floor: one track\n   │    catalogue: the game's approved tracks (art + waveform, #2538)\n   ├─ › Effects  (slots by where they play)\n   │    · Combat: swing · hit · block · Footsteps · Pickups: coin · potion · chest · UI\n   └─ ⚙ Settings  Music and SFX volume",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-gc": {
+      "x": 7048,
+      "y": 300,
+      "w": 420,
+      "text": "Reuses: glass.css top bar, orbs, Play/Edit switch and Minerals/Gas chip (v1 Editor); .picks tool nav (v1 Editor tool rail, four tools); catalogue breadcrumbs, chips and cards (AssetBrowser, ABEditorPicks); DevPanelKit rows for properties; catalogue track rows and album card for Sound; ChatComposer.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-bl": {
+      "x": 0,
+      "y": 1860,
+      "text": "Blobs VS Blocks",
+      "kind": "title1",
+      "maxW": 2834,
+      "page": "editorv2"
+    },
+    "ev2-o-bl": {
+      "x": 2954,
+      "y": 2120,
+      "w": 1100,
+      "text": "Blobs VS Blocks\n├─ Rules [dice]  (screenshot: a mid-chain board)\n│  ├─ › Modes  · Blobs · Blocks · Both\n│  ├─ › Opponents  · CPU level · CPU board size\n│  └─ ⚙ Settings\n│       Drop speed · garbage on/off · hold slot on/off · countdown style\n└─ Sound [music-note]\n   ├─ › Music  (slots by where they play)\n   │    · Menus: one track · Match: one track · Battle: playlist of six (+/−, one per battle)\n   │    catalogue: the game's approved tracks (art + waveform, #2538)\n   ├─ › Effects  (slots by where they play)\n   │    · Pieces: drop · land · pop · Chains and garbage · UI: buttons · countdown\n   └─ ⚙ Settings  Music, SFX and voice volume",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-bl": {
+      "x": 4134,
+      "y": 2120,
+      "w": 420,
+      "text": "Reuses: the same shell as Goblin Cellar; Blobs palette thumbnails in catalogue cards; catalogue track rows (AssetBrowser audio) in the +/− lists; ChatComposer.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-dh": {
+      "x": 0,
+      "y": 3140,
+      "text": "Dusk Helm",
+      "kind": "title1",
+      "maxW": 2834,
+      "page": "editorv2"
+    },
+    "ev2-o-dh": {
+      "x": 2954,
+      "y": 3400,
+      "w": 1100,
+      "text": "Dusk Helm\n├─ Arena [swords-crossed]  (screenshot: combat arena)\n│  ├─ › Monsters  · goblins · skeletons · fields wildlife · elites · mini-boss · final boss\n│  │    filters: area (fields, forest, cave, crypt) · stars (elite 1–3)\n│  ├─ › Heroes  · Warrior (HD Knight, Barbarian, Nomad; Paladin at mastery 5) · Wizard · Ranger (Longbow, Barbarian archer, Bowman)\n│  ├─ › Items  · weapons · armour · potions · throwables (item library, rarity tiers)\n│  │    filters: rarity · class\n│  ├─ › Environment  › Cliffs · Ruins · Foliage · Set dressing\n│  └─ ⚙ Settings\n│       Class · weapon swap · combat: move speed, roll speed, roll duration, attack/hurt duration, input buffer\n│       Effects: poison, burn, slow (duration, stacks) · knockback · Enemy AI · Reset · Save layout\n│  Edit (entity): position, facing, level, elite stars, abilities\n├─ Map [map-folded]  (screenshot: goblin-cave scene)\n│  ├─ › Scenes  · goblin-cave · rocky-cliffs · + New scene · History\n│  ├─ › Ground & cliffs (brush toggle)  · granite · sandstone · slate · turf\n│  ├─ › Walls & ruins · › Trees & foliage · › Set dressing · › Camps\n│  └─ ⚙ Settings\n│       Scene open: name · area type (town, fields, forest, cave, crypt) · size · exits to neighbours\n│                   · how often · In the pool · Validate · Try it\n│       No scene open: area streaming radius (#1869)\n│  Edit (entity): position, variant, walkable footprint (fixes like #1858)\n├─ Visuals [sun]  (screenshot: HD-2D lit forest)\n│  ├─ › Lighting  · presets (crisp normals option C default) · god rays · cloud shadows\n│  ├─ › Effects  · particles · light · blur\n│  ├─ › Finish  · pixel finish presets\n│  └─ ⚙ Settings  SAVED/NOW compare · Revert · Save as default\n├─ Run [route]  (screenshot: run map)\n│  ├─ › Difficulty  · Easy · Medium · Hard\n│  ├─ › Progression  · starting points · XP per level · max run level · mastery\n│  └─ ⚙ Settings  Start at (town, fields, mini-dungeon, forest, crypt, final boss) · god mode · New run\n└─ Sound [music-note]\n   ├─ › Music  (slots by where they play)\n   │    · Town · Fields · Forest · Cave · Crypt · Boss: each a song pool (+/−)\n   ├─ › Effects  (slots by where they play)\n   │    · Combat · Footsteps per ground · Townsfolk voices · UI\n   └─ ⚙ Settings  Music, SFX and voice volume",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-dh": {
+      "x": 4134,
+      "y": 3400,
+      "w": 420,
+      "text": "Reuses: v1 Arena SmallScaleInt sprites as catalogue cards (px class); the same shell; ChatComposer.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-hl": {
+      "x": 0,
+      "y": 4660,
+      "text": "The House of Loki",
+      "kind": "title1",
+      "maxW": 5748,
+      "page": "editorv2"
+    },
+    "ev2-o-hl": {
+      "x": 5868,
+      "y": 4920,
+      "w": 1100,
+      "text": "The House of Loki\n├─ Arena [swords]  (screenshot: a floor of the casino)\n│  ├─ › Enemies  · every enemy in the game\n│  ├─ › Bosses  · every boss\n│  └─ the picked one's stats  · health · damage · speed · how many · Test\n└─ Tuning [sliders]  (no tool nav, no catalogue)\n   ├─ › Run  · difficulty · start floor · bosses only · New run · Clear save\n   ├─ › Cheats  · auto-aim · god mode · max stats\n   └─ › Sound  · music volume · SFX volume",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-hl": {
+      "x": 7048,
+      "y": 4920,
+      "w": 420,
+      "text": "Reuses: DevPanelKit rows (seg, slider, switch) and buttons from v1 Arena/Visuals; catalogue breadcrumbs and chips; catalogue cards for the enemies; no tool nav; ChatComposer.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-rb": {
+      "x": 0,
+      "y": 5940,
+      "text": "RestoreBound",
+      "kind": "title1",
+      "maxW": 2834,
+      "page": "editorv2"
+    },
+    "ev2-o-rb": {
+      "x": 2954,
+      "y": 6200,
+      "w": 1100,
+      "text": "RestoreBound\n├─ Arena [swords-crossed]  (lower priority; contents to plan)\n├─ Map [map-folded]  (lower priority; contents to plan)\n└─ Sound [music-note]\n   ├─ › Music  (slots by where they play)\n   │    · Towns: song pool (+/−, shuffled) · Battles: one track · Menus: one track\n   ├─ › Effects  (slots by where they play)\n   │    · Battle hits · Text blips · UI\n   └─ ⚙ Settings  Music and SFX volume",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-rb": {
+      "x": 4134,
+      "y": 6200,
+      "w": 420,
+      "text": "Reuses: the same shell with line-art category tiles only; catalogue track rows in the +/− lists; ChatComposer.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-f1": {
+      "x": 0,
+      "y": 7220,
+      "text": "Goblin Cellar: place a monster in the Arena",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "editorv2"
+    },
+    "ev2-r-f1": {
+      "x": 1920,
+      "y": 7480,
+      "w": 420,
+      "text": "Reuses: Goblin Cellar · Arena (step 0); catalogue cards with the asset browser selection ring; DevPanelKit rows for Edit; v1 Play/Edit switch for Play.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-f2": {
+      "x": 0,
+      "y": 8444,
+      "text": "Goblin Cellar: build a scene for the dungeon pool",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "editorv2"
+    },
+    "ev2-r-f2": {
+      "x": 2860,
+      "y": 8704,
+      "w": 420,
+      "text": "Reuses: glass .input for the name; catalogue cards; the catalogue album card and track rows as the +/− dungeon pool list; DevPanelKit seg, slider, switch; Kenney Mini Dungeon and Graveyard Kit pieces.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-f3": {
+      "x": 0,
+      "y": 9668,
+      "text": "Goblin Cellar: Settings per category",
+      "kind": "title1",
+      "maxW": 1784,
+      "page": "editorv2"
+    },
+    "ev2-r-f3": {
+      "x": 1904,
+      "y": 9928,
+      "w": 420,
+      "text": "Reuses: DevPanelKit rows and Revert / Save as default (v1 Arena); the cog chip pinned at the end of the chip row.",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-t-nav": {
+      "x": 0,
+      "y": 10892,
+      "text": "Navs collapsed",
+      "kind": "title1",
+      "maxW": 1314,
+      "page": "editorv2"
+    },
+    "ev2-o-nav": {
+      "x": 1434,
+      "y": 11152,
+      "w": 1100,
+      "text": "Top nav\n  Back to Games [chevron-left] · Play/Edit switch · Undo [undo] · Redo [redo] · Minerals/Gas chip · Menu orb (badge)\n  Category nav (row 2 in portrait, inline in landscape/desktop): the game's categories below\nTool nav (left; hidden for games with nothing placeable)\n  Select [cursor-arrow] · Hand [hand] · Trash [trash] · Edit [pencil-square] · collapse [chevron]\nBottom drawer (portrait) / Right panel (landscape, desktop)\n  breadcrumb (Category › Subcategory) · search · facets · catalogue cards (game scope; last card: More from the catalogue)\n  Edit properties of the selected entity · ⚙ Settings of the category\n  Lists (sound pools, scene pools, item lists): + adds from the catalogue · − removes\nPinned chat (every context): ChatComposer, attach selection",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "ev2-r-nav": {
+      "x": 2614,
+      "y": 11152,
+      "w": 420,
+      "text": "Reuses: orbs (collapsed tool nav), .picks (right panel strip), catalogue chips (drawer at chips height).",
+      "size": "m",
+      "page": "editorv2"
+    },
+    "archive-row-0": {
+      "x": 0,
+      "y": 0,
+      "text": "Sound round 1 and 2B (superseded by round 2 A, NgSoundA)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-1": {
+      "x": 0,
+      "y": 1264,
+      "text": "Catalogue v1 (superseded by the one asset browser: ABCatalogue, ABAllowlist)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-2": {
+      "x": 0,
+      "y": 2584,
+      "text": "Editor v1 (superseded by Editor v2, #2871)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-3": {
+      "x": 0,
+      "y": 3904,
+      "text": "Start B (Kevin picked A, #2977)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-4": {
+      "x": 0,
+      "y": 5168,
+      "text": "Prod stills 12-02/12-11 (superseded by the designs; fresh captures in assets-local/design-parity)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-5": {
+      "x": 0,
+      "y": 8696,
+      "text": "Prod stills, landscape and desktop",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-6": {
+      "x": 0,
+      "y": 11176,
+      "text": "Title with the '2000' banner and menu orb (prod logo now, #1788/#1789)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-7": {
+      "x": 0,
+      "y": 12440,
+      "text": "New Game adjust boards (Kevin 12-14: prod asset browser)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-8": {
+      "x": 0,
+      "y": 13760,
+      "text": "Settings redraws (Kevin 12-14: prod Settings)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "archive-row-9": {
+      "x": 0,
+      "y": 15150,
+      "text": "Decided picks: ExportMore (AccessEntry kept), ChatB (ChatA kept)",
+      "kind": "title1",
+      "page": "archive",
+      "maxW": 4000
+    },
+    "settings-models-2158": {
+      "x": 0,
+      "y": 2160,
+      "w": 7880,
+      "size": "m",
+      "fill": "orange",
+      "page": "settings",
+      "text": "Where this sits (#2158, round 4): Settings > New tickets holds the account default; Settings > Resources holds model usage; the existing Ticket tab in a request chat holds that ticket’s choice; Admin > Resources holds the read-only priority order and class usage. Based on the existing Settings and Resources boards; reuses TicketChat / WorkflowProgress, Glass segmented controls, select, pills and progress bars. Choices and percentages are examples; the aiur preference and usage contracts remain to be confirmed."
+    },
+    "ticket-models-2158-r4": {
+      "x": 2960,
+      "y": 3205,
+      "w": 1910,
+      "size": "m",
+      "page": "review",
+      "text": "Where this sits: In Edit, open a request’s chat and choose Ticket beside Messages. Reuses the approved WorkflowProgress Ticket tab, TicketChat navigation, Glass segmented controls, select and progress bars. This is a design sample; ticket override persistence and dispatch timing are not yet confirmed."
+    }
+  },
+  "designSystems": []
+}

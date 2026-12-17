@@ -105,7 +105,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { EditPlayBar, GameEditWorkspace } from './EditWorkspace';
+import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
@@ -375,7 +375,7 @@ export function GameScreen({
   const playingScene = sceneFrame !== undefined && sceneFrame.frame === frameController;
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
-  const awaySaveIsolated = Boolean(isolatedPlay || snapshotId || scenario);
+  const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
   useEarlyAwayHold(
     mode === 'play' && !isSlice,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
@@ -550,7 +550,7 @@ export function GameScreen({
     isError: branches.isError,
   });
   const playerSaves = usePlayerSaves({
-    userId: session?.user?.id,
+    userId: freshStart ? undefined : session?.user?.id,
     gameId,
     branch: saveBranch,
     buildId: runningBuildId,
@@ -560,7 +560,7 @@ export function GameScreen({
     snapshotId,
     scenario,
   });
-  const isolatedFrame = !!(isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
+  const isolatedFrame = !!(freshStart || isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
   const frameScope = frameSaveScope(isolatedFrame, saveBranch, saveUnavailable, playerSaves);
   const saveAccount = verified && roomId === undefined && !freshStart ? session?.user?.email : undefined;
   const recoveryRestart = useImportedSaveRestart({
@@ -1428,9 +1428,7 @@ export function GameScreen({
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
-  useEffect(() => {
-    frameController?.setMode(mode === 'edit' && previewPlaying && isGameRoute && !arenaMenuHeld ? 'play' : mode);
-  }, [frameController, mode, previewPlaying, isGameRoute, arenaMenuHeld]);
+  useEditorFrameMode(frameController, mode, previewPlaying && isGameRoute && !arenaMenuHeld, arena.active);
 
   const resumeEditorFrame = useCallback((frame: GameFrameController) => {
     frame.resume();
@@ -2598,6 +2596,8 @@ export function GameScreen({
             disabled={arena.pending > 0 || openingScene || (!arena.recoveryRequired && room.snapshot?.role === 'peer')}
             onRetryArenaClose={arena.recoveryRequired ? () => arena.close(true) : undefined}
             onPlay={playFromEditor}
+            playing={previewPlaying}
+            onEdit={() => [arena.close(), setEditorPlaying(false)]}
             saved={savedLabel(editStartup ?? sessionView?.saved)}
           />
         ) : null}

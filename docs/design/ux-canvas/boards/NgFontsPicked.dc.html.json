@@ -1,0 +1,14 @@
+{
+  "id": "NgFontsPicked.dc.html",
+  "order": 23552,
+  "board": {
+    "x": 4230,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "8 Fonts: picked",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

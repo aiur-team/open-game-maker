@@ -48,6 +48,17 @@ while the world is slowed. Under `reduceMotion`: no pulses, shakes or slides; fa
 place. (Timings: ahmed1921/mobile-game-ui-skill `references/motion-and-vfx.md`, MIT, checked 2026-12-02; Material and
 Apple motion guidance agree on the ranges.)
 
+## Loading and handover
+
+Declare `loading.landscape` and, when available, `loading.portrait` in `gm.manifest.json`. Put the PNGs in
+`public/media/` and use `media/` paths in the manifest. Prefer 16:9 landscape and 9:16 portrait artwork.
+Set `logoInArt: true` if the artwork includes the title. Missing or mismatched portrait artwork is centred over
+a blurred fill without stretching. When providing portrait art, also declare `images.loading` with `per-ratio`
+variants for phone portrait, phone landscape, tablet portrait, tablet landscape and desktop at their display ratios.
+Keep the subject in the centre 70%, leave room for the centred shell logo and keep the bottom 20% clear for progress.
+For asynchronous startup, set `runtime.hooks.ready = false` before work and `true` only after the first frame renders.
+Run `gm check`.
+
 ## Placeholder to live
 
 A poster, loading image or placeholder hands over to the live view with no cut, dim or freeze: render the live view

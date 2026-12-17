@@ -1,0 +1,12 @@
+{
+  "id": "CellarPlayLandscape.dc.html",
+  "order": 179200,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "Cellar UI · play, landscape",
+    "page": "playedit"
+  }
+}

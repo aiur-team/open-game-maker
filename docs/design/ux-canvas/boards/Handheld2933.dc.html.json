@@ -1,0 +1,13 @@
+{
+  "id": "Handheld2933.dc.html",
+  "order": 287744,
+  "board": {
+    "x": 10512,
+    "y": 0,
+    "w": 1480,
+    "h": 18760,
+    "title": "OGM on handheld screens (#2933)",
+    "page": "handheld",
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,116 @@
+"""Exercise continuous soundtrack assembly and the discontinuity check with real FFmpeg renders."""
+import array
+import json
+import math
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from assemble import assemble  # noqa: E402
+from trailer_music import CutError, music_record  # noqa: E402
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg and ffprobe required")
+class TrailerMusic(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory(prefix="trailer-music-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(tmp.name)
+        for i, hue in enumerate((0, 120)):
+            cls.ffmpeg("-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=2.1",
+                       "-vf", f"hue=h={hue}", "-c:v", "libx264", f"take{i}.mp4")
+        cls.ffmpeg("-f", "lavfi", "-i", "sine=frequency=441:sample_rate=48000:duration=2",
+                   "-f", "lavfi", "-i", "sine=frequency=523:sample_rate=48000:duration=2.5",
+                   "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1", "score.wav")
+        for name, frequency, seconds in [("theme.wav", 659, 2.5), ("hit.wav", 880, 0.6)]:
+            cls.ffmpeg("-f", "lavfi", "-i", f"sine=frequency={frequency}:sample_rate=48000:duration={seconds}", name)
+
+    @classmethod
+    def ffmpeg(cls, *args):
+        return subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], cwd=cls.root,
+                              capture_output=True, check=True).stdout
+
+    def plan(self, music=None):
+        return {"fps": 30, "size": [160, 90],
+                "music": music or [{"file": "score.wav", "bpm": 120, "beats": 8}],
+                "shots": [
+                    {"id": f"shot{i}", "src": f"take{i}.mp4", "beats": 4, "tags": {"kind": "action"}}
+                    for i in range(2)
+                ], "targets": {"min_shots": 2, "min_cuts_seen": 0}}
+
+    def check(self, plan, out):
+        cut = self.root / "cut.json"
+        cut.write_text(json.dumps(plan))
+        return subprocess.run([sys.executable, "-B", "-I", str(HERE / "selfcheck.py"), str(cut), str(out)],
+                              cwd=self.root, capture_output=True, text=True)
+
+    def samples(self, out):
+        return array.array("f", self.ffmpeg("-i", out, "-map", "0:a:0", "-ac", "1", "-ar", "48000",
+                                           "-f", "f32le", "-"))
+
+    def amplitude(self, samples, frequency, start, end):
+        window = samples[round(start * 48000):round(end * 48000)]
+        phase = 2 * math.pi * frequency / 48000
+        real = sum(value * math.cos(i * phase) for i, value in enumerate(window))
+        imag = sum(value * math.sin(i * phase) for i, value in enumerate(window))
+        return 2 * math.hypot(real, imag) / len(window)
+
+    def test_continuous_bed_and_ducking_survive_picture_cut(self):
+        plan = self.plan()
+        plan["shots"][0]["cues"] = [{"t": 1.8, "file": "hit.wav", "gain": 2},
+                                   {"t": 1, "file": "unused-music.wav", "bus": "music"}]
+        out = self.root / "continuous.mp4"
+        assemble(plan, self.root, out)
+        result = self.check(plan, out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        samples = self.samples(out)
+        before = self.amplitude(samples, 441, 1.4, 1.6)
+        duck = self.amplitude(samples, 523, 2.05, 2.25)
+        after = self.amplitude(samples, 523, 3.1, 3.3)
+        self.assertGreater(after, before * 0.9)
+        self.assertLess(self.amplitude(samples, 441, 3.1, 3.3), after * 0.05)
+        self.assertGreater(self.amplitude(samples, 880, 2.05, 2.25), 0.01)
+        self.assertLess(duck, 0.75 * min(before, after))
+        self.assertGreater(duck, 0.35 * min(before, after))
+
+    def test_selfcheck_rejects_a_per_clip_music_restart(self):
+        plan = self.plan()
+        picture = self.root / "picture.mp4"
+        assemble(plan, self.root, picture)
+        restarted = self.root / "restart.mp4"
+        self.ffmpeg("-i", picture, "-i", "score.wav", "-filter_complex",
+                    "[1:a]atrim=duration=2,asplit[a][b];[a][b]concat=n=2:v=0:a=1[audio]",
+                    "-map", "0:v", "-map", "[audio]", "-c:v", "copy", "-c:a", "aac", restarted)
+        segments = [{"source": "score.wav", "start": 0, "end": 2, "sourceStart": 0, "bpm": 120, "phraseBeats": 16},
+                    {"source": "score.wav", "start": 2, "end": 4, "sourceStart": 0, "bpm": 120, "phraseBeats": 16}]
+        restarted.with_suffix(".music.json").write_text(json.dumps(music_record(restarted, segments)))
+        result = self.check(plan, restarted)
+        samples = self.samples(restarted)
+        self.assertGreater(self.amplitude(samples, 441, 3.1, 3.3), 0.08)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("music discontinuity", result.stderr)
+
+    def test_planned_phrase_crossfade_plays_both_tracks_through_the_overlap(self):
+        plan = self.plan([{"file": "score.wav", "bpm": 120, "beats": 4, "phrase_beats": 4},
+                          {"file": "theme.wav", "bpm": 120, "beats": 4, "crossfade_beats": 1}])
+        out = self.root / "crossfade.mp4"
+        assemble(plan, self.root, out)
+        result = self.check(plan, out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        samples = self.samples(out)
+        for frequency in (523, 659):
+            self.assertGreater(self.amplitude(samples, frequency, 2.2, 2.3), 0.02)
+
+    def test_short_music_is_refused(self):
+        with self.assertRaisesRegex(CutError, "music source is too short"):
+            assemble(self.plan([{"file": "theme.wav", "bpm": 120, "beats": 8}]), self.root, self.root / "short.mp4")
+
+
+if __name__ == "__main__":
+    unittest.main()

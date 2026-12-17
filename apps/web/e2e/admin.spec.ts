@@ -56,9 +56,7 @@ test.use({ serviceWorkers: 'block' });
 test('redirects a non-admin session out of the admin surface', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
-
   await page.goto('/admin');
-
   await expect(page).toHaveURL(/\/all$/);
 });
 
@@ -191,9 +189,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await page.route('**/api/v1/me/commands', (route) => json(route, { commands: [command], sessions: [] }));
   await page.route('**/api/v1/me/tasks', (route) => json(route, { tasks: [taskItem(command)], incomplete: false }));
   await page.setViewportSize({ width: 390, height: 844 });
-
   await page.goto('/admin?test');
-
   const title = page.getByRole('heading', { level: 1, name: 'Admin' });
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   const count = menu.locator('.studio-menu-badge');
@@ -203,7 +199,6 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await artifactShot(page, { path: testInfo.outputPath('admin-header-phone.png') });
   await expect(page.getByText('Door Family')).toHaveCount(0);
   await expect(menu).toHaveClass(/ogm-glass-orb/);
-
   await expectAlignedHeader(page, 'Admin');
   const titleBox = await title.boundingBox();
   for (const fixed of [menu, count]) {
@@ -220,7 +215,12 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await expect(title).toBeVisible();
   await expect(page.locator('.studio-logo')).toBeVisible();
   await expect(menu).toHaveCSS('width', '50px');
+  const account = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/me') && response.request().headers().referer?.endsWith('/settings') === true,
+  );
   await page.goto('/settings');
+  expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.locator('.studio-logo')).toBeVisible();
 });

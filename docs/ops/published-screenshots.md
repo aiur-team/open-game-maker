@@ -28,6 +28,8 @@ gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-
 
 The capture loads the build in the signed-in app shell. Provision the QA player for listed releases with
 `ops/bin/ogm-qa-health-sessions --player` and the QA maker for authorized private builds with `ops/bin/ogm-qa-session`.
+The command checks the selected QA account's game access before opening a browser. Each viewport starts fresh
+without reading or writing player saves.
 It captures phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous complete set if
 a capture fails. Open each image before using it because a nonblank first frame can be the game's loading screen.
 

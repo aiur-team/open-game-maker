@@ -446,6 +446,12 @@ their tick, and writes the game's `probes()` after every tick to `probe-trace.cs
 then each probe), named as `probeTrace` in `report.json`: hit-stop, attack-phase, i-frame and token windows are row
 counts. A build on an SDK that reports the scenario it started fails the run when that scenario is not declared.
 
+`gm trailer <game> --script scenarios.json --out <directory>` captures gameplay and effects, then mixes a continuous
+soundtrack over the cuts. Use `--music-id` to choose a captured track, `--music-start` to set its downbeat in seconds,
+and `--bpm` to snap cuts to the soundtrack tempo. `--portrait` writes a phone review cut. Keep the generated music
+record beside the MP4. `gm trailer <game> --check --dir <directory>` verifies landscape delivery, gameplay frame
+provenance, and soundtrack continuity. See the [trailer workflow](../../skills/gm-trailer/SKILL.md).
+
 `gm sim <game dir>` is the pacing and economy simulator: it boots `<game>/dist` bare at phone size in the scenario and
 seed, steps it tick by tick for `--seconds` of game time as fast as the page allows, and writes `sim.csv` (probes per
 tick, with `--inputs` replayed on their ticks), `sim.svg` (each numeric probe, or the `--probe` list, over time) and `sim.json` with the pacing summary: deaths
@@ -1004,10 +1010,10 @@ gm packs tag --kind audio --only drive-barbarian-chiptune --workers 4 --json
 ## Search the asset library
 
 ```text
-gm assets search <words...> [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
+gm assets search [<words...>] [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
                  [--pack <id>] [--style <id>] [--license <id>] [--tag <use-tag>] [--rights <category>]
                  [--ai-generated] [--directions <count>] [--exclude-ai-generated] [--allowed]
-                 [--game <slug>] [--any-scope --reason <why>]
+                 [--game <slug>] [--any-scope --reason <why>] [--limit <n>] [--offset <n>]
 ```
 
 Catalogue searches accept `--kind sprite`, `sheet`, `model`, `animation`, `map`, `tile`, `effect`, `music`, `sfx`,
@@ -1023,6 +1029,11 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 across every style; `gm assets facets` counts them under `tag`.
 Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
 with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
+
+To inventory a pack, omit the words, for example `gm assets search --pack <id> --kind model --limit 20`. Follow
+the `--offset` shown on stderr when the catalogue has another page. With `--json`, search still emits one JSON object
+per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
+that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
