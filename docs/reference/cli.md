@@ -447,6 +447,12 @@ their tick, and writes the game's `probes()` after every tick to `probe-trace.cs
 then each probe), named as `probeTrace` in `report.json`: hit-stop, attack-phase, i-frame and token windows are row
 counts. A build on an SDK that reports the scenario it started fails the run when that scenario is not declared.
 
+`gm trailer <game> --script scenarios.json --out <directory>` captures gameplay and effects, then mixes a continuous
+soundtrack over the cuts. Use `--music-id` to choose a captured track, `--music-start` to set its downbeat in seconds,
+and `--bpm` to snap cuts to the soundtrack tempo. `--portrait` writes a phone review cut. Keep the generated music
+record beside the MP4. `gm trailer <game> --check --dir <directory>` verifies landscape delivery, gameplay frame
+provenance, and soundtrack continuity. See the [trailer workflow](../../skills/gm-trailer/SKILL.md).
+
 `gm sim <game dir>` is the pacing and economy simulator: it boots `<game>/dist` bare at phone size in the scenario and
 seed, steps it tick by tick for `--seconds` of game time as fast as the page allows, and writes `sim.csv` (probes per
 tick, with `--inputs` replayed on their ticks), `sim.svg` (each numeric probe, or the `--probe` list, over time) and `sim.json` with the pacing summary: deaths

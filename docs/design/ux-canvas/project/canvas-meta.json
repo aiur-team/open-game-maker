@@ -476,6 +476,23 @@
       "kind": "title1",
       "page": "archive",
       "maxW": 4000
+    },
+    "settings-models-2158": {
+      "x": 0,
+      "y": 2160,
+      "w": 7880,
+      "size": "m",
+      "fill": "orange",
+      "page": "settings",
+      "text": "Where this sits (#2158, round 4): Settings > New tickets holds the account default; Settings > Resources holds model usage; the existing Ticket tab in a request chat holds that ticket’s choice; Admin > Resources holds the read-only priority order and class usage. Based on the existing Settings and Resources boards; reuses TicketChat / WorkflowProgress, Glass segmented controls, select, pills and progress bars. Choices and percentages are examples; the aiur preference and usage contracts remain to be confirmed."
+    },
+    "ticket-models-2158-r4": {
+      "x": 2960,
+      "y": 3205,
+      "w": 1910,
+      "size": "m",
+      "page": "review",
+      "text": "Where this sits: In Edit, open a request’s chat and choose Ticket beside Messages. Reuses the approved WorkflowProgress Ticket tab, TicketChat navigation, Glass segmented controls, select and progress bars. This is a design sample; ticket override persistence and dispatch timing are not yet confirmed."
     }
   },
   "designSystems": []

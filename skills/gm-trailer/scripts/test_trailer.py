@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble import CutError, check_frame, timeline  # noqa: E402
 from selfcheck import cuts_seen, frozen_spans, plan_report  # noqa: E402
+from trailer_music import music_segments  # noqa: E402
 
 
 def shot(i, beats=2, kind="action", **tags):
@@ -28,16 +29,38 @@ class Timeline(unittest.TestCase):
         times = timeline(plan([shot(0, 4), shot(1, 1), shot(2, 3)]))
         self.assertEqual([t["start"] for t in times], [0.0, 2.0, 2.5])
 
-    def test_a_track_change_is_a_cut(self):
-        music = [{"file": "a.wav", "bpm": 120, "beats": 4}, {"file": "b.wav", "bpm": 150, "beats": 4}]
+    def test_the_beat_grid_changes_at_the_planned_crossfade(self):
+        music = [{"file": "a.wav", "bpm": 120, "beats": 4, "phrase_beats": 4},
+                 {"file": "b.wav", "bpm": 150, "beats": 4, "crossfade_beats": 1}]
         times = timeline(plan([shot(0, 4), shot(1, 4)], music=music))
+        self.assertEqual(times[1]["start"], 2)
         self.assertAlmostEqual(times[1]["length"], 1.6)
         with self.assertRaises(CutError):
             timeline(plan([shot(0, 3), shot(1, 5)], music=music))
 
+    def test_hard_switch_and_pickup_off_the_phrase_fail(self):
+        first = {"file": "a.wav", "bpm": 120, "beats": 4}
+        second = {"file": "b.wav", "bpm": 150, "beats": 4}
+        shots = [shot(0, 4), shot(1, 4)]
+        with self.assertRaisesRegex(CutError, "at least one beat"):
+            timeline(plan(shots, music=[first, second]))
+        with self.assertRaisesRegex(CutError, "phrase boundary"):
+            timeline(plan(shots, music=[first, {**second, "crossfade_beats": 1}]))
+
     def test_unused_music_is_refused(self):
         with self.assertRaises(CutError):
             timeline(plan([shot(0, 2)], music=[{"file": "a.wav", "bpm": 120, "beats": 8}]))
+
+    def test_muted_music_is_refused(self):
+        with self.assertRaisesRegex(CutError, "music gain must be positive"):
+            timeline(plan([shot(0, 2)], music=[{"file": "a.wav", "bpm": 120, "beats": 2, "gain": 0}]))
+
+    def test_absolute_music_paths_keep_distinct_identities_without_exposing_directories(self):
+        first = {"file": "/pack-a/score.wav", "bpm": 120, "beats": 4, "phrase_beats": 4}
+        second = {"file": "/pack-b/score.wav", "bpm": 120, "beats": 4, "crossfade_beats": 1}
+        sources = [segment["source"] for segment in music_segments([first, second], 4)]
+        self.assertNotEqual(*sources)
+        self.assertTrue(all("/" not in source for source in sources))
 
 
 class Framing(unittest.TestCase):

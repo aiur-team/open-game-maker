@@ -9,11 +9,13 @@ import { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
+import type { LogLine } from '../src/app/types.js';
 import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
+import { publishBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
@@ -36,6 +38,7 @@ export async function startBrowserSystem(
   editorBuildDirectory?: string,
   gamesOrigin?: string,
   directApi?: DirectApiFixture,
+  options: { port?: number; onBootLog?: (line: LogLine) => void; checkReady?: (origin: string) => Promise<void> } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
   const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
@@ -73,11 +76,19 @@ export async function startBrowserSystem(
   };
   try {
     deps = makeDeps();
+    let booting = true;
+    if (options.onBootLog) {
+      const log = deps.log;
+      deps.log = (line) => {
+        log(line);
+        if (booting) options.onBootLog?.(line);
+      };
+    }
     deps.config.appOrigin = appOrigin;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
-    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: 0 });
+    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: options.port ?? 0 });
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
@@ -85,43 +96,9 @@ export async function startBrowserSystem(
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('API did not bind a TCP port');
     const apiOrigin = `http://127.0.0.1:${address.port}`;
-    const publishBuild = (owner: string) => {
-      const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
-      const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
-      const branch = ensureMainBranch(deps!.sqlite, gameId);
-      const publishedAt = new Date().toISOString();
-      deps!.db
-        .insert(schema.overrideSnapshots)
-        .values({
-          id: 'snapshot-system-test',
-          gameId,
-          branchId: branch.id,
-          buildId,
-          headRev: 0,
-          sha256: 'c'.repeat(64),
-          entriesJson: '[]',
-          entityOpsJson: '[]',
-          createdAt: publishedAt,
-        })
-        .run();
-      deps!.db
-        .insert(schema.releases)
-        .values({
-          id: 'release-system-test',
-          gameId,
-          seq: 1,
-          version: '1.0.0',
-          buildId,
-          snapshotId: 'snapshot-system-test',
-          gitTag: 'system-test',
-          kind: 'publish',
-          changelogJson: '{"summary":"Updates","items":[]}',
-          publishedBy: owner,
-          publishedAt,
-        })
-        .run();
-      deps!.sqlite.prepare('UPDATE games SET published_release_id = ? WHERE id = ?').run('release-system-test', gameId);
-    };
+    await options.checkReady?.(apiOrigin);
+    booting = false;
+    const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
       makeAdmin(email: string) {
