@@ -51,7 +51,8 @@ def load_picks(picks_dir, quality=None):
             if quality is not None:
                 quality["invalid"] += 1
             continue
-        if data.get("done") is False:
+        if (data.get("done") is False and not data.get("final_by")) or ("delivered" in data and "at" not in data):
+            # an unfinished pick (the relay finalises idle ones with final_by) or a relay delivery marker
             if quality is not None:
                 quality["valid"] += 1
             continue
@@ -64,7 +65,20 @@ def load_picks(picks_dir, quality=None):
         if quality is not None:
             quality["valid"] += 1
         choice = data.get("label") or data.get("choice") or "answered"
-        picks[file.stem] = {"first": at, "last": at, "note": str(data.get("note") or "").strip(), "label": str(choice)}
+        pick = {"first": at, "last": at, "note": str(data.get("note") or "").strip(), "label": str(choice)}
+        if str(data.get("ticket") or "0") != "0":
+            pick["source"] = {"repo": repo_name(data.get("repo")), "ticket": str(data["ticket"])}
+        # Build Queue per-image picks (<card>--<image>) are one verdict on their card
+        key = data["card"] if isinstance(data.get("card"), str) and data["card"] else file.stem
+        prior = picks.get(key)
+        if prior:
+            if prior["last"] > at:
+                pick["label"] = prior["label"]
+            pick["first"], pick["last"] = min(prior["first"], at), max(prior["last"], at)
+            pick["note"] = pick["note"] or prior["note"]
+            if "source" in prior:
+                pick.setdefault("source", prior["source"])
+        picks[key] = pick
     ledger = path.parent.parent / "review-all-relayed.txt"
     try:
         for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -86,6 +100,8 @@ def all_picks(paths, commands, quality=None, cards=None):
         for key, pick in load_picks(path, source_quality).items():
             prior = picks.get(key)
             if prior:
+                if "source" in prior:
+                    pick.setdefault("source", prior["source"])
                 pick["first"] = min(prior["first"], pick["first"])
                 if prior["last"] > pick["last"]:
                     pick.update(last=prior["last"], note=prior["note"], label=prior["label"])
@@ -108,7 +124,7 @@ def all_picks(paths, commands, quality=None, cards=None):
 
 
 def repo_name(value):
-    return "open-games" if "open-games" in str(value) else "core"
+    return "open-games" if "open-games" in str(value) or value == "og" else "core"
 
 
 def load_commands(paths, quality=None):
@@ -269,7 +285,7 @@ def review_rows(picks, commands, cards, publishes, messages, start, now):
     selected = [(key, pick) for key, pick in picks.items() if start <= pick["first"] <= now]
     rows = []
     for key, pick in sorted(selected, key=lambda item: item[1]["first"]):
-        source = commands.get(key) or cards.get(key)
+        source = commands.get(key) or cards.get(key) or pick.get("source")
         at = pick["first"]
         needles = [key] + ([pick["note"]] if len(pick["note"]) >= 8 else [f"his words: {pick['label']}"])
         possible = source_tickets(source)

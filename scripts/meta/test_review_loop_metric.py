@@ -93,7 +93,7 @@ class ReviewLoopMetricTest(unittest.TestCase):
             env = {**os.environ, "HOME": str(root)}
             result = subprocess.run([
                 sys.executable, str(MODULE_PATH), "--hours", "24", "--rows", "--now", stamp(50),
-                "--commands", str(commands),
+                "--picks", str(durable), "--picks", str(session), "--commands", str(commands),
                 "--cards", str(card), "--page-log", str(page), "--rollouts", str(rollout),
                 "--log", str(feed), "--no-gh",
             ], env=env, text=True, capture_output=True, check=True)
@@ -321,6 +321,75 @@ class ReviewLoopMetricTest(unittest.TestCase):
                                       [(at(24), {"dec_next"})], [], at(0), at(50))
         self.assertEqual(rows[0]["ticket"], ("core", "43"))
         self.assertEqual(rows[0]["visible"], at(24))
+
+    # 2026-12-17: the relay moved to the Build Queue page; a sample of that day's pick records lives in FIXTURE.
+    FIXTURE = Path(__file__).with_name("fixtures") / "picks-2026-12-17"
+
+    def test_build_queue_picks_are_one_verdict_per_card_and_markers_are_not_invalid(self):
+        quality = {"files": 0, "valid": 0, "invalid": 0}
+        picks = METRIC.load_picks(self.FIXTURE, quality)
+        # A delivery marker or an unfinished pick is not a verdict, but neither is an unreadable record:
+        # counting them invalid marked every report "partial" and hid the loop numbers.
+        self.assertEqual(quality["invalid"], 0)
+        self.assertNotIn("pr-look-og-goblin-cellar-1905-combat-damage", picks)
+        self.assertNotIn("ogm-proto-12-pending", picks)
+        # Per-image picks finalised by the idle timer are one verdict on their card, timed from the first image.
+        self.assertNotIn("pr-look-core-3183-combo-r6--tablet-portrait", picks)
+        combo = picks["pr-look-core-3183-combo-r6"]
+        self.assertEqual(combo["first"].timestamp(), 1797482779.524)
+        self.assertEqual(combo["last"].timestamp(), 1797482789.524)
+        self.assertEqual(combo["label"], "Needs changes")
+        self.assertEqual(combo["note"], "full bar is purple, a regression")
+        self.assertIn("core-2844-catalogue-filter-design-r6", picks)
+        # Older shapes still read: an envelope with no top-level "at", a card-level record with no ticket.
+        self.assertEqual(picks["rd-core-2159-design-r2"]["source"], {"repo": "core", "ticket": "2159"})
+        self.assertNotIn("source", picks["pr-look-core-3049-logo"])
+        # The record's own repo and ticket name the ticket; "og" is Open Games.
+        self.assertEqual(picks["dec_3a260289b6e2080b"]["source"], {"repo": "open-games", "ticket": "1831"})
+        self.assertEqual(picks["og-1769-both-shared-well"]["source"], {"repo": "open-games", "ticket": "1769"})
+
+    def test_cli_reports_loop_times_and_slowest_stage_from_build_queue_picks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            picks = root / "picks"
+            picks.mkdir()
+            for file in self.FIXTURE.glob("*.json"):
+                (picks / file.name).write_bytes(file.read_bytes())
+            verdict = datetime.fromtimestamp(1797482779.524, timezone.utc)
+            at = lambda minutes: verdict + timedelta(minutes=minutes)
+            cards = []
+            for name, minute in (("combo-r6", -30), ("combo-r7", 40)):
+                card = root / f"pr-looks/core-3183-{name}/card.json"
+                card.parent.mkdir(parents=True)
+                card.write_text(json.dumps({"key": f"pr-look-core-3183-{name}", "repo": "its-everdred/open-game-maker",
+                                            "ticket": 3183}))
+                os.utime(card, (at(minute).timestamp(), at(minute).timestamp()))
+                cards += ["--cards", str(card)]
+            rollout = root / "rollout.jsonl"
+            rollout.write_text("\n".join(json.dumps(row) for row in [
+                {"timestamp": at(-60).isoformat(), "type": "session_meta",
+                 "payload": {"cwd": "/work/its-everdred/open-game-maker/3183"}},
+                {"timestamp": at(5).isoformat(), "payload": {"role": "user", "content": [
+                    {"text": "Kevin on pr-look-core-3183-combo-r6: full bar is purple, a regression"}]}},
+            ]) + "\n")
+            commands = root / "decisions.json"
+            commands.write_text(json.dumps({"decisions": []}))
+            empty = root / "empty.json"
+            empty.write_text("[]")
+            page = root / "review-publish-log.txt"
+            page.write_text("".join(f"{t:%H:%M} published v{int(t.timestamp())}-abc keys={keys}\n" for t, keys in [
+                (at(-20), "pr-look-core-3183-combo-r6"), (at(50), "pr-look-core-3183-combo-r7")]))
+            result = subprocess.run([
+                sys.executable, str(MODULE_PATH), "--hours", "24", "--rows", "--now", at(60).isoformat(),
+                "--picks", str(picks), "--commands", str(commands), *cards, "--page-log", str(page),
+                "--rollouts", str(rollout), "--log", str(root / "missing"), "--no-gh", "--prs", str(empty),
+                "--releases", str(empty),
+            ], env={**os.environ, "HOME": str(root)}, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("pr-look-core-3183-combo-r6 ticket=core#3183 closed verdict->worker=5.0m "
+                      "worker->round=35.0m round->visible=10.0m", result.stdout)
+        self.assertIn("median_min=50 worst_min=50", result.stdout)
+        self.assertIn('slowest_stage="worker->round" slowest_median_min=35', result.stdout)
 
 
 if __name__ == "__main__":
