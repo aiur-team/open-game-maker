@@ -1,0 +1,487 @@
+/* NgFonts board port (docs/design/ux-canvas/project/NgFonts*.dc.html): rules copied from the board's stylesheets,
+   scoped to .ngf (the board's :root becomes .ngf; .g/.cat/.wide match the screen root), keeping only what the Fonts
+   screen uses. Layout per viewport is in fonts-board-layout.css. */
+/* glass.css 4-16 (variables used here), 17-24, 28-34, 37, 123-125, 132, 134, 136-140, 184-186, 196 */
+.ngf {
+  --night: #0f0e16;
+  --ink: #f2ead6;
+  --muted: #c4beb0;
+  --rule: rgba(242, 234, 214, 0.14);
+  --dark: #1d1b16;
+  --blue: #74c8ed;
+  --aqua: #6fd6b4;
+  --gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0) 51%
+  );
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+}
+.ngf.g * {
+  box-sizing: border-box;
+}
+.ngf.g {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 600 15px/1.35 var(--body);
+}
+.ngf.g button,
+.ngf.g input,
+.ngf.g textarea,
+.ngf.g select {
+  font: inherit;
+  color: inherit;
+}
+.ngf.g button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ngf.g button:focus-visible,
+.ngf.g a:focus-visible,
+.ngf.g input:focus-visible,
+.ngf.g textarea:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+.ngf.g svg {
+  display: block;
+  flex: none;
+}
+.ngf.g a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.ngf .glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ngf .glows i {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+.ngf .glows i:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+}
+.ngf .glows i:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+}
+.ngf .glows i:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+}
+.ngf .glows i:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+}
+.ngf.wide .glows i {
+  width: 900px;
+  height: 900px;
+}
+.ngf .h1 {
+  font: 700 30px/1.1 var(--display);
+  margin: 0;
+  letter-spacing: 0.005em;
+}
+.ngf .seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(15, 14, 22, 0.5);
+  border: 1px solid var(--rule);
+}
+.ngf .seg button {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 700 15px var(--body);
+}
+.ngf .seg button[aria-pressed='true'] {
+  background: var(--gloss), var(--ink);
+  color: var(--dark);
+}
+.ngf .top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 76px;
+  padding: 14px 14px 0 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  z-index: 5;
+}
+.ngf .top .sp {
+  flex: 1;
+}
+.ngf .top {
+  isolation: isolate;
+}
+.ngf .top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(15, 14, 22, 0.28);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+.ngf .cover {
+  position: relative;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: #000;
+}
+.ngf .cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ngf .cover .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ngf.g * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* catalogue.css 4-33, 50, 58, 71-74, 100-123 */
+.ngf.cat {
+  --acc: #74c8ed;
+  --acc-ink: #0f1a22;
+  --lt: rgba(255, 255, 255, 0.3);
+  --dk: rgba(0, 0, 0, 0.42);
+  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.ngf.cat .gb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid;
+  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  background: rgba(40, 36, 52, 0.62);
+  color: var(--ink);
+  box-shadow: var(--soft);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  font: 700 14px/1 var(--body);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.ngf.cat .gb.round {
+  width: 44px;
+  padding: 0;
+}
+.ngf.cat .gb.acc {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+.ngf.cat .gf {
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid;
+  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  background: rgba(28, 25, 38, 0.72);
+  box-shadow: var(--soft);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+}
+.ngf.cat .fb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(242, 234, 214, 0.08);
+  color: var(--ink);
+  box-shadow: none;
+  font: 700 14px/1 var(--body);
+  white-space: nowrap;
+}
+.ngf.cat .fb.ic {
+  width: 40px;
+  padding: 0;
+  background: transparent;
+}
+.ngf.cat .search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 6px 0 14px;
+  border-radius: 26px;
+}
+.ngf.cat .search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font: 600 16px var(--body);
+}
+.ngf.cat .search input::placeholder {
+  color: rgba(242, 234, 214, 0.5);
+}
+.ngf.cat .tabs {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+}
+.ngf.cat .tabs .gb {
+  flex: none;
+}
+.ngf.cat .tiles {
+  display: grid;
+  gap: 10px;
+}
+.ngf.cat .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  min-width: 0;
+}
+.ngf.cat .tile .im {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #1a1824;
+  border: 1px solid;
+  border-color: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.ngf.cat .tile .nm {
+  font: 700 13px/1.2 var(--body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+.ngf.cat .tile .pk {
+  font: 700 11px/1.2 var(--body);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+  margin-top: -4px;
+}
+.ngf.cat .tile.sel .im {
+  box-shadow: 0 0 0 3px var(--acc);
+}
+.ngf.cat .lic {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: rgba(15, 14, 22, 0.78);
+  color: var(--ink);
+  font: 800 11px/1 var(--body);
+}
+.ngf.cat .lbl {
+  font: 800 11px/1 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ngf.cat .tile .im {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+.ngf.cat .dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.ngf.cat .dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(242, 234, 214, 0.24);
+}
+.ngf.cat .dots i.done {
+  background: color-mix(in srgb, var(--acc) 55%, rgba(242, 234, 214, 0.24));
+}
+.ngf.cat .dots i.on {
+  width: 22px;
+  background: var(--acc);
+}
+.ngf.cat .fprev {
+  border-radius: 24px;
+  border: 1px solid;
+  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  box-shadow: var(--soft);
+}
+.ngf.cat .fprev > img {
+  position: absolute;
+  inset: 0;
+}
+.ngf.cat .fprev .tx {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+.ngf.cat .fprev .ttl {
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ngf.cat .fprev .sb {
+  line-height: 1.3;
+  color: var(--ink);
+}
+.ngf.cat .fsel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ngf.cat .ftile .im {
+  aspect-ratio: 4/3;
+  display: grid;
+  place-items: center;
+  padding: 28px 8px 6px;
+  background: rgba(28, 25, 38, 0.72);
+  text-align: center;
+}
+.ngf.cat .ftile .smp {
+  display: block;
+  max-width: 100%;
+  max-height: 2.2em;
+  line-height: 1.05;
+  overflow: hidden;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--ink);
+}
+.ngf.cat .tile.sel .im {
+  background: color-mix(in srgb, var(--acc) 14%, rgba(28, 25, 38, 0.72));
+}
+.ngf.cat .tabs .gb[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, rgba(40, 36, 52, 0.62));
+  color: #fff;
+  box-shadow:
+    var(--soft),
+    inset 0 0 0 2px var(--acc);
+}
+.ngf.cat .fsel > .lbl {
+  min-height: 28px;
+}
+.ngf.cat .fsty {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.ngf.cat .fsty .gb {
+  width: 34px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  font: 800 15px/1 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.ngf.cat .fsty .gb i {
+  font:
+    italic 600 16px/1 Georgia,
+    serif;
+}
+.ngf.cat .fsty .gb[aria-pressed='true'] {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+.ngf.cat .gb,
+.ngf.cat .gf,
+.ngf.cat .fprev {
+  border-color: transparent;
+  --rim: 50%;
+}
+.ngf.cat .gf,
+.ngf.cat .fprev {
+  --rim: 24px;
+}
+.ngf.cat .fprev {
+  position: relative;
+}
+.ngf.cat .gb::before,
+.ngf.cat .gf::before,
+.ngf.cat .fprev::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--lt), var(--dk) var(--rim), var(--dk) calc(100% - var(--rim)), var(--lt));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}

@@ -9,12 +9,16 @@ export function CatalogueSearch({
   searchLabel = 'Search the catalogue',
   dictateLabel = 'Dictate',
   clearLabel,
+  className = 'catalogue-search',
+  buttonClassName = 'catalogue-dictate',
 }: {
   value: string;
   onChange(value: string): void;
   searchLabel?: string;
   dictateLabel?: string;
   clearLabel?: string;
+  className?: string;
+  buttonClassName?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -42,7 +46,7 @@ export function CatalogueSearch({
     onChange(next);
   };
   return (
-    <div className="catalogue-search">
+    <div className={className}>
       <CatalogueIcon name="search" size={20} />
       <input
         ref={input}
@@ -56,7 +60,7 @@ export function CatalogueSearch({
         <button
           key="clear"
           type="button"
-          className="catalogue-dictate"
+          className={buttonClassName}
           aria-label={clearLabel}
           onClick={() => {
             changeValue('');
@@ -69,7 +73,7 @@ export function CatalogueSearch({
         <button
           key="dictate"
           type="button"
-          className="catalogue-dictate"
+          className={buttonClassName}
           aria-label={dictateLabel}
           disabled={!dictation}
           onPointerDown={(event) => {

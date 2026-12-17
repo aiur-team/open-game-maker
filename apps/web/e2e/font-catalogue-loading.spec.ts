@@ -52,14 +52,14 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
   const title = page.getByRole('region', { name: 'Title font' });
   await expect(title.getByRole('button', { name: 'Font 0000', exact: true })).toBeVisible({ timeout: 45_000 });
   await expect.poll(() => requested.has('/api/catalog/assets/font-0000/media/source'), { timeout: 20_000 }).toBe(true);
-  const first = title.getByRole('button', { name: 'Font 0000', exact: true }).locator('.ogm-font-sample');
-  const second = title.getByRole('button', { name: 'Font 0001', exact: true }).locator('.ogm-font-sample');
+  const first = title.getByRole('button', { name: 'Font 0000', exact: true }).locator('.smp');
+  const second = title.getByRole('button', { name: 'Font 0001', exact: true }).locator('.smp');
   const unavailable = title.getByRole('button', { name: 'Font 0002', exact: true });
   try {
     await expect(first).toHaveText('New game');
     await expect(first).not.toHaveCSS('font-family', /ogm-preview/);
     await expect(second).toHaveCSS('font-family', /ogm-preview/, { timeout: 20_000 });
-    await expect(unavailable.locator('.ogm-font-sample')).toHaveText('No preview', { timeout: 20_000 });
+    await expect(unavailable.locator('.smp')).toHaveText('No preview', { timeout: 20_000 });
     await expect(unavailable).toHaveAccessibleDescription('No AI reference or vision input; Font preview unavailable');
   } finally {
     releaseFirstFont();
@@ -73,20 +73,20 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
   await page.waitForTimeout(1_000);
   expect(requested.size).toBeLessThan(100);
   expect(requested.has('/api/catalog/assets/font-0120/media/source')).toBe(false);
-  const titleGrid = title.locator('.new-font-grid');
+  const titleGrid = title.locator('.tiles');
   expect(await titleGrid.evaluate((grid) => grid.scrollHeight > grid.clientHeight)).toBe(true);
   await page.getByRole('region', { name: 'Game text font' }).scrollIntoViewIfNeeded();
-  expect(await title.locator('.new-font-tile').count()).toBeLessThan(100);
+  expect(await title.locator('.ftile').count()).toBeLessThan(100);
   await titleGrid.scrollIntoViewIfNeeded();
   for (let pageNumber = 0; pageNumber < 4; pageNumber++) {
     if (await title.getByRole('button', { name: 'Font 0120', exact: true }).count()) break;
-    const prior = await title.locator('.new-font-tile').count();
+    const prior = await title.locator('.ftile').count();
     await title.locator('[data-font-more]').scrollIntoViewIfNeeded();
-    await expect.poll(() => title.locator('.new-font-tile').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
+    await expect.poll(() => title.locator('.ftile').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
   }
   await title.getByRole('button', { name: 'Font 0120', exact: true }).scrollIntoViewIfNeeded();
   await expect.poll(() => requested.has('/api/catalog/assets/font-0120/media/source'), { timeout: 20_000 }).toBe(true);
-  await expect(title.getByRole('button', { name: 'Font 0120', exact: true }).locator('.ogm-font-sample')).toHaveCSS(
+  await expect(title.getByRole('button', { name: 'Font 0120', exact: true }).locator('.smp')).toHaveCSS(
     'font-family',
     /ogm-preview/,
     { timeout: 20_000 },
@@ -110,7 +110,7 @@ async function fontPreviewWidths(page: Page) {
       context.font = `400 64px ${family}`;
       return context.measureText('New game').width;
     };
-    const samples = [...document.querySelectorAll('[aria-label="Title font"] .ogm-font-sample')].slice(0, 2);
+    const samples = [...document.querySelectorAll('[aria-label="Title font"] .smp')].slice(0, 2);
     const actual = samples.map((sample) => width(getComputedStyle(sample).fontFamily));
     const expected = references.map((face) => width(`"${face.family}"`));
     references.forEach((face) => document.fonts.delete(face));

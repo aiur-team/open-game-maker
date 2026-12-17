@@ -2,24 +2,24 @@
 @import './new-prototype.css';
 
 /* Released New Game steps own their chrome; catalogue details keep their full-width layout. */
-.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
-  ) {
+.app-chrome:has(
+    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
+  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail))) {
   padding: max(0px, var(--safe-t)) max(14px, var(--safe-r)) max(0px, var(--safe-b)) max(14px, var(--safe-l));
 }
-.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
-  )
+.app-chrome:has(
+    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
+  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail)))
   > main {
   width: 100%;
 }
-.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head)):where(
-    :not(:has(.new-style-detail, .ogm-catalogue-detail))
-  )
+.app-chrome:has(
+    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
+  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail)))
   > :is(.studio-logo, .studio-menu-control) {
   display: none;
 }
-.app-chrome:has(:is(.new-canvas-head, .new-asset-head, .new-logo-head)) > .studio-scroll-edge {
+.app-chrome:has(:is(.new-canvas-head, .new-asset-head, .new-logo-head, .ngf)) > .studio-scroll-edge {
   display: none;
 }
 .app-chrome:has(.new-style-detail) > :is(.studio-logo, .studio-menu-control, .studio-scroll-edge) {

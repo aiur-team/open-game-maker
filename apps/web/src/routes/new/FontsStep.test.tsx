@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ScopeChoices } from '@ogm/contracts';
 import { FontsStep } from './FontsStep';
 
+const shell = { step: 8, total: 11, onBack() {}, onSkip() {}, onNext() {} };
+
 vi.mock('./useFontPreview', () => ({ useFontPreview: () => 'preview' }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,7 +43,7 @@ it('searches owned fonts and selects separate title and game text faces', async 
     const [value, setValue] = useState<NonNullable<ScopeChoices['fonts']>>({});
     return (
       <>
-        <FontsStep title="My Game" subtitle="Adventure" value={value} onChange={setValue} />
+        <FontsStep {...shell} title="My Game" subtitle="Adventure" value={value} onChange={setValue} />
         <output data-testid="choices">{JSON.stringify(value)}</output>
       </>
     );
@@ -79,7 +81,7 @@ it('searches owned fonts and selects separate title and game text faces', async 
   expect(screen.getByTestId('choices').textContent).toContain('regular');
   fireEvent.click(within(title).getByRole('button', { name: 'Bold Title' }));
   expect(screen.getByTestId('choices').textContent).toContain('bold');
-  expect(screen.getByText('My Game', { selector: '.new-font-preview-title' })).toHaveStyle({ fontWeight: '700' });
+  expect(screen.getByText('My Game', { selector: '.ttl' })).toHaveStyle({ fontWeight: '700' });
   const text = screen.getByRole('region', { name: 'Game text font' });
   expect(within(text).getByRole('button', { name: 'Dictate game text font search' })).toBeInTheDocument();
   fireEvent.click(within(text).getByRole('button', { name: 'Beryl' }));
@@ -90,7 +92,7 @@ it('reports an empty font catalogue without inventing choices', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ assets: [], nextCursor: null }))));
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+      <FontsStep {...shell} title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
     </QueryClientProvider>,
   );
   expect(await screen.findByText('No usable fonts are available.')).toBeVisible();
@@ -125,7 +127,7 @@ it('shows the first usable fonts while later catalogue pages are still loading',
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+      <FontsStep {...shell} title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
     </QueryClientProvider>,
   );
   try {
@@ -179,7 +181,7 @@ it('reloads an interrupted partial catalogue when the step is revisited', async 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   const step = (
     <QueryClientProvider client={client}>
-      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+      <FontsStep {...shell} title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
     </QueryClientProvider>
   );
   try {
@@ -221,7 +223,7 @@ it('keeps loaded fonts usable when a later page fails and allows retrying', asyn
   vi.stubGlobal('fetch', fetcher);
   function Harness() {
     const [value, setValue] = useState<NonNullable<ScopeChoices['fonts']>>({});
-    return <FontsStep title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
+    return <FontsStep {...shell} title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
   }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -277,7 +279,7 @@ it('keeps a focused and selected font mounted when later pages sort ahead of it'
   );
   function Harness() {
     const [value, setValue] = useState<NonNullable<ScopeChoices['fonts']>>({});
-    return <FontsStep title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
+    return <FontsStep {...shell} title="My Game" subtitle="Adventure" value={value} onChange={setValue} />;
   }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -311,7 +313,7 @@ it('reports an unavailable catalogue and retries it on request', async () => {
   vi.stubGlobal('fetch', fetcher);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FontsStep title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
+      <FontsStep {...shell} title="My Game" subtitle="Adventure" value={{}} onChange={() => {}} />
     </QueryClientProvider>,
   );
   expect(await screen.findByRole('alert')).toHaveTextContent('Fonts are unavailable.');
