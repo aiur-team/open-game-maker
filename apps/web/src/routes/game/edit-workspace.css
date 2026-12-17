@@ -301,6 +301,10 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 .library-composer aiur-composer {
   --aiur-composer-bg: var(--glass-fill);
 }
+/* chat.css line 27 (.crow .in::placeholder): the board's dark composer placeholder is 0.55, not the token's 0.5. */
+[data-ogm-theme='dark'] .library-composer aiur-composer {
+  --aiur-composer-muted: color-mix(in srgb, var(--ogm-ink-ink) 55%, transparent);
+}
 .library-composer
   :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {
   display: none;

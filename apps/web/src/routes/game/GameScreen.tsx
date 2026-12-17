@@ -433,7 +433,7 @@ export function GameScreen({
   const menuNeedsStart = useRef(false);
   const suppressMenuStart = useRef(false);
   const roomIdRef = useRef(roomId);
-  const [editorPlaying, setEditorPlaying] = useState(true);
+  const [editorPlaying, setEditorPlaying] = useState(false); // Opens with Edit pressed, as on the board (not #2521's Play).
   // A new external preview can replace an editable build while a tool is still selected.
   const previewPlaying = editorPlaying || externalEmptyEditor;
   const arena = useArena(frameController, gameId, setEditorPlaying, editMenuOpen || !isGameRoute, roomId === undefined);
@@ -467,7 +467,7 @@ export function GameScreen({
     canEdit,
     (canEdit || isAdmin) && me.data?.platformRole !== 'qa',
   );
-  useEffect(() => setEditorPlaying(true), [gameId, mode]);
+  useEffect(() => setEditorPlaying(false), [gameId, mode]);
   const fallbackInFlight = useRef(false);
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();

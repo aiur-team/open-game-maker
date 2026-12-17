@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { job, jobId, message } from './support/build-chat-fixtures';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeOrigin } from './support/visibility';
 
@@ -138,4 +139,41 @@ test('no library: the editor rail has no UI pick', async ({ page }) => {
   await openEditor(page, { library: false });
   expect(await pickNames(page)).toEqual(['Map', 'Audio', 'Chat']);
   await expect(page.getByRole('textbox', { name: 'Ask for a change' })).toBeVisible();
+});
+
+test('composer: Ask for a change sends an edit request and opens the conversation', async ({ page }) => {
+  await openEditor(page, { library: false });
+  /* Registered after installGameApi, so these win over its catch-all. */
+  const created: unknown[] = [];
+  const editJob = { ...job, gameId: 'game' };
+  await page.route('**/api/v1/jobs', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    created.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 201,
+      json: { jobId, state: 'admitted', reservation: job.reservation, slot: 'edit' },
+    });
+  });
+  await page.route('**/api/v1/jobs?gameId=*', (route) =>
+    route.fulfill({ json: { jobs: created.length ? [editJob] : [] } }),
+  );
+  await page.route('**/api/v1/jobs/*/chat*', (route) => {
+    const sent = message('m_1', 'text', {
+      actor: 'creator',
+      text: 'Make the goblins faster',
+      at: new Date().toISOString(),
+    });
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: `id: 1\nevent: message\ndata: ${JSON.stringify(sent)}\n\n`,
+    });
+  });
+  /* The editor opens with Edit pressed, as on the board. */
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const composer = page.getByRole('textbox', { name: 'Ask for a change' });
+  await composer.fill('Make the goblins faster');
+  await composer.press('Enter');
+  await expect.poll(() => created).toEqual([expect.objectContaining({ gameId: 'game', branchId: 'main' })]);
+  await expect(page.locator('#edit-chat')).not.toHaveClass(/library-composer/u);
+  await expect(page.locator('#edit-chat')).toBeVisible();
 });
