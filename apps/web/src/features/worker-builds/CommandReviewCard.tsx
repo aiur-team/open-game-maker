@@ -16,24 +16,24 @@ import { commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
 import { ReviewImageZoom } from './ReviewImageZoom';
 import { ReviewPhases, RUNG_LABEL } from './ReviewPhases';
-import type { SentReview } from './useAnsweredReviews';
+import type { ReviewSend, SentReview } from './useAnsweredReviews';
 import { ReviewMatrix } from './ReviewMatrix';
 import { TicketScenes } from './TicketScenes';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
 import './review-sheet.css';
-// Mirrors `nextRung` in the contracts, which the web bundle does not import at runtime.
 const nextRung = (phase: FidelityPhase): CommandAdvance =>
   phase === 'mock' ? 'prototype' : phase === 'prototype' ? 'build' : 'ship';
 type CommandReviewCardProps = {
   command: ReviewCommand;
-  onAnswered(review: SentReview): void;
+  onAnswered(review: SentReview, advancePending?: boolean): void;
   onLedgerPending?(review: SentReview): void;
   ticketState?: string;
-  onSend?: { start?(review: SentReview): void; result?(review: SentReview, pending: boolean): void; settled?(): void };
+  onSend?: ReviewSend;
   onSendingChange?(sending: boolean): void;
   readOnly?: boolean;
   creatorId?: string;
+  initialOptionId?: string;
 };
 export function CommandReviewCard({
   command,
@@ -44,6 +44,7 @@ export function CommandReviewCard({
   onSendingChange,
   readOnly = false,
   creatorId,
+  initialOptionId,
 }: CommandReviewCardProps) {
   const [note, setNote] = useState('');
   const draftRef = useRef<ComposerElement | null>(null);
@@ -59,7 +60,7 @@ export function CommandReviewCard({
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [selectedOption, setSelectedOption] = useState(command.options[0]?.id ?? '');
+  const [selectedOption, setSelectedOption] = useState(initialOptionId ?? command.options[0]?.id ?? '');
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [savedChoice, setSavedChoice] = useState<string>();
@@ -82,13 +83,13 @@ export function CommandReviewCard({
     setSaved(false);
     setSavedChoice(undefined);
     setReReview(false);
-    setSelectedOption(command.options[0]?.id ?? '');
+    setSelectedOption(initialOptionId ?? command.options[0]?.id ?? '');
     setVotes({});
     setReasons({});
     setPicking(undefined);
     setError(undefined);
     setAdvanceFailed(false);
-  }, [command.version]);
+  }, [command.version, initialOptionId]);
   const selected = command.options.find((option) => option.id === selectedOption) ?? command.options[0];
   useEffect(() => {
     onSendingChange?.(sending);
@@ -139,13 +140,13 @@ export function CommandReviewCard({
           },
         },
       );
-      onSend?.result?.(submittedReview, false);
+      onSend?.result?.(submittedReview, false, result?.advanced === false);
       if (!mounted.current || currentVersion.current !== submittedVersion) return;
       setAdvanceFailed(result?.advanced === false);
       setSaved(true);
       setSavedChoice(choice || undefined);
       setPicking(undefined);
-      onAnswered(submittedReview);
+      onAnswered(submittedReview, ...(result?.advanced === false ? [true] : []));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
         queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),

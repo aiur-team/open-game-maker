@@ -81,21 +81,30 @@ it.each([false, true])(
   'does not reopen a just-answered decision while the command feed is stale (ledger pending: %s)',
   async (ledgerPending) => {
     const view = show({ commands: [command], ledgerPending });
-    fireEvent.click(await screen.findByRole('button', { name: 'Pick A: First' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
     await waitFor(() =>
       expect(readSessionCommands(scopedAnswerKey('owner', 'session'))).toMatchObject([
         { command: { decision_id: 'd', version: 2 }, review: { choice: 'Picked First' } },
       ]),
     );
-    await waitFor(() => expect(screen.getByText('Picked First').closest('.worker-review-answered')).not.toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByText('First', { selector: '.ogm-status-done' }).closest('.worker-review-answered'),
+      ).not.toBeNull(),
+    );
     view.unmount();
     const reopened = show({ commands: [command], ledgerPending });
     await waitFor(() =>
       expect(reopened.client.getQueryState(['conversation-commands', 'owner', 'g'])?.status).toBe('success'),
     );
-    expect((await screen.findByText('Picked First')).closest('.worker-review-answered')).toHaveTextContent('Which?');
-    expect(screen.queryByRole('region', { name: 'Choose' })).toBeNull();
+    expect(
+      (await screen.findByText('First', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+    ).toHaveTextContent('Which?');
+    expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull();
   },
 );
 
@@ -120,10 +129,10 @@ it('keeps a reopened decision pending beside the earlier choice in this ticket h
       },
     ],
   });
-  const picked = await screen.findByText('Picked First');
+  const picked = await screen.findByText('First', { selector: '.ogm-status-done' });
   expect(picked).toHaveClass('ogm-status-done');
   expect(picked.closest('.worker-review-answered')).toHaveTextContent('Earlier choice');
-  expect(await screen.findByRole('region', { name: 'Choose' })).toHaveAttribute('data-decision-pending');
+  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('command-open');
 });
 
 it('keeps a successful session answer visible until its ledger row arrives', async () => {
@@ -132,7 +141,9 @@ it('keeps a successful session answer visible until its ledger row arrives', asy
     JSON.stringify([{ command, review: { likes: ['b'], dislikes: [], optionId: 'b', choice: 'Picked Second' } }]),
   );
   show({});
-  expect((await screen.findByText('Picked Second')).closest('.worker-review-answered')).toHaveTextContent('Which?');
+  expect(
+    (await screen.findByText('Second', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Which?');
 });
 
 it('shows the picked choice only on its row in the ticket conversation', async () => {
@@ -150,7 +161,7 @@ it('shows the picked choice only on its row in the ticket conversation', async (
   );
   const dialog = screen.getByRole('dialog');
   await screen.findByText('Which?');
-  const choices = within(dialog).getAllByText('Picked Second');
+  const choices = within(dialog).getAllByText('Second', { selector: '.ogm-status-done' });
   expect(choices).toHaveLength(1);
   expect(choices[0]!.closest('.worker-review-answered')).toHaveTextContent('Which?');
 });
@@ -180,9 +191,9 @@ it.each([false, true])(
     await waitFor(() =>
       expect(client.getQueryState(['ticket-review-history', 'owner', 'g', '12'])?.status).toBe('success'),
     );
-    const picked = await screen.findByText('Picked Looks right');
+    const picked = await screen.findByText('Looks right', { selector: '.ogm-status-done' });
     expect(picked.closest('.worker-review-answered')).toHaveTextContent('Review the forest');
-    expect(screen.getAllByText('Picked Looks right')).toHaveLength(1);
+    expect(screen.getAllByText('Looks right', { selector: '.ogm-status-done' })).toHaveLength(1);
   },
 );
 
@@ -215,10 +226,10 @@ it('keeps an answered round after reopening when an older ledger entry reused it
       },
     ],
   });
-  expect(await screen.findByText('Picked First')).toBeVisible();
-  expect((await screen.findByText('Picked Looks right')).closest('.worker-review-answered')).toHaveTextContent(
-    'Review the forest',
-  );
+  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(
+    (await screen.findByText('Looks right', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Review the forest');
 });
 
 it('does not carry a recently answered core decision across an account change', async () => {
@@ -240,7 +251,7 @@ it('does not carry a recently answered core decision across an account change', 
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Picked Second')).toBeVisible();
+  expect(await screen.findByText('Second', { selector: '.ogm-status-done' })).toBeVisible();
   principal.id = 'different-owner';
   view.rerender(
     <QueryClientProvider client={client}>
@@ -251,7 +262,7 @@ it('does not carry a recently answered core decision across an account change', 
       />
     </QueryClientProvider>,
   );
-  expect(screen.queryByText('Picked Second')).toBeNull();
+  expect(screen.queryByText('Second', { selector: '.ogm-status-done' })).toBeNull();
 });
 
 it('does not carry a recent round choice into a different session', async () => {
@@ -268,14 +279,14 @@ it('does not carry a recent round choice into a different session', async () => 
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Picked Looks right')).toBeVisible();
+  expect(await screen.findByText('Looks right', { selector: '.ogm-status-done' })).toBeVisible();
   principal.sessionId = 'new-session';
   view.rerender(
     <QueryClientProvider client={client}>
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.queryByText('Picked Looks right')).toBeNull();
+  expect(screen.queryByText('Looks right', { selector: '.ogm-status-done' })).toBeNull();
 });
 
 it('shows a directly answered round in history while the history refresh catches up', async () => {
@@ -288,9 +299,9 @@ it('shows a directly answered round in history while the history refresh catches
   ];
   show({});
   fireEvent.click(await screen.findByRole('button', { name: 'Looks right' }));
-  expect((await screen.findByText('Picked Looks right')).closest('.worker-review-answered')).toHaveTextContent(
-    'Review the forest',
-  );
+  expect(
+    (await screen.findByText('Looks right', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Review the forest');
 });
 
 it('keeps the picked preview choice on the changed-per-notes row', async () => {
@@ -311,10 +322,10 @@ it('keeps the picked preview choice on the changed-per-notes row', async () => {
     </QueryClientProvider>,
   );
   await screen.findByText('Changed per notes');
-  expect((await screen.findByText('Picked Needs work')).closest('.worker-review-answered')).toHaveTextContent(
-    'Changed per notes',
-  );
-  expect(screen.getAllByText('Picked Needs work')).toHaveLength(1);
+  expect(
+    (await screen.findByText('Needs work', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Changed per notes');
+  expect(screen.getAllByText('Needs work', { selector: '.ogm-status-done' })).toHaveLength(1);
   view.unmount();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -322,9 +333,9 @@ it('keeps the picked preview choice on the changed-per-notes row', async () => {
     </QueryClientProvider>,
   );
   await screen.findByText('Changed per notes');
-  expect((await screen.findByText('Picked Needs work')).closest('.worker-review-answered')).toHaveTextContent(
-    'Changed per notes',
-  );
+  expect(
+    (await screen.findByText('Needs work', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Changed per notes');
 });
 
 it('shows a recently answered core decision on its conversation row', async () => {
@@ -345,7 +356,7 @@ it('shows a recently answered core decision on its conversation row', async () =
       />
     </QueryClientProvider>,
   );
-  const picked = await screen.findByText('Picked Second');
+  const picked = await screen.findByText('Second', { selector: '.ogm-status-done' });
   expect(picked.closest('.worker-review-answered')).toHaveTextContent('Which?');
 });
 
@@ -390,10 +401,10 @@ it('keeps a recent round choice when an older ledger row reused its decision ID'
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Picked First')).toBeVisible();
-  expect((await screen.findByText('Picked Looks right')).closest('.worker-review-answered')).toHaveTextContent(
-    'Review the forest',
-  );
+  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(
+    (await screen.findByText('Looks right', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
+  ).toHaveTextContent('Review the forest');
 });
 
 it('does not hide an open decision because a different ticket used its ID', async () => {
@@ -415,14 +426,26 @@ it('does not hide an open decision because a different ticket used its ID', asyn
       <ConversationReviews gameId="g" ticket="13" creatorId="owner" />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Picked First')).toBeVisible();
+  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
   view.rerender(
     <QueryClientProvider client={client}>
       <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('region', { name: 'Choose' })).toHaveAttribute('data-decision-pending');
-  expect(screen.queryByText('Picked First')).toBeNull();
+  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('command-open');
+  expect(screen.queryByText('First', { selector: '.ogm-status-done' })).toBeNull();
+});
+
+it('opens the existing review dialog on the option selected in the chat card', async () => {
+  show({ commands: [command] });
+  const choice = await screen.findByRole('button', { name: 'Second' });
+  expect(choice).toHaveClass('ogm-choice-picture');
+  fireEvent.click(choice);
+  const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
+  expect(within(dialog).getByRole('button', { name: 'Pick B: Second' })).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Pick B: Second' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  expect(await screen.findByText('Second', { selector: '.ogm-status-done' })).toBeVisible();
 });
 
 it('keeps a session-only answer on its own ticket history row', async () => {
@@ -433,26 +456,10 @@ it('keeps a session-only answer on its own ticket history row', async () => {
     choice: 'Picked Second',
   });
   show({});
-  const picked = await screen.findByText('Picked Second');
+  const picked = await screen.findByText('Second', { selector: '.ogm-status-done' });
   expect(picked).toHaveClass('ogm-status-done');
   expect(picked.closest('.worker-review-answered')).toHaveTextContent('Which?');
-  expect(within(screen.getByLabelText('Reviews')).getAllByText('Picked Second')).toHaveLength(1);
-});
-
-it('names the selected verdict on the answered round row', async () => {
-  show({
-    rounds: [
-      {
-        id: 'round-1',
-        ticket: '12',
-        question: 'Review the forest',
-        verdict: 'approved',
-        postedAt: '2026-01-01T00:00:00Z',
-        media: [],
-      },
-    ],
-  });
-  const picked = await screen.findByText('Picked Looks right');
-  expect(picked).toHaveClass('ogm-status-done');
-  expect(picked.closest('.worker-review-answered')).toHaveTextContent('Review the forest');
+  expect(
+    within(screen.getByLabelText('Reviews')).getAllByText('Second', { selector: '.ogm-status-done' }),
+  ).toHaveLength(1);
 });

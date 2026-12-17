@@ -5,7 +5,7 @@ import { awakeInterval } from '../../lib/awake';
 import { queryClient } from '../../app/query';
 import { commandSource, type ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
-import { decisionIdentity } from './useHistorySending';
+import { decisionIdentity, sameDecision } from './useHistorySending';
 
 const storageKey = 'ogm:answered-review-commands';
 const gameIdsStorageKey = 'ogm:answered-review-game-ids';
@@ -17,6 +17,11 @@ export type SentReview = {
   advance?: 'prototype' | 'build' | 'ship';
   choice?: string;
   optionId?: string;
+};
+export type ReviewSend = {
+  start?(review: SentReview): void;
+  result?(review: SentReview, pending: boolean, advancePending?: boolean): void;
+  settled?(): false | void;
 };
 export type SessionAnsweredCommand = {
   command: ReviewCommand;
@@ -219,13 +224,7 @@ function appendAnswer(
 ): SessionAnsweredCommand[] {
   return [
     ...previous.filter(
-      ({ command: prior }) =>
-        commandSource(prior) !== commandSource(command) ||
-        prior.ticket !== command.ticket ||
-        prior.job_id !== command.job_id ||
-        prior.command_id !== command.command_id ||
-        prior.decision_id !== command.decision_id ||
-        prior.version !== command.version,
+      ({ command: prior }) => commandSource(prior) !== commandSource(command) || !sameDecision(prior, command),
     ),
     {
       command,

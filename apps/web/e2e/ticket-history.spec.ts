@@ -11,6 +11,7 @@ test('keeps pending and picked decisions in the ticket conversation history', as
   await installAuthRoutes(page, { signedIn: true });
   await installApi(page, { hasFiledJob: false });
   const mediaUrl = new URL(`/blobs/sha256/${'a'.repeat(64)}`, baseURL).href;
+  const media = { url: mediaUrl, width: 480, height: 270, kind: 'image' };
   const command = {
     job_id: null,
     ticket: '12',
@@ -22,26 +23,8 @@ test('keeps pending and picked decisions in the ticket conversation history', as
     blocking: true,
     opened_at: '2026-11-17T11:00:00Z',
     options: [
-      {
-        id: 'blue',
-        label: 'Blue forest',
-        media: {
-          url: mediaUrl,
-          width: 480,
-          height: 270,
-          kind: 'image',
-        },
-      },
-      {
-        id: 'gold',
-        label: 'Golden forest',
-        media: {
-          url: mediaUrl,
-          width: 480,
-          height: 270,
-          kind: 'image',
-        },
-      },
+      { id: 'blue', label: 'Blue forest', media },
+      { id: 'gold', label: 'Golden forest', media },
     ],
   };
   const previous = {
@@ -89,19 +72,24 @@ test('keeps pending and picked decisions in the ticket conversation history', as
   await page.getByRole('button', { name: 'Timeline' }).click();
   await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  const pending = conversation.getByRole('region', { name: command.title });
-  await expect(pending).toHaveAttribute('data-decision-pending');
-  await expect(pending).toHaveCSS('border-color', 'rgb(255, 145, 51)');
+  const pending = conversation.getByRole('article', { name: command.question });
+  await expect(pending).toHaveClass(/command-open/);
+  await expect(pending.getByRole('button', { name: 'Blue forest' })).toHaveClass(/ogm-choice-picture/);
   await pending.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('pending.png'), scale: 'css' });
-  await pending.getByRole('button', { name: 'Pick A: Blue forest' }).click();
-  await page.getByRole('dialog', { name: 'Blue forest' }).getByRole('button', { name: 'Send choice' }).click();
-  const choice = conversation.getByText('Picked Blue forest');
+  await pending.getByRole('button', { name: 'Blue forest' }).click();
+  const review = page.getByRole('dialog', { name: 'Needs Review' });
+  await review.getByRole('button', { name: 'Pick A: Blue forest' }).click();
+  await page.getByRole('dialog', { name: 'Pick A: Blue forest' }).getByRole('button', { name: 'Send choice' }).click();
+  const choice = conversation.locator('.ogm-status-done').filter({ hasText: 'Blue forest' });
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(choice).toHaveCSS('height', '24px');
+  await expect(choice).toHaveCSS('padding', '0px 10px');
+  await expect(choice).toHaveText('Blue forest');
   await expect(choice.locator('xpath=ancestor::*[contains(@class, "worker-review-answered")]')).toContainText(
     command.question,
   );
-  await expect(conversation.getByText('Picked Golden forest')).toBeVisible();
+  await expect(conversation.locator('.ogm-status-done').filter({ hasText: 'Golden forest' })).toBeVisible();
   await choice.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('decided.png'), scale: 'css' });
 });

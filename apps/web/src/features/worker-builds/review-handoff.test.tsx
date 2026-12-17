@@ -90,7 +90,7 @@ it('sends the selected option and note together and opens its ticket conversatio
       }),
     ),
   );
-  const picked = await screen.findByText('Picked Blue');
+  const picked = await screen.findByText('Blue', { selector: '.ogm-status-done' });
   expect(picked.closest('.worker-review-answered')).toHaveTextContent('Which?');
   const working = screen.getByRole('status');
   expect(working).toHaveTextContent('Working');

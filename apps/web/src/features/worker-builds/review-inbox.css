@@ -21,7 +21,9 @@
   gap: 8px;
 }
 /* Each answered review is a library row with its title above its answer. */
-.worker-review-answers > .worker-review-answered {
+.worker-review-answers > .worker-review-answered,
+.conversation-inline-reviews > .worker-review-answered,
+.ticket-conversation-dialog .worker-review-answered {
   display: grid;
   gap: 4px;
 }
@@ -33,20 +35,14 @@
 }
 .worker-review-answered .ogm-glass-status {
   justify-self: start;
-  max-width: 100%;
-  height: auto;
-  min-height: 24px;
-  white-space: normal;
-  overflow-wrap: anywhere;
   opacity: 1;
 }
+.worker-review-answered .ogm-glass-status,
 .ticket-conversation-dialog .ogm-status-done {
   align-self: flex-start;
   max-width: 100%;
-  height: auto;
-  min-height: 24px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .review-deck-stage.worker-review-stage {
   display: block;

@@ -5,6 +5,7 @@ import { blobUrl } from '../../lib/blob-url';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
 import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { choiceLabel } from './decision-choice';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import { commandSource, type CoreReviewCommand, type ReviewCommand } from './review-command';
 import type { ConversationTarget } from './review-conversation-target';
@@ -109,12 +110,12 @@ function CoreMessages({
           <AnsweredReviewCard
             key={`${command.decision_id}:${command.version}`}
             title={command.question}
-            choice={review?.choice}
+            choice={review?.choice && choiceLabel(review.choice)}
             summary={review?.notes ?? ''}
           />
         ))}
       {pending.map((command) => (
-        <div key={JSON.stringify([scope, ...decisionIdentity(command)])} hidden={isAnswered(command)}>
+        <div key={JSON.stringify([scope, ...decisionIdentity(command).slice(0, -1)])} hidden={isAnswered(command)}>
           <fieldset
             disabled={sending.some((held) => sameDecision(held, command))}
             style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
@@ -122,11 +123,11 @@ function CoreMessages({
             <HistoryCommandCard
               command={command}
               creatorId={creatorId}
-              onSend={{
-                start: () => retain(command),
-                settled: () => release(command),
-                result: (review, pending) => remember(command, review, pending),
-              }}
+              onSend={(current) => ({
+                start: () => retain(current as CoreReviewCommand),
+                settled: () => release(current as CoreReviewCommand),
+                result: (review, pending) => remember(current as CoreReviewCommand, review, pending),
+              })}
               onAnswered={() => {}}
             />
           </fieldset>
@@ -149,7 +150,11 @@ function Message({
   return (
     <GlassChatMessage tone={message.actor === 'creator' ? 'self' : 'agent'} className="build-chat-row text">
       {message.text}
-      {choice && <GlassStatus tone="done">{choice}</GlassStatus>}
+      {choice && (
+        <GlassStatus tone="done" title={choiceLabel(choice)}>
+          {choiceLabel(choice)}
+        </GlassStatus>
+      )}
       {message.images?.map((image) => (
         <img key={image.id} className="ticket-conversation-image" src={blobUrl(image.id)} alt={image.name} />
       ))}

@@ -3,6 +3,7 @@ import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
 import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { choiceLabel } from './decision-choice';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import type { RecentTicketAnswer } from './review-conversation-target';
 import type { SentReview } from './useAnsweredReviews';
@@ -51,7 +52,7 @@ export function ConversationReviewRows({
         <AnsweredReviewCard
           key={`recent:${entry.item.kind}:${entry.item.id}`}
           title={entry.item.title}
-          choice={`Picked ${entry.item.choice}`}
+          choice={choiceLabel(entry.item.choice)}
           summary=""
         />
       );
@@ -64,23 +65,23 @@ export function ConversationReviewRows({
         <AnsweredReviewCard
           key={`changed-preview:${entry.item.id}`}
           title={`Ticket ${ticket}`}
-          choice={choice ? `Picked ${choice}` : undefined}
+          choice={choice && choiceLabel(choice)}
           summary="Changed per notes"
         />
       );
     }
     if (entry.kind === 'command')
       return (
-        <div key={JSON.stringify([scopeKey, ...decisionIdentity(entry.item)])} hidden={entry.hidden}>
+        <div key={JSON.stringify([scopeKey, ...decisionIdentity(entry.item).slice(0, -1)])} hidden={entry.hidden}>
           <fieldset disabled={entry.sending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <HistoryCommandCard
               command={{ ...entry.item, game_id: gameId, game_title: '' }}
               creatorId={creatorId}
-              onSend={{
-                start: (review) => onCommandStart(entry.item, review),
-                settled: () => onCommandFinish(entry.item),
-                result: (review, pending) => onCommandAnswer(entry.item, review, pending),
-              }}
+              onSend={(current) => ({
+                start: (review) => onCommandStart(current, review),
+                settled: () => onCommandFinish(current),
+                result: (review, pending) => onCommandAnswer(current, review, pending),
+              })}
               onAnswered={() => onAnswered?.()}
             />
           </fieldset>
@@ -91,7 +92,7 @@ export function ConversationReviewRows({
         <AnsweredReviewCard
           key={`answered:${entry.item.id}`}
           title={entry.item.title}
-          choice={entry.item.choice}
+          choice={entry.item.choice && choiceLabel(entry.item.choice)}
           summary={entry.item.summary}
         />
       );
@@ -134,11 +135,5 @@ function AnsweredRound({ round, ticket }: { round: Round; ticket: string }) {
       : round.verdict === 'needs_work' && round.changedPerNotesSha
         ? 'Changed per notes'
         : (choice ?? (round.verdict === 'dismissed' ? 'Dismissed' : 'Superseded'));
-  return (
-    <AnsweredReviewCard
-      title={round.question ?? `Ticket ${ticket}`}
-      choice={choice && `Picked ${choice}`}
-      summary={summary}
-    />
-  );
+  return <AnsweredReviewCard title={round.question ?? `Ticket ${ticket}`} choice={choice} summary={summary} />;
 }

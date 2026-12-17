@@ -3,6 +3,10 @@ import { withoutLinks } from '../commands-inbox/review';
 import type { SessionAnsweredCommand } from './useAnsweredReviews';
 import { commandSource } from './review-command';
 
+export function choiceLabel(choice: string): string {
+  return choice.replace(/^Picked /u, '');
+}
+
 // The ledger has no decision version. Pair repeated answers in order, at most once per row.
 export function pairLedgerAnswers(entries: readonly CommandReviewEntry[], answers: readonly SessionAnsweredCommand[]) {
   // A pending answer has no ledger identity yet; matching it to an older identical row could hide it.

@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 import { AnsweredReviewCard } from './AnsweredReviewCard';
 import { CommandReviewCard } from './CommandReviewCard';
 import { commandSource } from './review-command';
@@ -7,13 +7,17 @@ import { historySendScope, sameDecision, useHistorySending } from './useHistoryS
 export function InboxCommand({
   sessionId,
   onSendStart,
+  onSend,
+  keepCurrent,
   ...props
-}: Omit<ComponentProps<typeof CommandReviewCard>, 'onSend'> & { sessionId?: string; onSendStart(): void }) {
+}: ComponentProps<typeof CommandReviewCard> & { sessionId?: string; keepCurrent?: boolean; onSendStart(): void }) {
   const { command, creatorId } = props;
   const scope = historySendScope(creatorId, sessionId, commandSource(command), command.ticket, command.job_id);
   const { sending, answers, retain, release, complete } = useHistorySending(scope);
+  const releaseDeferred = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => releaseDeferred.current?.(), []);
   const answer = answers.find((item) => sameDecision(item.command, command));
-  if (answer)
+  if (answer && !keepCurrent)
     return (
       <AnsweredReviewCard
         title={command.question}
@@ -29,13 +33,19 @@ export function InboxCommand({
       <CommandReviewCard
         {...props}
         onSend={{
-          start: () => {
+          start: (review) => {
             onSendStart();
+            onSend?.start?.(review);
             retain(command);
           },
-          result: (review, pending) =>
-            complete({ command, review, ...(pending ? { localChoice: true, awaitingLedger: true } : {}) }),
-          settled: () => release(command),
+          result: (review, pending, advancePending) => {
+            complete({ command, review, ...(pending ? { localChoice: true, awaitingLedger: true } : {}) });
+            onSend?.result?.(review, pending, advancePending);
+          },
+          settled: () => {
+            if (onSend?.settled?.() === false) releaseDeferred.current = () => release(command);
+            else release(command);
+          },
         }}
       />
     </fieldset>

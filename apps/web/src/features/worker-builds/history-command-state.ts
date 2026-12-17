@@ -47,14 +47,7 @@ export function addCompletedAnswers(answers: SessionAnsweredCommand[], completed
 }
 
 function hasSessionCommand(answers: readonly SessionAnsweredCommand[], item: GameCommand, gameId: string): boolean {
-  return answers.some(
-    ({ command }) =>
-      commandSource(command) === gameId &&
-      command.ticket === item.ticket &&
-      command.job_id === item.job_id &&
-      command.command_id === item.command_id &&
-      sameDecision(command, item),
-  );
+  return answers.some(({ command }) => commandSource(command) === gameId && sameDecision(command, item));
 }
 
 function hasNewLedgerCommand(
