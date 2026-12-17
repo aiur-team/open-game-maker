@@ -2,6 +2,7 @@
   "e2e/account-view-as.spec.ts": 24,
   "e2e/activity-board.spec.ts": 2,
   "e2e/admin.spec.ts": 121,
+  "e2e/api-readiness.spec.ts": 0.1,
   "e2e/app-switch-chat.spec.ts": 31,
   "e2e/app-switch-pause.spec.ts": 92,
   "e2e/asset-browser-thumbnails.spec.ts": 52,
