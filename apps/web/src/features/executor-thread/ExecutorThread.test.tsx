@@ -8,6 +8,7 @@ import { VoiceClient } from '@ogm/voice-client';
 import { executorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../build-chat/asset-draft';
 import * as speechQueue from '../voice-preferences/speech-queue';
 import { ExecutorThread } from './ExecutorThread';
+import { holdExecutorUpload } from './upload.testing';
 import {
   pull,
   threadMessages,
@@ -137,19 +138,7 @@ describe('executor thread', () => {
         static revokeObjectURL() {}
       },
     );
-    const defaultFetch = globalThis.fetch;
-    let finishUpload!: (response: Response) => void;
-    const upload = new Promise<Response>((resolve) => {
-      finishUpload = resolve;
-    });
-    const uploadStarted = vi.fn();
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/uploads')) {
-        uploadStarted();
-        return upload;
-      }
-      return defaultFetch(input, init);
-    });
+    const { finishUpload, uploadStarted } = holdExecutorUpload();
     useThreadStore.setState({
       owner: OWNER,
       pointed: {
@@ -243,17 +232,7 @@ describe('executor thread', () => {
     const start = vi.spyOn(VoiceClient.prototype, 'startFromGesture').mockResolvedValue(undefined);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const speak = vi.spyOn(speechQueue, 'enqueueSpeech').mockImplementation(() => {});
-    const defaultFetch = globalThis.fetch;
-    let finishUpload!: (response: Response) => void;
-    const upload = new Promise<Response>((resolve) => (finishUpload = resolve));
-    const uploadStarted = vi.fn();
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/uploads')) {
-        uploadStarted();
-        return upload;
-      }
-      return defaultFetch(input, init);
-    });
+    const { finishUpload, uploadStarted } = holdExecutorUpload();
     try {
       useThreadStore.setState({ owner: OWNER, journal: [reply(1, 'Already seen')], after: 1, loaded: true });
       render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
