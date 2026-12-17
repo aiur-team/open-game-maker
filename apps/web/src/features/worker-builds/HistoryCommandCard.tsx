@@ -19,13 +19,10 @@ export function HistoryCommandCard({
   const id = useId();
   const { data: session } = useSession();
   const [optionId, setOptionId] = useState<string>();
-  const mounted = useRef(true);
   const dialogOpen = useRef(false);
   const releaseWarning = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
-    mounted.current = true;
     return () => {
-      mounted.current = false;
       dialogOpen.current = false;
       releaseWarning.current?.();
       releaseWarning.current = undefined;
@@ -37,8 +34,7 @@ export function HistoryCommandCard({
     return {
       start: handlers?.start,
       result: (review: SentReview, pending: boolean, advancePending?: boolean) => {
-        if (mounted.current && dialogOpen.current && (pending || advancePending))
-          releaseWarning.current = () => handlers?.settled?.();
+        if (dialogOpen.current && (pending || advancePending)) releaseWarning.current = () => handlers?.settled?.();
         handlers?.result?.(review, pending, advancePending);
       },
       settled: () => {

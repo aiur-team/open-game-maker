@@ -29,6 +29,16 @@ afterEach(() => {
   api.mockReset();
 });
 
+function showReviews(jobId?: string) {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <ConversationReviews gameId="g" ticket="12" creatorId="owner" jobId={jobId} />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
 const oldAnswer = {
   id: 'old',
   game_id: 'g',
@@ -77,11 +87,7 @@ it('uses chat media rules and keeps the review dialog scoped to this ticket', as
   api.mockImplementation((path: string) =>
     path.includes('/commands') ? { commands: [rich] } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   const video = await screen.findByRole('button', { name: 'First' });
   expect(screen.getByRole('article', { name: 'Choose' })).toBeVisible();
   expect(video.querySelector('video')).not.toBeNull();
@@ -108,12 +114,7 @@ it('captures prior ledger rows before sending even if a refresh completes while 
           ? { reviews: ledger }
           : { rounds: [] },
   );
-  const client = new QueryClient();
-  render(
-    <QueryClientProvider client={client}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  const client = showReviews();
   await screen.findByText('First', { selector: '.ogm-status-done' });
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   fireEvent.click(
@@ -149,12 +150,7 @@ it('keeps the draft open and sends the refreshed decision version', async () => 
         ? { reviews: [] }
         : { rounds: [] },
   );
-  const client = new QueryClient();
-  render(
-    <QueryClientProvider client={client}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  const client = showReviews();
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep this note' } });
   commands = [{ ...command, version: 3 }];
@@ -181,11 +177,7 @@ it('releases both send locks when a history review fails and can be retried', as
     if (path.includes('/reviews')) return { reviews: [] };
     return { rounds: [] };
   });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
@@ -215,12 +207,7 @@ it('records the submitted version when a newer version arrives during the send',
           ? { reviews: [] }
           : { rounds: [] },
   );
-  const client = new QueryClient();
-  render(
-    <QueryClientProvider client={client}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  const client = showReviews();
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
@@ -251,11 +238,7 @@ it.each([
     if (path.includes('/reviews')) return { reviews: [] };
     return { rounds: [] };
   });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" jobId="j" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews('j');
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Approve → Prototype' }));
@@ -291,11 +274,7 @@ it('releases the send lock if the review closes before a pending advance respons
           ? { reviews: [] }
           : { rounds: [] },
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
   act(() => {
@@ -320,11 +299,7 @@ it('preserves the history ledger snapshot and other ticket answers while the dia
     if (path.includes('/reviews')) return ++ledgerReads === 1 ? { reviews: [oldAnswer] } : slowLedger;
     return { rounds: [] };
   });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   await screen.findByText('First', { selector: '.ogm-status-done' });
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   await waitFor(() => expect(ledgerReads).toBeGreaterThan(1));
@@ -359,11 +334,7 @@ it('removes an open round when the same history round already has a verdict', as
         ? { commands: [] }
         : { reviews: [] },
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   expect(await screen.findByText('Looks right', { selector: '.ogm-status-done' })).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Review for ticket 12' })).toBeNull();
 });
@@ -386,11 +357,7 @@ it('keeps an older decided round when a later ledger answer reuses its decision 
         ? { commands: [] }
         : { reviews: [later] },
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
   expect(
     (await screen.findByText('Looks right', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
@@ -408,11 +375,7 @@ it('keeps a game decision with missing media pending without answer controls', a
           ? { reviews: [] }
           : { rounds: [] },
   );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-    </QueryClientProvider>,
-  );
+  showReviews();
   fireEvent.click(await screen.findByRole('button', { name: 'First' }));
   expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Send choice' })).toBeNull();

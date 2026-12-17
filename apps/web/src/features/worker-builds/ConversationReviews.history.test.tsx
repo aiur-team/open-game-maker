@@ -135,17 +135,6 @@ it('keeps a reopened decision pending beside the earlier choice in this ticket h
   expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('command-open');
 });
 
-it('keeps a successful session answer visible until its ledger row arrives', async () => {
-  sessionStorage.setItem(
-    scopedAnswerKey('owner', 'session'),
-    JSON.stringify([{ command, review: { likes: ['b'], dislikes: [], optionId: 'b', choice: 'Picked Second' } }]),
-  );
-  show({});
-  expect(
-    (await screen.findByText('Second', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
-  ).toHaveTextContent('Which?');
-});
-
 it('shows the picked choice only on its row in the ticket conversation', async () => {
   rememberScopedAnswer('owner', 'session', command, {
     likes: ['b'],
@@ -449,12 +438,10 @@ it('opens the existing review dialog on the option selected in the chat card', a
 });
 
 it('keeps a session-only answer on its own ticket history row', async () => {
-  rememberScopedAnswer('owner', 'session', command, {
-    likes: ['b'],
-    dislikes: [],
-    optionId: 'b',
-    choice: 'Picked Second',
-  });
+  sessionStorage.setItem(
+    scopedAnswerKey('owner', 'session'),
+    JSON.stringify([{ command, review: { likes: ['b'], dislikes: [], optionId: 'b', choice: 'Picked Second' } }]),
+  );
   show({});
   const picked = await screen.findByText('Second', { selector: '.ogm-status-done' });
   expect(picked).toHaveClass('ogm-status-done');

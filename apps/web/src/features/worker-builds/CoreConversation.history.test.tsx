@@ -190,7 +190,7 @@ it('keeps a just-answered core choice in memory when session storage is unavaila
   await waitFor(() => expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2));
 });
 
-it('keeps a pending send locked when leaving and reopening the ticket', async () => {
+it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopening the %s', async (destination) => {
   let finish!: () => void;
   const gate = new Promise<void>((resolve) => {
     finish = resolve;
@@ -201,40 +201,28 @@ it('keeps a pending send locked when leaving and reopening the ticket', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
   await waitFor(() => expect(state.answerStarted).toBe(true));
   view.unmount();
-  show();
-  expect(await screen.findByRole('button', { name: 'First' })).toBeDisabled();
+  if (destination === 'ticket') show();
+  else
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReviewInbox
+          commands={[core]}
+          reviews={[]}
+          initialCommand={core}
+          creatorId="owner"
+          answerScope={{ scope: 'all', games: [], creatorId: 'owner', sessionId: 'session', includeLedger: true }}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+  const button = destination === 'ticket' ? 'First' : 'Pick A: First';
+  expect(await screen.findByRole('button', { name: button })).toBeDisabled();
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
-});
-
-it('keeps the same pending decision locked when opening it in the review inbox', async () => {
-  let finish!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const state = installResponses([], [core], gate, true);
-  const view = show();
-  await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  await waitFor(() => expect(state.answerStarted).toBe(true));
-  view.unmount();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ReviewInbox
-        commands={[core]}
-        reviews={[]}
-        initialCommand={core}
-        creatorId="owner"
-        answerScope={{ scope: 'all', games: [], creatorId: 'owner', sessionId: 'session', includeLedger: true }}
-        onClose={() => {}}
-      />
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('button', { name: 'Pick A: First' })).toBeDisabled();
-  await act(async () => finish());
-  expect(await screen.findByText('Picked First', { selector: '.ogm-status-done' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Pick A: First' })).toBeNull();
+  expect(
+    await screen.findByText(destination === 'ticket' ? 'First' : 'Picked First', { selector: '.ogm-status-done' }),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: button })).toBeNull();
 });
 
 it('does not guess a picked choice for an ambiguous persisted core review', async () => {
