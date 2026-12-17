@@ -125,6 +125,19 @@ const paths: Record<string, ReactNode> = {
   font: <path d="M4 20l6-16h1l6 16M7 14h7M19 13v7M17 15.5a2.5 2.5 0 0 1 4 0" />,
   // NgLogo draws its Back chevron without the shared back icon's half-unit centring.
   logoBack: <path d="M15 5l-7 7 7 7" />,
+  // NgLogo's font-chip thumbs (.fchip), drawn heavier than the shared like/dislike.
+  logoLike: (
+    <path
+      d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.3 21H7"
+      strokeWidth={2.2}
+    />
+  ),
+  logoDislike: (
+    <path
+      d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6.7 3H17"
+      strokeWidth={2.2}
+    />
+  ),
   // NgLogo's "Fonts from the catalogue" glyph.
   logoFonts: (
     <>

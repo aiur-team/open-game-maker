@@ -51,7 +51,7 @@ export function GlassLogoFontChip({ preference, font }: { preference: 'like' | '
   return (
     <span className="ogm-logo-font-chip">
       <span role="img" aria-label={preference === 'like' ? 'Like' : 'Dislike'}>
-        <CatalogueIcon name={preference} size={15} />
+        <CatalogueIcon name={preference === 'like' ? 'logoLike' : 'logoDislike'} size={15} />
       </span>
       {font}
     </span>
