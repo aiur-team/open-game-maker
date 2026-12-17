@@ -11,8 +11,12 @@ export function EditConversation({
   branchId,
   title,
   job,
+  ticketJob,
   admittedJobId,
   completedJobId,
+  checkingJobs = false,
+  jobsError = false,
+  retryJobs,
   onAdmitted,
   reading,
   suspendEditorPortals = false,
@@ -22,8 +26,12 @@ export function EditConversation({
   branchId: string;
   title: string;
   job?: MemberJob;
+  ticketJob?: MemberJob;
   admittedJobId?: string;
   completedJobId?: string;
+  checkingJobs?: boolean;
+  jobsError?: boolean;
+  retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
   suspendEditorPortals?: boolean;
@@ -63,9 +71,13 @@ export function EditConversation({
           key={`${gameId}:${branchId}`}
           draft={{ gameId, branchId, title }}
           job={job}
-          awaitingAdmittedJob={Boolean(admittedJobId && !job)}
+          ticketJob={ticketJob}
+          awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
+          jobReadError={jobsError}
+          onRetryJobRead={retryJobs}
           heading={false}
           headerActions={settingsButton}
+          ticketHeaderVisible={chatOpen}
           suspendLimitSheet={settingsOpen || suspendEditorPortals}
           onBack={() => {}}
           onAdmitted={onAdmitted}

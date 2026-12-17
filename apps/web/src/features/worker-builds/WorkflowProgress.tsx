@@ -37,6 +37,13 @@ const STATUS: Record<StageStatus, string> = {
 };
 const name = (value: string) => NAMES[value] ?? value.replaceAll(/[_-]+/g, ' ').replace(/^./, (s) => s.toUpperCase());
 
+export function workflowPercent(stages: WorkflowStage[]) {
+  const counted = stages.filter((stage) => stage.status !== 'skipped');
+  return counted.length
+    ? Math.round((counted.filter((stage) => stage.status === 'completed').length * 100) / counted.length)
+    : 0;
+}
+
 function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {
   const gates = stages.filter(
     (other) => other.kind === 'gate' && other.lane === stage.lane && other.needs.includes(stage.id),
@@ -74,13 +81,15 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
   );
 }
 
-function WorkflowLanes({ stages, primary }: { stages: WorkflowStage[]; primary: string }) {
-  const lanes = [...new Set(stages.map((stage) => stage.lane))].filter((lane) => lane !== primary);
+function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[]; primary: string; finished: boolean }) {
+  const lanes = [...new Set(stages.filter((stage) => stage.status !== 'skipped').map((stage) => stage.lane))].filter(
+    (lane) => lane !== primary,
+  );
   if (!lanes.length) return null;
   return (
     <section aria-label="Parallel lanes" className="workflow-lanes">
       <h3>
-        Working now <span>{lanes.length}</span>
+        {finished ? 'Finished' : 'Working now'} <span>{lanes.length}</span>
       </h3>
       {lanes.map((lane) => {
         const items = stages.filter((stage) => stage.lane === lane && stage.status !== 'skipped');
@@ -93,8 +102,8 @@ function WorkflowLanes({ stages, primary }: { stages: WorkflowStage[]; primary: 
           <GlassPane key={lane} surface="well" className="workflow-lane">
             <div>
               <b>{name(lane)}</b>
-              <GlassStatus tone={working ? 'work' : complete ? 'done' : 'wait'} size="sm">
-                {working ? 'Working' : complete ? 'Complete' : 'Waiting'}
+              <GlassStatus tone={working || complete ? 'work' : 'wait'} size="sm">
+                {working ? 'Working' : complete ? 'Done' : 'Waiting'}
               </GlassStatus>
             </div>
             <GlassProgress
@@ -124,9 +133,8 @@ export function WorkflowProgress({
     stages.find((stage) => stage.kind === 'work')?.lane ??
     '';
   const counted = stages.filter((stage) => stage.status !== 'skipped');
-  const percent = counted.length
-    ? Math.round((counted.filter((stage) => stage.status === 'completed').length * 100) / counted.length)
-    : 0;
+  const percent = workflowPercent(stages);
+  const finished = counted.length > 0 && counted.every((stage) => stage.status === 'completed');
   const next = stages.find((stage) => stage.kind === 'gate' && stage.status === 'waiting');
   return (
     <div className="workflow-progress">
@@ -138,13 +146,15 @@ export function WorkflowProgress({
             <b>{percent}%</b>
           </div>
         )}
-        <div className="workflow-estimate">Time estimate unavailable</div>
+        <div className="workflow-estimate">{finished ? 'Workflow complete' : 'Time estimate unavailable'}</div>
       </GlassPane>
       <WorkflowStages stages={stages} lane={primary} />
-      <WorkflowLanes stages={stages} primary={primary} />
-      <GlassPane surface="card" className="workflow-next">
-        <span>{next ? 'Waiting for review · Link unavailable' : 'Next review not yet available'}</span>
-      </GlassPane>
+      <WorkflowLanes stages={stages} primary={primary} finished={finished} />
+      {!finished && (
+        <GlassPane surface="card" className="workflow-next">
+          <span>{next ? 'Waiting for review · Link unavailable' : 'Next review not yet available'}</span>
+        </GlassPane>
+      )}
       <GlassButton size="sm" onClick={onReviews}>
         Reviews
       </GlassButton>

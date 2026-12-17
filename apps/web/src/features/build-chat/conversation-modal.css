@@ -110,6 +110,7 @@
 
 .ticket-conversation-dialog .conversation-dialog-head {
   flex: none;
+  background: var(--ogm-ground-night);
 }
 
 .ogm-glass-sheet.conversation-dialog.job-conversation-models {

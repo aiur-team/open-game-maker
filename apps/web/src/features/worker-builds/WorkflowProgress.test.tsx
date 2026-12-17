@@ -81,5 +81,42 @@ it('keeps a lane waiting when its work is done but its review gate is not', () =
   );
   const lane = screen.getByText('Modeling').closest('.workflow-lane')!;
   expect(within(lane as HTMLElement).getByText('Waiting')).toBeVisible();
-  expect(within(lane as HTMLElement).queryByText('Complete')).toBeNull();
+  expect(within(lane as HTMLElement).queryByText('Done')).toBeNull();
+});
+
+it('shows the finished state only when every applicable stage and review is complete', () => {
+  const finished = {
+    ...workflow,
+    stages: [
+      ...workflow.stages.map((stage) =>
+        stage.status === 'skipped' ? stage : { ...stage, status: 'completed' as const },
+      ),
+      { id: 'unused', lane: 'unused', needs: [], kind: 'work' as const, status: 'skipped' as const, round: null },
+    ],
+  };
+  const { rerender } = render(<WorkflowProgress workflow={finished} onReviews={() => {}} />);
+  expect(screen.getByText('Workflow complete')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Finished 2' })).toBeVisible();
+  expect(screen.getAllByText('Done')).toHaveLength(2);
+  expect(screen.queryByText('Unused')).toBeNull();
+  expect(screen.queryByText('Next review not yet available')).toBeNull();
+
+  rerender(<WorkflowProgress workflow={workflow} onReviews={() => {}} />);
+  expect(screen.getByRole('heading', { name: 'Working now 2' })).toBeVisible();
+  expect(screen.queryByText('Workflow complete')).toBeNull();
+  expect(screen.getByText('Waiting for review · Link unavailable')).toBeVisible();
+});
+
+it('does not claim completion when a rounded percentage reaches 100 but a stage is still pending', () => {
+  const stages = Array.from({ length: 201 }, (_, index) => ({
+    id: `step-${index}`,
+    lane: 'request',
+    needs: [],
+    kind: 'work' as const,
+    status: index === 0 ? ('pending' as const) : ('completed' as const),
+    round: 1,
+  }));
+  render(<WorkflowProgress workflow={{ ...workflow, stages }} onReviews={() => {}} />);
+  expect(screen.getByRole('progressbar', { name: 'Workflow steps complete' })).toHaveAttribute('aria-valuenow', '100');
+  expect(screen.queryByText('Workflow complete')).toBeNull();
 });

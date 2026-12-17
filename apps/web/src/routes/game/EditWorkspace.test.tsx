@@ -254,6 +254,22 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
+it('keeps a close button for a filed-ticket chat opened from the editor rail', () => {
+  function Rail() {
+    const navigation = usePanelNavigation();
+    return <button onClick={navigation.openChat}>Open panel chat</button>;
+  }
+  render(<EditWorkspace game={<div />} chat={<div>Conversation</div>} editor={<Rail />} panelChat ticketChat />);
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  fireEvent.click(screen.getByLabelText('Game editor'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open panel chat' }));
+  const close = screen.getByRole('button', { name: 'Chat' });
+  expect(close).toHaveAttribute('aria-expanded', 'true');
+  expect(close.tabIndex).toBe(0);
+  fireEvent.click(close);
+  expect(screen.getByText('Conversation')).not.toBeVisible();
+});
+
 // Core #2423: the chat bubble is a library orb; unread shows as the orb's badge.
 it('draws the chat bubble as a library orb', () => {
   const { rerender } = render(<EditWorkspace game={<div />} chat={<div />} lastReply={0} />);

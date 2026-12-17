@@ -39,7 +39,7 @@
   display: contents;
 }
 
-.edit-workspace-chat {
+.ogm-glass-sheet.edit-workspace-chat {
   position: absolute;
   z-index: 4;
   right: 0;
@@ -58,6 +58,75 @@
 
 .edit-workspace-chat[hidden] {
   display: none;
+}
+
+.edit-workspace-chat .build-chat-tabs {
+  align-self: stretch;
+  flex-wrap: wrap;
+  background: var(--ogm-ground-night);
+}
+
+.build-chat-ticket-heading {
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 10px 64px 10px 14px;
+}
+
+.build-chat-ticket-heading > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.build-chat-ticket-heading h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0 0 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 17px var(--display);
+}
+
+.build-chat-ticket-heading b {
+  color: var(--ogm-role-working);
+}
+
+.ogm-glass-sheet.edit-workspace-chat:has(.build-chat-ticket-heading) {
+  z-index: 51;
+  inset: max(14px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
+  width: min(420px, calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r))));
+  height: auto;
+  max-height: none;
+  border-radius: var(--ogm-radius-xl);
+}
+
+.edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {
+  z-index: 52;
+  top: calc(max(14px, var(--safe-t)) + 26px);
+  right: calc(max(14px, var(--safe-r)) + 14px);
+  bottom: auto;
+}
+
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .build-chat-ticket-heading) main {
+  z-index: 51;
+}
+
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .build-chat-ticket-heading) > .notify-stack {
+  z-index: 52;
+}
+
+@media (max-width: 699px) {
+  .ogm-glass-sheet.edit-workspace-chat:has(.build-chat-ticket-heading) {
+    inset: 0;
+    width: 100%;
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    border-radius: 0;
+  }
+
+  .edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {
+    right: calc(var(--safe-r) + 14px);
+  }
 }
 
 /* The voice dialog blurs the game while the conversation stays mounted behind it. */
@@ -195,7 +264,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 
 /* The editor's chat controls stay above its scrolling message list. */
 .edit-workspace-chat .build-chat-chat:has(> .build-chat-tabs) .build-chat-messages {
-  margin-top: -48px;
+  margin-top: 0;
   max-height: none;
-  padding-top: 56px;
+  padding-top: 8px;
 }

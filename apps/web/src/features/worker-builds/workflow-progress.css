@@ -11,6 +11,7 @@
   overflow-wrap: anywhere;
 }
 .workflow-overall {
+  --ogm-role-working: var(--ogm-role-agents);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -20,7 +21,7 @@
   flex: 1;
 }
 .workflow-overall b {
-  color: var(--purple);
+  color: var(--ogm-role-agents);
   font: 700 16px var(--display);
 }
 .workflow-estimate {

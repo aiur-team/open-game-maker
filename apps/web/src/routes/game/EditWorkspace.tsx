@@ -13,7 +13,7 @@ import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -24,6 +24,7 @@ type EditWorkspaceProps = {
   editor?: ReactNode;
   editing?: boolean;
   panelChat?: boolean;
+  ticketChat?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -89,6 +90,7 @@ export function EditWorkspace({
   editor,
   editing = true,
   panelChat = false,
+  ticketChat = false,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
@@ -127,7 +129,7 @@ export function EditWorkspace({
           {game}
         </div>
         {editing && (
-          <div className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen}>
+          <GlassSheet className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen} placement="bottom">
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -145,9 +147,9 @@ export function EditWorkspace({
               }}
             />
             {chat}
-          </div>
+          </GlassSheet>
         )}
-        {editing && !panelChat && (
+        {editing && (!panelChat || (chatOpen && ticketChat)) && (
           <GlassOrb
             ref={bubbleRef}
             tone="go"
@@ -219,6 +221,7 @@ export function GameEditWorkspace({
       editor={editor}
       editing={editing}
       panelChat={panelChat}
+      ticketChat={(conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null}
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}

@@ -5,7 +5,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassComposerCost } from '../../components/glass';
+import { GlassButton, GlassComposerCost } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
@@ -32,14 +32,18 @@ type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
 export function Chat({
   jobId,
   job,
+  ticketJob,
   draft,
   awaitingAdmittedJob = false,
+  jobReadError = false,
+  onRetryJobRead,
   onBack,
   onAdmitted,
   onMessages,
   heading = true,
   conversationTitle,
   headerActions,
+  ticketHeaderVisible,
   suspendLimitSheet = false,
   showEditEstimate = false,
   composerReading = 'inline',
@@ -48,8 +52,11 @@ export function Chat({
 }: {
   jobId?: string;
   job?: MemberJob;
+  ticketJob?: MemberJob;
   draft?: EditDraft;
   awaitingAdmittedJob?: boolean;
+  jobReadError?: boolean;
+  onRetryJobRead?(): void;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
@@ -57,6 +64,7 @@ export function Chat({
   heading?: boolean;
   conversationTitle?: string;
   headerActions?: ReactNode;
+  ticketHeaderVisible?: boolean;
   suspendLimitSheet?: boolean;
   showEditEstimate?: boolean;
   composerReading?: 'inline' | 'stacked';
@@ -76,7 +84,7 @@ export function Chat({
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const ticketViews = useJobTicketViews(job, heading, headerActions);
+  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -128,8 +136,8 @@ export function Chat({
   const { voiceTarget, editTarget } = useChatVoiceTarget({
     job,
     canPost,
-    draftGameId: streamId === undefined ? target.gameId : undefined,
-    conversationVoiceTarget,
+    draftGameId: streamId === undefined && !awaitingAdmittedJob ? target.gameId : undefined,
+    conversationVoiceTarget: awaitingAdmittedJob ? undefined : conversationVoiceTarget,
   });
   const admit = async (
     text: string,
@@ -200,6 +208,16 @@ export function Chat({
 
   const admissionStatus = (
     <>
+      {awaitingAdmittedJob && (
+        <p role={jobReadError ? 'alert' : 'status'}>
+          {jobReadError ? 'Could not check current work.' : 'Checking current work…'}
+        </p>
+      )}
+      {jobReadError && onRetryJobRead && (
+        <GlassButton size="sm" onClick={onRetryJobRead}>
+          Retry
+        </GlassButton>
+      )}
       {limit && !suspendLimitSheet ? (
         <LimitReachedSheet
           resetsAt={limit.resetsAt}
@@ -261,9 +279,10 @@ export function Chat({
             placeholder: draft ? 'Ask for a change' : undefined,
             initialDraft: streamId ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
             dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
-            sendDisabled: Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
+            sendDisabled:
+              awaitingAdmittedJob || Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
             jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
-            voiceTarget: draft?.scopeKey ? undefined : voiceTarget,
+            voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
             assetDraftKey,
             assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
             postText: postChatText,

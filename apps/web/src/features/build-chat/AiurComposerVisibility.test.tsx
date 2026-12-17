@@ -139,3 +139,64 @@ it('ends a connecting live call and does not reopen it after the connection fini
   });
   expect(composer).not.toHaveAttribute('data-live-call');
 });
+
+it('ends a connecting call when the current job becomes unchecked', async () => {
+  let finish!: () => void;
+  fake.end.mockClear();
+  fake.start.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  const client = new QueryClient();
+  const show = (awaitingAdmittedJob: boolean) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <Chat
+          draft={{ gameId: 'game', branchId: 'main', title: 'Forest' }}
+          awaitingAdmittedJob={awaitingAdmittedJob}
+          onBack={() => {}}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const { container, rerender } = render(show(false));
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  const previousVoice = composer.adapters.voice!;
+  let start!: Promise<unknown>;
+  await act(async () => {
+    start = previousVoice.start({ onEnd: vi.fn(), initialText: '' });
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(fake.start).toHaveBeenCalled());
+  rerender(show(true));
+  expect(fake.end).toHaveBeenCalled();
+  await act(async () => {
+    finish();
+    await expect(start).rejects.toThrow();
+  });
+  await expect(previousVoice.start({ onEnd: vi.fn(), initialText: '' })).rejects.toThrow('Builder is joining');
+});
+
+it('keeps a dictation going when the job check finishes', async () => {
+  fake.cancel.mockClear();
+  const client = new QueryClient();
+  const target = { kind: 'edit' as const, game_id: 'game', creator_id: 'owner', session_id: 'voice' };
+  const show = (awaitingAdmittedJob: boolean) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <Chat
+          draft={{ gameId: 'game', branchId: 'main', title: 'Forest' }}
+          dictationTarget={target}
+          awaitingAdmittedJob={awaitingAdmittedJob}
+          onBack={() => {}}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const { container, rerender } = render(show(true));
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  fireEvent.click(composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!);
+  await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+  rerender(show(false));
+  expect(fake.cancel).not.toHaveBeenCalled();
+  expect(composer).toHaveAttribute('data-recording');
+});

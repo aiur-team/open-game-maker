@@ -150,19 +150,15 @@ export function AiurComposer({
     returnVoiceFocus.current = false;
     (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
   }, [showVoice, voiceStartedAt]);
-  useEffect(
-    () => () => {
-      stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current);
-    },
-    [isVisible],
-  );
+  useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
   useEffect(() => {
+    if (sendDisabled) voiceRef.current?.end();
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
     }
     return keepVoiceProbed(voiceTarget, voiceAvailability);
-  }, [voiceTarget]);
+  }, [voiceTarget, sendDisabled]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -354,7 +350,7 @@ export function AiurComposer({
         ? {
             voice: {
               start: async ({ onEnd, initialText }) => {
-                if (!voiceTarget) throw codedError('starting', 'The builder is still joining');
+                if (!voiceTarget || callbacks.current.sendDisabled) throw codedError('starting', 'Builder is joining');
                 if (dictationFailed.current)
                   throw codedError('incomplete_transcript', 'Review the dictation before continuing');
                 if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');

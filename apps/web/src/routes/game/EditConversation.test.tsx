@@ -8,14 +8,18 @@ import { GameEditWorkspace } from './EditWorkspace';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({ configuredRoutes: null }) }));
+const chatProps = vi.hoisted(() => vi.fn());
 vi.mock('../../features/build-chat/Chat', () => ({
-  Chat: ({ dictationTarget, headerActions }: { dictationTarget?: object; headerActions?: ReactNode }) => (
-    <>
-      <output>{JSON.stringify(dictationTarget)}</output>
-      <textarea aria-label="Draft" />
-      {headerActions}
-    </>
-  ),
+  Chat: (props: { dictationTarget?: object; headerActions?: ReactNode }) => {
+    chatProps(props);
+    return (
+      <>
+        <output>{JSON.stringify(props.dictationTarget)}</output>
+        <textarea aria-label="Draft" />
+        {props.headerActions}
+      </>
+    );
+  },
 }));
 
 it('authorizes transcription against the game before a build job exists', () => {
@@ -26,6 +30,34 @@ it('authorizes transcription against the game before a build job exists', () => 
     creator_id: 'creator',
     session_id: expect.any(String),
   });
+});
+
+it('keeps a finished ticket separate from a new message and voice target', () => {
+  chatProps.mockClear();
+  const ticketJob = buildChatJob({ state: 'done' });
+  render(
+    <EditConversation
+      gameId="game"
+      branchId="main"
+      title="Game"
+      ticketJob={ticketJob}
+      completedJobId={ticketJob.id}
+      onAdmitted={() => {}}
+      reading="inline"
+    />,
+  );
+  const props = chatProps.mock.lastCall![0];
+  expect(props.ticketJob).toBe(ticketJob);
+  expect(props.job).toBeUndefined();
+  expect(props.dictationTarget).not.toHaveProperty('job_id');
+});
+
+it('keeps the composer waiting while the current job list is unchecked', () => {
+  chatProps.mockClear();
+  render(
+    <EditConversation gameId="game" branchId="main" title="Game" checkingJobs onAdmitted={() => {}} reading="inline" />,
+  );
+  expect(chatProps.mock.lastCall![0].awaitingAdmittedJob).toBe(true);
 });
 
 it('dismisses the portaled settings sheet when the editor becomes a hidden underlay', () => {
