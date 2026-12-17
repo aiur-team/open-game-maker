@@ -62,16 +62,7 @@ what OGM puts in it.
   Command, or one multi-question Command when the creator judges each option separately.
 - **A clip shows its moment:** an on-screen caption at the moment that matters, slowed or paused there, plus a
   before/after pair (Kevin, 2026-11-09).
-- **Answer the latest ask.** Read the original message and every per-item note. Quote Kevin verbatim, link the source,
-  and pair each request with the change and the still, clip or play moment that shows it. Carry earlier unresolved
-  requests forward. For a staged PR-look card, enter `creator_feedback.source` and `creator_feedback.answers[]`
-  (`quote` and `response`) and run `gm review card-check <card.json> --games-root <trusted-open-games-checkout>` before delivery.
-- **Show the approved baseline.** For a screen with an approved-state record, place the approved still on the left
-  and the new still on the right, at the same viewport and moment. Lead with the comparison, then show motion in
-  the current clip. For a staged PR-look card, set `approved_screen`, `approved_candidate_head` and
-  `approved_comparison`. Stage the comparison images and their neighboring JSON receipts from `gm check approved-state`
-  together in the card directory. Use the same still and receipt in `gm review post --screen <id>` and include the quotes
-  and answers in its question.
+- Quote and answer Kevin's latest asks, then show the [approved baseline](references/approved-rounds.md) beside the new still.
 - **Plain words, linked sources:** say what a ticket is, never a bare number (at most in parentheses); link every pack,
   tool or vendor you name to its store or source page and a preview (Kevin, 2026-11-24, 2026-11-25).
 - **Experiments get one card:** bake-off arms post no creator cards between rounds; one final side-by-side card shows
@@ -119,9 +110,7 @@ what OGM puts in it.
 
 - **Approve** moves the ticket up a step automatically (`gm-design-loop`, "The system moves the steps"). An approval
   that carries a note ("looks good, but add X") is a change request first: do X as the next round on this step.
-- **Record exactly what Kevin approved.** Save his source, the full build head, still and clip, and the explicitly
-  approved elements in the game's decision inventory. With per-item approval, record only those items. A label,
-  Executor recommendation or provisional default is insufficient evidence of Kevin's approval.
+- [Record exactly what Kevin approved](references/approved-rounds.md#record-approval).
 - **Needs changes with Re-review ticked:** another round on the same step.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add
@@ -133,14 +122,8 @@ what OGM puts in it.
   the same turn with `gm decisions answer <id> [<label>] --quote "<his words>" --source <link>`, verbatim, so no later
   worker asks it again (gm-core `references/decision-inventory.md`).
 - Carry every earlier note forward; never close one while it is unmet.
-- **An answer is kept.** Before raising any creator Command, read the game's decision inventory
-  (`games/<slug>/docs/decisions.json`, else `docs/<slug>/decisions.json`) and the ticket's relay comments. An
-  `answered` decision is never asked again unless the creator ticked Re-review: `gm decisions raise` and
-  `gm decide --decision <id>` refuse an answered id or the exact same question, also when it was answered in the app or
-  relayed onto the ticket as an `## Answered decision` (`--revisit` only for Re-review), and
-  `gm decide` prints a warning when its topic already holds an answer. A proof or rerun round shows his kept picks as fixed, asks only about the new options
-  and says so in the question; a ticket that says "re-run round X as proof" means "prove with the new search beside
-  his kept picks" (Kevin, 2026-12-06: "i've already approved this … find reason for duplicate").
+- Keep [answered decisions](references/approved-rounds.md#keep-answered-decisions) until Kevin requests Re-review.
+- Require a [real-path recording](references/approved-rounds.md#closing-a-proof-of-works-ticket) before closing a proof-of-works ticket.
 
 ## Who else acts
 
@@ -151,16 +134,6 @@ what OGM puts in it.
   options than asked, scale off by a large factor, pixels unchanged since the last round). The Executor also sends it
   back when the quotes are stale or a request is unanswered. Kevin judges the look and feel.
 - **You** never wait on any of that: keep building the recommendation.
-
-## Closing a proof-of-works ticket
-
-Mark the issue and the PR's `## Local tests` with `Real-path proof required: <flow to record>` when acceptance means
-that a specific flow works for Kevin. Use `Refs` so a merge keeps the ticket open. Run the exact flow on the signed-in
-tailnet preview or a real phone and inspect the recording. Put `Real-path proof: <HTTPS recording link>` in the
-closing comment, with the build, device and observed result. A local test, a screenshot or a Works vote alone leaves
-the real-path check outstanding. For a game review, run `gm review close-check <game> <ticket> <sha>
---closing-comment <file>` on the comment before closing. Record hardware-only steps under `## Local tests` as
-`Post-deploy check:` with the operator or hardware and keep the software PR moving.
 
 ## Other skills and tools
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm ask`, `gm check`, `gm decide`, `gm decisions answer`, `gm decisions raise`, `gm live-build`, `gm review`.

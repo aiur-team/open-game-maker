@@ -113,6 +113,15 @@ answered it in the app (a Command in `design/decisions.json` with an answered `.
 relay recorded his pick on the ticket (an `## Answered decision` comment); the refusal quotes the answer and its source. A proof or rerun round shows the kept
 picks as fixed and asks only about new options, saying so in the question.
 
+## Raise a player-facing choice
+
+List product decisions in `docs/<slug>/decisions.json` and name the decision IDs under `## Creator decisions` on the
+ticket. Use `gm decide` with a two- to five-word `--topic`, `--media`, `--audio` or `--playable` with `--preview`, and
+`--recommend` with `--reason`. Related questions share a topic. Pass `--decision <id>` to check the inventory for prior
+answers, and reserve `--revisit` for decisions reopened by the creator. Raise the choice without blocking the build.
+Decide engineering and operations yourself or tell the Executor. Follow
+[gm-design-review](../../gm-design-review/SKILL.md) to post the round and handle the verdict.
+
 ## Approved state and media
 
 Add these records to the game's decision inventory as answered entries with Kevin's exact approval and its permalink
