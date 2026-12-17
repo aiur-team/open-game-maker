@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
+import { blobType, designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
 import { gm, tempDir } from './helpers.js';
 
 it('selects a standalone fork screen for a published build and refuses local rebuilds', async () => {
@@ -78,4 +78,8 @@ it('serves a board image from the canvas blob folder at its absolute /_blob/ pat
   writeFileSync(join(root, 'docs/design/ux-canvas/_blob/abc'), 'image');
   expect(designFile(root, '/_blob/abc')).toBe(join(realpathSync(root), 'docs/design/ux-canvas/_blob/abc'));
   expect(() => designFile(root, '/_blob/../../../../package.json')).toThrow();
+  /* An extensionless SVG blob must be declared as SVG or the board's image cannot decode. */
+  expect(blobType(join(root, 'docs/design/ux-canvas/_blob/abc'))).toBe('application/octet-stream');
+  writeFileSync(join(root, 'docs/design/ux-canvas/_blob/svg'), '<?xml version="1.0"?>\n<svg xmlns="x"></svg>');
+  expect(blobType(join(root, 'docs/design/ux-canvas/_blob/svg'))).toBe('image/svg+xml');
 });
