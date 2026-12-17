@@ -79,10 +79,14 @@ test('gallery: the UI pick opens the build gallery, scrollable inside the panel'
   expect(mode.x).toBeLessThan(page.viewportSize()!.width / 2);
   await expect(page.getByLabel('Game editor')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Replay', exact: true })).toHaveCount(0);
+  /* #3329: with no panel open the board keeps its "Ask for a change" composer; an open panel takes its place. */
+  const composer = page.getByRole('textbox', { name: 'Ask for a change' });
+  await expect(composer).toBeVisible();
   await page.getByRole('button', { name: 'UI', exact: true }).click();
   const panel = page.getByRole('region', { name: 'UI', exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Save as default' })).toHaveCount(0);
+  await expect(composer).toBeHidden();
   const viewport = panel.getByLabel('UI component gallery, scroll to browse');
   await expect(viewport).toBeVisible();
   const frame = page.frameLocator('iframe[title="Goblin Cellar UI component gallery"]');
@@ -97,6 +101,7 @@ test('gallery: the UI pick opens the build gallery, scrollable inside the panel'
   expect(scroll.left).toBeGreaterThan(0);
   await panel.getByRole('button', { name: 'Collapse panel' }).click();
   await expect(panel).toHaveCount(0);
+  await expect(composer).toBeVisible();
 });
 
 test('loading: the panel shows the loading placeholder until the gallery connects', async ({ page }) => {
@@ -132,4 +137,5 @@ test('error: a failed gallery offers Try again, which reloads it and returns foc
 test('no library: the editor rail has no UI pick', async ({ page }) => {
   await openEditor(page, { library: false });
   expect(await pickNames(page)).toEqual(['Map', 'Audio', 'Chat']);
+  await expect(page.getByRole('textbox', { name: 'Ask for a change' })).toBeVisible();
 });

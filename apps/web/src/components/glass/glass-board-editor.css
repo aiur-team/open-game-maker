@@ -1,10 +1,10 @@
 /* The editor board's glass depth (glass.css .orb and .btn), from the glass component tokens. */
-/* Depth for the panel editor's orbs and Try again; the rest of each rule is in edit-workspace.css, dev-panel.css, ui-library-panel.css. */
+/* Depth for the panel editor's orbs and Try again; the rest of each rule is in edit-workspace.css, dev-panel.css, library-panel.css. */
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button,
 .dev-panel-host .ogm-glass-orb:not(.ogm-editor-pick) {
   box-shadow: var(--ogm-component-orb-shadow);
 }
-.ui-library-error .ogm-glass-button {
+.library-error .ogm-glass-button {
   box-shadow: var(--ogm-component-button-shadow);
 }

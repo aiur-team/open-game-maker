@@ -252,7 +252,24 @@ it('opens chat and the map chooser from the panel navigation', () => {
   fireEvent.click(screen.getByText('Open asset draft'));
   expect(screen.getByText('Conversation')).not.toBeVisible();
   rerender(workspace());
-  expect(screen.getByText('Conversation')).not.toBeVisible();
+  /* Closed, the panel editor keeps only the conversation's composer on the page. */
+  expect(document.getElementById('edit-chat')).toHaveClass('library-composer');
+});
+
+// Board EditorUiLibrary.dc.html line 84 (#3329): the closed panel chat leaves its "Ask for a change" composer showing.
+it('keeps the panel editor composer on the page and opens the chat once the creator sends', () => {
+  const conversation = {} as ComponentProps<typeof GameEditWorkspace>['conversation'];
+  render(<GameEditWorkspace game={<div />} conversation={conversation} editing panelChat />);
+  const chat = document.getElementById('edit-chat')!;
+  expect(chat).toBeVisible();
+  expect(chat).toHaveClass('library-composer');
+  const sent = {
+    ...{ id: 's', job_id: 'job', actor: 'creator', kind: 'text', text: 'Make the goblins faster' },
+    at: new Date(Date.now() + 1_000).toISOString(),
+  } as StreamedChatMessage;
+  act(() => emitMessages!([sent]));
+  expect(chat).toBeVisible();
+  expect(chat).not.toHaveClass('library-composer');
 });
 
 // Core #2423: the chat bubble is a library orb; unread shows as the orb's badge.

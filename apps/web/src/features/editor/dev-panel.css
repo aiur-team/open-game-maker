@@ -31,6 +31,10 @@
   z-index: 18;
   pointer-events: none;
 }
+/* Board EditorUiLibrary.dc.html: the rail and panels are glass.css .pane (line 45), faint at the top, brighter below. */
+.dev-panel-host .ogm-glass-pane::before {
+  background: var(--pane-fade-edge);
+}
 .dev-panel-host .dev-panel-picks {
   position: absolute;
   top: calc(var(--safe-t) + 66px);

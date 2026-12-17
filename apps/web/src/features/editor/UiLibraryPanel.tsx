@@ -34,7 +34,7 @@ export function UiLibraryPanel({ gallery, onClose }: { gallery: UiLibraryGallery
   useEffect(() => {
     setStatus('loading');
     const frame = document.createElement('iframe');
-    frame.className = 'ui-library-frame';
+    frame.className = 'library-frame';
     frame.title = `${title} UI component gallery`;
     frame.setAttribute('sandbox', 'allow-scripts');
     let navigation: ReturnType<typeof navigateAssetFrame> | undefined;
@@ -62,16 +62,16 @@ export function UiLibraryPanel({ gallery, onClose }: { gallery: UiLibraryGallery
     };
   }, [gamesOrigin, gameId, buildId, path, title, attempt]);
   return (
-    <GlassDevPanel title="UI" changed={0} className="dev-panel ui-library-panel" onCollapse={onClose}>
+    <GlassDevPanel title="UI" changed={0} className="dev-panel dp library-panel" onCollapse={onClose}>
       <div
         ref={viewport}
-        className="ui-library-viewport"
+        className="library-viewport"
         tabIndex={0}
         aria-label="UI component gallery, scroll to browse"
         hidden={status !== 'gallery'}
       />
       {status === 'loading' && (
-        <div className="ui-library-loading" role="status">
+        <div className="library-loading" role="status">
           <p>Loading UI…</p>
           <div className="line" />
           <div className="pair">
@@ -86,7 +86,7 @@ export function UiLibraryPanel({ gallery, onClose }: { gallery: UiLibraryGallery
         </div>
       )}
       {status === 'error' && (
-        <div className="ui-library-error" role="alert">
+        <div className="library-error" role="alert">
           <p>Could not load the UI library.</p>
           <GlassButton
             size="sm"

@@ -29,6 +29,8 @@ type EditWorkspaceProps = {
   onPanelMapClose?(): void;
   /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
   lastReply?: number;
+  /** When the creator last sent (epoch ms); a send from the panel editor's composer opens the conversation. */
+  lastSent?: number;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -93,6 +95,7 @@ export function EditWorkspace({
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
+  lastSent = 0,
 }: EditWorkspaceProps) {
   const [open, setOpen] = useState(false);
   const chatOpen = open && !chatDisabledReason;
@@ -106,6 +109,11 @@ export function EditWorkspace({
     if (chatOpen) setSeen(lastReply);
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
+  useEffect(() => {
+    if (lastSent && panelChat) setOpen(true);
+  }, [lastSent, panelChat]);
+  /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
+  const composerOnly = editing && panelChat && !chatOpen && !chatDisabledReason;
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -127,7 +135,11 @@ export function EditWorkspace({
           {game}
         </div>
         {editing && (
-          <div className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen}>
+          <div
+            className={composerOnly ? 'edit-workspace-chat library-composer' : 'edit-workspace-chat'}
+            id="edit-chat"
+            hidden={!chatOpen && !composerOnly}
+          >
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -204,13 +216,15 @@ export function GameEditWorkspace({
    */
   const [openedAt] = useState(() => Date.now());
   const [lastReply, setLastReply] = useState(0);
+  const [lastSent, setLastSent] = useState(0);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
-      const newest = Math.max(
-        0,
-        ...messages.filter(({ actor }) => actor === 'agent').map(({ at }) => Date.parse(at) || 0),
-      );
-      if (newest >= openedAt) setLastReply((last) => Math.max(last, newest));
+      const newest = (actor: StreamedChatMessage['actor']) =>
+        Math.max(0, ...messages.filter((message) => message.actor === actor).map(({ at }) => Date.parse(at) || 0));
+      const reply = newest('agent');
+      const sent = newest('creator');
+      if (reply >= openedAt) setLastReply((last) => Math.max(last, reply));
+      if (sent >= openedAt) setLastSent((last) => Math.max(last, sent));
     },
     [openedAt],
   );
@@ -224,6 +238,7 @@ export function GameEditWorkspace({
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
+      lastSent={lastSent}
       chat={
         chatDisabledReason ? null : (
           <EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />
@@ -255,7 +270,10 @@ export function EditPlayBar({
 }) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className={onBack ? 'editor-play-zone editor-top' : 'editor-play-zone'}>
+      <FocusZone
+        id={EDITOR_FOCUS_ZONES.bar}
+        className={onBack ? 'editor-play-zone editor-top pinned-nav' : 'editor-play-zone'}
+      >
         {onBack ? (
           <GlassOrb aria-label="Games" onClick={onBack}>
             {/* Board EditorUiLibrary.dc.html line 64. */}
@@ -290,7 +308,7 @@ export function EditPlayBar({
             options={onBack ? boardModeOptions : modeOptions}
           />
         )}
-        {onBack && title ? <span className="editor-game-name">{title}</span> : null}
+        {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}

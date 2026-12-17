@@ -78,7 +78,7 @@ export function GlassDevPanel({
       className={['ogm-dev-panel', className].filter(Boolean).join(' ')}
       aria-label={title}
     >
-      <header className="ogm-dev-panel-header">
+      <header className="ogm-dev-panel-header dp-hd">
         <h2>{title}</h2>
         {changed > 0 && (
           <span className="ogm-dev-panel-count" aria-label={`${changed} changed`}>
@@ -100,7 +100,7 @@ export function GlassDevPanel({
         </GlassOrb>
       </header>
       <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
-        <div className="ogm-dev-panel-body">
+        <div className="ogm-dev-panel-body dp-body">
           {error && <p role="alert">{error}</p>}
           {typeof children === 'function' ? children(expanded) : children}
         </div>

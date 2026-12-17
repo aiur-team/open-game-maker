@@ -253,6 +253,7 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
   border: 1px solid var(--ogm-component-orb-edge);
   background: var(--gloss), var(--ogm-component-orb-fill);
+  color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
 }
 .editor-play-zone.editor-top > .ogm-glass-orb::after,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,
@@ -277,4 +278,34 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon {
 }
 body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
   visibility: hidden;
+}
+
+/* Board EditorUiLibrary.dc.html line 51 (.library-composer): with the chat closed, the panel editor keeps its composer. */
+.edit-workspace-chat.library-composer {
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-b) + 14px);
+  max-width: 720px;
+  width: auto;
+  height: auto;
+  margin: auto;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.library-composer .build-chat-chat {
+  background: none;
+}
+/* chat.css .cbox.pane: the board composer's fill is glass.css --glass-fill. */
+.library-composer aiur-composer {
+  --aiur-composer-bg: var(--glass-fill);
+}
+.library-composer
+  :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {
+  display: none;
+}
+/* The board shows the composer only while no panel is open (showComposer: !showPanel). */
+body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-workspace-chat.library-composer {
+  display: none;
 }
