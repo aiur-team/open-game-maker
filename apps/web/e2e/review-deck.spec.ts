@@ -375,8 +375,8 @@ test('opens questions from the rows, keeps each draft and answers one by swipe',
   await expect(rows.getByRole('link', { name: 'Which of these two voices…, open' })).toBeVisible();
   const lookThumb = rows.getByRole('link', { name: 'Pick the Blobs look, open' }).locator('img');
   await expect.poll(() => lookThumb.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  // The review is the glossy surface: the glows sit behind it, not a flat panel.
-  await expect(page.locator('.review-screen .glow-backdrop span')).toHaveCount(5);
+  // The glossy surface: the ReportReviewList board's four canvas glows sit behind it, not a flat panel.
+  await expect(page.locator('.review-screen .canvas-glow-backdrop span')).toHaveCount(4);
   await capture(page, testInfo, 'rows-open');
 
   // Open the look and judge two of its cards.
