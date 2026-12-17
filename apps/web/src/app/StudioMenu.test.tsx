@@ -10,7 +10,6 @@ import { EditorChrome } from '../features/editor/EditorChrome';
 import type { EditorSessionState } from '../features/editor/session';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
-import { enterComposerText } from '../features/build-chat/composer.testing';
 
 import { useDeckDraft, useReviewDraft } from '../features/commands-inbox/drafts';
 import { GameMenuProvider, useGameMenu, useGameMenuControls, type GameMenuControls } from './GameMenu';
@@ -666,13 +665,25 @@ describe('StudioMenu', () => {
     await waitFor(() => expect(screen.getByTestId('global-menu-state')).toHaveTextContent('false'));
   });
 
-  it('uses the game bug composer and sends its log from the player menu', async () => {
+  it('opens the play sheet for Report a bug before the game is ready and sends its log', async () => {
+    // #3038: the app menu showed a smaller "File a bug" panel; it must open the same sheet as the pause menu.
     state.session = { data: { user: { id: 'user-1' } } };
     state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
     const file = vi.fn().mockResolvedValue({});
     function GameControls() {
       const controls = useMemo(
-        () => ({ actions: [], extras: [], bug: { file, readLog: () => 'frame log', captureStills: async () => [] } }),
+        () => ({
+          actions: [],
+          extras: [],
+          bug: {
+            file,
+            readLog: () => 'frame log',
+            captureStills: async () => [],
+            gameTitle: 'Goblin Cellar',
+            version: '142.0.0',
+            privateIssue: true,
+          },
+        }),
         [],
       );
       useGameMenuControls(controls);
@@ -688,11 +699,22 @@ describe('StudioMenu', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    expect(screen.getByText(/game\.log/)).toBeVisible();
-    const send = enterComposerText('The gate froze');
-    await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
+    const sheet = screen.getByRole('dialog', { name: 'Report a bug' });
+    expect(within(sheet).getByText('Goblin Cellar · 142.0.0')).toBeVisible();
+    expect(within(sheet).getByText('Logs')).toBeVisible();
+    expect(within(sheet).getByText('Private issue')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'File a bug' })).not.toBeInTheDocument();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'The gate froze' },
+    });
+    const send = within(sheet).getByRole('button', { name: 'Send' });
+    await waitFor(() => expect(send).toBeEnabled());
     fireEvent.click(send);
-    await waitFor(() => expect(file).toHaveBeenCalledWith('The gate froze', 'frame log', expect.any(String), []));
+    await waitFor(() =>
+      expect(file).toHaveBeenCalledWith('The gate froze', 'frame log', expect.any(String), [], undefined, {
+        signal: expect.any(AbortSignal),
+      }),
+    );
   });
 
   it('opens a sheet on the title with a report entry and no signed-in links', () => {

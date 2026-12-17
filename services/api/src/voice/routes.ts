@@ -83,6 +83,10 @@ function isNewGameDictation(target: VoiceTokenRequest['target']): boolean {
   );
 }
 
+function isBugReportDictation(c: Context<ApiBindings>, target: VoiceTokenRequest['target']): boolean {
+  return target.kind === 'edit' && !target.job_id && !target.branch_id && c.req.query('briefing') === 'false';
+}
+
 async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) {
   const principal = requirePrincipal(c, ['user']);
   const { target, executor_point, executor_resume } = await parseBody(c, VoiceTokenRequest);
@@ -120,6 +124,12 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
   // moment (#2284). This reserved target is dictation-only and needs only the right to start a game.
   if (coreDictation && isNewGameDictation(target)) {
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
+    return { principal, target };
+  }
+  // A bug report is voice-first for every player (#3038). Without a briefing, a dictation token only returns the
+  // caller's own words to the caller, so the right to play the game is enough.
+  if (coreDictation && isBugReportDictation(c, target)) {
+    authorizedGameById(c, 'game.play', target.game_id);
     return { principal, target };
   }
   if (target.kind === 'scope') {
