@@ -12,6 +12,7 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 
 ## Rules that never bend
 
+- **A UI screen is never an image mock:** its rungs run on its board ([design-port.md](../gm-core/references/design-port.md)).
 - **Only the broker generates** (see "Generation" below for every generator).
 - **Real pack references on every image** (creator, 2026-11-21: "the agent did not upload any pack assets so the images
   don't look anything like the actual in game assets"): 2+ `--ref` files under `assets-local/packs/` or

@@ -41,6 +41,7 @@ what OGM puts in it.
 
 ## What a round shows
 
+- **A board port** shows board | build | diff heat map per state and its difference list ([design-port.md](../gm-core/references/design-port.md)).
 - **The thing itself on every option:** a still, clip, audio file or playable slice, never words alone. Motion is a
   short seamless MP4 or GIF that plays muted; sound is a playable audio file; a screen option is a rendered mock of the
   real screen in the game's look, never a bare layout sketch. Phone first; each item readable (at least 150 px); the

@@ -88,6 +88,10 @@ export type UserDirectory = {
 };
 export interface IssueStateWriter {
   close?(repo: string, issue: number): Promise<void>;
+  create?(
+    repo: string,
+    issue: { title: string; body: string; labels: string[] },
+  ): Promise<{ number: number; url: string }>;
   findByMarkers?(repo: string, jobId: string, key: string): Promise<{ number: number } | null>;
   setStateLabel(repo: string, issue: number, state: 'cancelled', prefix?: string): Promise<void>;
 }
