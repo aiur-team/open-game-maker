@@ -10,23 +10,24 @@ export type ControlRow = { action: string; label: string; glyphs: ControlGlyph[]
 type Inputs = GameManifest['inputs'];
 type PortablePad = Parameters<typeof bindControlSet>[0]['portablePad'];
 
+/* Pad glyphs copy the GameControls board (GameControls.dc.html:41-43): a 24 grid, 1.6 strokes, round joins. */
 const svg = (body: string) =>
-  `<svg viewBox="0 0 256 256" width="100%" height="100%" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="16">${body}</g></svg>`;
-const STICK = svg('<circle cx="128" cy="128" r="100"/><circle cx="128" cy="128" r="48" fill="currentColor"/>');
+  `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${body}</g></svg>`;
+const STICK = svg('<circle cx="12" cy="12" r="9.4"/><circle cx="12" cy="12" r="4.2" fill="currentColor"/>');
 /* The host reads the D-pad with the left-stick action, so that row shows the D-pad (GameControls artboard). */
-const DPAD = svg('<path d="M96 32h64v64h64v64h-64v64H96v-64H32V96h64Z"/>');
+const DPAD = svg('<path d="M9 2.5h6v6.5h6.5v6H15v6.5H9V15H2.5V9H9z"/>');
 const FACE = ['north', 'east', 'south', 'west'] as const;
 const FACE_POINTS = [
-  [128, 52],
-  [204, 128],
-  [128, 204],
-  [52, 128],
+  [12, 4.6],
+  [19.4, 12],
+  [12, 19.4],
+  [4.6, 12],
 ];
 const faceGlyph = (lit: readonly string[]) =>
   svg(
     FACE.map((position, index) => {
       const [x, y] = FACE_POINTS[index]!;
-      return `<circle cx="${x}" cy="${y}" r="34"${lit.includes(position) ? ' fill="currentColor"' : ''}/>`;
+      return `<circle cx="${x}" cy="${y}" r="3.4"${lit.includes(position) ? ' fill="currentColor"' : ''}/>`;
     }).join(''),
   );
 const PAD_NAMES: Record<string, string> = {

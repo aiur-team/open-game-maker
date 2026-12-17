@@ -13,7 +13,7 @@ async function background(button: Locator) {
   });
 }
 
-test('in-game controls share the phone icons and saved selection', async ({ page, hasTouch }) => {
+test('in-game controls share the board text modes and saved selection', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
@@ -33,17 +33,17 @@ test('in-game controls share the phone icons and saved selection', async ({ page
   await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Controls', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Controls' });
-  const controls = dialog.getByRole('group', { name: 'On-screen controls' });
+  const controls = dialog.getByRole('group', { name: 'On-screen' });
   const dialogBox = await dialog.boundingBox();
   expect(dialogBox).not.toBeNull();
-  for (const name of ['Automatic', 'Show', 'Hide']) {
+  /* GameControls.dc.html:37 and glass.css .seg button: text segments 40px tall (Kevin 2026-12-17, copy the board). */
+  for (const name of ['Auto', 'Show', 'Hide']) {
     const button = controls.getByRole('button', { name, exact: true });
-    await expect(button).toBeVisible();
-    await expect(button.locator('svg')).toBeVisible();
+    await expect(button).toHaveText(name);
     const box = await button.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBe(40);
     expect(box!.x).toBeGreaterThanOrEqual(dialogBox!.x);
     expect(box!.x + box!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width);
   }
@@ -53,16 +53,17 @@ test('in-game controls share the phone icons and saved selection', async ({ page
   await expect(hide).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('button', { name: 'Left' })).toBeDisabled();
   await page.goto('/settings');
-  await expect(
-    page.getByRole('group', { name: 'On-screen controls' }).getByRole('button', { name: 'Hide' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'On-screen' }).getByRole('button', { name: 'Hide' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 for (const size of [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
 ]) {
-  test(`on-screen controls are accessible icon buttons at ${size.width}px`, async ({ page, hasTouch }, testInfo) => {
+  test(`on-screen controls are the board's text segments at ${size.width}px`, async ({ page, hasTouch }, testInfo) => {
     await page.setViewportSize(size);
     await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
     await installAuthRoutes(page, { signedIn: true });
@@ -72,20 +73,19 @@ for (const size of [
     });
     await page.goto('/settings');
 
-    const controls = page.getByRole('group', { name: 'On-screen controls' });
-    const automatic = controls.getByRole('button', { name: 'Automatic', exact: true });
+    const controls = page.getByRole('group', { name: 'On-screen' });
+    const automatic = controls.getByRole('button', { name: 'Auto', exact: true });
     const show = controls.getByRole('button', { name: 'Show', exact: true });
     const hide = controls.getByRole('button', { name: 'Hide', exact: true });
     const buttons = [automatic, show, hide];
 
     for (const button of buttons) {
       await expect(button).toBeVisible({ timeout: 4000 });
-      await expect(button.locator('svg')).toBeVisible();
-      await expect(button).toHaveText('');
+      await expect(button.locator('svg')).toHaveCount(0);
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBe(40);
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
     }

@@ -1,20 +1,19 @@
-.game-control-row {
-  justify-content: space-between;
-  gap: 12px;
-  font: 600 16px / 1.2 var(--m-display);
+/* GameControls.dc.html:23 and glass.css .ulist .t: a 16px display title that fills the row. */
+.game-control-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.game-control-glyphs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
-}
-
+/* GameControls.dc.html:41-43: 26px glyphs in ink. */
 .game-control-icon,
 .game-control-icon svg {
   display: block;
+  flex: none;
   width: 26px;
   height: 26px;
+  color: var(--ogm-ink-ink);
 }

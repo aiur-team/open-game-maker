@@ -15,7 +15,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function openControls() {
+function openControls(onResume = vi.fn()) {
   const stop = () => vi.fn(() => vi.fn());
   const frame = {
     onEvent: stop(),
@@ -36,7 +36,7 @@ function openControls() {
         saves={false}
         actions={actions}
         controlBindings={defaults}
-        onResume={vi.fn()}
+        onResume={onResume}
       />
     </MemoryRouter>,
   );
@@ -167,13 +167,24 @@ it('lists each declared control once and shows glyphs for the current input', as
   expect(list.queryByLabelText('Space')).not.toBeInTheDocument();
 });
 
+/* Kevin 2026-12-17: copy the GameControls board exactly (GameControls.dc.html:29-38), which supersedes the
+   earlier icon modes. */
+it('opens Controls as the board sheet with Back, Close and text On-screen modes', () => {
+  const onResume = vi.fn();
+  openControls(onResume);
+  const sheet = screen.getByRole('dialog', { name: 'Controls' });
+  expect(sheet).toHaveClass('ogm-glass-sheet', 'game-controls-sheet');
+  expect(within(sheet).getByRole('group', { name: 'On-screen' })).toHaveTextContent('AutoShowHide');
+  expect(within(sheet).getByText('Buttons')).toBeVisible();
+  fireEvent.keyDown(sheet, { key: 'Escape' });
+  expect(screen.getByRole('dialog', { name: 'More' })).toBeVisible();
+  fireEvent.click(screen.getByText('Controls'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Controls' })).getByRole('button', { name: 'Close' }));
+  expect(onResume).toHaveBeenCalledOnce();
+});
+
 it('shares on-screen controls with the game host and keeps side controls disabled when hidden', async () => {
   const frame = openControls();
-  for (const name of ['Automatic', 'Show', 'Hide']) {
-    const button = screen.getByRole('button', { name });
-    expect(button.querySelector('svg')).not.toBeNull();
-    expect(button.textContent).toBe('');
-  }
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
   await waitFor(() =>
     expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ onScreenControls: 'hide' })),

@@ -107,7 +107,7 @@ it('switches and persists the app theme from settings', () => {
 it('builds its rows and Sign out from the UI library (core #2423)', () => {
   open();
   expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-row', 'ogm-glass-menu-item');
-  expect(screen.getByRole('group', { name: 'Touch buttons side' }).closest('.settings-row')).toHaveClass(
+  expect(screen.getByRole('group', { name: 'Touch button side' }).closest('.settings-row')).toHaveClass(
     'ogm-glass-row',
   );
 });
@@ -183,8 +183,8 @@ it('keeps Private selected if browser storage is unavailable', async () => {
 
 it('persists on-screen control visibility and disables the side selector while hidden', () => {
   open();
-  const modes = screen.getByRole('group', { name: 'On-screen controls' });
-  expect(within(modes).getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true');
+  const modes = screen.getByRole('group', { name: 'On-screen' });
+  expect(within(modes).getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(modes).getByRole('button', { name: 'Hide' }));
   expect(loadSettings()).toMatchObject({ onScreenControls: 'hide' });
   expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
@@ -216,7 +216,7 @@ it('opens the game controls below the same preferences chosen in Settings', asyn
   );
   await openSettingsSection('Controls');
   const controls = screen.getByRole('list', { name: 'Game controls' });
-  const modes = screen.getByRole('group', { name: 'On-screen controls' });
+  const modes = screen.getByRole('group', { name: 'On-screen' });
   /* GameControls artboard: the shared preferences sit above the game's list. */
   expect(modes.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(modes).getByRole('button', { name: 'Show', pressed: true })).toBeVisible();

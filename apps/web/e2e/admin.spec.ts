@@ -265,7 +265,7 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   const displayName = page.getByRole('textbox', { name: 'Name' });
   await expect(displayName).toHaveValue(ownerName);
   await expectFlatInput(displayName);
-  const left = page.getByRole('group', { name: 'Touch buttons side' }).getByRole('button', { name: 'Left' });
+  const left = page.getByRole('group', { name: 'Touch button side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');

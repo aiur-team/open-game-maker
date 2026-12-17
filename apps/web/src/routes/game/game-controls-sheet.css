@@ -1,0 +1,69 @@
+/* GameControls.dc.html:28-29 with glass.css .sheet and .scrim: the sheet starts 60px down, 10px from the other edges. */
+.game-controls-scrim {
+  pointer-events: auto;
+}
+
+.ogm-glass-sheet.game-controls-sheet {
+  top: max(60px, var(--safe-t, 0px));
+  right: max(10px, var(--safe-r, 0px));
+  bottom: max(10px, var(--safe-b, 0px));
+  left: max(10px, var(--safe-l, 0px));
+  overflow: hidden;
+}
+
+/* GameControls.dc.html:17-18: .gc-hd and its .h2 title. */
+.game-controls-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 10px;
+}
+
+.game-controls-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ogm-ink-ink);
+  font: 600 calc(24px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+  overflow-wrap: anywhere;
+}
+
+/* GameControls.dc.html:35: padding 4px 14px 16px, a column with 16px gaps. */
+.game-controls-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 4px 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.game-controls-body > * {
+  flex: none;
+}
+
+/* GameControls.dc.html:19-21: .grp joins its rows into one card with a hairline between them. */
+.game-controls-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+}
+
+.game-controls-group > .ogm-glass-row {
+  border-radius: 0;
+}
+
+.game-controls-group > .ogm-glass-row:not(:last-child) {
+  border-bottom-color: transparent;
+}
+
+.game-controls-group > .ogm-glass-row:first-child {
+  border-radius: var(--ogm-component-row-radius) var(--ogm-component-row-radius) 0 0;
+}
+
+.game-controls-group > .ogm-glass-row:last-child {
+  border-radius: 0 0 var(--ogm-component-row-radius) var(--ogm-component-row-radius);
+}
