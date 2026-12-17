@@ -1,0 +1,113 @@
+/* New Game Look tiles (LookTile), copied from the NgLook board: tokens from docs/design/ux-canvas/project/glass.css:5-14
+   (the ones these rules read) and catalogue.css:4; rules from catalogue.css:53-54 (.ngames), 79-86 (.look) and the
+   .ngames rim from 118 and 121-123. */
+.cat {
+  --ink: #f2ead6;
+  --muted: #c4beb0;
+  --card-fill: rgba(14, 13, 20, 0.3);
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+  --acc: #74c8ed;
+  --acc-ink: #0f1a22;
+  --lt: rgba(255, 255, 255, 0.3);
+  --dk: rgba(0, 0, 0, 0.42);
+  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.cat .ngames {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  border: 1px solid;
+  /* catalogue.css:118 replaces 54's split border-color with the blended ::before rim. */
+  border-color: transparent;
+  --rim: 50%;
+  background: rgba(15, 14, 22, 0.82);
+  color: var(--acc);
+  font: 800 12px/1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.cat .ngames::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--lt), var(--dk) var(--rim), var(--dk) calc(100% - var(--rim)), var(--lt));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.cat .look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.cat .look .im {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1a1824;
+  border: 1px solid;
+  border-color: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.cat .look .im img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cat .look .im img.px {
+  image-rendering: pixelated;
+  object-fit: contain;
+  padding: 10%;
+}
+.cat .look .im img.mdl {
+  object-fit: contain;
+  transform: scale(1.2);
+}
+.cat .look .im.other {
+  color: var(--muted);
+  background: var(--card-fill);
+}
+.cat .look .nm {
+  font: 600 17px/1.1 var(--display);
+  padding: 0 4px;
+}
+.cat .look.on .im {
+  box-shadow:
+    0 0 0 3px var(--acc),
+    0 4px 12px rgba(0, 0, 0, 0.25);
+}
+/* App-only: the board's Other plus is a 34 px svg; family icons stand in when a family has no art yet. */
+.cat .look .im > .icon,
+.cat .look .im > .icon svg {
+  width: 34px;
+  height: 34px;
+}
+/* App-only: New Game's scrolling body clips sideways; give the 3 px selected ring room at the edge tiles. */
+.new-game-screen[data-frame='canvas'] .new-game-body[data-step='family'] {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}

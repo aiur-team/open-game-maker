@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, React
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-review.css';
+import './look-tile.css';
 
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
