@@ -41,7 +41,7 @@ const server = createServer((req, res) => {
     res.end(
       JSON.stringify({
         cookie: { name: '__Secure-better-auth.session_token', value: 'QA-COOKIE' },
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
       }),
     );
   });
@@ -65,6 +65,13 @@ assert_eq 600 "$(stat -c %a "$state")" 'storage state is mode 600'
 assert_eq 700 "$(stat -c %a "$(dirname "$state")")" 'its directory is mode 700'
 assert_grep '"value":"QA-COOKIE"' "$state"
 assert_grep '"domain":"app.example.test"' "$state"
+node - "$state" <<'NODE'
+const { readFileSync } = require('node:fs');
+const { cookies } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+if (typeof cookies[0]?.expires !== 'number' || !(cookies[0].expires > Date.now() / 1000)) {
+  throw new Error('QA storage cookie must have a future numeric expiry');
+}
+NODE
 assert_not_grep 'QA-COOKIE' "$scratch/out"
 
 printf 'OGM_WEB_PREVIEW_ORIGIN=https://preview.example.test:8444\n' > "$OGM_ENV_DIR/web.env"
