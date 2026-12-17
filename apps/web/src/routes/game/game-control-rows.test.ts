@@ -23,7 +23,7 @@ describe('gameControlRows', () => {
       },
     } as unknown as Inputs;
     expect(glyphLabels(inputs, 'gamepad')).toEqual({
-      Move: ['Left stick'],
+      Move: ['Left stick or D-pad'],
       Click: ['Bottom button'],
       'Right-click': ['Left button'],
       Drag: ['Top button'],

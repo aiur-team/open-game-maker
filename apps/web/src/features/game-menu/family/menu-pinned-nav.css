@@ -6,6 +6,9 @@
 .mf .mf-body {
   margin-top: -80px;
   padding: 84px 20px 22px;
+  /* Rows scroll under the clear header but fade out before they reach the title. */
+  -webkit-mask-image: var(--ogm-pinned-content-fade);
+  mask-image: var(--ogm-pinned-content-fade);
 }
 
 .mf .mf-close {
@@ -16,5 +19,7 @@
   .mf .mf-body {
     margin-top: -66px;
     padding: 68px 16px 14px;
+    -webkit-mask-image: var(--ogm-pinned-content-fade-short);
+    mask-image: var(--ogm-pinned-content-fade-short);
   }
 }

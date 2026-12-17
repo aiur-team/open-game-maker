@@ -1,5 +1,8 @@
 :root {
   --ogm-pinned-nav-fade: linear-gradient(to bottom, #000 60%, transparent);
+  /* Menu sheet content fades out under its clear header (portrait, then short landscape). */
+  --ogm-pinned-content-fade: linear-gradient(to bottom, transparent 64px, #000 84px);
+  --ogm-pinned-content-fade-short: linear-gradient(to bottom, transparent 52px, #000 68px);
   /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
      a flat dark and a flat light grey. */
   --ui-specimen-colour:

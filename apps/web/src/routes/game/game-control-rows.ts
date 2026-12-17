@@ -13,6 +13,8 @@ type PortablePad = Parameters<typeof bindControlSet>[0]['portablePad'];
 const svg = (body: string) =>
   `<svg viewBox="0 0 256 256" width="100%" height="100%" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="16">${body}</g></svg>`;
 const STICK = svg('<circle cx="128" cy="128" r="100"/><circle cx="128" cy="128" r="48" fill="currentColor"/>');
+/* The host reads the D-pad with the left-stick action, so that row shows the D-pad (GameControls artboard). */
+const DPAD = svg('<path d="M96 32h64v64h64v64h-64v64H96v-64H32V96h64Z"/>');
 const FACE = ['north', 'east', 'south', 'west'] as const;
 const FACE_POINTS = [
   [128, 52],
@@ -80,8 +82,9 @@ const POINTER_KEYS: Record<string, string[]> = {
 
 function padGlyph(binding: string): ControlGlyph {
   const stick = /^(left|right)Stick[XY]?$/u.exec(binding);
+  if (binding === 'leftStick') return { label: 'Left stick or D-pad', svg: DPAD };
   if (stick) return { label: PAD_NAMES[`${stick[1]}Stick`]!, svg: STICK };
-  if (binding === 'dpad') return { label: PAD_NAMES.dpad!, key: '✛' };
+  if (binding === 'dpad') return { label: PAD_NAMES.dpad!, svg: DPAD };
   if (binding === 'faceDiamond') return { label: PAD_NAMES[binding]!, svg: faceGlyph(FACE) };
   if (PAD_NAMES[binding]) return { label: PAD_NAMES[binding], svg: faceGlyph([binding]) };
   return { label: PAD_KEYS[binding] ?? binding, key: PAD_KEYS[binding] ?? binding };
