@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 
 import type { AppDeps } from '../src/app/types.js';
 import { ensureMainBranch } from '../src/design/store.js';
@@ -16,7 +17,7 @@ export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
       branchId: branch.id,
       buildId,
       headRev: 0,
-      sha256: 'c'.repeat(64),
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
       entriesJson: '[]',
       entityOpsJson: '[]',
       createdAt: publishedAt,

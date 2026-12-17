@@ -88,7 +88,8 @@ Standalone npm build recipes are described in the [operator runbook](../ops/runb
 ## Post a review round
 
 ```text
-gm review post <submission.json> [--allow-long-clip] [--game <slug>]
+gm review post <submission.json> [--allow-long-clip] [--game <slug>] [--screen <id>]
+gm review card-check <card.json> [--games-root <Open-Games checkout>]
 ```
 
 In a configured worker workspace, the submission uses that ticket's scoped relay credential. For a standalone host
@@ -98,8 +99,15 @@ For a live gameplay round, run `gm live-build` first and use a build media item 
 
 After applying clear notes from an unchecked Re-review verdict, run `gm review changed <ticket> <round-id-or-preview-id> <commit-sha> <pr-number>` from the ticket workspace. Keep the PR limited to those notes, include `Changed per notes: <round-id>` in its body, and reference only that ticket. The PR head must match the commit; the review settles after the PR merges. If the notes are ambiguous or Re-review was checked, post another round instead.
 
-Host merge tools can call `gm review close-check <game> <ticket> <sha>` before closing a ticket. It exits successfully
-only when the API confirms that the ticket's review phases permit closure; missing configuration and API errors refuse it.
+`gm review card-check` checks a staged PR-look card's creator quotes, response coverage and comparison evidence. The
+host relay passes a trusted Open-Games checkout to resolve locked screens. `gm review post` checks comparison receipts
+against its game inventory and uploads the matching stills first. The Executor confirms the responses answer Kevin's
+requests before relaying the card.
+
+Host merge tools use `gm review close-check <game> <ticket> <sha>` to confirm that review phases permit closure. A
+ticket marked `Real-path proof required: <flow>` uses `Refs` in its PR. Before closing it, watch the recording from the
+signed-in preview or phone and pass `--closing-comment <file>` to `gm review close-check`. The file must include
+`Real-path proof: <HTTPS recording link>`. Use that same text in the closing comment.
 
 A review Command can also be tied to the round with `gm decide --key <round-id> --choice-kind verdict` and the explicit
 option IDs `approved`, `needs_work`, and `kill`, each carrying the same preview. Only the game owner's answer is applied to the round.
@@ -271,6 +279,8 @@ gm check portable [--profile <profile>] [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
+gm check approved-state [--game <slug>] [--base <ref>] [--dist <dir>] [--out <dir>] [--screen <id>]
+gm check approved-state --capture-reference <capture.json> --out <dir>
 gm check audio --file <audio-file> [--json]
 gm images compose
 gm images record <composite> --from <image-record.json>
@@ -408,6 +418,11 @@ the entry's `reuse` record. An answer the creator gave in a game chat, ticket co
 with `--quote` (their words, verbatim) and `--source` (a link to the message), optionally `--at` for when it was said;
 it may answer an `open` entry and refuses an `answered` one. `gm decisions sync` reads answered review maps from the local
 Aiur API and records likes and notes for raised decisions in `decisions.json`.
+
+Use `gm decisions answer <id> --quote <text> --source <link> --approval <record.json>` to record an approved screen
+or media asset. `gm check approved-state` reads the trusted base, checks preserved media bytes, and compares approved
+screen regions with a new capture from the built game. `--capture-reference` captures a baseline with the same
+renderer and writes its hash. See the [decision inventory fields](../../skills/gm-core/references/decision-inventory.md#approved-state-and-media).
 
 `gm check boot` serves the build and checks readiness and visible frames at phone and landscape sizes. Frames with
 more than 98% of pixels near one color fail, unless the largest canvas (covering at least a fifth of the viewport)

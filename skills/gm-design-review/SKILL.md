@@ -62,6 +62,7 @@ what OGM puts in it.
   Command, or one multi-question Command when the creator judges each option separately.
 - **A clip shows its moment:** an on-screen caption at the moment that matters, slowed or paused there, plus a
   before/after pair (Kevin, 2026-11-09).
+- Quote and answer Kevin's latest asks, then show the [approved baseline](references/approved-rounds.md) beside the new still.
 - **Plain words, linked sources:** say what a ticket is, never a bare number (at most in parentheses); link every pack,
   tool or vendor you name to its store or source page and a preview (Kevin, 2026-11-24, 2026-11-25).
 - **Experiments get one card:** bake-off arms post no creator cards between rounds; one final side-by-side card shows
@@ -109,6 +110,7 @@ what OGM puts in it.
 
 - **Approve** moves the ticket up a step automatically (`gm-design-loop`, "The system moves the steps"). An approval
   that carries a note ("looks good, but add X") is a change request first: do X as the next round on this step.
+- [Record exactly what Kevin approved](references/approved-rounds.md#record-approval).
 - **Needs changes with Re-review ticked:** another round on the same step.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add
@@ -120,14 +122,8 @@ what OGM puts in it.
   the same turn with `gm decisions answer <id> [<label>] --quote "<his words>" --source <link>`, verbatim, so no later
   worker asks it again (gm-core `references/decision-inventory.md`).
 - Carry every earlier note forward; never close one while it is unmet.
-- **An answer is kept.** Before raising any creator Command, read the game's decision inventory
-  (`games/<slug>/docs/decisions.json`, else `docs/<slug>/decisions.json`) and the ticket's relay comments. An
-  `answered` decision is never asked again unless the creator ticked Re-review: `gm decisions raise` and
-  `gm decide --decision <id>` refuse an answered id or the exact same question, also when it was answered in the app or
-  relayed onto the ticket as an `## Answered decision` (`--revisit` only for Re-review), and
-  `gm decide` prints a warning when its topic already holds an answer. A proof or rerun round shows his kept picks as fixed, asks only about the new options
-  and says so in the question; a ticket that says "re-run round X as proof" means "prove with the new search beside
-  his kept picks" (Kevin, 2026-12-06: "i've already approved this … find reason for duplicate").
+- Keep [answered decisions](references/approved-rounds.md#keep-answered-decisions) until Kevin requests Re-review.
+- Require a [real-path recording](references/approved-rounds.md#closing-a-proof-of-works-ticket) before closing a proof-of-works ticket.
 
 ## Who else acts
 
@@ -135,7 +131,8 @@ what OGM puts in it.
   overturn), puts every round on the review page as a card, relays his picks back, and owns answers that reach beyond
   your ticket (`../gm-new-game/references/answer-routing.md`).
 - Before his verdict, a round goes back only for objective defects (missing images, an original not attached, fewer
-  options than asked, scale off by a large factor, pixels unchanged since the last round); look and taste are his call.
+  options than asked, scale off by a large factor, pixels unchanged since the last round). The Executor also sends it
+  back when the quotes are stale or a request is unanswered. Kevin judges the look and feel.
 - **You** never wait on any of that: keep building the recommendation.
 
 ## Other skills and tools
