@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { listGameCommandRefs } from '../commands/list.js';
 import type { GameRow } from '../games/games.js';
 import { insertNotification } from '../notify/store.js';
+import { createCreatorEditRounds } from '../game-conversation/live-rounds.js';
 import { latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { REVIEW_NOTIFICATION_COOLDOWN_MS } from './notification-cooldown.js';
 
@@ -107,14 +108,17 @@ export function createReadyReviewNotifier(
     commands?: (game: GameRow) => Promise<readonly CommandRef[]>;
     deliver(notification: Notification): Promise<void>;
     now?: () => Date;
+    raiseRounds?: () => Promise<void>;
   },
 ) {
   let running = false;
   const commands = options.commands ?? ((game: GameRow) => listGameCommandRefs(deps, game));
+  const raiseRounds = options.raiseRounds ?? createCreatorEditRounds(deps);
   return async () => {
     if (running) return;
     running = true;
     try {
+      await raiseRounds();
       const games = deps.db.select().from(schema.games).all();
       const commandsByGame = new Map<string, readonly CommandRef[]>();
       for (const game of games) {

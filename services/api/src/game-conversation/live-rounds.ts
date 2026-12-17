@@ -1,0 +1,141 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { and, desc, eq, like } from 'drizzle-orm';
+import { liveGeneration } from '@ogm/games-host/live-files';
+import { schema } from '@ogm/db';
+
+import type { AppDeps } from '../app/types.js';
+import { currentLiveVersion } from '../previews/live.js';
+import { grantedLiveWorkspace, liveWorkspaceReady } from '../previews/live-workspace.js';
+import { createGmRunner, gmBin } from '../releases/rights.js';
+import { postRound } from '../review-rounds/store.js';
+import { PREFIX, readRecord, writeRecord } from './creator-edit.js';
+
+export type StillCapture = (dist: string) => Promise<Buffer>;
+
+/** A phone-portrait still of a built generation, through the app shell `gm look` capture. */
+export const captureLiveStill: StillCapture = async (dist) => {
+  const out = await mkdtemp(join(tmpdir(), 'creator-edit-still-'));
+  try {
+    const result = await createGmRunner(gmBin)({
+      cwd: out,
+      args: ['look', 'shell', '--dist', dist, '--out', out, '--timeout', '240'],
+    });
+    if (result.code !== 0) throw new Error('still_capture_failed');
+    return await readFile(join(out, 'play-390x844.png'));
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+};
+
+const categories = ['art', 'gameplay', 'sound'] as const;
+const exec = promisify(execFile);
+
+// The workspace commit the generation was built on; the review sync reads tracks at a commit, never a generation id.
+async function workspaceHead(workspace: string): Promise<string | null> {
+  const head = await exec('git', ['-C', workspace, 'rev-parse', '--verify', 'HEAD^{commit}'], { timeout: 15_000 })
+    .then((result) => result.stdout.trim())
+    .catch(() => '');
+  return /^[a-f0-9]{40}$/u.test(head) ? head : null;
+}
+
+/**
+ * Each new live generation of a creator-edit ticket raises one review round with the live link and a still. The
+ * ready-review notifier runs this before its scan, so the push goes out in the same pass. The newer round supersedes
+ * the open one for the same ticket (`latestRoundForTicket`).
+ */
+export function createCreatorEditRounds(deps: AppDeps, options: { capture?: StillCapture; home?: string } = {}) {
+  const capture = options.capture ?? captureLiveStill;
+  const home = options.home ?? homedir();
+  let running = false;
+  return async () => {
+    if (running) return;
+    running = true;
+    try {
+      const rows = deps.db
+        .select()
+        .from(schema.appMeta)
+        .where(like(schema.appMeta.key, `${PREFIX}%`))
+        .all();
+      for (const row of rows) {
+        const turnId = row.key.slice(PREFIX.length);
+        try {
+          await raiseRound(deps, turnId, capture, home);
+        } catch (error) {
+          deps.log({ event: 'creator_edit_round_error', turnId, error: (error as Error).name });
+        }
+      }
+    } finally {
+      running = false;
+    }
+  };
+}
+
+async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, home: string): Promise<boolean> {
+  const record = readRecord(deps.db, turnId);
+  if (record?.state !== 'filed') return false;
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, record.gameId)).get();
+  if (!game?.slug || !game.githubOwner || !game.githubRepo || game.githubPath == null) return false;
+  // Read the generation from the granted workspace first; only a new one costs a tracker lookup and a capture.
+  const workspace = await grantedLiveWorkspace(record.repo.toLowerCase(), record.ticket, game.slug, home);
+  if (!workspace || !(await liveWorkspaceReady(workspace, game.githubPath))) return false;
+  const live = join(resolve(workspace, game.githubPath), '.gm', 'live');
+  const version = await liveGeneration(live);
+  if (!version || version === record.version) return false;
+  if ((await currentLiveVersion(deps, game, record.ticket, home).catch(() => null)) !== version) return false;
+  const sha = (await workspaceHead(workspace)) ?? version;
+  let still: string | null = null;
+  try {
+    still = (await deps.blobStore.put(await capture(join(live, 'versions', version)), 'image/png')).hash;
+  } catch (error) {
+    // The live link alone still lets the creator play the change; the card goes up without a still.
+    deps.log({ event: 'creator_edit_still_error', gameId: game.id, error: (error as Error).name });
+  }
+  const id = randomUUID();
+  const track = `creator-edit-${record.ticket}`;
+  const category = categories.find((item) => item === record.category) ?? 'art';
+  return deps.db.transaction((tx) => {
+    const current = readRecord(tx, turnId);
+    if (current?.state !== 'filed' || current.version === version) return false;
+    const previous = tx
+      .select({ round: schema.reviewRounds.round })
+      .from(schema.reviewRounds)
+      .where(
+        and(
+          eq(schema.reviewRounds.gameId, game.id),
+          eq(schema.reviewRounds.track, track),
+          eq(schema.reviewRounds.phase, 'mock'),
+        ),
+      )
+      .orderBy(desc(schema.reviewRounds.round))
+      .get();
+    postRound(tx, {
+      id,
+      gameId: game.id,
+      track,
+      phase: 'mock',
+      category,
+      round: (previous?.round ?? 0) + 1,
+      ticket: record.ticket,
+      sha,
+      media: JSON.stringify([
+        { kind: 'build', ref: `live-${id}` },
+        ...(still ? [{ kind: 'still', ref: still, viewport: 'phone-portrait' }] : []),
+      ]),
+      postedAt: new Date().toISOString(),
+    });
+    // The review sync reads a live round's track from this snapshot when the workspace has none.
+    tx.insert(schema.appMeta)
+      .values({
+        key: `review:track:${id}`,
+        value: JSON.stringify({ id: track, category, phases: [{ id: 'mock', template: 'creator-edit' }] }),
+      })
+      .run();
+    writeRecord(tx, turnId, { ...current, version, roundId: id });
+    return true;
+  });
+}

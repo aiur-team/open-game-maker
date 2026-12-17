@@ -1,0 +1,236 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AiurClient } from '@ogm/aiur-client';
+import { schema } from '@ogm/db';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
+import { createCreatorEditRounds } from '../src/game-conversation/live-rounds.js';
+import { createReadyReviewNotifier } from '../src/review-rounds/ready-notifications.js';
+import { createReviewSync } from '../src/review-rounds/runner.js';
+import { latestRoundForTicket } from '../src/review-rounds/store.js';
+import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
+
+vi.mock('../src/gameplay/policy.js', async (original) => ({
+  ...(await original<typeof import('../src/gameplay/policy.js')>()),
+  paidApisDuringGameplay: () => false,
+}));
+
+const owner = 'u_52000000-0000-4000-8000-000000000001';
+const gameId = 'g_52000000-0000-4000-8000-000000000002';
+const conversation = `/api/v1/games/${gameId}/conversation/messages?branch=main`;
+const rounds = `/api/v1/games/${gameId}/review-rounds`;
+const proposal = {
+  kind: 'feature',
+  complexity: 1,
+  plan: {
+    title: 'Wider camp road',
+    summary: 'Widen the road near the camp.',
+    scope: { included: ['camp road'], excluded: [] },
+    tickets: [{ key: 'road', skills: [], dependsOn: [], acceptanceCriteria: ['The bend is wider.'] }],
+  },
+} as const;
+const homes: string[] = [];
+afterEach(async () => {
+  for (const home of homes.splice(0)) await rm(home, { recursive: true, force: true });
+});
+
+async function setup() {
+  const home = await mkdtemp(join(tmpdir(), 'creator-edit-'));
+  homes.push(home);
+  const deps = makeDeps();
+  deps.config.gameConversationEnabled = true;
+  deps.config.instanceOwnerId = owner;
+  deps.gameConversation = {
+    answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }),
+  } satisfies GameConversationAdapter;
+  const create = vi.fn(async () => ({ number: 12, url: 'https://github.com/example/games/issues/12' }));
+  deps.registry.issueStateWriter = { setStateLabel: vi.fn(), create };
+  deps.registry.trackerTicket = vi.fn(async () => ({
+    ticket: '12',
+    title: 'Wider camp road',
+    labels: ['game:demo', 'lane:creator-edit'],
+    closedAt: null,
+    updatedAt: null,
+    outcome: '',
+    url: '',
+  }));
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: gameId,
+      ownerId: owner,
+      title: 'Demo',
+      slug: 'demo',
+      visibility: 'listed',
+      repoVisibility: 'private',
+      githubOwner: 'example',
+      githubRepo: 'games',
+      githubPath: 'games/demo',
+      createdAt: '2026-12-17T00:00:00.000Z',
+    })
+    .run();
+  installUsers(deps, [
+    { kind: 'user', userId: owner, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
+  ]);
+  const { app } = await makeApp(deps);
+  const post = (url: string, body: unknown) =>
+    app.request(url, {
+      method: 'POST',
+      headers: { ...asUser(owner), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  // The worker's granted workspace: the same layout `gm live-build` and the host grant write.
+  const workspace = join(home, 'workspace');
+  const live = join(workspace, 'games/demo/.gm/live');
+  const grants = join(home, '.config/ogm/preview-repos', createHash('sha256').update('example/games').digest('hex'));
+  await mkdir(join(grants, 'grants'), { recursive: true });
+  await writeFile(join(grants, 'secret'), 'fixture-secret');
+  await writeFile(
+    join(grants, 'grants', `${createHash('sha256').update(workspace).digest('hex')}.json`),
+    JSON.stringify({
+      repo: 'example/games',
+      ticket: '12',
+      game: 'demo',
+      workspace,
+      grant: '11111111-1111-1111-1111-111111111111',
+    }),
+  );
+  const generate = async (version: string) => {
+    await mkdir(join(live, 'versions', version, 'design'), { recursive: true });
+    await writeFile(join(live, 'versions', version, 'index.html'), '<title>Demo</title>');
+    await writeFile(
+      join(live, 'versions', version, 'design/design.json'),
+      JSON.stringify({ schemaVersion: 1, globals: {}, entities: {} }),
+    );
+    await unlink(join(live, 'current')).catch(() => undefined);
+    await symlink(`versions/${version}`, join(live, 'current'));
+  };
+  const capture = vi.fn(async (dist: string) => Buffer.from(`png of ${dist}`));
+  const deliver = vi.fn(async () => undefined);
+  const notify = createReadyReviewNotifier(deps, {
+    deliver,
+    commands: async () => [],
+    raiseRounds: createCreatorEditRounds(deps, { capture, home }),
+  });
+  return { app, deps, post, create, generate, capture, deliver, notify, live };
+}
+
+it("files one ticket for the owner's change request with his words, the view and his still", async () => {
+  const { app, deps, post, create } = await setup();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const still = (await deps.blobStore.put(png, 'image/png')).hash;
+  const unknown = `sha256:${'0'.repeat(64)}`;
+  const request = {
+    requestId: 'ask-1',
+    message: 'Change this map: widen the road <here>',
+    view: { scene: 'Camp', category: 'art', still },
+  };
+  const sent = await post(conversation, request);
+  expect(sent.status).toBe(200);
+  const turn = await sent.json();
+  expect(turn.ticket).toEqual({ state: 'working', number: 12, url: 'https://github.com/example/games/issues/12' });
+  expect(create).toHaveBeenCalledExactlyOnceWith('example/games', {
+    title: 'Wider camp road',
+    labels: ['game:demo', 'lane:creator-edit', 'phase:mock', 'model:low'],
+    body: expect.stringContaining('> Change this map: widen the road &lt;here>'),
+  });
+  const body = (create.mock.calls[0] as unknown as [string, { body: string }])[1].body;
+  expect(body).toContain('In view: scene `Camp`, category `art`');
+  expect(body).toContain(`/blobs/sha256/${still.slice(7)}`);
+
+  // A retried request, a history read and a confirm all reuse the ticket: no second ticket and no job.
+  expect((await (await post(conversation, request)).json()).ticket.number).toBe(12);
+  const confirmed = await post(`${conversation.replace('?', `/${turn.id}/confirm?`)}`, {});
+  expect((await confirmed.json()).jobId).toBeNull();
+  const history = await (await app.request(conversation, { headers: asUser(owner) })).json();
+  expect(history.messages).toMatchObject([{ id: turn.id, ticket: { state: 'working', number: 12 } }]);
+  expect(create).toHaveBeenCalledOnce();
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+
+  // A still that is not a stored image never reaches the ticket.
+  await post(conversation, { requestId: 'ask-2', message: 'And the bridge', view: { still: unknown } });
+  expect(create).toHaveBeenCalledTimes(2);
+  expect((create.mock.calls[1] as unknown as [string, { body: string }])[1].body).not.toContain('Still:');
+});
+
+it('raises one card per live generation with a still and the live link, and a newer generation supersedes it', async () => {
+  const { app, deps, post, generate, capture, deliver, notify, live } = await setup();
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await notify();
+  expect(deps.db.select().from(schema.reviewRounds).all()).toEqual([]);
+
+  const first = '11111111-1111-4111-8111-111111111111';
+  await generate(first);
+  await notify();
+  await notify();
+  const [round] = deps.db.select().from(schema.reviewRounds).all();
+  expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(1);
+  expect(capture).toHaveBeenCalledExactlyOnceWith(join(live, 'versions', first));
+  expect(JSON.parse(round!.media)).toEqual([
+    { kind: 'build', ref: `live-${round!.id}` },
+    { kind: 'still', ref: expect.stringMatching(/^sha256:/u), viewport: 'phone-portrait' },
+  ]);
+  expect(round).toMatchObject({ ticket: '12', phase: 'mock', category: 'art', verdict: null });
+  expect(deliver).toHaveBeenCalledOnce();
+  expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ userId: owner, kind: 'review.ready' }));
+  const turn = (await (await app.request(conversation, { headers: asUser(owner) })).json()).messages[0];
+  expect(turn.ticket.state).toBe('review');
+
+  deps.reviewLiveVersion = async () => first;
+  deps.reviewPlayGate = () => ({ state: 'pass', generation: first });
+  const card = (await (await app.request(rounds, { headers: asUser(owner) })).json()).rounds[0];
+  expect(card).toMatchObject({ id: round!.id, superseded: false, media: [{ kind: 'still' }] });
+  expect(card.playUrl).toContain(`/live/demo/12?generation=${first}`);
+
+  const second = '22222222-2222-4222-8222-222222222222';
+  await generate(second);
+  await notify();
+  const after = deps.db.select().from(schema.reviewRounds).all();
+  expect(after).toHaveLength(2);
+  const newer = latestRoundForTicket(deps.db, gameId, '12')!;
+  expect(newer.id).not.toBe(round!.id);
+  expect(newer.round).toBe(2);
+  const cards = (await (await app.request(rounds, { headers: asUser(owner) })).json()).rounds;
+  expect(cards).toMatchObject([
+    { id: newer.id, superseded: false },
+    { id: round!.id, superseded: true },
+  ]);
+});
+
+it('sends a thumbs down with words to the worker through the rework delivery', async () => {
+  const { app, post, deps, generate, notify } = await setup();
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await generate('11111111-1111-4111-8111-111111111111');
+  await notify();
+  const round = latestRoundForTicket(deps.db, gameId, '12')!;
+  const answered = await app.request(`${rounds}/${round.id}/answer`, {
+    method: 'POST',
+    headers: { ...asUser(owner), 'content-type': 'application/json' },
+    body: JSON.stringify({ verdict: 'needs_work', note: 'Make the road wider still' }),
+  });
+  expect(answered.status).toBe(200);
+  const rework = vi.fn().mockResolvedValue({});
+  const ticketTranscript = vi.fn().mockResolvedValue({ events: [], nextCursor: null });
+  const sync = createReviewSync({
+    db: deps.db,
+    issues: {
+      held: vi.fn().mockResolvedValue(false),
+      legacyStarted: vi.fn(),
+      integrated: vi.fn(),
+      setFidelity: vi.fn(),
+      close: vi.fn(),
+      cancel: vi.fn(),
+    },
+    clientForGame: async () => ({ rework, ticketTranscript }) as unknown as AiurClient,
+    log: () => {},
+  });
+  await sync();
+  expect(rework).toHaveBeenCalledOnce();
+  expect(JSON.stringify(rework.mock.calls[0])).toContain('Make the road wider still');
+});
