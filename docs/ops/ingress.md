@@ -202,10 +202,14 @@ https://games-staging.<games domain>/    Access bypassed; the games host's grant
 anything else                            404
 ```
 
-Safari keeps Access cookies out of sandboxed third-party frames, so the staging games hostname bypasses Access. Run the
-games host there with `OGM_ENFORCE_FRAME_ASSET_AUTH=true`: it then serves game bytes only to a grant, and refuses
-public, legacy and header-grant URLs without one. `apps/web/e2e/tunnel-preview.spec.ts` proves this in Chromium and
+Safari keeps Access cookies out of sandboxed third-party frames, so the staging games hostname bypasses Access. The
+games host then relies on its own grant check: `ogm-tunnel` refuses to start unless `OGM_ENFORCE_FRAME_ASSET_AUTH=true`
+is set in both `games.env` and `api.env`, so public, legacy and header-grant URLs without a grant are refused. `apps/web/e2e/tunnel-preview.spec.ts` proves this in Chromium and
 WebKit (`pnpm --dir apps/web exec playwright test --config playwright.tunnel.config.ts`).
+
+The preview build still frames games from `VITE_GAMES_ORIGIN` (today the Funnel `:10000` origin), because the API
+serving both the app and the preview mints game URLs for one games origin. Moving the preview's frames to
+`games-staging.<games domain>` belongs to the Funnel cutover (#3308); until then the tunnel preview needs Funnel on.
 
 Sign in on the tunnel with the emailed link or code. Passkeys stay bound to the prod hostname: the tunnel origin is never
 in `/.well-known/webauthn`.
@@ -213,8 +217,8 @@ in `/.well-known/webauthn`.
 | File | Line |
 |---|---|
 | `web.env` | `OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.<domain>` |
-| `games.env` | `OGM_GAMES_STAGING_ORIGIN=https://games-staging.<games domain>`; add the tunnel preview origin to `OGM_APP_ORIGIN` |
-| `api.env` | add the tunnel preview origin to `OGM_PREVIEW_ORIGINS` (sign-in, CORS, links and codes asked for there) |
+| `games.env` | `OGM_GAMES_STAGING_ORIGIN=https://games-staging.<games domain>`, `OGM_ENFORCE_FRAME_ASSET_AUTH=true`; add the tunnel preview origin to `OGM_APP_ORIGIN` |
+| `api.env` | `OGM_ENFORCE_FRAME_ASSET_AUTH=true`; add the tunnel preview origin to `OGM_PREVIEW_ORIGINS` (sign-in, CORS, links and codes asked for there) |
 | `~/.config/ogm/cloudflare/tunnel.token` | the tunnel token, mode `0600` |
 | `~/.config/ogm/cloudflare/access-allow.txt` | allowed addresses, one per line (`#` comments) |
 | `~/.config/ogm/cloudflare/account-id`, `api.token` | for `ogm-access --apply`: the account id and an API token with Access: Apps and Policies, Edit |

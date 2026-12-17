@@ -6,6 +6,8 @@
 # web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>).
 # games.env: OGM_GAMES_PORT and OGM_GAMES_STAGING_ORIGIN (https://games-staging.<games domain>).
 set -euo pipefail
+# A failed check inside $(render) must stop the script, not leave an empty hostname in the config.
+shopt -s inherit_errexit
 
 usage() {
   printf 'usage: ogm-tunnel render | run | audit\n' >&2
@@ -42,7 +44,7 @@ port() {
 host() {
   local found
   found=$(value "$1" "$2")
-  [[ $found =~ ^https://($3\.[a-z0-9-]+(\.[a-z0-9-]+)+)/?$ ]] || fail "set $2 in $1.env to https://$3.<domain>"
+  [[ $found =~ ^https://($3\.[a-z0-9-]+(\.[a-z0-9-]+)+)$ ]] || fail "set $2 in $1.env to https://$3.<domain>"
   printf '%s' "${BASH_REMATCH[1]}"
 }
 
@@ -53,6 +55,11 @@ render() {
   preview_port=$(port web OGM_WEB_PREVIEW_PORT)
   games_port=$(port games OGM_GAMES_PORT)
   [[ $preview_port != "$games_port" ]] || fail 'the preview and games ports must differ'
+  # games-staging bypasses Access (Safari drops its cookie in sandboxed frames), so only grants may open game bytes.
+  for unit in games api; do
+    [[ $(value "$unit" OGM_ENFORCE_FRAME_ASSET_AUTH) =~ ^(true|1)$ ]] ||
+      fail "set OGM_ENFORCE_FRAME_ASSET_AUTH=true in $unit.env before games-staging goes through the tunnel"
+  done
   sed -e "s/@PREVIEW_HOST@/$preview_host/" -e "s/@PREVIEW_PORT@/$preview_port/" \
     -e "s/@GAMES_STAGING_HOST@/$games_host/" -e "s/@GAMES_PORT@/$games_port/" "$template"
 }

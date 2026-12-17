@@ -47,7 +47,7 @@ function envValue(unit: string, name: string): string {
 }
 
 function host(unit: string, name: string, prefix: string): string {
-  const match = new RegExp(`^https://(${prefix}\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)+)/?$`, 'u').exec(envValue(unit, name));
+  const match = new RegExp(`^https://(${prefix}\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)+)$`, 'u').exec(envValue(unit, name));
   return match?.[1] ?? fail(`set ${name} in ${unit}.env to https://${prefix}.<domain>`);
 }
 

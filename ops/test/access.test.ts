@@ -21,7 +21,7 @@ function setup(allow = 'kim@example.test\n# family\nAlex@Example.test\nkim@examp
     join(dir, 'env', 'web.env'),
     'OGM_SECRET=never-print-me\nOGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.example.test\n',
   );
-  writeFileSync(join(dir, 'env', 'games.env'), 'OGM_GAMES_STAGING_ORIGIN="https://games-staging.example.test/"\n');
+  writeFileSync(join(dir, 'env', 'games.env'), 'OGM_GAMES_STAGING_ORIGIN="https://games-staging.example.test"\n');
   writeFileSync(join(dir, 'cf', 'access-allow.txt'), allow);
   return dir;
 }
@@ -80,6 +80,33 @@ test('refuses an empty allow list and a hostname that is not the preview', async
   } finally {
     rmSync(empty, { recursive: true, force: true });
     rmSync(wrong, { recursive: true, force: true });
+  }
+});
+
+test('refuses a malformed address and reports a Cloudflare error without the account id', async () => {
+  const bad = setup('kim@example.test\nnot-an-address\n');
+  const dir = setup();
+  writeFileSync(join(dir, 'cf', 'account-id'), `${account}\n`);
+  writeFileSync(join(dir, 'cf', 'api.token'), 'secret-api-token\n');
+  const server = createServer((_req, res) =>
+    res
+      .writeHead(403, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ success: false, errors: [{ message: 'Authentication error' }] })),
+  );
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const malformed = await run(bad);
+    assert.equal(malformed.code, 1);
+    assert.match(malformed.output, /not an email address/u);
+    const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}/client/v4`;
+    const denied = await run(dir, ['--apply'], api);
+    assert.equal(denied.code, 1);
+    assert.match(denied.output, /GET \/accounts\/<account>\/access\/policies\?per_page=1000 failed/u);
+    assert.doesNotMatch(denied.output, new RegExp(account, 'u'));
+  } finally {
+    server.close();
+    rmSync(bad, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

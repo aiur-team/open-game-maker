@@ -19,9 +19,11 @@ mkdir -p "$OGM_ENV_DIR" "$OGM_CLOUDFLARE_DIR"
 write_env() {
   printf 'OGM_SECRET=never-print-me\nOGM_WEB_PREVIEW_PORT=%s\nOGM_WEB_PREVIEW_TUNNEL_ORIGIN=%s\n' "$1" "$2" \
     > "$OGM_ENV_DIR/web.env"
-  printf 'OGM_GAMES_PORT=%s\nOGM_GAMES_STAGING_ORIGIN="%s"\n' "$3" "$4" > "$OGM_ENV_DIR/games.env"
+  printf 'OGM_GAMES_PORT=%s\nOGM_GAMES_STAGING_ORIGIN="%s"\nOGM_ENFORCE_FRAME_ASSET_AUTH=%s\n' "$3" "$4" \
+    "${5:-true}" > "$OGM_ENV_DIR/games.env"
+  printf 'OGM_ENFORCE_FRAME_ASSET_AUTH=%s\n' "${6-1}" > "$OGM_ENV_DIR/api.env"
 }
-write_env 3500 https://preview.example.test 3300 https://games-staging.games.example.test/
+write_env 3500 https://preview.example.test 3300 https://games-staging.games.example.test
 
 "$tunnel" render > "$scratch/config.yml"
 expected='ingress:
@@ -53,6 +55,13 @@ refuses 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env' 3500 https://preview.example.
 refuses 'OGM_GAMES_STAGING_ORIGIN in games.env' 3500 https://preview.example.test 3300 https://games.example.test
 refuses 'ports must differ' 3300 https://preview.example.test 3300 https://games-staging.example.test
 refuses 'valid OGM_GAMES_PORT' 3500 https://preview.example.test 70000 https://games-staging.example.test
+refuses 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env' 3500 https://preview.example.test/ 3300 \
+  https://games-staging.example.test
+# The staging games host bypasses Access, so the tunnel never starts while legacy frame URLs are still served.
+refuses 'OGM_ENFORCE_FRAME_ASSET_AUTH=true in games.env' 3500 https://preview.example.test 3300 \
+  https://games-staging.example.test false
+refuses 'OGM_ENFORCE_FRAME_ASSET_AUTH=true in api.env' 3500 https://preview.example.test 3300 \
+  https://games-staging.example.test true ''
 write_env 3500 https://preview.example.test 3300 https://games-staging.games.example.test
 
 # run: the unit's cloudflared gets the rendered config and the private token file, never the token on its command line.
@@ -65,6 +74,11 @@ printf 'secret-token\n' > "$OGM_CLOUDFLARE_DIR/tunnel.token"
 chmod 0644 "$OGM_CLOUDFLARE_DIR/tunnel.token"
 if OGM_CLOUDFLARED=$fake "$tunnel" run 2> "$scratch/error.txt"; then fail 'run refuses a readable token'; fi
 chmod 0600 "$OGM_CLOUDFLARE_DIR/tunnel.token"
+# A check that fails inside the rendered config stops run before cloudflared starts or a config is written.
+write_env 4001 https://preview.example.test 3300 https://games-staging.games.example.test
+if OGM_CLOUDFLARED=$fake "$tunnel" run 2> /dev/null; then fail 'run must refuse a 40xx port'; fi
+[[ ! -e $scratch/argv && ! -e $OGM_TUNNEL_DIR/config.yml ]] || fail 'a refused render must not start cloudflared'
+write_env 3500 https://preview.example.test 3300 https://games-staging.games.example.test
 OGM_CLOUDFLARED=$fake "$tunnel" run
 assert_eq "tunnel --no-autoupdate --metrics 127.0.0.1:20241 --config $OGM_TUNNEL_DIR/config.yml run --token-file $OGM_CLOUDFLARE_DIR/tunnel.token" \
   "$(tr '\n' ' ' < "$scratch/argv" | sed 's/ $//')" 'cloudflared arguments'

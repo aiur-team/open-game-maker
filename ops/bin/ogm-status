@@ -122,6 +122,9 @@ fi
 if systemctl --user is-active --quiet ogm-cloudflared.service 2> /dev/null; then
   tunnel=$("$bin_dir/ogm-tunnel" audit 2>&1) || problems+=("tunnel ingress: ${tunnel%%$'\n'*}")
   out[ingress]+=$'\n'"$tunnel"
+elif systemctl --user is-enabled --quiet ogm-cloudflared.service 2> /dev/null; then
+  out[ingress]+=$'\n'"tunnel: enabled but not running"
+  problems+=('tunnel enabled but not running: ogm-cloudflared')
 fi
 
 out[problems]=$(printf '%s\n' "${problems[@]}")
