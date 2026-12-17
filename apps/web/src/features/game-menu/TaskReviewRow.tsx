@@ -81,7 +81,9 @@ export function TaskReviewRow({
           <span className="game-menu-rev-sub">
             {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={age} />
-            {[card.sub, command?.ticket ? `Ticket ${command.ticket}` : undefined].filter(Boolean).join(' · ')}
+            <span className="studio-review-meta">
+              {[card.sub, command?.ticket ? `Ticket ${command.ticket}` : undefined].filter(Boolean).join(' · ')}
+            </span>
           </span>
         </span>
       </GlassMenuItem>

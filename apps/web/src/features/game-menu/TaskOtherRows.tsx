@@ -58,9 +58,11 @@ export function TaskDecisionRow({
           <span className="game-menu-rev-sub">
             {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={reviewAge(command.opened_at, shared.now)} />
-            {[decisionSub(command), command.ticket ? `Ticket ${command.ticket}` : undefined]
-              .filter(Boolean)
-              .join(' · ')}
+            <span className="studio-review-meta">
+              {[decisionSub(command), command.ticket ? `Ticket ${command.ticket}` : undefined]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </span>
         </span>
       </GlassMenuItem>

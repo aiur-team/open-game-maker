@@ -381,6 +381,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.studio-review-meta {
+  display: inline-block;
+  white-space: nowrap;
+}
+
 .studio-review-detail.job-conversation-dialog.build-review-dialog {
   position: fixed;
   z-index: 72;
