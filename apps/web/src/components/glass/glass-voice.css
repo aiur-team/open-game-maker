@@ -16,6 +16,11 @@
   backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
 }
 
+/* The call's transcript is the only chat on screen: the chat dock or sheet under it stays mounted but unseen. */
+body:has(> .ogm-voice-scrim) :is(.build-chat-dock, .ogm-glass-scrim:not(.ogm-voice-scrim):has(aiur-composer)) {
+  visibility: hidden;
+}
+
 .ogm-voice-dialog {
   position: absolute;
   inset: 0;
