@@ -94,9 +94,9 @@ Kevin 2026-12-05: "prototype is still often far uglier than mocks" (Blobs versus
 - No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass (`role:design`).
 - Every round's first media is one sheet at 390x844: approved mock (if any) | design render | live WebKit capture of the
   published build, scored live vs design by `gm design parity --game <slug> --screen <id> --build <id>`. Fix every visible
-  difference before the round; a round without the sheet is incomplete. Raise it with
-  `gm command request --parity <parity.json>`: parity advises and never blocks a merge or a round; the card shows any
-  measured differences.
+  difference before the round; a round without the sheet is incomplete. Every board port also passes the full-screen
+  `gm design compare` gate and lists each visible difference ([design-port.md](../gm-core/references/design-port.md); Kevin 12-17 supersedes "parity
+  advises" for ports). Raise it with `gm command request --parity <parity.json>`.
 
 ## Building motion (any step)
 - Attacks, hits and reactions: `gm-combat` ("Animation and timing").

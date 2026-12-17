@@ -1,0 +1,7 @@
+{
+  "zones": {
+    "makeopen.games": {
+      "names": ["@", "www", "weaver", "preview", "games-staging", "_dmarc"]
+    }
+  }
+}
