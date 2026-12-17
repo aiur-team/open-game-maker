@@ -36,12 +36,13 @@ export function mediaFile(raw: string, imagesOnly: boolean): { file: string; ext
 }
 
 /*
- * A complete build never changes, so its id and the file path name the bytes (#3356). The browser keeps the media but
- * asks again on every use: access checks still run each time, and an unchanged file costs a 304, not its bytes.
+ * A complete build never changes, so its id and the file path name the bytes (#3356). The browser reuses the media for
+ * an hour, then asks again: access checks run on that request, and an unchanged file costs a 304, not its bytes. The
+ * hour bounds how long a revoked viewer can still see media they already loaded.
  */
 export const mediaTag = (buildId: string, file: string) => `"${buildId}/${file}"`;
 
 export const mediaCacheHeaders = (tag: string | null): Record<string, string> =>
-  tag ? { 'Cache-Control': 'private, no-cache', ETag: tag } : { 'Cache-Control': 'no-store' };
+  tag ? { 'Cache-Control': 'private, max-age=3600', ETag: tag } : { 'Cache-Control': 'no-store' };
 
 export const unchangedMedia = (tag: string) => new Response(null, { status: 304, headers: mediaCacheHeaders(tag) });
