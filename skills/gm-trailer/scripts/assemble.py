@@ -66,7 +66,14 @@ def check_frame(shot: dict, size: tuple[int, int]) -> None:
         raise CutError(f"shot {shot['id']} pans between crops of different sizes; punch in with a cut instead")
 
 
-def video_filter(shot: dict, frames: int, size: tuple[int, int]) -> str:
+def overlay_filter(text: Path, font: Path | None) -> str:
+    """The arc's premise, feature or closing line, centred in the lower third over the picture."""
+    face = f"fontfile='{font}'" if font else "font=Sans"
+    return (f"drawtext=textfile='{text}':{face}:fontsize=h/12:fontcolor=white:borderw=4:bordercolor=black@0.8:"
+            "x=(w-text_w)/2:y=h*0.78-text_h/2")
+
+
+def video_filter(shot: dict, frames: int, size: tuple[int, int], overlay: str | None = None) -> str:
     parts = []
     if shot.get("crop"):
         x0, y0, w, h = shot["crop"]
@@ -78,7 +85,9 @@ def video_filter(shot: dict, frames: int, size: tuple[int, int]) -> str:
         parts.append(f"crop={w}:{h}:{x}:{y}")
     flags = "neighbor" if shot.get("scale", "nearest") == "nearest" else "lanczos"
     # JPEG frames decode as full-range yuvj420p; phones and the trailer gate want limited-range yuv420p
-    parts += [f"scale={size[0]}:{size[1]}:flags={flags}:out_range=tv", "setsar=1", "format=yuv420p"]
+    parts += [f"scale={size[0]}:{size[1]}:flags={flags}:out_range=tv", "setsar=1"]
+    parts += [overlay] if overlay else []
+    parts.append("format=yuv420p")
     return ",".join(parts)
 
 
@@ -141,8 +150,13 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
                 raise CutError(f"shot {shot['id']} has no frames at {fps} fps")
             total_frames = end_frames
             seg = work / f"s{i:03d}.mp4"
+            overlay = None
+            if shot.get("overlay"):
+                text = work / f"s{i:03d}.txt"
+                text.write_text(shot["overlay"])
+                overlay = overlay_filter(text, base / plan["overlay_font"] if plan.get("overlay_font") else None)
             run(["ffmpeg", "-v", "error", "-y", *source_args(base / shot["src"], shot.get("in", 0.0), fps),
-                 "-frames:v", str(frames), "-vf", video_filter(shot, frames, size), "-r", str(fps),
+                 "-frames:v", str(frames), "-vf", video_filter(shot, frames, size, overlay), "-r", str(fps),
                  "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", str(seg)])
             listing.append(f"file '{seg.name}'")
         (work / "list.txt").write_text("\n".join(listing) + "\n")
