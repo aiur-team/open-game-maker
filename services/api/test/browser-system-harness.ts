@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 
 import { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
-
+import { sha256Canonical } from '@ogm/design-log';
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
 import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
@@ -98,7 +98,7 @@ export async function startBrowserSystem(
           branchId: branch.id,
           buildId,
           headRev: 0,
-          sha256: 'c'.repeat(64),
+          sha256: sha256Canonical({ entries: {}, entityOps: {} }),
           entriesJson: '[]',
           entityOpsJson: '[]',
           createdAt: publishedAt,
@@ -151,7 +151,7 @@ export async function startBrowserSystem(
         const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
         const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
         const directory = join(deps!.config.gamesRoot, gameId, buildId);
-        mkdirSync(directory, { recursive: true });
+        mkdirSync(join(directory, 'assets'), { recursive: true });
         // Match gm publish: Vite needs a relative base when served under /g/<game>/<build>/.
         if (buildDirectory) {
           cpSync(buildDirectory, directory, { recursive: true });

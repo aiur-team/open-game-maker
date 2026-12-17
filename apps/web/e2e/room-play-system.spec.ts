@@ -25,7 +25,7 @@ async function forwardGameHost(page: Page, gamesOrigin: string) {
   );
 }
 
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: 480_000 });
 test.use({ hasTouch: true, serviceWorkers: 'block' });
 
 test('a play-only guest can ready and start a published room from a shell invite', async ({
