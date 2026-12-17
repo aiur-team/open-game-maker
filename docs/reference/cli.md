@@ -130,10 +130,8 @@ separation from 0 to 10. It exits successfully only when all three scores are at
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
-`gm publish <slug> --check` checks a committed tree without publishing. Until
-[open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, checks for Blobs and
-RestoreBound in `its-everdred/open-games` report legacy asset-rights findings but exit successfully if those are the
-only findings. JSON output still reports `allowed: false`; the host release gate continues to refuse publication.
+`gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
+publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -223,7 +221,14 @@ playback, including items changed since the last successful audit. The post-depl
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
-waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
+waiting for a round. A prototype-review submission is saved privately before posting; the `--all` sweep retries
+unconfirmed submissions with backoff and removes them only after the API confirms a round. The host timer runs every
+minute and records a persistent gap once in the configured QA attention file. Keep the publish command and timer on
+the same host account so they share `~/.local/state/ogm/prototype-review-posts`.
+Retain `~/.config/ogm/env/review-outbox.env` while posts are queued; replacing its signing key makes existing entries
+unverifiable. Rotating the API token itself does not invalidate the queue.
+For a post originally sent to a different API endpoint, the sweep does not send a newly changed token there
+automatically; reconcile that post with the original endpoint's authorized token.
 
 ## Export a game for a handheld
 

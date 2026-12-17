@@ -24,6 +24,7 @@ import { pngStddev } from './png-variance.js';
 import { captureHud } from './hud-capture.js';
 import { runPromiseProcess, type SpawnOptions, type SpawnResult } from './promise-process.js';
 import { L1Watchdog, writeStallDiagnostic } from './l1-watchdog.js';
+import { l1Save } from './l1-save.js';
 
 const STEP_MS = 1000 / 60;
 const DEFAULT_TICKS = 3_600;
@@ -249,19 +250,16 @@ async function roundTrip(game: OpenedGame): Promise<GateCheck> {
   const before = await game.hooks.text();
   if (!before) return { id: 'round-trip', ok: false, detail: 'unavailable: __gm.renderGameToText' };
   try {
-    const restored = await game.page.evaluate((state) => {
+    const restored = await game.page.evaluate((save) => {
       const gm = (window as unknown as { __gm?: { restore?: (save: unknown) => void } }).__gm;
       if (typeof gm?.restore !== 'function') return false;
-      const saveSchemaVersion =
-        typeof state === 'object' && state !== null && typeof Reflect.get(state, 'saveSchemaVersion') === 'number'
-          ? (Reflect.get(state, 'saveSchemaVersion') as number)
-          : 1;
-      gm.restore({ saveSchemaVersion, data: state });
+      gm.restore(save);
       return true;
-    }, before.state);
+    }, l1Save(before));
     if (!restored) return { id: 'round-trip', ok: false, detail: 'unavailable: __gm.restore' };
     const after = await game.hooks.text();
     if (!after) return { id: 'round-trip', ok: false, detail: 'unavailable: __gm.renderGameToText' };
+    l1Save(after);
     return isDeepStrictEqual(after.state, before.state)
       ? { id: 'round-trip', ok: true }
       : { id: 'round-trip', ok: false, detail: 'renderGameToText state changed after restore' };

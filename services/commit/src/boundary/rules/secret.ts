@@ -18,6 +18,7 @@ const EXAMPLE_VALUE =
   /^(?:[A-Za-z0-9_-]{0,16}|\.\.\.|<(?:[A-Za-z][A-Za-z0-9 _.-]{0,31}|\.\.\.)>|\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\}))$/u;
 const POSIX_PATH_VALUE = /^(?:~\/)?[A-Za-z0-9._/ -]+$/u;
 const ENTROPY_TOKEN = /[A-Za-z0-9+/=_-]{32,}/gu;
+const DIAGNOSTIC_ASSIGNMENT = /(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+\s*=/u;
 // Asset IDs are names, not credentials. Only remove complete, delimited IDs;
 // scan the rest of the line (and explicit token patterns) as usual.
 const ASSET_ID =
@@ -43,6 +44,16 @@ function entropy(value: string): number {
     result -= probability * Math.log2(probability);
   }
   return result;
+}
+
+/** Diagnostics need stricter redaction than source scanning's asset and data-URL exemptions. */
+export function diagnosticHasSecret(text: string): boolean {
+  ENTROPY_TOKEN.lastIndex = 0;
+  return (
+    DIAGNOSTIC_ASSIGNMENT.test(text) ||
+    TOKEN_PATTERNS.some((pattern) => pattern.test(text)) ||
+    [...text.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => entropy(token) > 4.5)
+  );
 }
 
 function knownHash(line: string, token: string, trusted: ReadonlySet<string> | undefined): boolean {

@@ -1,7 +1,7 @@
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import routes from '../src/artifacts/routes.js';
 import { validGrant } from '../src/artifacts/grants.js';
@@ -58,13 +58,10 @@ function owner() {
 }
 
 describe('session grant expiry', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(windowStart);
-  });
   afterEach(() => vi.useRealTimers());
 
   it('keeps one URL within a window and serves an open game for a full window', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
     const grant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
@@ -77,6 +74,8 @@ describe('session grant expiry', () => {
   });
 
   it('denies a grant once its window has passed, though the session is still signed in', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(windowStart);
     const { deps, authorize } = owner();
     const grant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
     vi.setSystemTime(windowStart + 2 * SESSION_GRANT_WINDOW_MS);
@@ -85,9 +84,11 @@ describe('session grant expiry', () => {
   });
 
   it('denies a session grant sealed without an expiry', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
-    const current = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
-    expect(await authorize(current)).toEqual({ allowed: true, cacheable: true });
+    const liveGrant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
+    expect(await validGrant(deps, liveGrant, ids.game, buildId)).toBe(true);
     // The pre-#1902 payload shape, sealed with the real key: such a URL was valid for the session's whole life.
     const payload = JSON.stringify({
       session: 'session-one',
