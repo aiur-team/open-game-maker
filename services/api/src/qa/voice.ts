@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { JobPlan, Reservation } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -17,7 +19,12 @@ export function isQaVoiceFixture(draft: Pick<GameDraft, 'ticketRepo' | 'ticketNu
   return draft.ticketRepo === QA_VOICE_REPO && draft.ticketNumber === QA_VOICE_ISSUE;
 }
 
-const jobId = (run: string) => `j_qa-voice-${run}`;
+// Chat contracts accept only `j_<uuid>` (#3303). The id is derived from the run so its report and cleanup find it again.
+export function qaVoiceJobId(run: string): string {
+  const hex = createHash('sha256').update(`qa-voice:${run}`).digest('hex');
+  return `j_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+const jobId = qaVoiceJobId;
 
 function requireQa(db: Db) {
   const state = readQaState(db);
