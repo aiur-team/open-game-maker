@@ -16,7 +16,7 @@ Kevin's ask, 2026-12-17:
 
 Built on [the 12-17 deploy audit](../../meta/2026-12-17/kevin-deploy-cdn-cache-audit.md) and
 [the 12-14 CDN spike](../../research/2026-12-14-cdn-caching/README.md). Nothing here was deployed, signed up for or
-changed. Interactive version: the artifact linked in the ticket bodies.
+changed. Interactive version: https://claude.ai/artifact/7Drb3TcEyeUL2GKhV42CY2
 
 ## 1. Problem
 
