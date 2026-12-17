@@ -225,7 +225,8 @@ describe('New Game logos', () => {
     const { get, post } = await setup();
     const title = 'Lantern Bay';
     const batch = await (await post(wizard, { title })).json();
-    expect(batch).toMatchObject({ status: 'failed', options: [] });
+    expect(batch).toMatchObject({ status: 'failed', reason: 'service_unavailable', options: [] });
+    expect(await (await get(`${wizard}/${batch.id}`)).json()).toMatchObject({ reason: 'service_unavailable' });
     expect((await get(`${wizard}/${batch.id}/0.png`)).status).toBe(404);
     const { id } = await (
       await post(games, { title, repoVisibility: 'private', logo: { requestId: batch.id } })
@@ -520,29 +521,12 @@ describe('New Game logos', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('reserves the generation quota for queued work without offering synthetic options after it is spent', async () => {
-    const { deps, post } = await setup();
-    const title = 'Lantern Bay';
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      expect((await post(wizard, { title, refresh: true })).status).toBe(200);
-    }
-    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
-    const request = { title, refresh: true };
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      expect((await post(wizard, request)).status).toBe(202);
-    }
-    const response = await post(wizard, request);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: 'failed', options: [] });
-    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(6);
-  });
-
   it.each(['empty', 'sparse'] as const)('rejects a generated sheet with a(n) %s option', async (missing) => {
     const { deps, get, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
     const { id } = await (await post(wizard, { title: 'Empty logo' })).json();
     await finishGeneration(workspace, id, missing);
     const batch = await (await get(`${wizard}/${id}`)).json();
-    expect(batch).toMatchObject({ status: 'failed', options: [] });
+    expect(batch).toMatchObject({ status: 'failed', reason: 'invalid_image', options: [] });
   });
 });

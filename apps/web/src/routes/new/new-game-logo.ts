@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
-import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
+import { logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch } from './logo-response';
 
 export type LogoLook = { lookId?: string; vibe?: string };
 type LogoFallback = {
@@ -11,8 +11,6 @@ type LogoFallback = {
 };
 export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
 export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
-type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; source: string } };
-type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[] };
 type Request = {
   id: number;
   requestKey: string;
@@ -41,7 +39,7 @@ function logoFallback(requestIds: string[]): LogoFallback {
 
 function postLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
   const fonts = request.fonts && { like: request.fonts.like?.id, dislike: request.fonts.dislike?.id };
-  return api<LogoBatch>('/new-game/logos', {
+  return logoBatch('/new-game/logos', {
     method: 'POST',
     json: {
       title,
@@ -72,17 +70,6 @@ async function queueLogoForFinish(
     // Game creation can still link a request the server reserved before the connection was lost.
     return { requestKey: request.requestKey, ...fallback };
   }
-}
-
-function needsFreshSignIn(error: unknown) {
-  return (
-    error instanceof ApiError &&
-    error.status === 401 &&
-    typeof error.body === 'object' &&
-    error.body !== null &&
-    'error' in error.body &&
-    error.body.error === 'fresh_sign_in_required'
-  );
 }
 
 function newThread(key: string): Thread {
@@ -117,7 +104,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       enabled: enabled && batch?.status === 'pending',
       queryFn: ({ signal }) =>
         withDeadline(signal, (requestSignal) =>
-          api<LogoBatch>(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
+          logoBatch(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
         ),
       refetchInterval: (query) =>
         query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
@@ -130,7 +117,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
     const error = post.at(position)?.error ?? progress.at(position)?.error;
     const status = error ? 'failed' : (batch?.status ?? 'sending');
     const fetching = post.at(position)?.isFetching || progress.at(position)?.isFetching;
-    return { id, text, fonts, requestKey, batch, status, fetching, signInRequired: needsFreshSignIn(error) } as const;
+    return { id, text, fonts, requestKey, batch, status, fetching, ...logoTurnError(error, batch) } as const;
   });
   const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
   const latest = turns.at(-1)!;

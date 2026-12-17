@@ -105,11 +105,12 @@ export function LogoStep({
             >
               <CatalogueIcon name="font" size={22} />
             </GlassOrb>
-            <GlassComposerChrome className="new-logo-composer">
+            <GlassComposerChrome className="new-logo-composer" data-persistent-actions="">
               <AiurComposer
                 jobId="new-game-logo"
                 placeholder="Describe your logo"
                 dictationTarget={dictationTarget}
+                unavailableVoiceLabel="Live voice unavailable for logo chat"
                 attachmentsEnabled={false}
                 postText={(_id, text) => model.send(text)}
               />
@@ -145,6 +146,23 @@ export function LogoStep({
 }
 
 type LogoModel = ReturnType<typeof useNewGameLogo>;
+
+const failureMessages: Record<string, string> = {
+  service_unavailable: 'The logo service is unavailable. Try again later or skip for now.',
+  hourly_limit: 'You reached the hourly logo limit. Try again later or skip for now.',
+  daily_limit: 'The daily logo limit has been reached. Try again later or skip for now.',
+  timed_out: 'Logo generation timed out. Retry or skip for now.',
+  invalid_image: 'The logo image could not be used. Retry or skip for now.',
+  storage_unavailable: 'The logo could not be saved. Retry or skip for now.',
+  not_queued: 'The logo request could not be started. Retry later or skip for now.',
+  not_completed: 'The logo request could not be completed. Retry or skip for now.',
+  invalid_response: 'The logo service returned an invalid response. Retry or skip for now.',
+  generation_failed: 'The logo service could not generate an image. Retry or skip for now.',
+  connection: 'Could not reach the logo service. Check your connection and retry.',
+  not_allowed: 'Your account cannot generate logos. Skip for now or ask an administrator for access.',
+  rate_limited: 'Too many logo requests. Try again later or skip for now.',
+  sign_in: 'Sign in again to generate logos, or skip for now.',
+};
 
 function LogoTurn({
   turn,
@@ -182,7 +200,14 @@ function LogoTurn({
       )}
       {showProgress && (turn.status === 'sending' || turn.status === 'pending') && (
         <GlassChatMessage tone="system" role="status">
-          Generating logos…
+          {turn.status === 'sending' ? (
+            'Connecting to the logo service…'
+          ) : (
+            <>
+              <span>Generating logos…</span>{' '}
+              <span>This can take up to 20 minutes. You can skip and continue while they generate.</span>
+            </>
+          )}
         </GlassChatMessage>
       )}
       {turn.status === 'failed' && (
@@ -195,7 +220,11 @@ function LogoTurn({
               . Return here when you’re done.
             </span>
           ) : (
-            <span role="status">Logos couldn’t be generated.</span>
+            <span role="status">
+              {turn.reason && Object.hasOwn(failureMessages, turn.reason)
+                ? failureMessages[turn.reason]
+                : failureMessages.generation_failed}
+            </span>
           )}
           <GlassButton size="sm" disabled={turn.fetching} onClick={() => model.retry(turn.id)}>
             Retry

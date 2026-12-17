@@ -15,11 +15,14 @@ import {
   logoLookReferences,
   logoOptionCount,
   logoSubmissionExists,
+  readLogoReceipt,
   readLogoSheet,
+  type LogoFailureReason,
 } from './logo-broker.js';
 
 const table = schema.newGameLogoRequests;
 type LogoRequest = typeof table.$inferSelect;
+type LogoResult = LogoRequest & { reason?: LogoFailureReason };
 type LogoSelection = NonNullable<GameRow['newGameLogo']>;
 const requestId = z.uuid();
 const requestKey = requestId.transform((value) => value.toLowerCase());
@@ -135,7 +138,7 @@ function recentRequest(deps: AppDeps, ownerId: string, input: LogoInput): LogoRe
     .get();
 }
 
-export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoRequest> {
+export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoResult> {
   const { newGameLogoWorkspace, assetsRoot } = deps.config;
   const configured = !!newGameLogoWorkspace;
   const request = deps.sqlite
@@ -170,7 +173,13 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             .get()?.value ?? 0)
         : 0;
       const enqueue = configured && countRecent < maxQueuedPerHour;
-      return { request: writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), enqueue };
+      const reason: LogoFailureReason | undefined = !configured
+        ? 'service_unavailable'
+        : !enqueue
+          ? 'hourly_limit'
+          : undefined;
+      const request: LogoResult = { ...writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), reason };
+      return { request, enqueue };
     })
     .immediate();
   if (!newGameLogoWorkspace || (!request.enqueue && !request.recover)) return settleLogoOptions(deps, request.request);
@@ -208,7 +217,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   } catch (error) {
     const failed = finishPendingRequest(deps, request.request, 'fallback');
     if (error instanceof HttpError) throw error;
-    return failed;
+    return { ...failed, reason: 'service_unavailable' };
   } finally {
     active.delete(id);
   }
@@ -248,8 +257,20 @@ export function chooseGameLogo(
   };
 }
 
-export function settleLogoOptions(deps: AppDeps, request: LogoRequest): Promise<LogoRequest> {
-  if (request.status !== 'pending') return Promise.resolve(request);
+export async function settleLogoOptions(deps: AppDeps, request: LogoResult): Promise<LogoResult> {
+  if (request.status === 'fallback')
+    return {
+      ...request,
+      reason: request.reason ?? (deps.config.newGameLogoWorkspace ? 'not_queued' : 'service_unavailable'),
+    };
+  if (request.status === 'failed') {
+    const workspace = deps.config.newGameLogoWorkspace;
+    if (!workspace) return { ...request, reason: 'service_unavailable' };
+    const result = await readLogoReceipt(workspace, request.id);
+    const reason = result.state === 'failed' ? result.reason : 'not_completed';
+    return { ...request, reason };
+  }
+  if (request.status !== 'pending') return request;
   let active = ingestions.get(deps);
   if (!active) {
     active = new Map();
@@ -262,22 +283,26 @@ export function settleLogoOptions(deps: AppDeps, request: LogoRequest): Promise<
   return work;
 }
 
-async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<LogoRequest> {
+async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<LogoResult> {
   const workspace = deps.config.newGameLogoWorkspace;
-  if (!workspace) return finishPendingRequest(deps, request, 'failed');
+  if (!workspace) return { ...finishPendingRequest(deps, request, 'failed'), reason: 'service_unavailable' };
   const expiresAt = generationDeadline(request);
   // A creator can return after the deadline and still use work the broker already finished.
   const result = await readLogoSheet(workspace, request.id);
   if (result.state === 'ready') {
     const refs = await Promise.all(result.images.map((png) => deps.blobStore.put(png, 'image/png'))).catch(() => null);
-    if (!refs) return Date.now() >= expiresAt ? finishPendingRequest(deps, request, 'failed') : request;
+    if (!refs)
+      return Date.now() >= expiresAt
+        ? { ...finishPendingRequest(deps, request, 'failed'), reason: 'storage_unavailable' }
+        : request;
     const generated = { hashes: refs.map(({ hash }) => hash), source: result.source };
     deps.db.update(table).set({ status: 'ready', generated }).where(eq(table.id, request.id)).run();
     return { ...request, status: 'ready', generated };
   }
   // The broker may still be publishing its image and receipt when the render deadline passes.
-  if (result.state === 'failed' || Date.now() >= expiresAt + receiptGraceMs)
-    return finishPendingRequest(deps, request, 'failed');
+  if (result.state === 'failed') return { ...finishPendingRequest(deps, request, 'failed'), reason: result.reason };
+  if (Date.now() >= expiresAt + receiptGraceMs)
+    return { ...finishPendingRequest(deps, request, 'failed'), reason: 'timed_out' };
   return request;
 }
 
@@ -285,11 +310,12 @@ const logoMeta = (source: string) => ({ aiGenerated: true, source });
 
 const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
 
-export function logoOptionsView(request: LogoRequest) {
+export function logoOptionsView(request: LogoResult) {
   const generated = request.generated;
   return {
     id: request.id,
     status: generated ? 'ready' : request.status === 'pending' ? 'pending' : 'failed',
+    ...(!generated && request.status !== 'pending' ? { reason: request.reason ?? 'generation_failed' } : {}),
     options:
       generated?.hashes.map((_, index) => ({
         index,
@@ -352,7 +378,8 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
     )
       return undefined;
-    const request = index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
+    const request =
+      index === null && row.status === 'pending' ? await settleLogoOptions(deps, row).catch(() => row) : row;
     return (
       readyGameLogo(request, index ?? 0) ?? (request.status === 'pending' ? { status: 'pending' as const } : undefined)
     );

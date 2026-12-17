@@ -36,10 +36,24 @@ const retryableReadErrors = new Set([
 export const logoOptionCount = 2;
 const resultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), model: z.literal('codex-cli'), cost_usd: z.literal(0) }),
-  z.object({ ok: z.literal(false) }),
+  z.object({ ok: z.literal(false), error: z.string().optional() }),
 ]);
 
-export type LogoBrokerResult = { state: 'pending' | 'failed' } | { state: 'ready'; images: Buffer[]; source: string };
+export type LogoFailureReason =
+  | 'service_unavailable'
+  | 'hourly_limit'
+  | 'daily_limit'
+  | 'timed_out'
+  | 'invalid_image'
+  | 'storage_unavailable'
+  | 'not_queued'
+  | 'not_completed'
+  | 'invalid_response'
+  | 'generation_failed';
+export type LogoBrokerResult =
+  | { state: 'pending' }
+  | { state: 'failed'; reason: LogoFailureReason }
+  | { state: 'ready'; images: Buffer[]; source: string };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
 type LogoDirection = {
   look?: string;
@@ -176,18 +190,45 @@ export async function logoSubmissionExists(workspace: string, id: string): Promi
   return false;
 }
 
-export async function readLogoSheet(workspace: string, id: string): Promise<LogoBrokerResult> {
+export async function readLogoReceipt(
+  workspace: string,
+  id: string,
+): Promise<{ state: 'pending' } | { state: 'ready' } | { state: 'failed'; reason: LogoFailureReason }> {
   try {
     const path = join(workspace, inbox, 'done', `${id}.json`);
     const result = resultSchema.safeParse(JSON.parse(await readFile(path, 'utf8')));
-    if (!result.success || !result.data.ok) return { state: 'failed' };
+    if (!result.success) return { state: 'failed', reason: 'invalid_response' };
+    if (!result.data.ok) {
+      const error = result.data.error ?? '';
+      const reason = /^daily mock cap reached \(\d+\); ask the Executor$/u.test(error)
+        ? 'daily_limit'
+        : error === 'queued logo request expired'
+          ? 'timed_out'
+          : error === 'logo generation needs a Codex subscription session'
+            ? 'service_unavailable'
+            : 'generation_failed';
+      return { state: 'failed', reason };
+    }
+    return { state: 'ready' };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code && retryableReadErrors.has(code)) return { state: 'pending' };
+    return { state: 'failed', reason: error instanceof SyntaxError ? 'invalid_response' : 'service_unavailable' };
+  }
+}
+
+export async function readLogoSheet(workspace: string, id: string): Promise<LogoBrokerResult> {
+  const receipt = await readLogoReceipt(workspace, id);
+  if (receipt.state !== 'ready') return receipt;
+  try {
     const imagePath = join(workspace, output, `${id}.png`);
     const info = await stat(imagePath);
-    if (!info.isFile() || info.size > maxBytes) return { state: 'failed' };
+    if (!info.isFile() || info.size > maxBytes) return { state: 'failed', reason: 'invalid_image' };
     const image = sharp(await readFile(imagePath), { limitInputPixels: 4_194_304 });
     const { width, height, format, hasAlpha } = await image.metadata();
-    if (format !== 'png' || !hasAlpha || width < 128 || height < 128) return { state: 'failed' };
-    if (width % logoOptionCount !== 0) return { state: 'failed' };
+    if (format !== 'png' || !hasAlpha || width < 128 || height < 128)
+      return { state: 'failed', reason: 'invalid_image' };
+    if (width % logoOptionCount !== 0) return { state: 'failed', reason: 'invalid_image' };
     const cellWidth = width / logoOptionCount;
     const cellHeight = height;
     const cells = await Promise.all(
@@ -224,10 +265,11 @@ export async function readLogoSheet(workspace: string, id: string): Promise<Logo
         return left > 0 && top > 0 && right < cellWidth && bottom < cellHeight ? data : null;
       }),
     );
-    if (images.some((image) => image === null)) return { state: 'failed' };
+    if (images.some((image) => image === null)) return { state: 'failed', reason: 'invalid_image' };
     return { state: 'ready', images: images.filter((image) => image !== null), source: 'mock-broker/codex-cli' };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    return { state: code && retryableReadErrors.has(code) ? 'pending' : 'failed' };
+    if (code && retryableReadErrors.has(code)) return { state: 'pending' };
+    return { state: 'failed', reason: code ? 'service_unavailable' : 'invalid_image' };
   }
 }

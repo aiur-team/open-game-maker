@@ -192,11 +192,60 @@ it('lets Skip continue immediately and keeps a pending logo request for the firs
   const requests = visitLogo(() => Response.json(batch('pending-logo', 'pending')));
   await waitFor(() => expect(requests.some(({ path }) => path.endsWith('/logos/pending-logo'))).toBe(true));
   expect(screen.getByText('Generating logos…')).toBeVisible();
+  expect(screen.getByText(/up to 20 minutes.*skip and continue/i)).toBeVisible();
   expect(screen.queryByRole('group', { name: 'Generated logos' })).toBeNull();
   fireEvent.click(button('Skip'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'pending-logo' });
+});
+
+it.each([
+  ['service_unavailable', /logo service is unavailable/i],
+  ['hourly_limit', /hourly logo limit/i],
+  ['daily_limit', /daily logo limit/i],
+  ['timed_out', /logo generation timed out/i],
+  ['invalid_image', /logo image could not be used/i],
+])('explains the %s failure and offers Retry and Skip', async (reason, message) => {
+  visitLogo(() => Response.json({ id: 'failed-logo', status: 'failed', reason, options: [] }));
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it('explains when the account lacks permission to generate a logo', async () => {
+  visitLogo(() => Response.json({ error: 'qa_read_only' }, { status: 403 }));
+  expect(await screen.findByText(/your account cannot generate logos/i)).toBeVisible();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it('explains a broker refusal after the initial request was pending', async () => {
+  visitLogo((path) =>
+    path.endsWith('/logos')
+      ? Response.json(batch('pending-logo', 'pending'))
+      : Response.json({ id: 'pending-logo', status: 'failed', reason: 'daily_limit', options: [] }),
+  );
+  expect(await screen.findByText(/daily logo limit/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it.each([
+  ['HTML', () => new Response('<html>proxy fallback</html>', { headers: { 'content-type': 'text/html' } })],
+  ['empty', () => new Response(null, { status: 204 })],
+  ['malformed JSON', () => new Response('{', { headers: { 'content-type': 'application/json' } })],
+])('explains a successful %s response that is not a logo batch', async (_name, response) => {
+  visitLogo(response);
+  expect(await screen.findByText(/logo service returned an invalid response/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it('explains a malformed progress response after the logo was queued', async () => {
+  visitLogo((path) => (path.endsWith('/logos') ? Response.json(batch('pending-logo', 'pending')) : Response.json({})));
+  expect(await screen.findByText(/logo service returned an invalid response/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+  expect(button('Skip')).toBeEnabled();
 });
 
 it('generates the agreed Talk title using the confirmed art direction', async () => {

@@ -96,6 +96,16 @@
   opacity: var(--ogm-component-disabled-opacity);
 }
 
+.ogm-glass-composer[data-persistent-actions] aiur-composer:not([data-asset-tags])::part(send) {
+  display: inline-grid;
+}
+
+.ogm-glass-composer[data-persistent-actions] aiur-composer::part(input):placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ogm-glass-composer aiur-composer::part(attachment) {
   min-height: 32px;
   color: var(--ogm-ink-ink);
