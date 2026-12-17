@@ -41,14 +41,14 @@ function latestMail(deps: ReturnType<typeof makeDeps>) {
     .text;
 }
 
-async function magicLink(fixture: ReturnType<typeof directApp>, preview: boolean) {
+async function magicLink(fixture: ReturnType<typeof directApp>, preview: boolean, email = 'kim@example.com') {
   const destination = preview ? previewOrigin : apiOrigin;
   const origin = preview ? previewOrigin : appOrigin;
   const callback = `${origin}/games`;
   const response = await fixture.fetch(
     post(
       `${destination}/auth/sign-in/magic-link`,
-      { email: 'kim@example.com', callbackURL: callback, newUserCallbackURL: callback },
+      { email, callbackURL: callback, newUserCallbackURL: callback },
       { origin, 'sec-fetch-site': preview ? 'same-origin' : 'same-site' },
     ),
   );
@@ -98,6 +98,32 @@ it('keeps preview magic-link verification and its session cookie on the preview 
   const cookie = cookiePair(response, SESSION_COOKIE)!;
   const session = await fixture.fetch(new Request(`${previewOrigin}/auth/get-session`, { headers: { cookie } }));
   expect(await session.json()).toMatchObject({ user: { email: 'kim@example.com' } });
+});
+
+it('refuses to finish Settings passkey registration after the browser switches accounts', async () => {
+  const fixture = directApp();
+  const firstCookie = cookiePair(await magicLink(fixture, false), SESSION_COOKIE)!;
+  const secondCookie = cookiePair(await magicLink(fixture, false, 'sam@example.com'), SESSION_COOKIE)!;
+  const firstSession = await fixture.fetch(
+    new Request(`${apiOrigin}/auth/get-session`, { headers: { ...corsHeaders, cookie: firstCookie } }),
+  );
+  const { user } = (await firstSession.json()) as { user: { id: string } };
+  const verify = (cookie: string) =>
+    fixture.fetch(
+      post(
+        `${apiOrigin}/auth/passkey/verify-registration`,
+        { response: {} },
+        { ...corsHeaders, cookie, 'x-ogm-expected-user-id': user.id },
+      ),
+    );
+
+  const switched = await verify(secondCookie);
+  expect(switched.status).toBe(409);
+  expect(await switched.json()).toMatchObject({ code: 'ACCOUNT_CHANGED' });
+
+  const sameAccount = await verify(firstCookie);
+  expect(sameAccount.status).toBe(400);
+  expect(await sameAccount.json()).toMatchObject({ code: 'CHALLENGE_NOT_FOUND' });
 });
 
 it('requires a direct origin and cookie domain together and rejects unrelated hosts', () => {

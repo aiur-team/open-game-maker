@@ -34,15 +34,18 @@ function renderAccount() {
 
 // Save used to sit beside a full-width field and overflow the card, so it only appears for an actual change.
 it('offers Save only once the name has changed, and sends the new name', async () => {
-  const fetch = vi.fn().mockResolvedValue(Response.json({ name: 'Alex' }));
+  const fetch = vi.fn(async (url: string) =>
+    Response.json(url.endsWith('/list-user-passkeys') ? [] : { name: 'Alex' }),
+  );
   vi.stubGlobal('fetch', fetch);
   renderAccount();
-  expect(screen.getByText('kim@example.test')).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Sign-in' })).getByText('kim@example.test')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull();
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Alex' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toEqual({ name: 'Alex' });
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith('/api/v1/me/name', expect.objectContaining({ body: '{"name":"Alex"}' })),
+  );
 });
 
 // The Account artboard: Role, then "View the app as" offering only the roles at or below the real one.

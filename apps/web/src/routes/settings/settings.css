@@ -162,10 +162,16 @@
   flex: 1;
   gap: 2px;
 }
-.settings-grow > small {
+.settings-grow > small,
+.settings-passkeys {
   overflow-wrap: anywhere;
   color: var(--ogm-ink-muted);
   font: var(--ogm-component-row-detail-font);
+}
+.settings-passkeys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .settings-icon {
   display: grid;

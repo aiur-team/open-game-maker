@@ -6,6 +6,7 @@ import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
 import { APP_ROLES, type AppRole, realRole, setViewAs, useViewAs } from '../../lib/api/view-as';
 import { SettingsGitHub } from './SettingsGitHub';
+import { SettingsSignIn } from './SettingsSignIn';
 
 const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Maker', admin: 'Admin' };
 
@@ -28,6 +29,7 @@ export function SettingsAccount() {
       </GlassRow>
       {canConnectGitHub && <SettingsGitHub key={session.user.id} />}
       <AccountRole userId={session.user.id} />
+      <SettingsSignIn key={session.user.id} userId={session.user.id} email={session.user.email} />
     </>
   );
 }

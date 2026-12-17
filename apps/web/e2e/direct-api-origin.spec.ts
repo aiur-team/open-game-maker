@@ -32,20 +32,25 @@ function redactMediaPath(pathname: string): string {
 async function enablePasskeys(page: Page, context: BrowserContext) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  const addAuthenticator = () =>
+    cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+  const { authenticatorId } = await addAuthenticator();
+  return async () => {
+    await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+    await addAuthenticator();
+  };
 }
 
 async function signInPage(page: Page, context: BrowserContext, stack: Stack, usePreviewProxy: boolean) {
-  if (!usePreviewProxy) await enablePasskeys(page, context);
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill('player@example.test');
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
@@ -73,6 +78,28 @@ async function signInPage(page: Page, context: BrowserContext, stack: Stack, use
       false,
     );
   }
+}
+
+async function addPasskeyInSettings(page: Page, stack: Stack) {
+  await page.goto(`${stack.appOrigin}/settings`, { waitUntil: 'domcontentloaded' });
+  const signInMethods = page.getByRole('region', { name: 'Sign-in' });
+  const passkeys = signInMethods.getByText('Passkey', { exact: true });
+  await expect(signInMethods.getByText('player@example.test')).toBeVisible();
+  await expect(passkeys).toHaveCount(1);
+
+  const verification = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url() === `${stack.apiOrigin}/auth/passkey/verify-registration`,
+  );
+  const [verified] = await Promise.all([
+    verification,
+    signInMethods.getByRole('button', { name: 'Add a passkey' }).click(),
+  ]);
+  expect(verified.ok()).toBe(true);
+  await expect(passkeys).toHaveCount(2);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(passkeys).toHaveCount(2);
 }
 
 async function openPassiveSpotlight(page: Page, stack: Stack) {
@@ -196,8 +223,15 @@ for (const usePreviewProxy of [false, true]) {
         }
       });
       try {
+        const replaceAuthenticator = usePreviewProxy ? undefined : await enablePasskeys(page, context);
         await signInPage(page, context, stack, usePreviewProxy);
         await playGame(page, stack, requests);
+        if (replaceAuthenticator) {
+          await test.step('Add a second passkey in Settings and reload', async () => {
+            await replaceAuthenticator();
+            await addPasskeyInSettings(page, stack);
+          });
+        }
         await signOut(page, context, stack);
         if (!usePreviewProxy) {
           // Keep the test on the explicit passkey button flow. The virtual authenticator can complete autofill first.
