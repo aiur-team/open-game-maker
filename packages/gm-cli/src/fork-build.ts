@@ -85,7 +85,13 @@ type GamePackage = {
   devDependencies?: Record<string, unknown>;
   optionalDependencies?: Record<string, unknown>;
   peerDependencies?: Record<string, unknown>;
-  scripts?: { build?: string; test?: string; 'ogm:test-build'?: string; 'build:verify'?: unknown };
+  scripts?: {
+    build?: string;
+    'build:live'?: string;
+    test?: string;
+    'ogm:test-build'?: string;
+    'build:verify'?: unknown;
+  };
 };
 
 /** Read standalone package metadata without following a link or waiting on a special file. */

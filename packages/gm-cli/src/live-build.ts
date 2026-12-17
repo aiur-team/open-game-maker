@@ -78,7 +78,9 @@ export async function buildLiveSnapshot(
     delete childEnv.OGM_INTERNAL_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
     const pkg = readGamePackage(game, fork);
-    const script = pkg.scripts?.build ?? '';
+    /* A game may declare a lighter `build:live` (no typecheck, no card art) for live generations. */
+    const scriptName = !fork && pkg.scripts?.['build:live'] ? 'build:live' : 'build';
+    const script = pkg.scripts?.[scriptName] ?? '';
     if (!script) throw new Error('the game has no build script');
     if (!recipe && script.includes('--outDir'))
       throw new Error('the build script must allow the live output directory');
@@ -92,7 +94,7 @@ export async function buildLiveSnapshot(
       const history = await buildForkSnapshot(game, childEnv, target, undefined, recipe?.packageManager ?? 'pnpm');
       if (history) notice?.(`previous generated assets kept at ${history}`);
     } else {
-      const result = spawnSync('pnpm', ['run', 'build', ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
+      const result = spawnSync('pnpm', ['run', scriptName, ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
       if (result.status !== 0)
         throw new Error(`build failed: ${result.stderr || result.stdout || result.error?.message || ''}`);
     }
