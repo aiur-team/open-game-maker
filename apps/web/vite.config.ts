@@ -38,6 +38,17 @@ function townBake(): string {
     return '';
   }
 }
+const TOWN_BAKE = townBake();
+
+// index.html's first-paint poster names the same hashed folder as the bundle; the old path falls through to the SPA
+// once the town is staged (#3306). deploy.sh checks every index.html reference with tools/check-index-refs.mjs.
+export function townBakePoster(hash: string): Plugin {
+  return {
+    name: 'ogm-town-bake-poster',
+    transformIndexHtml: (html) =>
+      hash ? html.replaceAll('/town/models/bake/poster-', `/town-bake/${hash}/poster-`) : html,
+  };
+}
 
 // The title town decompresses its own .gz files (models.bin.gz); Vite's static server would add Content-Encoding: gzip
 // and the browser would decompress them first. Serve them as plain bytes, as Netlify does.
@@ -100,8 +111,15 @@ function isolatedGameShell(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell(), threadedStaticEntry()],
-  define: { __TOWN_BAKE__: JSON.stringify(townBake()) },
+  plugins: [
+    react(),
+    townBakePoster(TOWN_BAKE),
+    rawTownGzip(),
+    showcaseScenes(),
+    isolatedGameShell(),
+    threadedStaticEntry(),
+  ],
+  define: { __TOWN_BAKE__: JSON.stringify(TOWN_BAKE) },
   server: {
     host: '127.0.0.1',
     port: 5173,

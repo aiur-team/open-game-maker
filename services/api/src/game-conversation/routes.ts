@@ -14,7 +14,9 @@ import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope } from './adapter.js';
+import { EditorView, creatorEditStatus, fileCreatorEdit, readRecord } from './creator-edit.js';
 import {
   beginTurn,
   history,
@@ -24,6 +26,7 @@ import {
   saveAnswer,
   saveJob,
   threadKey,
+  type Turn,
 } from './store.js';
 
 export const prefix = '/api/v1';
@@ -39,6 +42,7 @@ const messageBody = z
       .string()
       .max(16_000)
       .refine((message) => message.trim().length > 0),
+    view: EditorView.optional(),
   })
   .strict();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
@@ -83,7 +87,30 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
     userId: principal.userId,
     scope: scope.kind === 'edit' ? `edit:${scope.branch}` : `play:${scope.releaseId}`,
   };
-  return { deps, principal, scope, thread, adapter };
+  return { deps, principal, game, scope, thread, adapter };
+}
+
+const present = (deps: AppDeps, turn: Turn) => presentTurn(turn, creatorEditStatus(deps.db, turn.id));
+
+// An owner's change request on their own game's main branch files its ticket at once (no confirm step).
+async function fileOwnerEdit(
+  c: Context<ApiBindings>,
+  ctx: ReturnType<typeof threadFor>,
+  turn: Turn,
+  view?: EditorView,
+) {
+  const { deps, principal, game, scope } = ctx;
+  if (
+    !turn.proposalJson ||
+    turn.jobId ||
+    scope.kind !== 'edit' ||
+    scope.branch !== 'main' ||
+    game.ownerId !== principal.userId
+  )
+    return turn;
+  const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
+  await fileCreatorEdit(deps, game, turn, proposal.plan.title, view, resourceOrigin(deps.config, c.req.raw));
+  return turn;
 }
 
 async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promise<void> {
@@ -112,18 +139,19 @@ export default new Hono<ApiBindings>()
     const { deps, thread } = threadFor(c, branch);
     const changes = history(deps.db, thread, after);
     // Upsert by turn id; its original seq remains the display order.
-    const messages = changes.map(({ turn }) => presentTurn(turn));
+    const messages = changes.map(({ turn }) => present(deps, turn));
     return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after });
   })
   .post(path, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
-    const { deps, principal, scope, thread, adapter } = threadFor(c, branch);
-    const { requestId, message } = await parseBody(c, messageBody);
+    const ctx = threadFor(c, branch);
+    const { deps, principal, scope, thread, adapter } = ctx;
+    const { requestId, message, view } = await parseBody(c, messageBody);
     if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
     requireMeteredDispatch(c);
     const turn = beginTurn(deps.db, thread, requestId, message);
     if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
-    if (turn.reply) return c.json(presentTurn(turn));
+    if (turn.reply) return c.json(present(deps, await fileOwnerEdit(c, ctx, turn, view)));
     let answer: z.output<typeof ConversationAnswer>;
     try {
       answer = ConversationAnswer.parse(
@@ -145,7 +173,8 @@ export default new Hono<ApiBindings>()
     // The provider may take time. Check that the caller still has access to this exact thread.
     await refreshPrincipal(c, principal.userId);
     if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
-    return c.json(presentTurn(saveAnswer(deps.db, thread, turn.id, answer)));
+    const saved = saveAnswer(deps.db, thread, turn.id, answer);
+    return c.json(present(deps, await fileOwnerEdit(c, threadFor(c, branch), saved, view)));
   })
   .post(`${path}/:turnId/confirm`, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
@@ -154,7 +183,7 @@ export default new Hono<ApiBindings>()
     if (scope.kind !== 'edit' || scope.branch !== 'main') throw new HttpError(403, 'conversation_work_forbidden');
     const turn = readTurn(deps.db, thread, c.req.param('turnId'));
     if (!turn?.proposalJson) throw new HttpError(404, 'conversation_proposal_not_found');
-    if (turn.jobId) return c.json(presentTurn(turn));
+    if (turn.jobId || readRecord(deps.db, turn.id)) return c.json(present(deps, turn));
     if (!allowJobCreate(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
 
     const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
@@ -181,7 +210,7 @@ export default new Hono<ApiBindings>()
         },
         actorFromPrincipal(principal),
       );
-      return c.json(presentTurn(saveJob(deps.db, thread, turn.id, accepted.jobId)), 202);
+      return c.json(present(deps, saveJob(deps.db, thread, turn.id, accepted.jobId)), 202);
     } catch (error) {
       if (error instanceof AdmissionRefused) {
         saveAdmissionError(deps.db, thread, turn.id, error.body.error);

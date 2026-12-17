@@ -60,7 +60,9 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 ## Live workspace prototype
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
-the live pointer only after the build succeeds. A signed-in reviewer can open
+the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
+instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
+staging); standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build

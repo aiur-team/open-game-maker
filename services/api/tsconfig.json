@@ -13,6 +13,9 @@
       "path": "../../packages/asset-cards"
     },
     {
+      "path": "../../packages/asset-cdn"
+    },
+    {
       "path": "../../packages/blob-store"
     },
     {
