@@ -38,6 +38,76 @@ await stageMgbaRuntime({
 });
 ```
 
+## V1 adapter
+
+`mgbaAdapter` implements `ShimAdapterV1` with input, audio and saves. The existing `bootMgba`, `withGbaKeypad`,
+`createMgbaModule` and staging entries remain available. The V1 path is experimental until the Executor verifies a
+real ROM and the downstream game adopts it (open-games #1358).
+
+Stage with `shimV1: true` to add the checked prebuilt lifecycle and host-input hooks to the pinned core. Use a
+`<canvas id="game"></canvas>` and describe the staged files with a prebuilt profile:
+
+```ts
+import { bootExternalGame } from '@gm/sdk/external';
+import { createMgbaGameAdapter, mgbaAdapter, type MgbaV1Config } from '@gm/sdk/shim-mgba';
+
+const config: MgbaV1Config = {
+  romPath: '/game.gba',
+  prebuilt: {
+    version: 1,
+    sourceRevision: sourceCommit, // the game's 40-character source revision
+    artifactSha256: coreDigest, // the pinned core's 64-character SHA-256
+    mount: 'runtime',
+    stage: { sourceDir: 'runtime-source', publicDir: 'public' },
+    canvasId: 'game',
+    viewport: { width: 240, height: 160 },
+    audio: 'openal',
+    input: {},
+    runtime: {
+      kind: 'prebuilt',
+      glue: 'data/cores/mgba_libretro.js',
+      wasm: 'data/cores/mgba_libretro.wasm',
+      factoryGlobal: 'EJS_Runtime',
+      patches: [],
+      pause: 'pauseMainLoop',
+      saveRoot: '/data/saves/mGBA',
+      payloads: [{ path: '/game.gba', file: 'game.gba' }],
+    },
+  },
+};
+const manifest = mgbaAdapter.configureManifest(rawManifest, config);
+void bootExternalGame({ manifest, adapter: createMgbaGameAdapter(config, manifest), build: __GM_BUILD__ });
+```
+
+The `stage` fields describe the game's source and output directories; `stageMgbaRuntime` still owns staging and checks
+the lockfile digests and EmulatorJS 4.2.3 patch anchors. Set `canvasSizing: 'css-dpr'` for the known core handler as
+before. The V1 profile uses the staged ROM and core in `public/runtime`; it does not need the EmulatorJS launcher.
+`romPath` must be a single `.gba`, `.gbc` or `.gb` filename at the MEMFS root.
+
+A game with an SRAM editor can keep its existing editor configuration as the third argument:
+`createMgbaGameAdapter(config, manifest, editorConfig)`. The
+editor and V1 runtime then share the same SRAM store, panels, actions and rollback snapshots.
+
+With a direct V1 host, `restoreWaitMs` bounds the pending save wait and a compatible host can deliver a late save.
+In the hosted path the app holds startup while its own asynchronous save lookup runs; the shim reports the unchanged
+waiting phase until the hold ends. Test builds expose the versioned SRAM in an `__ogmExternalSave` snapshot so the
+shared L1 and save-round-trip checks can distinguish an empty save from an unavailable probe.
+
+| Capability | V1 behavior and evidence |
+| --- | --- |
+| Input and pause | Host actions use the existing GBA keypad mapping; START opens the host menu and pulses the ROM after it closes. Synthetic conformance and the hosted START test pass. Real-device input and pause remain for open-games #1358. |
+| Audio and viewport | The prebuilt audio gate follows host mute, volume and pause; the GBA fit keeps whole-device-pixel scaling and touch clearance. Synthetic conformance covers the audio gate; real audio and frame pacing remain for open-games #1358. |
+| Startup and first frame | Startup waits a bounded time for SRAM before main, reports progress and waits for a visible frame. A save arriving after the wait is applied with a paused reload. The shared conformance fixture covers the ordering; a real-frame check remains for open-games #1358. |
+| Saves | Version-1 base64 SRAM or null remains the host save format and namespace. Restores are bounded to 128 KiB, and in-game SRAM is flushed before capture. Synthetic restore, rejection and round-trip checks pass; real-ROM save and reload remain for open-games #1358. |
+| Staging and teardown | Pinned version and glue anchors are checked; synthetic conformance rejects an invalid version before output and verifies cleanup. Real core teardown remains for open-games #1358. |
+
+The synthetic checks do not establish native game compatibility. The Executor verifies first frame, host-owned input,
+START after menu close, pause and audio, SRAM capture and late restore, viewport fit and cleanup using an authorized
+game on the real host before migrating its consumer.
+The direct synthetic conformance fixture stubs the host and native-reader boundaries for `input.once` and
+`pause.owned`; its zero native-event counts are not native-core evidence. The separate hosted START test and patched
+keyboard-handler test cover those paths synthetically. Real keyboard, Escape and controller checks remain in #1358.
+
 ## What the shim guarantees
 
 - **Lifecycle:** host pause and resume pause the emulator and its audio; the first frame gates `ready` and `load.done`.
