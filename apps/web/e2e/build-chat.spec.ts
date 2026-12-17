@@ -4,7 +4,15 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
-import { imageUrl, installBuildRoutes, job, jobId, json, openBuildChat } from './support/build-chat-fixtures';
+import {
+  expectVoiceTranscriptAlone,
+  imageUrl,
+  installBuildRoutes,
+  job,
+  jobId,
+  json,
+  openBuildChat,
+} from './support/build-chat-fixtures';
 import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
@@ -620,15 +628,7 @@ test('build composer fits the shared controls through dictation and live voice',
   await mic.click();
   await expect.poll(() => dictationSockets).toBe(2);
   await talkLive.click();
-  const live = page.getByRole('dialog', { name: 'Live voice' });
-  // Kevin 2026-12-17 ("where is there duplicate chat?"): the call's transcript is the only chat on screen.
-  await expect(live.getByText('I started the run.')).toBeVisible();
-  await expect(composer).toBeHidden();
-  await expect(page.getByText('I started the run.')).toHaveCount(2);
-  await expect(page.getByText('I started the run.').filter({ visible: true })).toHaveCount(1);
-  await artifactShot(page, { path: testInfo.outputPath('composer-live-voice.png'), scale: 'css' });
-  await live.getByRole('button', { name: 'Back to chat' }).click();
-  await expect(composer).toBeVisible();
+  await expectVoiceTranscriptAlone(page, 'I started the run.', testInfo.outputPath('composer-live-voice.png'));
   await expect(composer).toHaveAttribute('data-live-call', '');
   await expect(talkLive).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Math.abs((await talkLive.boundingBox())!.x - idleMic!.x)).toBeLessThanOrEqual(1);

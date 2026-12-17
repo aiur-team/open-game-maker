@@ -17,7 +17,8 @@
 }
 
 /* The call's transcript is the only chat on screen: the chat dock or sheet under it stays mounted but unseen. */
-body:has(> .ogm-voice-scrim) :is(.build-chat-dock, .ogm-glass-scrim:not(.ogm-voice-scrim):has(aiur-composer)) {
+body:has(> .ogm-voice-scrim)
+  :is(.build-chat-dock, .talk-chat, .external-chat, .ogm-glass-scrim:not(.ogm-voice-scrim):has(aiur-composer)) {
   visibility: hidden;
 }
 
