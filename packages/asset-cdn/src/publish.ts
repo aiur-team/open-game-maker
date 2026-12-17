@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join } from 'node:path';
 
 import { OBJECT_KEY, type CdnTarget, type ObjectHead } from './target.js';
@@ -114,7 +114,25 @@ async function firstReadable(files: readonly string[]): Promise<Buffer | null> {
   return null;
 }
 
-/** Uploads and verifies the objects a completed build's `assets/cache-plan.json` references. */
+/** Where a build records its CDN manifest's key; GC keeps the manifest object as long as the build is kept. */
+export const MANIFEST_FILE = '.ogm-cdn-manifest';
+
+/** The content-addressed list of a build's files that promotion (#3321) fetches and checks. */
+export type CdnManifest = { version: 1; entries: { path: string; sha256: string; size: number }[] };
+
+export function buildManifest(entries: readonly PlanEntry[]): CdnManifest {
+  return {
+    version: 1,
+    entries: entries
+      .map((entry) => ({ path: entry.sourcePath ?? entry.url, sha256: entry.sha256, size: entry.bytes }))
+      .sort((left, right) => left.path.localeCompare(right.path) || left.sha256.localeCompare(right.sha256)),
+  };
+}
+
+/**
+ * Uploads and verifies the objects a completed build's `assets/cache-plan.json` references, then its manifest at
+ * `<sha256>.json`, and records the manifest key in the build folder.
+ */
 export async function publishBuildObjects(target: CdnTarget, buildRoot: string, sharedRoot?: string) {
   let entries: PlanEntry[];
   try {
@@ -126,5 +144,16 @@ export async function publishBuildObjects(target: CdnTarget, buildRoot: string, 
   } catch {
     throw new CdnPublishError('cache_plan_unreadable');
   }
-  return uploadAndVerify(target, referencedObjects(entries, buildRoot, sharedRoot));
+  const result = await uploadAndVerify(target, referencedObjects(entries, buildRoot, sharedRoot));
+  const bytes = Buffer.from(`${JSON.stringify(buildManifest(entries))}\n`);
+  const manifest = { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+  const object = { key: `${manifest.sha256}.json`, ...manifest, files: [] };
+  if (!matches(await headOf(target, object.key), object)) {
+    await target.put(object.key, bytes).catch(() => {
+      throw new CdnPublishError('upload_failed', object.key);
+    });
+  }
+  if (!matches(await headOf(target, object.key), object)) throw new CdnPublishError('head_mismatch', object.key);
+  await writeFile(join(buildRoot, MANIFEST_FILE), `${object.key}\n`);
+  return { ...result, manifest: object.key };
 }

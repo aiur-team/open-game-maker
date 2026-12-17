@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runAssetCdnCli } from '../src/cli.js';
-import { FsCdnTarget, publishBuildObjects } from '../src/index.js';
-import { scratch, writeBuild } from './helpers.js';
+import { FsCdnTarget, MANIFEST_FILE, publishBuildObjects } from '../src/index.js';
+import { scratch, sha, writeBuild } from './helpers.js';
 
 const GB = 1_000_000_000;
 
@@ -56,23 +56,25 @@ describe('ogm-asset-cdn gc', () => {
     const doomed = Object.entries(ledger.objects as Record<string, { builds: string[] }>).filter(
       ([, o]) => !o.builds.length,
     );
-    expect(doomed).toHaveLength(1);
-    expect(lines.filter((line) => line.startsWith('delete '))).toEqual([expect.stringContaining(doomed[0]![0])]);
-    expect(lines.at(-1)).toBe('CDN GC dry run: 3 stored, 1 would be deleted, grace 14 days');
-    expect(await store.head(doomed[0]![0])).not.toBeNull();
+    // The collected build's own object and its manifest; the shared object and the live build's manifest stay.
+    const oldManifest = (await readFile(join(collected, MANIFEST_FILE), 'utf8')).trim();
+    expect(doomed.map(([key]) => key).sort()).toEqual([oldManifest, `${sha(Buffer.from('old-only'))}.png`].sort());
+    expect(lines.filter((line) => line.startsWith('delete '))).toHaveLength(2);
+    expect(lines.at(-1)).toBe('CDN GC dry run: 5 stored, 2 would be deleted, grace 14 days');
+    for (const [key] of doomed) expect(await store.head(key)).not.toBeNull();
 
     // A publish registered minutes ago has no folder yet and may reuse the doomed object: --apply deletes nothing.
     insert.run('b_new', 'present', join(dir, 'games', 'g', 'b_new'), 'building', '2026-12-15T00:00:00Z');
     expect(await runAssetCdnCli([...args, '--apply'], new Date('2026-12-15T00:10:00Z'))).toBe(1);
     expect(lines.at(-1)).toContain('publish in flight (b_new)');
-    expect(await store.head(doomed[0]![0])).not.toBeNull();
+    for (const [key] of doomed) expect(await store.head(key)).not.toBeNull();
 
     expect(await runAssetCdnCli([...args, '--apply'], new Date('2026-12-15T02:00:00Z'))).toBe(0);
     db.close();
-    expect(lines.at(-1)).toBe('CDN GC applied: 3 stored, 1 deleted, grace 14 days');
-    expect(await store.head(doomed[0]![0])).toBeNull();
-    for (const key of Object.keys(ledger.objects as object).filter((key) => key !== doomed[0]![0])) {
-      expect(await store.head(key)).not.toBeNull();
+    expect(lines.at(-1)).toBe('CDN GC applied: 5 stored, 2 deleted, grace 14 days');
+    const deleted = new Set(doomed.map(([key]) => key));
+    for (const key of Object.keys(ledger.objects as object)) {
+      expect(await store.head(key)).toEqual(deleted.has(key) ? null : expect.anything());
     }
   });
 });

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { collectObjects, DEFAULT_GRACE_DAYS, readLedger, writeLedger } from './ledger.js';
-import { CdnPublishError, referencedObjects, type PlanEntry } from './publish.js';
+import { CdnPublishError, MANIFEST_FILE, referencedObjects, type PlanEntry } from './publish.js';
 import { reportLines, storageReport, type Pricing, type ProviderUsage } from './report.js';
 import { FsCdnTarget, type CdnTarget } from './target.js';
 
@@ -53,10 +53,8 @@ export async function keptBuildObjects(
     } catch {
       throw new CdnPublishError('cache_plan_unreadable', id);
     }
-    kept.set(
-      id,
-      referencedObjects(entries, path).map(({ key }) => key),
-    );
+    const manifest = (await readFile(join(path, MANIFEST_FILE), 'utf8').catch(() => '')).trim();
+    kept.set(id, [...referencedObjects(entries, path).map(({ key }) => key), ...(manifest ? [manifest] : [])]);
   }
   return { kept, inFlight };
 }

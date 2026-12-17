@@ -61,6 +61,8 @@ describe('publishing to the asset CDN', () => {
       readFileSync(join(deps.config.gamesRoot, ids.game, buildId, 'assets', 'cache-plan.json'), 'utf8'),
     ) as { entries: { sha256: string; bytes: number }[] };
     expect(plan.entries.length).toBeGreaterThan(0);
+    const manifest = readFileSync(join(deps.config.gamesRoot, ids.game, buildId, '.ogm-cdn-manifest'), 'utf8').trim();
+    expect(await store.head(manifest)).toMatchObject({ sha256: manifest.slice(0, 64) });
     for (const entry of plan.entries) {
       const stored = [];
       for await (const object of store.list()) if (object.key.startsWith(entry.sha256)) stored.push(object);

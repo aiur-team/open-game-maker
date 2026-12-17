@@ -1,9 +1,9 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CdnPublishError, FsCdnTarget, publishBuildObjects, type CdnTarget } from '../src/index.js';
+import { CdnPublishError, FsCdnTarget, MANIFEST_FILE, publishBuildObjects, type CdnTarget } from '../src/index.js';
 import { scratch, sha, writeBuild } from './helpers.js';
 
 describe('publish upload and HEAD verification', () => {
@@ -24,7 +24,16 @@ describe('publish upload and HEAD verification', () => {
         `${sha(Buffer.from('run()'))}.js`,
       ].sort(),
     );
-    expect((await readdir(join(dir, 'cdn'))).length).toBe(4);
+    expect((await readdir(join(dir, 'cdn'))).length).toBe(5);
+    // The manifest promotion fetches: content-addressed, one {path, sha256, size} per plan entry, key in the build.
+    expect(result.manifest).toBe((await readFile(join(build, MANIFEST_FILE), 'utf8')).trim());
+    const bytes = await readFile(join(dir, 'cdn', result.manifest));
+    expect(`${sha(bytes)}.json`).toBe(result.manifest);
+    expect(JSON.parse(bytes.toString()).entries).toContainEqual({
+      path: 'js/main.js',
+      sha256: sha(Buffer.from('run()')),
+      size: 5,
+    });
   });
 
   it('reads public-build assets from the shared _a folder and relative plan URLs from the build', async () => {
@@ -86,7 +95,7 @@ describe('publish refusals', () => {
     const key = `${sha(Buffer.from('hero'))}.png`;
     await store.put(key, Buffer.from('torn'));
 
-    expect(await publishBuildObjects(store, build)).toEqual({ uploaded: [key], present: [] });
+    expect(await publishBuildObjects(store, build)).toMatchObject({ uploaded: [key], present: [] });
     expect(await store.head(key)).toEqual({ bytes: 4, sha256: sha(Buffer.from('hero')) });
   });
 
