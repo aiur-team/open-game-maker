@@ -42,8 +42,9 @@ const sharedPath = `a/${sha(shared)}.bin`;
 const common: Record<string, Buffer> = {
   'assets/big-12345678.bin': randomBytes(400_000),
   [sharedPath]: shared,
+  // Like the SDK loader: the plan first, then the files it lists.
   'game.js': Buffer.from(
-    `Promise.all(${JSON.stringify(['assets/big-12345678.bin', `/${sharedPath}`, 'assets/tex-12345678.bin'])}.map(path => fetch(path.startsWith('/') ? path : './' + path).then(r => r.arrayBuffer()))).then(bodies => parent.postMessage({kind:'loaded', sizes: bodies.map(body => body.byteLength)}, '*'));`,
+    `fetch('./assets/cache-plan.json').then(() => Promise.all(${JSON.stringify(['assets/big-12345678.bin', `/${sharedPath}`, 'assets/tex-12345678.bin'])}.map(path => fetch(path.startsWith('/') ? path : './' + path).then(r => r.arrayBuffer())))).then(bodies => parent.postMessage({kind:'loaded', sizes: bodies.map(body => body.byteLength)}, '*'));`,
   ),
 };
 const builds: Record<string, Record<string, Buffer>> = {

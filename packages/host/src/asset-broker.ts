@@ -242,11 +242,11 @@ export function serveAssetPort(
     }
     return renewal;
   };
-  const fetchAsset = async (path: string, method: 'GET' | 'HEAD', headers: Headers, signal: AbortSignal) => {
+  const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
     const once = () =>
       fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
     const response = await once();
-    if (!frameId || response.status !== 404) return response;
+    if (!renew || !frameId || response.status !== 404) return response;
     const current = await activeBinding(true);
     if (!current) return response;
     void response.body?.cancel().catch(() => undefined);
@@ -254,7 +254,7 @@ export function serveAssetPort(
     return once();
   };
   const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (headers) =>
-    fetchAsset(PLAN_PATH, 'GET', headers, controller.signal),
+    fetchAsset(PLAN_PATH, 'GET', headers, controller.signal, false),
   );
   let active = 0;
   let admitted = 0;

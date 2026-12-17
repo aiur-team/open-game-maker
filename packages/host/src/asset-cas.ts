@@ -5,6 +5,7 @@
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
 const HASH = /^[0-9a-f]{64}$/u;
+const SHARED = /^a\/([0-9a-f]{64})\.[a-z0-9]{1,12}$/u;
 const MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 export const PLAN_PATH = 'assets/cache-plan.json';
 
@@ -127,7 +128,7 @@ export function planIndex(body: ArrayBuffer, gameId: string, buildId: string): P
 /** A request path maps to a hash only when this build's plan lists that hash. */
 export function hashForPath(index: PlanIndex | null, path: string): string | undefined {
   if (!index) return undefined;
-  const shared = /^a\/([0-9a-f]{64})\.[a-z0-9]{1,12}$/u.exec(path);
+  const shared = SHARED.exec(path);
   const hash = shared ? shared[1] : index.paths.get(path);
   return hash && index.hashes.has(hash) ? hash : undefined;
 }

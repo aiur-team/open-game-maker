@@ -33,13 +33,16 @@ function memoryCaches() {
 }
 
 /** A build server: `files` per build, each listed in that build's plan unless `unplanned`. */
-function serveBuilds(builds: Record<string, Record<string, string>>, options: { transformed?: string } = {}) {
+function serveBuilds(
+  builds: Record<string, Record<string, string>>,
+  options: { transformed?: string; noPlan?: boolean } = {},
+) {
   const fetched: string[] = [];
   const fetch = vi.fn(async (url: string) => {
     const [, build, path] = /^\/api\/v1\/artifacts\/bytes\/game\/([^/]+)\/(.+)$/u.exec(url)!;
     fetched.push(`${build}/${path}`);
     const files = builds[build!]!;
-    if (path === 'assets/cache-plan.json')
+    if (path === 'assets/cache-plan.json' && !options.noPlan)
       return new Response(
         JSON.stringify({
           entries: Object.entries(files).map(([file, text]) => ({
@@ -67,7 +70,8 @@ async function load(build: string, paths: string[], limits: Parameters<typeof se
   const port = new Port();
   const stop = serveAssetPort(port as unknown as MessagePort, 'game', build, limits);
   const bodies: Record<string, string> = {};
-  for (const path of paths) {
+  // Like the SDK loader, the game asks for its plan before its files.
+  for (const path of ['assets/cache-plan.json', ...paths]) {
     const id = `${build}-${path}`;
     port.receive({ id, path });
     await vi.waitFor(() =>
@@ -81,6 +85,7 @@ async function load(build: string, paths: string[], limits: Parameters<typeof se
   // Let the background store finish before the next load.
   await new Promise((resolve) => setTimeout(resolve, 20));
   stop();
+  delete bodies['assets/cache-plan.json'];
   return bodies;
 }
 
@@ -150,13 +155,25 @@ it('serves the game its plan from the broker copy and shares one fetch between c
   const fetched = serveBuilds({ v1: { 'assets/big.bin': 'big' } });
   const port = new Port();
   const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'v1');
-  for (const id of ['one', 'two']) port.receive({ id, path: 'assets/big.bin' });
   port.receive({ id: 'plan', path: 'assets/cache-plan.json' });
+  for (const id of ['one', 'two']) port.receive({ id, path: 'assets/big.bin' });
   await vi.waitFor(() =>
     expect(port.postMessage.mock.calls.filter(([message]) => message.status === 200)).toHaveLength(3),
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/assets/big.bin']);
+  stop();
+});
+
+it('serves a build without a plan from the network after one probe, storing nothing', async () => {
+  const store = memoryCaches();
+  const fetched = serveBuilds({ v1: { 'game.js': 'run()' } }, { noPlan: true });
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'v1');
+  port.receive({ id: 'one', path: 'game.js' });
+  await vi.waitFor(() => expect(port.postMessage.mock.calls.some(([message]) => message.status === 200)).toBe(true));
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/game.js']);
+  expect(store.size).toBe(0);
   stop();
 });
 
