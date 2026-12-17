@@ -157,12 +157,13 @@ vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined
 const playerSave = vi.hoisted(() => ({
   recovery: undefined as SaveRecoveryApi | undefined,
   resetRecoverySession: vi.fn(),
+  start: vi.fn(async () => undefined),
 }));
 vi.mock('./player-saves', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./player-saves')>()),
   PlayerSaves: class {
     constructor(private scope: { userId: string; gameId: string }) {}
-    start = async () => undefined;
+    start = playerSave.start;
     suspend = () => undefined;
     dispose = () => undefined;
     setReleaseId = () => undefined;

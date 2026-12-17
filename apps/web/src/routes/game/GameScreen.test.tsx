@@ -637,7 +637,7 @@ describe('GameScreen', () => {
     renderGame('/g/game?mode=play');
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
-        expect.objectContaining({ buildId: 'release', build: 'published', mode: 'play' }),
+        expect.objectContaining({ buildId: 'release', build: 'published', mode: 'play', roomRequests: true }),
       ),
     );
     expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', { buildId: 'release', id: 'release-id' });
@@ -1518,7 +1518,7 @@ describe('GameScreen', () => {
       renderGame('/g/game?build=build&snapshot=snap_3', client);
       await readyPlayFrame(undefined, true);
       const first = host.mountGameFrame.mock.lastCall?.[0];
-      expect(first).toMatchObject({ authenticatedAssets: true, snapshotId: 'snap_3' });
+      expect(first).toMatchObject({ authenticatedAssets: true, snapshotId: 'snap_3', roomRequests: false });
       act(() => first?.onStartupRestored?.());
       await waitFor(() => expect(window.__ogmSnapshot?.state).toBe('restored'));
       const mounts = host.mountGameFrame.mock.calls.length;
