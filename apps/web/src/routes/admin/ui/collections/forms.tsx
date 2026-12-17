@@ -2,6 +2,8 @@ import { mountTextEntry } from '@gm/host';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  GlassBoardButton,
+  GlassBoardInput,
   GlassButton,
   GlassCheckbox,
   GlassField,
@@ -82,6 +84,22 @@ export const FORMS_COLLECTION: Collection = {
         <GlassField id="ui-demo-name" label="Name">
           <GlassInput id="ui-demo-name" placeholder="Your name" />
         </GlassField>
+      ),
+    },
+    {
+      id: 'glass-board-controls',
+      name: 'GlassBoardButton + GlassBoardInput',
+      status: 'use',
+      rule: 'Only for a screen ported 1:1 from a Claude Design board, inside a "g" board root (sign-in). Pass the board classes (go, lg, block, light). Everywhere else use GlassButton and GlassInput.',
+      importLine: lib('GlassBoardButton', 'GlassBoardInput'),
+      exports: ['GlassBoardButton', 'GlassBoardInput'],
+      material: 'glass',
+      demo: () => (
+        <div className="g rim" style={{ display: 'grid', gap: 12, padding: 16 }}>
+          <GlassBoardInput aria-label="Email" type="email" />
+          <GlassBoardButton className="go lg block">Send sign-in link</GlassBoardButton>
+          <GlassBoardButton className="lg block light">Use a passkey</GlassBoardButton>
+        </div>
       ),
     },
     {

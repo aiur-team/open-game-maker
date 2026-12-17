@@ -25,6 +25,7 @@ export {
   GlassTag,
   GlassToast,
 } from './GlassChrome';
+export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';

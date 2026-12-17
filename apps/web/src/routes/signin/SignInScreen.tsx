@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
 import { PasskeyOffer } from './PasskeyOffer';
@@ -149,8 +150,8 @@ export function SignInScreen() {
   }
 
   const passkeyButton = passkeyAvailable && (
-    <button
-      className="btn lg block light"
+    <GlassBoardButton
+      className="lg block light"
       type="button"
       disabled={pending !== null}
       onClick={() =>
@@ -162,7 +163,7 @@ export function SignInScreen() {
       }
     >
       {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
-    </button>
+    </GlassBoardButton>
   );
   const passkeyChoice = passkeyButton && (
     <>
@@ -189,8 +190,8 @@ export function SignInScreen() {
           <h1>Sign in</h1>
           <p className="si-lead">Access is by invitation. Request access.</p>
           <div className="si-stack">
-            <button
-              className="btn go lg block"
+            <GlassBoardButton
+              className="go lg block"
               type="button"
               disabled={pending !== null}
               onClick={() =>
@@ -204,7 +205,7 @@ export function SignInScreen() {
               }
             >
               {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
-            </button>
+            </GlassBoardButton>
           </div>
           {passkeyChoice}
           {errorAlert}
@@ -221,9 +222,8 @@ export function SignInScreen() {
         <div className="si-stack">
           <div className="field">
             <label htmlFor="signin-email">Email</label>
-            <input
+            <GlassBoardInput
               id="signin-email"
-              className="input"
               autoComplete={fromInvite ? 'email' : 'email webauthn'}
               required
               type="email"
@@ -231,9 +231,9 @@ export function SignInScreen() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </div>
-          <button className="btn go lg block" disabled={pending !== null} type="submit">
+          <GlassBoardButton className="go lg block" disabled={pending !== null} type="submit">
             {pending === 'magic-link' ? 'Sending…' : 'Send sign-in link'}
-          </button>
+          </GlassBoardButton>
         </div>
         {passkeyChoice}
         {errorAlert}

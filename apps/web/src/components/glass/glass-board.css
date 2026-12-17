@@ -1,0 +1,202 @@
+/*
+ * Claude Design board controls (docs/design/ux-canvas/project/glass.css:4-21, 45-49, 66-77, 115-118, 234-242), copied
+ * for screens ported 1:1 from a board. A board root carries class "g" ("g rim" for the prod rim); GlassBoardButton and
+ * GlassBoardInput render the board's .btn and .input inside it. The default theme is the board's; Sunrise and Prism
+ * swap tokens only, at the end of this file.
+ */
+.g {
+  --night: #0f0e16;
+  --ink: #f2ead6;
+  --ink-2: rgba(242, 234, 214, 0.82);
+  --muted: #c4beb0;
+  --rule: rgba(242, 234, 214, 0.14);
+  --dark: #1d1b16;
+  --green: #94d742;
+  --aqua: #6fd6b4;
+  --card-fill-hi: rgba(14, 13, 20, 0.42);
+  --glass-fill: rgba(24, 22, 32, 0.55);
+  --glass-fill-strong: rgba(30, 27, 40, 0.88);
+  --glass-blur: blur(22px) saturate(1.4);
+  --edge-top: rgba(242, 234, 214, 0.05);
+  --edge-bottom: rgba(242, 234, 214, 0.42);
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+  /* Board literals named so a theme can swap them; the default values are the board's. */
+  --field-fill: rgba(15, 14, 22, 0.45);
+  --pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  --light-fill: var(--ink);
+}
+
+.g * {
+  box-sizing: border-box;
+}
+
+.g {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 600 15px/1.35 var(--body);
+}
+
+.g button,
+.g input {
+  font: inherit;
+  color: inherit;
+}
+
+.g button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.g button:focus-visible,
+.g input:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+
+.g.rim {
+  --rim-grad: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.14) 22%,
+    rgba(0, 0, 0, 0.22) 50%,
+    rgba(255, 255, 255, 0.14) 78%,
+    rgba(255, 255, 255, 0.45)
+  );
+  --gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.06) 45%,
+    rgba(255, 255, 255, 0) 80%,
+    rgba(255, 255, 255, 0.05)
+  );
+}
+
+.g .pane {
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--pane-shadow);
+}
+
+.g .pane::before,
+.g .btn:not(.ghost)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--rim-grad);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.g .btn:not(.ghost)::after {
+  inset: -1px;
+}
+
+.g .pane.strong {
+  background: var(--glass-fill-strong);
+}
+
+.g .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: var(--r-pill);
+  font: 600 18px/1 var(--display);
+  color: var(--ink);
+  border: 1px solid transparent;
+  background: var(--gloss), var(--card-fill-hi);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 6px 18px rgba(0, 0, 0, 0.25);
+  text-decoration: none;
+}
+
+.g .btn.block {
+  display: flex;
+  width: 100%;
+}
+
+.g .btn.lg {
+  min-height: 68px;
+  font-size: 24px;
+  padding: 0 32px;
+}
+
+.g .btn.go {
+  --c: var(--green);
+  color: var(--dark);
+  background: var(--gloss), var(--green);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 12px 30px -10px var(--c);
+}
+
+.g .btn:disabled {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+
+.g .field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.g .field label {
+  font: 800 12px/1 var(--body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.g .input {
+  height: 52px;
+  border-radius: var(--r-md);
+  padding: 0 16px;
+  border: 1px solid;
+  border-color: rgba(255, 255, 255, 0.38) rgba(0, 0, 0, 0.28);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  background: var(--field-fill);
+  color: var(--ink);
+  font: 600 16px var(--body);
+  outline: none;
+  width: 100%;
+}
+
+/* Sunrise and Prism: the same board markup with the app's light-theme tokens (tokens.css, glass-tokens.css). */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .g {
+  --night: var(--ogm-ground-night);
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --aqua: var(--ogm-role-focus);
+  --glass-fill: var(--ogm-glass-fill);
+  --glass-fill-strong: var(--ogm-glass-fill-strong);
+  --field-fill: var(--ogm-component-field-fill);
+  --pane-shadow: var(--ogm-component-pane-shadow);
+  --light-fill: var(--access-art-9);
+}
