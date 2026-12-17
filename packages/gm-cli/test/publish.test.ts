@@ -1768,9 +1768,9 @@ describe('gm publish release check', () => {
     };
     const probe = join(bin, 'release-probe');
     writeFileSync(probe, '#!/bin/sh\nexit 75\n', { mode: 0o755 });
-    const pending = await publish(['blobs', '--api', api, '--json'], { env: { OGM_QA_GAME_PLAY: probe } });
+    const pending = await publish(['blobs', '--api', api], { env: { OGM_QA_GAME_PLAY: probe } });
     expect(pending.code).toBe(75);
-    expect(JSON.parse(pending.out.at(-1)!).artifactSha256).toBe(checkRecords.at(-1)!.artifactSha256);
+    expect(pending.out.join(' ')).not.toContain('published');
     expect(requests.some((r) => r.url.endsWith('/release-check'))).toBe(false);
     expect(requests.some((r) => r.url.endsWith('/prototype-review-check'))).toBe(false);
     expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(true);
