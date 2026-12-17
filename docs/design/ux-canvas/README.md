@@ -18,8 +18,10 @@ Other files in this folder:
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
 
-Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
-stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
+For each design wave, capture fresh game images from the current serving build in the signed-in app shell. On the QA
+host, run `gm qa drive --url <games-host-build-url> --journey <journey-file> --viewport <viewport> --out <private-dir>`.
+Use a journey with a `shot` step at the scene shown on the artboard. Take the still from that run's journey folder
+after confirming `journey-result.json` passed for the serving build and viewport.
 
 ## Canvas sync and file budget
 
