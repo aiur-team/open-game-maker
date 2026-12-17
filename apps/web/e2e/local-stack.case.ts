@@ -600,7 +600,7 @@ test('review choice and note reach the worker and open its conversation', async 
       expect(answer).toHaveLength(1);
       const conversation = page.getByRole('dialog', { name: 'Choose design' });
       await expect(conversation.getByText('More contrast', { exact: false })).toBeVisible({ timeout: 30_000 });
-      await expect(conversation.getByText('Working', { exact: true })).toHaveCount(0);
+      await expect(conversation.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       await expect(conversation.getByText('I will adjust it.')).toBeVisible();
     } finally {
       await context.close();
