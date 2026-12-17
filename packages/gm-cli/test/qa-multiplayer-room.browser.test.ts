@@ -4,9 +4,10 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { launch } from '@ogm/gm-verify';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { startMultiplayerProxy } from '../src/qa-multiplayer-proxy.js';
 import { qaMultiplayer } from '../src/qa-multiplayer.js';
@@ -67,6 +68,22 @@ function mediaInfo(path: string) {
   ) as { streams: { codec_name: string; width: number; height: number }[] };
 }
 
+function delaySecondPage(browser: Awaited<ReturnType<typeof launch>>) {
+  const newContext = browser.newContext.bind(browser);
+  let contexts = 0;
+  vi.spyOn(browser, 'newContext').mockImplementation(async (options) => {
+    const context = await newContext(options);
+    if (++contexts === 2) {
+      const newPage = context.newPage.bind(context);
+      vi.spyOn(context, 'newPage').mockImplementation(async () => {
+        await delay(5_000);
+        return newPage();
+      });
+    }
+    return context;
+  });
+}
+
 async function exerciseRoom(keepInviteDialog: boolean) {
   let started = false;
   const hits: string[] = [];
@@ -110,6 +127,7 @@ async function exerciseRoom(keepInviteDialog: boolean) {
       '--disable-quic',
       '--disable-http2',
     ]);
+    if (keepInviteDialog) delaySecondPage(browser);
     const dir = mkdtempSync(join(tmpdir(), 'multiplayer-browser-fixture-'));
     const attack = { id: 'fixture:1:1:garbage', from: 0, to: 1 };
     const journey: MultiplayerJourney = {
@@ -140,7 +158,7 @@ async function exerciseRoom(keepInviteDialog: boolean) {
     const result = await Promise.race([
       run,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 15_000),
+        setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 30_000),
       ),
     ]);
     expect(result.verdict, JSON.stringify(result.checks, null, 2)).toBe('pass');
