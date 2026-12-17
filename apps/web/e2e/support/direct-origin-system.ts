@@ -16,8 +16,11 @@ import { createPreviewServer } from '../../tools/preview-server.mjs';
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
 const apiHost = 'api.ogm.test';
-const previewHost = 'preview.other.test';
-const gamesHost = 'games.other.test';
+const tailnetHost = 'preview.other.test';
+// The Cloudflare Tunnel hostnames (#3315): the Access-gated preview and the staging games host that bypasses Access.
+const tunnelHost = 'preview.tunnel.test';
+const stagingGamesHost = 'games-staging.tunnel.test';
+const accessCookie = 'CF_Authorization';
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
 const pixelPng = Buffer.from(
@@ -43,7 +46,7 @@ async function tlsOptions(directory: string) {
     '-subj',
     `/CN=${appHost}`,
     '-addext',
-    `subjectAltName=DNS:${appHost},DNS:${apiHost},DNS:${previewHost},DNS:${gamesHost}`,
+    `subjectAltName=${[appHost, apiHost, tailnetHost, 'games.other.test', tunnelHost, stagingGamesHost].map((host) => `DNS:${host}`).join(',')}`,
   ]);
   return { key: await readFile(key), cert: await readFile(cert) };
 }
@@ -96,7 +99,11 @@ async function startApp(outDir: string, api: string, usePreviewProxy: boolean): 
   return (await preview({ root: webRoot, build: { outDir }, preview: { port: 0, host: '127.0.0.1' } })).httpServer;
 }
 
-export async function startDirectOriginSystem(usePreviewProxy = false) {
+/** `tunnel` serves the preview proxy on the tunnel hostname behind a stand-in for Cloudflare Access (no Access cookie,
+ * no preview), beside the tailnet origin, and the games host on the staging hostname with Access bypassed. */
+export async function startDirectOriginSystem(usePreviewProxy = false, tunnel = false) {
+  const previewHost = tunnel ? tunnelHost : tailnetHost;
+  const gamesHost = tunnel ? stagingGamesHost : 'games.other.test';
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Server | undefined;
@@ -117,6 +124,10 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
     edge = createServer(await tlsOptions(directory), (input, output) => {
       const host = (input.headers.host ?? '').split(':')[0]!;
       const target = upstreams.get(host);
+      if (tunnel && host === tunnelHost && !/(?:^|;\s*)CF_Authorization=/u.test(input.headers.cookie ?? '')) {
+        output.writeHead(403, { 'content-type': 'text/plain' }).end('Cloudflare Access: sign in first');
+        return;
+      }
       if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(input.url ?? ''))) {
         output.writeHead(404).end();
         return;
@@ -140,10 +151,12 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
         'import.meta.env.VITE_WEB_PREVIEW': JSON.stringify(usePreviewProxy ? '1' : '0'),
       },
     });
+    // The API and games host list every preview origin, space-separated: the tailnet one and the tunnel one.
+    const previewOrigins = tunnel ? `https://${tailnetHost}:${port} ${previewOrigin}` : previewOrigin;
     system = await startBrowserSystem(publicAppOrigin, await buildFixture(directory), gamesOrigin, {
       origin: apiOrigin,
       cookieDomain: '.ogm.test',
-      ...(usePreviewProxy ? { previewOrigin } : {}),
+      ...(usePreviewProxy ? { previewOrigin: previewOrigins } : {}),
     });
     staticApp = await startApp(outDir, system.origin, usePreviewProxy);
     upstreams.set(new URL(appOrigin).hostname, `http://127.0.0.1:${(staticApp.address() as AddressInfo).port}`);
@@ -161,6 +174,8 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
       globalThis.fetch = originalFetch;
     };
     return {
+      accessCookie,
+      edgePort: port,
       appOrigin,
       apiOrigin,
       backendOrigin: usePreviewProxy ? appOrigin : apiOrigin,

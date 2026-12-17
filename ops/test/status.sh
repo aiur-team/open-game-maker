@@ -28,6 +28,7 @@ fake() {
   chmod +x "$bin/$1"
 }
 fake systemctl "[[ \$2 == show ]] && { cat '$scratch/mainpid-'\"\${@: -1}\" 2> /dev/null || echo 0; exit 0; }
+[[ \$2 == is-active ]] && { [[ -e '$scratch/active-'\"\${@: -1}\" ]]; exit; }
 printf 'ogm-api.service loaded active running OGM API\n'"
 fake journalctl '[[ " $* " == *" --disk-usage "* ]] && { echo "Archived and active journals take up 2G in the file system."; exit 0; }
 printf "PLACEHOLDER rooms\nlistening\nPLACEHOLDER rooms\n"'
@@ -80,6 +81,17 @@ node -e 'const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "
 
 grep -v ':8792 ' "$scratch/ss.txt" > "$scratch/ss.clean" && mv "$scratch/ss.clean" "$scratch/ss.txt"
 "$status" --check > /dev/null || fail '--check should pass with no stray and a fresh backup'
+
+# A running staging tunnel (#3315) is audited against its template; one that cannot be audited fails --check.
+touch "$scratch/active-ogm-cloudflared.service"
+set +e
+OGM_ENV_DIR=$scratch/no-env "$status" --check > "$scratch/tunnel.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when the running tunnel cannot be audited'
+assert_grep 'tunnel ingress: ogm-tunnel: set OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env' "$scratch/tunnel.txt"
+rm "$scratch/active-ogm-cloudflared.service"
+"$status" --check > /dev/null || fail '--check should not audit a stopped tunnel'
 
 # A unit whose built entry is absent would only idle as a placeholder; --check names it.
 rm "$OGM_REPO/services/intake/dist/main.js"

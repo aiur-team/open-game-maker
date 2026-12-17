@@ -106,6 +106,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_GAMES_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:10000' },
   { name: 'OGM_APP_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://makeopen.games (frame-ancestors, CORS)' },
   {
+    name: 'OGM_GAMES_STAGING_ORIGIN',
+    unit: 'games',
+    kind: 'url',
+    doc: 'https://games-staging.<games domain>, staging game frames through the tunnel, Access bypassed (optional)',
+  },
+  {
     name: 'OGM_PUBLIC_APP_ORIGIN',
     unit: 'web',
     kind: 'url',
@@ -128,6 +134,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'web',
     kind: 'url',
     doc: 'https://<tailnet-host>:8444, the internal app preview (optional)',
+  },
+  {
+    name: 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN',
+    unit: 'web',
+    kind: 'url',
+    doc: 'https://preview.<domain>, the preview through the Access-gated Cloudflare Tunnel (optional; ops/bin/ogm-tunnel)',
   },
   {
     name: 'OGM_INSTANCE_ALL_ASSETS',

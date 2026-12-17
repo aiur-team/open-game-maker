@@ -191,6 +191,56 @@ To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.en
 `tailscale serve --yes --https=8444 off`, and disable the preview service with
 `systemctl --user disable --now ogm-web-preview.service`.
 
+## Staging preview through Cloudflare Tunnel
+
+The preview can also be reached from outside the tailnet through Cloudflare Tunnel, behind Cloudflare Access (#3315).
+Only two hostnames go through the tunnel, and never the prod API, a 40xx port or an aiur dashboard:
+
+```
+https://preview.<domain>/                Access: the addresses in access-allow.txt   -> 127.0.0.1:$OGM_WEB_PREVIEW_PORT
+https://games-staging.<games domain>/    Access bypassed; the games host's grants     -> 127.0.0.1:$OGM_GAMES_PORT
+anything else                            404
+```
+
+Safari keeps Access cookies out of sandboxed third-party frames, so the staging games hostname bypasses Access. Run the
+games host there with `OGM_ENFORCE_FRAME_ASSET_AUTH=true`: it then serves game bytes only to a grant, and refuses
+public, legacy and header-grant URLs without one. `apps/web/e2e/tunnel-preview.spec.ts` proves this in Chromium and
+WebKit (`pnpm --dir apps/web exec playwright test --config playwright.tunnel.config.ts`).
+
+Sign in on the tunnel with the emailed link or code. Passkeys stay bound to the prod hostname: the tunnel origin is never
+in `/.well-known/webauthn`.
+
+| File | Line |
+|---|---|
+| `web.env` | `OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.<domain>` |
+| `games.env` | `OGM_GAMES_STAGING_ORIGIN=https://games-staging.<games domain>`; add the tunnel preview origin to `OGM_APP_ORIGIN` |
+| `api.env` | add the tunnel preview origin to `OGM_PREVIEW_ORIGINS` (sign-in, CORS, links and codes asked for there) |
+| `~/.config/ogm/cloudflare/tunnel.token` | the tunnel token, mode `0600` |
+| `~/.config/ogm/cloudflare/access-allow.txt` | allowed addresses, one per line (`#` comments) |
+| `~/.config/ogm/cloudflare/account-id`, `api.token` | for `ogm-access --apply`: the account id and an API token with Access: Apps and Policies, Edit |
+
+- `ops/cloudflared/config.yml.tmpl` is the ingress. `ops/bin/ogm-tunnel render` prints it filled in from the env files;
+  it refuses a 40xx port and any hostname that is not `preview.` or `games-staging.`.
+- `ogm-cloudflared.service` (in `ogm-prod.slice`, rendered by `ops/bin/ogm-host-setup.sh`, not enabled by it) runs
+  `ogm-tunnel run`: cloudflared with that config, the token file and metrics on `127.0.0.1:20241`.
+- `ops/bin/ogm-access` prints the intended Access apps and policies; `ops/bin/ogm-access --apply` writes them, updating
+  existing ones by name and domain.
+- `ops/bin/ogm-tunnel audit` compares the running tunnel's ingress (cloudflared's `/config` on the metrics port) with
+  the template. `ops/bin/ogm-status` runs it while the unit is active and reports drift as a problem.
+
+### Turn it on
+
+1. Kevin, in the Cloudflare dashboard: add the domain, create a locally managed tunnel (its ingress comes from this
+   config, so a dashboard route shows up as drift), and route `preview.<domain>` and `games-staging.<games domain>` to
+   it. Copy the tunnel token and an Access API token to the host.
+2. Executor, on the NUC: set the env lines above, restart the API and games host, then
+   `ops/bin/ogm-host-setup.sh`, `ops/bin/ogm-access` (check the printed policy), `ops/bin/ogm-access --apply` and
+   `systemctl --user enable --now ogm-cloudflared`.
+3. Check: `ops/bin/ogm-tunnel audit` matches; from a phone off the tailnet, `https://preview.<domain>` shows the Access
+   screen for an address not on the list, and the preview for one that is.
+
+To turn it off: `systemctl --user disable --now ogm-cloudflared` and remove the tunnel origins from the env files.
+
 ## Later, with a domain
 
 A domain would allow cloudflared or Caddy with DNS-01 and per-game subdomains. Not V1.

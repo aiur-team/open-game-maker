@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Staging preview tunnel (#3315): Cloudflare Tunnel ingress rendered from ops/cloudflared/config.yml.tmpl.
+#   ogm-tunnel render  print the ingress config filled from web.env and games.env
+#   ogm-tunnel run     render it to the state dir and run cloudflared with the token file (the ogm-cloudflared unit)
+#   ogm-tunnel audit   compare the running tunnel's ingress with the rendered template; exit 1 on drift, 3 when down
+# web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>).
+# games.env: OGM_GAMES_PORT and OGM_GAMES_STAGING_ORIGIN (https://games-staging.<games domain>).
+set -euo pipefail
+
+usage() {
+  printf 'usage: ogm-tunnel render | run | audit\n' >&2
+  exit 64
+}
+
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+cloudflare_dir=${OGM_CLOUDFLARE_DIR:-$HOME/.config/ogm/cloudflare}
+state=${OGM_TUNNEL_DIR:-$HOME/.local/state/ogm/cloudflared}
+metrics=${OGM_TUNNEL_METRICS:-127.0.0.1:20241}
+template=$(dirname -- "$(realpath "${BASH_SOURCE[0]}")")/../cloudflared/config.yml.tmpl
+
+fail() {
+  printf 'ogm-tunnel: %s\n' "$1" >&2
+  exit 1
+}
+
+# Read one value by name; the env files also hold secrets, so never source them or print other lines.
+value() {
+  grep -E "^$2=" "$env_dir/$1.env" 2> /dev/null | tail -n 1 | cut -d= -f2- | tr -d "\"'" | xargs || true
+}
+
+# Only a loopback service port, never a 40xx port (aiur dashboards and agent tools live there).
+port() {
+  local found
+  found=$(value "$1" "$2")
+  [[ $found =~ ^[0-9]{1,5}$ ]] && ((10#$found >= 1 && 10#$found <= 65535)) ||
+    fail "set a valid $2 in $1.env"
+  ((10#$found < 4000 || 10#$found > 4099)) || fail "$2 in $1.env is a 40xx port; the tunnel never serves those"
+  printf '%s' "$((10#$found))"
+}
+
+# A bare https origin on the named subdomain, so a typo cannot route the tunnel to the prod app or API hostname.
+host() {
+  local found
+  found=$(value "$1" "$2")
+  [[ $found =~ ^https://($3\.[a-z0-9-]+(\.[a-z0-9-]+)+)/?$ ]] || fail "set $2 in $1.env to https://$3.<domain>"
+  printf '%s' "${BASH_REMATCH[1]}"
+}
+
+render() {
+  local preview_host games_host preview_port games_port
+  preview_host=$(host web OGM_WEB_PREVIEW_TUNNEL_ORIGIN preview)
+  games_host=$(host games OGM_GAMES_STAGING_ORIGIN games-staging)
+  preview_port=$(port web OGM_WEB_PREVIEW_PORT)
+  games_port=$(port games OGM_GAMES_PORT)
+  [[ $preview_port != "$games_port" ]] || fail 'the preview and games ports must differ'
+  sed -e "s/@PREVIEW_HOST@/$preview_host/" -e "s/@PREVIEW_PORT@/$preview_port/" \
+    -e "s/@GAMES_STAGING_HOST@/$games_host/" -e "s/@GAMES_PORT@/$games_port/" "$template"
+}
+
+[[ $metrics =~ ^127\.0\.0\.1:[0-9]{1,5}$ ]] || fail 'OGM_TUNNEL_METRICS must be 127.0.0.1:<port>'
+[[ $# -eq 1 ]] || usage
+case "$1" in
+  render) render ;;
+  run)
+    token=$cloudflare_dir/tunnel.token
+    [[ -s $token && ! -L $token ]] || fail "put the tunnel token in $token"
+    [[ $(stat -c '%a' "$token") == [46]00 ]] || fail "$token must be readable by its owner only (chmod 600)"
+    install -d -m 0700 "$state"
+    rendered=$(render)
+    temporary=$(mktemp "$state/.config.yml.XXXXXX")
+    printf '%s\n' "$rendered" > "$temporary"
+    mv -f -- "$temporary" "$state/config.yml"
+    exec "${OGM_CLOUDFLARED:-cloudflared}" tunnel --no-autoupdate --metrics "$metrics" --config "$state/config.yml" \
+      run --token-file "$token"
+    ;;
+  audit)
+    rendered=$(render)
+    # cloudflared's metrics listener serves the ingress it is running at /config, including a dashboard override.
+    exec node --no-warnings --input-type=module - "$metrics" "$rendered" <<'EOF'
+const [metrics, rendered] = process.argv.slice(2);
+const rules = (list) => list.map((rule) => `${rule.hostname ?? '*'} -> ${rule.service}`);
+const expected = [];
+for (const line of rendered.split('\n')) {
+  const field = /^\s*-?\s*(hostname|service):\s*(\S+)\s*$/u.exec(line);
+  if (!field) continue;
+  if (field[1] === 'hostname' || !expected.at(-1) || expected.at(-1).service) expected.push({});
+  expected.at(-1)[field[1]] = field[2];
+}
+let live;
+try {
+  const response = await fetch(`http://${metrics}/config`, { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(String(response.status));
+  live = (await response.json())?.config?.ingress;
+} catch {
+  console.log(`tunnel: not running (no ingress at ${metrics})`);
+  process.exit(3);
+}
+const want = rules(expected);
+const have = Array.isArray(live) ? rules(live) : [];
+if (JSON.stringify(want) === JSON.stringify(have)) {
+  console.log(`tunnel: ingress matches template (${want.length} rules)`);
+  process.exit(0);
+}
+console.log('tunnel: live ingress differs from template');
+for (const rule of want.filter((item) => !have.includes(item))) console.log(`- ${rule}`);
+for (const rule of have.filter((item) => !want.includes(item))) console.log(`+ ${rule}`);
+if (want.every((item) => have.includes(item)) && have.every((item) => want.includes(item))) console.log('  (order)');
+process.exit(1);
+EOF
+    ;;
+  *) usage ;;
+esac
