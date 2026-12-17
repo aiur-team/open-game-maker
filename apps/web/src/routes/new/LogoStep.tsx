@@ -151,6 +151,7 @@ export function LogoStep({
 type LogoModel = ReturnType<typeof useNewGameLogo>;
 
 const failureMessages: Record<string, string> = {
+  not_configured: 'Logo generation is not set up on this server. Skip for now.',
   service_unavailable: 'The logo service is unavailable. Try again later or skip for now.',
   hourly_limit: 'You reached the hourly logo limit. Try again later or skip for now.',
   daily_limit: 'The daily logo limit has been reached. Try again later or skip for now.',

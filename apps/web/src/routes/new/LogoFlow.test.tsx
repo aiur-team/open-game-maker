@@ -201,6 +201,7 @@ it('lets Skip continue immediately and keeps a pending logo request for the firs
 });
 
 it.each([
+  ['not_configured', /logo generation is not set up on this server/i],
   ['service_unavailable', /logo service is unavailable/i],
   ['hourly_limit', /hourly logo limit/i],
   ['daily_limit', /daily logo limit/i],

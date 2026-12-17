@@ -174,7 +174,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
         : 0;
       const enqueue = configured && countRecent < maxQueuedPerHour;
       const reason: LogoFailureReason | undefined = !configured
-        ? 'service_unavailable'
+        ? 'not_configured'
         : !enqueue
           ? 'hourly_limit'
           : undefined;
@@ -261,11 +261,11 @@ export async function settleLogoOptions(deps: AppDeps, request: LogoResult): Pro
   if (request.status === 'fallback')
     return {
       ...request,
-      reason: request.reason ?? (deps.config.newGameLogoWorkspace ? 'not_queued' : 'service_unavailable'),
+      reason: request.reason ?? (deps.config.newGameLogoWorkspace ? 'not_queued' : 'not_configured'),
     };
   if (request.status === 'failed') {
     const workspace = deps.config.newGameLogoWorkspace;
-    if (!workspace) return { ...request, reason: 'service_unavailable' };
+    if (!workspace) return { ...request, reason: 'not_configured' };
     const result = await readLogoReceipt(workspace, request.id);
     const reason = result.state === 'failed' ? result.reason : 'not_completed';
     return { ...request, reason };
@@ -285,7 +285,7 @@ export async function settleLogoOptions(deps: AppDeps, request: LogoResult): Pro
 
 async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<LogoResult> {
   const workspace = deps.config.newGameLogoWorkspace;
-  if (!workspace) return { ...finishPendingRequest(deps, request, 'failed'), reason: 'service_unavailable' };
+  if (!workspace) return { ...finishPendingRequest(deps, request, 'failed'), reason: 'not_configured' };
   const expiresAt = generationDeadline(request);
   // A creator can return after the deadline and still use work the broker already finished.
   const result = await readLogoSheet(workspace, request.id);

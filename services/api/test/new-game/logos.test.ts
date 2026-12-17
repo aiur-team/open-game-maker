@@ -221,12 +221,12 @@ describe('New Game logos', () => {
     }
   });
 
-  it('exposes an unavailable render and lets creation continue without synthetic logo artwork', async () => {
+  it('says logo generation is not set up when the workspace is unset, and lets creation continue', async () => {
     const { get, post } = await setup();
     const title = 'Lantern Bay';
     const batch = await (await post(wizard, { title })).json();
-    expect(batch).toMatchObject({ status: 'failed', reason: 'service_unavailable', options: [] });
-    expect(await (await get(`${wizard}/${batch.id}`)).json()).toMatchObject({ reason: 'service_unavailable' });
+    expect(batch).toMatchObject({ status: 'failed', reason: 'not_configured', options: [] });
+    expect(await (await get(`${wizard}/${batch.id}`)).json()).toMatchObject({ reason: 'not_configured' });
     expect((await get(`${wizard}/${batch.id}/0.png`)).status).toBe(404);
     const { id } = await (
       await post(games, { title, repoVisibility: 'private', logo: { requestId: batch.id } })
