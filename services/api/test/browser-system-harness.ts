@@ -9,6 +9,7 @@ import { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
+import type { LogLine } from '../src/app/types.js';
 import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
@@ -36,6 +37,7 @@ export async function startBrowserSystem(
   editorBuildDirectory?: string,
   gamesOrigin?: string,
   directApi?: DirectApiFixture,
+  options: { port?: number; onBootLog?: (line: LogLine) => void; checkReady?: (origin: string) => Promise<void> } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
   const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
@@ -73,11 +75,19 @@ export async function startBrowserSystem(
   };
   try {
     deps = makeDeps();
+    let booting = true;
+    if (options.onBootLog) {
+      const log = deps.log;
+      deps.log = (line) => {
+        log(line);
+        if (booting) options.onBootLog?.(line);
+      };
+    }
     deps.config.appOrigin = appOrigin;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
-    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: 0 });
+    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: options.port ?? 0 });
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
@@ -85,6 +95,8 @@ export async function startBrowserSystem(
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('API did not bind a TCP port');
     const apiOrigin = `http://127.0.0.1:${address.port}`;
+    await options.checkReady?.(apiOrigin);
+    booting = false;
     const publishBuild = (owner: string) => {
       const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
       const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
