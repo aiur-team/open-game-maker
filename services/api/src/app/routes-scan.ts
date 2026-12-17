@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { Hono } from 'hono';
 
-import { type ApiRole, byteRoutes, bytesNotServedHere, mountsIn, prodAllowsRoute } from './roles.js';
+import { type ApiRole, byteRoutes, bytesNotServedHere, contextRoles, mountsIn, prodAllowsRoute } from './roles.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 type RoutesModule = {
@@ -44,7 +44,11 @@ export async function scanRoutes(
 
   for (const context of contexts) {
     const file = `${root}/${context}/routes.${extension}`;
-    if (!existsSync(file) || (opts.role !== undefined && !mountsIn(context, opts.role))) continue;
+    if (!existsSync(file)) continue;
+    if (opts.role !== undefined && !mountsIn(context, opts.role)) {
+      if (contextRoles[context] === undefined) opts.deps.log({ event: 'unroled_context', context });
+      continue;
+    }
 
     const module = (await import(pathToFileURL(file).href)) as RoutesModule;
     if (!(module.default instanceof Hono)) throw new Error(`${file}: default export must be a Hono app`);

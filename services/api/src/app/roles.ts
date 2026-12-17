@@ -9,7 +9,8 @@ export type ApiRole = (typeof API_ROLES)[number];
 const studio: readonly ApiRole[] = ['studio'];
 const both: readonly ApiRole[] = ['studio', 'prod'];
 
-// Every route context under src/ and the roles that mount it. scanRoutes refuses a context missing here.
+// Every route context under src/ and the roles that mount it. scanRoutes never mounts a context missing here (a stale
+// dist directory, say); test/api-roles.test.ts fails CI when a context in src/ has no entry.
 export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
@@ -84,9 +85,7 @@ export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
 };
 
 export function mountsIn(context: string, role: ApiRole): boolean {
-  const roles = contextRoles[context];
-  if (roles === undefined) throw new Error(`${context}: no API role in src/app/roles.ts`);
-  return roles.includes(role);
+  return contextRoles[context]?.includes(role) === true;
 }
 
 export function prodAllowsRoute(context: string, method: string, path: string): boolean {

@@ -84,12 +84,16 @@ describe('API roles', () => {
     for (const roles of Object.values(contextRoles)) expect(roles).toContain('studio');
   });
 
-  it('refuses a context with no role when mounting by role', async () => {
+  it('never mounts a context with no role (a stale dist directory) and logs it', async () => {
     const deps = gameDeps();
     const root = new URL(`file://${join(import.meta.dirname, 'fixtures', 'unroled-context')}/`);
-    await expect(scanRoutes(createApp(deps), { deps, root, role: 'studio' })).rejects.toThrow(
-      /zz-unroled: no API role/,
-    );
+    for (const role of ['studio', 'prod'] as const) {
+      expect((await scanRoutes(createApp(deps), { deps, root, role })).mounted).toEqual([]);
+    }
+    expect(deps.lines.filter(({ event }) => event === 'unroled_context')).toEqual([
+      { event: 'unroled_context', context: 'zz-unroled' },
+      { event: 'unroled_context', context: 'zz-unroled' },
+    ]);
   });
 
   it('mounts every context in studio, as before roles', async () => {
