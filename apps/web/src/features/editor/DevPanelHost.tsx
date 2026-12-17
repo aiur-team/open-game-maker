@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import type { ControlDecl, DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
-import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
 import {
   GlassDevAction,
   GlassDevControlGroup,
@@ -102,7 +100,6 @@ export function DevPanelHost({
   });
   const picks = withUiPick(available, uiLibrary);
   const [selected, setSelected] = useState<(typeof picks)[number]['id']>();
-  const [railOpen, setRailOpen] = useState(true);
   useEffect(() => {
     if (selected && !picks.some((candidate) => candidate.id === selected)) {
       if (selected === 'arena') arena?.close(readOnly);
@@ -221,57 +218,39 @@ export function DevPanelHost({
   const content = (
     <>
       <GlassEditorPicks className="dev-panel-picks">
-        <GlassOrb
-          aria-label={railOpen ? 'Minimize editor panels' : 'Show editor panels'}
-          aria-expanded={railOpen}
-          onClick={() => {
-            setRailOpen(!railOpen);
-            if (railOpen) {
-              arena?.close();
-              setSelected(undefined);
-              navigation.closeMap();
+        {picks.map((item) => {
+          const pick = {
+            id: item.id,
+            selected: item.id === selected,
+            onClick: () => {
+              if (item.id !== 'arena' || selected === 'arena') arena?.close();
               navigation.closeChat();
-            }
+              if (item.id === 'map') {
+                setSelected(undefined);
+                navigation.map();
+              } else {
+                navigation.closeMap();
+                setSelected(item.id === selected ? undefined : item.id);
+              }
+            },
+          };
+          return item.id === 'arena' && item.arena && arena ? (
+            <ArenaPick key={item.id} {...pick} focusable={!arena.focusSuspended} />
+          ) : (
+            <GlassEditorPick key={item.id} {...pick} />
+          );
+        })}
+        <GlassEditorPick
+          id="chat"
+          disabled={Boolean(agentEditDisabledReason)}
+          title={agentEditDisabledReason}
+          onClick={() => {
+            arena?.close();
+            setSelected(undefined);
+            navigation.closeMap();
+            navigation.chat();
           }}
-        >
-          <Icon name={railOpen ? 'caretLeft' : 'caretRight'} />
-        </GlassOrb>
-        {railOpen &&
-          picks.map((item) => {
-            const pick = {
-              id: item.id,
-              selected: item.id === selected,
-              onClick: () => {
-                if (item.id !== 'arena' || selected === 'arena') arena?.close();
-                navigation.closeChat();
-                if (item.id === 'map') {
-                  setSelected(undefined);
-                  navigation.map();
-                } else {
-                  navigation.closeMap();
-                  setSelected(item.id === selected ? undefined : item.id);
-                }
-              },
-            };
-            return item.id === 'arena' && item.arena && arena ? (
-              <ArenaPick key={item.id} {...pick} focusable={!arena.focusSuspended} />
-            ) : (
-              <GlassEditorPick key={item.id} {...pick} />
-            );
-          })}
-        {railOpen && (
-          <GlassEditorPick
-            id="chat"
-            disabled={Boolean(agentEditDisabledReason)}
-            title={agentEditDisabledReason}
-            onClick={() => {
-              arena?.close();
-              setSelected(undefined);
-              navigation.closeMap();
-              navigation.chat();
-            }}
-          />
-        )}
+        />
       </GlassEditorPicks>
       {panel ? (
         <DevPanel

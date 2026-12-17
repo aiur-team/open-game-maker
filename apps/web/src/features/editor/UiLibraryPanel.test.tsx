@@ -67,13 +67,13 @@ it('no library: the rail has no UI pick', () => {
   render(host());
   expect(screen.queryByRole('button', { name: 'UI' })).not.toBeInTheDocument();
   const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
-  expect(names).toEqual(['Minimize editor panels', 'Map', 'Arena', 'Audio', 'Chat']);
+  expect(names).toEqual(['Map', 'Arena', 'Audio', 'Chat']);
 });
 
 it('loading then gallery: opens the build gallery through the session-checked asset frame', async () => {
   render(host(gallery));
   const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
-  expect(names).toEqual(['Minimize editor panels', 'Map', 'Arena', 'UI', 'Audio', 'Chat']);
+  expect(names).toEqual(['Map', 'Arena', 'UI', 'Audio', 'Chat']);
   fireEvent.click(screen.getByRole('button', { name: 'UI' }));
   expect(screen.getByRole('button', { name: 'UI' })).toHaveAttribute('aria-pressed', 'true');
   const panel = screen.getByRole('region', { name: 'UI' });

@@ -165,7 +165,8 @@ export function EditWorkspace({
         )}
         {editing && editor != null && (
           <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">
+            {/* The panel editor (board EditorUiLibrary.dc.html) has no pencil orb; its rail and panels portal out. */}
+            <summary aria-label="Game editor" hidden={panelChat}>
               <Icon name="edit" />
             </summary>
             <div className="edit-workspace-editor-content">{editor}</div>
@@ -239,6 +240,8 @@ export function EditPlayBar({
   onEdit,
   onRetryArenaClose,
   saved,
+  onBack,
+  title,
 }: {
   disabled: boolean;
   playing: boolean;
@@ -246,10 +249,31 @@ export function EditPlayBar({
   onEdit(): void;
   onRetryArenaClose?(): void;
   saved: string;
+  /** The panel editor's top bar (board EditorUiLibrary.dc.html): Back to the games list left of the mode toggle. */
+  onBack?(): void;
+  title?: string;
 }) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
+      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className={onBack ? 'editor-play-zone editor-top' : 'editor-play-zone'}>
+        {onBack ? (
+          <GlassOrb aria-label="Games" onClick={onBack}>
+            {/* Board EditorUiLibrary.dc.html line 64. */}
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </GlassOrb>
+        ) : null}
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
@@ -263,12 +287,10 @@ export function EditPlayBar({
               if (next === 'play') onPlay();
               else if (playing) onEdit();
             }}
-            options={[
-              { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
-              { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
-            ]}
+            options={onBack ? boardModeOptions : modeOptions}
           />
         )}
+        {onBack && title ? <span className="editor-game-name">{title}</span> : null}
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}
@@ -276,6 +298,42 @@ export function EditPlayBar({
     </>
   );
 }
+
+const modeOptions = [
+  { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
+  { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
+] as const;
+/* Board EditorUiLibrary.dc.html line 65: the mode toggle's own icons. */
+const boardModeOptions = [
+  {
+    value: 'play',
+    ariaLabel: 'Play',
+    label: (
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    value: 'edit',
+    ariaLabel: 'Edit',
+    label: (
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+    ),
+  },
+] as const;
 
 function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
   const focus = useArenaButtonFocus(!disabled, true);

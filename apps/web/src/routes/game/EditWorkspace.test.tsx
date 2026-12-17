@@ -239,7 +239,8 @@ it('opens chat and the map chooser from the panel navigation', () => {
     />
   );
   const { rerender } = render(workspace());
-  fireEvent.click(screen.getByLabelText('Game editor'));
+  // Board EditorUiLibrary.dc.html: the panel editor has no pencil orb.
+  expect(screen.getByLabelText('Game editor')).not.toBeVisible();
   fireEvent.click(screen.getByText('Panel chat'));
   expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.click(screen.getByText('Open asset draft'));
@@ -283,4 +284,32 @@ it('toggles between Play and Edit without repeating Edit', () => {
   expect(play).toHaveBeenCalledOnce();
   expect(edit).toHaveBeenCalledOnce();
   expect(group).toBeInTheDocument();
+});
+
+// Board EditorUiLibrary.dc.html: the panel editor's bar puts Back (Games) first, then the toggle and the game's name.
+it('leads the panel editor bar with Back to the games', () => {
+  const back = vi.fn();
+  const { container, rerender } = render(
+    <EditPlayBar disabled={false} playing={false} onPlay={vi.fn()} onEdit={vi.fn()} saved="Saved" />,
+  );
+  expect(screen.queryByRole('button', { name: 'Games' })).toBeNull();
+  rerender(
+    <EditPlayBar
+      disabled={false}
+      playing={false}
+      onPlay={vi.fn()}
+      onEdit={vi.fn()}
+      saved="Saved"
+      onBack={back}
+      title="Goblin Cellar"
+    />,
+  );
+  const bar = container.querySelector('.editor-play-zone.editor-top')!;
+  expect([...bar.children].map((child) => child.getAttribute('aria-label') ?? child.textContent)).toEqual([
+    'Games',
+    'Mode',
+    'Goblin Cellar',
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Games' }));
+  expect(back).toHaveBeenCalledOnce();
 });

@@ -126,6 +126,10 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   list-style: none;
 }
 
+.edit-workspace-editor > summary[hidden] {
+  display: none;
+}
+
 .edit-workspace-editor > summary::-webkit-details-marker {
   display: none;
 }
@@ -198,4 +202,79 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   margin-top: -48px;
   max-height: none;
   padding-top: 56px;
+}
+
+/* The panel editor's top bar, copied from board EditorUiLibrary.dc.html lines 28-33 (glass.css .top, .seg, .orb). */
+.editor-play-zone.editor-top {
+  top: calc(var(--safe-t) + 10px);
+  right: auto;
+  left: max(10px, var(--safe-l));
+  display: flex;
+  gap: 8px;
+  /* .editor-top: 64px tall with 10px padding, so the name centres in 44px. */
+  height: 44px;
+  align-items: flex-start;
+}
+.editor-play-zone.editor-top .ogm-segment-touch {
+  gap: 2px;
+  padding: 3px;
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button[aria-pressed='true'] {
+  background: var(--ogm-board-gloss), var(--ogm-board-yellow);
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button svg {
+  width: 20px;
+  height: 20px;
+}
+.editor-game-name {
+  align-self: center;
+  margin: 0 8px;
+  color: var(--ogm-ink-ink);
+  font: 600 18px var(--ogm-font-display);
+  text-shadow: var(--ogm-board-title-shadow);
+}
+@media (max-width: 819px) {
+  .editor-game-name {
+    display: none;
+  }
+}
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) {
+  --studio-orb-top: calc(var(--safe-t) + 10px);
+  --studio-orb-right: max(10px, var(--safe-r));
+  --studio-orb-size: 48px;
+}
+/* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle, not the app-wide glass rim. */
+.editor-play-zone.editor-top > .ogm-glass-orb,
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
+  border: 1px solid var(--ogm-board-orb-edge);
+  background: var(--ogm-board-gloss), var(--ogm-board-orb-fill);
+}
+.editor-play-zone.editor-top > .ogm-glass-orb::after,
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,
+.editor-play-zone.editor-top .ogm-segment-touch::after {
+  content: none;
+}
+.editor-play-zone.editor-top .ogm-segment-touch {
+  border: 1px solid var(--ogm-ink-rule);
+  background: var(--ogm-board-seg-fill);
+}
+/* The board's Menu orb has no idle ring; the agents' progress arc still shows while work runs. */
+body:has(.editor-play-zone.editor-top) .studio-menu-button .menu-circle-ring circle:first-child {
+  display: none;
+}
+/* Board EditorUiLibrary.dc.html line 68: the Menu orb's own 22px glyph, drawn as a mask over the shared menu icon. */
+body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E")
+    center / 22px 22px no-repeat;
+}
+body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
+  visibility: hidden;
 }

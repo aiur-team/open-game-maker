@@ -2130,6 +2130,9 @@ export function GameScreen({
     roomId !== undefined &&
     room.snapshot?.status !== 'connected' &&
     (room.snapshot?.matchPause !== undefined || awayHold.current);
+  const panelEditor =
+    !!frameState.manifest?.editorPanels?.length &&
+    !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
       {mode === 'edit' && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
@@ -2164,7 +2167,7 @@ export function GameScreen({
       )}
       <div className="game-stage" ref={setStageElement}>
         {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
-        {mode === 'edit' && !snapshotsUnavailable && frameController?.seekReplay ? (
+        {mode === 'edit' && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
           <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
@@ -2597,6 +2600,8 @@ export function GameScreen({
             playing={previewPlaying}
             onEdit={() => [arena.close(), setEditorPlaying(false)]}
             saved={savedLabel(editStartup ?? sessionView?.saved)}
+            onBack={panelEditor ? () => void navigate('/all') : undefined}
+            title={game.data?.title}
           />
         ) : null}
         <GameEditWorkspace
@@ -2605,11 +2610,7 @@ export function GameScreen({
           suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
-          panelChat={
-            !!editorChrome &&
-            !!frameState.manifest?.editorPanels?.length &&
-            !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
-          }
+          panelChat={!!editorChrome && panelEditor}
           game={gameStage}
           conversation={{
             gameId,

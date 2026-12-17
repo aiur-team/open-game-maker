@@ -43,7 +43,6 @@ async function openEditor(page: Page, options: { library: boolean }) {
     return asset(route, css ? '.chip { color: rgb(255, 191, 50); }' : galleryHtml, css ? 'text/css' : 'text/html');
   });
   await page.goto('/g/game?mode=edit&test');
-  await page.getByLabel('Game editor').click();
   await expect(page.getByRole('navigation', { name: 'Editor panels' })).toBeVisible();
 }
 
@@ -70,7 +69,16 @@ const pickNames = (page: Page) =>
 
 test('gallery: the UI pick opens the build gallery, scrollable inside the panel', async ({ page }) => {
   await openEditor(page, { library: true });
-  expect(await pickNames(page)).toEqual(['Minimize editor panels', 'Map', 'UI', 'Audio', 'Chat']);
+  expect(await pickNames(page)).toEqual(['Map', 'UI', 'Audio', 'Chat']);
+  /* The board's bar: Back, then the Play/Edit toggle on the left, Menu on the right; no pencil orb, no Replay. */
+  const back = (await page.getByRole('button', { name: 'Games', exact: true }).boundingBox())!;
+  const mode = (await page.getByRole('group', { name: 'Mode', exact: true }).boundingBox())!;
+  const menu = (await page.getByRole('button', { name: 'Menu', exact: true }).boundingBox())!;
+  expect(back.x).toBeLessThan(mode.x);
+  expect(mode.x + mode.width).toBeLessThan(menu.x);
+  expect(mode.x).toBeLessThan(page.viewportSize()!.width / 2);
+  await expect(page.getByLabel('Game editor')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Replay', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'UI', exact: true }).click();
   const panel = page.getByRole('region', { name: 'UI', exact: true });
   await expect(panel).toBeVisible();
@@ -123,5 +131,5 @@ test('error: a failed gallery offers Try again, which reloads it and returns foc
 
 test('no library: the editor rail has no UI pick', async ({ page }) => {
   await openEditor(page, { library: false });
-  expect(await pickNames(page)).toEqual(['Minimize editor panels', 'Map', 'Audio', 'Chat']);
+  expect(await pickNames(page)).toEqual(['Map', 'Audio', 'Chat']);
 });

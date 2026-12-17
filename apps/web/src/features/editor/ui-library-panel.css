@@ -59,6 +59,7 @@
 .ui-library-loading p,
 .ui-library-error p {
   margin: 0;
+  font: 600 15px/1.35 var(--ogm-font-body); /* the board's .g text (glass.css line 18) */
   color: var(--ogm-ink-ink-2);
 }
 .ui-library-loading .line,
@@ -84,4 +85,17 @@
 .ui-library-error {
   justify-content: center;
   align-items: flex-start;
+}
+/* Board glass.css lines 19 and 70-75: .g button inherits the body font; .btn.sm fill, rim and size. */
+.ui-library-error .ogm-glass-button {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--ogm-board-button-edge);
+  background: var(--ogm-board-gloss), var(--ogm-board-button-fill);
+  font: 600 16px/1.35 var(--ogm-font-body);
+}
+.ui-library-error .ogm-glass-button::after {
+  content: none;
 }
