@@ -1,38 +1,10 @@
-/*
- * The editor board's own glass (docs/design/ux-canvas/project/glass.css, used by EditorUiLibrary.dc.html and
- * DevPanelKit.dc.html): .orb (lines 56-58), .seg (123), .pane::before edge (45-47), .btn (70-72), --gloss (12).
- * The panel editor copies these exactly instead of the app-wide glass rim and gloss.
- */
-:root {
-  --ogm-board-gloss: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.24),
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0) 51%
-  );
-  --ogm-board-orb-fill: rgba(55, 51, 64, 0.5);
-  --ogm-board-orb-edge: rgba(255, 255, 255, 0.38);
-  --ogm-board-orb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px rgba(0, 0, 0, 0.3);
-  --ogm-board-seg-fill: rgba(15, 14, 22, 0.5);
-  --ogm-board-pane-edge: linear-gradient(
-    to bottom,
-    rgba(242, 234, 214, 0.05),
-    rgba(242, 234, 214, 0.16) 45%,
-    rgba(242, 234, 214, 0.42)
-  );
-  --ogm-board-button-fill: rgba(14, 13, 20, 0.42);
-  --ogm-board-button-edge: rgba(255, 255, 255, 0.3);
-  --ogm-board-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
-  --ogm-board-yellow: #ffbf32;
-  --ogm-board-title-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-}
-
+/* The editor board's glass depth (glass.css .orb and .btn), from the glass component tokens. */
 /* Depth for the panel editor's orbs and Try again; the rest of each rule is in edit-workspace.css, dev-panel.css, ui-library-panel.css. */
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button,
 .dev-panel-host .ogm-glass-orb:not(.ogm-editor-pick) {
-  box-shadow: var(--ogm-board-orb-shadow);
+  box-shadow: var(--ogm-component-orb-shadow);
 }
 .ui-library-error .ogm-glass-button {
-  box-shadow: var(--ogm-board-button-shadow);
+  box-shadow: var(--ogm-component-button-shadow);
 }

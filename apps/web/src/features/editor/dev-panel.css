@@ -92,15 +92,15 @@
 }
 /* Board EditorUiLibrary.dc.html uses glass.css .pane::before (line 46) and .pick[aria-pressed] (line 202). */
 .dev-panel-host .ogm-glass-pane::before {
-  background: var(--ogm-board-pane-edge);
+  background: var(--ogm-component-board-pane-edge);
 }
 .dev-panel-host .ogm-glass-orb.ogm-editor-pick[aria-pressed='true'] {
-  background: var(--ogm-board-gloss), var(--ogm-ink-ink);
+  background: var(--ogm-component-board-gloss), var(--ogm-ink-ink);
 }
 /* glass.css .orb (lines 56-58): the panel's collapse orb. */
 .dev-panel-host .ogm-glass-orb:not(.ogm-editor-pick) {
-  border: 1px solid var(--ogm-board-orb-edge);
-  background: var(--ogm-board-gloss), var(--ogm-board-orb-fill);
+  border: 1px solid var(--ogm-component-orb-edge);
+  background: var(--ogm-component-board-gloss), var(--ogm-component-orb-fill);
 }
 .dev-panel-host .ogm-glass-orb:not(.ogm-editor-pick)::after {
   content: none;
