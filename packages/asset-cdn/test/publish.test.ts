@@ -47,7 +47,9 @@ describe('publish upload and HEAD verification', () => {
 
     expect(result.uploaded.sort()).toEqual([`${sha(asset)}.webp`, `${sha(data)}.json`].sort());
   });
+});
 
+describe('publish refusals', () => {
   it('refuses when an upload fails, before anything could go live', async () => {
     const dir = await scratch();
     const build = join(dir, 'build');
@@ -74,6 +76,40 @@ describe('publish upload and HEAD verification', () => {
     };
 
     await expect(publishBuildObjects(corrupt, build)).rejects.toMatchObject({ code: 'head_mismatch' });
+  });
+
+  it('overwrites a stored copy with the wrong bytes instead of counting it present', async () => {
+    const dir = await scratch();
+    const build = join(dir, 'build');
+    await writeBuild(build, { asset: ['hero'] });
+    const store = new FsCdnTarget(join(dir, 'cdn'));
+    const key = `${sha(Buffer.from('hero'))}.png`;
+    await store.put(key, Buffer.from('torn'));
+
+    expect(await publishBuildObjects(store, build)).toEqual({ uploaded: [key], present: [] });
+    expect(await store.head(key)).toEqual({ bytes: 4, sha256: sha(Buffer.from('hero')) });
+  });
+
+  it.each([
+    ['plan_path_invalid', { sha256: 'a'.repeat(64), url: 'x', bytes: 1, sourcePath: '../escape.js' }],
+    ['plan_hash_invalid', { sha256: 'nope', url: 'x.js', bytes: 1 }],
+  ])('refuses a plan entry that fails %s', async (code, entry) => {
+    const dir = await scratch();
+    await mkdir(join(dir, 'build', 'assets'), { recursive: true });
+    await writeFile(join(dir, 'build', 'assets', 'cache-plan.json'), JSON.stringify({ entries: [entry] }));
+    await expect(publishBuildObjects(new FsCdnTarget(join(dir, 'cdn')), join(dir, 'build'))).rejects.toMatchObject({
+      code,
+    });
+  });
+
+  it('refuses when HEAD finds nothing after the upload', async () => {
+    const dir = await scratch();
+    const build = join(dir, 'build');
+    await writeBuild(build, { asset: ['hero'] });
+    const store = new FsCdnTarget(join(dir, 'cdn'));
+    store.put = () => Promise.resolve();
+
+    await expect(publishBuildObjects(store, build)).rejects.toMatchObject({ code: 'head_missing' });
   });
 
   it('refuses a plan whose file no longer matches its hash', async () => {

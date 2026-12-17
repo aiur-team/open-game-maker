@@ -7,35 +7,44 @@ import { CdnPublishError, referencedObjects, type PlanEntry } from './publish.js
 import { reportLines, storageReport, type Pricing, type ProviderUsage } from './report.js';
 import { FsCdnTarget, type CdnTarget } from './target.js';
 
+const HOUR_MS = 3_600_000;
 const USAGE = `usage: ogm-asset-cdn gc --db <ogm.sqlite3> --target-dir <dir> --ledger <file> [--grace-days 14] [--apply]
        ogm-asset-cdn report --target-dir <dir> [--cap-usd <n>] [--pricing <json>] [--usage <file>] [--attention <file>]`;
 
 /**
  * The kept builds (the NUC keep set: every build whose artifact is still present) and the object keys each one's
  * cache plan references. A present build whose folder is gone holds nothing; a plan that exists but cannot be read
- * stops the pass, so an unreadable build never loses its objects.
+ * stops the pass, so an unreadable build never loses its objects. `inFlight` names builds registered in the last hour
+ * whose folder does not exist yet: a publish that may be verifying objects this pass cannot see.
  */
-export async function keptBuildObjects(dbPath: string): Promise<Map<string, string[]>> {
+export async function keptBuildObjects(
+  dbPath: string,
+  now: Date,
+): Promise<{ kept: Map<string, string[]>; inFlight: string[] }> {
   // Loaded here so the report command does not print node:sqlite's experimental warning.
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(dbPath, { readOnly: true });
-  let rows: { id: string; path: string }[];
+  let rows: { id: string; path: string; status: string; createdAt: string }[];
   try {
-    rows = db.prepare("SELECT id, artifact_path AS path FROM builds WHERE artifact = 'present' ORDER BY id").all() as {
-      id: string;
-      path: string;
-    }[];
+    rows = db
+      .prepare(
+        `SELECT id, artifact_path AS path, status, created_at AS createdAt
+           FROM builds WHERE artifact = 'present' ORDER BY id`,
+      )
+      .all() as typeof rows;
   } finally {
     db.close();
   }
   const kept = new Map<string, string[]>();
-  for (const { id, path } of rows) {
+  const inFlight: string[] = [];
+  for (const { id, path, status, createdAt } of rows) {
     let raw: string;
     try {
       raw = await readFile(join(path, 'assets', 'cache-plan.json'), 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if (status === 'building' && now.getTime() - Date.parse(createdAt) < HOUR_MS) inFlight.push(id);
+      continue;
     }
     let entries: PlanEntry[];
     try {
@@ -49,7 +58,32 @@ export async function keptBuildObjects(dbPath: string): Promise<Map<string, stri
       referencedObjects(entries, path).map(({ key }) => key),
     );
   }
-  return kept;
+  return { kept, inFlight };
+}
+
+const PRICE_FIELDS = ['storagePerGbMonth', 'egressPerGb', 'freeStorageGb', 'minimumMonthly'] as const;
+
+/** Every field is optional (default 0) but must be a finite, non-negative number; an unknown key is a typo. */
+function parsePricing(text: string | undefined): Pricing {
+  const pricing: Pricing = { storagePerGbMonth: 0, egressPerGb: 0, freeStorageGb: 0, minimumMonthly: 0 };
+  if (!text) return pricing;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('--pricing must be a JSON object');
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('--pricing must be a JSON object');
+  }
+  for (const [key, value] of Object.entries(parsed)) {
+    if (!(PRICE_FIELDS as readonly string[]).includes(key)) throw new Error(`--pricing has unknown field ${key}`);
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new Error(`--pricing ${key} must be a non-negative number`);
+    }
+    pricing[key as (typeof PRICE_FIELDS)[number]] = value;
+  }
+  return pricing;
 }
 
 function target(dir: string | undefined): CdnTarget {
@@ -64,18 +98,20 @@ async function gcCommand(values: Record<string, string | boolean | undefined>, n
   const graceDays = values['grace-days'] === undefined ? DEFAULT_GRACE_DAYS : Number(values['grace-days']);
   const store = target(values['target-dir'] as string | undefined);
   const ledger = await readLedger(ledgerPath);
-  const dryRun = await collectObjects({ target: store, ledger, kept: await keptBuildObjects(db), now, graceDays });
-  let result = dryRun;
-  // A build published since the first read may now reference an object the dry run selected: read the keep set again.
+  let result = await collectObjects({
+    target: store,
+    ledger,
+    kept: (await keptBuildObjects(db, now)).kept,
+    now,
+    graceDays,
+  });
+  // A build published since the first read may now reference an object the dry run selected: read the keep set again,
+  // and delete nothing while a publish is still verifying objects it may share with the selection.
   if (values.apply) {
-    result = await collectObjects({
-      target: store,
-      ledger,
-      kept: await keptBuildObjects(db),
-      now,
-      graceDays,
-      apply: true,
-    });
+    const { kept, inFlight } = await keptBuildObjects(db, now);
+    if (inFlight.length)
+      throw new Error(`publish in flight (${inFlight.join(', ')}); nothing deleted, run again later`);
+    result = await collectObjects({ target: store, ledger, kept, now, graceDays, apply: true });
   }
   await writeLedger(ledgerPath, result.ledger);
   for (const line of result.lines.filter(({ action }) => action !== 'keep')) {
@@ -91,18 +127,15 @@ async function gcCommand(values: Record<string, string | boolean | undefined>, n
 
 async function reportCommand(values: Record<string, string | boolean | undefined>, now: Date): Promise<number> {
   const store = target(values['target-dir'] as string | undefined);
-  const pricing: Pricing = {
-    storagePerGbMonth: 0,
-    egressPerGb: 0,
-    freeStorageGb: 0,
-    minimumMonthly: 0,
-    ...(JSON.parse((values.pricing as string | undefined) || '{}') as Partial<Pricing>),
-  };
+  const pricingText = (values.pricing as string | undefined) || undefined;
+  const pricing = parsePricing(pricingText);
   const usagePath = values.usage as string | undefined;
   const usage = usagePath ? (JSON.parse(await readFile(usagePath, 'utf8')) as ProviderUsage) : undefined;
   const capText = (values['cap-usd'] as string | undefined) || undefined;
   const capUsd = capText === undefined ? undefined : Number(capText);
   if (capUsd !== undefined && !Number.isFinite(capUsd)) throw new Error('--cap-usd must be a number');
+  // Zero prices would keep the alarm green whatever the store costs.
+  if (capUsd !== undefined && !pricingText) throw new Error('--cap-usd needs --pricing from the provider price page');
   const lines = reportLines(await storageReport({ target: store, pricing, usage, capUsd, now }));
   for (const line of lines) console.log(line);
   const attention = values.attention as string | undefined;

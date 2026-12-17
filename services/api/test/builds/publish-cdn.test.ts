@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -71,17 +71,26 @@ describe('publishing to the asset CDN', () => {
   it('keeps the old version live and fails the job when an upload fails', async () => {
     const { deps, app } = world();
     const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
-    store.put = () => Promise.reject(new Error('provider down'));
     deps.assetCdn = store;
     completeRun(deps);
-    const before = latestBuildId(deps);
+    const first = await upload(app, archiveOf(builtFiles()));
+    expect(first.status).toBe(201);
+    const { buildId: before } = (await first.json()) as { buildId: string };
+    // The same job takes a second build, as a rework would; this time the provider refuses every upload.
+    deps.sqlite.prepare("UPDATE jobs SET state = 'running' WHERE id = ?").run(ids.job);
+    store.put = () => Promise.reject(new Error('provider down'));
+    const second = builtFiles();
+    writeFileSync(join(second, 'index.html'), '<!doctype html><title>Second</title>\n');
 
-    const response = await upload(app, archiveOf(builtFiles()));
+    const response = await upload(app, archiveOf(second));
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_upload_failed' });
     expect(latestBuildId(deps)).toBe(before);
     expect(jobState(deps)).toBe('failed');
-    expect(deps.db.select().from(schema.builds).all()).toEqual([expect.objectContaining({ status: 'failed' })]);
-    expect(readdirSync(join(deps.config.gamesRoot, ids.game))).toEqual([]);
+    expect(deps.db.select().from(schema.builds).all()).toEqual([
+      expect.objectContaining({ id: before, status: 'tested' }),
+      expect.objectContaining({ status: 'failed' }),
+    ]);
+    expect(readdirSync(join(deps.config.gamesRoot, ids.game))).toEqual([before]);
   });
 });

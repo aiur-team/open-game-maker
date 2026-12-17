@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join } from 'node:path';
 
-import { OBJECT_KEY, type CdnTarget } from './target.js';
+import { OBJECT_KEY, type CdnTarget, type ObjectHead } from './target.js';
 
 /** The fields of a `cache-plan.json` entry the CDN needs. */
 export type PlanEntry = { sha256: string; url: string; bytes: number; sourcePath?: string };
@@ -65,7 +65,8 @@ export async function uploadAndVerify(
   const uploaded: string[] = [];
   const present: string[] = [];
   for (const object of objects) {
-    if (await target.head(object.key)) {
+    // A stored copy with the wrong size or hash is overwritten, so one bad write cannot block every later publish.
+    if (matches(await headOf(target, object.key), object)) {
       present.push(object.key);
       continue;
     }
@@ -83,18 +84,23 @@ export async function uploadAndVerify(
     uploaded.push(object.key);
   }
   for (const object of objects) {
-    let head;
-    try {
-      head = await target.head(object.key);
-    } catch {
-      throw new CdnPublishError('head_failed', object.key);
-    }
+    const head = await headOf(target, object.key);
     if (!head) throw new CdnPublishError('head_missing', object.key);
-    if (head.bytes !== object.bytes || head.sha256.toLowerCase() !== object.sha256) {
-      throw new CdnPublishError('head_mismatch', object.key);
-    }
+    if (!matches(head, object)) throw new CdnPublishError('head_mismatch', object.key);
   }
   return { uploaded, present };
+}
+
+async function headOf(target: CdnTarget, key: string): Promise<ObjectHead | null> {
+  try {
+    return await target.head(key);
+  } catch {
+    throw new CdnPublishError('head_failed', key);
+  }
+}
+
+function matches(head: ObjectHead | null, object: CdnObject): boolean {
+  return head !== null && head.bytes === object.bytes && head.sha256.toLowerCase() === object.sha256;
 }
 
 async function firstReadable(files: readonly string[]): Promise<Buffer | null> {

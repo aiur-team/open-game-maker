@@ -30,11 +30,12 @@ describe('ogm-asset-cdn gc', () => {
     await publishBuildObjects(store, live);
     await publishBuildObjects(store, collected);
     const db = new DatabaseSync(join(dir, 'ogm.sqlite3'));
-    db.exec('CREATE TABLE builds (id TEXT, artifact TEXT, artifact_path TEXT)');
-    db.prepare('INSERT INTO builds VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)').run(
-      ...['b_live', 'present', live, 'b_old', 'gc', collected, 'b_gone', 'present', join(dir, 'missing')],
-    );
-    db.close();
+    db.exec('CREATE TABLE builds (id TEXT, artifact TEXT, artifact_path TEXT, status TEXT, created_at TEXT)');
+    const insert = db.prepare('INSERT INTO builds VALUES (?, ?, ?, ?, ?)');
+    insert.run('b_live', 'present', live, 'tested', '2026-11-01T00:00:00Z');
+    insert.run('b_old', 'gc', collected, 'tested', '2026-11-01T00:00:00Z');
+    // A stale build row whose publish died long ago holds nothing and does not block --apply.
+    insert.run('b_gone', 'present', join(dir, 'missing'), 'building', '2026-11-01T00:00:00Z');
     const args = [
       'gc',
       '--db',
@@ -59,6 +60,20 @@ describe('ogm-asset-cdn gc', () => {
     expect(lines.filter((line) => line.startsWith('delete '))).toEqual([expect.stringContaining(doomed[0]![0])]);
     expect(lines.at(-1)).toBe('CDN GC dry run: 3 stored, 1 would be deleted, grace 14 days');
     expect(await store.head(doomed[0]![0])).not.toBeNull();
+
+    // A publish registered minutes ago has no folder yet and may reuse the doomed object: --apply deletes nothing.
+    insert.run('b_new', 'present', join(dir, 'games', 'g', 'b_new'), 'building', '2026-12-15T00:00:00Z');
+    expect(await runAssetCdnCli([...args, '--apply'], new Date('2026-12-15T00:10:00Z'))).toBe(1);
+    expect(lines.at(-1)).toContain('publish in flight (b_new)');
+    expect(await store.head(doomed[0]![0])).not.toBeNull();
+
+    expect(await runAssetCdnCli([...args, '--apply'], new Date('2026-12-15T02:00:00Z'))).toBe(0);
+    db.close();
+    expect(lines.at(-1)).toBe('CDN GC applied: 3 stored, 1 deleted, grace 14 days');
+    expect(await store.head(doomed[0]![0])).toBeNull();
+    for (const key of Object.keys(ledger.objects as object).filter((key) => key !== doomed[0]![0])) {
+      expect(await store.head(key)).not.toBeNull();
+    }
   });
 });
 
@@ -98,6 +113,18 @@ describe('ogm-asset-cdn report', () => {
     expect(await readFile(attention, 'utf8')).toBe(
       '- 10:00Z HS_ATTENTION cdn-budget: month-to-date cost $2.30 is over the $2.00 monthly cap\n',
     );
+  });
+
+  it('refuses pricing that would keep the alarm silently green', async () => {
+    const dir = await scratch();
+    const lines = output();
+    const report = ['report', '--target-dir', join(dir, 'cdn'), '--cap-usd', '5'];
+    expect(await runAssetCdnCli(report, new Date())).toBe(1);
+    expect(lines.at(-1)).toContain('--cap-usd needs --pricing');
+    expect(await runAssetCdnCli([...report, '--pricing', '{"egresPerGb":0.01}'], new Date())).toBe(1);
+    expect(lines.at(-1)).toContain('unknown field egresPerGb');
+    expect(await runAssetCdnCli([...report, '--pricing', '{"egressPerGb":"0.01"}'], new Date())).toBe(1);
+    expect(lines.at(-1)).toContain('egressPerGb must be a non-negative number');
   });
 
   it('prints n/a for usage the provider does not expose and applies the monthly minimum', async () => {

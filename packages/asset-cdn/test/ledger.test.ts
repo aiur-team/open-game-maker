@@ -17,7 +17,6 @@ async function storeWith(count: number) {
 
 describe('reference GC', () => {
   it('never deletes an object a kept build references, however long ago it was stamped', async () => {
-    const store = await storeWith(12);
     // Every object looks unreferenced for a year; the keep set must still win.
     const stale: Ledger = {
       version: 1,
@@ -34,18 +33,20 @@ describe('reference GC', () => {
         if ((n * 7 + seed) % 3 === 0)
           kept.set(`b_${seed}_${n % 4}`, [...(kept.get(`b_${seed}_${n % 4}`) ?? []), key(n)]);
       const referenced = new Set([...kept.values()].flat());
+      const store = await storeWith(12);
       const { lines } = await collectObjects({
         target: store,
         ledger: stale,
         kept,
         now: new Date('2026-12-17T00:00:00Z'),
+        apply: true,
       });
       for (const line of lines) {
         if (referenced.has(line.key)) expect(line.action).toBe('keep');
-        else expect(line.action).toBe('delete');
+        else expect(line.action).toBe('deleted');
+        expect(await store.head(line.key)).toEqual(referenced.has(line.key) ? expect.anything() : null);
       }
     }
-    expect((await store.head(key(0)))?.bytes).toBe(1);
   });
 
   it('stamps a newly unreferenced object and deletes it only after the grace period, when applied', async () => {
