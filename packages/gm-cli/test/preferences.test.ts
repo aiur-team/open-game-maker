@@ -237,6 +237,37 @@ it('reports stale installed worker skills', async () => {
   );
 });
 
+it('uses the linked preferences without adding them back to gm-core', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { refreshInstalledPreferenceSections, renderPreferenceSection } = await import('../src/preferences.js');
+  const root = mkdtempSync(join(tmpdir(), 'gm-pref-reference-'));
+  execFileSync('git', ['-C', root, 'init', '-q']);
+  const dir = join(root, '.claude', 'skills', 'gm-core');
+  const skill = join(dir, 'SKILL.md');
+  const reference = join(dir, 'references', 'creator-preferences.md');
+  const contents = 'See [creator preferences](references/creator-preferences.md).\n\nLocal context.\n';
+  const entries = [entry('one', '2026-01-01', 'icons')];
+  mkdirSync(join(dir, 'references'), { recursive: true });
+  writeFileSync(skill, contents);
+
+  expect(checkInstalledPreferenceSections(entries, root, true)).toEqual([
+    `${reference}: missing creator preferences reference`,
+  ]);
+  expect(() => refreshInstalledPreferenceSections(entries, root)).toThrow('missing creator preferences reference');
+  expect(readFileSync(skill, 'utf8')).toBe(contents);
+
+  writeFileSync(reference, `${renderPreferenceSection(entries)}\n`);
+  expect(checkInstalledPreferenceSections(entries, root, true)).toEqual([]);
+  expect(refreshInstalledPreferenceSections(entries, root)).toBe(1);
+  expect(readFileSync(skill, 'utf8')).toBe(contents);
+
+  writeFileSync(reference, 'stale reference');
+  expect(checkInstalledPreferenceSections(entries, root, true)).toEqual([`${reference}: preference section is stale`]);
+});
+
 it('allows compatible parent and child constraints', () => {
   const general = entry('general', '2026-01-01', 'crisp');
   const specific = {

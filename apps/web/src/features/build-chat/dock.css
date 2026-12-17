@@ -171,6 +171,22 @@
   display: none;
 }
 
+/* Isolate the root scroll view from iOS Safari's scroll-edge chrome while the
+   chat fills the viewport. Messages continue to scroll inside the dock. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
+    html:has(.app-chrome .game-screen):has(.build-chat-dock[data-state='chat']) {
+      overflow: hidden;
+    }
+
+    body:has(.app-chrome .game-screen):has(.build-chat-dock[data-state='chat']) {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+  }
+}
+
 @keyframes build-chat-rise {
   from {
     opacity: 0;
