@@ -4,13 +4,13 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-
+import { writeGitShim } from './fixtures/restack-git-shim.mjs';
 const shim = mkdtempSync(join(tmpdir(), 'ogm-restack-git-shim-'));
 const control = join(shim, 'control.json');
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const originalPath = process.env.PATH;
 writeFileSync(
-  join(shim, 'git'),
+  join(shim, 'git.cjs'),
   `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -36,11 +36,11 @@ process.exit(result.status ?? 1);
 `,
   { mode: 0o755 },
 );
+writeGitShim(shim, realGit);
 process.env.PATH = `${shim}:${originalPath}`;
 const { reconcileStacks } = await import('../executor/restack.ts');
 process.env.PATH = originalPath;
 after(() => rmSync(shim, { recursive: true, force: true }));
-
 const config = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid'];
 const repository = 'fixture/core';
 
