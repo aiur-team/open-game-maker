@@ -15,6 +15,7 @@ import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
+import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
 
@@ -130,6 +131,7 @@ export function EditWorkspace({
         </div>
         {editing && (
           <GlassSheet className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen} placement="bottom">
+            {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -152,7 +154,6 @@ export function EditWorkspace({
         {editing && (!panelChat || (chatOpen && ticketChat)) && (
           <GlassOrb
             ref={bubbleRef}
-            tone="go"
             className="edit-workspace-chat-bubble"
             aria-label={unread ? 'Chat, new reply' : 'Chat'}
             aria-expanded={chatOpen}

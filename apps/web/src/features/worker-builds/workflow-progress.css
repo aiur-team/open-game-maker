@@ -1,10 +1,18 @@
+/* Ported from the approved WorkflowProgress board (PR 3149): .request, .stages, .lane, .pill, .bar.dash, .next-review. */
 .workflow-progress {
   display: grid;
   gap: 12px;
 }
-.workflow-request,
-.workflow-stages {
+/* Kevin (ticket 2954, round 3): every Ticket card shares one glass style, lighter than the sheet, with the glossy rim. */
+.ogm-glass-pane.workflow-card {
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  box-shadow: none;
+}
+.workflow-request {
   padding: 14px 16px;
+}
+.workflow-stages {
+  padding: 14px 12px;
 }
 .workflow-ask {
   font: 600 16px/1.3 var(--display);
@@ -27,7 +35,7 @@
 .workflow-estimate {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font: 700 12px var(--body);
 }
 .workflow-progress h3 {
   margin: 0 0 8px;
@@ -63,7 +71,9 @@
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  font: 700 10px var(--body);
+  color: var(--ogm-ink-ink-2);
+  font: 700 10px/1 var(--body);
+  white-space: nowrap;
 }
 .workflow-stage-node {
   display: grid;
@@ -80,19 +90,35 @@
   height: 16px;
 }
 .workflow-stage-node.is-completed {
+  border-color: var(--ogm-component-border-light-tb);
   color: var(--ink);
-  background: var(--purple);
+  background: var(--ogm-glass-gloss), var(--ogm-component-stage-done);
 }
-.workflow-stage-node.is-running,
-.workflow-stage-node.is-ready {
-  color: var(--night);
-  background: var(--purple);
+.workflow-stage-node:is(.is-running, .is-ready, .is-waiting, .is-returned) {
+  border-color: var(--ogm-component-action-edge);
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-agents);
 }
-.workflow-stage-node.is-pending,
-.workflow-stage-node.is-skipped {
+.workflow-stage-node:is(.is-pending, .is-skipped, .is-superseded) {
   border-style: dashed;
   color: var(--faint);
   background: var(--night);
+}
+.workflow-review-gate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ogm-component-action-edge);
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-action-color);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+.workflow-review-gate .icon {
+  width: 15px;
+  height: 15px;
 }
 .workflow-lanes {
   display: grid;
@@ -100,6 +126,7 @@
 }
 .workflow-lanes h3 span {
   color: var(--muted);
+  font: 700 12px var(--body);
 }
 .workflow-lane {
   padding: 9px 12px;
@@ -107,15 +134,32 @@
 .workflow-lane > div:first-child {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 7px;
 }
-.workflow-next {
+.workflow-lane b {
+  flex: 1;
+  font: 600 14px var(--display);
+}
+.workflow-lane .ogm-glass-status {
+  font-size: 10px;
+}
+.workflow-lane .ogm-glass-progress {
+  height: 6px;
+}
+.ogm-glass-pane.workflow-next {
   padding: 10px 12px;
+}
+.ogm-glass-pane.workflow-next::before {
+  background: var(--ogm-component-tint-edge);
+}
+.workflow-next :is(b, small) {
+  display: block;
+}
+.workflow-next small {
   color: var(--muted);
 }
-.workflow-progress > .ogm-glass-button {
+.ticket-workflow > .ticket-workflow-reviews {
   justify-self: start;
 }
 .ticket-workflow {

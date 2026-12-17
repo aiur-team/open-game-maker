@@ -100,6 +100,34 @@
   height: auto;
   max-height: none;
   border-radius: var(--ogm-radius-xl);
+  /* WorkflowProgress board, landscape and desktop: `.chat-pane` is strong glass with a rule border. */
+  border: 1px solid var(--rule);
+  background: var(--ogm-glass-fill-strong);
+}
+
+/* Kevin (ticket 2954, round 3): Messages and Ticket take the pane's full width, as on the board's `.pane-tabs`. */
+.edit-workspace-chat .build-chat-tabs > .ogm-glass-segmented {
+  flex: 1 1 100%;
+  margin: 0 14px 12px;
+}
+
+/* The board's messages and Ticket cards sit on the pane, not on an opaque card colour. */
+.edit-workspace-chat:has(.build-chat-ticket-heading) .build-chat-chat {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.edit-workspace-chat:has(.build-chat-ticket-heading) .ogm-message-agent {
+  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
+}
+
+.edit-workspace-chat:has(.build-chat-ticket-heading) .ogm-message-self {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+
+.edit-workspace-chat > .canvas-glow-backdrop {
+  display: none;
 }
 
 .edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {
@@ -122,7 +150,15 @@
     inset: 0;
     width: 100%;
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    border: 0;
     border-radius: 0;
+    background: var(--ogm-ground-night);
+  }
+
+  /* Phone: the board's `.g.chat` night ground with its four canvas glows behind the pane. */
+  .edit-workspace-chat:has(.build-chat-ticket-heading) > .canvas-glow-backdrop {
+    position: absolute;
+    display: block;
   }
 
   .edit-workspace:has(.build-chat-ticket-heading) .edit-workspace-chat-bubble[aria-expanded='true'] {

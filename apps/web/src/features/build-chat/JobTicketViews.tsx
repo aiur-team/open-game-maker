@@ -2,10 +2,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { MemberJob } from '@ogm/contracts';
 
-import { GlassButton, GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
+import { GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
-import { api, ApiError } from '../../lib/api/client';
-import { ConversationReviews } from '../worker-builds/ConversationReviews';
+import { api } from '../../lib/api/client';
 import { TicketWorkflow } from '../worker-builds/TicketWorkflow';
 import { workflowPercent, type WorkflowView } from '../worker-builds/WorkflowProgress';
 
@@ -16,7 +15,7 @@ export function useJobTicketViews(
   visible?: boolean,
 ) {
   const viewId = useId();
-  const [tab, setTab] = useState<'chat' | 'ticket' | 'reviews'>('chat');
+  const [tab, setTab] = useState<'chat' | 'ticket'>('chat');
   const { data: session } = useSession();
   const ticket = job?.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
   const creatorId = session?.user?.id;
@@ -32,20 +31,7 @@ export function useJobTicketViews(
     Boolean(editorHeader && visible),
     tab,
   );
-  const { checkingReviews, canReadReviews, reviewAccessScope, beginReviewVisit } = useReviewScope({
-    job,
-    ticket,
-    creatorId,
-    scopeKey,
-    viewId,
-    enabled: tab === 'reviews',
-    visible: editorHeader ? visible : undefined,
-  });
   useEffect(() => setTab('chat'), [scopeKey]);
-  const openReviews = () => {
-    beginReviewVisit();
-    setTab('reviews');
-  };
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
   const navigation = (ticket || (!heading && headerActions)) && (
@@ -62,7 +48,7 @@ export function useJobTicketViews(
       {ticket && (
         <GlassSegmented
           label="Conversation"
-          value={tab === 'chat' ? 'chat' : 'ticket'}
+          value={tab}
           options={[
             { value: 'chat', label: 'Messages' },
             { value: 'ticket', label: 'Ticket' },
@@ -73,94 +59,10 @@ export function useJobTicketViews(
       {!heading && headerActions}
     </GlassPinnedNav>
   );
-  const content = job && ticket && (
-    <>
-      {tab === 'reviews' && (
-        <GlassButton size="sm" onClick={() => setTab('ticket')}>
-          Back to ticket
-        </GlassButton>
-      )}
-      {tab === 'reviews' && checkingReviews && <p role="status">Loading reviews…</p>}
-      {tab === 'reviews' && !checkingReviews && !canReadReviews && <p role="alert">Could not load these reviews.</p>}
-      <div style={{ display: tab === 'reviews' && canReadReviews ? 'contents' : 'none' }}>
-        {(reviewAccessScope === scopeKey || canReadReviews) && (
-          <ConversationReviews
-            key={scopeKey}
-            gameId={job.gameId}
-            ticket={ticket}
-            creatorId={creatorId}
-            jobId={job.id}
-            visible={tab === 'reviews' && canReadReviews}
-          />
-        )}
-      </div>
-      {tab === 'ticket' && (!editorHeader || visible) && (
-        <TicketWorkflow
-          key={scopeKey}
-          gameId={job.gameId}
-          ticket={ticket}
-          creatorId={creatorId}
-          request={request}
-          onReviews={openReviews}
-        />
-      )}
-    </>
+  const content = job && ticket && tab === 'ticket' && (!editorHeader || visible) && (
+    <TicketWorkflow key={scopeKey} gameId={job.gameId} ticket={ticket} creatorId={creatorId} request={request} />
   );
   return { navigation, content, showChat: tab === 'chat' || !ticket };
-}
-
-function useReviewScope({
-  job,
-  ticket,
-  creatorId,
-  scopeKey,
-  viewId,
-  enabled,
-  visible,
-}: {
-  job: MemberJob | undefined;
-  ticket: string | undefined;
-  creatorId: string | undefined;
-  scopeKey: string;
-  viewId: string;
-  enabled: boolean;
-  visible: boolean | undefined;
-}) {
-  const [reviewVisit, setReviewVisit] = useState(0);
-  const [reviewAccessScope, setReviewAccessScope] = useState('');
-  const visitScope = JSON.stringify([scopeKey, visible]);
-  const visit = useRef({ scope: visitScope, generation: 0 });
-  if (visit.current.scope !== visitScope)
-    visit.current = { scope: visitScope, generation: visit.current.generation + 1 };
-  const scope = useQuery({
-    queryKey: ['job-ticket-review-scope', scopeKey, reviewVisit, viewId, visit.current.generation],
-    enabled: Boolean(creatorId && job && ticket && enabled && visible !== false),
-    queryFn: ({ signal }) =>
-      api(`/games/${encodeURIComponent(job!.gameId)}/tickets/${encodeURIComponent(ticket!)}/conversation`, { signal }),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const checkingReviews =
-    !scope.isFetchedAfterMount || Boolean(visible !== undefined && (!visible || scope.isFetching));
-  const canReadReviews = !checkingReviews && (scope.isSuccess || isReviewScopeUnavailable(scope.error));
-  useEffect(() => {
-    if (canReadReviews) setReviewAccessScope(scopeKey);
-  }, [canReadReviews, scopeKey]);
-  return { checkingReviews, canReadReviews, reviewAccessScope, beginReviewVisit: () => setReviewVisit((n) => n + 1) };
-}
-
-function isReviewScopeUnavailable(error: unknown) {
-  const body = error instanceof ApiError ? error.body : undefined;
-  return (
-    error instanceof ApiError &&
-    error.status === 503 &&
-    body !== null &&
-    typeof body === 'object' &&
-    'error' in body &&
-    body.error === 'ticket_conversation_unavailable'
-  );
 }
 
 function useEditorWorkflowPercent(
@@ -170,7 +72,7 @@ function useEditorWorkflowPercent(
   sessionId: string | undefined,
   viewId: string,
   visible: boolean,
-  tab: 'chat' | 'ticket' | 'reviews',
+  tab: 'chat' | 'ticket',
 ) {
   const scope = JSON.stringify([creatorId, sessionId, job?.gameId, ticket, job?.id, visible]);
   const identity = useRef({ scope, generation: 0 });

@@ -9,14 +9,6 @@ const auth = vi.hoisted(() => ({ userId: 'viewer', sessionId: 'session-1' }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: auth.userId }, session: { id: auth.sessionId } } }),
 }));
-vi.mock('../worker-builds/ConversationReviews', () => ({
-  ConversationReviews: () => (
-    <label>
-      Reviews
-      <input aria-label="Draft review" />
-    </label>
-  ),
-}));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -210,37 +202,6 @@ it('checks Ticket access independently when the header request is still in fligh
   expect(screen.queryByText('Private workflow')).toBeNull();
 });
 
-it('rechecks Reviews when chat reopens during a pending review access check', async () => {
-  let reads = 0;
-  let finishFirst!: (response: Response) => void;
-  const first = new Promise<Response>((resolve) => {
-    finishFirst = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      const path = String(url);
-      if (path.includes('/conversation')) return ++reads === 1 ? first : Response.json({}, { status: 403 });
-      return Response.json(path.includes('/workflow') ? { workflow: null } : { timeline: [] });
-    }),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const show = (visible: boolean) => (
-    <QueryClientProvider client={client}>
-      <Example heading={false} visible={visible} />
-    </QueryClientProvider>
-  );
-  const view = render(show(true));
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-  await waitFor(() => expect(reads).toBe(1));
-  view.rerender(show(false));
-  view.rerender(show(true));
-  expect(await screen.findByText('Could not load these reviews.')).toBeVisible();
-  finishFirst(Response.json({ messages: [] }));
-  expect(screen.queryByLabelText('Draft review')).toBeNull();
-});
-
 it('rechecks the selected Ticket view when the editor chat reopens', async () => {
   let allowed = true;
   let finishRead!: (response: Response) => void;
@@ -280,7 +241,8 @@ it('rechecks the selected Ticket view when the editor chat reopens', async () =>
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
 });
 
-it('shows a filed request’s words and keeps the review draft across view switches', async () => {
+// Kevin (#2954 r3): the Edit chat pane has no Reviews control; the board's Ticket tab has none.
+it('shows a filed request’s words with no Reviews control', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) =>
@@ -315,74 +277,7 @@ it('shows a filed request’s words and keeps the review draft across view switc
   fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
   expect(await screen.findByText('Widen the road')).toBeVisible();
   expect(screen.queryByText('Message thread')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
-  expect(await screen.findByLabelText('Draft review')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Draft review'), { target: { value: 'Keep this' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Back to ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-  await waitFor(() => expect(screen.getByLabelText('Draft review')).toBeVisible());
-  expect(screen.getByLabelText('Draft review')).toHaveValue('Keep this');
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('Message thread')).toBeVisible();
-});
-
-it.each([
-  { status: 403, error: 'forbidden' },
-  { status: 503, error: 'ticket_scope_unavailable' },
-])('hides cached reviews when the fresh scope returns $error', async ({ status, error }) => {
-  let finish!: (response: Response) => void;
-  const pending = new Promise<Response>((resolve) => {
-    finish = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      const path = String(url);
-      if (path.includes('/conversation')) return pending;
-      return Response.json(path.includes('/workflow') ? { workflow: null } : { timeline: [] });
-    }),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
-  render(
-    <QueryClientProvider client={client}>
-      <Example />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-  expect(screen.queryByLabelText('Draft review')).toBeNull();
-  finish(Response.json({ error }, { status }));
-  expect(await screen.findByText('Could not load these reviews.')).toBeVisible();
-  expect(screen.queryByLabelText('Draft review')).toBeNull();
-});
-
-it('hides a retained review draft while reopening is checked and after access is revoked', async () => {
-  let reads = 0;
-  let rejectRead!: (response: Response) => void;
-  const pending = new Promise<Response>((resolve) => {
-    rejectRead = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      const path = String(url);
-      if (path.includes('/conversation')) return ++reads === 1 ? Response.json({ messages: [] }) : pending;
-      return Response.json(path.includes('/workflow') ? { workflow: null } : { timeline: [] });
-    }),
-  );
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Example />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-  const draft = await screen.findByLabelText('Draft review');
-  fireEvent.change(draft, { target: { value: 'Private draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Back to ticket' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reviews' }));
-  expect(draft).not.toBeVisible();
-  rejectRead(Response.json({ error: 'forbidden' }, { status: 403 }));
-  expect(await screen.findByText('Could not load these reviews.')).toBeVisible();
-  expect(draft).not.toBeVisible();
 });

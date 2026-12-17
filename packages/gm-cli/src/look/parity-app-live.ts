@@ -15,6 +15,7 @@ import {
   unsupportedFonts,
   unsupportedGoogleFonts,
 } from './parity-design.js';
+import { openTicketChat, TICKET_CHAT_MOCKS } from './parity-app-ticket-chat.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -134,7 +135,8 @@ export async function captureApp(
   time: number,
   requiredFonts: string[],
 ): Promise<{ image: Buffer; parts: Record<string, Rect>; errors: string[] }> {
-  if (fixture !== 'new-game') throw new Error(`unknown app capture fixture: ${fixture}`);
+  if (fixture !== 'new-game' && fixture !== 'ticket-chat') throw new Error(`unknown app capture fixture: ${fixture}`);
+  const fixtureMocks = fixture === 'ticket-chat' ? TICKET_CHAT_MOCKS : {};
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
@@ -181,6 +183,7 @@ export async function captureApp(
             freeSlots: { new_game: 1, edit: 1 },
             queued: [],
           },
+          ...fixtureMocks,
         };
         if (target.pathname === '/api/v1/telemetry/client-events' && route.request().method() === 'POST') {
           await route.fulfill({ status: 204 });
@@ -230,10 +233,13 @@ export async function captureApp(
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (!response?.ok()) throw new Error(`app navigation failed (${response?.status() ?? 'no response'})`);
-      await page.locator('.new-game-head').waitFor({ state: 'visible', timeout: 30_000 });
+      await page
+        .locator(fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]')
+        .waitFor({ state: 'visible', timeout: 30_000 });
       if (new URL(page.url()).pathname !== new URL(url).pathname)
         throw new Error('app navigated away from the requested route');
-      for (const name of ['Adventure', 'RPG']) {
+      if (fixture === 'ticket-chat') await openTicketChat(page);
+      for (const name of fixture === 'new-game' ? ['Adventure', 'RPG'] : []) {
         const button = page.getByRole('button', { name, exact: true });
         await button.waitFor({ state: 'visible', timeout: 10_000 });
         await button.evaluate((element) => (element as HTMLElement).click());

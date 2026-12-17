@@ -37,6 +37,38 @@
           "live": "[role='img'][aria-label='2 of 3 picked']"
         }
       }
+    },
+    "ticket-chat": {
+      "source": "docs/design/ux-canvas/project/TicketChat.dc.html",
+      "route": "/all",
+      "fixture": "ticket-chat",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/workcard.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "tabs": { "design": ".chat-switch", "live": ".build-chat-tabs" },
+        "thread": { "design": ".thread", "live": "[role='log']" }
+      }
     }
   }
 }

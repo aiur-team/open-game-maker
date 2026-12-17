@@ -113,6 +113,11 @@
   background: var(--ogm-ground-night);
 }
 
+/* Kevin (ticket 2954, round 3): "Working" gets room below the Messages/Ticket switch and above the first message. */
+.conversation-dialog-head > .ogm-glass-chat-step {
+  padding: 10px 4px 12px;
+}
+
 .ogm-glass-sheet.conversation-dialog.job-conversation-models {
   grid-template-rows: minmax(0, 1fr);
 }

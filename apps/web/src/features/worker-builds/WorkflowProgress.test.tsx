@@ -34,17 +34,43 @@ const workflow: WorkflowView = {
   ],
 };
 
-it('shows real stages and an unavailable review without inventing a link', () => {
-  render(<WorkflowProgress workflow={workflow} request="Widen the road" onReviews={() => {}} />);
+it('shows real stages and the waiting review as the board’s eye and round card, without inventing a link', () => {
+  render(<WorkflowProgress workflow={workflow} request="Widen the road" />);
   expect(screen.getByText('Widen the road')).toBeVisible();
   const stages = screen.getByRole('list', { name: 'Workflow stages' });
   expect(within(stages).getByLabelText('Mock: complete')).toBeVisible();
   expect(within(stages).getByLabelText('Prototype: skipped')).toBeVisible();
   expect(within(stages).getByLabelText('Build: complete')).toBeVisible();
   expect(within(stages).getByLabelText('Check: waiting to start')).toBeVisible();
-  expect(within(stages).queryByRole('button', { name: 'Review Build' })).toBeNull();
-  expect(screen.getByText('Waiting for review · Link unavailable')).toBeVisible();
-  expect(screen.getByText('Time estimate unavailable')).toBeVisible();
+  expect(within(stages).getByLabelText('Build review waiting')).toHaveClass('ogm-accent-warn');
+  expect(within(stages).queryByRole('link')).toBeNull();
+  expect(within(stages).queryByRole('button')).toBeNull();
+  const next = screen.getByText('Round 2').closest('.workflow-next')!;
+  expect(next).toHaveClass('ogm-tone-warn');
+  expect(within(next as HTMLElement).getByText('Ready for your review')).toBeVisible();
+  expect(screen.queryByText('Time estimate unavailable')).toBeNull();
+  expect(screen.queryByText(/Link unavailable/)).toBeNull();
+});
+
+it('names the next review after its stage in the board’s purple card while work runs', () => {
+  render(
+    <WorkflowProgress
+      workflow={{
+        ...workflow,
+        stages: workflow.stages.map((stage) =>
+          stage.id === 'implementation'
+            ? { ...stage, status: 'running' }
+            : stage.id === 'implementation_review'
+              ? { ...stage, status: 'pending', round: null }
+              : stage,
+        ),
+      }}
+    />,
+  );
+  const next = screen.getByText('Build review').closest('.workflow-next')!;
+  expect(next).toHaveClass('ogm-tone-live');
+  expect(within(next as HTMLElement).getByText('After Build')).toBeVisible();
+  expect(screen.queryByLabelText('Build review waiting')).toBeNull();
 });
 
 it('shows actual parallel lanes and does not mark an agent-only gate as a creator review', () => {
@@ -56,13 +82,14 @@ it('shows actual parallel lanes and does not mark an agent-only gate as a creato
           stage.id === 'implementation_review' ? { ...stage, status: 'waiting' } : stage,
         ),
       }}
-      onReviews={() => {}}
     />,
   );
   expect(screen.queryByRole('button', { name: 'Review Build' })).toBeNull();
   expect(screen.getByText('Art')).toBeVisible();
   expect(screen.getByText('Props')).toBeVisible();
-  expect(screen.getByText('Waiting')).toBeVisible();
+  // The board's grey pill names the lane a waiting lane depends on.
+  expect(screen.getByText('Waits on Art')).toBeVisible();
+  expect(screen.getByRole('progressbar', { name: 'Props steps complete' })).toHaveClass('ogm-progress-waiting');
 });
 
 it('keeps a lane waiting when its work is done but its review gate is not', () => {
@@ -76,7 +103,6 @@ it('keeps a lane waiting when its work is done but its review gate is not', () =
           { id: 'models_review', lane: 'modeling', needs: ['models'], kind: 'gate', status: 'waiting', round: 1 },
         ],
       }}
-      onReviews={() => {}}
     />,
   );
   const lane = screen.getByText('Modeling').closest('.workflow-lane')!;
@@ -94,17 +120,17 @@ it('shows the finished state only when every applicable stage and review is comp
       { id: 'unused', lane: 'unused', needs: [], kind: 'work' as const, status: 'skipped' as const, round: null },
     ],
   };
-  const { rerender } = render(<WorkflowProgress workflow={finished} onReviews={() => {}} />);
+  const { rerender } = render(<WorkflowProgress workflow={finished} />);
   expect(screen.getByText('Workflow complete')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Finished 2' })).toBeVisible();
   expect(screen.getAllByText('Done')).toHaveLength(2);
   expect(screen.queryByText('Unused')).toBeNull();
-  expect(screen.queryByText('Next review not yet available')).toBeNull();
+  expect(document.querySelector('.workflow-next')).toBeNull();
 
-  rerender(<WorkflowProgress workflow={workflow} onReviews={() => {}} />);
+  rerender(<WorkflowProgress workflow={workflow} />);
   expect(screen.getByRole('heading', { name: 'Working now 2' })).toBeVisible();
   expect(screen.queryByText('Workflow complete')).toBeNull();
-  expect(screen.getByText('Waiting for review · Link unavailable')).toBeVisible();
+  expect(screen.getByText('Round 2')).toBeVisible();
 });
 
 it('does not claim completion when a rounded percentage reaches 100 but a stage is still pending', () => {
@@ -116,7 +142,7 @@ it('does not claim completion when a rounded percentage reaches 100 but a stage 
     status: index === 0 ? ('pending' as const) : ('completed' as const),
     round: 1,
   }));
-  render(<WorkflowProgress workflow={{ ...workflow, stages }} onReviews={() => {}} />);
+  render(<WorkflowProgress workflow={{ ...workflow, stages }} />);
   expect(screen.getByRole('progressbar', { name: 'Workflow steps complete' })).toHaveAttribute('aria-valuenow', '100');
   expect(screen.queryByText('Workflow complete')).toBeNull();
 });

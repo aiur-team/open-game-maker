@@ -1,7 +1,6 @@
+/* WorkflowProgress board `.bar.dash`: the track keeps its height and radius, drawn as dashes. */
 .ogm-glass-progress.ogm-progress-waiting {
-  background: transparent;
-  border-top: 2px dashed var(--ogm-ink-muted);
-  border-radius: 0;
+  background: var(--ogm-component-progress-dash);
 }
 .ogm-progress-waiting > span {
   background: transparent;

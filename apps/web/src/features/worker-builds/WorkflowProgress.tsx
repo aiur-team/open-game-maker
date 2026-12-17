@@ -1,4 +1,4 @@
-import { GlassButton, GlassPane, GlassProgress, GlassStatus } from '../../components/glass';
+import { GlassPane, GlassProgress, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import './workflow-progress.css';
 
@@ -22,7 +22,7 @@ const NAMES: Record<string, string> = { implementation: 'Build', verification: '
 const ICONS: Record<string, string> = {
   mock: 'picture',
   prototype: 'play',
-  implementation: 'edit',
+  implementation: 'build',
   verification: 'check',
 };
 const STATUS: Record<StageStatus, string> = {
@@ -53,14 +53,15 @@ function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {
 
 function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: string }) {
   return (
-    <GlassPane surface="card" className="workflow-stages">
+    <GlassPane className="workflow-card workflow-stages">
       <h3>Workflow stages</h3>
       <ol className="workflow-stage-rail" aria-label="Workflow stages">
         {stages
           .filter((stage) => stage.kind === 'work' && stage.lane === lane)
           .map((stage) => {
             const review = reviewFor(stage, stages);
-            const active = stage.status === 'running' || stage.status === 'ready' || review?.status === 'waiting';
+            const waiting = review?.status === 'waiting';
+            const active = stage.status === 'running' || stage.status === 'ready' || waiting;
             return (
               <li key={stage.id} className="workflow-stage-pair" aria-current={active ? 'step' : undefined}>
                 <div className="workflow-stage">
@@ -73,6 +74,16 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
                   </span>
                   <span>{name(stage.id)}</span>
                 </div>
+                {/* The board's orange eye: the review this stage waits on. No link until a review card is associated. */}
+                {waiting && (
+                  <span
+                    className="workflow-review-gate ogm-accent-warn"
+                    role="img"
+                    aria-label={`${name(stage.id)} review waiting`}
+                  >
+                    <Icon name="eye" />
+                  </span>
+                )}
               </li>
             );
           })}
@@ -86,10 +97,12 @@ function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[];
     (lane) => lane !== primary,
   );
   if (!lanes.length) return null;
+  const done = (lane: string) =>
+    stages.every((stage) => stage.lane !== lane || stage.status === 'completed' || stage.status === 'skipped');
   return (
     <section aria-label="Parallel lanes" className="workflow-lanes">
       <h3>
-        {finished ? 'Finished' : 'Working now'} <span>{lanes.length}</span>
+        {finished || lanes.every(done) ? 'Finished' : 'Working now'} <span>{lanes.length}</span>
       </h3>
       {lanes.map((lane) => {
         const items = stages.filter((stage) => stage.lane === lane && stage.status !== 'skipped');
@@ -98,12 +111,18 @@ function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[];
         const percent = items.length
           ? Math.round((items.filter((stage) => stage.status === 'completed').length * 100) / items.length)
           : 0;
+        const blocker = stages.find(
+          (stage) =>
+            stage.lane !== lane &&
+            stage.status !== 'completed' &&
+            items.some((item) => item.status !== 'completed' && item.needs.includes(stage.id)),
+        );
         return (
-          <GlassPane key={lane} surface="well" className="workflow-lane">
+          <GlassPane key={lane} className="workflow-card workflow-lane">
             <div>
               <b>{name(lane)}</b>
-              <GlassStatus tone={working || complete ? 'work' : 'wait'} size="sm">
-                {working ? 'Working' : complete ? 'Done' : 'Waiting'}
+              <GlassStatus tone={working || complete ? 'work' : 'wait'}>
+                {working ? 'Working' : complete ? 'Done' : blocker ? `Waits on ${name(blocker.lane)}` : 'Waiting'}
               </GlassStatus>
             </div>
             <GlassProgress
@@ -118,15 +137,7 @@ function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[];
   );
 }
 
-export function WorkflowProgress({
-  workflow,
-  request,
-  onReviews,
-}: {
-  workflow: WorkflowView;
-  request?: string;
-  onReviews(): void;
-}) {
+export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView; request?: string }) {
   const stages = workflow.stages;
   const primary =
     stages.find((stage) => stage.kind === 'work' && stage.lane === 'request')?.lane ??
@@ -135,10 +146,15 @@ export function WorkflowProgress({
   const counted = stages.filter((stage) => stage.status !== 'skipped');
   const percent = workflowPercent(stages);
   const finished = counted.length > 0 && counted.every((stage) => stage.status === 'completed');
-  const next = stages.find((stage) => stage.kind === 'gate' && stage.status === 'waiting');
+  const waiting = stages.find((stage) => stage.kind === 'gate' && stage.status === 'waiting');
+  const next =
+    waiting ??
+    stages.find((stage) => stage.kind === 'gate' && (stage.status === 'pending' || stage.status === 'ready'));
+  const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
+  const estimate = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
   return (
     <div className="workflow-progress">
-      <GlassPane surface="card" className="workflow-request" aria-label="Request progress">
+      <GlassPane className="workflow-card workflow-request" aria-label="Request progress">
         <div className="workflow-ask">{request || workflow.request || workflow.title}</div>
         {counted.length > 0 && (
           <div className="workflow-overall">
@@ -146,18 +162,16 @@ export function WorkflowProgress({
             <b>{percent}%</b>
           </div>
         )}
-        <div className="workflow-estimate">{finished ? 'Workflow complete' : 'Time estimate unavailable'}</div>
+        {estimate && <div className="workflow-estimate">{estimate}</div>}
       </GlassPane>
       <WorkflowStages stages={stages} lane={primary} />
       <WorkflowLanes stages={stages} primary={primary} finished={finished} />
-      {!finished && (
-        <GlassPane surface="card" className="workflow-next">
-          <span>{next ? 'Waiting for review · Link unavailable' : 'Next review not yet available'}</span>
+      {!finished && next && (
+        <GlassPane className="workflow-next" tint={waiting ? 'warn' : 'live'}>
+          <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
+          <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>
         </GlassPane>
       )}
-      <GlassButton size="sm" onClick={onReviews}>
-        Reviews
-      </GlassButton>
     </div>
   );
 }

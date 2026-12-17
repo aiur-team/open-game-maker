@@ -38,10 +38,13 @@ it('starts with the chat closed behind its bubble and toggles it with the same b
   const bubble = screen.getByRole('button', { name: 'Chat' });
   expect(bubble).toHaveAttribute('aria-expanded', 'false');
   expect(bubble).not.toHaveTextContent(/\w/);
+  // Kevin (#2954 r3): the bubble and its close X use the clear orb of the top bar, never green.
+  expect(bubble).toHaveClass('ogm-tone-glass');
   expect(screen.getByText('Chat', { selector: 'div' })).not.toBeVisible();
 
   fireEvent.click(bubble);
   expect(bubble).toHaveAttribute('aria-expanded', 'true');
+  expect(bubble).toHaveClass('ogm-tone-glass');
   expect(screen.getByText('Chat', { selector: 'div' })).toBeVisible();
 
   fireEvent.click(bubble);

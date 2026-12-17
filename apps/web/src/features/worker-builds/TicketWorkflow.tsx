@@ -33,7 +33,7 @@ export function TicketWorkflow({
   creatorId?: string;
   activity?: boolean;
   request?: string;
-  onReviews(): void;
+  onReviews?(): void;
 }) {
   const viewId = useId();
   const base = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}`;
@@ -62,32 +62,32 @@ export function TicketWorkflow({
   return (
     <div className="ticket-workflow" aria-label="Ticket details">
       {!workflow.isFetchedAfterMount && (
-        <GlassPane className="workflow-loading" role="status">
+        <GlassPane className="workflow-card workflow-loading" role="status">
           Loading workflow…
         </GlassPane>
       )}
       {workflow.isFetchedAfterMount && workflow.isError && (
-        <GlassPane className="workflow-message" role="alert">
+        <GlassPane className="workflow-card workflow-message" role="alert">
           <p>Could not load workflow progress.</p>
           <GlassButton size="sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
             Retry
-          </GlassButton>
-          <GlassButton size="sm" onClick={onReviews}>
-            Reviews
           </GlassButton>
         </GlassPane>
       )}
       {loaded &&
         (workflow.data.workflow ? (
-          <WorkflowProgress workflow={workflow.data.workflow} request={request} onReviews={onReviews} />
+          <WorkflowProgress workflow={workflow.data.workflow} request={request} />
         ) : (
-          <GlassPane className="workflow-message">
+          <GlassPane className="workflow-card workflow-message">
             <p>No workflow is available for this ticket yet.</p>
-            <GlassButton size="sm" onClick={onReviews}>
-              Reviews
-            </GlassButton>
           </GlassPane>
         ))}
+      {/* The Activity conversation keeps its existing Reviews view; the Edit chat pane has none (Kevin, #2954 r3). */}
+      {onReviews && (
+        <GlassButton size="sm" className="ticket-workflow-reviews" onClick={onReviews}>
+          Reviews
+        </GlassButton>
+      )}
       <section aria-label="Ticket timeline">
         <h3>Ticket timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
@@ -101,7 +101,7 @@ export function TicketWorkflow({
         )}
         {history?.length === 0 && <p>No activity yet.</p>}
         {history && history.length > 0 && (
-          <GlassPane surface="card">
+          <GlassPane className="workflow-card">
             <ol className="ticket-workflow-timeline">
               {[...history].reverse().map((entry, index) => (
                 <li key={`${entry.at}:${index}`}>

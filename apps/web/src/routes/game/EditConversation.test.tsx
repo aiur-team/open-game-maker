@@ -60,38 +60,27 @@ it('keeps the composer waiting while the current job list is unchecked', () => {
   expect(chatProps.mock.lastCall![0].awaitingAdmittedJob).toBe(true);
 });
 
-it('dismisses the portaled settings sheet when the editor becomes a hidden underlay', () => {
+// Kevin (#2954 r3): "delete sun button" from the in-game chat sheet.
+it('opens the in-game chat without a model settings orb', () => {
   const queryClient = new QueryClient();
-  const conversation = {
-    gameId: 'game',
-    branchId: 'main',
-    title: 'Game',
-    onAdmitted: () => {},
-    reading: 'inline' as const,
-    job: buildChatJob(),
-  };
-  const workspace = (suspendEditorPortals = false) => (
+  render(
     <QueryClientProvider client={queryClient}>
       <GameEditWorkspace
         editing
         game={<div />}
-        conversation={conversation}
-        suspendEditorPortals={suspendEditorPortals}
+        conversation={{
+          gameId: 'game',
+          branchId: 'main',
+          title: 'Game',
+          onAdmitted: () => {},
+          reading: 'inline',
+          job: buildChatJob(),
+        }}
       />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
-  const { rerender } = render(workspace());
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-  const draft = screen.getByRole('textbox', { name: 'Draft' });
-  fireEvent.change(draft, { target: { value: 'Keep the draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-  rerender(workspace(true));
-  expect(screen.queryByRole('dialog')).toBeNull();
-
-  rerender(workspace());
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
-  expect(draft).toHaveValue('Keep the draft');
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
+  expect(chatProps.mock.lastCall![0].headerActions).toBeUndefined();
 });
