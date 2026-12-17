@@ -27,10 +27,10 @@ const FIXTURE: TurnaroundTicket[] = [
       { stage: 'dispatched', at: at('10:02:00') },
       { stage: 'live_ready', at: at('10:06:00') },
       { stage: 'card_visible', at: at('10:07:00') },
-      { stage: 'verdict', at: at('10:10:00'), approved: false },
+      { stage: 'verdict', at: at('10:10:00'), verdict: 'needs_work' },
       { stage: 'live_ready', at: at('10:12:00') },
       { stage: 'card_visible', at: at('10:13:00') },
-      { stage: 'verdict', at: at('10:15:00'), approved: true },
+      { stage: 'verdict', at: at('10:15:00'), verdict: 'approved' },
       { stage: 'promoted', at: at('10:20:00') },
     ],
   },
@@ -43,7 +43,7 @@ const FIXTURE: TurnaroundTicket[] = [
       { stage: 'dispatched', at: at('11:02:00') },
       { stage: 'live_ready', at: at('11:04:00') },
       { stage: 'card_visible', at: at('11:05:00') },
-      { stage: 'verdict', at: at('11:06:00'), approved: false },
+      { stage: 'verdict', at: at('11:06:00'), verdict: 'needs_work' },
     ],
   },
   {
@@ -51,14 +51,14 @@ const FIXTURE: TurnaroundTicket[] = [
     ticket: 5,
     events: [
       { stage: 'card_visible', at: at('12:00:00') },
-      { stage: 'verdict', at: at('12:01:00'), approved: false },
+      { stage: 'verdict', at: at('12:01:00'), verdict: 'needs_work' },
       { stage: 'live_ready', at: at('12:05:00') },
     ],
   },
 ];
 
 describe('edit turnaround stage table', () => {
-  const report = turnaroundReport(FIXTURE);
+  const report = turnaroundReport(FIXTURE, Date.parse(at('11:07:00')));
   const gap = (stage: string) => report.gaps.find((row) => row.stage === stage);
 
   it('times each stage from the latest earlier stage reached, with p50, p90 and the worst ticket', () => {
@@ -74,6 +74,10 @@ describe('edit turnaround stage table', () => {
     expect(gap('live_ready')).toMatchObject({ n: 2, p50: 2 * MIN, p90: 4 * MIN, worst: { id: 'ex/games#12' } });
     // The round after a verdict: #12 came back in 2 minutes, #5 in 4.
     expect(gap('next_live_ready')).toMatchObject({ n: 2, p50: 2 * MIN, p90: 4 * MIN, worst: { id: 'ex/other#5' } });
+    expect(gap('card_visible')).toMatchObject({ n: 2, p50: MIN, p90: MIN });
+    expect(gap('verdict')).toMatchObject({ n: 3, p50: MIN, p90: 3 * MIN, worst: { id: 'ex/games#12', ms: 3 * MIN } });
+    // promoted has no merged or cdn_verified before it yet, so it is timed from the latest preview.
+    expect(gap('promoted')).toMatchObject({ n: 1, p50: 8 * MIN });
   });
 
   it('flags every span over the plan budgets and counts the ones still waiting', () => {
@@ -86,6 +90,7 @@ describe('edit turnaround stage table', () => {
         p90: 6 * MIN,
         over: [{ id: 'ex/games#12', ms: 6 * MIN }],
         waiting: 0,
+        overdue: [],
       },
       {
         name: 'each round',
@@ -95,8 +100,18 @@ describe('edit turnaround stage table', () => {
         p90: 4 * MIN,
         over: [{ id: 'ex/other#5', ms: 4 * MIN }],
         waiting: 1,
+        overdue: [],
       },
-      { name: 'approval to prod', limitMs: 8 * MIN, n: 1, p50: 5 * MIN, p90: 5 * MIN, over: [], waiting: 0 },
+      {
+        name: 'approval to prod',
+        limitMs: 8 * MIN,
+        n: 1,
+        p50: 5 * MIN,
+        p90: 5 * MIN,
+        over: [],
+        waiting: 0,
+        overdue: [],
+      },
     ]);
     const lines = formatTurnaround(report);
     expect(lines).toContain('OVER BUDGET first preview ex/games#12 6m00s > 5m00s');
@@ -127,6 +142,42 @@ describe('edit turnaround stage table', () => {
     const lines = formatTicketClock(report.tickets.find((clock) => clock.id === 'ex/other#5')!);
     expect(lines).toContainEqual(expect.stringMatching(/^card_visible\s+\S+\s+\+0s$/u));
     expect(lines).toContainEqual(expect.stringMatching(/^verdict\s+\S+\s+\+1m00s$/u));
+  });
+});
+
+describe('edit turnaround open spans', () => {
+  it('flags a stalled edit as overdue and never counts a killed round as waiting', () => {
+    const stalled = turnaroundReport(
+      [
+        { repo: 'ex/games', ticket: 30, events: [{ stage: 'asked', at: at('13:00:00') }] },
+        {
+          repo: 'ex/games',
+          ticket: 40,
+          events: [
+            { stage: 'card_visible', at: at('13:00:00') },
+            { stage: 'verdict', at: at('13:01:00'), verdict: 'kill' },
+          ],
+        },
+        {
+          repo: 'ex/games',
+          ticket: 41,
+          events: [
+            { stage: 'card_visible', at: at('13:00:00') },
+            { stage: 'verdict', at: at('13:02:00'), verdict: 'approved' },
+            { stage: 'promoted', at: at('13:11:00') },
+          ],
+        },
+      ],
+      Date.parse(at('13:10:00')),
+    );
+    expect(stalled.budgets).toMatchObject([
+      { name: 'first preview', n: 0, waiting: 1, over: [], overdue: [{ id: 'ex/games#30', ms: 10 * MIN }] },
+      { name: 'each round', n: 0, waiting: 0, overdue: [] },
+      { name: 'approval to prod', n: 1, over: [{ id: 'ex/games#41', ms: 9 * MIN }], overdue: [] },
+    ]);
+    const lines = formatTurnaround(stalled);
+    expect(lines).toContain('OVERDUE first preview ex/games#30 open 10m00s > 5m00s');
+    expect(lines).toContain('OVER BUDGET approval to prod ex/games#41 9m00s > 8m00s');
   });
 });
 

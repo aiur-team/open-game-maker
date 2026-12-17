@@ -25,7 +25,7 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
   turn.run('t2', 'r2', at('10:00:20'), 'j1');
   turn.run('t3', 'r3', at('01:00:00'), 'j-old');
   const ticket = sql.prepare(
-    `INSERT INTO job_tickets (job_id, key, issue_number, repo, sig, filed_at) VALUES (?, 'T1', ?, 'ex/games', 's', ?)`,
+    `INSERT INTO job_tickets (job_id, key, issue_number, repo, sig, filed_at) VALUES (?, 'T1', ?, 'Ex/Games', 's', ?)`,
   );
   ticket.run('j1', 12, at('10:00:40'));
   ticket.run('j-old', 3, at('01:00:30'));
@@ -78,10 +78,10 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
           { stage: 'dispatched', at: at('10:02:00') },
           { stage: 'live_ready', at: at('10:06:00') },
           { stage: 'card_visible', at: at('10:07:00') },
-          { stage: 'verdict', at: at('10:10:00'), approved: false },
+          { stage: 'verdict', at: at('10:10:00'), verdict: 'needs_work' },
           { stage: 'live_ready', at: at('10:12:00') },
           { stage: 'card_visible', at: at('10:13:00') },
-          { stage: 'verdict', at: at('10:15:00'), approved: true },
+          { stage: 'verdict', at: at('10:15:00'), verdict: 'approved' },
         ],
       },
       {
@@ -89,7 +89,7 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
         ticket: 14,
         events: [
           { stage: 'card_visible', at: at('10:50:00') },
-          { stage: 'verdict', at: at('10:52:00'), approved: false },
+          { stage: 'verdict', at: at('10:52:00'), verdict: 'needs_work' },
         ],
       },
     ],

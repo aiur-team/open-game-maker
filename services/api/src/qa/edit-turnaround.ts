@@ -10,7 +10,7 @@ export type TurnaroundStageEvent = { repo: string; ticket: number; stage: Record
 export type TurnaroundEvent = {
   stage: 'asked' | 'ticketed' | 'dispatched' | 'card_visible' | 'verdict' | RecordedStage;
   at: string;
-  approved?: boolean;
+  verdict?: 'approved' | 'needs_work' | 'kill';
 };
 export type TurnaroundTicket = { repo: string; ticket: number; events: TurnaroundEvent[] };
 
@@ -32,8 +32,9 @@ export function recordTurnaroundStage(db: Db, event: TurnaroundStageEvent): void
  *  stage at or after `since`, each with every stage event it reached. */
 export function editTurnaroundTickets(db: Db, since: Date): TurnaroundTicket[] {
   const tickets = new Map<string, TurnaroundTicket & { creatorEdit: boolean }>();
-  const add = (repo: string, ticket: number, event: TurnaroundEvent | null, creatorEdit = false) => {
+  const add = (name: string, ticket: number, event: TurnaroundEvent | null, creatorEdit = false) => {
     if (!event?.at || !Number.isSafeInteger(ticket) || ticket <= 0) return;
+    const repo = name.toLowerCase();
     const key = `${repo}#${ticket}`;
     const row = tickets.get(key) ?? { repo, ticket, events: [], creatorEdit: false };
     tickets.set(key, row);
@@ -66,7 +67,7 @@ export function editTurnaroundTickets(db: Db, since: Date): TurnaroundTicket[] {
     repo: string;
     ticket: number;
     posted: string;
-    verdict: string | null;
+    verdict: NonNullable<TurnaroundEvent['verdict']> | null;
     at: string | null;
   }>(sql`
     SELECT lower(g.github_owner || '/' || g.github_repo) AS repo, CAST(r.ticket AS INTEGER) AS ticket,
@@ -76,8 +77,7 @@ export function editTurnaroundTickets(db: Db, since: Date): TurnaroundTicket[] {
     WHERE r.track != 'prototype-publish' AND g.github_owner IS NOT NULL AND g.github_repo IS NOT NULL
       AND r.ticket GLOB '[1-9]*' AND r.ticket NOT GLOB '*[^0-9]*'`)) {
     add(row.repo, row.ticket, { stage: 'card_visible', at: row.posted }, true);
-    if (row.verdict && row.at)
-      add(row.repo, row.ticket, { stage: 'verdict', at: row.at, approved: row.verdict === 'approved' });
+    if (row.verdict && row.at) add(row.repo, row.ticket, { stage: 'verdict', at: row.at, verdict: row.verdict });
   }
 
   // Keys sort inside the prefix range, so the primary key index serves this read.

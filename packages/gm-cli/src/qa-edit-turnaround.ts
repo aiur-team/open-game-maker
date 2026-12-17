@@ -1,6 +1,6 @@
 // The edit turnaround stage clock (#3311): what `gm qa edit-turnaround` makes of the API's stage events.
 
-export type TurnaroundEvent = { stage: string; at: string; approved?: boolean };
+export type TurnaroundEvent = { stage: string; at: string; verdict?: 'approved' | 'needs_work' | 'kill' };
 export type TurnaroundTicket = { repo: string; ticket: number; events: TurnaroundEvent[] };
 
 export const STAGES = [
@@ -36,6 +36,8 @@ export type BudgetRow = {
   p90: number | null;
   over: Sample[];
   waiting: number;
+  // Spans still open past their budget at report time: a stalled edit is the slowest one, not a clean one.
+  overdue: Sample[];
 };
 export type TicketClock = { id: string; stages: Partial<Record<Stage, string>> };
 export type TurnaroundReport = { tickets: TicketClock[]; gaps: GapRow[]; budgets: BudgetRow[] };
@@ -71,7 +73,7 @@ function summary(samples: Sample[]) {
   return { n: samples.length, p50: percentile(sorted, 0.5), p90: percentile(sorted, 0.9), worst };
 }
 
-export function turnaroundReport(tickets: TurnaroundTicket[]): TurnaroundReport {
+export function turnaroundReport(tickets: TurnaroundTicket[], now = Date.now()): TurnaroundReport {
   const clocks = tickets.map(ticketClock);
   // Each stage is timed from the latest earlier stage the ticket reached, so a stage with no producer yet (or a
   // round with no live preview) does not empty the rows after it.
@@ -90,31 +92,31 @@ export function turnaroundReport(tickets: TurnaroundTicket[]): TurnaroundReport 
     return { stage, ...summary(samples) };
   });
 
-  const spans: Record<BudgetRow['name'], { samples: Sample[]; waiting: number }> = {
-    'first preview': { samples: [], waiting: 0 },
-    'each round': { samples: [], waiting: 0 },
-    'approval to prod': { samples: [], waiting: 0 },
+  const spans: Record<BudgetRow['name'], { samples: Sample[]; open: Sample[] }> = {
+    'first preview': { samples: [], open: [] },
+    'each round': { samples: [], open: [] },
+    'approval to prod': { samples: [], open: [] },
   };
   const span = (name: BudgetRow['name'], id: string, from: string | undefined, to: string | undefined) => {
     if (!from) return;
     if (to) spans[name].samples.push({ id, ms: time(to) - time(from) });
-    else spans[name].waiting += 1;
+    else spans[name].open.push({ id, ms: now - time(from) });
   };
   tickets.forEach((ticket, index) => {
     const clock = clocks[index]!;
+    const events = [...ticket.events].sort((a, b) => time(a.at) - time(b.at));
     span('first preview', clock.id, clock.stages.asked, clock.stages.live_ready);
-    for (const verdict of ticket.events.filter((event) => event.stage === 'verdict' && !event.approved))
-      span('each round', clock.id, verdict.at, first(ticket.events, 'live_ready', time(verdict.at))?.at);
-    const approved = ticket.events
-      .filter((event) => event.stage === 'verdict' && event.approved)
-      .sort((a, b) => time(a.at) - time(b.at))[0];
+    // A kill ends the edit, so only a change request opens a round.
+    for (const verdict of events.filter((event) => event.stage === 'verdict' && event.verdict === 'needs_work'))
+      span('each round', clock.id, verdict.at, first(events, 'live_ready', time(verdict.at))?.at);
+    const approved = events.find((event) => event.stage === 'verdict' && event.verdict === 'approved');
     span('approval to prod', clock.id, approved?.at, clock.stages.promoted);
   });
   const budgets = BUDGETS.map(({ name, limitMs }): BudgetRow => {
-    const { samples, waiting } = spans[name];
+    const { samples, open } = spans[name];
     const { n, p50, p90 } = summary(samples);
-    const over = samples.filter((sample) => sample.ms > limitMs).sort((a, b) => b.ms - a.ms);
-    return { name, limitMs, n, p50, p90, over, waiting };
+    const late = (list: Sample[]) => list.filter((sample) => sample.ms > limitMs).sort((a, b) => b.ms - a.ms);
+    return { name, limitMs, n, p50, p90, over: late(samples), waiting: open.length, overdue: late(open) };
   });
   return { tickets: clocks, gaps, budgets };
 }
@@ -150,7 +152,7 @@ export function formatTurnaround(report: TurnaroundReport): string[] {
     ]),
     '',
     ...table([
-      ['budget', 'limit', 'n', 'p50', 'p90', 'over', 'waiting', 'worst'],
+      ['budget', 'limit', 'n', 'p50', 'p90', 'over', 'waiting', 'overdue', 'worst'],
       ...report.budgets.map((row) => [
         row.name,
         duration(row.limitMs),
@@ -159,14 +161,18 @@ export function formatTurnaround(report: TurnaroundReport): string[] {
         duration(row.p90),
         String(row.over.length),
         String(row.waiting),
+        String(row.overdue.length),
         worst(row.over[0] ?? null),
       ]),
     ]),
-    ...report.budgets.flatMap((row) =>
-      row.over.map(
+    ...report.budgets.flatMap((row) => [
+      ...row.over.map(
         (sample) => `OVER BUDGET ${row.name} ${sample.id} ${duration(sample.ms)} > ${duration(row.limitMs)}`,
       ),
-    ),
+      ...row.overdue.map(
+        (sample) => `OVERDUE ${row.name} ${sample.id} open ${duration(sample.ms)} > ${duration(row.limitMs)}`,
+      ),
+    ]),
   ];
 }
 
