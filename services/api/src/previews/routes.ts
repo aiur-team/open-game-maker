@@ -21,7 +21,7 @@ import {
 import { isReviewAdmin } from '../games/review-admin.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
-import { bindPreview, canPlayPreview } from '../artifacts/grants.js';
+import { bindPreview, canAccessDraft, canPlayPreview } from '../artifacts/grants.js';
 import { authorizedPreview } from '../artifacts/authorized-preview.js';
 import { artifactEpoch } from '../artifacts/session-grants.js';
 import { allowedArtifactRequest } from '../artifacts/app-origin.js';

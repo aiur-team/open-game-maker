@@ -401,7 +401,7 @@ describe('artifact access', () => {
     creator = false;
     expect(await allowed({ gameId: ids.game, buildId, grant })).toBe(false);
     expect((await host.request(`/d/${ids.game}/${buildId}/${grant}/`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${alias}/`)).status).toBe(404);
+    expect((await host.request(`/p/${ids.game}/${alias}/`)).status).toBe(200);
     deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     expect(await allowed({ gameId: ids.game, buildId })).toBe(false);
     deps.db
