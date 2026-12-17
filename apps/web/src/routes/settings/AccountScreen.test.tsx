@@ -86,3 +86,28 @@ it('lays out the Account board from library parts, with the name editable in pla
   expect(name.closest('.account-profile')).toHaveClass('ogm-glass-pane');
   expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-menu-item');
 });
+
+// Passkeys belong to the app origin (#2948): the preview build lists them but never offers Add.
+it.each([
+  ['the app', '', 1],
+  ['the preview', '1', 0],
+])('offers Add a passkey on %s only where enrollment is allowed', async (_where, preview, count) => {
+  vi.stubEnv('VITE_WEB_PREVIEW', preview);
+  vi.stubGlobal('PublicKeyCredential', class {});
+  const providers = vi.fn(() => Response.json({ providers: ['magic-link', 'passkey'] }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes('/auth/providers')) return providers();
+      return Response.json(url.includes('list-user-passkeys') ? [{ id: 'k1', name: 'This phone', userId: 'kim' }] : {});
+    }),
+  );
+  renderAccount();
+  const signIn = screen.getByRole('region', { name: 'Sign-in' });
+  expect(await within(signIn).findByText('This phone')).toBeVisible();
+  await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: 'Add a passkey' })).toHaveLength(count));
+  // The preview never asks whether passkey enrollment is offered.
+  expect(providers).toHaveBeenCalledTimes(count);
+  vi.unstubAllEnvs();
+});

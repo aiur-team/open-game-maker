@@ -27,11 +27,18 @@ export async function guardPasskeyManagement(
   const session = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
   if (!session || !isAllowed(session.user.email)) throw signInNotAllowed();
 
-  const expectedUserId = ctx.headers?.get('x-ogm-expected-user-id');
-  if (ctx.path === '/passkey/verify-registration' && expectedUserId && session.user.id !== expectedUserId) {
+  // Account names the user it shows: as `context` on the options request, so a switched cookie is refused before the
+  // password manager saves a credential, and as a header on verification.
+  const expectedUserId =
+    ctx.path === '/passkey/generate-register-options'
+      ? ctx.query?.context
+      : ctx.path === '/passkey/verify-registration'
+        ? ctx.headers?.get('x-ogm-expected-user-id')
+        : undefined;
+  if (expectedUserId && session.user.id !== expectedUserId) {
     throw new APIError('CONFLICT', {
       code: 'ACCOUNT_CHANGED',
-      message: 'The signed-in account changed. Reload Settings to try again.',
+      message: 'The signed-in account changed. Reload this page to try again.',
     });
   }
 }

@@ -100,7 +100,7 @@ it('keeps preview magic-link verification and its session cookie on the preview 
   expect(await session.json()).toMatchObject({ user: { email: 'kim@example.com' } });
 });
 
-it('refuses to finish Settings passkey registration after the browser switches accounts', async () => {
+it('refuses Account passkey registration after the browser switches accounts', async () => {
   const fixture = directApp();
   const firstCookie = cookiePair(await magicLink(fixture, false), SESSION_COOKIE)!;
   const secondCookie = cookiePair(await magicLink(fixture, false, 'sam@example.com'), SESSION_COOKIE)!;
@@ -116,6 +116,18 @@ it('refuses to finish Settings passkey registration after the browser switches a
         { ...corsHeaders, cookie, 'x-ogm-expected-user-id': user.id },
       ),
     );
+
+  const options = (cookie: string) =>
+    fixture.fetch(
+      new Request(`${apiOrigin}/auth/passkey/generate-register-options?context=${encodeURIComponent(user.id)}`, {
+        headers: { ...corsHeaders, cookie },
+      }),
+    );
+  // Refused before the browser creates a credential the server would never store.
+  const switchedOptions = await options(secondCookie);
+  expect(switchedOptions.status).toBe(409);
+  expect(await switchedOptions.json()).toMatchObject({ code: 'ACCOUNT_CHANGED' });
+  expect((await options(firstCookie)).status).toBe(200);
 
   const switched = await verify(secondCookie);
   expect(switched.status).toBe(409);

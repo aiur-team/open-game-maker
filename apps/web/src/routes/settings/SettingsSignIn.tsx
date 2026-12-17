@@ -99,6 +99,7 @@ function usePasskeyRegistration(userId: string, refresh: () => Promise<unknown>)
     setNeedsSignIn(false);
     try {
       const result = await authClient.passkey.addPasskey({
+        context: userId,
         fetchOptions: { signal: controller.signal, headers: { 'x-ogm-expected-user-id': userId } },
       });
       if (controller.signal.aborted) return;

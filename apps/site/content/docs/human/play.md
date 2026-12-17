@@ -11,13 +11,6 @@ pair: publishing
 Play on phones, tablets and computers with touch controls and cross-device saves. In supported imports, recover saves
 from **Menu → More → Saves**.
 
-## Sign-in methods
-
-Open **Settings**, then your name, to reach **Account**. Its **Sign-in** section shows your passkeys and the address
-that receives your sign-in link. On the main app, choose **Add** and follow your device's prompt to save another
-passkey. If prompted to sign in again, return to Account and choose **Add** again. **Sign out** is at the bottom of
-Account.
-
 ## Bring your own game files
 
 Import a RollerCoaster Tycoon 2 ZIP or folder in **Settings → Game files** using a supported OpenRCT2 build. Files stay
