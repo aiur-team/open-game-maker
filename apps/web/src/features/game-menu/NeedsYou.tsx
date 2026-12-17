@@ -15,6 +15,7 @@ import {
 } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
+import { openTaskDecision, taskCardMatches, taskDecisionMatches } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
@@ -158,10 +159,10 @@ export function NeedsYou({
     if (document.activeElement === undoButton.current) back.current?.focus();
   });
   const cards = reviewCards(reviews, commands, targets).filter((card) => {
+    const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
     if (
       dismissal.hidden.has(card.key) ||
-      ('command' in card &&
-        dismissal.hidden.has(`${commandSource(card.command)}:${card.command.decision_id}:${card.command.version}`))
+      (command && dismissal.hidden.has(`${commandSource(command)}:${command.decision_id}:${command.version}`))
     )
       return false;
     if (!('review' in card) || card.review.kind === 'standalone-preview') return true;
@@ -269,15 +270,8 @@ export function NeedsYou({
       setSelected(card);
     }
   };
-  const openDecision = (command: CreatorCommand) => {
-    onContextChange?.({
-      gameId: command.game_id,
-      ...(command.ticket ? { ticket: command.ticket } : {}),
-      ...(command.job_id ? { jobId: command.job_id } : {}),
-      title: command.title,
-    });
-    onDecision(command, scopedKeys);
-  };
+  const openDecision = (command: CreatorCommand) =>
+    openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
   // A link followed while the list is already mounted opens it too.
   useEffect(() => {
     if (initialOpen) setOpenState(true);
@@ -289,9 +283,8 @@ export function NeedsYou({
   useEffect(() => {
     if (!open || !initialCard || incomplete || cardLinked.current) return;
     cardLinked.current = true;
-    const named = (key: string) => key === initialCard || key.endsWith(`:${initialCard}`);
-    const card = cards.find((item) => named(item.key));
-    const decision = card ? undefined : visibleDecisions.find((item) => named(`${item.game_id}:${item.decision_id}`));
+    const card = cards.find((item) => taskCardMatches(item, initialCard));
+    const decision = card ? undefined : visibleDecisions.find((item) => taskDecisionMatches(item, initialCard));
     onCardLinked?.();
     if (card) openCard(card);
     else if (decision) openDecision(decision);
@@ -330,7 +323,8 @@ export function NeedsYou({
   const dismissCard = (card: ReviewCard) => {
     if (selected?.key === card.key) setSelected(undefined);
     back.current?.focus();
-    if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
+    if ('review' in card && card.review.taskCommand) dismissCommand(card.review.taskCommand, card.key, card.title);
+    else if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
     else if ('command' in card) dismissCommand(card.command, card.key, card.title);
   };
   const dismissDecision = (command: CreatorCommand) => {

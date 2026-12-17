@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { useQuery } from '@tanstack/react-query';
-import type { CommandAdvance, FidelityPhase, VoiceTarget } from '@ogm/contracts';
+import type { CommandAdvance, FidelityPhase } from '@ogm/contracts';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
 import { api, ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
@@ -19,6 +19,7 @@ import { ReviewPhases, RUNG_LABEL } from './ReviewPhases';
 import type { SentReview } from './useAnsweredReviews';
 import { ReviewMatrix } from './ReviewMatrix';
 import { TicketScenes } from './TicketScenes';
+import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
 import './review-sheet.css';
@@ -46,15 +47,7 @@ export function CommandReviewCard({
 }) {
   const [note, setNote] = useState('');
   const draftRef = useRef<ComposerElement | null>(null);
-  const [dictationSession] = useState(() => crypto.randomUUID());
-  const dictationGame = 'source' in command ? 'core' : command.game_id;
-  const dictationTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      creatorId && dictationGame
-        ? { kind: 'edit', game_id: dictationGame, creator_id: creatorId, session_id: dictationSession }
-        : undefined,
-    [creatorId, dictationGame, dictationSession],
-  );
+  const dictationTarget = useReviewDictationTarget(command, creatorId);
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -144,6 +137,7 @@ export function CommandReviewCard({
       if (!mounted.current || currentVersion.current !== submittedVersion) return;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
       ]);
       if (!mounted.current || currentVersion.current !== submittedVersion) return;
@@ -269,6 +263,11 @@ export function CommandReviewCard({
     >
       {command.phase && <ReviewPhases phase={command.phase} />}
       <p>{withoutLinks(command.question)}</p>
+      {command.ticket && (
+        <p>
+          Ticket {command.ticket} · Command {command.decision_id}
+        </p>
+      )}
       {!('source' in command) && command.ticket && <TicketScenes gameId={command.game_id} ticket={command.ticket} />}
       {command.recommend ? (
         <p className="worker-review-recommendation">

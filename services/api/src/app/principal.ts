@@ -61,7 +61,8 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       if (principal.platformRole === 'qa' && !isQaPreviewRead(c.req.path, c.req.method))
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
-      const ownerGuardedCommands = c.req.method === 'GET' && c.req.path === '/api/v1/me/commands';
+      const ownerGuardedCommands =
+        c.req.method === 'GET' && ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
       if (ownerGuardedCommands) requireCommandOwner(c);
       else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
       if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');

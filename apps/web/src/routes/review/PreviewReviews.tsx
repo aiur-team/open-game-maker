@@ -2,7 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
-import type { DesignDoc } from '@ogm/contracts/browser';
+import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
+import { answerCommand } from '../../features/commands-inbox/commands';
 
 import { queryClient } from '../../app/query';
 import { mountGameFrame } from '../../features/editor/frame';
@@ -79,6 +80,7 @@ export function PreviewCard({
   roundId,
   readOnly = false,
   creatorId,
+  taskCommand,
 }: {
   gameId: string;
   preview: Preview;
@@ -89,12 +91,13 @@ export function PreviewCard({
   roundId?: string;
   readOnly?: boolean;
   creatorId?: string;
+  taskCommand?: CreatorCommand;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
   const [reReview, setReReview] = useState(false);
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
-    preview.pendingMessage ?? '',
+    taskCommand ? '' : (preview.pendingMessage ?? ''),
   );
   const pendingNote = pending?.[2] ?? '';
   const suffix = /\n?Re-review: (required|unchecked; use discretion)\.$/u.exec(pendingNote);
@@ -124,19 +127,34 @@ export function PreviewCard({
       answerNote: string;
       reReview?: boolean;
     }) =>
-      api(`${path}/answer`, {
-        method: 'POST',
-        reauthenticate: true,
-        ...(creatorId ? { expectedUserId: creatorId } : {}),
-        json: {
-          buildId: preview.buildId,
-          verdict,
-          ...(verdict === 'needs work' || answerNote.trim() || requested === true || (pending && actualReReview)
-            ? { reReview: pending ? actualReReview : (requested ?? false) }
-            : {}),
-          ...(answerNote.trim() ? { note: answerNote } : {}),
-        },
-      }),
+      taskCommand
+        ? answerCommand(
+            gameId,
+            taskCommand,
+            verdict === 'looks right' ? 'approved' : 'needs_work',
+            {
+              likes: [verdict === 'looks right' ? 'approved' : 'needs_work'],
+              dislikes: [],
+              ...(answerNote.trim() ? { notes: answerNote } : {}),
+              ...(verdict === 'needs work' || answerNote.trim() || requested === true || (pending && actualReReview)
+                ? { reReview: pending ? actualReReview : (requested ?? false) }
+                : {}),
+            },
+            creatorId,
+          )
+        : api(`${path}/answer`, {
+            method: 'POST',
+            reauthenticate: true,
+            ...(creatorId ? { expectedUserId: creatorId } : {}),
+            json: {
+              buildId: preview.buildId,
+              verdict,
+              ...(verdict === 'needs work' || answerNote.trim() || requested === true || (pending && actualReReview)
+                ? { reReview: pending ? actualReReview : (requested ?? false) }
+                : {}),
+              ...(answerNote.trim() ? { note: answerNote } : {}),
+            },
+          }),
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
@@ -183,6 +201,11 @@ export function PreviewCard({
   }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
   const content = (
     <>
+      {taskCommand && (
+        <p>
+          Ticket {taskCommand.ticket} · Command {taskCommand.decision_id}
+        </p>
+      )}
       <RoundMedia
         media={media}
         playable={

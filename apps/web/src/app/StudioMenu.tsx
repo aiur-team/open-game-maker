@@ -41,11 +41,7 @@ import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs
 import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
-import {
-  useCoreReviewCommands,
-  useCreatorCommands,
-  useCreatorReviewCommands,
-} from '../features/commands-inbox/commands';
+import { useCreatorCommands } from '../features/commands-inbox/commands';
 import { QuestionSession } from '../features/commands-inbox/QuestionSession';
 import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
 import { ChatBar } from '../features/chat-bar/ChatBar';
@@ -69,11 +65,10 @@ import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
-import { BuildPanel, missingReviewTargets } from '../features/worker-builds/BuildTracker';
+import { BuildPanel } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
-import { commandSource, readOnlyGameIds, withoutGameCommands } from '../features/worker-builds/review-command';
+import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
 import { useWorkerReviews } from '../features/worker-builds/useWorkerReviews';
-import { oneCardPerRound } from '../features/worker-builds/one-card-per-round';
 import { useAdminReviewGames } from '../features/worker-builds/useAdminReviewGames';
 import { useWorkerFinishes, type FinishedWorker } from '../features/worker-builds/useWorkerFinishes';
 import { usePastTickets } from '../features/worker-builds/usePastTickets';
@@ -81,11 +76,13 @@ import { EditMenu } from '../features/game-menu/EditMenu';
 import { BugComposer } from '../features/game-menu/BugComposer';
 import { reviewCards } from '../features/game-menu/model';
 import { TaskListEntry } from '../features/game-menu/TaskListEntry';
+import { useTasks } from '../features/game-menu/useTasks';
+import { useTaskMissingMedia } from '../features/game-menu/useTaskMissingMedia';
+import { taskFeedRows, taskQuestionSession } from '../features/game-menu/taskFeedRows';
 import {
   buildPercent,
   closeTaskMenuOnPhone,
   menuBuildProgress,
-  menuTaskCount,
   taskDecisionDeck,
 } from '../features/game-menu/taskMenuSummary';
 
@@ -200,50 +197,26 @@ export function StudioMenu() {
   } = useWorkers(trackedGames, undefined, reviewPrincipal);
   const workers = reviewPrincipal ? workerRows : [];
   const feeds = reviewPrincipal ? workerFeeds : [];
+  const readOnlyReviewGames = readOnlyGameIds(adminReviewGames.data?.games ?? [], creatorId, admin.data?.capability);
   const reviewGames =
     admin.data?.capability === 'player' && !adminReviewGames.data ? [] : (adminReviewGames.data?.games ?? trackedGames);
-  const readOnlyReviewGames = readOnlyGameIds(adminReviewGames.data?.games ?? [], creatorId, admin.data?.capability);
+  const taskFeed = useTasks(commandPrincipal, session?.session?.id);
   const reviewData = useWorkerReviews(
     gameId ? reviewGames.filter((item) => item.id === gameId) : reviewGames,
     reviewPrincipal,
+    taskFeed.tasks,
   );
-  const reviewError = reviewData.error || adminReviewGames.isError;
-  const reviewsLoading = reviewData.loading || adminReviewGames.isLoading;
-  const reviews = reviewData.reviews;
   const past = usePastTickets(trackedGames, reviewPrincipal);
-  const gameReview = useCreatorReviewCommands(commandPrincipal, Boolean(adminReviewGames.data), session?.session?.id);
-  const allCore = useCoreReviewCommands(commandPrincipal, session?.session?.id);
-  const coreReview =
-    gameId === undefined
-      ? {
-          ...allCore,
-          commands:
-            gameReview.loading || gameReview.error
-              ? []
-              : withoutGameCommands(allCore.commands, [
-                  ...gameReview.commands,
-                  ...(gameReview.decisionIds ?? []).map((decision_id) => ({ decision_id })),
-                ]),
-        }
-      : { commands: [], targets: [], error: false, loading: false };
-  const reviewScopeReady =
-    !admin.isLoading && !adminReviewGames.isLoading && !(admin.data?.capability === 'player' && !adminReviewGames.data);
-  const reviewCommandsAll = [
-    ...gameReview.commands.filter(
-      (command) => reviewScopeReady && (gameId === undefined || command.game_id === gameId),
-    ),
-    ...coreReview.commands,
-  ];
-  // A voice session represents its queued text questions as one entry; do not count those questions again.
-  const sessionGames = new Set(decisions.sessions.map((session) => session.game_id));
-  const reviewCommands = reviewCommandsAll.filter(
-    (command) =>
-      'source' in command ||
-      command.text_only !== true ||
-      command.decision_id.startsWith('report:') ||
-      !sessionGames.has(command.game_id),
+  const taskRows = taskFeedRows(taskFeed.tasks, reviewData.reviews);
+  const taskCommands = taskRows.commands.filter(
+    (command) => !gameId || (!('source' in command) && command.game_id === gameId),
   );
-  const carded = oneCardPerRound(reviews, reviewCommands);
+  useTaskMissingMedia(
+    taskCommands,
+    readOnlyReviewGames,
+    !reviewData.loading && !reviewData.error && !adminReviewGames.isLoading && !adminReviewGames.isError,
+  );
+  const taskDecisions = taskRows.decisions.filter((command) => !gameId || command.game_id === gameId);
   const { finished, dismiss: dismissFinished } = useWorkerFinishes(workers, feeds, reviewPrincipal);
   const visibleFinished = !reviewPrincipal
     ? []
@@ -263,21 +236,16 @@ export function StudioMenu() {
   const scopedBuildGroups = gameId === undefined ? buildGroups : buildGroups.filter((group) => group.gameId === gameId);
   const buildingJobs = useMemo(() => visibleJobs.filter(isBuilding), [visibleJobs]);
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
-  const blocked = canCreate && decisions.commands.some((command) => command.blocking);
+  const blocked = canCreate && taskFeed.tasks.some(({ command }) => command.blocking);
   // The menu's unread count and chat previews share the instance owner's Executor thread.
   const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
   const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
-  const menuTargets = [...missingReviewTargets(workers, reviews, reviewCommandsAll), ...coreReview.targets];
-  const menuBadge = menuTaskCount(
-    gameId,
-    reviewCards(carded.reviews, carded.commands, menuTargets),
-    decisions.commands,
-    decisions.sessions,
-    reviewCommandsAll,
-  );
+  const menuBadge = gameId
+    ? taskFeed.tasks.filter(({ identity }) => identity.source === 'game' && identity.game_id === gameId).length
+    : taskFeed.tasks.length;
   const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
@@ -297,14 +265,10 @@ export function StudioMenu() {
   useEffect(() => {
     if (isEdit) return () => setGameMenuOpen(false);
   }, [isEdit, setGameMenuOpen]);
-  const editCards = reviewCards(carded.reviews, carded.commands, menuTargets);
-  const editSessions = gameId ? decisions.sessions.filter((item) => item.game_id === gameId) : decisions.sessions;
-  const editDecisions = decisions.commands.filter(
-    (command) =>
-      (!gameId || commandSource(command) === gameId) &&
-      !reviewCommandsAll.some((review) => review.decision_id === command.decision_id),
-  );
-  const editBadge = editCards.length + editDecisions.length + editSessions.length;
+  const taskReviews = taskRows.reviews.filter((review) => !gameId || review.gameId === gameId);
+  const editCards = reviewCards(taskReviews, taskCommands, []);
+  const editDecisions = taskDecisions;
+  const editBadge = editCards.length + editDecisions.length;
   // Play mode carries no tickets or agent context, so the button shows no count over a game.
   const badge = canCreate ? (isEdit ? editBadge : isGameView ? 0 : menuBadge) : 0;
   const menuProgress = canCreate && (!isGameView || isEdit) ? menuBuildProgress(workers, visibleBuilds) : undefined;
@@ -726,21 +690,11 @@ export function StudioMenu() {
         ownedGames,
         linked: Boolean(tasksLink),
         jobs: visibleJobs,
-        reviews,
         workers,
-        gameReview,
-        coreReview: allCore,
-        decisions,
-        scopeReady: reviewScopeReady,
-        sessionGames,
-        error: reviewError || gameReview.error || coreReview.error,
-        incomplete:
-          builds.isLoading ||
-          workersLoading ||
-          reviewsLoading ||
-          gameReview.loading ||
-          coreReview.loading ||
-          workerError,
+        reviews: reviewData.reviews,
+        taskFeed,
+        error: taskFeed.error || reviewData.error,
+        incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workerError,
       }}
       creatorId={reviewPrincipal}
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
@@ -751,7 +705,7 @@ export function StudioMenu() {
       gameCovers={new Map((gamesForCovers.data ?? []).map((item) => [item.id, item.coverUrl]))}
       menuProgress={menuProgress}
       menuBadge={badge}
-      directCommands={decisions.commands}
+      directCommands={taskFeedRows(taskFeed.tasks).decisions}
       readOnlyReviewGames={readOnlyReviewGames}
       executor={
         canCreate && threadAccess && creatorId
@@ -1031,22 +985,16 @@ export function StudioMenu() {
           onClose={close}
           reviewsEntry={open && canCreate ? reviewEntry : undefined}
           cards={editCards}
-          sessions={editSessions}
+          sessions={[]}
           decisions={editDecisions}
           inbox={{
             workers,
-            reviews: carded.reviews,
-            commands: carded.commands,
+            reviews: taskReviews,
+            commands: taskCommands,
             readOnlyReviewGames,
-            targets: menuTargets,
-            error: reviewError || gameReview.error || coreReview.error,
-            incomplete:
-              builds.isLoading ||
-              workersLoading ||
-              reviewsLoading ||
-              gameReview.loading ||
-              coreReview.loading ||
-              workerError,
+            targets: [],
+            error: taskFeed.error || reviewData.error,
+            incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workerError,
           }}
           creatorId={reviewPrincipal}
           gamePath={gamePath}
@@ -1095,7 +1043,9 @@ export function StudioMenu() {
           }}
           onDecision={(command) => {
             close();
-            if (creatorId) setDeck({ creatorId, sessionId: session?.session?.id, command });
+            const voice = taskQuestionSession(command);
+            if (creatorId && voice) setQuestions({ creatorId, session: voice });
+            else if (creatorId) setDeck(taskDecisionDeck(creatorId, session?.session?.id, command, gameId));
           }}
           onAsk={
             threadAccess
@@ -1130,7 +1080,7 @@ export function StudioMenu() {
       ) : null}
       {deck ? (
         <DecisionDeck
-          commands={decisions.commands.filter(
+          commands={(deck.taskFeed ? taskRows.decisions : decisions.commands).filter(
             (command) =>
               (!deck.gameScope || commandSource(command) === deck.gameScope) &&
               (!deck.scopedKeys || deck.scopedKeys.includes(`${command.game_id}:${command.decision_id}`)),

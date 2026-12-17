@@ -42,6 +42,7 @@ export function TaskDecisionRow({
           shared.multipleGames ? game : undefined,
           command.title,
           command.ticket ? `ticket ${command.ticket}` : undefined,
+          `Command ${command.decision_id}`,
         ]
           .filter(Boolean)
           .join(', ')}
@@ -59,6 +60,11 @@ export function TaskDecisionRow({
             {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={reviewAge(command.opened_at, shared.now)} />
             {decisionSub(command)}
+            {command.ticket && (
+              <span>
+                Ticket {command.ticket} · Command {command.decision_id}
+              </span>
+            )}
           </span>
         </span>
       </GlassMenuItem>

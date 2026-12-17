@@ -8,6 +8,8 @@ import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glas
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
+import type { CreatorCommand } from '@ogm/contracts/browser';
+import { answerCommand } from '../../features/commands-inbox/commands';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -97,6 +99,7 @@ export function RoundCard({
   isNew = false,
   readOnly = false,
   creatorId,
+  taskCommand,
 }: {
   gameId: string;
   round: Round;
@@ -107,6 +110,7 @@ export function RoundCard({
   isNew?: boolean;
   readOnly?: boolean;
   creatorId?: string;
+  taskCommand?: CreatorCommand;
 }) {
   const [note, setNote] = useState('');
   const [reReview, setReReview] = useState(false);
@@ -120,18 +124,33 @@ export function RoundCard({
       note: string;
       reReview?: boolean;
     }) =>
-      api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
-        method: 'POST',
-        reauthenticate: true,
-        ...(creatorId ? { expectedUserId: creatorId } : {}),
-        json: {
-          verdict,
-          ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-            ? { reReview: requested ?? false }
-            : {}),
-          ...(answerNote.trim() ? { note: answerNote } : {}),
-        },
-      }),
+      taskCommand
+        ? answerCommand(
+            gameId,
+            taskCommand,
+            verdict,
+            {
+              likes: [verdict],
+              dislikes: [],
+              ...(answerNote.trim() ? { notes: answerNote } : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
+                ? { reReview: requested ?? false }
+                : {}),
+            },
+            creatorId,
+          )
+        : api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
+            method: 'POST',
+            reauthenticate: true,
+            ...(creatorId ? { expectedUserId: creatorId } : {}),
+            json: {
+              verdict,
+              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
+                ? { reReview: requested ?? false }
+                : {}),
+              ...(answerNote.trim() ? { note: answerNote } : {}),
+            },
+          }),
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
@@ -168,6 +187,11 @@ export function RoundCard({
         </div>
       ) : null}
       {round.question ? <p>{round.question}</p> : null}
+      {taskCommand && (
+        <p>
+          Ticket {taskCommand.ticket} · Command {taskCommand.decision_id}
+        </p>
+      )}
       {round.playUrl ? (
         <p>
           {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}

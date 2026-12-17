@@ -20,7 +20,15 @@ function cardAge(card: ReviewCard, now: number) {
 
 function cardLabel(card: ReviewCard, age: string | undefined, game?: string) {
   const ticket = taskCardTicket(card);
-  return [card.title, game, card.sub, ticket ? `ticket ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
+  const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
+  return [
+    card.title,
+    game,
+    card.sub,
+    ticket ? `ticket ${ticket}` : undefined,
+    command ? `Command ${command.decision_id}` : undefined,
+    age ? `waiting ${age}` : undefined,
+  ]
     .filter(Boolean)
     .join(', ');
 }
@@ -43,6 +51,7 @@ export function TaskReviewRow({
   const gameId = taskCardGame(card);
   const game = shared.scope === 'all' ? taskGameName(gameId, shared.gameTitles) : undefined;
   const age = cardAge(card, shared.now);
+  const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
   const dismissable =
     'review' in card
       ? !shared.readOnlyReviewGames.includes(card.review.gameId)
@@ -81,6 +90,11 @@ export function TaskReviewRow({
             {game && <span id={gameDescription}>{game}</span>}
             <WaitAge age={age} />
             {card.sub}
+            {command?.ticket && (
+              <span>
+                Ticket {command.ticket} · Command {command.decision_id}
+              </span>
+            )}
           </span>
         </span>
       </GlassMenuItem>
