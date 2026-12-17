@@ -98,7 +98,7 @@ function usePasskeyRegistration(userId: string, refresh: () => Promise<unknown>)
         fetchOptions: { signal: controller.signal, headers: { 'x-ogm-expected-user-id': userId } },
       });
       if (controller.signal.aborted) return;
-      if (result.error?.code === 'SESSION_NOT_FRESH') {
+      if (result.error && 'code' in result.error && result.error.code === 'SESSION_NOT_FRESH') {
         setNeedsSignIn(true);
         return;
       }
