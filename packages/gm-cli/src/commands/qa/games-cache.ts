@@ -5,9 +5,11 @@ import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js'
 import { printJson } from '../../context.js';
 import { withGamesCacheBrowser } from '../../qa.js';
 import { operatorArtifactRead } from '../../qa-artifact-access.js';
+import { findGameId, measureGameLoad, openGame } from '../../qa-game-load.js';
 import {
   buildGamesCacheReport,
   buildAfterPublishReport,
+  buildGameLoadReport,
   matchesConfiguredOrigin,
   type BuildCacheEntry,
   type CacheRun,
@@ -30,7 +32,7 @@ type NetworkSample = {
 
 export const command: GmCommand = {
   name: 'qa games-cache',
-  summary: 'measure the games-list logo, thumbnail and API on a same-session second load',
+  summary: 'measure the games-list art and the game itself on a same-session second load',
   usage: '[--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]',
   example: 'qa games-cache --origin https://app.example.com --game blobs --json',
   flags: {
@@ -322,28 +324,12 @@ export const command: GmCommand = {
             [previousBuildId, previous],
             [afterPublish, current],
           ] as const) {
-            const opening = new URL(`/g/${encodeURIComponent(builds.gameId)}`, parsed.origin);
-            opening.searchParams.set('test', '1');
-            opening.searchParams.set('build', buildId);
-            await page.goto(opening.href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-            try {
-              await page.waitForFunction(
-                () => {
-                  const host = window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } };
-                  return (
-                    host.__ogmHost?.game?.bridgeState === 'ready' && !!document.querySelector('iframe[title="Game"]')
-                  );
-                },
-                null,
-                { timeout: 60_000 },
-              );
-              await page.waitForLoadState('networkidle', { timeout: 30_000 });
-            } catch {
-              throw new Error(`authenticated frame or network measurement unavailable for build ${buildId}`);
-            }
+            await openGame(page, parsed.origin, builds.gameId, buildId);
             if (
               !measured(buildId, 'index.html').length ||
-              !entries.some((entry) => assetPaths(entry, buildId).some((path) => measured(buildId, path).length))
+              // The fresh profile downloads the previous build; the new one may rightly need no asset at all.
+              (buildId === previousBuildId &&
+                !entries.some((entry) => assetPaths(entry, buildId).some((path) => measured(buildId, path).length)))
             )
               throw new Error(`authenticated asset measurements unavailable for build ${buildId}`);
           }
@@ -366,7 +352,6 @@ export const command: GmCommand = {
             previous,
             current,
             samples,
-            expectCache: false,
           });
           return report;
         }
@@ -405,6 +390,11 @@ export const command: GmCommand = {
             ? { url: second.api.url, status: apiResponse?.status ?? null, duration: apiResponse?.duration ?? 0 }
             : null,
         };
+        // The game itself, opened twice in this profile: its files must come from the device the second time.
+        const gameId = await findGameId(page, game);
+        const firstLoad = await measureGameLoad(page, parsed.origin, gameId);
+        await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, gameId));
         return buildGamesCacheReport(run);
       } finally {
         await context.close();
@@ -435,6 +425,13 @@ export const command: GmCommand = {
       ctx.out(
         `games-list API: ${report.gamesListApi ? `${report.gamesListApi.duration.toFixed(1)} ms (HTTP ${report.gamesListApi.status ?? 'unknown'})` : 'not found'}`,
       );
+      const load = report.gameLoad;
+      ctx.out(
+        load
+          ? `game load: first ${load.firstBytes} bytes, second ${load.secondBytes} bytes (${(load.ratio * 100).toFixed(1)}%, limit 5%)`
+          : 'game load: not measured',
+      );
+      for (const file of load?.repeated ?? []) ctx.out(`downloaded again: ${file.url} ${file.bytes} bytes`);
     }
     return report.ok ? EXIT.ok : EXIT.failed;
   },
