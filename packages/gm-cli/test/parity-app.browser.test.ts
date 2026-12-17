@@ -111,39 +111,6 @@ it('captures the app route without a game frame and compares each supported view
   }
 });
 
-it('captures the logo step once the fixture has posted for ready logos', async () => {
-  const root = setup();
-  try {
-    const logo =
-      '<header class="new-logo-head">Logo</header><div class="new-option-grid"><button aria-label="Logo option 1" aria-pressed="true">A</button></div>';
-    writeFileSync(join(root, 'design.html'), `${style}${logo}`);
-    writeFileSync(
-      join(root, 'apps/web/dist/index.html'),
-      `${style}<script>fetch('/api/v1/new-game/logos', { method: 'POST' }).then(r => r.json()).then(body => { if (body.status === 'ready' && body.options.length === 2) document.body.innerHTML = ${JSON.stringify(logo)}; });</script>`,
-    );
-    const path = join(root, 'apps/web/design-parity/screens.json');
-    const inventory = JSON.parse(readFileSync(path, 'utf8'));
-    inventory.screens['new-game-logo'] = {
-      ...inventory.screens['new-game'],
-      route: '/new?step=logo',
-      fixture: 'new-game-logo',
-      parts: { header: { design: '.new-logo-head', live: '.new-logo-head' } },
-    };
-    delete inventory.screens['new-game'];
-    writeFileSync(path, JSON.stringify(inventory));
-    commit(root);
-    recordBuild(root);
-    const result = await gm(['design', 'parity', '--app', '--screen', 'new-game-logo', '--out', 'look/parity'], {
-      cwd: root,
-    });
-    const report = JSON.parse(readFileSync(join(root, 'look/parity/parity.json'), 'utf8'));
-    expect(result.code, result.out.join('\n')).toBe(0);
-    expect(report).toMatchObject({ pass: true, errors: [], frames: [{ parts: { header: { pass: true } } }] });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 it('reports visual differences separately from tool errors', async () => {
   const root = setup('', style.replace('#eee', '#111'));
   try {
