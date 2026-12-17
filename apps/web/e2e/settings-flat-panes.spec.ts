@@ -46,10 +46,20 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await page.goto('/settings');
     await expect(page.getByRole('group', { name: 'View as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    for (const row of ['Resources', 'Devices', 'Activity', 'Game files', 'Light mode', 'On-screen controls'])
+      await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
     const paints = await rowPaints(page);
     expect(paints.length).toBeGreaterThan(6);
     expect(paints.map((paint) => paint.image)).toEqual(paints.map(() => 'none'));
     expect(new Set(paints.map((paint) => paint.color)).size).toBe(1);
+    /* The board's glows stay on the screen behind the flat rows, and grow to the board's 900 px on desktop. */
+    const glow = await page.locator('[data-settings-glow]').evaluate((layer) => ({
+      position: getComputedStyle(layer).position,
+      width: layer.firstElementChild!.getBoundingClientRect().width,
+    }));
+    expect(glow.position).toBe('fixed');
+    if (size.width >= 900) expect(glow.width).toBeGreaterThanOrEqual(880);
+    else expect(glow.width).toBeLessThan(400);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.waitForTimeout(300);
     await artifactShot(page, { path: testInfo.outputPath(`settings-${name}.png`) });
