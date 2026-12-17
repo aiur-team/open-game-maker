@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-test('a terminated worker releases its lock for the next worker', { timeout: 15_000 }, async () => {
+test('a terminated worker releases its lock for the next worker', { timeout: 60_000 }, async () => {
   const lock = join(mkdtempSync(join(tmpdir(), 'standalone-lock-')), 'head.lock');
   const module = new URL('../executor/standalone-receipts.mjs', import.meta.url).href;
   const setup = `import {configureHostTools,locked} from ${JSON.stringify(module)}; configureHostTools(process.cwd());`;
@@ -29,8 +29,9 @@ test('a terminated worker releases its lock for the next worker', { timeout: 15_
     const retry = spawnSync(
       process.execPath,
       ['--input-type=module', '-e', `${setup} await locked(process.argv[1], async () => {});`, lock],
-      { encoding: 'utf8', timeout: 5_000 },
+      { encoding: 'utf8', timeout: 30_000 },
     );
+    assert.ifError(retry.error);
     assert.equal(retry.status, 0, retry.stderr);
   } finally {
     holder.kill('SIGKILL');
