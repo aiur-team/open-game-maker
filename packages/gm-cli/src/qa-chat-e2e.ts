@@ -1,0 +1,257 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { qaAppCookie } from './qa-app-routes.js';
+import { newChatWork, type ChatWork } from './qa-chat-audit.js';
+import { openChatSurface, revealChatSurface, type ChatTarget } from './qa-chat-surfaces.js';
+import { isPublicAppOrigin } from './qa-origin.js';
+import { IPHONE_UA } from './qa-voice-e2e.js';
+
+type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
+type BrowserContext = Awaited<ReturnType<Browser['newContext']>>;
+type Page = Awaited<ReturnType<BrowserContext['newPage']>>;
+type Locator = ReturnType<Page['locator']>;
+
+const PHONE = { width: 390, height: 844 };
+const REPLY_TIMEOUT_MS = 60_000;
+const SETUP_POSTS = new Set([
+  '/api/v1/analytics/events',
+  '/api/v1/artifacts/access',
+  '/api/v1/artifacts/frame-bindings',
+  '/api/v1/artifacts/frame-bindings/renew',
+  '/api/v1/telemetry/client-events',
+]);
+
+type Config = {
+  origin: string;
+  sha: string;
+  target: ChatTarget;
+  cookie: { name: string; value: string };
+  out: string;
+  publicOrigins?: readonly string[];
+  historyTimeoutMs?: number;
+  snapshot: () => Promise<ChatWork>;
+  checkDeployment: () => Promise<void>;
+  encode: (webm: string, mp4: string, start: number) => void;
+};
+
+export function chatSendPath(target: ChatTarget): string {
+  if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
+  const game = encodeURIComponent(target.gameId);
+  if (target.surface === 'editor') return `/api/v1/games/${game}/conversation/messages`;
+  return `/api/v1/games/${game}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
+}
+
+/** Only the selected thread can receive the one probe, even if a legacy composer tries to admit a job. */
+export function chatWriteGuard(origin: string, target: ChatTarget, prompt: string, sha: string) {
+  const path = chatSendPath(target);
+  let armed = false;
+  return {
+    path,
+    blocked: new Set<string>(),
+    arm() {
+      armed = true;
+    },
+    allow(method: string, url: URL, body: unknown, build: string | null) {
+      if (url.origin !== origin) return false;
+      if (method === 'POST' && SETUP_POSTS.has(url.pathname)) return true;
+      if (target.surface === 'editor') {
+        const game = `/api/v1/games/${encodeURIComponent(target.gameId)}`;
+        const lease = `${game}/branches/main/lease`;
+        if (url.pathname === lease && (method === 'POST' || method === 'DELETE')) return true;
+        if (method === 'POST' && [`${lease}/heartbeat`, `${game}/saves/lease`].includes(url.pathname)) return true;
+      }
+      const key = target.surface === 'editor' ? 'message' : 'text';
+      if (
+        armed &&
+        build === sha &&
+        method === 'POST' &&
+        url.pathname === path &&
+        (target.surface !== 'editor' || url.searchParams.get('branch') === 'main') &&
+        body &&
+        typeof body === 'object' &&
+        key in body &&
+        (body as Record<string, unknown>)[key] === prompt
+      ) {
+        armed = false;
+        return true;
+      }
+      return false;
+    },
+  };
+}
+
+async function protectPreview(context: BrowserContext, config: Config, guard: ReturnType<typeof chatWriteGuard>) {
+  await context.route('**/*', async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const url = new URL(request.url());
+    if (isPublicAppOrigin(url.origin, config.publicOrigins)) {
+      guard.blocked.add('public app request');
+      return route.abort('blockedbyclient');
+    }
+    const previewDocument = request.isNavigationRequest() && method === 'GET' && url.origin === config.origin;
+    const apiWrite = url.pathname.startsWith('/api/v1/') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
+    if (!previewDocument && !apiWrite) return route.continue();
+    let body: unknown;
+    try {
+      body = request.postDataJSON();
+    } catch {
+      // The only write accepted by this check is a JSON chat turn.
+    }
+    if (previewDocument || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
+      // Playwright only routes the first request in a redirect chain.
+      const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
+      if (response && (response.status() < 300 || response.status() >= 400)) return route.fulfill({ response });
+    }
+    guard.blocked.add(`${method} ${url.pathname}`);
+    return route.abort('blockedbyclient');
+  });
+}
+
+async function expectTurn(thread: Locator, prompt: string, marker: string, timeout: number) {
+  const journal = thread.getByRole('log', { name: '', exact: true });
+  await Promise.all([
+    journal.getByText(prompt, { exact: true }).waitFor({ state: 'visible', timeout }),
+    journal.locator('.ogm-message-agent').getByText(marker, { exact: true }).waitFor({ state: 'visible', timeout }),
+  ]);
+}
+
+async function checkTurn(
+  page: Page,
+  config: Config,
+  guard: ReturnType<typeof chatWriteGuard>,
+  prompt: string,
+  marker: string,
+  still: (name: string) => Promise<void>,
+) {
+  const thread = await openChatSurface(page, config.origin, config.target);
+  await thread.locator('aiur-composer').getByRole('textbox').fill(prompt, { timeout: REPLY_TIMEOUT_MS });
+  guard.arm();
+  const started = Date.now();
+  const [sent] = await Promise.all([
+    page.waitForResponse(
+      (response) => {
+        const url = new URL(response.url());
+        return url.origin === config.origin && url.pathname === guard.path && response.request().method() === 'POST';
+      },
+      { timeout: REPLY_TIMEOUT_MS },
+    ),
+    thread
+      .locator('aiur-composer')
+      .getByRole('button', { name: 'Send', exact: true })
+      .tap({ timeout: REPLY_TIMEOUT_MS }),
+  ]);
+  if (!sent.ok()) throw new Error(`chat send returned HTTP ${sent.status()}`);
+  await expectTurn(thread, prompt, marker, Math.max(1, REPLY_TIMEOUT_MS - (Date.now() - started)));
+  const replyMs = Date.now() - started;
+  if (replyMs > REPLY_TIMEOUT_MS) throw new Error('reply exceeded 60 seconds');
+  await still('reply');
+  const history = page.waitForResponse(
+    (response) => {
+      const url = new URL(response.url());
+      return (
+        response.ok() &&
+        url.origin === config.origin &&
+        url.pathname === guard.path &&
+        response.request().method() === 'GET'
+      );
+    },
+    { timeout: REPLY_TIMEOUT_MS },
+  );
+  const [reopened] = await Promise.all([
+    (async () => {
+      const reload = await page.reload({ waitUntil: 'domcontentloaded', timeout: REPLY_TIMEOUT_MS });
+      if (!reload?.ok()) throw new Error('the chat page did not reload');
+      return revealChatSurface(page, config.target);
+    })(),
+    history,
+  ]);
+  await expectTurn(reopened, prompt, marker, config.historyTimeoutMs ?? REPLY_TIMEOUT_MS).catch(() => {
+    throw new Error('refreshed thread is missing the question or agent reply');
+  });
+  await still('history');
+  return replyMs;
+}
+
+function failureMessage(error: unknown, cookie: string) {
+  const message = error instanceof Error ? error.message.split('\n')[0]! : 'chat check failed';
+  return message.replaceAll(cookie, '<redacted>');
+}
+
+export async function chatE2e(browser: Browser, config: Config) {
+  const videoDir = join(config.out, '.recording');
+  await mkdir(videoDir, { recursive: true, mode: 0o700 });
+  const context = await browser.newContext({
+    viewport: PHONE,
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+    userAgent: IPHONE_UA,
+    serviceWorkers: 'block',
+    recordVideo: { dir: videoDir, size: PHONE },
+  });
+  const failures: string[] = [];
+  const stills: string[] = [];
+  const fail = (error: unknown) => failures.push(failureMessage(error, config.cookie.value));
+  const marker = `QA-${randomUUID()}`;
+  const prompt = `Can you read this message? Please reply with just ${marker}.`;
+  const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha);
+  let before: ChatWork | undefined;
+  let work: ReturnType<typeof newChatWork> | undefined;
+  let webm: string | undefined;
+  let mp4: string | undefined;
+  let replyMs: number | undefined;
+  let page: Page | undefined;
+  const still = async (name: string) => {
+    const path = join(config.out, `${name}.png`);
+    await page!.screenshot({ path, timeout: 10_000 });
+    stills.push(path);
+  };
+  try {
+    await context.addCookies([qaAppCookie(config.origin, config.cookie.name, config.cookie.value)]);
+    await protectPreview(context, config, guard);
+    before = await config.snapshot();
+    page = await context.newPage();
+    webm = await page.video()?.path();
+    if (!webm) throw new Error('browser recording is missing');
+    replyMs = await checkTurn(page, config, guard, prompt, marker, still);
+  } catch (error) {
+    fail(error);
+    if (page) await still('failure').catch(fail);
+  } finally {
+    await context.close().catch(fail);
+  }
+  if (guard.blocked.size) failures.push(`browser requests blocked: ${[...guard.blocked].join(', ')}`);
+  if (before) {
+    try {
+      work = newChatWork(before, await config.snapshot());
+      if (work.jobs || work.tickets) throw new Error(`new work appeared: ${work.jobs} jobs, ${work.tickets} tickets`);
+    } catch (error) {
+      fail(error);
+    }
+  }
+  await config.checkDeployment().catch(fail);
+  if (webm) {
+    try {
+      const file = join(config.out, 'chat.mp4');
+      config.encode(webm, file, 0);
+      mp4 = file;
+    } catch {
+      failures.push('MP4 encoding failed');
+    }
+  }
+  const result = {
+    ok: failures.length === 0,
+    surface: config.target.surface,
+    sha: config.sha,
+    replyMs,
+    work,
+    stills,
+    mp4,
+    failures,
+  };
+  await writeFile(join(config.out, 'chat-e2e.json'), `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
+  return result;
+}

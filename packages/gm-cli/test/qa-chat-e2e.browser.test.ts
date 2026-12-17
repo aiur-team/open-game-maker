@@ -1,0 +1,226 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { encodeMp4, hasFfmpeg, launchWebkit } from '@ogm/gm-verify';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { chatE2e } from '../src/qa-chat-e2e.js';
+import type { ChatTarget } from '../src/qa-chat-surfaces.js';
+
+const sha = 'a'.repeat(40);
+const editorSetup = ['/api/v1/artifacts/frame-bindings', '/api/v1/analytics/events'];
+const surfaces = [
+  {
+    target: { surface: 'editor', gameId: 'g_qa' },
+    page: '/g/g_qa?mode=edit',
+    send: '/api/v1/games/g_qa/conversation/messages?branch=main',
+    key: 'message',
+    button: '<button aria-controls="edit-chat">Chat</button>',
+    chat: 'id="edit-chat" hidden',
+  },
+  {
+    target: { surface: 'executor' },
+    page: '/all',
+    send: '/api/v1/me/executor/thread/messages',
+    key: 'text',
+    button: '<div class="executor-chat-bar"><button>Open the Executor chat</button></div>',
+    chat: 'role="dialog" aria-label="Executor" hidden',
+  },
+  {
+    target: { surface: 'ticket', gameId: 'g_qa', ticket: '42' },
+    page: '/all/activity?ticket=g_qa%2342',
+    send: '/api/v1/games/g_qa/tickets/42/conversation',
+    key: 'text',
+    button: '',
+    chat: 'role="dialog" class="ticket-conversation-dialog"',
+  },
+] satisfies { target: ChatTarget; page: string; send: string; key: string; button: string; chat: string }[];
+
+type Surface = (typeof surfaces)[number];
+
+function fixtureHtml(surface: Surface, tryExtraWrites: boolean) {
+  return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    ${surface.button}
+    <section ${surface.chat}>
+      <div role="log" style="min-height: 40px"></div>
+      <aiur-composer><textarea></textarea><button disabled>Send</button></aiur-composer>
+    </section>
+    <script>
+      const section = document.querySelector('section');
+      const open = document.querySelector('button:not(aiur-composer button)');
+      if (open) open.onclick = () => { section.hidden = false; };
+      function render(turn) {
+        if (!turn) return;
+        const prompt = document.createElement('p');
+        prompt.textContent = turn.prompt;
+        const journal = document.querySelector('[role=log]');
+        journal.replaceChildren(prompt);
+        if (!turn.reply) return;
+        const reply = document.createElement('div');
+        reply.className = 'ogm-message-agent';
+        if (${surface.target.surface === 'ticket'}) reply.textContent = turn.reply;
+        else {
+          const text = document.createElement('p');
+          text.textContent = turn.reply;
+          reply.append(text);
+        }
+        journal.append(reply);
+      }
+      const path = ${JSON.stringify(surface.send)};
+      const send = document.querySelector('aiur-composer button');
+      const setup = ${JSON.stringify(surface.target.surface === 'editor' ? editorSetup : [])};
+      Promise.all([fetch(path), ...setup.map((url) => fetch(url, { method: 'POST' }))]).then(async ([history, ...receipts]) => {
+        if (receipts.some((response) => !response.ok)) return;
+        render(await history.json());
+        send.disabled = false;
+      });
+      send.onclick = async () => {
+        const prompt = document.querySelector('textarea').value;
+        const options = {
+          method: 'POST', headers: { 'content-type': 'application/json', 'x-ogm-web-build': '${sha}' },
+          body: JSON.stringify({ ${surface.key}: prompt })
+        };
+        const sent = await fetch(path, options);
+        if (${tryExtraWrites}) await Promise.allSettled([fetch(path, options), fetch('/api/v1/jobs', options)]);
+        render(await sent.json());
+      };
+    </script>`;
+}
+
+async function runFixture(
+  browser: Awaited<ReturnType<typeof launchWebkit>>,
+  surface: Surface,
+  { tryExtraWrites = false, redirect = false, dropReplyOnReload = false, newJob = false } = {},
+) {
+  const writes: string[] = [];
+  let documents = 0;
+  let savedHistoryReads = 0;
+  let aliasRequests = 0;
+  let turn: { prompt: string; reply: string } | null = null;
+  const server = createServer(async (request, response) => {
+    const url = request.url ?? '/';
+    if (request.method === 'POST') writes.push(url);
+    if (url === surface.page) {
+      documents++;
+      if (redirect) {
+        const { port } = server.address() as AddressInfo;
+        response.writeHead(302, { location: `http://127.0.0.1:${port}/public-alias` }).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'text/html' }).end(fixtureHtml(surface, tryExtraWrites));
+      return;
+    }
+    if (url === '/public-alias') aliasRequests++;
+    if (request.method === 'POST' && editorSetup.includes(url)) {
+      response.writeHead(204).end();
+      return;
+    }
+    if (url !== surface.send) {
+      response.writeHead(404).end();
+      return;
+    }
+    if (request.method === 'POST') {
+      request.setEncoding('utf8');
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      const prompt = (JSON.parse(body) as Record<string, string>)[surface.key]!;
+      turn = { prompt, reply: prompt.match(/QA-[a-f0-9-]+/u)?.[0] ?? 'No marker' };
+    } else if (turn) savedHistoryReads++;
+    const history = request.method === 'GET' && dropReplyOnReload && turn ? { prompt: turn.prompt } : turn;
+    response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    response.end(JSON.stringify(history));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const origin = `http://${redirect ? 'localhost' : '127.0.0.1'}:${port}`;
+  const out = mkdtempSync(join(tmpdir(), 'chat-e2e-browser-'));
+  const existingWork = { jobs: ['existing-job'], tickets: ['existing-issue'] };
+  const snapshot = vi
+    .fn(async () => (newJob ? { ...existingWork, jobs: [...existingWork.jobs, 'new-job'] } : existingWork))
+    .mockResolvedValueOnce(existingWork);
+  const checkDeployment = vi.fn(async () => {});
+  try {
+    const result = await chatE2e(browser, {
+      origin,
+      sha,
+      out,
+      target: surface.target,
+      cookie: { name: 'session', value: 'fixture-cookie' },
+      ...(redirect ? { publicOrigins: [`http://127.0.0.1:${port}`] } : {}),
+      ...(dropReplyOnReload ? { historyTimeoutMs: 1_000 } : {}),
+      snapshot,
+      checkDeployment,
+      encode: encodeMp4,
+    });
+    expect(snapshot).toHaveBeenCalledTimes(2);
+    expect(checkDeployment).toHaveBeenCalledOnce();
+    return { result, writes, documents, savedHistoryReads, aliasRequests, out };
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  }
+}
+
+describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for MP4 evidence)', () => {
+  let browser: Awaited<ReturnType<typeof launchWebkit>>;
+  beforeAll(async () => {
+    browser = await launchWebkit();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  it.each(surfaces)('sends once and reloads persisted history from $target.surface chat', async (surface) => {
+    const { result, writes, documents, savedHistoryReads, out } = await runFixture(browser, surface);
+    expect(result).toMatchObject({
+      ok: true,
+      surface: surface.target.surface,
+      replyMs: expect.any(Number),
+      work: { jobs: 0, tickets: 0 },
+      stills: [join(out, 'reply.png'), join(out, 'history.png')],
+      mp4: join(out, 'chat.mp4'),
+    });
+    expect(writes.filter((path) => path === surface.send)).toEqual([surface.send]);
+    const setupWrites = surface.target.surface === 'editor' ? [...editorSetup, ...editorSetup] : [];
+    expect(writes.filter((path) => path !== surface.send).sort()).toEqual(setupWrites.sort());
+    expect(documents).toBe(2);
+    expect(savedHistoryReads).toBe(1);
+    for (const still of result.stills) expect(readFileSync(still).subarray(1, 4).toString()).toBe('PNG');
+    expect(readFileSync(result.mp4!).subarray(4, 8).toString()).toBe('ftyp');
+    expect(JSON.parse(readFileSync(join(out, 'chat-e2e.json'), 'utf8'))).toEqual(result);
+  });
+
+  it('blocks a duplicate turn and a legacy job POST before they reach the server', async () => {
+    const surface = surfaces[0]!;
+    const { result, writes } = await runFixture(browser, surface, { tryExtraWrites: true });
+    expect(writes.filter((path) => !editorSetup.includes(path))).toEqual([surface.send]);
+    expect(result.ok).toBe(false);
+    expect(result.failures).toEqual([expect.stringContaining('POST /api/v1/games/g_qa/conversation/messages')]);
+    expect(result.failures[0]).toContain('POST /api/v1/jobs');
+  });
+
+  it('stops a preview redirect before contacting the configured public alias', async () => {
+    const { result, writes, documents, aliasRequests } = await runFixture(browser, surfaces[1]!, { redirect: true });
+    expect(result.ok).toBe(false);
+    expect(result.failures).toEqual(expect.arrayContaining([expect.stringContaining('GET /all')]));
+    expect(documents).toBe(1);
+    expect(aliasRequests).toBe(0);
+    expect(writes).toEqual([]);
+  });
+
+  it('fails when the reply disappears on reload and a new job appears', async () => {
+    const surface = surfaces[1]!;
+    const { result, writes, savedHistoryReads, out } = await runFixture(browser, surface, {
+      dropReplyOnReload: true,
+      newJob: true,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      work: { jobs: 1, tickets: 0 },
+      failures: ['refreshed thread is missing the question or agent reply', 'new work appeared: 1 jobs, 0 tickets'],
+      stills: [join(out, 'reply.png'), join(out, 'failure.png')],
+    });
+    expect(writes).toEqual([surface.send]);
+    expect(savedHistoryReads).toBe(1);
+  });
+});
