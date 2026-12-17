@@ -168,9 +168,9 @@
 .ab-filter-sheet .ab-pack-thumb:has(img:not([hidden]))>svg{visibility:hidden}
 .ab-filter-sheet .ab-pack-thumb img{width:44px;height:44px;background:transparent;outline:none}
 .ab-filter-sheet .ab-pack-thumb img.opaque{background:#302b39;outline:1px solid rgba(242,234,214,.45)}
-.ab-filter-sheet .ab-pack-thumb.stack img{width:34px;height:34px}
-.ab-filter-sheet .ab-pack-thumb.stack img:first-of-type{left:1px;bottom:1px;z-index:1}
-.ab-filter-sheet .ab-pack-thumb.stack img:nth-of-type(2){right:1px;top:1px;z-index:0}
+.ab-filter-sheet .ab-pack-thumb.stack img{width:36px;height:36px;outline:1px solid var(--edge-bottom)}
+.ab-filter-sheet .ab-pack-thumb.stack img:first-of-type{left:-2px;bottom:-1px;z-index:1}
+.ab-filter-sheet .ab-pack-thumb.stack img:nth-of-type(2){right:-2px;top:-1px;z-index:0}
 .ab-filter-actions{display:flex;gap:10px}
 .ab-filter-actions .gb{height:52px;padding:0 20px}
 .ab-filter-actions .acc{flex:1}
