@@ -3,7 +3,8 @@
    (.g), 28-33 (.glows), 37-41 (.h1 .h3 .sub), 90 (.cnt; CatAnimCompare colours it with the accent inline), 132-140
    (.top); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17 (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num),
    118-123 (rim); CatMap.dc.html 14 (.top[data-over]). `.phone` (the 390x844 artboard frame) is not copied: the app
-   fills the device. The board's colours and gradients are tokens in tokens.css (`.g:where(.cat)`). */
+   fills the device. The board's colours and gradients are tokens in catalogue-tokens.css (`.g:where(.cat)`). */
+@import '../../../catalogue-tokens.css';
 .g:where(.cat) {
   box-sizing: border-box;
   position: relative;

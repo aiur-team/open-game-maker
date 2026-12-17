@@ -1,0 +1,37 @@
+/* Catalogue detail board tokens (CatMap, CatAnim and CatAnimCompare; ticket 3046), copied from the board's glass.css
+   4-15, 28-33, 132-140 and catalogue.css 4-51, 118-123 (docs/design/ux-canvas/project/). */
+.g:where(.cat) {
+  --night: #0f0e16;
+  --ink: #f2ead6;
+  --muted: #c4beb0;
+  --blue: #74c8ed;
+  --aqua: #6fd6b4;
+  --card-fill: rgba(14, 13, 20, 0.3);
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+  --acc: #74c8ed;
+  --acc-ink: #0f1a22;
+  --lt: rgba(255, 255, 255, 0.3);
+  --dk: rgba(0, 0, 0, 0.42);
+  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --cat-white: #fff;
+  --cat-glow-1: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  --cat-glow-2: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  --cat-glow-3: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  --cat-glow-4: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  --cat-top-fill: rgba(15, 14, 22, 0.28);
+  --cat-top-mask: linear-gradient(to bottom, #000 60%, transparent);
+  --cat-top-over: linear-gradient(rgba(15, 14, 22, 0.78), rgba(15, 14, 22, 0));
+  --cat-gb-fill: rgba(40, 36, 52, 0.62);
+  --cat-gf-fill: rgba(28, 25, 38, 0.72);
+  --cat-fb-fill: rgba(242, 234, 214, 0.08);
+  --cat-lic-fill: rgba(15, 14, 22, 0.78);
+  --cat-stage: radial-gradient(120% 90% at 50% 30%, #3a3e48, #1d1f26);
+  --cat-map-ground: #20140c;
+  --cat-rng-track: rgba(242, 234, 214, 0.16);
+  --cat-thumb-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  --cat-mask: linear-gradient(#000 0 0);
+  /* The rim: `--rim` is 50% on round buttons and 24px on cards (catalogue.css 118-123). */
+  --cat-rim-round: linear-gradient(to bottom, var(--lt), var(--dk) 50%, var(--dk) 50%, var(--lt));
+  --cat-rim-card: linear-gradient(to bottom, var(--lt), var(--dk) 24px, var(--dk) calc(100% - 24px), var(--lt));
+}
