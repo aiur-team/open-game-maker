@@ -191,13 +191,17 @@ export async function captureApp(
           await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
         } else if (Object.hasOwn(mocks, target.pathname) && route.request().method() === 'GET') {
           await route.fulfill({ status: 200, json: mocks[target.pathname] });
+        } else if (Object.hasOwn(mocks, `POST ${target.pathname}`) && route.request().method() === 'POST') {
+          await route.fulfill({ status: 200, json: mocks[`POST ${target.pathname}`] });
         } else {
           errors.add(`unmocked app request: ${target.pathname}`);
           await route.fulfill({ status: 404, json: { error: 'unmocked' } });
         }
         return;
       }
-      await route.continue();
+      // Menu music is host-local and not in the app build; silence it rather than fail the capture.
+      if (target.pathname.startsWith('/art/music/')) await route.fulfill({ status: 204 });
+      else await route.continue();
     });
     await context.routeWebSocket('**/*', (socket) => {
       errors.add('app websocket blocked');

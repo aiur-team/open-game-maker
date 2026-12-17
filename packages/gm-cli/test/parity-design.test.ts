@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
+import { designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
 import { gm, tempDir } from './helpers.js';
 
 it('selects a standalone fork screen for a published build and refuses local rebuilds', async () => {
@@ -70,4 +70,12 @@ it('reads the fixed width an artboard is drawn for, so other viewports are not-d
   /* Responsive sources define every viewport. */
   expect(designWidth('<meta name="viewport" content="width=device-width, initial-scale=1">')).toBeNull();
   expect(designWidth('<style>body{min-width:390px}</style><div data-part="board"></div>')).toBeNull();
+});
+
+it('serves a board image from the canvas blob folder at its absolute /_blob/ path', () => {
+  const root = tempDir('design-blob-');
+  mkdirSync(join(root, 'docs/design/ux-canvas/_blob'), { recursive: true });
+  writeFileSync(join(root, 'docs/design/ux-canvas/_blob/abc'), 'image');
+  expect(designFile(root, '/_blob/abc')).toBe(join(realpathSync(root), 'docs/design/ux-canvas/_blob/abc'));
+  expect(() => designFile(root, '/_blob/../../../../package.json')).toThrow();
 });

@@ -22,10 +22,15 @@ const types: Record<string, string> = {
   '.json': 'application/json',
 };
 
+/** Claude Design boards load their images from the absolute `/_blob/` path, kept in the canvas's `_blob` folder. */
+export function designPath(path: string): string {
+  return path.startsWith('/_blob/') ? `/docs/design/ux-canvas${path}` : path;
+}
+
 /** Resolve the same restricted workspace and asset paths used by the design server. */
 export function designFile(root: string, urlPath: string): string {
   const workspace = realpathSync(root);
-  const path = decodeURIComponent(urlPath);
+  const path = designPath(decodeURIComponent(urlPath));
   if (path.split('/').some((segment) => segment.startsWith('.'))) throw new Error('hidden path');
   const isAsset = path === '/assets-local' || path.startsWith('/assets-local/');
   const base = isAsset ? realpathSync(join(workspace, 'assets-local')) : workspace;

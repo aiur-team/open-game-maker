@@ -61,6 +61,15 @@ export const TICKET_CHAT_MOCKS: Record<string, unknown> = {
   [`/api/v1/games/${game}/tickets/12/previews`]: { previews: [] },
   [`/api/v1/games/${game}/tickets/12/review-rounds`]: { rounds: [] },
   '/api/v1/jobs': { jobs: [] },
+  [`/api/v1/games/${game}/commands`]: { commands: [] },
+  [`/api/v1/games/${game}/previews`]: { previews: [] },
+  [`/api/v1/games/${game}/review-rounds`]: { rounds: [] },
+  [`/api/v1/games/${game}/reviews`]: { reviews: [] },
+  [`/api/v1/games/${game}/branches`]: { branches: [] },
+  [`/api/v1/games/${game}/editor/scenes`]: { scenes: [] },
+  '/api/v1/energy': { level: 'limited', preference: 'balanced', windows: [], services: [] },
+  // A probe only: the capture never starts a call, so the socket URL is never opened.
+  'POST /api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
 };
 
 /** Menu, Activity, the running ticket, its Details, then Conversation: the path a creator takes. */
