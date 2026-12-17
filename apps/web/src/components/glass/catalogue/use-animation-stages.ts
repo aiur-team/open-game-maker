@@ -143,20 +143,31 @@ function runAnimationStages(driver: StageDriver) {
   let loaded = false;
   setError(false);
   const ready = Promise.all(
-    stages.map((stage, index) =>
-      index === 0
-        ? loadStage(stage, activeSource, activeName, activeRig, activeResources, rigCompanions, fallbackRig)
-        : loadStage(stage, secondarySource, secondaryName!, activeRig, secondaryResources, rigCompanions, fallbackRig),
-    ),
-  )
-    .then(([rig]) => {
-      if (!live) return;
-      loaded = true;
-      if (!useHero) setLoadedBaseRig(rig);
-    })
-    .catch(() => {
-      if (live) setError(true);
-    });
+    stages.map((stage, index) => {
+      const load =
+        index === 0
+          ? loadStage(stage, activeSource, activeName, activeRig, activeResources, rigCompanions, fallbackRig)
+          : loadStage(
+              stage,
+              secondarySource,
+              secondaryName!,
+              activeRig,
+              secondaryResources,
+              rigCompanions,
+              fallbackRig,
+            );
+      return load.then(
+        (rig) => {
+          if (!live || index !== 0) return;
+          loaded = true;
+          if (!useHero) setLoadedBaseRig(rig);
+        },
+        () => {
+          if (live) setError(true);
+        },
+      );
+    }),
+  );
   const makePoses = poseQueue(stages[0]!, activeSource, source, poseClips, generatedPoses);
   const drawPoses = (all = false) => {
     if (loaded && makePoses?.(all)) setPoses(new Map(generatedPoses));

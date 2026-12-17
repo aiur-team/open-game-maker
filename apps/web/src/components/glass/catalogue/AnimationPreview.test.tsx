@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AnimationPreview } from './AnimationPreview';
 
 const stages = vi.hoisted(() => ({
+  load: vi.fn<(...args: unknown[]) => Promise<string | undefined>>(),
   instances: [] as Array<{
     load: ReturnType<typeof vi.fn>;
     render: ReturnType<typeof vi.fn>;
@@ -12,7 +13,7 @@ const stages = vi.hoisted(() => ({
 }));
 vi.mock('./animation-stage', () => ({
   AnimationStage: class {
-    load = vi.fn().mockResolvedValue(undefined);
+    load = vi.fn((...args: unknown[]) => stages.load(...args) ?? Promise.resolve(undefined));
     render = vi.fn();
     dispose = vi.fn();
     capturePose = vi.fn((name: string) => `data:image/webp,${name}`);
@@ -24,6 +25,7 @@ vi.mock('./animation-stage', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  stages.load.mockReset();
   stages.instances.length = 0;
   window.history.replaceState({}, '', '/');
 });
@@ -111,6 +113,28 @@ it('offers the embedded mannequin and an alternate rig without forcing a replace
     undefined,
     undefined,
     '/stand-in.glb',
+  );
+});
+
+it('uses the primary stage for poses if the secondary comparison cannot load', async () => {
+  window.history.replaceState({}, '', '/?capture');
+  stages.load.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Secondary unavailable'));
+  render(
+    <AnimationPreview
+      source="/motion.glb"
+      compare
+      poseThumbnails
+      clips={[
+        { name: 'Walk', duration_s: 1 },
+        { name: 'Roll', duration_s: 1, source: '/other.glb' },
+      ]}
+    />,
+  );
+  const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
+  await act(async () => target.__frame(0.75));
+  expect(screen.getByRole('button', { name: /Walk/ }).querySelector('img')).toHaveAttribute(
+    'src',
+    'data:image/webp,Walk',
   );
 });
 
