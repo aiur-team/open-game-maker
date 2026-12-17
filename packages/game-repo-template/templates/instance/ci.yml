@@ -96,6 +96,13 @@ jobs:
         run: |
           base="${{ github.event.pull_request.base.sha }}"
           dirs="$(git diff --name-only --diff-filter=d "$base" HEAD -- 'games/*/**/trailer*.mp4' 'games/*/**/trailer*.webm' 'games/*/**/trailer*.mov' 'games/*/**/trailer-landscape.frames.json' | xargs -r -n1 dirname | sort -u)"
+          music_dirs="$(
+            git diff --name-only --no-renames "$base" HEAD -- 'games/*/**/trailer-landscape.music.json' |
+              while IFS= read -r record; do
+                if [[ -f "${record%.music.json}.mp4" ]]; then dirname "$record"; fi
+              done
+          )"
+          dirs="$(printf '%s\n%s\n' "$dirs" "$music_dirs" | sed '/^$/d' | sort -u)"
           [[ -z "$dirs" ]] && exit 0
           command -v ffprobe >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg; }
           for dir in $dirs; do pnpm exec gm trailer "$(cut -d/ -f2 <<<"$dir")" --check --dir "$dir"; done
