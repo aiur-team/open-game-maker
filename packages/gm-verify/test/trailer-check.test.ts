@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { checkTrailer, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from '../src/trailer-check.js';
+import { arcFailures, checkTrailer, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from '../src/trailer-check.js';
 import { writeTrailerMusic } from '../src/trailer-music.js';
 
 const ffmpegAvailable = ['ffmpeg', 'ffprobe'].every(
@@ -252,6 +252,78 @@ it.skipIf(!ffmpegAvailable)(
     expect(checkTrailer(dir, none)).toEqual([
       `${TRAILER_RECORD} is unreadable; capture the trailer again with gm trailer`,
     ]);
+  },
+  60_000,
+);
+
+// Kevin 2026-12-17 (preference trailer-arc): the premise is short lines over the game's intro scenes, features get
+// 1–2 word overlays, and the cut ends on a closing line. Only the opening premise may leave play.
+const scene = (frames: number, extra: Partial<ReturnType<typeof trailerRecord>['scenes'][number]> = {}) => ({
+  scenario: null,
+  seconds: frames / 30,
+  frames,
+  inPlay: frames,
+  ...extra,
+});
+
+it('accepts intro story scenes with premise lines, feature overlays and a closing line', () => {
+  expect(
+    arcFailures([
+      scene(60, { kind: 'story', inPlay: 0, overlay: 'Loki took the house' }),
+      scene(60, { kind: 'story', inPlay: 10, overlay: 'Roll to escape' }),
+      scene(90, { overlay: 'Power ups' }),
+      scene(90, { overlay: 'How long will you survive?' }),
+    ]),
+  ).toEqual([]);
+});
+
+it('keeps every frame after the premise in play', () => {
+  expect(arcFailures([scene(60, { kind: 'story', overlay: 'Once upon' }), scene(90, { inPlay: 80 })])).toEqual([
+    'scene 2 shows a menu in 10 of 90 frames; trailers are gameplay only',
+  ]);
+});
+
+it('refuses story scenes after gameplay, without a line, or filling the trailer', () => {
+  expect(
+    arcFailures([
+      scene(30, { kind: 'story', inPlay: 0 }),
+      scene(30),
+      scene(30, { kind: 'story', inPlay: 0, overlay: 'Later' }),
+    ]),
+  ).toEqual([
+    'story scenes fill more than half the trailer; trailers are mostly gameplay',
+    'scene 1 is story without its premise line',
+    'scene 3 is story after gameplay; story scenes open the trailer with the premise',
+  ]);
+  expect(arcFailures([scene(30, { kind: 'story', overlay: 'Only a story' })])).toEqual([
+    'every scene is story; the premise opens a gameplay trailer',
+  ]);
+});
+
+it('caps feature overlays at two words and lines at six', () => {
+  expect(
+    arcFailures([
+      scene(30, { kind: 'story', overlay: 'one two three four five six seven' }),
+      scene(90, { overlay: 'Lots of power ups' }),
+      scene(90, { overlay: 'How long will you survive?' }),
+    ]),
+  ).toEqual([
+    'scene 1 overlay "one two three four five six seven" runs over 6 words',
+    'scene 2 overlay "Lots of power ups" runs over 2 words',
+  ]);
+});
+
+it.skipIf(!ffmpegAvailable)(
+  'passes an assembled trailer whose record opens on a story scene outside play (requires ffmpeg)',
+  () => {
+    trailer('1280x720');
+    const record = JSON.parse(readFileSync(join(dir, TRAILER_RECORD), 'utf8')) as ReturnType<typeof trailerRecord>;
+    record.scenes = [
+      scene(6, { kind: 'story', inPlay: 0, overlay: 'The house awaits' }),
+      scene(24, { overlay: 'How long will you survive?' }),
+    ];
+    writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify(record));
+    expect(checkTrailer(dir, none)).toEqual([]);
   },
   60_000,
 );
