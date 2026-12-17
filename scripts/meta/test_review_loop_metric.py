@@ -150,7 +150,12 @@ class ReviewLoopMetricTest(unittest.TestCase):
             (one / "pr-look-x.json").write_text(json.dumps({"at": 1765800000000, "note": "make the edges softer"}))
             (two / "pr-look-x.json").write_text(json.dumps({"at": 1765800000000}))
             picks = METRIC.all_picks([one, two], {})
+            (one / "pr-look-y.json").write_text(json.dumps({"at": 1765800000000, "repo": "og", "ticket": 7}))
+            (two / "pr-look-y.json").write_text(json.dumps({"at": 1765800060000}))
+            later = METRIC.all_picks([one, two], {})
         self.assertEqual(picks["pr-look-x"]["note"], "make the edges softer")
+        # a later copy without ticket fields keeps the ticket an earlier copy named
+        self.assertEqual(later["pr-look-y"]["source"], {"repo": "open-games", "ticket": "7"})
 
     def test_rekeyed_multi_ticket_card_matches_worker_and_first_visible_round(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -390,6 +395,59 @@ class ReviewLoopMetricTest(unittest.TestCase):
                       "worker->round=35.0m round->visible=10.0m", result.stdout)
         self.assertIn("median_min=50 worst_min=50", result.stdout)
         self.assertIn('slowest_stage="worker->round" slowest_median_min=35', result.stdout)
+
+    def test_next_verdict_named_only_by_its_record_bounds_the_earlier_loop(self):
+        # Two Build Queue verdicts on one ticket, each naming the ticket only in its own record: the round
+        # that answers the second verdict must not also close the first (one round counted as two loops).
+        base = datetime(2026, 12, 17, 4, tzinfo=timezone.utc)
+        at = lambda minute: base + timedelta(minutes=minute)
+        source = {"repo": "core", "ticket": "2159"}
+        picks = {"rd-core-2159-design-r2": {"first": at(0), "note": "", "label": "Looks good", "source": source},
+                 "rd-core-2159-design-r3": {"first": at(60), "note": "", "label": "Looks good", "source": source}}
+        with tempfile.TemporaryDirectory() as directory:
+            card = Path(directory) / "pack-renders/round/card.json"
+            card.parent.mkdir(parents=True)
+            card.write_text(json.dumps({"key": "pr-look-core-2159-r4", "ticket": 2159, "repo": "core"}))
+            os.utime(card, (at(90).timestamp(), at(90).timestamp()))
+            cards = METRIC.load_cards([card])
+        messages = [("core", "2159", at(5), "his words: Looks good rd-core-2159-design-r2"),
+                    ("core", "2159", at(65), "his words: Looks good rd-core-2159-design-r3")]
+        rows = METRIC.review_rows(picks, {}, cards, [(at(-1), set()), (at(100), {"pr-look-core-2159-r4"})],
+                                  messages, at(-10), at(120))
+        first, second = rows
+        self.assertEqual(first["worker"], at(5))
+        self.assertIsNone(first["visible"])
+        self.assertEqual(second["visible"], at(100))
+
+    def test_default_discovery_reads_build_queue_mirror_once_and_pr_look_cards(self):
+        # Real host scratchpads (/tmp/claude-*) are also read by default, so this test uses a key they cannot hold.
+        # With no --picks/--cards the script must find the Build Queue mirror (also linked from scratch) and the
+        # PR-look cards; a wrong default path silently reports every verdict as unknown again.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            mirror = root / ".local/state/ogm/review/picks-live/picks"
+            mirror.mkdir(parents=True)
+            (root / ".local/state/ogm/scratch").mkdir(parents=True)
+            (root / ".local/state/ogm/scratch/picks-live").symlink_to(mirror.parent)
+            verdict = datetime(2030, 1, 2, 12, tzinfo=timezone.utc)
+            (mirror / "pr-look-core-99999-discovery-r1--meter.json").write_text(json.dumps({
+                "at": int(verdict.timestamp() * 1000), "card": "pr-look-core-99999-discovery-r1", "choice": "needs-changes",
+                "repo": "core", "ticket": 0, "done": False, "final_by": "idle-20min"}))
+            card = root / "games/open-game-maker-2000/assets-local/review/pr-looks/core-99999-discovery-r1/card.json"
+            card.parent.mkdir(parents=True)
+            card.write_text(json.dumps({"key": "pr-look-core-99999-discovery-r1", "repo": "its-everdred/open-game-maker",
+                                        "ticket": 99999}))
+            empty = root / "empty.json"
+            empty.write_text("[]")
+            result = subprocess.run([
+                sys.executable, str(MODULE_PATH), "--hours", "1", "--rows", "--now",
+                (verdict + timedelta(minutes=5)).isoformat(), "--commands", str(empty), "--rollouts", str(empty),
+                "--log", str(root / "missing"), "--no-gh", "--prs", str(empty), "--releases", str(empty),
+            ], env={**os.environ, "HOME": str(root)}, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Durable pick source is empty", result.stdout)
+        self.assertIn("last 1 h: 1 verdicts", result.stdout)
+        self.assertIn("pr-look-core-99999-discovery-r1 ticket=core#99999", result.stdout)
 
 
 if __name__ == "__main__":

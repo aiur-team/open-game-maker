@@ -73,9 +73,10 @@ def load_picks(picks_dir, quality=None):
         prior = picks.get(key)
         if prior:
             if prior["last"] > at:
-                pick["label"] = prior["label"]
+                pick.update(label=prior["label"], note=prior["note"] or pick["note"])
+            else:
+                pick["note"] = pick["note"] or prior["note"]
             pick["first"], pick["last"] = min(prior["first"], at), max(prior["last"], at)
-            pick["note"] = pick["note"] or prior["note"]
             if "source" in prior:
                 pick.setdefault("source", prior["source"])
         picks[key] = pick
@@ -284,15 +285,16 @@ def source_tickets(source):
 def review_rows(picks, commands, cards, publishes, messages, start, now):
     selected = [(key, pick) for key, pick in picks.items() if start <= pick["first"] <= now]
     rows = []
+    source_of = lambda name, item: commands.get(name) or cards.get(name) or item.get("source")
     for key, pick in sorted(selected, key=lambda item: item[1]["first"]):
-        source = commands.get(key) or cards.get(key) or pick.get("source")
+        source = source_of(key, pick)
         at = pick["first"]
         needles = [key] + ([pick["note"]] if len(pick["note"]) >= 8 else [f"his words: {pick['label']}"])
         possible = source_tickets(source)
         aliases = [name for name, card in cards.items() if source is card]
         if len(possible) > 1:
             next_pick = min((p["first"] for k, p in selected if p["first"] > at and
-                             possible & source_tickets(commands.get(k) or cards.get(k))),
+                             possible & source_tickets(source_of(k, p))),
                             default=now + timedelta(microseconds=1))
             matched = {(repo, number) for repo, number, t, text in messages
                        if (repo, number) in possible and at <= t < next_pick and any(needle in text for needle in needles)}
@@ -303,7 +305,7 @@ def review_rows(picks, commands, cards, publishes, messages, start, now):
             possible = matched
         ticket = next(iter(possible)) if len(possible) == 1 else None
         following = [p["first"] for k, p in selected if p["first"] > at and
-                     ticket and ticket in source_tickets(commands.get(k) or cards.get(k))]
+                     ticket and ticket in source_tickets(source_of(k, p))]
         end = min(following, default=now + timedelta(microseconds=1))
         received = [t for repo, number, t, text in messages if ticket == (repo, number) and at <= t < end
                     and any(needle in text for needle in needles)]
