@@ -12,6 +12,7 @@ Needs ffmpeg and ffprobe on PATH.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -66,7 +67,14 @@ def check_frame(shot: dict, size: tuple[int, int]) -> None:
         raise CutError(f"shot {shot['id']} pans between crops of different sizes; punch in with a cut instead")
 
 
-def video_filter(shot: dict, frames: int, size: tuple[int, int]) -> str:
+def overlay_filter(text: Path, font: Path | None) -> str:
+    """The arc's premise, feature or closing line, centred in the lower third over the picture."""
+    face = f"fontfile='{font}'" if font else "font=Sans"
+    return (f"drawtext=textfile='{text}':expansion=none:{face}:fontsize=h/12:fontcolor=white:borderw=4:bordercolor=black@0.8:"
+            "x=(w-text_w)/2:y=h*0.78-text_h/2")
+
+
+def video_filter(shot: dict, frames: int, size: tuple[int, int], overlay: str | None = None) -> str:
     parts = []
     if shot.get("crop"):
         x0, y0, w, h = shot["crop"]
@@ -78,8 +86,26 @@ def video_filter(shot: dict, frames: int, size: tuple[int, int]) -> str:
         parts.append(f"crop={w}:{h}:{x}:{y}")
     flags = "neighbor" if shot.get("scale", "nearest") == "nearest" else "lanczos"
     # JPEG frames decode as full-range yuvj420p; phones and the trailer gate want limited-range yuv420p
-    parts += [f"scale={size[0]}:{size[1]}:flags={flags}:out_range=tv", "setsar=1", "format=yuv420p"]
+    parts += [f"scale={size[0]}:{size[1]}:flags={flags}:out_range=tv", "setsar=1"]
+    parts += [overlay] if overlay else []
+    parts.append("format=yuv420p")
     return ",".join(parts)
+
+
+def frame_record(plan: dict, video: Path, name: str, frames: list[int], fps: int) -> dict:
+    """The record `gm trailer --check` reads: one scene per shot. Story shots are the game's intro, not play; every
+    drawn overlay is recorded so the check sees the same lines the video shows."""
+    scenes = []
+    for shot, count in zip(plan["shots"], frames):
+        story = shot.get("tags", {}).get("kind") == "story"
+        scene = {"scenario": shot["id"], "seconds": count / fps, "frames": count, "inPlay": 0 if story else count}
+        if story:
+            scene["kind"] = "story"
+        if (shot.get("overlay") or "").strip():
+            scene["overlay"] = shot["overlay"].strip()
+        scenes.append(scene)
+    return {"video": name, "sha256": hashlib.sha256(video.read_bytes()).hexdigest(), "fps": fps,
+            "menus": {"selectors": [], "routes": []}, "scenes": scenes}
 
 
 def source_args(src: Path, start: float, fps: int) -> list[str]:
@@ -131,7 +157,7 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".gm-trailer-", dir=out.parent))
     try:
-        listing = []
+        listing, counts = [], []
         total_frames = 0
         for i, (shot, when) in enumerate(zip(plan["shots"], times)):
             # frame-exact lengths: round the running end, not each shot, so the cuts stay on the beat grid
@@ -140,9 +166,15 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
             if frames <= 0:
                 raise CutError(f"shot {shot['id']} has no frames at {fps} fps")
             total_frames = end_frames
+            counts.append(frames)
             seg = work / f"s{i:03d}.mp4"
+            overlay = None
+            if (shot.get("overlay") or "").strip():
+                text = work / f"s{i:03d}.txt"
+                text.write_text(shot["overlay"].strip())
+                overlay = overlay_filter(text, base / plan["overlay_font"] if plan.get("overlay_font") else None)
             run(["ffmpeg", "-v", "error", "-y", *source_args(base / shot["src"], shot.get("in", 0.0), fps),
-                 "-frames:v", str(frames), "-vf", video_filter(shot, frames, size), "-r", str(fps),
+                 "-frames:v", str(frames), "-vf", video_filter(shot, frames, size, overlay), "-r", str(fps),
                  "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", str(seg)])
             listing.append(f"file '{seg.name}'")
         (work / "list.txt").write_text("\n".join(listing) + "\n")
@@ -162,8 +194,11 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
         check_music_duration(rendered, duration)
         proof = rendered.with_suffix(".music.json")
         proof.write_text(json.dumps(music_record(rendered, segments), indent=2) + "\n")
+        record = rendered.with_suffix(".frames.json")
+        record.write_text(json.dumps(frame_record(plan, rendered, out.name, counts, fps), indent=2) + "\n")
         rendered.replace(out)
         proof.replace(out.with_suffix(".music.json"))
+        record.replace(out.with_suffix(".frames.json"))
         return {"out": str(out), "seconds": round(duration, 3), "shots": len(times),
                 "cuts": [round(t["start"], 3) for t in times[1:]]}
     finally:
