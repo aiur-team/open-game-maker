@@ -665,26 +665,36 @@ games, and declines the pending bug reports QA filed. It keeps maintainers, the 
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
-## Check new game creation on prod
+## Check New Game on the tailnet preview
 
-`ops/bin/ogm-qa-session` signs the QA maker in at the start of each host run.
+For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
+Confirm which backend serves it before changing host configuration. Set `OGM_QA_INSTANCE_REPO` in that API's `api.env` to
+the approved `owner/repository`, distinct from `OGM_INSTANCE_REPO`. The existing commit service GitHub App and builder
+and intake credentials need access there. After the API loads the setting, sign in with `ops/bin/ogm-qa-session` and
+run `gm qa new-game-e2e --preflight --sha <sha>` on the host. Preflight checks the served SHA, the loopback API's
+repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
-On the host after deploy, run `gm qa new-game-e2e --sha <deployed sha>` with the QA creator session from
-`ops/bin/ogm-qa-session`. The host needs ffmpeg, its user service manager, and a `gh` credential with write access to
-the QA repository (and the instance repository when cleaning older runs). The command creates a game at each phone orientation, sends two text messages,
-finishes creation, and checks the private context, privacy-safe parent issue, and library progress. It saves stills,
-MP4s, a result, and private recovery state under `assets-local/review/app/new-game-e2e/<sha>/`.
-Set `OGM_QA_INSTANCE_REPO` in `api.env` to a separate `owner/repository` before running this check. Install the commit
-service's GitHub App and grant the builder and intake credentials access to that repository. The QA creator's new games
-are refused if this setting is absent or names `OGM_INSTANCE_REPO`.
+Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
+scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
+Sound, visits Logo, sends two text turns, finishes creation, checks the private context and privacy-safe parent issue,
+and opens the starter in Edit. It records the status shown during the flow, stills, MP4s, the verified preview SHA and
+private recovery state under `assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json`
+to locate the current run's media under `runs/`.
+
+For the launch acceptance, check generated Logo options and a voice turn in Talk on that deployed SHA. The existing
+`gm qa voice-e2e` exercises New Game dictation. Check delivery of the media-backed choices in the instance owner's
+Requests. Use the creator's phone to confirm the full launch path, including the
+first agent build's notification. Reserve a QA game for the first-agent-build check separately from this smoke, whose
+cleanup is limited to New Game and scope jobs. In Development Activity, open the game's first build ticket and check
+its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
+game opens. A phone notification also requires a subscribed device.
 
 It removes the QA games and their associated repository, scope and issue artifacts, including earlier QA leftovers. Cleanup
 can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
 cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
-If a run fails, preserve its recovery state and rerun with the same SHA; an ambiguous game or unexpected repository
-change stops cleanup for inspection. `--out` selects another
-evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
-only the internal token.
+If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
+repository change stops cleanup for inspection. `--out` selects another evidence directory. `--origin` verifies the
+configured QA app origin and `--api` selects the loopback API. The internal QA routes accept only the internal token.
 
 ## Register an existing game and read mail
 
@@ -782,9 +792,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    A failed or missing measurement is not a pass. For each budget miss, file a separate performance issue with the
    deploy SHA, the measured value, budget and report; investigate an unavailable measurement before drawing conclusions.
 
-   The hook also runs `gm qa new-game-e2e` when game templates, the game repository template, games API routes,
+   The hook also runs `gm qa new-game-e2e --preflight` when game templates, the game repository template, games API routes,
    or commit service change. `ops/bin/ogm-host-setup.sh` installs and enables `ogm-qa-new-game.timer` for a daily
-   run; it uses the deployed checkout's HEAD and saves stills under `assets-local/review/app/new-game-e2e/<sha>/`.
+   preflight. The hook saves `new-game-preflight/<stack sha>.log` with the preview SHA when the checks pass.
+   Run the [New Game preview smoke](#check-new-game-on-the-tailnet-preview) deliberately to create QA games and save media.
    The hook remembers the attention file passed by auto-update for the timer; alternatively set `OGM_QA_ATTENTION`
    in `~/.config/ogm/env/qa-hook.env`. Check the timer and its journal with `systemctl --user status
 ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.

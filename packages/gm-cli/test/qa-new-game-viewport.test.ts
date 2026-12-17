@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ describe('New Game viewport cleanup', () => {
           await created({ id: 'g_test', status: 502, ok: false });
           throw new Error('game creation returned 502');
         },
-        encode: vi.fn(async () => undefined),
+        encode: vi.fn(async (_source, path) => writeFileSync(path, 'QA film')),
       },
     );
     expect(cleanup).toHaveBeenCalledWith({ id: 'g_test', status: 502, ok: false });
@@ -44,4 +44,50 @@ describe('New Game viewport cleanup', () => {
     expect(result.failures.join(' ')).not.toContain('failure details');
     expect(context.close).toHaveBeenCalledOnce();
   });
+
+  it.each([false, true])(
+    'captures verification stills and publishes only a complete encode (failure: %s)',
+    async (fail) => {
+      const screenshot = vi.fn();
+      const page = { screenshot, video: () => ({ path: async () => '/tmp/example.webm' }) };
+      const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+      const browser = { newContext: async () => context } as never;
+      const out = mkdtempSync(join(tmpdir(), 'qa-'));
+      dirs.push(out);
+      const finishedAt = Date.now();
+      const result = await newGameViewport(
+        browser,
+        {
+          origin: 'https://example.test',
+          cookie: { name: 'test', value: 'test' },
+          out,
+          viewport: { width: 844, height: 390 },
+          verify: async (_page, gameId, requestId, at, still) => {
+            expect({ gameId, requestId, at }).toEqual({ gameId: 'g_test', requestId: 'j_test', at: finishedAt });
+            await still('progress');
+            await still('editor');
+          },
+          cleanup: vi.fn(),
+        },
+        {
+          steps: async () => ({ gameId: 'g_test', requestId: 'j_test', finishedAt }),
+          encode: vi.fn(async (_source, path) => {
+            writeFileSync(path, fail ? 'partial encode' : 'QA film');
+            if (fail) throw new Error('ffmpeg timed out');
+          }),
+        },
+      );
+      expect(result.stills).toEqual([join(out, '844x390-progress.png'), join(out, '844x390-editor.png')]);
+      expect(screenshot).toHaveBeenCalledTimes(2);
+      expect(result.ok).toBe(!fail);
+      const mp4 = join(out, '844x390.mp4');
+      if (fail) {
+        expect(result.mp4).toBeNull();
+        expect(existsSync(mp4)).toBe(false);
+      } else {
+        expect(result.mp4).toBe(mp4);
+        expect(readFileSync(mp4, 'utf8')).toBe('QA film');
+      }
+    },
+  );
 });
