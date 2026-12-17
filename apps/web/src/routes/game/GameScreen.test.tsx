@@ -25,6 +25,7 @@ import { GameMenuProvider } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
+import { enterReportText } from '../../features/game-menu/bug-report.testing';
 import { ApiError } from '../../lib/api/client';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
@@ -300,12 +301,6 @@ async function readyDelayedPublishedPlayFrame(finishRelease: () => void) {
   expect(host.controller.setSettings).not.toHaveBeenCalled();
   await act(async () => finishRelease());
   await ready;
-}
-
-/** Report a bug opens the same sheet from the app menu as from the pause menu (#3038). */
-function enterReportText(text: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: text } });
-  return screen.getByRole('button', { name: 'Send' });
 }
 
 describe('GameScreen', () => {
