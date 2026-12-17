@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { BuildChatMessage } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -14,7 +15,10 @@ import { isReviewAdmin } from '../games/review-admin.js';
 // Review administrators may read any game's chat; writing to it still needs edit rights on the game.
 export async function authorizedChatJob(c: Context<ApiBindings>, read = false): Promise<ChatJob> {
   const principal = requirePrincipal(c, ['user']);
-  const job = await c.get('deps').registry.chatJobs?.get(c.req.param('jobId') ?? '');
+  const jobId = c.req.param('jobId') ?? '';
+  // Every chat message names its job in the contract's form; a chat under any other id could never answer (#3303).
+  if (!BuildChatMessage.shape.job_id.safeParse(jobId).success) throw new HttpError(404, 'job_not_found');
+  const job = await c.get('deps').registry.chatJobs?.get(jobId);
   if (!job) throw new HttpError(404, 'job_not_found');
   if (read && isReviewAdmin(c.get('deps'), principal)) return job;
   if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
