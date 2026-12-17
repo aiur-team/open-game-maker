@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,6 +112,49 @@ describe('instance workflow', () => {
     expect(step?.if).toBe("github.event_name == 'pull_request'");
     expect(step?.run).toContain(`git diff --name-only --diff-filter=d "$base" HEAD -- 'games/*/**/trailer*.mp4'`);
     expect(step?.run).toContain('pnpm exec gm trailer "$(cut -d/ -f2 <<<"$dir")" --check --dir "$dir"');
+  });
+
+  it('checks edited or deleted music records while the trailer MP4 exists', () => {
+    const workflow = parse(file('.github/workflows/ci.yml')) as {
+      jobs: { required: { steps: Array<{ name?: string; run?: string }> } };
+    };
+    const step = workflow.jobs.required.steps.find((candidate) => candidate.name === 'Check changed trailers');
+    const cwd = mkdtempSync(join(tmpdir(), 'instance-trailer-ci-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const commit = () => {
+      git('add', 'games');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Update fixture');
+    };
+    try {
+      git('init', '-q');
+      const dir = 'games/demo/review/1';
+      const video = join(cwd, dir, 'trailer-landscape.mp4');
+      const music = join(cwd, dir, 'trailer-landscape.music.json');
+      mkdirSync(join(cwd, dir), { recursive: true });
+      writeFileSync(video, 'picture');
+      writeFileSync(music, '{}');
+      commit();
+      const base = git('rev-parse', 'HEAD');
+      const run = step!.run!.replace('${{ github.event.pull_request.base.sha }}', base);
+      const check = () =>
+        execFileSync('bash', ['-eo', 'pipefail', '-c', `ffprobe() { :; }\npnpm() { printf '%s\\n' "$*"; }\n${run}`], {
+          cwd,
+          encoding: 'utf8',
+        }).trim();
+      const expected = `exec gm trailer demo --check --dir ${dir}`;
+      expect(check()).toBe('');
+      writeFileSync(music, '{"version":1}');
+      commit();
+      expect(check()).toBe(expected);
+      rmSync(music);
+      commit();
+      expect(check()).toBe(expected);
+      rmSync(video);
+      commit();
+      expect(check()).toBe('');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it('checks related work on PR body edits with read-only GitHub access', () => {

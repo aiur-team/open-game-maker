@@ -1,0 +1,16 @@
+{
+  "id": "ImportedGame1384R2.dc.html",
+  "order": [
+    "6656",
+    "117993438226583061565915420473179615044487551639020665476246892"
+  ],
+  "board": {
+    "x": 1560,
+    "y": 2200,
+    "w": 1480,
+    "h": 1140,
+    "title": "Imported games in the library (#1384, round 2)",
+    "page": "games",
+    "is_interactive": true
+  }
+}
