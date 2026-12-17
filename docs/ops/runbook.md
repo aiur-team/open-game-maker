@@ -389,8 +389,9 @@ The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`fil
 `LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
 refuses a file whose counts differ.
 
-`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on and
-takes the snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
+`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
+stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
+snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
 volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
 drills (CI runs both).
 

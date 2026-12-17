@@ -39,6 +39,11 @@ function checkDatabase(path) {
     return { integrity: [], foreignKeys };
   } finally {
     db.close();
+    // A read-only open of a WAL-mode file leaves an empty -wal and its -shm behind; a non-empty -wal is never touched.
+    if (existsSync(`${path}-wal`) && statSync(`${path}-wal`).size === 0) {
+      rmSync(`${path}-wal`);
+      rmSync(`${path}-shm`, { force: true });
+    }
   }
 }
 
@@ -106,6 +111,8 @@ async function restore(file, dir) {
   return { restored: target, sha256: checked.sha256, bytes: checked.bytes, from: checked.file, dir: dirname(target) };
 }
 
+// Snapshots are full copies of prod data: no file this tool writes is readable by anyone else, even briefly.
+process.umask(0o077);
 const [command, ...args] = process.argv.slice(2);
 const commands = { snapshot: [snapshot, 2], check: [check, 1], restore: [restore, 2] };
 const entry = commands[command];

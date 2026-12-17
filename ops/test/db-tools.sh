@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ogm-db (#3319): snapshot, restore, the Litestream replica to a filesystem target, and the cutover dry run.
+# ogm-db (#3319): snapshot, restore, the Litestream replica to a filesystem target, and the cutover.
 # The API side (maintenance 503s and the boot-and-read drill) is services/api/test/db-cutover.test.ts.
 
 set -euo pipefail
@@ -43,6 +43,7 @@ assert_grep '"integrityCheck":"ok"' "$scratch/snap.json"
 assert_grep '"foreignKeyViolations":{}' "$scratch/snap.json"
 assert_eq "$(sha256sum "$scratch/snap.sqlite3" | cut -d' ' -f1)" \
   "$(node -p 'require(process.argv[1]).sha256' "$scratch/snap.sqlite3.manifest.json")" 'manifest sha256'
+[[ ! -e $scratch/snap.sqlite3-wal && ! -e $scratch/snap.sqlite3.partial-wal ]] || fail 'snapshot left WAL files'
 assert_eq 'known row' "$(sql "$scratch/snap.sqlite3" 'SELECT label FROM drill WHERE n = 1')"
 expect_fail "$scratch/out" "$ogm_db" snapshot --out "$scratch/snap.sqlite3"
 assert_grep 'refusing to overwrite' "$scratch/out"
@@ -57,6 +58,13 @@ node --no-warnings "$repo/ops/db/ogm-db.mjs" snapshot "$scratch/fk.sqlite3" "$sc
   > "$scratch/fk.json" 2> "$scratch/fk.err"
 assert_grep '"foreignKeyViolations":{"child -> parent":1}' "$scratch/fk.json"
 assert_grep 'warning: 1 foreign-key violation(s) child -> parent' "$scratch/fk.err"
+node --no-warnings -e 'const f = process.argv[1]; const m = require(f); m.foreignKeyViolations = {};
+  require("node:fs").writeFileSync(f, JSON.stringify(m));' "$scratch/fk-snap.sqlite3.manifest.json"
+expect_fail "$scratch/out" "$ogm_db" restore "$scratch/fk-snap.sqlite3" --data-dir "$scratch/restore-fk"
+assert_grep 'differ from its manifest' "$scratch/out"
+cp "$scratch/snap.sqlite3" "$scratch/bare.sqlite3"
+expect_fail "$scratch/out" "$ogm_db" restore "$scratch/bare.sqlite3" --data-dir "$scratch/restore-bare"
+assert_grep 'no manifest beside' "$scratch/out"
 
 # Restore: refuses a tampered snapshot and a non-empty directory, then copies and migrates.
 cp "$scratch/snap.sqlite3" "$scratch/tampered.sqlite3"
@@ -102,36 +110,52 @@ assert_eq 'after first sync' "$(sql "$scratch/from-replica/ogm.sqlite3" 'SELECT 
 expect_fail "$scratch/out" "$ogm_db" replica-restore --data-dir "$scratch/from-replica"
 assert_grep 'refusing to restore into non-empty' "$scratch/out"
 
-# Cutover: a fake Railway CLI records each call; its download returns what was uploaded unless told to corrupt it.
+# Cutover: fake Railway and systemctl CLIs record each call. Like the real Railway CLI (5.71), the fake takes --volume
+# only before the `upload`/`download` subcommand; its download returns what was uploaded unless told to corrupt it.
 mkdir -p "$scratch/bin"
 cat > "$scratch/bin/railway" << 'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$RAILWAY_LOG"
-case "$3" in
+[[ "$1 $2 $3" == 'volume files --volume' ]] || { printf "error: unexpected argument '%s'\n" "$3" >&2; exit 2; }
+case "$5" in
   upload) cp -- "${@: -2:1}" "$RAILWAY_VOLUME" ;;
   download) cp -- "$RAILWAY_VOLUME" "${@: -1}"; [[ -z ${RAILWAY_CORRUPT:-} ]] || printf 'x' >> "${@: -1}" ;;
+  *) exit 2 ;;
 esac
 FAKE
-chmod +x "$scratch/bin/railway"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$SYSTEMCTL_LOG"\n' > "$scratch/bin/fake-systemctl"
+chmod +x "$scratch/bin/railway" "$scratch/bin/fake-systemctl"
 export PATH=$scratch/bin:$PATH RAILWAY_LOG=$scratch/railway.log RAILWAY_VOLUME=$scratch/volume.sqlite3
+export OGM_SYSTEMCTL=$scratch/bin/fake-systemctl SYSTEMCTL_LOG=$scratch/systemctl.log
+: > "$SYSTEMCTL_LOG"
 : > "$RAILWAY_LOG"
 
 before=$(cd "$OGM_DATA_DIR" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n %s %Y')
 "$ogm_db" cutover --volume prod-data --dry-run > "$scratch/dry.out"
-for n in 1 2 3 4; do assert_grep "[dry-run] step $n:" "$scratch/dry.out"; done
-assert_grep 'railway volume files upload --volume prod-data --overwrite' "$scratch/dry.out"
+for n in 1 2 3 4 5; do assert_grep "[dry-run] step $n:" "$scratch/dry.out"; done
+assert_grep 'railway volume files --volume prod-data upload --overwrite' "$scratch/dry.out"
 assert_grep 'dry run: nothing was changed.' "$scratch/dry.out"
 assert_grep 'Rollback:' "$scratch/dry.out"
 assert_eq "$before" "$(cd "$OGM_DATA_DIR" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n %s %Y')" \
   'a dry run changed the data dir'
 [[ ! -e $scratch/cutover ]] || fail 'a dry run wrote a snapshot'
 [[ ! -s $RAILWAY_LOG ]] || fail 'a dry run called railway'
+[[ ! -s $SYSTEMCTL_LOG ]] || fail 'a dry run stopped the API'
+
+# Without a flag: maintenance on, the API stopped and a snapshot taken; Railway is not called.
+"$ogm_db" cutover --volume prod-data --out "$scratch/cutover0" > "$scratch/snap-only.out"
+assert_grep 'Steps 4 and 5 were not run' "$scratch/snap-only.out"
+assert_eq on "$("$ogm_db" maintenance status)" 'snapshot-only cutover turns maintenance on'
+assert_grep '--user stop ogm-api.socket ogm-api-public.socket ogm-api.service' "$SYSTEMCTL_LOG"
+[[ -n $(find "$scratch/cutover0" -name 'ogm-*.sqlite3') ]] || fail 'snapshot-only cutover took no snapshot'
+[[ ! -s $RAILWAY_LOG ]] || fail 'snapshot-only cutover called railway'
+"$ogm_db" maintenance off > /dev/null
 
 "$ogm_db" cutover --volume prod-data --out "$scratch/cutover" --upload > "$scratch/up.out"
 assert_eq on "$("$ogm_db" maintenance status)" 'cutover leaves maintenance on'
 assert_grep 'verified: the volume holds' "$scratch/up.out"
-assert_grep 'volume files upload --volume prod-data --overwrite' "$RAILWAY_LOG"
-assert_grep 'volume files download --volume prod-data /ogm.sqlite3' "$RAILWAY_LOG"
+assert_grep 'volume files --volume prod-data upload --overwrite' "$RAILWAY_LOG"
+assert_grep 'volume files --volume prod-data download /ogm.sqlite3' "$RAILWAY_LOG"
 assert_eq 'known row' "$(sql "$RAILWAY_VOLUME" 'SELECT label FROM drill WHERE n = 1')"
 
 "$ogm_db" maintenance off > /dev/null
