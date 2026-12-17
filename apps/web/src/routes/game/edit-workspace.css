@@ -199,9 +199,3 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   max-height: none;
   padding-top: 56px;
 }
-
-/* Play/Edit toggle: touch-size segments. */
-.editor-play-zone .ogm-glass-segmented > button {
-  width: 44px;
-  height: 44px;
-}

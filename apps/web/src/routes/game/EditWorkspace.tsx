@@ -255,7 +255,7 @@ export function EditPlayBar({
         ) : (
           <GlassSegmented
             label="Mode"
-            appearance="icons"
+            appearance="touch-icons"
             disabled={disabled}
             value={playing ? 'play' : 'edit'}
             onValueChange={(next) => {
