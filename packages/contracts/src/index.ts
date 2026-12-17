@@ -51,6 +51,7 @@ export * from './style-showcase-3d.js';
 export * from './review.js';
 export * from './game-links.js';
 export * from './energy.js';
+export * from './resource-contexts.js';
 export * from './review-drafts.js';
 export * from './decision-waits.js';
 
