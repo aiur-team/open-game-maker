@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { createLibraryInventory } from '@ogm/asset-cards';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { gm, tempDir } from './helpers.js';
@@ -19,22 +20,18 @@ function fixture(visibility: 'private' | 'public' = 'private') {
   mkdirSync(envDir, { recursive: true });
   writeFileSync(join(envDir, 'api.env'), 'OGM_INSTANCE_REPO=owner/games\n');
   writeFileSync(join(envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${data}\n`);
+  writeFileSync(join(game, 'package.json'), JSON.stringify({ scripts: { build: 'build', test: 'test' } }));
   writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec(`
-    CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT);
+    CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private');
     CREATE TABLE user (name TEXT, email TEXT);
     CREATE TABLE allowed_users (email TEXT PRIMARY KEY, role TEXT, added_by TEXT NOT NULL, added_at TEXT);
     CREATE TABLE qa_users (email TEXT PRIMARY KEY REFERENCES allowed_users(email));
   `);
-  db.prepare('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?)').run(
-    'g_blobs',
-    'blobs',
-    'games/blobs',
-    null,
-    null,
-    visibility,
-  );
+  db.prepare(
+    'INSERT INTO games (id, slug, github_path, github_owner, github_repo, repo_visibility) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('g_blobs', 'blobs', 'games/blobs', null, null, visibility);
   db.prepare('INSERT INTO user VALUES (?, ?)').run('Sample Name', 'sample@example.invalid');
   db.close();
   writeFileSync(join(data, 'blocklist.txt'), '');
@@ -123,7 +120,163 @@ describe('gm publish --check', () => {
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('games/blobs/docs/mock.png: asset bytes are not in assets.lock.json');
   });
+});
 
+describe('gm publish --check source and staging policies', () => {
+  it('checks committed source references with the same message as publish', async () => {
+    const f = fixture();
+    mkdirSync(join(f.game, 'src'));
+    writeFileSync(join(f.game, 'src', 'main.ts'), 'export const image = "t3:blobs/missing";\n');
+    writeFileSync(join(f.game, '.gitattributes'), 'src export-ignore\n');
+    f.commit();
+    const bad = git(f.repo, 'rev-parse', 'HEAD');
+
+    writeFileSync(join(f.game, 'src', 'main.ts'), 'export const image = "unused";\n');
+    f.commit();
+    const result = await f.check(['--sha', bad]);
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain(
+      'assets.lock.json does not list assets the code uses:\nt3:blobs/missing (src/main.ts)\nTry: gm assets use <id>',
+    );
+    expect((await f.check()).code).toBe(0);
+  });
+
+  it('reports the CLI inventory failure as well as the hosted boundary refusal', async () => {
+    const f = fixture();
+    writeFileSync(join(f.game, 'assets.lock.json'), '{invalid');
+    f.commit();
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('cannot read game asset lock:');
+    expect(result.err.join('\n')).toContain('gate error: SyntaxError');
+  });
+
+  it('does not let a linked source directory bypass the reference scan', async () => {
+    const f = fixture();
+    mkdirSync(join(f.game, 'src'));
+    mkdirSync(join(f.game, 'library'));
+    writeFileSync(join(f.game, 'library', 'linked.ts'), 'export const image = "t3:blobs/missing";\n');
+    symlinkSync('../library', join(f.game, 'src', 'shared'));
+    f.commit();
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('src/shared: publish source must be a regular file');
+  });
+
+  it('retries when the host library needed for release verification is unavailable', async () => {
+    const f = fixture();
+    const library = join(f.root, 'library');
+    mkdirSync(library);
+    writeFileSync(join(library, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+    writeFileSync(join(f.game, 'assets.inventory.json'), await createLibraryInventory(library, []));
+    f.commit();
+    const result = await f.check();
+    expect(result.code).toBe(75);
+    expect(result.err.join('\n')).toContain('host asset library verification is unavailable');
+  });
+
+  it('rejects asset entries that publish would refuse during staging', async () => {
+    const f = fixture();
+    writeFileSync(
+      join(f.game, 'assets.lock.json'),
+      JSON.stringify({
+        version: 1,
+        family: 'any',
+        pov: 'iso',
+        assets: [
+          {
+            id: 't3:blobs/audio',
+            path: 'audio/example.ogg',
+            source: 'blob',
+            sha256: 'a'.repeat(64),
+            license: 'LicenseRef-made-by-agent',
+            rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+            added: '2026-12-06',
+          },
+        ],
+      }),
+    );
+    f.commit();
+    const result = await f.check([], { OGM_BLOB_ROOT: f.root });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain(
+      'cannot stage game assets: asset t3:blobs/audio cannot be used in a published build: missing-license-metadata',
+    );
+  });
+});
+
+describe('gm publish --check source privacy and catalogue rights', () => {
+  it('does not disclose secret-like source text in added CLI diagnostics', async () => {
+    const f = fixture();
+    const secret = `ghp_${'x'.repeat(25)}`;
+    mkdirSync(join(f.game, 'src'));
+    writeFileSync(join(f.game, 'src', 'main.ts'), `export const image = "t3:blobs/${secret}";\n`);
+    f.commit();
+    const reference = await f.check();
+    expect(reference.code).toBe(1);
+    expect(reference.err.join('\n')).toContain('token-like string');
+    expect(reference.err.join('\n')).not.toContain(secret);
+
+    writeFileSync(join(f.game, 'assets.lock.json'), `{"token":"${secret}`);
+    f.commit();
+    const malformed = await f.check();
+    expect(malformed.code).toBe(1);
+    expect(malformed.err.join('\n')).not.toContain(secret);
+  });
+
+  it('checks catalogue rights using the registered game and instance audience', async () => {
+    const f = fixture('public');
+    const db = new DatabaseSync(join(f.data, 'ogm.sqlite3'));
+    db.exec("UPDATE games SET visibility = 'listed'");
+    db.close();
+    const bytes = 'private fixture audio';
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const blobs = join(f.root, 'blobs');
+    mkdirSync(join(blobs, 'blobs', 'sha256'), { recursive: true });
+    writeFileSync(join(blobs, 'blobs', 'sha256', hash), bytes);
+    writeFileSync(join(f.envDir, 'api.env'), `OGM_INSTANCE_REPO=owner/games\nOGM_BLOB_ROOT=${blobs}\n`);
+    writeFileSync(
+      join(f.game, 'assets.lock.json'),
+      JSON.stringify({
+        version: 1,
+        family: 'any',
+        pov: 'iso',
+        audience: 'private',
+        assets: [
+          {
+            id: 't3:blobs/audio',
+            sha256: hash,
+            path: 'audio/example.ogg',
+            source: 'blob',
+            license: 'LicenseRef-made-by-agent',
+            rights: { uses: ['in-game'], audience: 'private', redistribution: 'none', attribution: null },
+            credit: {
+              pack: 'fixture',
+              title: 'Fixture',
+              licenseSource: 'created for this game',
+              attribution: 'none',
+              source: { label: 'fixture' },
+            },
+            added: '2026-12-06',
+          },
+        ],
+      }),
+    );
+    f.commit();
+    const publicResult = await f.check([], { OGM_INSTANCE_AUDIENCE: 'private' });
+    expect(publicResult.code).toBe(1);
+    expect(publicResult.err.join('\n')).toContain('asset rights prohibit redistribution to this catalogue:');
+
+    writeFileSync(
+      join(f.envDir, 'api.env'),
+      `OGM_INSTANCE_REPO=owner/games\nOGM_INSTANCE_AUDIENCE=private\nOGM_BLOB_ROOT=${blobs}\n`,
+    );
+    const privateResult = await f.check();
+    expect(privateResult).toMatchObject({ code: 0, err: [] });
+  });
+});
+
+describe('gm publish --check host policy and selected commits', () => {
   it('uses the host privacy terms and blocklist as the release gate does', async () => {
     const f = fixture('public');
     const bytes = 'not redistributable';
