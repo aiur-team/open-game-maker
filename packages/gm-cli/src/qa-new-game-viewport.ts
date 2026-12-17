@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rename } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { newGameSteps, type CreatedGame } from './qa-new-game-steps.js';
@@ -9,13 +9,46 @@ type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
 type Viewport = { width: number; height: number };
 
+async function encodeMp4(video: string, mp4: string): Promise<void> {
+  await promisify(execFile)(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      video,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-threads',
+      '2',
+      '-pix_fmt',
+      'yuv420p',
+      '-crf',
+      '27',
+      '-movflags',
+      '+faststart',
+      mp4,
+    ],
+    { timeout: 10 * 60_000 },
+  );
+}
+
 export type NewGameViewportConfig = {
   origin: string;
   cookie: { name: string; value: string };
   out: string;
   viewport: Viewport;
   onCreated?: (game: CreatedGame) => Promise<void>;
-  verify: (page: Page, gameId: string, requestId: string, finishedAt: number) => Promise<void>;
+  verify: (
+    page: Page,
+    gameId: string,
+    requestId: string,
+    finishedAt: number,
+    still: (name: string) => Promise<void>,
+  ) => Promise<void>;
   cleanup: (game: CreatedGame) => Promise<void>;
 };
 
@@ -28,13 +61,7 @@ export async function newGameViewport(
     encode: (video: string, mp4: string) => Promise<void>;
   } = {
     steps: newGameSteps,
-    encode: async (video, mp4) => {
-      await promisify(execFile)(
-        'ffmpeg',
-        ['-y', '-i', video, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '27', '-movflags', '+faststart', mp4],
-        { timeout: 180_000, maxBuffer: 1_000_000 },
-      );
-    },
+    encode: encodeMp4,
   },
 ) {
   const name = `${config.viewport.width}x${config.viewport.height}`;
@@ -65,8 +92,7 @@ export async function newGameViewport(
       await config.onCreated?.(value);
       game = value;
     });
-    await config.verify(page, result.gameId, result.requestId, result.finishedAt);
-    await still('progress');
+    await config.verify(page, result.gameId, result.requestId, result.finishedAt, still);
   } catch (error) {
     failures.push(error instanceof Error ? error.message.split('\n')[0]! : 'browser run failed');
   } finally {
@@ -86,7 +112,10 @@ export async function newGameViewport(
   const mp4 = join(config.out, `${name}.mp4`);
   if (videoPath) {
     try {
-      await deps.encode(videoPath, mp4);
+      // ffmpeg can leave a playable but truncated file after a timeout. Publish only a complete encode.
+      const pending = join(videoDir, `${basename(videoPath)}.mp4`);
+      await deps.encode(videoPath, pending);
+      await rename(pending, mp4);
     } catch {
       failures.push('MP4 encoding failed');
     }
