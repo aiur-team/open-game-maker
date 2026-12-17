@@ -7,11 +7,17 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const { jobs } = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
+const { jobs, on: triggers } = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
 type Step = { id?: string; name?: string; run?: string };
 const noShards = '{"include":[]}';
 const someShards = '{"include":[{"shard":"web 1/2","suite":"web"}]}';
 const commands = (job: string) => (jobs[job].steps as Step[]).map((step) => step.run ?? '').join('\n');
+
+it('tests PR heads and restack pushes on all bases without rerunning on body edits', () => {
+  expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened', 'ready_for_review'] });
+  expect(triggers.push.branches).toEqual(['main']);
+  expect(triggers.merge_group.branches).toEqual(['main']);
+});
 
 describe('job graph', () => {
   it('runs the static gates before the heavy jobs start', () => {
@@ -195,6 +201,24 @@ describe('required', () => {
     expect(run({ gates: 'failure', workspace: 'skipped', browser: 'skipped', ops: 'skipped' })).toBe(1);
     for (const job of needs) expect(run({ [job]: 'failure' }), job).toBe(1);
     for (const job of needs.filter((id) => !skippable.includes(id))) expect(run({ [job]: 'skipped' }), job).toBe(1);
+  });
+
+  it('fails stacked PRs closed until the Executor enables the base-aware merge runner', () => {
+    const rollout = jobs.required.steps[1];
+    expect(rollout.env).toEqual({
+      EVENT_NAME: '${{ github.event_name }}',
+      PR_BASE: '${{ github.base_ref }}',
+      STACKED_PR_CI: '${{ vars.OGM_STACKED_PR_CI }}',
+    });
+    const gate = (event: string, base: string, enabled: string) =>
+      spawnSync('bash', ['-e', '-c', rollout.run], {
+        env: { EVENT_NAME: event, PR_BASE: base, STACKED_PR_CI: enabled },
+      }).status;
+    expect(gate('pull_request', 'aiur/parent', '')).toBe(1);
+    expect(gate('pull_request', 'aiur/parent', '1')).toBe(0);
+    expect(gate('pull_request', 'main', '')).toBe(0);
+    expect(gate('push', '', '')).toBe(0);
+    expect(gate('merge_group', '', '')).toBe(0);
   });
 
   it('is read the same way by the core batch, which names the jobs it treats as red', () => {

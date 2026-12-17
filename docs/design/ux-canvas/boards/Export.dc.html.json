@@ -1,0 +1,13 @@
+{
+  "id": "Export.dc.html",
+  "order": 241664,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Check and choose",
+    "is_interactive": true
+  }
+}

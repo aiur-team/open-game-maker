@@ -1,0 +1,14 @@
+{
+  "id": "GamesOpen.dc.html",
+  "order": 7168,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game opened: owner / editor",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

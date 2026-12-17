@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
 
 const button = (root, label) => root.querySelector(`button[aria-label="${label}"]`);
 
@@ -124,7 +125,7 @@ it('allows selecting a different game from the desktop rail', () => {
 });
 
 it('places this round beside the superseded discovery board', () => {
-  const canvas = JSON.parse(readFileSync(resolve(import.meta.dirname, 'project/canvas.json'), 'utf8'));
+  const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
   const prior = 'SupportedGames1384.dc.html';
   const current = 'ImportedGame1384R2.dc.html';
   expect(canvas.boards[prior].title).toContain('superseded');

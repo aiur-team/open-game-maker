@@ -72,11 +72,10 @@ with `--tap` and use a separate output directory. For an independent production 
 stills, use `ops/bin/ogm-qa-game-play --game <slug>` on the host.
 
 Update both fleet prompts to have workers capture and attach stills. On the Executor host, remove the dormant
-stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh`. Retire the `shell-local/` directory, shell game list
-and refresh script after removing their live references. Run `bash -n` and `shellcheck -S error` on the updated
-shell scripts before installing them. Confirm three consecutive rounds attach worker stills, including Blobs
-and Dusk Helm, and that the host stills path is absent. Verify the one-minute load stays below 80 during those
-rounds and record its peak on [#1598](https://github.com/its-everdred/open-game-maker/issues/1598).
+stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh` using the
+[Executor cutover](../../ops/patches/og-retire-stills.md). Launch Codex visual work with
+`codex-launch.sh --capture <og|core> <ticket>` so the supervisor places it in the capped child before sandbox entry.
+The launcher retains that placement for retries and resumes.
 
 ## Start, stop, logs
 

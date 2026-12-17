@@ -1,0 +1,13 @@
+{
+  "id": "CellarDefeatPortrait.dc.html",
+  "order": 182272,
+  "board": {
+    "x": 3234,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Cellar UI · defeat",
+    "page": "playedit",
+    "radius": 38
+  }
+}

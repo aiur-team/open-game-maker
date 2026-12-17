@@ -6,7 +6,7 @@
     "fidelity": "low-poly, flat colours, shared colormap",
     "packs": {
       "primary": [],
-      "extras": ["quaternius-ultimate-monsters", "maxparata-monogon-essential-animations"]
+      "extras": []
     },
     "sets": [
       {
@@ -25,31 +25,77 @@
             "id": "kaykit-adventurers",
             "compatible_with": ["kenney-animated-characters-bundle", "synty-polygon-viking-realm"]
           },
-          { "id": "kaykit-block-bits" },
-          { "id": "kaykit-board-game-bits" },
-          { "id": "kaykit-character-animations" },
-          { "id": "kaykit-city-builder-bits" },
-          { "id": "kaykit-dungeon-pack" },
-          { "id": "kaykit-fantasy-weapons-bits" },
-          { "id": "kaykit-forest-nature-pack" },
-          { "id": "kaykit-furniture-bits" },
-          { "id": "kaykit-halloween-bits" },
-          { "id": "kaykit-holiday-bits" },
-          { "id": "kaykit-medieval-hexagon-pack" },
-          { "id": "kaykit-mixed-bag" },
-          { "id": "kaykit-mystery-monthly-series-4" },
-          { "id": "kaykit-mystery-monthly-series-5" },
-          { "id": "kaykit-mystery-monthly-series-6" },
-          { "id": "kaykit-platformer-pack" },
+          {
+            "id": "kaykit-block-bits"
+          },
+          {
+            "id": "kaykit-board-game-bits"
+          },
+          {
+            "id": "kaykit-character-animations"
+          },
+          {
+            "id": "kaykit-city-builder-bits"
+          },
+          {
+            "id": "kaykit-dungeon-pack"
+          },
+          {
+            "id": "kaykit-fantasy-weapons-bits"
+          },
+          {
+            "id": "kaykit-forest-nature-pack"
+          },
+          {
+            "id": "kaykit-furniture-bits"
+          },
+          {
+            "id": "kaykit-halloween-bits"
+          },
+          {
+            "id": "kaykit-holiday-bits"
+          },
+          {
+            "id": "kaykit-medieval-hexagon-pack"
+          },
+          {
+            "id": "kaykit-mixed-bag"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-4"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-5"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-6"
+          },
+          {
+            "id": "kaykit-platformer-pack"
+          },
           {
             "id": "kaykit-prototype-bits",
             "compatible_with": ["kenney-prototype-kit", "synty-polygon-prototype"]
           },
-          { "id": "kaykit-resource-bits" },
-          { "id": "kaykit-restaurant-bits" },
-          { "id": "kaykit-rpg-tools-bits" },
-          { "id": "kaykit-skeletons", "compatible_with": ["quaternius-ultimate-monsters"] },
-          { "id": "kaykit-space-base-bits" }
+          {
+            "id": "kaykit-resource-bits"
+          },
+          {
+            "id": "kaykit-restaurant-bits"
+          },
+          {
+            "id": "kaykit-rpg-tools-bits"
+          },
+          {
+            "id": "kaykit-skeletons",
+            "compatible_with": ["quaternius-ultimate-monsters"]
+          },
+          {
+            "id": "kaykit-space-base-bits"
+          },
+          {
+            "id": "kaykit-mixed-bag-2"
+          }
         ]
       },
       {
@@ -64,46 +110,126 @@
           "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): one line of flat colour blocks on a shared muted palette. Kevin 2026-12-10: Kenney low-poly 3D packs that match Kenney Mini Dungeon are one style set."
         },
         "packs": [
-          { "id": "kenney-mini-dungeon" },
-          { "id": "kenney-mini-characters" },
-          { "id": "kenney-mini-forest" },
-          { "id": "kenney-castle-kit" },
-          { "id": "kenney-fantasy-town-kit" },
-          { "id": "kenney-graveyard-kit" },
-          { "id": "kenney-pirate-kit" },
-          { "id": "kenney-survival-kit" },
-          { "id": "kenney-food-kit" },
-          { "id": "kenney-blaster-kit" },
-          { "id": "kenney-brick-kit" },
-          { "id": "kenney-building-kit" },
-          { "id": "kenney-car-kit" },
-          { "id": "kenney-city-kit-commercial" },
-          { "id": "kenney-city-kit-industrial" },
-          { "id": "kenney-city-kit-roads" },
-          { "id": "kenney-city-kit-suburban" },
-          { "id": "kenney-coaster-kit" },
-          { "id": "kenney-cube-pets" },
-          { "id": "kenney-factory-kit" },
-          { "id": "kenney-hexagon-kit" },
-          { "id": "kenney-holiday-kit" },
-          { "id": "kenney-marble-kit" },
-          { "id": "kenney-mini-arcade" },
-          { "id": "kenney-mini-arena" },
-          { "id": "kenney-mini-market" },
-          { "id": "kenney-mini-skate" },
-          { "id": "kenney-minigolf-kit" },
-          { "id": "kenney-modular-buildings" },
-          { "id": "kenney-modular-cave-kit" },
-          { "id": "kenney-modular-dungeon-kit" },
-          { "id": "kenney-modular-space-kit" },
-          { "id": "kenney-platformer-kit" },
-          { "id": "kenney-prototype-kit" },
-          { "id": "kenney-road-block-kit" },
-          { "id": "kenney-space-station-kit" },
-          { "id": "kenney-tower-defense-kit" },
-          { "id": "kenney-toy-car-kit" },
-          { "id": "kenney-train-kit" },
-          { "id": "kenney-watercraft-pack" }
+          {
+            "id": "kenney-mini-dungeon"
+          },
+          {
+            "id": "kenney-mini-characters"
+          },
+          {
+            "id": "kenney-mini-forest"
+          },
+          {
+            "id": "kenney-castle-kit"
+          },
+          {
+            "id": "kenney-fantasy-town-kit"
+          },
+          {
+            "id": "kenney-graveyard-kit"
+          },
+          {
+            "id": "kenney-pirate-kit"
+          },
+          {
+            "id": "kenney-survival-kit"
+          },
+          {
+            "id": "kenney-food-kit"
+          },
+          {
+            "id": "kenney-blaster-kit"
+          },
+          {
+            "id": "kenney-brick-kit"
+          },
+          {
+            "id": "kenney-building-kit"
+          },
+          {
+            "id": "kenney-car-kit"
+          },
+          {
+            "id": "kenney-city-kit-commercial"
+          },
+          {
+            "id": "kenney-city-kit-industrial"
+          },
+          {
+            "id": "kenney-city-kit-roads"
+          },
+          {
+            "id": "kenney-city-kit-suburban"
+          },
+          {
+            "id": "kenney-coaster-kit"
+          },
+          {
+            "id": "kenney-cube-pets"
+          },
+          {
+            "id": "kenney-factory-kit"
+          },
+          {
+            "id": "kenney-hexagon-kit"
+          },
+          {
+            "id": "kenney-holiday-kit"
+          },
+          {
+            "id": "kenney-marble-kit"
+          },
+          {
+            "id": "kenney-mini-arcade"
+          },
+          {
+            "id": "kenney-mini-arena"
+          },
+          {
+            "id": "kenney-mini-market"
+          },
+          {
+            "id": "kenney-mini-skate"
+          },
+          {
+            "id": "kenney-minigolf-kit"
+          },
+          {
+            "id": "kenney-modular-buildings"
+          },
+          {
+            "id": "kenney-modular-cave-kit"
+          },
+          {
+            "id": "kenney-modular-dungeon-kit"
+          },
+          {
+            "id": "kenney-modular-space-kit"
+          },
+          {
+            "id": "kenney-platformer-kit"
+          },
+          {
+            "id": "kenney-prototype-kit"
+          },
+          {
+            "id": "kenney-road-block-kit"
+          },
+          {
+            "id": "kenney-space-station-kit"
+          },
+          {
+            "id": "kenney-tower-defense-kit"
+          },
+          {
+            "id": "kenney-toy-car-kit"
+          },
+          {
+            "id": "kenney-train-kit"
+          },
+          {
+            "id": "kenney-watercraft-pack"
+          }
         ]
       },
       {
@@ -116,7 +242,29 @@
           "perspective": "3d",
           "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): Kenney's earlier kits, more saturated and without the shared atlas; kept apart from the colormap line until a test scene mixes them."
         },
-        "packs": [{ "id": "kenney-nature-kit" }, { "id": "kenney-furniture-kit" }, { "id": "kenney-nature-kit-classic" }, { "id": "kenney-tower-defense-classic" }, { "id": "kenney-space-kit" }, { "id": "kenney-weapon-pack" }, { "id": "kenney-racing-kit" }]
+        "packs": [
+          {
+            "id": "kenney-nature-kit"
+          },
+          {
+            "id": "kenney-furniture-kit"
+          },
+          {
+            "id": "kenney-nature-kit-classic"
+          },
+          {
+            "id": "kenney-tower-defense-classic"
+          },
+          {
+            "id": "kenney-space-kit"
+          },
+          {
+            "id": "kenney-weapon-pack"
+          },
+          {
+            "id": "kenney-racing-kit"
+          }
+        ]
       },
       {
         "id": "kenney-retro-3d",
@@ -128,7 +276,14 @@
           "perspective": "3d",
           "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the two retro kits share a pixel-textured look unlike the flat-colour kits."
         },
-        "packs": [{ "id": "kenney-retro-fantasy-kit" }, { "id": "kenney-retro-urban-kit" }]
+        "packs": [
+          {
+            "id": "kenney-retro-fantasy-kit"
+          },
+          {
+            "id": "kenney-retro-urban-kit"
+          }
+        ]
       },
       {
         "id": "kenney-animated-characters",
@@ -140,7 +295,20 @@
           "perspective": "3d",
           "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the bundle and its three themed packs are one character line."
         },
-        "packs": [{ "id": "kenney-animated-characters-bundle" }, { "id": "kenney-animated-characters-protagonists" }, { "id": "kenney-animated-characters-retro" }, { "id": "kenney-animated-characters-survivors" }]
+        "packs": [
+          {
+            "id": "kenney-animated-characters-bundle"
+          },
+          {
+            "id": "kenney-animated-characters-protagonists"
+          },
+          {
+            "id": "kenney-animated-characters-retro"
+          },
+          {
+            "id": "kenney-animated-characters-survivors"
+          }
+        ]
       },
       {
         "id": "kenney-blocky-characters",
@@ -152,7 +320,42 @@
           "perspective": "3d",
           "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): cube-built characters that fit no other Kenney line, kept as their own set."
         },
-        "packs": [{ "id": "kenney-blocky-characters" }]
+        "packs": [
+          {
+            "id": "kenney-blocky-characters"
+          }
+        ]
+      },
+      {
+        "id": "quaternius-ultimate-monsters",
+        "label": "Quaternius Ultimate Monsters",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "saturated flat colors on faceted, rounded silhouettes",
+          "judgment": "The rendered animals and evolved variants share exaggerated proportions and solid-color surfaces, distinct from the Quaternius rigged fantasy cast."
+        },
+        "packs": [
+          {
+            "id": "quaternius-ultimate-monsters"
+          }
+        ]
+      },
+      {
+        "id": "monogon-essential-animations",
+        "label": "Monogon Essential Animations",
+        "vendors": ["maxparata"],
+        "creation_choice": false,
+        "traits": {
+          "scale": "Monogon voxel character rig",
+          "judgment": "Five vendor FBX motions use the Monogon humanoid armature. The source lineup shows the skeleton and motion poses."
+        },
+        "packs": [
+          {
+            "id": "maxparata-monogon-essential-animations"
+          }
+        ]
       }
     ],
     "views": ["iso", "topdown", "follow", "orbit"],
@@ -174,7 +377,7 @@
     "fidelity": "low-poly, textured atlas, more facets",
     "packs": {
       "primary": ["synty-sidekick-goblin-fighters", "synty-animation-goblin-locomotion"],
-      "extras": ["synty-interface-apocalypse-hud", "quaternius-fantasy-props-megakit", "quaternius-universal-base-characters", "quaternius-characters-fantasy-races", "quaternius-bestiary-dungeon-monsters", "quaternius-outfits-fantasy", "quaternius-universal-animation-library-2"]
+      "extras": ["synty-interface-apocalypse-hud"]
     },
     "sets": [
       {
@@ -188,7 +391,79 @@
           "perspective": "3d",
           "judgment": "Looked at as one mixable POLYGON world."
         },
-        "packs": [{ "id": "synty-polygon-generic" }, { "id": "synty-polygon-viking-realm" }, { "id": "synty-polygon-goblin-war-camp" }, { "id": "synty-polygon-nature-biomes-alpine-mountain" }, { "id": "synty-polygon-shops" }, { "id": "synty-polygon-shopping-plaza-map" }, { "id": "synty-polygon-prototype" }, { "id": "synty-polygon-particle-fx" }]
+        "packs": [
+          {
+            "id": "synty-polygon-generic"
+          },
+          {
+            "id": "synty-polygon-viking-realm"
+          },
+          {
+            "id": "synty-polygon-goblin-war-camp"
+          },
+          {
+            "id": "synty-polygon-nature-biomes-alpine-mountain"
+          },
+          {
+            "id": "synty-polygon-shops"
+          },
+          {
+            "id": "synty-polygon-shopping-plaza-map"
+          },
+          {
+            "id": "synty-polygon-prototype"
+          },
+          {
+            "id": "synty-polygon-particle-fx"
+          }
+        ]
+      },
+      {
+        "id": "quaternius-fantasy-props",
+        "label": "Quaternius Fantasy Props",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "4 shared trim textures",
+          "judgment": "Market furniture and small props use the same painted trim surfaces."
+        },
+        "packs": [
+          {
+            "id": "quaternius-fantasy-props-megakit"
+          }
+        ]
+      },
+      {
+        "id": "quaternius-ual-fantasy",
+        "label": "Quaternius Fantasy Characters",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "flat block colors with painted clothing and skin details",
+          "judgment": "The paired base bodies, monsters and clothed figures share stylized humanoid anatomy. The animation libraries are included for the documented UAL rig linkage."
+        },
+        "packs": [
+          {
+            "id": "quaternius-universal-base-characters"
+          },
+          {
+            "id": "quaternius-characters-fantasy-races"
+          },
+          {
+            "id": "quaternius-bestiary-dungeon-monsters"
+          },
+          {
+            "id": "quaternius-outfits-fantasy"
+          },
+          {
+            "id": "quaternius-universal-animation-library-2"
+          },
+          {
+            "id": "quaternius-universal-animation-library"
+          }
+        ]
       }
     ],
     "views": ["follow", "orbit", "fps", "iso"],
@@ -224,7 +499,14 @@
           "perspective": "3d",
           "judgment": "Looked at as one mixable Simple world."
         },
-        "packs": [{ "id": "synty-simple-buildings" }, { "id": "synty-simple-props-items-icons" }]
+        "packs": [
+          {
+            "id": "synty-simple-buildings"
+          },
+          {
+            "id": "synty-simple-props-items-icons"
+          }
+        ]
       }
     ],
     "views": ["iso", "orbit", "follow", "topdown"],
@@ -415,8 +697,8 @@
     "dimension": "2d",
     "fidelity": "low-resolution pixel sprites and tiles",
     "packs": {
-      "primary": ["kenney-micro-roguelike", "kenney-pico-8-city", "kenney-pico-8-platformer", "kenney-pixel-shmup"],
-      "extras": ["kenney-block-pack-pixel", "kenney-cursor-pixel-pack", "kenney-desert-shooter-pack", "kenney-input-prompts-pixel", "kenney-minimap-pack", "kenney-monochrome-pirates", "kenney-monochrome-rpg-tileset", "kenney-pattern-pack-pixel", "kenney-pixel-line-platformer", "kenney-pixel-vehicle-pack", "kenney-platformer-assets-pixel", "kenney-retro-textures-fantasy", "kenney-rpg-urban-pack", "kenney-rts-medieval-pixel", "kenney-topdown-shooter-pixel", "kenney-ui-pack-pixel-adventure", "kenney-ui-pixel-pack"]
+      "primary": [],
+      "extras": []
     },
     "sets": [
       {
@@ -431,9 +713,18 @@
           "judgment": "Pixel Frog's Free Pack, Enemy Pack, and Warfare use the same top-down view, bold outlines, and Tiny Swords scale."
         },
         "packs": [
-          { "id": "pixelfrog-tiny-swords", "compatible_with": ["pixelfrog-tiny-swords-enemy", "pixelfrog-tiny-swords-warfare"] },
-          { "id": "pixelfrog-tiny-swords-enemy", "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-warfare"] },
-          { "id": "pixelfrog-tiny-swords-warfare", "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-enemy"] }
+          {
+            "id": "pixelfrog-tiny-swords",
+            "compatible_with": ["pixelfrog-tiny-swords-enemy", "pixelfrog-tiny-swords-warfare"]
+          },
+          {
+            "id": "pixelfrog-tiny-swords-enemy",
+            "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-warfare"]
+          },
+          {
+            "id": "pixelfrog-tiny-swords-warfare",
+            "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-enemy"]
+          }
         ],
         "showcase_pack": "pixelfrog-tiny-swords"
       },
@@ -449,7 +740,11 @@
           "perspective": "mixed icon, front, topdown and side views",
           "judgment": "Representative contact sheets were compared at native scale. Subjects are cohesive, but palette, outline and viewpoint vary across the broad synthetic atlas, so it remains an isolated set and is not declared compatible with authored packs."
         },
-        "packs": [{ "id": "angais-pixel-art-atlas" }]
+        "packs": [
+          {
+            "id": "angais-pixel-art-atlas"
+          }
+        ]
       },
       {
         "id": "limezu-modern",
@@ -463,7 +758,21 @@
           "perspective": "topdown",
           "judgment": "Looked at as one modern-world line at a shared base resolution."
         },
-        "packs": [{ "id": "limezu-modern-interiors" }, { "id": "limezu-modern-exteriors" }, { "id": "limezu-modern-user-interface" }, { "id": "limezu-modern-farm", "compatible_with": ["limezu-modern-interiors", "limezu-modern-exteriors", "limezu-modern-user-interface"] }]
+        "packs": [
+          {
+            "id": "limezu-modern-interiors"
+          },
+          {
+            "id": "limezu-modern-exteriors"
+          },
+          {
+            "id": "limezu-modern-user-interface"
+          },
+          {
+            "id": "limezu-modern-farm",
+            "compatible_with": ["limezu-modern-interiors", "limezu-modern-exteriors", "limezu-modern-user-interface"]
+          }
+        ]
       },
       {
         "id": "limezu-fantasy",
@@ -477,7 +786,14 @@
           "perspective": "topdown environment with front-facing battlers",
           "judgment": "Looked at as a separate fantasy world from the LimeZu Modern line."
         },
-        "packs": [{ "id": "limezu-fantasy-battlers" }, { "id": "limezu-fungus-cave" }]
+        "packs": [
+          {
+            "id": "limezu-fantasy-battlers"
+          },
+          {
+            "id": "limezu-fungus-cave"
+          }
+        ]
       },
       {
         "id": "kenney-1-bit",
@@ -491,7 +807,17 @@
           "perspective": "topdown and side",
           "judgment": "Looked at as a mixable monochrome line."
         },
-        "packs": [{ "id": "kenney-1-bit-pack" }, { "id": "kenney-1-bit-platformer-pack" }, { "id": "kenney-input-prompts-pixel-1-bit" }]
+        "packs": [
+          {
+            "id": "kenney-1-bit-pack"
+          },
+          {
+            "id": "kenney-1-bit-platformer-pack"
+          },
+          {
+            "id": "kenney-input-prompts-pixel-1-bit"
+          }
+        ]
       },
       {
         "id": "kenney-pixel-platformer",
@@ -505,7 +831,23 @@
           "perspective": "side",
           "judgment": "Base pack and named expansions were looked at as one platformer line."
         },
-        "packs": [{ "id": "kenney-pixel-platformer" }, { "id": "kenney-pixel-platformer-blocks" }, { "id": "kenney-pixel-platformer-farm-expansion" }, { "id": "kenney-pixel-platformer-food-expansion" }, { "id": "kenney-pixel-platformer-industrial-expansion" }]
+        "packs": [
+          {
+            "id": "kenney-pixel-platformer"
+          },
+          {
+            "id": "kenney-pixel-platformer-blocks"
+          },
+          {
+            "id": "kenney-pixel-platformer-farm-expansion"
+          },
+          {
+            "id": "kenney-pixel-platformer-food-expansion"
+          },
+          {
+            "id": "kenney-pixel-platformer-industrial-expansion"
+          }
+        ]
       },
       {
         "id": "kenney-tiny",
@@ -519,7 +861,23 @@
           "perspective": "topdown",
           "judgment": "Looked at as one tiny top-down world."
         },
-        "packs": [{ "id": "kenney-tiny-battle" }, { "id": "kenney-tiny-dungeon" }, { "id": "kenney-tiny-farm" }, { "id": "kenney-tiny-ski" }, { "id": "kenney-tiny-town" }]
+        "packs": [
+          {
+            "id": "kenney-tiny-battle"
+          },
+          {
+            "id": "kenney-tiny-dungeon"
+          },
+          {
+            "id": "kenney-tiny-farm"
+          },
+          {
+            "id": "kenney-tiny-ski"
+          },
+          {
+            "id": "kenney-tiny-town"
+          }
+        ]
       },
       {
         "id": "kenney-roguelike",
@@ -533,7 +891,517 @@
           "perspective": "topdown",
           "judgment": "Looked at as one roguelike world; the archived 1.5x release shares its source style."
         },
-        "packs": [{ "id": "kenney-roguelike-base-pack" }, { "id": "kenney-roguelike-characters-pack" }, { "id": "kenney-roguelike-city-pack" }, { "id": "kenney-roguelike-dungeon-pack" }, { "id": "kenney-roguelike-interior-pack" }, { "id": "kenney-roguelike-pack-15x-archive" }]
+        "packs": [
+          {
+            "id": "kenney-roguelike-base-pack"
+          },
+          {
+            "id": "kenney-roguelike-characters-pack"
+          },
+          {
+            "id": "kenney-roguelike-city-pack"
+          },
+          {
+            "id": "kenney-roguelike-dungeon-pack"
+          },
+          {
+            "id": "kenney-roguelike-interior-pack"
+          },
+          {
+            "id": "kenney-roguelike-pack-15x-archive"
+          }
+        ]
+      },
+      {
+        "id": "kenney-micro-roguelike",
+        "label": "Kenney Micro Roguelike",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "8x8 px native sprites",
+          "tile_grid": "8x8 px",
+          "palette": "dark background with muted stone and colored accents",
+          "outline_style": "compact pixel silhouettes",
+          "perspective": "topdown",
+          "judgment": "Individual source tiles confirm the 8 px grid. The measured color palette differs from the 8 px PICO-8 packs."
+        },
+        "packs": [
+          {
+            "id": "kenney-micro-roguelike"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pico-8",
+        "label": "Kenney PICO-8",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "8x8 px native sprites",
+          "tile_grid": "8x8 px",
+          "palette": "PICO-8 palette with tightly limited per-scene colors",
+          "outline_style": "solid pixel edges with little outline",
+          "perspective": "topdown city and side-view platformer",
+          "judgment": "Both Tiled samples confirm the same grid, and the source atlases share PICO-8 colors. Their environment tiles are drawn for their respective cameras."
+        },
+        "packs": [
+          {
+            "id": "kenney-pico-8-city"
+          },
+          {
+            "id": "kenney-pico-8-platformer"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pixel-shmup",
+        "label": "Kenney Pixel Shmup",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px terrain and 32x32 px ships",
+          "tile_grid": "16x16 px terrain",
+          "palette": "bright pastel ground with dark accents",
+          "outline_style": "dark outlines on ships",
+          "perspective": "topdown",
+          "judgment": "The native sheets show rounded islands and large aircraft on the 16 px environment grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-pixel-shmup"
+          }
+        ]
+      },
+      {
+        "id": "kenney-block-pack-pixel",
+        "label": "Kenney Pixel Block Pack",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "18x28 px native blocks",
+          "tile_grid": "18x28 px",
+          "palette": "bright cool and warm terrain colors",
+          "outline_style": "shaded block edges with little outline",
+          "perspective": "side",
+          "judgment": "Individual blocks and the vendor's tile size note agree on the rectangular grid; the other platformer packs use square cells."
+        },
+        "packs": [
+          {
+            "id": "kenney-block-pack-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-cursor-pixel-pack",
+        "label": "Kenney Pixel Cursors",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 px native icons",
+          "tile_grid": "16x16 px icon sheet",
+          "palette": "black and white",
+          "outline_style": "high-contrast outlines",
+          "perspective": "screen icons",
+          "judgment": "Individual cursor tiles confirm the icon size. The set depicts pointers and cursor states."
+        },
+        "packs": [
+          {
+            "id": "kenney-cursor-pixel-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-desert-shooter-pack",
+        "label": "Kenney Desert Shooter",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px terrain and UI; 24x24 px player and enemy sprites",
+          "tile_grid": "16x16 px terrain",
+          "palette": "lavender, peach and turquoise terrain",
+          "outline_style": "dark pixel outlines",
+          "perspective": "topdown",
+          "judgment": "The source sample's outlined pastel desert artwork differs from the brighter Topdown Shooter Pixel kit."
+        },
+        "packs": [
+          {
+            "id": "kenney-desert-shooter-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-input-prompts-pixel",
+        "label": "Kenney Pixel Input Prompts",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 px native icons",
+          "tile_grid": "16x16 px icon sheet",
+          "palette": "multiple keycap and device color variants",
+          "outline_style": "small outlined glyphs",
+          "perspective": "screen icons",
+          "judgment": "Individual source tiles confirm the icon size. The set covers input glyphs and keycaps."
+        },
+        "packs": [
+          {
+            "id": "kenney-input-prompts-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-minimap-pack",
+        "label": "Kenney Pixel Minimap",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "8x8 px native symbols",
+          "tile_grid": "8x8 px interface grid",
+          "palette": "six color themes",
+          "outline_style": "pixel map borders",
+          "perspective": "topdown interface",
+          "judgment": "All six source themes use the same 8 px cells for schematic minimaps."
+        },
+        "packs": [
+          {
+            "id": "kenney-minimap-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-monochrome-rpg",
+        "label": "Kenney Monochrome RPG",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px native tiles",
+          "tile_grid": "16x16 px",
+          "palette": "matching Default, Dot Matrix and Monochrome variants",
+          "outline_style": "fine shaded pixel outlines",
+          "perspective": "topdown",
+          "judgment": "Individual tiles and the Pirates example maps confirm a shared size. Compared side by side, the two packs share outline, stipple and palette conventions."
+        },
+        "packs": [
+          {
+            "id": "kenney-monochrome-pirates"
+          },
+          {
+            "id": "kenney-monochrome-rpg-tileset"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pattern-pack-pixel",
+        "label": "Kenney Pixel Patterns",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 px native repeats",
+          "tile_grid": "16x16 px pattern repeats",
+          "palette": "colored and grayscale variants",
+          "outline_style": "hard pixel edges",
+          "perspective": "pattern swatches",
+          "judgment": "Individual source images are repeating decorative patterns on a fixed grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-pattern-pack-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pixel-line-platformer",
+        "label": "Kenney Pixel Line Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px native tiles",
+          "tile_grid": "16x16 px",
+          "palette": "pastel setting with bright characters",
+          "outline_style": "thin single-line platforms",
+          "perspective": "side",
+          "judgment": "The source scene shows thin stroke-based platforms and minimal scenery, distinct from the shaded block platformers."
+        },
+        "packs": [
+          {
+            "id": "kenney-pixel-line-platformer"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pixel-vehicle-pack",
+        "label": "Kenney Pixel Vehicles",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "7x7 px small sprites; vehicle examples up to 46x21 px",
+          "palette": "bright multicolor vehicle liveries",
+          "outline_style": "unoutlined pixel silhouettes with dark tires",
+          "perspective": "side",
+          "judgment": "The packed atlas XML and trimmed PNGs give variable sprite bounds. Vehicles are profiled from the side and have no ground tile grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-pixel-vehicle-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-platformer-assets-pixel",
+        "label": "Kenney Pixel Platformer Assets",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "21x21 px native tiles",
+          "tile_grid": "21x21 px",
+          "palette": "strong grassy greens, aqua water and tan rock",
+          "outline_style": "shaded pixel edges",
+          "perspective": "side",
+          "judgment": "Individual tiles confirm a square 21 px grid. The sample's geometric texture motifs differ from the separate 18 px Pixel Platformer series."
+        },
+        "packs": [
+          {
+            "id": "kenney-platformer-assets-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-retro-textures-fantasy",
+        "label": "Kenney Retro Fantasy Textures",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "64x64 px repeats and 64x128 px trim sheets",
+          "tile_grid": "64x64 px texture repeat",
+          "palette": "muted browns, grays and moss greens",
+          "outline_style": "shaded pixel textures",
+          "perspective": "material swatches",
+          "judgment": "The measured files are repeatable textures and trim sheets shown on 3D surfaces in the vendor sample."
+        },
+        "packs": [
+          {
+            "id": "kenney-retro-textures-fantasy"
+          }
+        ]
+      },
+      {
+        "id": "kenney-rpg-urban-pack",
+        "label": "Kenney Pixel RPG Urban",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px native tiles",
+          "tile_grid": "16x16 px",
+          "palette": "cool gray streets with red, orange and teal accents",
+          "outline_style": "selective dark edge pixels",
+          "perspective": "topdown",
+          "judgment": "The main and bonus atlases confirm a common grid. The bright furnished modern street art reads differently from the lower-resolution PICO-8 City."
+        },
+        "packs": [
+          {
+            "id": "kenney-rpg-urban-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-rts-medieval-pixel",
+        "label": "Kenney Pixel Medieval RTS",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px native tiles",
+          "tile_grid": "16x16 px",
+          "palette": "teal water and forest with warm timber and skin tones",
+          "outline_style": "selective dark edge pixels",
+          "perspective": "topdown",
+          "judgment": "Individual source tiles confirm the grid. The sample is a teal-and-sand strategy map with framed units."
+        },
+        "packs": [
+          {
+            "id": "kenney-rts-medieval-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-topdown-shooter-pixel",
+        "label": "Kenney Pixel Topdown Shooter",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "16x16 px terrain cells in a 577x339 px atlas",
+          "tile_grid": "16x16 px terrain with 1 px gutters",
+          "palette": "strong grass green, orange and asphalt gray",
+          "outline_style": "shaded pixel faces with selective dark edges",
+          "perspective": "topdown",
+          "judgment": "The transparent atlas has blank gutters every 17 px across its tile region. Vehicles occupy larger sprites to the right."
+        },
+        "packs": [
+          {
+            "id": "kenney-topdown-shooter-pixel"
+          }
+        ]
+      },
+      {
+        "id": "kenney-ui-pack-pixel-adventure",
+        "label": "Kenney Pixel Adventure UI",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 and 32x32 px UI tiles",
+          "tile_grid": "16x16 and 32x32 px UI grids",
+          "palette": "warm parchment and cool blue panel themes",
+          "outline_style": "separate thick and thin dark outlines",
+          "perspective": "screen interface",
+          "judgment": "Both tile sizes and outlines are present as individual PNGs. The source scene uses ornamental adventure panels."
+        },
+        "packs": [
+          {
+            "id": "kenney-ui-pack-pixel-adventure"
+          }
+        ]
+      },
+      {
+        "id": "kenney-ui-pixel-pack",
+        "label": "Kenney Pixel UI",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 px native UI tiles",
+          "tile_grid": "16x16 px UI grid with 2 px gutters",
+          "palette": "blue, green, orange and neutral panel variants",
+          "outline_style": "beveled pixel edges and light outlines",
+          "perspective": "screen interface",
+          "judgment": "The vendor's sheet instructions specify 16 px UI tiles with 2 px gaps. The compact beveled UI differs from the ornamented Adventure set."
+        },
+        "packs": [
+          {
+            "id": "kenney-ui-pixel-pack"
+          }
+        ]
+      },
+      {
+        "id": "0x72-dungeon-tileset-ii",
+        "label": "0x72 Dungeon",
+        "vendors": ["0x72"],
+        "traits": {
+          "pixel_size": "16x16 px base sprites",
+          "tile_grid": "16x16 px floor and low walls, 16x32 px tall wall sprites",
+          "palette": "dark mauve masonry with bright accents",
+          "perspective": "topdown",
+          "judgment": "The source contains a 112x112 floor atlas with 16x16 cells, 16x16 low walls and 16x32 high walls."
+        },
+        "packs": [
+          {
+            "id": "0x72-dungeontileset-ii"
+          }
+        ]
+      },
+      {
+        "id": "ansimuz-gothicvania",
+        "label": "Ansimuz Gothicvania Legacy",
+        "vendors": ["ansimuz"],
+        "traits": {
+          "palette": "per-scene dark gothic and vivid sci-fi ramps",
+          "perspective": "mixed",
+          "judgment": "The source contains distinct Gothicvania and Warped source folders with their own scene palettes and sprite frame sizes. Keep the author collection together without declaring a common tile grid."
+        },
+        "packs": [
+          {
+            "id": "ansimuz-gothicvania-legacy"
+          }
+        ]
+      },
+      {
+        "id": "chierit-side-view-bosses",
+        "label": "Chierit Side-view Bosses",
+        "vendors": ["chierit"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "288x160 px animation frames",
+          "palette": "warm shaded ramps and dark pixel outlines",
+          "perspective": "side",
+          "judgment": "The inspected boss sheets match the frame canvas and painterly shaded silhouettes."
+        },
+        "packs": [
+          {
+            "id": "chierit-boss-demon-slime-free"
+          },
+          {
+            "id": "chierit-boss-minotaur-free"
+          }
+        ]
+      },
+      {
+        "id": "clockworkraven-fantasy-icons",
+        "label": "Raven Fantasy Icons",
+        "vendors": ["clockworkraven"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16, 32x32 and 64x64 px icons",
+          "palette": "high contrast multicolor",
+          "judgment": "The corresponding 16-column source atlases preserve the same motifs at the three icon sizes."
+        },
+        "packs": [
+          {
+            "id": "clockworkraven-raven-fantasy-icons-free"
+          }
+        ]
+      },
+      {
+        "id": "hattap-ufo",
+        "label": "Hattap UFO",
+        "vendors": ["hattap"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "66x49 px UFO frames",
+          "perspective": "side",
+          "judgment": "The 198x49 UFO sheet is three 66x49 frames; the cow and tractor beam are separately framed sprites."
+        },
+        "packs": [
+          {
+            "id": "hattap-ufo-asset-pack"
+          }
+        ]
+      },
+      {
+        "id": "nb3-pixel-character-craft",
+        "label": "NB3 Pixel Character Craft",
+        "vendors": ["nb3"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "32 to 128 px character references",
+          "perspective": "mixed",
+          "judgment": "The source catalog documents same-series mannequin poses and style starters at several character sizes and views."
+        },
+        "packs": [
+          {
+            "id": "nb3-pixel-character-craft"
+          }
+        ]
+      },
+      {
+        "id": "pixelboy-ninja-adventure",
+        "label": "Ninja Adventure",
+        "vendors": ["pixelboy"],
+        "traits": {
+          "pixel_size": "16x16 px base character frames",
+          "perspective": "topdown",
+          "palette": "bright color ramps with dark sprite details",
+          "judgment": "The top-down environments and small character silhouettes share clean color ramps; repeated 32x16 animal strips contain two 16x16 frames."
+        },
+        "packs": [
+          {
+            "id": "pixelboy-ninja-adventure"
+          }
+        ]
+      },
+      {
+        "id": "tinyrpg-character-packs",
+        "label": "Tiny RPG Characters",
+        "vendors": ["tinyrpg"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "100x100 px animation canvases",
+          "perspective": "side",
+          "outline_style": "dark single-pixel silhouettes",
+          "judgment": "Both packs use the same squat character proportions and 800x600 source animation sheet format."
+        },
+        "packs": [
+          {
+            "id": "tinyrpg-characters-01-soldier-orc"
+          },
+          {
+            "id": "tinyrpg-characters-02-demon-blood-monster"
+          }
+        ]
       }
     ],
     "views": ["topdown", "side"],
@@ -554,101 +1422,1145 @@
     "dimension": "2d",
     "fidelity": "flat vector shapes, bold outlines",
     "packs": {
-      "primary": ["kenney-platformer-pack-remastered", "kenney-platformer-assets-base", "kenney-toon-characters", "kenney-space-shooter-remastered", "kenney-topdown-shooter", "kenney-tower-defense", "kenney-rpg-tiles-vector", "kenney-abstract-platformer", "kenney-jumper-pack", "kenney-physics-assets"],
-      "extras": [
-        "kenney-alien-ufo-pack",
-        "kenney-animal-pack",
-        "kenney-animal-pack-remastered",
-        "kenney-background-elements",
-        "kenney-background-elements-remastered",
-        "kenney-block-pack",
-        "kenney-board-game-icons",
-        "kenney-board-game-info",
-        "kenney-boardgame-pack",
-        "kenney-brick-pack",
-        "kenney-character-pack",
-        "kenney-character-pack-facial-hair",
-        "kenney-cursor-pack",
-        "kenney-domino-pack",
-        "kenney-donuts",
-        "kenney-emote-pack",
-        "kenney-explosion-pack",
-        "kenney-fantasy-ui-borders",
-        "kenney-fish-pack",
-        "kenney-flag-pack",
-        "kenney-foliage-pack",
-        "kenney-foliage-sprites",
-        "kenney-game-icons",
-        "kenney-game-icons-expansion",
-        "kenney-game-icons-fighter-expansion",
-        "kenney-generic-items",
-        "kenney-googly-eyes",
-        "kenney-hexagon-base-pack",
-        "kenney-hexagon-buildings-pack",
-        "kenney-hexagon-pack",
-        "kenney-holiday-pack-2016",
-        "kenney-input-prompts",
-        "kenney-letter-tiles",
-        "kenney-letter-tiles-redux",
-        "kenney-map-pack",
-        "kenney-medals",
-        "kenney-miniguides",
-        "kenney-mobile-controls",
-        "kenney-monster-builder-pack",
-        "kenney-new-platformer-pack",
-        "kenney-pattern-pack",
-        "kenney-pattern-pack-extra",
-        "kenney-pattern-pack-lines",
-        "kenney-pirate-pack",
-        "kenney-planets",
-        "kenney-platformer-assets-buildings",
-        "kenney-platformer-assets-candy",
-        "kenney-platformer-assets-extra-animations-and-enemies",
-        "kenney-platformer-assets-holiday",
-        "kenney-platformer-assets-ice",
-        "kenney-platformer-assets-mushroom",
-        "kenney-platformer-assets-requests",
-        "kenney-platformer-assets-tile-extensions",
-        "kenney-platformer-bricks",
-        "kenney-platformer-characters-1",
-        "kenney-platformer-pack-industrial",
-        "kenney-platformer-pack-medieval",
-        "kenney-platformer-pack-nautical",
-        "kenney-playing-cards-pack",
-        "kenney-puzzle-pack-1",
-        "kenney-puzzle-pack-2",
-        "kenney-racing-pack",
-        "kenney-ranks-pack",
-        "kenney-road-textures",
-        "kenney-road-textures-classic",
-        "kenney-robot-pack",
-        "kenney-rolling-ball-assets",
-        "kenney-rts-medieval",
-        "kenney-rts-sci-fi",
-        "kenney-rune-pack",
-        "kenney-shape-characters",
-        "kenney-shooting-gallery",
-        "kenney-simple-space",
-        "kenney-simplified-platformer-pack",
-        "kenney-smilies",
-        "kenney-sokoban-pack",
-        "kenney-space-shooter-extension",
-        "kenney-splat-pack",
-        "kenney-sports-pack",
-        "kenney-tank-pack",
-        "kenney-tappy-plane",
-        "kenney-topdown-tanks",
-        "kenney-topdown-tanks-remastered",
-        "kenney-ui-adventure-pack",
-        "kenney-ui-pack",
-        "kenney-ui-pack-adventure",
-        "kenney-ui-pack-sci-fi",
-        "kenney-voxel-expansion-pack",
-        "kenney-voxel-pack",
-        "kenney-yellow-paint-pack"
-      ]
+      "primary": [],
+      "extras": ["kenney-miniguides"]
     },
-    "sets": [],
+    "sets": [
+      {
+        "id": "kenney-platformer-art-remastered",
+        "label": "Kenney Platformer Remastered",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "128x128 px",
+          "pixel_size": "128x256 px player canvases",
+          "perspective": "side",
+          "judgment": "Ground and tile atlases have 128 px square entries. The taller players and revised bevels identify the remaster as its own line."
+        },
+        "packs": [
+          {
+            "id": "kenney-platformer-pack-remastered"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-platformer-art-deluxe",
+        "label": "Kenney Platformer Art Deluxe",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "70x70 px",
+          "palette": "bright candy, earth and ice themes",
+          "perspective": "side",
+          "judgment": "The expansions reuse the side-view alien proportions and tile shapes of the base pack. Native terrain PNG and atlas entries match at 70 px. Industrial also supplies a 2x export."
+        },
+        "packs": [
+          {
+            "id": "kenney-platformer-assets-base"
+          },
+          {
+            "id": "kenney-platformer-assets-buildings"
+          },
+          {
+            "id": "kenney-platformer-assets-candy"
+          },
+          {
+            "id": "kenney-platformer-assets-extra-animations-and-enemies"
+          },
+          {
+            "id": "kenney-platformer-assets-holiday"
+          },
+          {
+            "id": "kenney-platformer-assets-ice"
+          },
+          {
+            "id": "kenney-platformer-assets-mushroom"
+          },
+          {
+            "id": "kenney-platformer-assets-requests"
+          },
+          {
+            "id": "kenney-platformer-assets-tile-extensions"
+          },
+          {
+            "id": "kenney-platformer-pack-industrial"
+          },
+          {
+            "id": "kenney-platformer-pack-medieval"
+          },
+          {
+            "id": "kenney-platformer-pack-nautical"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-toon-character-art",
+        "label": "Kenney Toon Characters",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "side",
+          "outline_style": "rounded cartoon silhouettes",
+          "judgment": "The sample shows small costume-specific character bodies with rounded limbs. Animation frames vary by costume and motion."
+        },
+        "packs": [
+          {
+            "id": "kenney-toon-characters"
+          }
+        ]
+      },
+      {
+        "id": "kenney-space-shooter-art",
+        "label": "Kenney Space Shooter",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "solid-color metal facets and crisp unoutlined hulls",
+          "perspective": "topdown",
+          "judgment": "The previews share red- or blue-accented white ship hulls, gray metal and brown faceted meteors. Ship, laser and satellite crops have variable dimensions."
+        },
+        "packs": [
+          {
+            "id": "kenney-space-shooter-remastered"
+          },
+          {
+            "id": "kenney-space-shooter-extension"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-topdown-shooter-art",
+        "label": "Kenney Topdown Shooter",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px",
+          "perspective": "topdown",
+          "judgment": "The 64 px room tiles use thick walls and patterned floors. Their overhead view and separate small actor frames distinguish this interior combat line."
+        },
+        "packs": [
+          {
+            "id": "kenney-topdown-shooter"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-tower-defense-art",
+        "label": "Kenney Tower Defense",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px at 1x, 128x128 px at 2x",
+          "perspective": "topdown",
+          "judgment": "Default and Retina ground files measure 64 and 128 px. Terrain contours and overhead turret bases form this dedicated tower-defense line."
+        },
+        "packs": [
+          {
+            "id": "kenney-tower-defense"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-vector-rpg",
+        "label": "Kenney Vector RPG",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px",
+          "perspective": "topdown",
+          "judgment": "All 229 source PNG tiles are 64 px square. Farm roads and buildings use a raised front face and a softer palette than the overhead shooter."
+        },
+        "packs": [
+          {
+            "id": "kenney-rpg-tiles-vector"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-abstract-platformer-art",
+        "label": "Kenney Abstract Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px",
+          "perspective": "side",
+          "judgment": "Untrimmed terrain is 64 px square. The sharp cutout silhouettes and biome-specific dark backgrounds are distinctive."
+        },
+        "packs": [
+          {
+            "id": "kenney-abstract-platformer"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-jumper",
+        "label": "Kenney Jumper",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "380x94 px long platforms, other sizes vary",
+          "palette": "pastel sky and candy colors",
+          "perspective": "side",
+          "judgment": "Wide floating platforms in the sample use variable widths. The atlas has twelve 380x94 px platform sprites and no single terrain tile size."
+        },
+        "packs": [
+          {
+            "id": "kenney-jumper-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-physics-platformer",
+        "label": "Kenney Physics Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "70x70 px base blocks",
+          "perspective": "side",
+          "judgment": "Native terrain and breakable block atlases contain 70 px square pieces. Transparent glass pieces and the material-specific debris identify this physics line."
+        },
+        "packs": [
+          {
+            "id": "kenney-physics-assets"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-alien-ufos",
+        "label": "Kenney Alien UFOs",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "flat curved silhouettes and bright dome highlights",
+          "perspective": "side",
+          "judgment": "The domed saucers and colored beams share a light metallic palette. The mixed-size ships and beam effects have no shared tile grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-alien-ufo-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-animal-portraits",
+        "label": "Kenney Animals",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "rounded animal silhouettes with dark facial details",
+          "judgment": "The original and remaster use the same simplified animal-face composition and broad species-specific colors, with distinct round and square presentation variants."
+        },
+        "packs": [
+          {
+            "id": "kenney-animal-pack"
+          },
+          {
+            "id": "kenney-animal-pack-remastered"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-background-art",
+        "label": "Kenney Background Elements",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "side",
+          "outline_style": "soft, unoutlined background silhouettes",
+          "judgment": "The original and remaster supply the same layered side-scrolling vistas with low-detail terrain silhouettes and compatible backdrop themes."
+        },
+        "packs": [
+          {
+            "id": "kenney-background-elements"
+          },
+          {
+            "id": "kenney-background-elements-remastered"
+          }
+        ]
+      },
+      {
+        "id": "kenney-block-terrain",
+        "label": "Kenney Block Terrain",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x100 px tile canvases at 1x, 128x200 px at 2x",
+          "perspective": "topdown",
+          "judgment": "All 100 original canvases are 64x100 px with matching double exports. The vertical brick and earth faces distinguish these raised-front block tiles."
+        },
+        "packs": [
+          {
+            "id": "kenney-block-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-board-game-symbols",
+        "label": "Kenney Board Game Symbols",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "64x64 and 128x128 px icons; 128x128 and 256x256 px counters",
+          "outline_style": "high-contrast silhouettes",
+          "judgment": "The previews share compact high-contrast rules and status symbols. Files use 64 or 128 px for icons and 128 or 256 px for the themed counters."
+        },
+        "packs": [
+          {
+            "id": "kenney-board-game-icons"
+          },
+          {
+            "id": "kenney-board-game-info"
+          }
+        ]
+      },
+      {
+        "id": "kenney-board-game-pieces",
+        "label": "Kenney Board Game Pieces",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "crisp borders and flat suit or pip symbols",
+          "perspective": "topdown",
+          "judgment": "The source previews share simple red and black pips, bordered white faces and saturated flat token colors. The card, domino and piece canvases vary by object."
+        },
+        "packs": [
+          {
+            "id": "kenney-boardgame-pack"
+          },
+          {
+            "id": "kenney-domino-pack"
+          },
+          {
+            "id": "kenney-playing-cards-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-brick-builder-art",
+        "label": "Kenney Brick Builder",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "32x32 px and 64x64 px base brick pieces, plus longer widths",
+          "palette": "bright plastic brick colors",
+          "judgment": "The interlocking blocks include 32 px and 64 px atlas pieces, longer widths and offset bricks."
+        },
+        "packs": [
+          {
+            "id": "kenney-brick-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-modular-character-art",
+        "label": "Kenney Modular Characters",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "front",
+          "outline_style": "unoutlined vector limbs with simplified faces",
+          "judgment": "Facial hair uses the same modular, forward-facing human construction in the character sample and is authored as an add-on."
+        },
+        "packs": [
+          {
+            "id": "kenney-character-pack"
+          },
+          {
+            "id": "kenney-character-pack-facial-hair"
+          }
+        ]
+      },
+      {
+        "id": "kenney-input-symbols",
+        "label": "Kenney Input Symbols",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "black-and-white pointer and input glyphs",
+          "judgment": "Mouse cursors and action prompts use matching high-contrast pointer and control symbols. Prompts ship on 64 px and 128 px canvases."
+        },
+        "packs": [
+          {
+            "id": "kenney-cursor-pack"
+          },
+          {
+            "id": "kenney-input-prompts"
+          }
+        ]
+      },
+      {
+        "id": "kenney-donut-art",
+        "label": "Kenney Donuts",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "bold icing silhouettes around a soft shaded rim",
+          "perspective": "topdown",
+          "judgment": "The source sheet uses variably sized circular props with a consistent rim, icing shapes and sprinkles."
+        },
+        "packs": [
+          {
+            "id": "kenney-donuts"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-animated-faces",
+        "label": "Kenney Emotes and Smilies",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "16x16 px pixel emotes, 32x38 px vector emotes, 18x18 px smilies",
+          "judgment": "Both sources depict expressive small round faces on an interface. Emote adds vector and 16 px pixel sheets. Smilies uses 18 px frames."
+        },
+        "packs": [
+          {
+            "id": "kenney-emote-pack"
+          },
+          {
+            "id": "kenney-smilies"
+          }
+        ]
+      },
+      {
+        "id": "kenney-explosion-effects",
+        "label": "Kenney Explosions",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "palette": "orange, yellow and dark smoke",
+          "judgment": "Sprite atlases have variable explosion bounds. The art includes orange flashes, dark smoke, and distinct pixel and vector variants."
+        },
+        "packs": [
+          {
+            "id": "kenney-explosion-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-fantasy-border-ui",
+        "label": "Kenney Fantasy UI Borders",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "ornate narrow borders",
+          "palette": "dark gray with silver and white highlights",
+          "judgment": "The dark neutral ornate borders and contrasting pale button centers form a line separate from the colored flat interfaces."
+        },
+        "packs": [
+          {
+            "id": "kenney-fantasy-ui-borders"
+          }
+        ]
+      },
+      {
+        "id": "kenney-fish-art",
+        "label": "Kenney Fish",
+        "vendors": ["kenney"],
+        "traits": {
+          "palette": "bright underwater greens, blues and oranges",
+          "perspective": "side",
+          "judgment": "The underwater sample uses bright outlined fish shapes, shallow fins and illustrated aquatic props from the same palette."
+        },
+        "packs": [
+          {
+            "id": "kenney-fish-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-flag-icons",
+        "label": "Kenney Flag Icons",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "flat, clean-edged flag rectangles",
+          "judgment": "The supplied national flags form a self-contained group of crisp rectangular symbols."
+        },
+        "packs": [
+          {
+            "id": "kenney-flag-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-foliage-art",
+        "label": "Kenney Foliage",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "side",
+          "outline_style": "flat unoutlined foliage silhouettes",
+          "judgment": "The previews share triangular evergreen and round deciduous silhouettes. These are free-positioned foliage pieces, with season and export-size variants."
+        },
+        "packs": [
+          {
+            "id": "kenney-foliage-pack"
+          },
+          {
+            "id": "kenney-foliage-sprites"
+          }
+        ]
+      },
+      {
+        "id": "kenney-game-symbols",
+        "label": "Kenney Game Icons",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "high-contrast silhouette glyphs",
+          "judgment": "The base and named expansions use the same simple white glyphs with a small set of colored elements. Symbols vary in size and have no terrain grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-game-icons"
+          },
+          {
+            "id": "kenney-game-icons-expansion"
+          },
+          {
+            "id": "kenney-game-icons-fighter-expansion"
+          }
+        ]
+      },
+      {
+        "id": "kenney-generic-item-icons",
+        "label": "Kenney Generic Items",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "uniform silhouette treatment across colored and white variants",
+          "judgment": "The source ships small object silhouettes in both white and colored versions with variable crops."
+        },
+        "packs": [
+          {
+            "id": "kenney-generic-items"
+          }
+        ]
+      },
+      {
+        "id": "kenney-eye-overlays",
+        "label": "Kenney Googly Eyes",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "glossy pupil inside a white circular surround",
+          "judgment": "The preview contains white round overlay eyes with matching glossy black centers."
+        },
+        "packs": [
+          {
+            "id": "kenney-googly-eyes"
+          }
+        ]
+      },
+      {
+        "id": "kenney-hexagon-base-and-buildings",
+        "label": "Kenney Hexagon Base and Buildings",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "65x89 px full tile canvases",
+          "perspective": "topdown",
+          "judgment": "The base atlas gives 65x89 px full tiles. Buildings on the same 65 px footprint reuse the green tops and orange exposed faces of that base."
+        },
+        "packs": [
+          {
+            "id": "kenney-hexagon-base-pack"
+          },
+          {
+            "id": "kenney-hexagon-buildings-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-hexagon-strategy",
+        "label": "Kenney Hexagon Strategy",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "120x140 px full tile canvases",
+          "perspective": "topdown",
+          "judgment": "The main terrain and building atlases have 120x140 px tile bounds. Their shallower angled structures and larger cells form a separate hexagon line."
+        },
+        "packs": [
+          {
+            "id": "kenney-hexagon-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-holiday-multikit",
+        "label": "Kenney Holiday 2016",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "tile_grid": "64x64 px RTS, topdown and voxel; 120x140 px hexagon, plus 2x variants",
+          "palette": "snow, evergreen and holiday ornaments",
+          "judgment": "The source folders intentionally target five separate base kits. This bundle contains their seasonal art and records each measured grid without claiming those grids interoperate."
+        },
+        "packs": [
+          {
+            "id": "kenney-holiday-pack-2016"
+          }
+        ]
+      },
+      {
+        "id": "kenney-letter-tokens",
+        "label": "Kenney Letter Tokens",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "256x256 px classic, 128x128 px Redux",
+          "perspective": "topdown",
+          "judgment": "Both versions center a white character on a colored tabletop piece. The classic square assets and Redux shapes use distinct export sizes."
+        },
+        "packs": [
+          {
+            "id": "kenney-letter-tiles"
+          },
+          {
+            "id": "kenney-letter-tiles-redux"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-map-illustrations",
+        "label": "Kenney Map Illustrations",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px",
+          "perspective": "topdown",
+          "judgment": "All 188 atlas entries measure 64 px square. Bright water, dotted grass and yellow map paths define the modular overworld map line."
+        },
+        "packs": [
+          {
+            "id": "kenney-map-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-award-symbols",
+        "label": "Kenney Award Symbols",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "palette": "gold, silver and bronze with saturated ribbon accents",
+          "judgment": "The set pairs small rendered medals with clean rank insignia. The previews share bold ribbon accents and metallic badges without a layout grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-medals"
+          },
+          {
+            "id": "kenney-ranks-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-mobile-control-ui",
+        "label": "Kenney Mobile Controls",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "translucent circular controls",
+          "judgment": "The sample shows translucent touch sticks and circular buttons with soft outlines for use over gameplay."
+        },
+        "packs": [
+          {
+            "id": "kenney-mobile-controls"
+          }
+        ]
+      },
+      {
+        "id": "kenney-monster-builder-art",
+        "label": "Kenney Monster Builder",
+        "vendors": ["kenney"],
+        "traits": {
+          "perspective": "front",
+          "outline_style": "unoutlined organic monster silhouettes",
+          "judgment": "The large, asymmetric limbs and colored modular bodies share one front-facing creature assembly style."
+        },
+        "packs": [
+          {
+            "id": "kenney-monster-builder-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-new-platformer",
+        "label": "Kenney New Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px at 1x, 128x128 px at 2x",
+          "perspective": "side",
+          "judgment": "Tilesheet XML lists 314 64 px tiles at 1x and 314 128 px tiles at 2x. This line has its own thick dark outlines and 128 px player canvases."
+        },
+        "packs": [
+          {
+            "id": "kenney-new-platformer-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-pattern-tiles",
+        "label": "Kenney Pattern Tiles",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "tile_grid": "256x256 px at 1x, 512x512 px at 2x",
+          "palette": "monochrome geometric motifs",
+          "judgment": "The interchangeable abstract motifs use repeating square exports. The standard and Extra packs share solid white motifs, and Lines provides a thin-line treatment."
+        },
+        "packs": [
+          {
+            "id": "kenney-pattern-pack"
+          },
+          {
+            "id": "kenney-pattern-pack-extra"
+          },
+          {
+            "id": "kenney-pattern-pack-lines"
+          }
+        ]
+      },
+      {
+        "id": "kenney-pirate-art",
+        "label": "Kenney Pirates",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px at 1x, 128x128 px at 2x",
+          "palette": "turquoise water, sand and warm brown wood",
+          "perspective": "topdown",
+          "judgment": "The sample has marine characters and angled boats on curling turquoise water. Their maritime depth treatment distinguishes the line."
+        },
+        "packs": [
+          {
+            "id": "kenney-pirate-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-planet-art",
+        "label": "Kenney Planets",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "faceted circular discs with no ink outline",
+          "judgment": "Planet discs share broad faceted clouds, rock or ice patches and a rounded shadow. They are independent backdrops."
+        },
+        "packs": [
+          {
+            "id": "kenney-planets"
+          }
+        ]
+      },
+      {
+        "id": "kenney-platformer-brick-tiles",
+        "label": "Kenney Platformer Bricks",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "70x105 px tile canvases",
+          "perspective": "side",
+          "judgment": "All 152 atlas entries use 70x105 px canvases. Tall rectangular cells carry the raised brick slopes and distinguish the line from 70 px square terrain."
+        },
+        "packs": [
+          {
+            "id": "kenney-platformer-bricks"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-platformer-character-art",
+        "label": "Kenney Platformer Characters",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "80x110 px body pose canvases",
+          "perspective": "side",
+          "judgment": "The consistent 80x110 px body pose canvases are drawn for this action-character line."
+        },
+        "packs": [
+          {
+            "id": "kenney-platformer-characters-1"
+          }
+        ]
+      },
+      {
+        "id": "kenney-puzzle-jewels",
+        "label": "Kenney Puzzle Pack 1",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "faceted and beveled puzzle pieces",
+          "judgment": "The preview shows beveled jewels, bright block faces and matching puzzle markers. The atlas has mixed-size art crops."
+        },
+        "packs": [
+          {
+            "id": "kenney-puzzle-pack-1"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-puzzle-pieces",
+        "label": "Kenney Puzzle Pack 2",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "128x128 px plain and 148x148 px bordered square props",
+          "palette": "eight matching puzzle colorways",
+          "judgment": "The eight colorways repeat matching silhouettes. Native square pieces include 128 px faces and 148 px bordered variants, plus independently sized pipes and paddles."
+        },
+        "packs": [
+          {
+            "id": "kenney-puzzle-pack-2"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-racing-art",
+        "label": "Kenney Racing",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "128x128 px",
+          "perspective": "topdown",
+          "judgment": "All 312 track tiles use 128 px square canvases. Asphalt with race curbs and overhead vehicle sprites establish the dedicated racing line."
+        },
+        "packs": [
+          {
+            "id": "kenney-racing-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-road-surface-tiles",
+        "label": "Kenney Road Textures",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "tile_grid": "64x64 px; current pack includes 128x128 px",
+          "perspective": "topdown",
+          "judgment": "Both runs supply 64 px square road-texture files for straights, bends and junctions. The current pack also provides a 128 px Retina export."
+        },
+        "packs": [
+          {
+            "id": "kenney-road-textures"
+          },
+          {
+            "id": "kenney-road-textures-classic"
+          }
+        ]
+      },
+      {
+        "id": "kenney-robot-character-art",
+        "label": "Kenney Robot Characters",
+        "vendors": ["kenney"],
+        "traits": {
+          "outline_style": "geometric robot silhouettes",
+          "palette": "muted machine grays with bright accents",
+          "judgment": "The preview and sheets share industrial color accents and chunky mechanical silhouettes in side and overhead views."
+        },
+        "packs": [
+          {
+            "id": "kenney-robot-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-rolling-ball-art",
+        "label": "Kenney Rolling Ball",
+        "vendors": ["kenney"],
+        "traits": {
+          "perspective": "topdown",
+          "palette": "tan tracks and cyan, yellow or pink obstacles",
+          "judgment": "The rolling-ball sample has tan geometric courses and cyan bumpers. Floor, track and bumper parts have varied dimensions."
+        },
+        "packs": [
+          {
+            "id": "kenney-rolling-ball-assets"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-vector-rts",
+        "label": "Kenney Vector RTS",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px at 1x, 128x128 px at 2x",
+          "perspective": "topdown",
+          "judgment": "Both atlas sets use 64 px full ground tiles and 128 px Retina exports, with the same curved routes, tree silhouettes and small overhead units."
+        },
+        "packs": [
+          {
+            "id": "kenney-rts-medieval"
+          },
+          {
+            "id": "kenney-rts-sci-fi"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-rune-tokens",
+        "label": "Kenney Rune Tokens",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "50x56 px tiles and 54x60 px outlined variants",
+          "outline_style": "thin angular rune lines",
+          "judgment": "The sheets use 50x56 px rune tiles with a 54x60 px outlined variant and do not provide map placement data."
+        },
+        "packs": [
+          {
+            "id": "kenney-rune-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-shape-character-art",
+        "label": "Kenney Shape Characters",
+        "vendors": ["kenney"],
+        "traits": {
+          "palette": "pastel solids",
+          "outline_style": "dark facial details on simple shapes",
+          "judgment": "The sample shares simple pastel geometry and black face details across the characters and matching stage pieces."
+        },
+        "packs": [
+          {
+            "id": "kenney-shape-characters"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-shooting-gallery-art",
+        "label": "Kenney Shooting Gallery",
+        "vendors": ["kenney"],
+        "traits": {
+          "perspective": "side",
+          "palette": "warm fairground wood with gold and blue",
+          "judgment": "The sample uses a warm theatrical frame and the same dark edge treatment for the fairground ducks and targets."
+        },
+        "packs": [
+          {
+            "id": "kenney-shooting-gallery"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-simple-space-art",
+        "label": "Kenney Simple Space",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "64x64 px and 128x128 px source canvases",
+          "perspective": "topdown",
+          "judgment": "The isolated white silhouettes and yellow indicators form the intentionally reduced space line. Source icons use 64 px and 128 px canvases."
+        },
+        "packs": [
+          {
+            "id": "kenney-simple-space"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-simplified-platformer",
+        "label": "Kenney Simplified Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px",
+          "palette": "solid saturated colors",
+          "perspective": "side",
+          "judgment": "Individual terrain tiles are 64 px square. Players use 96 px canvases and the palette uses simple solid colors."
+        },
+        "packs": [
+          {
+            "id": "kenney-simplified-platformer-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-sokoban-art",
+        "label": "Kenney Sokoban",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px at 1x, 128x128 px at 2x",
+          "perspective": "topdown",
+          "judgment": "The default and 2x atlases use square 64 and 128 px tiles for the brick floor, walls and crate puzzle."
+        },
+        "packs": [
+          {
+            "id": "kenney-sokoban-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-paint-marks",
+        "label": "Kenney Paint and Splats",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "unoutlined paint splashes and stroke marks",
+          "judgment": "The flat splat silhouettes and painted arrows provide monochrome paint masks and bright paint variants with free-size crops."
+        },
+        "packs": [
+          {
+            "id": "kenney-splat-pack"
+          },
+          {
+            "id": "kenney-yellow-paint-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-sports-art",
+        "label": "Kenney Sports",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px field elements",
+          "perspective": "topdown",
+          "palette": "green field, blue water and ochre courts",
+          "judgment": "The source previews show bright overhead ball, field and court parts. The 81 field elements use 64 px square canvases."
+        },
+        "packs": [
+          {
+            "id": "kenney-sports-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-side-view-tank-art",
+        "label": "Kenney Side-View Tanks",
+        "vendors": ["kenney"],
+        "traits": {
+          "perspective": "side",
+          "outline_style": "dark-edged chassis and articulated barrels",
+          "judgment": "The cannon and chassis parts use side silhouettes in two export sizes. The silhouettes and join geometry are distinct from the overhead tank art."
+        },
+        "packs": [
+          {
+            "id": "kenney-tank-pack"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-tappy-plane-art",
+        "label": "Kenney Tappy Plane",
+        "vendors": ["kenney"],
+        "traits": {
+          "perspective": "side",
+          "pixel_size": "88x73 px plane canvases",
+          "judgment": "Plane variants use the same 88x73 px source frame and share the soft sky backdrop and rounded terrain treatment."
+        },
+        "packs": [
+          {
+            "id": "kenney-tappy-plane"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-topdown-tank-art",
+        "label": "Kenney Topdown Tanks",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "128x128 px classic ground, 64x64 px and 128x128 px remastered",
+          "perspective": "topdown",
+          "judgment": "The two overhead tank packs share turret silhouettes, ground treatment and cover props. Classic has 128 px ground canvases. The remaster adds native 64 px tiles with matching 128 px exports."
+        },
+        "packs": [
+          {
+            "id": "kenney-topdown-tanks"
+          },
+          {
+            "id": "kenney-topdown-tanks-remastered"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-adventure-ui",
+        "label": "Kenney Adventure UI",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "palette": "warm parchment and wood with blue or orange accents",
+          "judgment": "Both samples share warm paper and wood details with soft bevels. Their panels use different individual part sizes."
+        },
+        "packs": [
+          {
+            "id": "kenney-ui-adventure-pack"
+          },
+          {
+            "id": "kenney-ui-pack-adventure"
+          }
+        ]
+      },
+      {
+        "id": "kenney-game-ui",
+        "label": "Kenney Game UI",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "palette": "blue, gray, green, red and yellow controls",
+          "outline_style": "soft rounded control edges",
+          "judgment": "The sample uses soft pale panels, plain controls and five interchangeable accent colors. Control dimensions depend on the element."
+        },
+        "packs": [
+          {
+            "id": "kenney-ui-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-science-fiction-ui",
+        "label": "Kenney Science-Fiction UI",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "outline_style": "angled meters and panel details",
+          "palette": "pale neutral chrome and colored signals",
+          "judgment": "The science-fiction kit has white panels, angular meter parts and a low-contrast chrome treatment. Its interface parts have variable atlas bounds."
+        },
+        "packs": [
+          {
+            "id": "kenney-ui-pack-sci-fi"
+          }
+        ]
+      },
+      {
+        "id": "kenney-voxel-art",
+        "label": "Kenney Voxel Art",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "128x128 px base, 64x64 px and 128x128 px expansion",
+          "perspective": "side",
+          "judgment": "The expansion's 128 px Retina tiles match the base pack's 128 px tiles. Shaded cube faces and square textures match in the previews."
+        },
+        "packs": [
+          {
+            "id": "kenney-voxel-expansion-pack"
+          },
+          {
+            "id": "kenney-voxel-pack"
+          }
+        ],
+        "creation_choice": false
+      }
+    ],
     "views": ["side", "topdown"],
     "license_note": "CC0",
     "coverage": {
@@ -667,8 +2579,8 @@
     "dimension": "2d",
     "fidelity": "pre-rendered isometric sprites and tiles",
     "packs": {
-      "primary": ["kenney-isometric-miniature-dungeon", "kenney-isometric-miniature-farm", "kenney-isometric-miniature-overworld", "kenney-isometric-miniature-library", "kenney-isometric-tiles-base", "kenney-isometric-tiles-buildings", "kenney-isometric-tiles-city", "kenney-isometric-medieval-town"],
-      "extras": ["kenney-axonometric-blocks", "kenney-isometric-blocks", "kenney-isometric-miniature-bases", "kenney-isometric-miniature-prototype", "kenney-isometric-minigolf", "kenney-isometric-modular-buildings", "kenney-isometric-modular-roads", "kenney-isometric-nature", "kenney-isometric-space-interior", "kenney-isometric-tiles-vehicles", "kenney-isometric-tower-defense", "kenney-isometric-vector-buildings", "kenney-isometric-vector-roads-base", "kenney-isometric-vector-roads-water", "kenney-isometric-watercraft"]
+      "primary": [],
+      "extras": []
     },
     "sets": [
       {
@@ -677,7 +2589,14 @@
         "showcase_pack": "smallscaleint-fantasy-tileset-2d-isometric",
         "picker_families": ["pixel-art"],
         "vendors": ["smallscaleint"],
-        "traits": { "pixel_size": "64/128/256 px and HD", "tile_grid": "64/128/256 px", "palette": "pack-defined pixel palettes", "outline_style": "outlined and shadowless variants", "perspective": "isometric 2:1", "judgment": "Kevin identified the imported packs as one seamless set; cross-vendor visual review remains a post-deploy check." },
+        "traits": {
+          "pixel_size": "64/128/256 px and HD",
+          "tile_grid": "64/128/256 px",
+          "palette": "pack-defined pixel palettes",
+          "outline_style": "outlined and shadowless variants",
+          "perspective": "isometric 2:1",
+          "judgment": "Kevin identified the imported packs as one seamless set; cross-vendor visual review remains a post-deploy check."
+        },
         "previews": {
           "specimen": "sets/smallscaleint/specimen.png",
           "trailer": "sets/smallscaleint/trailer.mp4",
@@ -693,33 +2612,342 @@
           }
         },
         "packs": [
-          { "id": "smallscaleint-2d-animals-mega-pack-1" },
-          { "id": "smallscaleint-2d-character-knight" },
-          { "id": "smallscaleint-2d-character-pack-1" },
-          { "id": "smallscaleint-2d-character-pack-2" },
-          { "id": "smallscaleint-2d-demons-topdown-assetpack" },
-          { "id": "smallscaleint-2d-desert-fantasy-tileset" },
-          { "id": "smallscaleint-2d-dungeon-tileset" },
-          { "id": "smallscaleint-2d-hd-barbarian-pack-1" },
-          { "id": "smallscaleint-2d-hd-character-knight" },
-          { "id": "smallscaleint-2d-hd-character-pack-1" },
-          { "id": "smallscaleint-2d-hd-enemy-pack-1" },
-          { "id": "smallscaleint-2d-hd-undead-pack-1" },
-          { "id": "smallscaleint-2d-hd-zombie-individual-sprites" },
-          { "id": "smallscaleint-2d-hd-zombie-interior-tiles" },
-          { "id": "smallscaleint-2d-hd-zombie-pack-1" },
-          { "id": "smallscaleint-2d-hd-zombie-rural-tileset" },
-          { "id": "smallscaleint-2d-orcs-and-goblins-topdown" },
-          { "id": "smallscaleint-2d-projectiles-character-pack-1" },
-          { "id": "smallscaleint-2d-projectiles-character-pack-2" },
-          { "id": "smallscaleint-2d-topdown-archer-character" },
-          { "id": "smallscaleint-2d-zombie-pack-2-top-down" },
-          { "id": "smallscaleint-fantasy-tileset-2d-isometric" },
-          { "id": "smallscaleint-free-character-16-bit-thug-outlined" },
-          { "id": "smallscaleint-free-character-hd-survivor-w-bike" },
-          { "id": "smallscaleint-knight-demo-character" },
-          { "id": "smallscaleint-projectiles-2d-hd-character-pack-1" },
-          { "id": "smallscaleint-projectiles-barbarian-pack-hd" }
+          {
+            "id": "smallscaleint-2d-animals-mega-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-character-knight"
+          },
+          {
+            "id": "smallscaleint-2d-character-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-character-pack-2"
+          },
+          {
+            "id": "smallscaleint-2d-demons-topdown-assetpack"
+          },
+          {
+            "id": "smallscaleint-2d-desert-fantasy-tileset"
+          },
+          {
+            "id": "smallscaleint-2d-dungeon-tileset"
+          },
+          {
+            "id": "smallscaleint-2d-hd-barbarian-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-character-knight"
+          },
+          {
+            "id": "smallscaleint-2d-hd-character-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-enemy-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-undead-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-individual-sprites"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-interior-tiles"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-rural-tileset"
+          },
+          {
+            "id": "smallscaleint-2d-orcs-and-goblins-topdown"
+          },
+          {
+            "id": "smallscaleint-2d-projectiles-character-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-projectiles-character-pack-2"
+          },
+          {
+            "id": "smallscaleint-2d-topdown-archer-character"
+          },
+          {
+            "id": "smallscaleint-2d-zombie-pack-2-top-down"
+          },
+          {
+            "id": "smallscaleint-fantasy-tileset-2d-isometric"
+          },
+          {
+            "id": "smallscaleint-free-character-16-bit-thug-outlined"
+          },
+          {
+            "id": "smallscaleint-free-character-hd-survivor-w-bike"
+          },
+          {
+            "id": "smallscaleint-knight-demo-character"
+          },
+          {
+            "id": "smallscaleint-projectiles-2d-hd-character-pack-1"
+          },
+          {
+            "id": "smallscaleint-projectiles-barbarian-pack-hd"
+          },
+          {
+            "id": "smallscaleint-2d-dinosaurs-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-city-tileset"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-miniature",
+        "label": "Kenney Isometric Miniature",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "256x512 px source frames",
+          "tile_grid": "256x128 px isometric map cell",
+          "palette": "muted stone, wood and earth tones with orange blockout pieces",
+          "outline_style": "textured prerenders with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "Six Tiled example maps confirm the same grid. The source scenes match the bases, dungeon, farm, library and overworld set; the prototype pieces use that grid for blockouts."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-miniature-dungeon"
+          },
+          {
+            "id": "kenney-isometric-miniature-farm"
+          },
+          {
+            "id": "kenney-isometric-miniature-overworld"
+          },
+          {
+            "id": "kenney-isometric-miniature-library"
+          },
+          {
+            "id": "kenney-isometric-miniature-bases"
+          },
+          {
+            "id": "kenney-isometric-miniature-prototype"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-tiles",
+        "label": "Kenney Isometric Tiles",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "132–133 px terrain canvases; trimmed vehicles and buildings",
+          "tile_grid": "approximately 132x66 px ground diamond",
+          "palette": "grass green, water blue, asphalt gray and stone beige",
+          "outline_style": "unoutlined with shaded faces",
+          "perspective": "isometric",
+          "judgment": "The rendered terrain, city and buildings have matching slopes and shaded bases. The Buildings and Vehicles samples show closely matched town scenes and vehicle scale."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-tiles-base"
+          },
+          {
+            "id": "kenney-isometric-tiles-buildings"
+          },
+          {
+            "id": "kenney-isometric-tiles-city"
+          },
+          {
+            "id": "kenney-isometric-tiles-vehicles"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-medieval-town",
+        "label": "Kenney Isometric Medieval Town",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "210x244 px source frames",
+          "tile_grid": "approximately 180x104 px ground diamond",
+          "palette": "cream plaster, timber and warm roofs",
+          "outline_style": "rendered faces with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "The source road plate establishes the ground module. The medieval wall and roof kit has a distinct material palette."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-medieval-town"
+          }
+        ]
+      },
+      {
+        "id": "kenney-axonometric-blocks",
+        "label": "Kenney Axonometric Blocks",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "92x80 px source cells with a 2x atlas",
+          "tile_grid": "92x80 px block cells",
+          "palette": "bright grassy voxels and candy-colored platform tiles",
+          "outline_style": "unoutlined sprites with patterned faces",
+          "perspective": "oblique axonometric",
+          "judgment": "The block tops run along a horizontal edge and one sloped edge, as seen in the source tile sheet. The Isometric Blocks projection has two sloped edges."
+        },
+        "packs": [
+          {
+            "id": "kenney-axonometric-blocks"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-blocks",
+        "label": "Kenney Isometric Blocks",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "111x128 px source cells with a 2x atlas",
+          "tile_grid": "approximately 111x64 px top face",
+          "palette": "bright grass and tan dirt with geometric surface motifs",
+          "outline_style": "unoutlined sprites with patterned faces",
+          "perspective": "isometric",
+          "judgment": "The native voxel frames are 111 px wide, with a symmetric projected top face. Keep these pieces on their own grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-blocks"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-minigolf",
+        "label": "Kenney Isometric Minigolf",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "180x256 px source frames",
+          "tile_grid": "approximately 180x104 px course module",
+          "palette": "bright green turf and red bumpers",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric",
+          "judgment": "The flat source block provides the course footprint; the palette and asset forms are designed for mini golf."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-minigolf"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-modular-world",
+        "label": "Kenney Isometric Modular World",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "224x206 px building, 180x184 px road, and 220x379 px nature canvases",
+          "tile_grid": "approximately 180x104 px ground diamond",
+          "palette": "pale building materials, gray roads and subdued greens",
+          "outline_style": "clean rendered faces with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "Representative building bases, road tiles and nature plates have the same silhouette width and projected slope. Their unoutlined shading matches at native scale."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-modular-buildings"
+          },
+          {
+            "id": "kenney-isometric-modular-roads"
+          },
+          {
+            "id": "kenney-isometric-nature"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-space-interior",
+        "label": "Kenney Isometric Space Interior",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "240x192 px source frames",
+          "palette": "off-white panels with charcoal and magenta accents",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric",
+          "judgment": "The sample sheet shows thin rails, machinery and small floor plates with a distinct spacecraft palette."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-space-interior"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-tower-defense",
+        "label": "Kenney Isometric Tower Defense",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "124x123 px source frames",
+          "tile_grid": "120 px wide full ground module",
+          "palette": "green and ochre terrain with cream-gray walls and crystals",
+          "outline_style": "unoutlined shaded faces",
+          "perspective": "isometric",
+          "judgment": "The castle kit uses smaller terrain footprints than Modular World; the full-width terrain ramp spans 120 px inside its source canvas."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-tower-defense"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-vector-town",
+        "label": "Kenney Isometric Vector Town",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "100 px wide road tiles and 50 px wide building blocks",
+          "tile_grid": "100x50 px road diamond; 50x25 px building module",
+          "palette": "flat greens, asphalt gray, muted walls and red roofs",
+          "outline_style": "unoutlined flat vector faces",
+          "perspective": "isometric",
+          "judgment": "Roads Base and Water have aligned road pieces. Building bases use the same 2:1 projected edges at half the road module width."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-vector-buildings"
+          },
+          {
+            "id": "kenney-isometric-vector-roads-base"
+          },
+          {
+            "id": "kenney-isometric-vector-roads-water"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-watercraft",
+        "label": "Kenney Isometric Watercraft",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "512x512 px source frames",
+          "palette": "colorful painted vessels",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric and directional",
+          "judgment": "The source vessels are centered in transparent directional frames and do not define a ground grid."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-watercraft"
+          }
+        ]
+      },
+      {
+        "id": "monogon-isometric-dungeon",
+        "label": "Monogon Isometric Dungeon",
+        "vendors": ["maxparata"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "isometric 2:1",
+          "outline_style": "voxel silhouettes with baked shading",
+          "judgment": "The source example assembles the sampled dungeon parts into a coherent shaded voxel environment."
+        },
+        "packs": [
+          {
+            "id": "maxparata-monogon-isometric-dungeon-sample"
+          }
         ]
       }
     ],
@@ -741,10 +2969,87 @@
     "dimension": "2d",
     "fidelity": "hand-drawn pencil and ink lines",
     "packs": {
-      "primary": ["kenney-sketch-town", "kenney-sketch-town-expansion", "kenney-sketch-desert", "kenney-scribble-dungeons", "kenney-scribble-platformer"],
-      "extras": ["kenney-cartography-pack"]
+      "primary": [],
+      "extras": []
     },
-    "sets": [],
+    "sets": [
+      {
+        "id": "kenney-sketch-town-terrain",
+        "label": "Kenney Sketch Town and Desert",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "232x110 px placement grid",
+          "pixel_size": "256x352 px sprite canvases",
+          "perspective": "isometric",
+          "outline_style": "irregular pencil contours with lightly shaded faces",
+          "judgment": "All three shipped Tiled maps declare a 232x110 px isometric placement grid. The 256x352 px sprite canvases and the same penciled edge and shadow treatment carry across the expansions."
+        },
+        "packs": [
+          {
+            "id": "kenney-sketch-town"
+          },
+          {
+            "id": "kenney-sketch-town-expansion"
+          },
+          {
+            "id": "kenney-sketch-desert"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-scribble-dungeon-art",
+        "label": "Kenney Scribble Dungeons",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "60x60 px shipped map grid",
+          "pixel_size": "64x64 px at 1x, 128x128 px at 2x",
+          "perspective": "topdown",
+          "outline_style": "loose overhead ink and pencil hatching",
+          "judgment": "The shipped sample map uses 60 px placement steps. Its tileset and individual 1x source canvases are 64 px square."
+        },
+        "packs": [
+          {
+            "id": "kenney-scribble-dungeons"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-scribble-platformer-art",
+        "label": "Kenney Scribble Platformer",
+        "vendors": ["kenney"],
+        "traits": {
+          "tile_grid": "64x64 px base; 128x128 px Retina",
+          "perspective": "side",
+          "outline_style": "loose side-view ink and pencil hatching",
+          "judgment": "Terrain in the atlas is based on a 64 px square cell, with a few extended bounds. The side view and outline proportions define this platforming line."
+        },
+        "packs": [
+          {
+            "id": "kenney-scribble-platformer"
+          }
+        ],
+        "creation_choice": false
+      },
+      {
+        "id": "kenney-cartography-symbols",
+        "label": "Kenney Cartography",
+        "vendors": ["kenney"],
+        "creation_choice": false,
+        "traits": {
+          "pixel_size": "64x64 px base; 128x128 px Retina",
+          "perspective": "topdown",
+          "outline_style": "dark sketch lines for parchment overlays",
+          "judgment": "The atlas uses modular 64 px canvases with 2x and double-length variants. Loose ink terrain, ships and ornaments share a map-illustration palette."
+        },
+        "packs": [
+          {
+            "id": "kenney-cartography-pack"
+          }
+        ]
+      }
+    ],
     "views": ["side", "topdown", "iso"],
     "license_note": "CC0",
     "coverage": {

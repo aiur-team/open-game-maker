@@ -1,0 +1,14 @@
+{
+  "id": "GamesOpenPlayer.dc.html",
+  "order": 8192,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game opened: player",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

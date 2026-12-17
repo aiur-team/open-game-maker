@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { expect, it } from 'vitest';
+import { loadedBridgeFixture } from './bridge-fixture.js';
 
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
@@ -274,8 +275,7 @@ it('measures the board separately before and after game actions', async () => {
     if (!script) throw new Error('fixture script missing');
     writeFileSync(
       join(game, 'fixture.js'),
-      `${script.replace("send('ready', { protocol: 1, manifest, marks: [['fixture-ready', performance.now()]] }, message.id);", "send('ready', { protocol: 1, manifest, marks: [['fixture-ready', performance.now()]] }, message.id); send('load.frame', {}); send('load.done', { ms: 0, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null });")}
-document.querySelector('#start').addEventListener('click', () => { document.querySelector('[data-gm-play-area]').style.visibility = 'visible'; const hud = document.querySelector('#hud'); hud.style.left = '30px'; hud.setAttribute('aria-label', 'play area is hidden'); hud.removeAttribute('id'); });`,
+      `${loadedBridgeFixture(script)}\ndocument.querySelector('#start').addEventListener('click', () => { document.querySelector('[data-gm-play-area]').style.visibility = 'visible'; const hud = document.querySelector('#hud'); hud.style.left = '30px'; hud.setAttribute('aria-label', 'play area is hidden'); hud.removeAttribute('id'); });`,
     );
     writeFileSync(
       html,

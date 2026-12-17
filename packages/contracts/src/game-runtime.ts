@@ -8,7 +8,7 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { vec3Schema } from './input.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
-import type { SceneHead, SceneRef } from './scene.js';
+import type { SceneDoc, SceneHead, SceneRef } from './scene.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
 export type Pose = z.infer<typeof poseSchema>;
@@ -46,6 +46,11 @@ export interface GameInstance<D, S> {
   dispose(): void;
   /** Run a declared transient editor action in edit mode. */
   editorAction?(id: string): void;
+  /** Keep the running world in place while the host pauses simulation and applies scene edits. */
+  liveEdit?: {
+    setMode(mode: 'play' | 'edit'): void | Promise<void>;
+    applyScene(doc: SceneDoc): void | Promise<void>;
+  };
   /** Open the map maker's saved scene in edit mode. Apply it synchronously, or throw before changing the current scene. */
   loadScene?(head: SceneHead): undefined;
   /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */

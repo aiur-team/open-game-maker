@@ -1,0 +1,14 @@
+{
+  "id": "Screens.dc.html",
+  "order": 340992,
+  "board": {
+    "x": 1560,
+    "y": 0,
+    "w": 1280,
+    "h": 1600,
+    "title": "Prototype: every screen",
+    "page": "coverage",
+    "expand": "fill",
+    "is_interactive": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "ABCatalogue.dc.html",
+  "order": 196608,
+  "board": {
+    "x": 470,
+    "y": 2400,
+    "w": 390,
+    "h": 844,
+    "title": "Catalogue",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

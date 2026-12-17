@@ -18,6 +18,7 @@ i-frames, cancels, player bias) live in `gm-combat`; this skill owns the feedbac
 | slippery, sluggish, stiff | ground acceleration and deceleration, turn boost, air control | [controls feel](references/controls-feel.md) |
 | missed my jump, ate my input | coyote time, input buffer, corner correction | [controls feel](references/controls-feel.md) |
 | boring pickups, flat combos | rising pickup pitch, combo tier VFX and drum layers | [feedback tiers](references/feedback-tiers.md) |
+| Flat combo callouts in Blobs Versus | Keep one inked hit counter through the chain. Grow its number to a cap. Keep the thick progress bar visible and show partial fill below the trash threshold. | 2026-12-16, card `pr-look-core-3183-combo-r3`. [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · [Creator feedback](https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7786262600) |
 | too much, nauseous, noisy | lower tier assignment, shorter shake, fewer channels | [feedback tiers](references/feedback-tiers.md) |
 
 Ask the creator only what a player would notice (gm-design-review); pick the knob yourself.

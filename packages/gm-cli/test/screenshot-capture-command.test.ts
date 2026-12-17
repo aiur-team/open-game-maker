@@ -39,6 +39,7 @@ const original = {
 };
 let dir: string;
 let ctx: GmContext;
+const fetchGame = vi.fn();
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'capture-command-'));
@@ -49,17 +50,26 @@ beforeEach(() => {
   screenshotGame.mockReset().mockResolvedValue(original);
   opened.mockClear();
   browserSession.rejected = false;
+  fetchGame.mockReset().mockImplementation(async () => new Response('{}'));
+  vi.stubGlobal('fetch', fetchGame);
 });
 
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 describe('gm qa screenshot-capture', () => {
-  it('opens the published release in the signed-in app, matching the registered game ID in the frame URL', async () => {
+  it('opens the published release in the signed-in app without restoring or writing player saves', async () => {
     await command.run(ctx, ['blobs', build, sha], { out: 'shots' });
+    expect(fetchGame).toHaveBeenCalledWith(
+      `https://app.test/api/v1/games/${gameId}`,
+      expect.objectContaining({ headers: { cookie: 'n=player' }, redirect: 'manual' }),
+    );
     expect(opened).toHaveBeenCalledWith(
       `https://games.test/g/${gameId}/${build}/`,
       {
-        url: `https://app.test/g/${gameId}?mode=play`,
+        url: `https://app.test/g/${gameId}?mode=play&test=1&fresh=1`,
         cookie: { name: 'n', value: 'player', url: 'https://app.test' },
         waitForLoading: true,
       },
@@ -93,6 +103,35 @@ describe('gm qa screenshot-capture', () => {
     rmSync(join(dir, 'qa-health-player.env'));
     await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toBeInstanceOf(
       ScreenshotSessionError,
+    );
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('requests session renewal when the app API rejects the cookie before opening the browser', async () => {
+    fetchGame.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toBeInstanceOf(
+      ScreenshotSessionError,
+    );
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('reports an unavailable private game before opening the browser', async () => {
+    screenshotGame.mockResolvedValue({ ...original, visibility: 'private', releaseState: 'coming_soon' });
+    fetchGame.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toThrow(
+      'QA maker could not open game details (HTTP 404)',
+    );
+    expect(fetchGame).toHaveBeenCalledWith(
+      `https://app.test/api/v1/games/${gameId}`,
+      expect.objectContaining({ headers: { cookie: 'n=v' } }),
+    );
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('omits credential values from transport errors', async () => {
+    fetchGame.mockRejectedValue(new TypeError('invalid Cookie header: n=player'));
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toThrow(
+      /^could not reach signed-in game details$/,
     );
     expect(opened).not.toHaveBeenCalled();
   });

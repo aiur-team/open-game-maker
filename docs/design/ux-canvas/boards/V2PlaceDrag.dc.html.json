@@ -1,0 +1,14 @@
+{
+  "id": "V2PlaceDrag.dc.html",
+  "order": 317440,
+  "board": {
+    "x": 0,
+    "y": 7480,
+    "w": 390,
+    "h": 844,
+    "title": "Place 1 · drag the Goblin Brute",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

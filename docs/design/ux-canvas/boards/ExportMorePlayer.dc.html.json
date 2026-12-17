@@ -1,0 +1,13 @@
+{
+  "id": "ExportMorePlayer.dc.html",
+  "order": 285696,
+  "board": {
+    "x": 9572,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game settings: player, Download only",
+    "page": "handheld",
+    "is_interactive": true
+  }
+}

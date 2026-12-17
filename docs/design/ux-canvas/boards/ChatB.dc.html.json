@@ -1,0 +1,13 @@
+{
+  "id": "ChatB.dc.html",
+  "order": 95232,
+  "board": {
+    "x": 470,
+    "y": 15410,
+    "w": 390,
+    "h": 844,
+    "title": "Editor chat B: full screen",
+    "page": "archive",
+    "radius": 38
+  }
+}

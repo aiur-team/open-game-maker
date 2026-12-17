@@ -1,0 +1,12 @@
+{
+  "id": "CursorPC.dc.html",
+  "order": 290816,
+  "board": {
+    "x": 4652,
+    "y": 3040,
+    "w": 1440,
+    "h": 900,
+    "title": "PC: WASD, mouse look, click attack and block (#2701)",
+    "page": "handheld"
+  }
+}

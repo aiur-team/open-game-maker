@@ -18,14 +18,16 @@ def status_for(describe: dict) -> str:
 
 
 def merge_describe(card: dict, row: dict, now: str) -> dict:
-    if card["status"] not in ("draft", "measured") or any(
+    neutral_style_fill = card["status"] == "tagged" and row.get("merge_only") and row.get("sf") == "any"
+    if (card["status"] not in ("draft", "measured") and not neutral_style_fill) or any(
         card["provenance"].get(field, {}).get("locked") for field in ("*", "describe")
     ):
         return card
     updated = copy.deepcopy(card)
     describe = updated.setdefault("describe", {})
     provenance = updated["provenance"]
-    for field, value in describe_from_row(row).items():
+    fields = {"style_family": "any"} if neutral_style_fill else describe_from_row(row)
+    for field, value in fields.items():
         path = f"describe.{field}"
         if (not value or provenance.get(path, {}).get("locked") or describe.get(field) == value
                 or (field != "description" and describe.get(field))):

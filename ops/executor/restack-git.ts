@@ -61,9 +61,9 @@ export class RestackConflict extends Error {
 }
 
 export class StackChanged extends Error {}
-export class AlreadyReconciled extends Error {}
 
 const bridgeMessage = 'OGM: preserve restack ancestry';
+const refreshMessage = 'Refresh checks after restack';
 
 function mergeBase(repo: string, left: string, right: string) {
   const bases = git(repo, 'merge-base', '--all', left, right).split('\n');
@@ -138,8 +138,47 @@ function originalBridgeHead(repo: string, parent: Pull, child: Pull) {
   return original && ancestor(repo, original, child.head.sha) ? original : undefined;
 }
 
+function retainHead(repo: string, rebased: string, original: string) {
+  if (rebased === original)
+    rebased = git(repo, 'commit-tree', `${original}^{tree}`, '-p', original, '-m', refreshMessage);
+  return git(repo, 'commit-tree', `${rebased}^{tree}`, '-p', rebased, '-p', original, '-m', bridgeMessage);
+}
+
+function refreshReconciledStack(repo: string, main: string, stack: Pull[]): Update[] {
+  const updated = new Map<string, Update>();
+  for (const [index, pull] of stack.entries()) {
+    let target = main;
+    if (index > 0) {
+      const parent = updated.get(pull.base.ref);
+      if (
+        !parent ||
+        updated.has(pull.head.ref) ||
+        pull.base.sha !== parent.pull.head.sha ||
+        !ancestor(repo, parent.pull.head.sha, pull.head.sha)
+      )
+        throw new StackChanged(`PR #${pull.number} does not contain its current parent head`);
+      target = parent.next;
+    }
+    let rebased = pull.head.sha;
+    if (!ancestor(repo, target, pull.head.sha)) {
+      // Preserve existing merge resolutions and put the integrated changes on the new first-parent path.
+      let tree: string;
+      try {
+        tree = git(repo, 'merge-tree', '--write-tree', target, pull.head.sha);
+      } catch (error) {
+        if (error instanceof Error && 'status' in error && error.status === 1) throw new RestackConflict(pull);
+        throw error;
+      }
+      rebased = git(repo, 'commit-tree', tree, '-p', target, '-m', refreshMessage);
+    }
+    updated.set(pull.head.ref, { pull, next: retainHead(repo, rebased, pull.head.sha) });
+  }
+  return [...updated.values()];
+}
+
 export function prepareStack(state: string, remote: string, main: string, parent: Pull, stack: Pull[]) {
   const repo = mkdtempSync(join(state, 'restack-'));
+  const dispose = () => rmSync(repo, { recursive: true, force: true });
   try {
     git(repo, 'init', '-q', '--template=');
     const refs = [parent, ...stack].map((pull) => `refs/pull/${pull.number}/head:refs/restack/${pull.number}`);
@@ -160,19 +199,7 @@ export function prepareStack(state: string, remote: string, main: string, parent
     )
       throw new StackChanged('merged parent changes are not present on main');
     if (stack[0].base.ref === 'main' && ancestor(repo, parent.merge_commit_sha, stack[0].head.sha)) {
-      const proven = new Map([[stack[0].head.ref, stack[0]]]);
-      for (const pull of stack.slice(1)) {
-        const declaredParent = proven.get(pull.base.ref);
-        if (
-          !declaredParent ||
-          proven.has(pull.head.ref) ||
-          pull.base.sha !== declaredParent.head.sha ||
-          !ancestor(repo, declaredParent.head.sha, pull.head.sha)
-        )
-          throw new StackChanged(`PR #${pull.number} does not contain its current parent head`);
-        proven.set(pull.head.ref, pull);
-      }
-      throw new AlreadyReconciled('the parent merge is already in the PR head');
+      return { repo, updates: refreshReconciledStack(repo, main, stack), dispose };
     }
     let originalParent = parent.head.sha;
     if (!ancestor(repo, parent.head.sha, stack[0].head.sha)) {
@@ -209,29 +236,15 @@ export function prepareStack(state: string, remote: string, main: string, parent
         if (git(repo, 'diff', '--name-only', '--diff-filter=U')) throw new RestackConflict(pull);
         throw error;
       }
-      let rebased = git(repo, 'rev-parse', 'HEAD');
-      if (rebased === pull.head.sha) {
-        rebased = git(repo, 'commit-tree', `${rebased}^{tree}`, '-p', rebased, '-m', 'Refresh checks after restack');
-      }
-      const head = git(
-        repo,
-        'commit-tree',
-        `${rebased}^{tree}`,
-        '-p',
-        rebased,
-        '-p',
-        pull.head.sha,
-        '-m',
-        bridgeMessage,
-      );
+      const head = retainHead(repo, git(repo, 'rev-parse', 'HEAD'), pull.head.sha);
       if (!ancestor(repo, target, head)) throw new Error(`PR #${pull.number} did not retain its new base`);
       if (!ancestor(repo, pull.head.sha, head)) throw new Error(`PR #${pull.number} did not retain its previous head`);
       next.set(pull.head.ref, head);
       updates.push({ pull, next: head });
     }
-    return { repo, updates, dispose: () => rmSync(repo, { recursive: true, force: true }) };
+    return { repo, updates, dispose };
   } catch (error) {
-    rmSync(repo, { recursive: true, force: true });
+    dispose();
     throw error;
   }
 }

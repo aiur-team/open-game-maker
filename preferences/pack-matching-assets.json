@@ -1,0 +1,16 @@
+{
+  "id": "pack-matching-assets",
+  "date": "2026-12-16",
+  "quote": "Either way, improve our ability and flow for generating new pack assets and bake off different skills and tools approaches",
+  "source": "https://github.com/its-everdred/open-games/issues/1910#issuecomment-7786383282",
+  "scope": "all",
+  "topic": "resources-before-scratch.pack-matching",
+  "value": "pack-inventory-then-style-matched-bakeoff",
+  "owner_ticket": 3241,
+  "compatible_with": ["resources-before-scratch", "mock-bakeoff-size"],
+  "check": {
+    "kind": "review-only",
+    "reason": "The workpad names the missing piece after pack inventory. The review card shows the approaches at game scale beside untouched originals with style scores and a visual verdict."
+  },
+  "status": "active"
+}
