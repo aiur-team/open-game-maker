@@ -207,12 +207,13 @@ playwright menus menu_rows e2e/game-menu.spec.ts e2e/studio-menu.spec.ts
 prod() {
   local name=$1 table=$2 scope=$3 surface=$4 check=$5 writes=$6
   shift 6
-  local log=$logs/$name.log result=fail detail rc
+  local log=$logs/$name.log result=fail detail rc where=prod
   local check_limit=$limit
+  [[ $name != voice ]] || where='tailnet preview'
   [[ $name != game-health ]] || check_limit=0
   [[ $name != catalogue ]] || check_limit=${OGM_QA_CATALOGUE_TIMEOUT_SEC:-0}
   if [[ $name != session && $session_rc != 0 ]]; then
-    record "$table" "$scope" "$surface" "$check" prod fail "no QA session (see logs/session.log)" "$writes"
+    record "$table" "$scope" "$surface" "$check" "$where" fail "no QA session (see logs/session.log)" "$writes"
     return
   fi
   (cd "$repo" && timeout --kill-after=30 "$check_limit" "$@") > "$log" 2>&1
@@ -220,7 +221,7 @@ prod() {
   ((rc == 0)) && result=pass
   [[ $name != game-health || ( $rc != 3 && $rc != 75 ) ]] || result=skip
   detail=$(summary "$log")
-  record "$table" "$scope" "$surface" "$check" prod "$result" "${detail:-exit $rc}" "$writes"
+  record "$table" "$scope" "$surface" "$check" "$where" "$result" "${detail:-exit $rc}" "$writes"
 }
 
 session_rc=0
@@ -234,7 +235,7 @@ prod signin app S9 sign-in "QA browser sign-in" \
   "$bin/ogm-qa-signin"
 prod voice app S2 "New Game, edit chat" "dictation and two-way voice" \
   "seeds and then removes a QA-only New Game draft; stores the QA account's voice turns in its own game" \
-  $gm qa voice-e2e --sha "$short" --out "$repo/assets-local/review/app/voice-e2e/$short"
+  $gm qa voice-e2e --out "$out/voice-e2e"
 prod review app S3 review "review round end to end" \
   "answers a review round on the QA account's own game" \
   $gm qa review-e2e --sha "$short" --out "$repo/assets-local/review/app/qa-e2e/$short"
