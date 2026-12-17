@@ -81,7 +81,8 @@ it('authorizes each preview byte request and never sends a browser bearer URL to
     expect((await app.request(path, { headers: { ...headers, 'sec-fetch-site': 'cross-site' } })).status).toBe(404);
     expect((await app.request(path)).status).toBe(404);
     hasCreatorAccess = false;
-    expect((await app.request(path, { headers })).status).toBe(404);
+    /* Previews follow Play access (Kevin 2026-12-17); the owner still plays their own game as a player. */
+    expect((await app.request(path, { headers })).status).toBe(200);
     hasCreatorAccess = true;
     await writeFile(
       join(directory, '123.json'),

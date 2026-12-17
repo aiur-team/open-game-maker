@@ -27,8 +27,8 @@ const HISTORY = [
 /* Retired access vocabulary: family members, roles, scopes, invites, budgets and caps, a person's family, the old routes. */
 const ACCESS_WORDING = [
   String.raw`\bfamil(y|ies)[- ](members?|players?|admins?|owners?|invites?|invitations?|accounts?|only|scope|budgets?|catalog(ue)?|sessions?|roles?|membership|games?|or friends|or invite-only|visible|caps?|cost|unit|era|local|pass|shortcut|rows?|access|reset|slots?|calendar|gate)\b|\bfamily[- ]readers?\b|\bfamily reads\b`,
-  String.raw`\b(my|our|kevin['’]s|creator['’]s|caller['’]s|join(ing)? the|private|across) famil(y|ies)\b|\bno families\b|\bno family(?=[:;).,]| \(| to join)`,
-  String.raw`\bfamil(y|ies)['’]s? (games?|spend|reservation|private|instance|job|platform|own calendar)\b`,
+  String.raw`\b(my|our|kevin[^\s\w]{1,3}s|creator[^\s\w]{1,3}s|caller[^\s\w]{1,3}s|join(ing)? the|private|across) famil(y|ies)\b|\bno families\b|\bno family(?=[:;).,]| \(| to join)`,
+  String.raw`\bfamil(y|ies)(?:[^\s\w]{1,3}s)? (games?|spend|reservation|private|instance|job|platform|own calendar)\b`,
   String.raw`\bfamilies (see|play)\b|\b(are|gone with) families\b|\b(maker for|scoped to) a family\b`,
   String.raw`(api/v1|['"\x60 ])/families\b`,
   String.raw`\b(asUser|useCreatorCommands)\(['"]family['"]|\x60family\x60 too`,
@@ -41,7 +41,7 @@ const WEB_TEXT = [
   String.raw`\x60[^\x60\n\$\{\}]*\s[^\x60\n\$\{\}]*\bfamil(y|ies)\b[^\x60\n\$\{\}]*\x60`,
   String.raw`>[^<{}\n]*\bfamil(y|ies)\b[^<{}\n]*<`,
   /* A line of bare JSX text: three or more plain words, so code such as `return family` stays out. */
-  String.raw`^(?=[^\n]*\bfamil(y|ies)\b)\s+[A-Za-z]+(?:[ \t]+[\w'’,.!?-]+){2,}[ \t]*$`,
+  String.raw`^(?=[^\n]*\bfamil(y|ies)\b)\s+[A-Za-z]+(?:[ \t]+[^\s<>{}=;()\x60"]+){2,}[ \t]*$`,
 ].join('|');
 
 function grep(pattern: string, paths: readonly string[]): string[] {
@@ -49,8 +49,6 @@ function grep(pattern: string, paths: readonly string[]): string[] {
     return execFileSync('git', ['grep', '-n', '-I', '-i', '-P', pattern, '--', ...paths], {
       cwd: root,
       encoding: 'utf8',
-      /* PCRE reads the curly apostrophe as UTF-8 only under a UTF-8 locale. */
-      env: { ...process.env, LC_ALL: 'C.UTF-8' },
     })
       .split('\n')
       .filter(Boolean);
@@ -83,6 +81,7 @@ describe('no family access concept', () => {
       "usable in this family's games",
       "another family's platform admin",
       'a family or invite-only game',
+      'shared with Kevin’s family',
       'lists family-visible games',
       'retains a family cost cap',
       'converts to the family unit',
