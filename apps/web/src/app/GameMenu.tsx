@@ -12,7 +12,7 @@ import {
   type SetStateAction,
 } from 'react';
 
-import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/BugComposer';
+import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/bug-capture';
 
 export type GameMenuAction = {
   id: string;
@@ -36,6 +36,11 @@ export type GameMenuControls = {
     readLog(): string;
     captureStills(): Promise<BugCapture[]>;
     captureReplay?(): Promise<BugReplay | undefined>;
+    gameTitle?: string;
+    version?: string;
+    privateIssue?: boolean;
+    errorCount?(): number;
+    dictationOwner?: { gameId: string; creatorId: string };
   };
   /** The game is on its own menu screen (`host.pause.visible` false). */
   hideButton?: boolean;

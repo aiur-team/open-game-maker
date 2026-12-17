@@ -1,0 +1,15 @@
+{
+  "id": "approved-media-final",
+  "date": "2026-12-12",
+  "quote": "this is duplicate, we already had a trailer for this game which was better, find it",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3259",
+  "scope": "all",
+  "topic": "approved-media-final",
+  "value": "keep-creator-supplied-or-approved-media-until-an-explicit-replacement-request",
+  "owner_ticket": 3259,
+  "check": {
+    "kind": "review-only",
+    "reason": "gm check approved-state checks locked bytes. A reviewer verifies the request explicitly authorizes replacement and that existing supplied media is recorded."
+  },
+  "status": "active"
+}

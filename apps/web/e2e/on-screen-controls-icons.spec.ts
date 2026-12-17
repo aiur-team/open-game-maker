@@ -1,10 +1,15 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState, gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
+
+function waitForSettings(page: Page): Promise<void> {
+  // The signed-in route mounts after the document commits.
+  return page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+}
 
 async function background(button: Locator) {
   return button.evaluate((element) => {
@@ -14,6 +19,7 @@ async function background(button: Locator) {
 }
 
 test('in-game controls share the board text modes and saved selection', async ({ page, hasTouch }) => {
+  test.slow(); // The game frame connects before a second full shell navigation.
   await page.setViewportSize({ width: 360, height: 740 });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
@@ -52,7 +58,8 @@ test('in-game controls share the board text modes and saved selection', async ({
   else await hide.click();
   await expect(hide).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('button', { name: 'Left' })).toBeDisabled();
-  await page.goto('/settings');
+  await page.goto('/settings', { waitUntil: 'commit' });
+  await waitForSettings(page);
   await expect(page.getByRole('group', { name: 'On-screen' }).getByRole('button', { name: 'Hide' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -71,7 +78,8 @@ for (const size of [
       const url = new URL(route.request().url());
       return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
     });
-    await page.goto('/settings');
+    await page.goto('/settings', { waitUntil: 'commit' });
+    await waitForSettings(page);
 
     const controls = page.getByRole('group', { name: 'On-screen' });
     const automatic = controls.getByRole('button', { name: 'Auto', exact: true });
@@ -110,7 +118,8 @@ for (const size of [
       if (value === 'hide') await expect(page.getByRole('button', { name: 'Left' })).toBeDisabled();
       else await expect(page.getByRole('button', { name: 'Left' })).toBeEnabled();
     }
-    await page.reload();
+    await page.reload({ waitUntil: 'commit' });
+    await waitForSettings(page);
     await expect(hide).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Left' })).toBeDisabled();
     await automatic.focus();
@@ -129,7 +138,8 @@ test('the largest text size keeps the On-screen segments inside their row on a n
     const url = new URL(route.request().url());
     return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
   });
-  await page.goto('/settings');
+  await page.goto('/settings', { waitUntil: 'commit' });
+  await waitForSettings(page);
 
   const controls = page.getByRole('group', { name: 'On-screen' });
   await expect(controls).toBeVisible({ timeout: 4000 });

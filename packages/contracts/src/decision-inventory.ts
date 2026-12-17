@@ -1,4 +1,59 @@
 import { z } from 'zod';
+import { scenarioNameSchema } from './game-manifest-fields.js';
+import { VIEWPORT_IDS } from './image-slots.js';
+
+const SavedHead = z.string().regex(/^[a-f0-9]{40}$/u);
+const Sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
+const SavedBlob = z.templateLiteral(['sha256:', Sha256]);
+const Name = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/u);
+const ApprovalPath = z.string().regex(/^(?!\.?\.?\/)(?!.*(?:\/|^)\.{1,2}(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/u);
+const PriorDecision = z.string().min(1).max(80);
+
+export const ApprovedCapture = z.strictObject({
+  screen: Name,
+  scenario: scenarioNameSchema,
+  viewport: z.enum(VIEWPORT_IDS),
+  seed: z.int().min(0).max(4_294_967_295).optional(),
+  settle_ms: z.int().min(0).max(60_000).optional(),
+});
+
+export const ApprovedState = ApprovedCapture.extend({
+  head: SavedHead,
+  still: SavedBlob,
+  clip: SavedBlob.optional(),
+  paths: z.array(ApprovalPath).min(1),
+  elements: z
+    .array(
+      z.strictObject({
+        id: Name,
+        x: z.int().nonnegative(),
+        y: z.int().nonnegative(),
+        w: z.int().positive(),
+        h: z.int().positive(),
+      }),
+    )
+    .min(1),
+  replaces: PriorDecision.optional(),
+}).refine(({ elements }) => new Set(elements.map(({ id }) => id)).size === elements.length, {
+  path: ['elements'],
+  message: 'approved element ids must be unique',
+});
+
+export const ApprovedMedia = z
+  .strictObject({
+    kind: z.enum(['trailer', 'logo', 'image']),
+    head: SavedHead,
+    path: ApprovalPath,
+    sha256: Sha256,
+    source: ApprovalPath.optional(),
+    slot: z.enum(['thumbnail', 'loading-landscape', 'loading-portrait']).optional(),
+    replaces: PriorDecision.optional(),
+  })
+  .refine(({ kind, slot }) => !slot || kind === 'image', { path: ['slot'], message: 'only images have a slot' });
+
+export type ApprovedState = z.infer<typeof ApprovedState>;
+export type ApprovedMedia = z.infer<typeof ApprovedMedia>;
+export type ApprovedCapture = z.infer<typeof ApprovedCapture>;
 
 const DecisionOption = z
   .object({
@@ -76,6 +131,8 @@ export const CreatorDecision = z
       .strict()
       .optional(),
     parity_exception: ParityException.optional(),
+    approved_state: ApprovedState.optional(),
+    approved_media: ApprovedMedia.optional(),
   })
   .passthrough()
   .superRefine((entry, ctx) => {
@@ -88,6 +145,14 @@ export const CreatorDecision = z
       ctx.addIssue({ code: 'custom', path: ['answer'], message: 'answered decisions need answer and answered_at' });
     if (entry.status !== 'answered' && (entry.answer !== null || entry.answered_at !== null))
       ctx.addIssue({ code: 'custom', path: ['answer'], message: 'unanswered decisions need null answer fields' });
+    if ((entry.approved_state || entry.approved_media) && (entry.status !== 'answered' || !entry.answer_source))
+      ctx.addIssue({ code: 'custom', path: ['answer_source'], message: 'a lock requires a sourced creator answer' });
+    if (entry.approved_state && entry.approved_media)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['approved_media'],
+        message: 'record the screen and media approvals separately',
+      });
     const optionAnswer =
       entry.answer &&
       entry.options.some((option) => entry.answer === option.label || entry.answer?.startsWith(`${option.label}:`));

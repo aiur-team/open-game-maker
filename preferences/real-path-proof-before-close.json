@@ -1,0 +1,15 @@
+{
+  "id": "real-path-proof-before-close",
+  "date": "2026-12-17",
+  "quote": "never seen any confirmation",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3259",
+  "scope": "all",
+  "topic": "real-path-proof-before-close",
+  "value": "link-a-signed-in-preview-or-phone-recording-in-the-closing-comment",
+  "owner_ticket": 3259,
+  "check": {
+    "kind": "review-only",
+    "reason": "The PR and review close checks keep proof-gated work open until it has a closing-comment link. A reviewer watches the recording to confirm the journey works."
+  },
+  "status": "active"
+}

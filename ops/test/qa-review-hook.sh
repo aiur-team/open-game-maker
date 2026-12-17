@@ -92,6 +92,11 @@ printf '#!/usr/bin/env bash\necho rooms >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_R
 chmod +x "$scratch/rooms"
 export OGM_QA_ROOMS=$scratch/rooms
 attention=$scratch/attention
+export OGM_QA_APP_ORIGIN=https://preview.example.test OGM_TEST_PREVIEW_SHA=1234567890123456789012345678901234567890
+printf '%s\n' '#!/usr/bin/env bash' '[[ ${!#} == "$OGM_QA_APP_ORIGIN/ogm-build.json" ]] || exit 1' \
+  'printf "{\"sha\":\"%s\"}\n" "$OGM_TEST_PREVIEW_SHA"' > "$scratch/curl"
+chmod +x "$scratch/curl"
+export PATH=$scratch:$PATH
 
 source "$test_dir/fixtures/qa-review-hook/retry.sh"
 
@@ -159,13 +164,13 @@ assert_eq 1 "$rc" 'a failed rooms journey fails the deploy hook'
 assert_grep 'qa-rooms-e2e failed on' "$attention"
 rm -f "$attention"
 
-# Each New Game dependency triggers its smoke, and the daily run does so without a change.
+# Each New Game dependency triggers preflight, and the daily run does so without a change.
 for path in templates/game-2d/src/main.ts packages/game-repo-template/src/repo.ts services/api/src/games/routes.ts services/commit/src/server.ts; do
   from=$(git -C "$stack" rev-parse HEAD)
   to=$(commit "$path")
   : > "$scratch/calls"
   OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" > /dev/null
-  assert_grep 'qa new-game-e2e' "$scratch/calls"
+  assert_eq 1 "$(grep -Fxc 'qa new-game-e2e --preflight' "$scratch/calls")" 'the deploy runs read-only New Game preflight'
 done
 # A games-serving change runs the cache check and logs/alerts failures independently of New Game.
 from=$(git -C "$stack" rev-parse HEAD)
@@ -203,14 +208,14 @@ assert_grep 'exit=1 qa-games-cache' "$OGM_QA_ROOT/games-cache/$short.log"
 : > "$attention"
 : > "$scratch/calls"
 OGM_TEST_RC=0 "$hook" "$to" "$to" --daily --repo "$stack" > /dev/null
-assert_grep 'qa new-game-e2e' "$scratch/calls"
+assert_eq 1 "$(grep -Fxc 'qa new-game-e2e --preflight' "$scratch/calls")" 'the daily run checks setup without creating games'
 : > "$scratch/calls"
 set +e
 OGM_TEST_RC=1 "$hook" "$to" "$to" --daily --repo "$stack" > /dev/null
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a failing daily smoke fails'
-assert_grep 'qa-new-game-e2e failed on' "$attention"
+assert_eq 1 "$rc" 'a failing daily preflight fails'
+assert_grep 'qa-new-game-preflight failed on' "$attention"
 rm -f "$attention"
 : > "$scratch/calls"
 
@@ -388,71 +393,65 @@ for path in apps/web/src/features/build-chat/AiurComposer.tsx services/api/src/b
   from=$(git -C "$stack" rev-parse HEAD)
   to=$(commit "$path")
   : > "$scratch/calls"
-  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" > /dev/null
+  OGM_TEST_RC=0 OGM_TEST_PREVIEW_SHA=$to "$hook" "$from" "$to" --repo "$stack" > /dev/null
   assert_grep 'qa ticket-chat' "$scratch/calls"
 done
 
-# A voice path changed (#879): the voice E2E runs, after a fresh session, with its own stills folder.
+preview_short=${OGM_TEST_PREVIEW_SHA:0:12}
+voice_args="--origin $OGM_QA_APP_ORIGIN --sha $OGM_TEST_PREVIEW_SHA"
+voice_runs() {
+  printf '%s\n' "qa voice-e2e --browser chromium $voice_args --out $stack/assets-local/review/app/voice-e2e/$preview_short-$1" \
+    "qa voice-e2e --browser webkit $voice_args --out $stack/assets-local/review/app/voice-e2e-webkit/$preview_short-$1"
+}
 from=$(git -C "$stack" rev-parse HEAD)
 to=$(commit services/voice-host/lib/ogm_voice/transport.ex)
-short=$(git -C "$stack" rev-parse --short=12 "$to")
 : > "$scratch/calls"
 OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
-assert_eq "session
-qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short
-qa voice-e2e --browser webkit --sha $short --out $stack/assets-local/review/app/voice-e2e-webkit/$short" "$(cat "$scratch/calls")" 'voice deploy runs the voice E2E in Chromium and in WebKit (iPhone)'
-assert_eq 'exit=0 qa-voice-e2e
-exit=0 qa-voice-webkit-e2e
-exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'passes both voice result lines on'
-
-# Every voice path CI watches triggers it too: the hook and the voice host job read the same list.
+assert_eq "$(printf '%s\n' session "$(voice_runs "${to:0:12}")")" "$(cat "$scratch/calls")" 'both browsers use the served preview SHA'
+assert_eq "$(printf 'exit=0 %s\n' qa-voice-e2e qa-voice-webkit-e2e qa-paid-apis)" "$(cat "$scratch/out")" 'passes both voice result lines on'
 while read -r path; do
   [[ $path == */ ]] && path=${path}x.ts
   from=$(git -C "$stack" rev-parse HEAD)
   to=$(commit "$path")
   : > "$scratch/calls"
-  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" > /dev/null
+  OGM_TEST_RC=0 OGM_TEST_PREVIEW_SHA=$to "$hook" "$from" "$to" --repo "$stack" > /dev/null
   assert_grep 'qa voice-e2e' "$scratch/calls"
 done < "$repo/ops/voice-paths"
-
 # A deploy touching both runs both on one session; a failing voice run wakes the Executor with its own line.
 from=$(git -C "$stack" rev-parse HEAD)
-mkdir -p "$stack/packages/voice-client/src"
+mkdir -p "$stack/services/voice-host/lib"
 printf '%s\n' "$RANDOM" >> "$stack/apps/web/src/routes/review/RoundReviews.tsx"
-printf '%s\n' "$RANDOM" >> "$stack/packages/voice-client/src/client.ts"
+printf '%s\n' "$RANDOM" >> "$stack/services/voice-host/lib/client.ex"
 git -C "$stack" add -A
 git -C "$stack" -c user.name=t -c user.email=t@example.test commit -qm both
 to=$(git -C "$stack" rev-parse HEAD)
 short=$(git -C "$stack" rev-parse --short=12 "$to")
 : > "$scratch/calls"
 : > "$attention"
-set +e
-OGM_TEST_RC=0 OGM_TEST_RC_VOICE=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
-rc=$?
-set -e
+rc=0
+OGM_TEST_RC=0 OGM_TEST_RC_VOICE=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out" || rc=$?
 assert_eq 1 "$rc" 'a failing voice E2E exits 1'
-assert_eq "session
-qa review-e2e --creator-only --sha $short --out $stack/assets-local/review/app/qa-e2e/$short
-qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short
-qa voice-e2e --browser webkit --sha $short --out $stack/assets-local/review/app/voice-e2e-webkit/$short" "$(cat "$scratch/calls")" 'all runs, one session'
-assert_eq "exit=0 qa-review-creator-e2e
-exit=1 qa-voice-e2e
-exit=1 qa-voice-webkit-e2e
-exit=0 qa-paid-apis" "$(cat "$scratch/out")" 'every result line'
+review_run="qa review-e2e --creator-only --sha $short --out $stack/assets-local/review/app/qa-e2e/$short"
+assert_eq "$(printf '%s\n' session "$review_run" "$(voice_runs "$short")")" "$(cat "$scratch/calls")" 'all runs share a session and review uses stack SHA'
+assert_eq "$(printf '%s\n' 'exit=0 qa-review-creator-e2e' 'exit=1 qa-voice-e2e' 'exit=1 qa-voice-webkit-e2e' 'exit=0 qa-paid-apis')" "$(cat "$scratch/out")" 'every result line'
 assert_eq 2 "$(wc -l < "$attention")" 'only the failing runs wake the Executor'
-assert_grep "qa-voice-e2e failed on $short (exit 1): $OGM_QA_ROOT/voice-e2e/$short.log" "$attention"
-assert_grep "qa-voice-webkit-e2e failed on $short (exit 1): $OGM_QA_ROOT/voice-webkit-e2e/$short.log" "$attention"
-
+assert_grep "qa-voice-e2e failed on $preview_short (exit 1): $OGM_QA_ROOT/voice-e2e/$preview_short-$short.log" "$attention"
+assert_grep "qa-voice-webkit-e2e failed on $preview_short (exit 1): $OGM_QA_ROOT/voice-webkit-e2e/$preview_short-$short.log" "$attention"
+# A missing revision prevents both paid calls and leaves independent checks running.
+: > "$scratch/calls"; : > "$attention"; rc=0
+OGM_TEST_RC=0 OGM_TEST_PREVIEW_SHA=invalid "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out" 2> "$scratch/err" || rc=$?
+assert_eq 1 "$rc" 'an invalid preview marker fails the hook'
+assert_eq "$(printf '%s\n' session "$review_run")" "$(cat "$scratch/calls")" 'an invalid marker leaves the review check running'
+assert_grep 'could not read the deployed preview SHA' "$attention"
+source "$test_dir/fixtures/qa-review-hook/preview-voice.sh"
 # A run that hangs is cut off, fails, and wakes the Executor rather than holding the next deploy's check.
 printf '#!/usr/bin/env bash\nsleep 30\n' > "$scratch/hang"
 chmod +x "$scratch/hang"
 from=$(git -C "$stack" rev-parse HEAD)
 to=$(commit packages/voice-client/src/dictation.ts)
 : > "$attention"
-set +e
-OGM_QA_GM=$scratch/hang OGM_QA_TIMEOUT_SEC=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
-rc=$?
-set -e
+rc=0
+OGM_QA_GM=$scratch/hang OGM_QA_TIMEOUT_SEC=1 OGM_TEST_PREVIEW_SHA=$to "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out" || rc=$?
 assert_eq 1 "$rc" 'a hung E2E fails'
 assert_grep 'exit=124 qa-voice-e2e' "$scratch/out"
 assert_grep 'qa-voice-e2e failed on' "$attention"
@@ -517,7 +516,7 @@ for path in \
   apps/web/src/components/glass/asset-browser/GlassAssetBrowser.tsx \
   packages/asset-cards/data/style-families.json \
   services/api/src/app/principal.ts; do
-  from=$to
+  from=$(git -C "$stack" rev-parse HEAD)
   to=$(commit "$path")
   : > "$scratch/calls"
   OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
