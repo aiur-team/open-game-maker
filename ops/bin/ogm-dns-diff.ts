@@ -1,4 +1,5 @@
 // Resolve every record of a BIND zone file against one nameserver and report each rrset that differs.
+// It checks only the names and types in the file: a record that exists on the server but not in the file goes unseen.
 // Usage: ogm-dns-diff --server <nameserver> <zone file>. Exit 0 = match, 1 = differences, 2 = error.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -57,7 +58,7 @@ function normalize(type: string, tokens: string[], origin: string): string {
   return tokens.join(' ').toLowerCase();
 }
 
-function parseZone(text: string): Rrset[] {
+function parseZone(text: string): { origin: string; sets: Rrset[] } {
   const sets = new Map<string, Rrset>();
   let origin = '';
   let owner = '';
@@ -87,20 +88,38 @@ function parseZone(text: string): Rrset[] {
       throw new Error(`line ${index + 1}: ${(error as Error).message}`);
     }
   });
-  return [...sets.values()];
+  if (!origin) throw new Error('no $ORIGIN line');
+  if (sets.size === 0) throw new Error('no records to compare');
+  return { origin, sets: [...sets.values()] };
 }
 
-function resolve(server: string, set: Rrset): Set<string> {
-  let out: string;
+function dig(server: string, name: string, type: string, mode: string[]): string {
   try {
-    out = execFileSync('dig', ['+short', '+norecurse', '+time=3', '+tries=2', `@${server}`, set.name, set.type], {
+    return execFileSync('dig', [...mode, '+norecurse', '+time=3', '+tries=2', `@${server}`, name, type], {
       encoding: 'utf8',
     });
   } catch (error) {
     const { status, stdout, stderr } = error as { status: number | null; stdout?: string; stderr?: string };
     const detail = `${stdout ?? ''}${stderr ?? ''}`.trim();
-    throw new Error(`dig ${set.name} ${set.type} @${server} exited ${status}: ${detail}`);
+    throw new Error(`dig ${name} ${type} @${server} exited ${status}: ${detail}`);
   }
+}
+
+/* An empty answer from a server that does not serve the zone (REFUSED, a referral) would read as "every record
+   missing"; require an authoritative NOERROR for the zone's SOA first. */
+function assertAuthoritative(server: string, origin: string): void {
+  const header = dig(server, origin, 'SOA', ['+noall', '+comments']);
+  const status = /status: (\w+)/u.exec(header)?.[1];
+  const flags = /flags:([^;]*);/u.exec(header)?.[1].trim().split(/\s+/u) ?? [];
+  if (status !== 'NOERROR' || !flags.includes('aa')) {
+    throw new Error(
+      `${server} is not authoritative for ${origin} (status ${status ?? 'none'}, flags ${flags.join(' ')})`,
+    );
+  }
+}
+
+function resolve(server: string, set: Rrset): Set<string> {
+  const out = dig(server, set.name, set.type, ['+short']);
   const lines = out.split('\n').filter((line) => line.trim() !== '');
   const bad = lines.find((line) => line.startsWith(';'));
   if (bad) throw new Error(`dig ${set.name} ${set.type} @${server}: ${bad}`);
@@ -113,11 +132,17 @@ function main(): void {
     allowPositionals: true,
   });
   if (!values.server || positionals.length !== 1) fail('usage: ogm-dns-diff --server <nameserver> <zone file>');
-  let sets: Rrset[];
+  let zone: { origin: string; sets: Rrset[] };
   try {
-    sets = parseZone(readFileSync(positionals[0], 'utf8'));
+    zone = parseZone(readFileSync(positionals[0], 'utf8'));
   } catch (error) {
     fail(`${positionals[0]}: ${(error as Error).message}`);
+  }
+  const { origin, sets } = zone;
+  try {
+    assertAuthoritative(values.server, origin);
+  } catch (error) {
+    fail((error as Error).message);
   }
   let differences = 0;
   for (const set of sets) {

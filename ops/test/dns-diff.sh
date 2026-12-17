@@ -11,11 +11,17 @@ trap 'rm -rf -- "$scratch"' EXIT
 mkdir "$scratch/bin"
 
 # Answers live in $scratch/<server>/<name> <type>; a missing server directory times out like dig does.
+# The SOA header probe (+comments) reads <server>/header, else an authoritative NOERROR.
 cat > "$scratch/bin/dig" << 'SH'
 #!/usr/bin/env bash
 server=${@: -3:1}; name=${@: -2:1}; type=${@: -1}
 dir=$STUB_DNS/${server#@}
 [[ -d $dir ]] || { echo ';; connection timed out; no servers could be reached'; exit 9; }
+if [[ " $* " == *' +comments '* ]]; then
+  cat "$dir/header" 2> /dev/null ||
+    printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n;; flags: qr aa; QUERY: 1, ANSWER: 1\n'
+  exit 0
+fi
 cat "$dir/$name $type" 2> /dev/null || true
 SH
 chmod +x "$scratch/bin/dig"
@@ -68,5 +74,19 @@ printf 'www IN A 192.0.2.9\n' > "$scratch/no-origin"
 status=0
 "$repo/ops/bin/ogm-dns-diff" --server same "$scratch/no-origin" > /dev/null 2> "$scratch/err" || status=$?
 assert_eq 2 "$status" 'a relative name without $ORIGIN must be refused'
+
+answers refused
+printf ';; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 1\n;; flags: qr; QUERY: 1, ANSWER: 0\n' > "$scratch/refused/header"
+status=0
+"$repo/ops/bin/ogm-dns-diff" --server refused "$scratch/zone" > "$scratch/out" 2> "$scratch/err" || status=$?
+assert_eq 2 "$status" 'a server that does not serve the zone (pending zone, wrong host) is an error, not a full diff'
+assert_grep 'not authoritative for example.test.' "$scratch/err"
+assert_not_grep 'DIFF' "$scratch/out"
+
+printf '$ORIGIN example.test.\n; nothing but comments\n' > "$scratch/empty"
+status=0
+"$repo/ops/bin/ogm-dns-diff" --server same "$scratch/empty" > "$scratch/out" 2> "$scratch/err" || status=$?
+assert_eq 2 "$status" 'an empty or truncated zone must never pass as zero differences'
+assert_grep 'no records to compare' "$scratch/err"
 
 echo 'PASS dns-diff'

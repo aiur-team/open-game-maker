@@ -5,7 +5,12 @@ The domain stays registered at Namecheap; only its nameservers move. The records
 serves the DNS, so inbound mail moves to Cloudflare Email Routing at the switch. Outgoing sign-in mail (Resend: `send`,
 `resend._domainkey`, `_dmarc`) needs nothing but the same records.
 
-DNSSEC is off (no DS record at the `.games` registry), so there is nothing to disable before the switch.
+DNSSEC was off on 2026-12-17 (no DS record at the `.games` registry). Recheck right before the switch:
+`dig +short DS makeopen.games @v0n2.nic.games` must print nothing; if it prints a DS record, turn DNSSEC off at Namecheap
+and wait a day first.
+
+`ogm-dns-diff` checks only the names and types in the zone file. A record added at Namecheap later, or at a name nobody
+probed, is invisible to it, so the record list in Namecheap **Advanced DNS** is the inventory to compare against.
 
 ## Email Routing rules
 
@@ -20,7 +25,8 @@ Recreate each Namecheap forward as a Cloudflare custom address. Fill this table 
 ## A day ahead
 
 1. Check the zone file still matches Namecheap: `ops/bin/ogm-dns-diff --server dns1.registrar-servers.com docs/ops/dns/makeopen.games.zone`
-   must print `0 of N rrsets differ`. If a record was added since the export, add it to the zone file first.
+   must print `0 of N rrsets differ`. Then read every row in Namecheap **Advanced DNS** (host records, mail settings)
+   and confirm each is in the zone file; add any that is missing and rerun.
 2. Lower TTLs in Namecheap **Advanced DNS**: set every record to 5 min. Wait out the old TTLs (30 min for most records,
    the `.games` NS delegation itself is 1 h) before the switch.
 
@@ -28,7 +34,8 @@ Recreate each Namecheap forward as a Cloudflare custom address. Fill this table 
 
 1. In Cloudflare, add the site `makeopen.games` on the Free plan; skip the record scan.
 2. **DNS > Records > Import and Export**: import `makeopen.games.zone`. Leave **Proxy imported DNS records** off: every
-   record must be DNS-only (grey cloud) so Netlify keeps serving the site and renewing its certificates.
+   record must be DNS-only (grey cloud) so Netlify keeps serving the site and renewing its certificates. Then set every
+   imported record's TTL to 5 min, so a rollback is not held up by cached Cloudflare answers.
 3. Note the two nameservers Cloudflare assigns (`<name>.ns.cloudflare.com`). They already answer for the pending zone:
    `ops/bin/ogm-dns-diff --server <first>.ns.cloudflare.com docs/ops/dns/makeopen.games.zone`, then the second. Both
    must print `0 of N rrsets differ`. A proxied record shows up here as a CNAME or A difference; un-proxy it.
@@ -54,10 +61,13 @@ Recreate each Namecheap forward as a Cloudflare custom address. Fill this table 
 - Records: `ogm-dns-diff --server <first>.ns.cloudflare.com docs/ops/dns/makeopen.games.zone` now reports exactly two
   differences, the apex MX and the apex TXT (Namecheap forwarding replaced by Email Routing). Anything else is a missed
   record: fix it in Cloudflare.
-- Then update `makeopen.games.zone` to the new MX and SPF so later checks report zero, and raise TTLs back to Auto.
+- Once all of this has held for a day, update `makeopen.games.zone` to the new MX and SPF so later checks report zero,
+  and raise TTLs back to Auto.
 
 ## Rollback
 
 If the site, sign-in mail or forwarding breaks and the fix is not obvious within the hour: in Namecheap set
 **Nameservers** back to **Namecheap BasicDNS**. Its records and forwards were never deleted, so they serve again once
-resolvers drop the Cloudflare answers (the lowered TTLs keep that short). Leave the Cloudflare zone in place to retry.
+resolvers drop the Cloudflare answers: minutes for records with the 5 min TTL, but up to a day for a resolver that cached
+Cloudflare's own NS records. Leave the Cloudflare zone and its records in place during that time, so those resolvers
+still get working answers, and retry from it later.
