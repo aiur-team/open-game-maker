@@ -23,7 +23,7 @@ const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const blob = `${'a'.repeat(64)}.png`;
 
 describe('artifact access', () => {
-  it('lets QA use another family’s private media and revokes it on delisting', async () => {
+  it('lets QA use another owner’s private media and revokes it on delisting', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source, { id: buildId });
     const { app } = await makeApp(deps);

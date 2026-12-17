@@ -37,6 +37,13 @@ export function authorizedReviewGame(c: Context<ApiBindings>): GameRow {
   return findGame(c.get('deps').db, gameId);
 }
 
+// Preview builds are listed to whoever may play the game (Kevin 2026-12-17); QA and review admins read as reviewers.
+export function authorizedPreviewGame(c: Context<ApiBindings>): GameRow {
+  const principal = requirePrincipal(c, ['user']);
+  if (principal.platformRole === 'qa' || isReviewAdmin(c.get('deps'), principal)) return authorizedReviewGame(c);
+  return authorizedGame(c, 'game.play');
+}
+
 // Cross-game activity is private to the owner and platform review administrators.
 export function authorizedActivityGame(c: Context<ApiBindings>): GameRow {
   const game = authorizedReviewGame(c);

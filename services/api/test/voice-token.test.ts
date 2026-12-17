@@ -223,7 +223,7 @@ describe('POST /api/v1/voice/token', () => {
     expect(Date.parse(body.expires_at)).toBe((claims.exp as number) * 1000);
   });
 
-  it("refuses a family member who may not edit the game (403), so the voice host never sees another creator's target", async () => {
+  it("refuses an account that may not edit the game (403), so the voice host never sees another creator's target", async () => {
     const { request, gameId } = await setup();
     const response = await request(sibling, buildTarget(gameId, sibling.userId));
     expect(response.status).toBe(404);

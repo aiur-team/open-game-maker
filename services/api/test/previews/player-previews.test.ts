@@ -1,0 +1,71 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { schema } from '@ogm/db';
+import { expect, it } from 'vitest';
+
+import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
+import { createPreview } from '../../src/previews/store.js';
+import { builtFiles, ids, SHA, TICKET } from '../builds/fixtures.js';
+import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from '../helpers.js';
+
+const owner: TestUser = {
+  kind: 'user',
+  userId: ids.user,
+  email: 'owner@example.test',
+  displayName: 'Owner',
+  platformRole: 'none',
+  capability: 'creator',
+};
+const player: TestUser = { ...owner, userId: 'u_player', email: 'player@example.test', capability: 'player' };
+const stranger: TestUser = { ...player, userId: 'u_stranger', email: 'stranger@example.test' };
+
+// Kevin 2026-12-17: access is per-game play access, and previews show in the Versions menu to whoever may play.
+it('lists, describes and serves a private game preview to a player with Play access only', async () => {
+  const deps = makeDeps();
+  const { app } = await makeApp(deps);
+  seedAccounts(deps, [owner, player, stranger]);
+  installUsers(deps, [owner, player, stranger]);
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: ids.game,
+      ownerId: owner.userId,
+      title: 'Private game',
+      slug: 'private-game',
+      visibility: 'private',
+      repoVisibility: 'private',
+      githubOwner: 'fixture',
+      githubRepo: 'games',
+      githubPath: 'games/private-game',
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  deps.registry.reviewHold = async () => false;
+  const files = join(deps.config.gamesRoot, 'fixture');
+  mkdirSync(files);
+  const archive = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', builtFiles(files), '.']);
+  const { buildId } = await createPreview(deps, ids.game, TICKET, SHA, archive);
+  const list = (userId: string) => app.request(`/api/v1/games/${ids.game}/previews`, { headers: asUser(userId) });
+  const design = (userId: string) =>
+    app.request(`/api/v1/games/${ids.game}/previews/${TICKET}/design?buildId=${buildId}`, { headers: asUser(userId) });
+
+  expect((await list(player.userId)).status).toBe(404);
+  expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(false);
+
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: player.email, access: 'play', updatedBy: owner.userId, updatedAt: 'now' })
+    .run();
+  const listed = await list(player.userId);
+  expect(listed.status).toBe(200);
+  expect(((await listed.json()) as { previews: { buildId: string }[] }).previews).toEqual([
+    expect.objectContaining({ buildId }),
+  ]);
+  expect((await design(player.userId)).status).toBe(200);
+  expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(true);
+
+  expect((await list(stranger.userId)).status).toBe(404);
+  expect((await design(stranger.userId)).status).toBe(404);
+  expect(await authorizedPreview(deps, stranger, ids.game, TICKET, buildId)).toBe(false);
+});

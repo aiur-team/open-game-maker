@@ -5,8 +5,7 @@ import { schema } from '@ogm/db';
 import { isComplete, isServableId } from '@ogm/games-host/layout';
 import type { Principal } from '@ogm/contracts';
 import type { AppDeps } from '../app/types.js';
-import { canAccessDraft } from './grants.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { canPlayPreview } from './grants.js';
 import { currentPreview, previewDirectory, type Preview } from '../previews/store.js';
 import { roundForBuild } from '../review-rounds/store.js';
 
@@ -27,7 +26,7 @@ export async function authorizedPreview(
   )
     return false;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game || (!canAccessDraft(deps, game, principal) && !isReviewAdmin(deps, principal))) return false;
+  if (!game || !canPlayPreview(deps, game, principal)) return false;
   const directory = join(deps.config.gamesRoot, '.previews', gameId);
   const read = async (file: string): Promise<Preview | null> => {
     try {

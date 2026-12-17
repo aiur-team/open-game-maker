@@ -66,7 +66,7 @@ export async function deliverQaReport(
     .where(eq(schema.appMeta.key, `qa-report-authorized:${reportId}`))
     .get();
   const game = report ? deps.db.select().from(schema.games).where(eq(schema.games.id, report.gameId)).get() : undefined;
-  // The reporter must be a maker or admin on the allow list (core#2272: no families).
+  // The reporter must be a maker or admin on the allow list (core#2272).
   const account = report
     ? deps.db
         .select({ role: schema.allowedUsers.role })

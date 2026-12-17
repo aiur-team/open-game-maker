@@ -24,7 +24,7 @@ describe('prototype showcase', () => {
   });
 
   it('shows the real RestoreBound as itself, not under the old placeholder record', () => {
-    // RestoreBound began as an invented showcase tile; the family's real game now owns the slug.
+    // RestoreBound began as an invented showcase tile; the real game now owns the slug.
     const games = mergeShowcase([real('real-restorebound', 'RestoreBound', 'restorebound')]);
     const restorebound = games.filter((game) => game.slug === 'restorebound' || game.title === 'RestoreBound');
     expect(restorebound).toHaveLength(1);

@@ -311,7 +311,7 @@ export const AssetsLockSchema = z
     family: styleFamilyIdSchema,
     pov: povIdSchema,
     /**
-     * Who may play the game. `private` is a family or invite-only game whose builds are served only behind login; a
+     * Who may play the game. `private` is an invite-only game whose builds are served only behind login; a
      * `public` lock may not hold entries whose rights forbid redistribution. Absent means private.
      */
     audience: z.enum(['private', 'public']).optional(),
