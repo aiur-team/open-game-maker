@@ -180,7 +180,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await list.getByRole('button', { name: `Dismiss: ${question}` }).click();
-  await expect(list.getByText('Dismissed', { exact: true })).toBeVisible();
+  await expect(list.getByText('Task dismissed', { exact: true })).toBeVisible();
   expect(dismissalBody).toEqual({ version: 1 });
   await capturePhone(page, testInfo, 'reviews-undo');
   await list.getByRole('button', { name: 'Undo' }).click();

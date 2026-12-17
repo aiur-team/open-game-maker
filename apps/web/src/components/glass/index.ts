@@ -89,3 +89,15 @@ export type {
   AssetBrowserWaveformLoader,
   GlassAssetBrowserProps,
 } from './asset-browser/types';
+export {
+  GlassTaskBack,
+  GlassTaskCard,
+  GlassTaskKindTile,
+  GlassTaskLoading,
+  GlassTaskMenu,
+  GlassTaskMessage,
+  GlassTaskPast,
+  GlassTaskScope,
+  GlassTaskToast,
+  type GlassTaskKind,
+} from './GlassTasks';

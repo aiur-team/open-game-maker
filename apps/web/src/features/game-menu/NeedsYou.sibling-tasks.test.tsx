@@ -107,7 +107,8 @@ it('keeps sibling reviews independently selectable and answers their own Command
   api.mockResolvedValue({ status: 'answered', reviews: [] });
   showTasks();
   const siblings = screen.getAllByRole('button', { name: /^How is it\?/ });
-  expect(siblings[0]).toHaveTextContent('Round 2 · Ticket 42');
+  expect(siblings[0]).toHaveTextContent('Round 2');
+  expect(siblings[0]).toHaveAccessibleName(/ticket 42/);
   for (const row of siblings) {
     expect(row).not.toHaveTextContent(/dec_000000000000000/);
     expect(row).not.toHaveAccessibleName(/dec_000000000000000/);
@@ -142,7 +143,7 @@ it('dismisses one sibling Command without dismissing its round or sibling', asyn
     path.endsWith('/dismiss') ? { id: 'dismissal', remainingMs: 10000 } : { reviews: [] },
   );
   showTasks();
-  const row = screen.getAllByRole('button', { name: /^How is it\?/ })[0]!.closest('.studio-review-row');
+  const row = screen.getAllByRole('button', { name: /^How is it\?/ })[0]!.closest('.task-card');
   expect(row).not.toBeNull();
   fireEvent.click(within(row as HTMLElement).getByRole('button', { name: /Dismiss:/ }));
   await waitFor(() =>

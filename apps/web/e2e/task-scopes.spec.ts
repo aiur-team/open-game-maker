@@ -217,45 +217,29 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   const scope = list.getByRole('group', { name: 'Tasks scope' });
   await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
   await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
-  await expect(list.getByRole('button', { name: /^Which road/ })).toContainText('Round 2 · Ticket 41');
+  await expect(list.getByRole('button', { name: /^Which road/ })).toContainText('Round 2');
+  await expect(list.getByRole('button', { name: /^Which road/ })).toHaveAccessibleName(/ticket 41/);
   await expect(list.getByRole('button', { name: /^Which road/ })).not.toContainText(taskCommandId(1));
-  const pendingRow = list.getByRole('button', { name: /^Which road/ }).locator('..');
-  await expect(pendingRow).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  // AppTaskScopes board: the conversation's own tasks carry the orange selected rim; other scopes are flat.
+  const card = (name: RegExp) => list.getByRole('button', { name }).locator('xpath=ancestor::article[1]');
+  await expect(card(/^Which road/)).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
-  await expect(
-    list
-      .getByRole('region', { name: 'Earlier rounds' })
-      .locator('.studio-task-history')
-      .filter({ hasText: 'Earlier road' })
-      .locator(`img[src*="${thumbnailHash}"]`),
-  ).toBeVisible();
-  await expect(list.getByText('Earlier road')).toBeVisible();
-  await expect(list.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
-  const answer = list.locator('.studio-task-history').filter({ hasText: 'Road choice' });
-  const choice = answer.getByText('Golden path', { exact: true });
+  const earlier = list.getByRole('region', { name: 'Earlier rounds' });
+  await expect(earlier.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
+  await expect(earlier.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  const choice = earlier.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
   await expect(list.getByRole('button', { name: /^Which knight/ })).toHaveCount(0);
   await scope.getByRole('button', { name: 'Dusk Helm' }).click();
   await expect(list.getByRole('region', { name: 'World' })).toContainText('Which road?');
-  await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveCSS(
-    'border-top-color',
-    'rgb(255, 145, 51)',
-  );
+  await expect(card(/^Which road/)).toHaveCSS('border-top-color', 'rgba(242, 234, 214, 0.08)');
   await expect(list.getByRole('region', { name: 'Characters' })).toContainText('Which knight?');
   await scope.getByRole('button', { name: 'All games' }).click();
-  await expect(list.getByRole('button', { name: /^Which dungeon/ }).locator('..')).toHaveCSS(
-    'border-top-color',
-    'rgb(255, 145, 51)',
-  );
+  await expect(card(/^Which dungeon/)).toHaveCSS('border-top-color', 'rgba(242, 234, 214, 0.08)');
   await expect(list.getByRole('region', { name: 'Looks' })).toContainText('Goblin Cellar');
   await expect(list.getByRole('button', { name: /Which dungeon\?, Goblin Cellar/ })).toBeVisible();
-  await list
-    .locator('.game-menu-rev')
-    .evaluateAll((rows) =>
-      Promise.all(rows.flatMap((row) => row.getAnimations().map((animation) => animation.finished))),
-    );
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
@@ -305,7 +289,8 @@ test('shows the pending and answered states when a task decision is made', async
   await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
   const row = tasks.getByRole('button', { name: /^Which forest/ });
-  await expect(row).toContainText('2 options · Ticket 41');
+  await expect(row).toContainText('2 options');
+  await expect(row).toHaveAccessibleName(/ticket 41/);
   await expect(row).not.toContainText(forestId);
   await expect(row).not.toHaveAttribute('aria-label', new RegExp(forestId));
   await expect(row.locator('..')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
@@ -325,5 +310,7 @@ test('shows the pending and answered states when a task decision is made', async
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Tasks' }).getByText('Blue forest', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Tasks' }).locator('.past .pill', { hasText: 'Blue forest' }),
+  ).toBeVisible();
 });

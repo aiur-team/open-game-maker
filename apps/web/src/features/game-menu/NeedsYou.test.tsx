@@ -105,8 +105,7 @@ it('switches from this conversation to its game and all games, keeping earlier v
   expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
   expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
   expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
-  expect(within(list).getByText('Golden path')).toHaveClass('ogm-status-done');
-  expect(within(list).queryByText('Picked Golden path')).toBeNull();
+  expect(within(list).getByText('Picked Golden path')).toHaveClass('pill', 'done');
   fireEvent.click(within(list).getByRole('button', { name: 'Helm' }));
   expect(within(list).getByRole('region', { name: 'World' })).toHaveTextContent('Forest road');
   expect(within(list).getByRole('region', { name: 'Characters' })).toHaveTextContent('Knight');
@@ -146,15 +145,16 @@ it('dismisses and restores a voice session', async () => {
   expect(screen.getByRole('button', { name: /Tasks, 1 open/ })).toHaveClass('ogm-glass-menu-item');
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
   expect(screen.getByRole('button', { name: /Quick voice chat.*questions/ })).toHaveTextContent('1h');
-  // Core #2423: Back and Dismiss are library orbs; only the swipe rows' hit areas stay their own markup.
-  expect(screen.getByRole('button', { name: 'Back to menu' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: 'Dismiss: Quick voice chat' })).toHaveClass('ogm-glass-orb');
-  expect(rawControls(document.body, ['.game-menu-rev'])).toEqual([]);
+  // The Tasks screen's controls are the GlassTasks library parts, ported from the AppTaskScopes board's markup.
+  expect(screen.getByRole('button', { name: 'Back to menu' })).toHaveClass('orb');
+  expect(screen.getByRole('button', { name: 'Dismiss: Quick voice chat' })).toHaveClass('task-dismiss');
+  expect(
+    rawControls(document.body, ['.task-open', '.task-dismiss', '.top .orb', '.scope button', '.task-toast button']),
+  ).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Quick voice chat' }));
   expect(screen.queryByRole('button', { name: /Quick voice chat.*questions/ })).toBeNull();
   const undo = await screen.findByRole('button', { name: 'Undo' });
-  expect(undo).toHaveClass('ogm-glass-button');
-  expect(undo.closest('[role="status"]')).toHaveClass('ogm-glass-toast');
+  expect(undo.closest('[role="status"]')).toHaveClass('task-toast');
   fireEvent.click(undo);
   expect(await screen.findByRole('button', { name: /Quick voice chat.*questions/ })).toBeVisible();
 });
@@ -410,14 +410,14 @@ it('opens a text question omitted from the direct feed while keeping other games
   };
   const view = render(<NeedsYou {...props} readOnlyReviewGames={[]} />);
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
-  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).toHaveAttribute(
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.task-card')).toHaveAttribute(
     'data-decision-pending',
   );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
   expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
   onDecision.mockClear();
   view.rerender(<NeedsYou {...props} readOnlyReviewGames={['g1']} />);
-  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).not.toHaveAttribute(
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.task-card')).not.toHaveAttribute(
     'data-decision-pending',
   );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
