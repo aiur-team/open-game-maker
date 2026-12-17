@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withGamesCacheBrowser, withWebkit } from '../../qa.js';
-import { findGameId } from '../../qa-game-load.js';
+import { findGame } from '../../qa-game-load.js';
 import { judgeLoadBar, LOAD_BAR_MIN_MOVE_MS, recordLoadBar, type LoadBarSample } from '../../qa-load-bar.js';
 import { readEnvFile } from '../publish/index.js';
 
@@ -68,7 +68,7 @@ export const command: GmCommand = {
         await context.addInitScript(recordLoadBar);
         const page = await context.newPage();
         await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-        const gameId = await findGameId(page, game);
+        const { id: gameId } = await findGame(page, game);
         // ?test=1 exposes the frame's bridge state, so a layer that closes on a failed frame is told apart.
         await page.goto(new URL(`/g/${encodeURIComponent(gameId)}?test=1`, origin).href, {
           waitUntil: 'domcontentloaded',
