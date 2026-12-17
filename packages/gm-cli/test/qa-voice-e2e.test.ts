@@ -198,7 +198,7 @@ it.each([
   const result = await dictateOn(
     page as unknown as Parameters<typeof dictateOn>[0],
     dialog as unknown as Parameters<typeof dictateOn>[1],
-    '/api/v1/me/executor/thread/messages',
+    ['/api/v1/me/executor/thread/messages'],
     1_000,
     vi.fn(),
     draft,
@@ -329,7 +329,7 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === 'POST') return Response.json({ draftId: 'd_qa-voice', gameId: 'qa-game' });
+      if (init?.method === 'POST') return Response.json({ draftId: 'd_qa-voice', gameId: 'qa-game', jobId: 'j_qa' });
       if (init?.method === 'DELETE') return Response.json({});
       throw new Error('Ticket voice does not store a build transcript');
     }),

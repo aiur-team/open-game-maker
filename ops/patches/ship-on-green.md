@@ -16,6 +16,25 @@ landing. The single-PR drain also checks open PRs whose commits it would carry i
 batch PRs to the batch runner. Keep credentials in the host env files. Record post-release verification under
 `## Local tests` as `Post-deploy check:` so it can run after the release.
 
+## Closure with a recording
+
+For a ticket whose acceptance is seeing the real flow work, put `Real-path proof required: <flow to record>` in the
+issue and the PR's `## Local tests`. Use `Refs #<ticket>` and merge normally. After deployment, run the specified flow
+on the tailnet preview or required phone, watch the recording, and verify that Kevin can open its link.
+
+Put a line such as `Real-path proof: https://<approved-media-host>/preview-phone.mp4` in the closing comment with the
+covered steps and build or commit. Read the merge SHA for a game ticket and use the same comment for the check and
+the close.
+
+```sh
+gm review close-check "$game_slug" "$ticket" "$merge_sha" --closing-comment "$comment_file" &&
+  gh issue close "$ticket" -R "$repo" --comment "$(cat -- "$comment_file")"
+```
+
+The check reads the ticket's current requirement and accepts direct HTTPS video URLs, OGM blob URLs, and GitHub
+attachment URLs. The Executor verifies what the recording shows and its access. For a core ticket, use the same
+closing comment after verifying the recording. Manual closes in GitHub require the Executor to apply this rule.
+
 ## Install the tracked single-PR drain
 
 On the Executor host, update the trusted core checkout from `main` and make Node 24 and `gh` available on the existing

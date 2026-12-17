@@ -8,13 +8,13 @@ import {
   catalogueAudioMedia,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
-  catalogueDeploymentSha,
   catalogueIdentity,
   cataloguePageProblem,
   requireCatalogueDeployment,
   requireCatalogueIdentity,
   sampleCatalogueAudio,
 } from '../../qa-catalogue-check.js';
+import { webDeploymentSha } from '../../qa-deployment.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
 
@@ -74,7 +74,7 @@ export const command: GmCommand = {
     let catalogue: Awaited<ReturnType<typeof catalogueIdentity>>;
     const cookie = `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}`;
     try {
-      [deployment, catalogue] = await Promise.all([catalogueDeploymentSha(app), catalogueIdentity(app, cookie)]);
+      [deployment, catalogue] = await Promise.all([webDeploymentSha(app), catalogueIdentity(app, cookie)]);
     } catch {
       ctx.err('qa catalogue-check: deployment identity unavailable');
       return EXIT.timeout;

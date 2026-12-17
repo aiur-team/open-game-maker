@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Asset CDN reference GC and storage report; see docs/ops/asset-cdn.md. Needs a built package
+# (pnpm --filter @ogm/asset-cdn build).
+set -euo pipefail
+exec node "$(dirname -- "${BASH_SOURCE[0]}")/../../packages/asset-cdn/bin/ogm-asset-cdn.mjs" "$@"
