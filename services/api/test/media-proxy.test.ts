@@ -53,7 +53,7 @@ it('streams game media through the configured host with a proof header and range
 
 // #3356: card variants and loading music were no-store, so every open of a game downloaded them again. The browser
 // now keeps them for an hour, then asks again, so a revoked viewer is refused rather than served from the cache.
-it("lets the browser keep a complete build's media while every use still passes the access check", async () => {
+it("lets the browser keep a complete build's media while revalidation still passes the access check", async () => {
   const fetch = vi.fn().mockImplementation(async () => new Response('png'));
   vi.stubGlobal('fetch', fetch);
   vi.mocked(authorizedGrant).mockResolvedValue(true);
