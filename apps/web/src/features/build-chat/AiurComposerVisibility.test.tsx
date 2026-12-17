@@ -175,6 +175,24 @@ it('ends a connecting call when the current job becomes unchecked', async () => 
   await expect(previousVoice.start({ onEnd: vi.fn(), initialText: '' })).rejects.toThrow('Builder is joining');
 });
 
+it('keeps an Executor voice call active while a text send is pending', async () => {
+  fake.end.mockClear();
+  fake.start.mockResolvedValue(undefined);
+  const target = { kind: 'executor' as const, game_id: 'core' as const, creator_id: 'owner' };
+  const props = { jobId: 'executor-thread', voiceTarget: target, postText: vi.fn() };
+  const { container, rerender } = render(<AiurComposer {...props} />);
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  await act(async () => {
+    await composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' });
+  });
+  await waitFor(() => expect(composer).toHaveAttribute('data-live-call'));
+
+  rerender(<AiurComposer {...props} sendDisabled />);
+  expect(fake.end).not.toHaveBeenCalled();
+  expect(composer).toHaveAttribute('data-live-call');
+});
+
 it('keeps a dictation going when the job check finishes', async () => {
   fake.cancel.mockClear();
   const client = new QueryClient();

@@ -243,6 +243,17 @@ describe('executor thread', () => {
     const start = vi.spyOn(VoiceClient.prototype, 'startFromGesture').mockResolvedValue(undefined);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const speak = vi.spyOn(speechQueue, 'enqueueSpeech').mockImplementation(() => {});
+    const defaultFetch = globalThis.fetch;
+    let finishUpload!: (response: Response) => void;
+    const upload = new Promise<Response>((resolve) => (finishUpload = resolve));
+    const uploadStarted = vi.fn();
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/uploads')) {
+        uploadStarted();
+        return upload;
+      }
+      return defaultFetch(input, init);
+    });
     try {
       useThreadStore.setState({ owner: OWNER, journal: [reply(1, 'Already seen')], after: 1, loaded: true });
       render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
@@ -265,9 +276,19 @@ describe('executor thread', () => {
         },
       ];
       const file = new File(['image'], 'example.png', { type: 'image/png' });
-      await act(async () => {
-        await composer.onSend!('Keep this image', [{ name: file.name, file }]);
+      let sending!: ReturnType<NonNullable<ComposerElement['onSend']>>;
+      act(() => {
+        sending = composer.onSend!('Keep this image', [{ name: file.name, file }]);
       });
+      try {
+        await waitFor(() => expect(uploadStarted).toHaveBeenCalledOnce());
+        expect(composer).toHaveAttribute('data-live-call');
+      } finally {
+        await act(async () => {
+          finishUpload(json({ upload_id: 'up_1' }, 201));
+          await sending;
+        });
+      }
       const journal = within(screen.getByRole('log', { name: '' }));
       expect(journal.getByText('Image kept')).toBeVisible();
       expect(screen.getAllByText('Image kept')).toHaveLength(1);

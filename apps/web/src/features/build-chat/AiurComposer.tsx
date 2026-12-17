@@ -152,7 +152,7 @@ export function AiurComposer({
   }, [showVoice, voiceStartedAt]);
   useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
   useEffect(() => {
-    if (sendDisabled) voiceRef.current?.end();
+    if (sendDisabled && voiceTarget?.kind !== 'executor') voiceRef.current?.end();
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
