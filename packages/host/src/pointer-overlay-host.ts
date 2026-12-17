@@ -6,7 +6,7 @@ import { PointerOverlay } from './pointer-overlay.js';
 export function mountPointerOverlay(
   options: TouchOverlayOptions,
   controls: PointerControls,
-  pc: PcPointerControls | undefined,
+  set: { pc?: PcPointerControls; touchEvents?: boolean },
   context: {
     window: Window;
     coarse(): boolean;
@@ -32,7 +32,8 @@ export function mountPointerOverlay(
     rim: context.rim,
     playerIndex: options.playerIndex,
     controls,
-    pc,
+    touchEvents: set.touchEvents,
+    pc: set.pc,
     requestPause: options.onPointerPauseRequest,
     onFrame: options.onFrame,
   });

@@ -18,8 +18,16 @@ import type { PlayerSaves } from './player-saves';
 /** Hold explicit navigation until a native snapshot has reached the local outbox. */
 export async function persistBeforeLeave(frame: GameFrameController, saves: PlayerSaves): Promise<void> {
   if (!frame.captureSave) throw new Error('save capture unavailable');
+  saves.registerFrame?.(frame);
   frame.pause();
-  await saves.checkpoint(await frame.captureSave());
+  await saves.checkpoint(await frame.captureSave(), { frame });
+}
+
+/** A durable pre-close checkpoint already exists; a quit callback may now add a final save. */
+export async function persistQuitSave(frame: GameFrameController, saves: PlayerSaves): Promise<void> {
+  if (!frame.captureSave) throw new Error('save capture unavailable');
+  saves.registerFrame?.(frame);
+  await saves.checkpoint(await frame.captureSave({ closing: true }), { closing: true, frame });
 }
 
 /** Keep the current session available when capture or durable storage fails. */
@@ -37,6 +45,37 @@ export async function tryPersistBeforeLeave(
   }
 }
 
+type ClosePreflight = { route: { key: string }; frame: GameFrameController; saves: PlayerSaves };
+
+function useFinishClose(
+  preflight: RefObject<ClosePreflight | undefined>,
+  frame: RefObject<GameFrameController | undefined>,
+  currentRoute: RefObject<{ key: string } | undefined>,
+  inProgress: RefObject<boolean>,
+  lockMenu: (locked: boolean) => void,
+  setCheckpointing: Dispatch<SetStateAction<boolean>>,
+) {
+  return useCallback(async () => {
+    const pending = preflight.current;
+    preflight.current = undefined;
+    if (!pending) return true;
+    if (inProgress.current || currentRoute.current !== pending.route || frame.current !== pending.frame) return false;
+    inProgress.current = true;
+    lockMenu(true);
+    setCheckpointing(true);
+    try {
+      await persistQuitSave(pending.frame, pending.saves);
+    } catch {
+      pushToast('Your last checkpoint was saved, but changes made while closing could not be saved');
+    } finally {
+      inProgress.current = false;
+      lockMenu(false);
+      setCheckpointing(false);
+    }
+    return currentRoute.current === pending.route && frame.current === pending.frame;
+  }, [preflight, frame, currentRoute, inProgress, lockMenu, setCheckpointing]);
+}
+
 export function useFinalNativeCheckpoint(options: {
   routeKey: string;
   frame: RefObject<GameFrameController | undefined>;
@@ -50,7 +89,12 @@ export function useFinalNativeCheckpoint(options: {
   freshStart: boolean;
   openMenu: (open: boolean) => void;
   lockMenu: (locked: boolean) => void;
-}): { checkpoint: () => Promise<boolean>; checkpointing: boolean; inProgress: RefObject<boolean> } {
+}): {
+  checkpoint: () => Promise<boolean>;
+  finishClose: () => Promise<boolean>;
+  checkpointing: boolean;
+  inProgress: RefObject<boolean>;
+} {
   const {
     routeKey,
     frame,
@@ -73,8 +117,10 @@ export function useFinalNativeCheckpoint(options: {
     };
   }, [routeKey]);
   const inProgress = useRef(false);
+  const preflight = useRef<ClosePreflight | undefined>(undefined);
   const [checkpointing, setCheckpointing] = useState(false);
   const checkpoint = useCallback(async () => {
+    preflight.current = undefined;
     const route = currentRoute.current;
     if (inProgress.current || route?.key !== routeKey) return false;
     const activeFrame = frame.current;
@@ -102,14 +148,17 @@ export function useFinalNativeCheckpoint(options: {
     setCheckpointing(true);
     try {
       const saved = await tryPersistBeforeLeave(activeFrame, saves, () => pushToast('Could not save before leaving'));
-      return saved && currentRoute.current === route && frame.current === activeFrame;
+      const current = saved && currentRoute.current === route && frame.current === activeFrame;
+      if (current) preflight.current = { route, frame: activeFrame, saves };
+      return current;
     } finally {
       inProgress.current = false;
       lockMenu(false);
       setCheckpointing(false);
     }
   }, [routeKey, roomId, mode, isSlice, snapshotId, scenario, freshStart, frameState, frame, saves, openMenu, lockMenu]);
-  return { checkpoint, checkpointing, inProgress };
+  const finishClose = useFinishClose(preflight, frame, currentRoute, inProgress, lockMenu, setCheckpointing);
+  return { checkpoint, finishClose, checkpointing, inProgress };
 }
 
 export function useReloadWhenSolo(roomId: string | undefined, setFrameAttempt: Dispatch<SetStateAction<number>>) {
@@ -127,9 +176,11 @@ export function useLeaveRoom(
   session: RoomSession | undefined,
   frame: RefObject<GameFrameController | undefined>,
   navigate: NavigateFunction,
+  finishClose: () => Promise<boolean>,
 ) {
   return useCallback(async () => {
     if (!(await checkpoint())) return;
+    if (!(await finishClose())) return;
     try {
       await session?.leave();
     } catch {
@@ -139,12 +190,13 @@ export function useLeaveRoom(
       frame.current?.dispose();
       void navigate('/all');
     }
-  }, [checkpoint, session, frame, navigate]);
+  }, [checkpoint, finishClose, session, frame, navigate]);
 }
 
 /** Back returns a solo game to its title, or leaves the room before reloading it. */
 export function useReturnToRoot(options: {
   checkpoint: () => Promise<boolean>;
+  finishClose: () => Promise<boolean>;
   suppressMenuStart: RefObject<boolean>;
   setMenuOpen: (open: boolean) => void;
   resetSaveScope: () => void;
@@ -157,6 +209,7 @@ export function useReturnToRoot(options: {
 }): () => Promise<void> {
   const {
     checkpoint,
+    finishClose,
     suppressMenuStart,
     setMenuOpen,
     resetSaveScope,
@@ -169,6 +222,7 @@ export function useReturnToRoot(options: {
   } = options;
   return useCallback(async () => {
     if (!(await checkpoint())) return;
+    if (!(await finishClose())) return;
     suppressMenuStart.current = true;
     setMenuOpen(false);
     resetSaveScope();
@@ -197,6 +251,7 @@ export function useReturnToRoot(options: {
     setFrameAttempt((attempt) => attempt + 1);
   }, [
     checkpoint,
+    finishClose,
     suppressMenuStart,
     setMenuOpen,
     resetSaveScope,

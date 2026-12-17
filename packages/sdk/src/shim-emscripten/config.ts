@@ -223,7 +223,7 @@ export type EmscriptenNativeConfigV1 = EmscriptenConfigV1;
 export type EmscriptenPrebuiltConfigV1 = z.input<typeof emscriptenPrebuiltConfigV1Schema>;
 export type EmscriptenBindingV1 = EmscriptenNativeConfigV1['input'][string];
 
-function isLocalPath(path: string): boolean {
+export function isLocalPath(path: string): boolean {
   return path.split('/').every((part) => /^[a-zA-Z0-9_.-]+$/u.test(part) && part !== '.' && part !== '..');
 }
 
@@ -235,7 +235,7 @@ function isPortableAbsolutePath(path: string): boolean {
   return path.startsWith('/') && isPortableRelativeFile(path.slice(1));
 }
 
-function stageOverlapsSource(stage: { sourceDir: string; publicDir: string }, mount: string): boolean {
+export function stageOverlapsSource(stage: { sourceDir: string; publicDir: string }, mount: string): boolean {
   const output = `${stage.publicDir}/${mount}`;
   return (
     stage.sourceDir === output || stage.sourceDir.startsWith(`${output}/`) || output.startsWith(`${stage.sourceDir}/`)

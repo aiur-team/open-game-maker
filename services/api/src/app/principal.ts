@@ -6,7 +6,7 @@ import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
 import { verifyJobToken } from './job-token.js';
 import type { ApiBindings, AppDeps } from './types.js';
-import { isAgentRoute } from './agent-routes.js';
+import { isAgentRoute, isQaPreviewRead } from './agent-routes.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { requireCommandOwner } from '../commands/owner.js';
@@ -57,7 +57,8 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
     }
     if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method)) {
       if (!principal || principal.kind === 'anonymous') throw new HttpError(401, 'unauthenticated');
-      if (principal.kind !== 'user' || principal.capability !== 'creator' || principal.platformRole === 'qa')
+      if (principal.kind !== 'user' || principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
+      if (principal.platformRole === 'qa' && !isQaPreviewRead(c.req.path, c.req.method))
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
       const ownerGuardedCommands = c.req.method === 'GET' && c.req.path === '/api/v1/me/commands';

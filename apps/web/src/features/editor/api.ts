@@ -15,7 +15,7 @@ import type { Scenery } from '@ogm/contracts/scenery';
 import { savesListPath, savesPath, type SaveListQuery } from '@ogm/contracts/browser';
 import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 
-import { api, ApiError, apiFetch, sse } from '../../lib/api/client';
+import { api, ApiError, apiFetch, optionalApi, sse, type OptionalCapability } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { saveAccountHeaders } from './save-api';
 
@@ -129,7 +129,7 @@ export type LeaseResult =
   | { ok: false; kind: 'retryable'; message: string }
   | { ok: false; kind: 'failure'; status: number; message: string };
 
-export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+export type { OptionalCapability } from '../../lib/api/client';
 export type PublishedRelease = { gameId: string; buildId: string; id?: string; version?: string };
 export type PublishedCapability =
   | { available: false }
@@ -359,10 +359,15 @@ export function getOptionalSaves(
   query?: SaveListQuery,
   expectedUserId?: string,
   signal?: AbortSignal,
+  branch?: string,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
   const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
   return withDeadline(signal, (requestSignal) =>
-    optionalApi(path, { signal: requestSignal, cache: 'no-store', headers: saveAccountHeaders(expectedUserId) }),
+    optionalApi(path, {
+      signal: requestSignal,
+      cache: 'no-store',
+      headers: { ...saveAccountHeaders(expectedUserId), ...(branch ? { 'x-save-branch': branch } : {}) },
+    }),
   );
 }
 
@@ -428,15 +433,6 @@ async function leaseCall(path: string, init: RequestInit & { json: unknown }): P
       return { ok: false, kind: 'failure', status: error.status, message: error.message };
     }
     return { ok: false, kind: 'retryable', message: error instanceof Error ? error.message : 'network error' };
-  }
-}
-
-async function optionalApi<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<OptionalCapability<T>> {
-  try {
-    return { available: true, value: await api<T>(path, init) };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return { available: false };
-    throw error;
   }
 }
 

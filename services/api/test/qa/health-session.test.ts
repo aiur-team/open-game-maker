@@ -26,7 +26,7 @@ async function healthApp() {
 }
 
 describe('health sessions', () => {
-  it('signs in the three fixed accounts and reuses them', async () => {
+  it('signs in the fixed player, maker and admin accounts and reuses them', async () => {
     const { app, request, emails } = await healthApp();
     for (const [role, expected] of [
       ['player', { platformRole: 'none', capability: 'player' }],
@@ -44,21 +44,22 @@ describe('health sessions', () => {
     expect(emails()).toEqual([fixed('admin'), fixed('maker'), fixed('player')]);
   }, 60_000);
 
-  it('refuses any other address, another type and a fourth account type, making nothing', async () => {
+  it('refuses any other address, mismatched roles and an unknown account type, making nothing', async () => {
     const { deps, request, emails } = await healthApp();
     for (const [email, role] of [
       ['qa-health-run-7@app.example.test', 'player'],
       [fixed('player'), 'admin'],
       [fixed('maker'), 'player'],
+      [fixed('admin'), 'qa'],
     ]) {
       const response = await request({ email, role });
       expect(response.status, `${email} as ${role}`).toBe(409);
       expect(await response.json()).toMatchObject({ error: 'qa_email_not_fixed' });
     }
-    expect((await request({ email: fixed('qa'), role: 'qa' })).status).toBe(400);
+    expect((await request({ email: fixed('maintainer'), role: 'maintainer' })).status).toBe(400);
     expect((await request({ email: fixed('maker'), role: 'maker' }, {})).status).toBe(401);
     expect(emails()).toEqual([]);
-    expect(deps.lines.filter((line) => line.event === 'qa-sign-in-refused')).toHaveLength(3);
+    expect(deps.lines.filter((line) => line.event === 'qa-sign-in-refused')).toHaveLength(4);
   }, 60_000);
 
   it('never borrows a fixed address a person already holds', async () => {
@@ -71,6 +72,27 @@ describe('health sessions', () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: 'qa_email_in_use' });
     expect(emails()).toEqual([]);
+  }, 60_000);
+
+  it('reuses the fixed platform QA account with its existing read-only marker', async () => {
+    const { app, deps, request, emails } = await healthApp();
+    const email = fixed('qa');
+    deps.db
+      .insert(schema.allowedUsers)
+      .values({ email, role: 'player', addedBy: 'qa-health', addedAt: '2026-01-01' })
+      .run();
+    deps.db.insert(schema.qaUsers).values({ email }).run();
+    deps.db
+      .insert(schema.user)
+      .values({ id: 'u_qa', email, name: 'QA', emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
+      .run();
+
+    const response = await request({ email, role: 'qa' });
+    expect(response.status).toBe(200);
+    const { cookie } = (await response.json()) as { cookie: { name: string; value: string } };
+    const me = await app.request('/api/v1/me', { headers: { cookie: `${cookie.name}=${cookie.value}` } });
+    expect(await me.json()).toMatchObject({ platformRole: 'qa', user: { id: 'u_qa', email } });
+    expect(emails()).toEqual([email]);
   }, 60_000);
 
   it('retains a provisioned account if session minting fails so the next run can retry', async () => {

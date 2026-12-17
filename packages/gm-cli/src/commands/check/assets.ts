@@ -6,7 +6,7 @@ import { readLock } from '../../lock.js';
 import { repoPaths, resolveEntry } from '../../resolve.js';
 import { refusalsForCheck, type Refusal } from '../../rules.js';
 import { createExportCheck, librarySourceIds } from './assets/export-check.js';
-import { readAssetLibrary } from './assets/library.js';
+import { includeRefusal, readAssetLibrary } from './assets/library.js';
 import { collectAssetReferences } from './assets/references.js';
 import {
   invalidLockRefusals,
@@ -75,13 +75,13 @@ export const command: GmCommand = {
 
     const directIds = lock.assets.map((entry) => entry.id);
     const sourceIds = exportMode ? librarySourceIds(lock) : new Set<string>();
-    const library = await readAssetLibrary(ctx, directIds, sourceIds, exportMode !== undefined);
+    const library = await readAssetLibrary(ctx, lock.assets, sourceIds, Boolean(exportMode), flags.skipFiles === true);
     const exportCheck = exportMode ? createExportCheck(lock, exportMode, sourceIds, library) : null;
     const currentVisibility = await repoVisibility(ctx.cwd, flags['repo-visibility']);
     /* `gm build assets` resolves files itself so a missing one fails only that asset; it passes `skipFiles`. */
     /* A built release holds the processed files under a/, not the lock's sources; shippedRefusals covers them. */
     const checkFiles = flags.skipFiles !== true && !artifact;
-    const { collections } = library;
+    const { collections, offlineAtlas } = library;
     for (const entry of lock.assets) {
       const card = exportCheck ? await library.findExportCard(entry.id) : library.findCard(entry.id);
       const currentRights = card ? rightsForCard(card, collections) : undefined;
@@ -115,7 +115,7 @@ export const command: GmCommand = {
             ...(lock.audience ? { audience: lock.audience } : {}),
             ...(currentRights ? { currentRights } : {}),
           },
-        ).map((item) => ({ ...item, path: entry.path })),
+        ).flatMap((item) => (includeRefusal(item, entry, offlineAtlas) ? [{ ...item, path: entry.path }] : [])),
       );
     }
     if (exportCheck) {

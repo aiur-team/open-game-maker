@@ -18,6 +18,7 @@ export type EmscriptenRuntimeV1 = ShimRuntimeV1<never, typeof emscriptenCapabili
   readonly startup: Promise<void>;
   /** Promote a completed pending prebuilt save before host capture. */
   prepareSaveCapture?(): void;
+  prepareDispose?(): void;
 };
 
 interface EmscriptenModule {

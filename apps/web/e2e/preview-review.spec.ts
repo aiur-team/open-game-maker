@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 import { bridgeOrigin } from './support/visibility';
 import {
@@ -73,12 +73,12 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
     if (path.endsWith('/previews/42/answer')) {
       answer = route.request().postDataJSON();
       buildId = null;
-      return json({ status: 'answered' });
+      return authenticatedJson(route, { status: 'answered' });
     }
     if (path.endsWith('/commands/d1/answer')) {
       choice = route.request().postDataJSON();
       commandOpen = false;
-      return json({ status: 'answered' });
+      return authenticatedJson(route, { status: 'answered' });
     }
     return json({});
   });

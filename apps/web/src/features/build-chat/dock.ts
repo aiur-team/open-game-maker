@@ -2,7 +2,14 @@ import { create } from 'zustand';
 
 export type DockView = 'collapsed' | 'open' | 'expanded' | 'chat';
 export type DockJob = { id: string; state: string };
-export type EditDraft = { gameId: string; branchId: string; title: string };
+export type EditDraft = {
+  gameId: string;
+  branchId: string;
+  title: string;
+  initialDraft?: string;
+  scopeKey?: string;
+  idempotencyKey?: string;
+};
 
 export type DockSnapshot = {
   view: DockView;

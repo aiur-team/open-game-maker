@@ -20,11 +20,12 @@ it('waits for the native capture and local persistence before allowing navigatio
       }),
   );
   const leave = vi.fn();
-  const pending = persistBeforeLeave(
-    { pause, captureSave } as unknown as GameFrameController,
-    { checkpoint } as unknown as PlayerSaves,
-  ).then(leave);
+  const registerFrame = vi.fn();
+  const frame = { pause, captureSave } as unknown as GameFrameController;
+  const pending = persistBeforeLeave(frame, { checkpoint, registerFrame } as unknown as PlayerSaves).then(leave);
   expect(pause).toHaveBeenCalledOnce();
+  expect(registerFrame).toHaveBeenCalledWith(frame);
+  expect(captureSave).toHaveBeenCalledWith();
   expect(leave).not.toHaveBeenCalled();
   finishCapture({ saveSchemaVersion: 1, data: { level: 9 } });
   await vi.waitFor(() => expect(checkpoint).toHaveBeenCalledOnce());

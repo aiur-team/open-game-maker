@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { isSaveBytes, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
+import type { SaveData, SaveListQuery, SaveSlot } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -13,15 +13,19 @@ import type { GameFrameController } from '../../features/editor/frame';
 import { saveSlotLoadable, storeSaveWrite, type SaveSlotId, type SaveWrite } from '../../features/editor/hud/saves';
 import { autoHead, listQuery, useSaveHistory } from './use-save-history';
 import { useAutomaticSaveWrites } from './use-automatic-save-writes';
+import type { SaveWriteOrdering } from './player-saves';
+import { frameSaveWrite } from './frame-save-write';
+import type { SaveRecoveryApi, SaveRecoverySource } from './save-recovery';
+import { reportSaveActionError, saveSlotRestorer } from './restore-platform-slot';
 
-export type PlatformSaveApi = {
+export type PlatformSaveApi = Partial<SaveWriteOrdering> & {
   localFirst?: boolean;
+  recovery?: SaveRecoveryApi;
   confirmRead?(slotId: SaveSlotId): Promise<void>;
   list(gameId: string, query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>>;
   read(gameId: string, slotId: SaveSlotId, revision?: number): Promise<SaveData<unknown>>;
   write: SaveWrite;
 };
-
 type PlatformSavesOptions = {
   frame: GameFrameController;
   gameId: string;
@@ -36,10 +40,11 @@ type PlatformSavesOptions = {
   historySlot?: SaveSlotId;
   saveContext: SaveContext;
   saveApi?: PlatformSaveApi;
+  restartForSave?(save: SaveData<unknown>, confirm: () => Promise<void>): Promise<void>;
   toast(message: string): void;
 };
 
-export type LoadAction = { kind: 'load'; phase: 'reading' | 'restoring' | 'restored' };
+export type LoadAction = { kind: 'load'; phase: 'reading' | 'restoring' | 'restarting' | 'restored' };
 export type WriteAction = {
   kind: 'write';
   slotId: SaveSlotId;
@@ -62,9 +67,11 @@ export function usePlatformSaves({
   historySlot,
   saveContext,
   saveApi: providedSaveApi,
+  restartForSave,
   toast,
 }: PlatformSavesOptions) {
   const { expectedUserId } = saveContext;
+  const query = listQuery(saveSchema, migratesFrom);
   const saveApi = useMemo<PlatformSaveApi>(
     () =>
       providedSaveApi ?? {
@@ -74,6 +81,7 @@ export function usePlatformSaves({
       },
     [expectedUserId, providedSaveApi],
   );
+  const writeSave = frameSaveWrite(saveApi, frame);
   const [slots, setSlots] = useState<SaveSlot[]>();
   const historyThumbnails = useSaveHistory({
     slots,
@@ -95,7 +103,6 @@ export function usePlatformSaves({
   const manualRestoreFrame = useRef<GameFrameController | undefined>(undefined);
   slotsRef.current = slots;
   saveContextRef.current = saveContext;
-
   useEffect(() => {
     if (!saves) {
       setSlots(undefined);
@@ -137,15 +144,16 @@ export function usePlatformSaves({
     setSlots,
   });
 
-  const runSaveAction = async (action: SaveAction, perform: () => Promise<void>) => {
+  const runSaveAction = async (action: SaveAction, perform: () => Promise<void>, refresh = true) => {
     if (saveAction.current) return;
     saveAction.current = action;
     setCloseLocked?.(true);
     setSaveBusy(true);
     const transaction = saveQueueRef.current.then(perform).finally(async () => {
+      if (!refresh) return;
       // An uncertain write may have landed. Refresh before the next queued save uses these heads.
       try {
-        const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
+        const result = await saveApi.list(gameId, query);
         const nextSlots = result.available ? result.value.slots : undefined;
         slotsRef.current = nextSlots;
         setSlots(nextSlots);
@@ -158,14 +166,7 @@ export function usePlatformSaves({
     try {
       await transaction;
     } catch {
-      if (action.kind === 'write') toast('Save failed');
-      else if (action.phase === 'restored') {
-        frame.disableSaving?.();
-        toast('Game restored, but Auto save could not be confirmed');
-      } else {
-        if (action.phase === 'restoring') frame.disableSaving?.();
-        toast(action.phase === 'restoring' ? 'Load failed; saving is off' : 'Load failed');
-      }
+      reportSaveActionError(action, frame, toast);
       return;
     } finally {
       saveAction.current = undefined;
@@ -174,6 +175,25 @@ export function usePlatformSaves({
     }
     if (action.kind === 'write') toast('Saved');
     return true;
+  };
+
+  const restoreCopy = (source: SaveRecoverySource) => {
+    const recovery = saves ? saveApi.recovery : undefined;
+    if (!recovery || manualLoadDisabled || !restartForSave) return;
+    const action: LoadAction = { kind: 'load', phase: 'reading' };
+    return runSaveAction(
+      action,
+      async () => {
+        const saved = await recovery.read(source);
+        action.phase = 'restarting';
+        await restartForSave(saved, async () => {
+          if (source.kind === 'cloud') await recovery.confirmCloud(saved, source.revision);
+          else await recovery.confirmLocal(saved, source.key);
+          action.phase = 'restored';
+        });
+      },
+      false,
+    );
   };
 
   const load = async (id: SaveSlotId, revision: number) => {
@@ -191,24 +211,8 @@ export function usePlatformSaves({
       manualRestoreFrame.current = frame;
       const restored = await frame.restoreSave(saved);
       action.phase = 'restored';
-      await saveApi.confirmRead?.(id);
-      onSaveSnapshot?.(restored);
-      const migrated = restored.saveSchemaVersion !== saved.saveSchemaVersion;
-      const payload = migrated ? { ...restored, reason: 'migration' } : restored;
-      // Revision numbers are local to each slot. Pin the raw source only for a migration within Auto.
-      const writeContext = migrated && id === 'auto' ? { ...context, migratedFromRevision: revision } : context;
-      const latest = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-      if (!latest.available) throw new Error('saves unavailable');
-      const autoPayload =
-        migrated && id !== 'auto' && isSaveBytes(restored.data) ? { ...restored, reason: 'checkpoint' } : payload;
-      await storeSaveWrite(gameId, 'auto', autoPayload, latest.value.slots, saveApi.write, writeContext);
-      if (migrated && id !== 'auto' && revision === slot.headRevision)
-        await storeSaveWrite(gameId, id, payload, latest.value.slots, saveApi.write, {
-          ...context,
-          migratedFromRevision: revision,
-        });
-      onSavePersisted?.(restored, true);
-      frame.confirmSaveRecovery();
+      const persist = saveSlotRestorer({ frame, gameId, saveApi, writeSave, query, onSaveSnapshot, onSavePersisted });
+      await persist(saved, restored, id, revision, slot.headRevision, context);
     });
   };
 
@@ -225,17 +229,11 @@ export function usePlatformSaves({
       // A manual slot must still have the head the player chose. Auto may advance in our own queue.
       const currentSlots = id === 'auto' ? (slotsRef.current ?? []) : slots;
       if (id === 'auto') action.expectedAutoHead = autoHead(currentSlots);
-      await storeSaveWrite(gameId, id, snapshot, currentSlots, saveApi.write, context);
+      await storeSaveWrite(gameId, id, snapshot, currentSlots, writeSave, context);
       action.phase = 'persisted';
       if (id === 'auto') onSavePersisted?.(snapshot);
     });
   };
 
-  return {
-    slots,
-    historyThumbnails,
-    busy: saveBusy,
-    load,
-    save,
-  };
+  return { slots, historyThumbnails, busy: saveBusy, load, restoreCopy, save };
 }

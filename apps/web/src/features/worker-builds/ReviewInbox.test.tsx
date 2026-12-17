@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { ReviewInbox } from './ReviewInbox';
+import type { ConversationTarget } from './review-conversation-target';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api }));
 vi.mock('./TicketConversation', () => ({
-  TicketConversation: ({ ticket, onClose }: { ticket: { title: string }; onClose(): void }) => (
-    <div role="dialog" aria-label={ticket.title}>
+  TicketConversation: ({ ticket, onClose }: { ticket: ConversationTarget; onClose(): void }) => (
+    <div role="dialog" aria-label={ticket.title} data-choice={ticket.decisionChoice}>
       <button onClick={onClose}>Close</button>
     </div>
   ),
@@ -83,7 +84,6 @@ it('shows another creator’s round without verdict controls or missing-media re
   expect(screen.queryByRole('button', { name: 'Looks right' })).toBeNull();
   expect(api.mock.calls.some(([path]) => String(path).includes('missing-media'))).toBe(false);
 });
-
 it('lets an administrator inspect another creator’s text Command without answering it', () => {
   api.mockResolvedValue({ reviews: [] });
   const command = {
@@ -114,7 +114,6 @@ it('lets an administrator inspect another creator’s text Command without answe
   expect(screen.queryByRole('button', { name: /Pick A/ })).toBeNull();
   expect(api.mock.calls.some(([path]) => String(path).includes('missing-media'))).toBe(false);
 });
-
 it('answers a ledger round with a note and advances to the next review', async () => {
   api.mockResolvedValue({ status: 'answered' });
   render(
@@ -209,7 +208,7 @@ it('restores a saved Command answer and resends its still-live Command', async (
       <ReviewInbox reviews={[]} commands={[command]} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: /Liked Blue.*disliked Red: Too dark.*Keep the trim/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Picked Blue.*Disliked Red: Too dark.*Keep the trim/ }));
   expect(screen.getByRole('button', { name: 'Pick A: Red' })).toBeVisible();
   expect(screen.getByLabelText('Note (optional)')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: Red' }));
@@ -217,6 +216,7 @@ it('restores a saved Command answer and resends its still-live Command', async (
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith('/games/g/commands/d/answer', expect.objectContaining({ method: 'POST' })),
   );
+  expect(await screen.findByRole('dialog', { name: 'Castle' })).toHaveAttribute('data-choice', 'Picked Red');
 });
 
 it('keeps a core Command answer when the deck closes and reopens in the same session', async () => {

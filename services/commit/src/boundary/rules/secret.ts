@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
+import { scanText } from './inventory-text.js';
 
 const TEXT_EXTENSIONS = new Set(['json', 'ts', 'tsx', 'js', 'jsx', 'md', 'txt', 'env', 'toml', 'yaml', 'yml']);
 const TOKEN_PATTERNS = [
@@ -76,7 +77,7 @@ export const secretRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
-    const lines = file.content.split(/\r?\n/u);
+    const lines = scanText(input, file)!.split(/\r?\n/u);
     lines.forEach((line, index) => {
       let unsafeAssignment = false;
       let startsWithAssignment = false;

@@ -259,10 +259,10 @@ export class HostBridge {
   }
 
   /** Request the game's final save flush before the host suspends. */
-  async suspend(): Promise<void> {
+  async suspend(options?: { closing?: boolean }): Promise<void> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: {} });
-    const reply = await this.transport.request<Envelope<string, unknown>>(request, 250);
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: options ?? {} });
+    const reply = await this.transport.request<Envelope<string, unknown>>(request, options?.closing ? 1000 : 250);
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'lifecycle.suspend.ack' || result.data.replyTo !== request.id) {
       throw new Error('Suspend was not acknowledged');
@@ -382,7 +382,7 @@ export class HostBridge {
         type === 'report.captured' ||
         type === 'capture.frame' ||
         type === 'test.result' ||
-        type.startsWith('net.'))
+        /^(?:net\.|host\.external\.)/u.test(type))
     )
       return;
     if (parsed.data.t === 'ready') {

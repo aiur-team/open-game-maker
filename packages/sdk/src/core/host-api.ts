@@ -9,6 +9,7 @@ import type {
   Viewport,
 } from '@ogm/contracts';
 import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
+import { externalTextInputSchema, externalUrlRequestSchema } from '@ogm/contracts/external-game';
 import { SceneRefSchema } from '@ogm/contracts/browser';
 import {
   controlGlyph,
@@ -279,6 +280,17 @@ export class SdkHostApi implements HostApi {
     if (this.textEntryActive) return;
     this.send('host.pause', {});
   }
+
+  readonly external: NonNullable<HostApi['external']> = {
+    openURL: (url) => {
+      const request = externalUrlRequestSchema.safeParse({ url });
+      if (!this.disposed && request.success) this.send('host.external.openURL', request.data);
+    },
+    textInput: (value) => {
+      const request = externalTextInputSchema.safeParse(value);
+      if (!this.disposed && request.success) this.send('host.external.textInput', request.data);
+    },
+  };
 
   get textEntry(): HostApi['textEntry'] {
     return this.capabilities.has('host.textEntry') && !this.disposed ? this.textEntryApi : undefined;

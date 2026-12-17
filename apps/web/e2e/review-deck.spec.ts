@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route, type TestInfo } from '@playwright/
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 
 // The review deck's first real decks (A3): the Blobs' six voice samples (Open-Games #53) and the 3x3 image-mock matrix
 // (Open-Games games/blobs/review/mock-matrix). Each Command opens as one link on a phone and judges its cards one at a
@@ -517,7 +517,7 @@ async function installReviewApi(page: Page, options: ReviewApiOptions = {}) {
       answerBodies.push(JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>);
       const answered = commands.findIndex(({ command_id }) => path.includes(`/commands/${command_id}/`));
       if (options.dropAnswered && answered >= 0) commands.splice(answered, 1);
-      return json(route, {
+      return authenticatedJson(route, {
         status: 'answered',
         decision_id: 'd_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e73',
         option_id: 'v1',
