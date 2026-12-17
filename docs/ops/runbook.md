@@ -889,7 +889,7 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 Run the WebKit text checks from the host of an isolated QA preview with a real agent connection, an editable QA
 game on its main branch, and an existing ticket with a worker listening for messages. Use an isolated
 instance-owner session for the pinned Executor chat. Set up a mode-0600 `qa-chat.env` in the host's env directory.
-Set `OGM_QA_CHAT_ORIGIN` to the private preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
+Set `OGM_QA_CHAT_ORIGIN` to the private HTTPS preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
 SQLite database, and `OGM_QA_CHAT_REPOS` to every tracker repository the isolated instance can file in, separated by
 spaces. Set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` from the isolated session. The host also needs
 read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work off the isolated instance during the run.

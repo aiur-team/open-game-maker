@@ -76,8 +76,8 @@ export const command: GmCommand = {
     );
     try {
       const url = new URL(configuredOrigin);
-      if (!['https:', 'http:'].includes(url.protocol) || url.origin !== configuredOrigin)
-        throw new Error('OGM_QA_CHAT_ORIGIN must be an HTTP(S) origin');
+      if (url.protocol !== 'https:' || url.origin !== configuredOrigin)
+        throw new Error('OGM_QA_CHAT_ORIGIN must be an HTTPS origin');
       const env = { ...ctx.env, OGM_ENV_DIR: envDir };
       const publicOrigins = publicQaOrigins(env);
       if (isPublicAppOrigin(url.origin, publicOrigins)) throw new Error('a private preview is required');

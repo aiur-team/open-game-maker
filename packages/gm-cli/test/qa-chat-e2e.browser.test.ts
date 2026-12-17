@@ -39,7 +39,7 @@ const surfaces = [
 
 type Surface = (typeof surfaces)[number];
 
-function fixtureHtml(surface: Surface, tryExtraWrites: boolean) {
+function fixtureHtml(surface: Surface, tryExtraWrites: boolean, redirectRead?: string) {
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     ${surface.button}
     <section ${surface.chat}>
@@ -83,6 +83,8 @@ function fixtureHtml(surface: Surface, tryExtraWrites: boolean) {
         };
         const sent = await fetch(path, options);
         if (${tryExtraWrites}) await Promise.allSettled([fetch(path, options), fetch('/api/v1/jobs', options)]);
+        const redirectRead = ${JSON.stringify(redirectRead ?? '')};
+        if (redirectRead) await fetch(redirectRead).catch(() => {});
         render(await sent.json());
       };
     </script>`;
@@ -91,26 +93,38 @@ function fixtureHtml(surface: Surface, tryExtraWrites: boolean) {
 async function runFixture(
   browser: Awaited<ReturnType<typeof launchWebkit>>,
   surface: Surface,
-  { tryExtraWrites = false, redirect = false, dropReplyOnReload = false, newJob = false } = {},
+  {
+    tryExtraWrites = false,
+    redirect,
+    dropReplyOnReload = false,
+    newJob = false,
+  }: {
+    tryExtraWrites?: boolean;
+    redirect?: 'page' | 'history' | 'identity';
+    dropReplyOnReload?: boolean;
+    newJob?: boolean;
+  } = {},
 ) {
   const writes: string[] = [];
   let documents = 0;
   let savedHistoryReads = 0;
   let aliasRequests = 0;
   let turn: { prompt: string; reply: string } | null = null;
+  const redirectRead = redirect === 'history' ? surface.send : redirect === 'identity' ? '/api/v1/me' : undefined;
   const server = createServer(async (request, response) => {
     const url = request.url ?? '/';
+    const redirectToAlias = () => {
+      const { port } = server.address() as AddressInfo;
+      response.writeHead(302, { location: `http://127.0.0.1:${port}/public-alias` }).end();
+    };
     if (request.method === 'POST') writes.push(url);
     if (url === surface.page) {
       documents++;
-      if (redirect) {
-        const { port } = server.address() as AddressInfo;
-        response.writeHead(302, { location: `http://127.0.0.1:${port}/public-alias` }).end();
-        return;
-      }
-      response.writeHead(200, { 'content-type': 'text/html' }).end(fixtureHtml(surface, tryExtraWrites));
+      if (redirect === 'page') return redirectToAlias();
+      response.writeHead(200, { 'content-type': 'text/html' }).end(fixtureHtml(surface, tryExtraWrites, redirectRead));
       return;
     }
+    if (request.method === 'GET' && url === redirectRead && turn && documents === 1) return redirectToAlias();
     if (url === '/public-alias') aliasRequests++;
     if (request.method === 'POST' && editorSetup.includes(url)) {
       response.writeHead(204).end();
@@ -199,13 +213,20 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
     expect(result.failures[0]).toContain('POST /api/v1/jobs');
   });
 
-  it('stops a preview redirect before contacting the configured public alias', async () => {
-    const { result, writes, documents, aliasRequests } = await runFixture(browser, surfaces[1]!, { redirect: true });
+  it.each([
+    { redirect: 'page', route: '/all', documents: 1 },
+    { redirect: 'history', route: '/api/v1/me/executor/thread/messages', documents: 2 },
+    { redirect: 'identity', route: '/api/v1/me', documents: 2 },
+  ] as const)('stops a $redirect redirect before contacting the configured public alias', async (scenario) => {
+    const surface = surfaces[1]!;
+    const { result, writes, documents, aliasRequests } = await runFixture(browser, surface, {
+      redirect: scenario.redirect,
+    });
     expect(result.ok).toBe(false);
-    expect(result.failures).toEqual(expect.arrayContaining([expect.stringContaining('GET /all')]));
-    expect(documents).toBe(1);
+    expect(result.failures).toEqual(expect.arrayContaining([expect.stringContaining(`GET ${scenario.route}`)]));
+    expect(documents).toBe(scenario.documents);
     expect(aliasRequests).toBe(0);
-    expect(writes).toEqual([]);
+    expect(writes).toEqual(scenario.redirect === 'page' ? [] : [surface.send]);
   });
 
   it('fails when the reply disappears on reload and a new job appears', async () => {

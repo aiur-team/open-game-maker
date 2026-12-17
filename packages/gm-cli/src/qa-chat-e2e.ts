@@ -91,16 +91,19 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
       guard.blocked.add('public app request');
       return route.abort('blockedbyclient');
     }
-    const previewDocument = request.isNavigationRequest() && method === 'GET' && url.origin === config.origin;
+    const previewRead =
+      method === 'GET' &&
+      url.origin === config.origin &&
+      (request.isNavigationRequest() || url.pathname === guard.path || url.pathname === '/api/v1/me');
     const apiWrite = url.pathname.startsWith('/api/v1/') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
-    if (!previewDocument && !apiWrite) return route.continue();
+    if (!previewRead && !apiWrite) return route.continue();
     let body: unknown;
     try {
       body = request.postDataJSON();
     } catch {
       // The only write accepted by this check is a JSON chat turn.
     }
-    if (previewDocument || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
+    if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
       // Playwright only routes the first request in a redirect chain.
       const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
       if (response && (response.status() < 300 || response.status() >= 400)) return route.fulfill({ response });
