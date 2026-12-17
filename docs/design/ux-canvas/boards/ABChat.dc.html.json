@@ -1,0 +1,14 @@
+{
+  "id": "ABChat.dc.html",
+  "order": 199680,
+  "board": {
+    "x": 1880,
+    "y": 2400,
+    "w": 390,
+    "h": 844,
+    "title": "Chat drawer",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

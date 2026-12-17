@@ -4,6 +4,7 @@
 //   node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:<port> docs/design/ux-canvas/project <shots-dir>
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { readCanvas } from './canvas-registry.mjs';
 // Playwright from this checkout, else the host's ogm-stack copy.
 const require = createRequire(import.meta.url);
 let chromium;
@@ -18,7 +19,7 @@ const [base, proj, shots] = process.argv.slice(2);
 const P = JSON.parse(fs.readFileSync(proj + '/prototype-links.json', 'utf8'));
 const exists = (b) => fs.existsSync(`${proj}/${b}.dc.html`);
 const redirect = (b) => P.redirects[b] || P.redirects[b + '.html'] || b;
-const canvas = JSON.parse(fs.readFileSync(proj + '/canvas.json', 'utf8'));
+const canvas = readCanvas(proj);
 const size = (b) => canvas.boards[b + '.dc.html'] || { w: 390, h: 844 };
 
 const angle = process.env.GM_VERIFY_SOFTWARE_GL === '1' ? 'swiftshader' : 'gl-egl';

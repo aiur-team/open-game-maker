@@ -1,0 +1,14 @@
+{
+  "id": "NewGameChat.dc.html",
+  "order": 24576,
+  "board": {
+    "x": 4700,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Interview",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

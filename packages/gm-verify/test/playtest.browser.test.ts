@@ -11,6 +11,7 @@ import { expect, it } from 'vitest';
 
 import type { PlaytestRun } from '../src/qa/playtest.js';
 import { serveStatic } from '../src/server.js';
+import { loadedBridgeFixture } from './bridge-fixture.js';
 
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
@@ -95,15 +96,11 @@ async function playFixture(
     const source = readFileSync(html, 'utf8');
     const script = source.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
     if (!script) throw new Error('bridge fixture script missing');
-    const ready =
-      "send('ready', { protocol: 1, manifest, marks: [['fixture-ready', performance.now()]] }, message.id);";
-    if (!script.includes(ready)) throw new Error('bridge fixture ready message changed');
     // The shell keeps its loading layer over a game until it reports a first frame and the end of loading.
-    const loaded = `${ready} send('load.frame', {}); send('load.done', { ms: 0, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null });`;
     const hostInput = extra.hostConfirm
       ? "if (message.t === 'input.frame' && message.payload.actions.confirm) document.getElementById('good')?.click();"
       : '';
-    const code = `${script.replace(ready, loaded).replace('fixture.messages.push(message);', `fixture.messages.push(message); ${hostInput}`)}\n${modes}\n${extra.script ?? ''}`;
+    const code = `${loadedBridgeFixture(script).replace('fixture.messages.push(message);', `fixture.messages.push(message); ${hostInput}`)}\n${modes}\n${extra.script ?? ''}`;
     let src = 'fixture.js';
     if (via === 'cache-plan') {
       src = `/a/${createHash('sha256').update(code).digest('hex')}.js`;

@@ -1,0 +1,13 @@
+{
+  "id": "GameControls.dc.html",
+  "order": 271360,
+  "board": {
+    "x": 4182,
+    "y": 3040,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Play menu: Controls (#2640)",
+    "is_interactive": true
+  }
+}

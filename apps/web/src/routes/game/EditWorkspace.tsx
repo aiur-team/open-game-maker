@@ -10,9 +10,10 @@ import {
 import { FocusZone } from '../../lib/input';
 import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
+import type { GameFrameController } from '../../features/editor/frame';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPlayButton } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassSegmented } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -233,12 +234,16 @@ export function GameEditWorkspace({
 
 export function EditPlayBar({
   disabled,
+  playing,
   onPlay,
+  onEdit,
   onRetryArenaClose,
   saved,
 }: {
   disabled: boolean;
+  playing: boolean;
   onPlay(): void;
+  onEdit(): void;
   onRetryArenaClose?(): void;
   saved: string;
 }) {
@@ -248,7 +253,21 @@ export function EditPlayBar({
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
-          <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
+          <GlassSegmented
+            label="Mode"
+            appearance="touch-icons"
+            disabled={disabled}
+            value={playing ? 'play' : 'edit'}
+            onValueChange={(next) => {
+              // Edit holds the running game in place and Play resumes it (#2521); Play while playing opens Play.
+              if (next === 'play') onPlay();
+              else if (playing) onEdit();
+            }}
+            options={[
+              { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
+              { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
+            ]}
+          />
         )}
       </FocusZone>
       <output className="sr" aria-live="polite">
@@ -265,4 +284,18 @@ function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): 
       Retry arena close
     </GlassButton>
   );
+}
+
+/** Keeps the frame's mode in step with the editor; a live-edit game holds its simulation in place while editing. */
+export function useEditorFrameMode(
+  frame: GameFrameController | undefined,
+  mode: 'play' | 'edit',
+  playing: boolean,
+  arenaActive: boolean,
+): void {
+  useEffect(() => {
+    frame?.setMode(mode === 'edit' && playing ? 'play' : mode);
+    // The arena manages its own hold (#2521).
+    if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
+  }, [frame, mode, playing, arenaActive]);
 }

@@ -1,0 +1,13 @@
+{
+  "id": "CatEditorMusic.dc.html",
+  "order": 37888,
+  "board": {
+    "x": 4778,
+    "y": 2844,
+    "w": 390,
+    "h": 844,
+    "title": "Picker: music",
+    "page": "archive",
+    "radius": 38
+  }
+}

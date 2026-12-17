@@ -1,0 +1,14 @@
+{
+  "id": "UserType.dc.html",
+  "order": 64512,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Change user type",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

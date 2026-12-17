@@ -1,0 +1,14 @@
+{
+  "id": "ProdAdminInvites.dc.html",
+  "order": 140288,
+  "board": {
+    "x": 470,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: invites",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

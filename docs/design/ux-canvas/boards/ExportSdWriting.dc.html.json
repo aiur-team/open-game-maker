@@ -1,0 +1,13 @@
+{
+  "id": "ExportSdWriting.dc.html",
+  "order": 272384,
+  "board": {
+    "x": 0,
+    "y": 4420,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Write to SD card: writing (#2668)",
+    "is_interactive": true
+  }
+}

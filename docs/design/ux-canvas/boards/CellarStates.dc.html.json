@@ -1,0 +1,12 @@
+{
+  "id": "CellarStates.dc.html",
+  "order": 187392,
+  "board": {
+    "x": 7352,
+    "y": 0,
+    "w": 960,
+    "h": 720,
+    "title": "Cellar UI · HUD and button states",
+    "page": "playedit"
+  }
+}

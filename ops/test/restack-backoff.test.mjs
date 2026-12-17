@@ -190,6 +190,59 @@ test('repeated main advances retain prior outcomes but remove old scratch reposi
   }
 });
 
+test('a retry conflicting with newer main leaves the reconciled stack untouched and reports once', () => {
+  const f = fixture(false);
+  const originalNow = Date.now;
+  let now = 1_000_000;
+  try {
+    Date.now = () => now;
+    git(f.tree, 'checkout', '-q', 'child');
+    git(f.tree, 'merge', '--no-ff', '-qm', 'reconcile child with main', 'main');
+    const child = git(f.tree, 'rev-parse', 'HEAD');
+    git(f.tree, 'checkout', '-q', 'grandchild');
+    git(f.tree, 'merge', '--no-ff', '-qm', 'reconcile grandchild with child', 'child');
+    const grandchild = git(f.tree, 'rev-parse', 'HEAD');
+    git(
+      f.tree,
+      'push',
+      '-q',
+      f.remote,
+      'child',
+      'grandchild',
+      `${child}:refs/pull/2/head`,
+      `${grandchild}:refs/pull/3/head`,
+    );
+    f.open[0].head.sha = child;
+    f.open[1].head.sha = grandchild;
+    f.open[1].base.sha = child;
+
+    writeFileSync(failPush, 'fail');
+    assert.equal(run(f).changed, false);
+    assert.equal(f.notes.length, 0);
+    const pending = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents;
+    assert.equal(pending[0]?.main, f.main);
+    rmSync(failPush);
+    git(f.tree, 'checkout', '-q', 'main');
+    f.main = commit(f.tree, 'child', 'conflicting main change\n');
+    git(f.tree, 'push', '-q', f.remote, 'main');
+    f.open[0].base.sha = f.main;
+    now += 16 * 60_000;
+    assert.deepEqual(run(f), { changed: false, held: new Set([2, 3]) });
+    assert.equal(f.notes[0]?.[0].number, 2);
+    assert.match(f.notes[0][1], /rebase conflict/);
+
+    now += 7 * 60 * 60_000;
+    assert.equal(run(f).changed, false);
+    assert.equal(f.notes.length, 1);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/child'), child);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/grandchild'), grandchild);
+  } finally {
+    Date.now = originalNow;
+    rmSync(failPush, { force: true });
+    rmSync(f.temp, { recursive: true, force: true });
+  }
+});
+
 for (const winner of ['survivor', 'prior']) {
   test(`a ${winner} push wins safely after a descendant closes with its old branch`, () => {
     const f = fixture(false);

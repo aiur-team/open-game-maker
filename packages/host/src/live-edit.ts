@@ -1,0 +1,124 @@
+import { gameToHostSchema, hostToGameSchema, type HostToGame } from '@ogm/contracts/bridge';
+import { SceneDocSchema, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
+import { BridgeError } from '@ogm/iframe-bridge';
+import type { HostBridge } from './bridge.js';
+import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
+import { createLiveSceneQueue } from './live-scene-queue.js';
+
+type DesignUpdate = Extract<HostToGame, { t: 'design.apply' }>['payload'];
+
+export function createLiveEditBridge(options: LiveEditBridgeOptions) {
+  const { requireAccess, request, unconfirmed } = createLiveEditTransport(options);
+  const scenes = createLiveSceneQueue(async (doc) => {
+    requireAccess();
+    const message = hostToGameSchema.parse({
+      v: 1,
+      id: options.nextId(),
+      t: 'scene.apply',
+      payload: { doc },
+    });
+    const result = gameToHostSchema.safeParse(await request(message));
+    if (!result.success || result.data.t !== 'scene.applied') return unconfirmed('live scene edit was not confirmed');
+    if (!result.data.payload.ok) throw new Error('live scene edit was rejected');
+  });
+  let mode: 'play' | 'edit' = 'play';
+  let switching = false;
+  let designVersion = 0;
+  let designFailure = 0;
+  const requireEditing = () => {
+    requireAccess();
+    if (switching || mode !== 'edit') throw new Error('The game is not ready for live edits');
+  };
+  return {
+    async changeMode(next: 'play' | 'edit'): Promise<void> {
+      requireAccess();
+      if (switching) throw new Error('A mode change is already in progress');
+      switching = true;
+      try {
+        await scenes.run(async () => {
+          requireAccess();
+          if (next === 'play') {
+            scenes.assertConfirmed();
+            if (designFailure) throw new Error('A live design update was not confirmed');
+          }
+          const message = hostToGameSchema.parse({ v: 1, id: options.nextId(), t: `mode:${next}`, payload: {} });
+          const result = gameToHostSchema.safeParse(await request(message));
+          if (!result.success || result.data.t !== 'mode.changed' || result.data.payload.mode !== next)
+            return unconfirmed('live edit mode was not confirmed');
+          if (!result.data.payload.ok) throw new Error(result.data.payload.error ?? 'live edit mode was rejected');
+          mode = next;
+        });
+      } finally {
+        switching = false;
+      }
+    },
+    async applyScene(doc: SceneDoc): Promise<void> {
+      requireEditing();
+      return scenes.apply(SceneDocSchema.parse(doc));
+    },
+    async applyDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'> {
+      requireEditing();
+      const version = ++designVersion;
+      try {
+        return await scenes.run(async () => {
+          requireAccess();
+          const message = hostToGameSchema.parse({ v: 1, id: options.nextId(), t: 'design.apply', payload });
+          const result = gameToHostSchema.safeParse(await request(message));
+          if (!result.success || result.data.t !== 'design.applied' || result.data.payload.rev !== payload.rev)
+            return unconfirmed('live design edit was not confirmed');
+          if (designFailure <= version) designFailure = 0;
+          return result.data.payload.result;
+        });
+      } catch (error) {
+        designFailure = Math.max(designFailure, version);
+        throw error;
+      }
+    },
+    async loadScene(head: SceneHead): Promise<void> {
+      if (!switching && mode === 'play') return options.loadScene(head);
+      requireEditing();
+      return scenes.run(async () => {
+        scenes.assertConfirmed();
+        requireAccess();
+        try {
+          await options.loadScene(head);
+        } catch (error) {
+          if ((error instanceof BridgeError && error.code !== 'too_large') || error instanceof TypeError)
+            unconfirmed('scene load was not confirmed');
+          throw error;
+        }
+      });
+    },
+  };
+}
+
+export interface LiveEditFrame {
+  changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
+  applyScene(doc: SceneDoc): Promise<void>;
+  applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
+}
+
+export function liveEditFrameControls(
+  bridge: HostBridge,
+  changed: () => void,
+  setMode: (mode: 'play' | 'edit') => void,
+): LiveEditFrame & { loadScene(head: SceneHead): Promise<void> } {
+  return {
+    loadScene: (head) => {
+      changed();
+      return bridge.liveEdit.loadScene(head);
+    },
+    changeLiveMode: async (mode) => {
+      await bridge.liveEdit.changeMode(mode);
+      setMode(mode);
+    },
+    applyScene: (doc) => {
+      changed();
+      return bridge.liveEdit.applyScene(doc);
+    },
+    applyLiveDesign: (payload) => {
+      changed();
+      return bridge.liveEdit.applyDesign(payload);
+    },
+  };
+}

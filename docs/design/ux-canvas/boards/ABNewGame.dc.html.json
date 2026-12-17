@@ -1,0 +1,14 @@
+{
+  "id": "ABNewGame.dc.html",
+  "order": 197632,
+  "board": {
+    "x": 940,
+    "y": 2400,
+    "w": 390,
+    "h": 844,
+    "title": "New Game step",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -101,7 +101,7 @@ export class PortBridge implements Bridge {
       return;
     }
     const data = JSON.stringify(env);
-    const limit = env.t === 'editor.scene.load' && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
+    const limit = (env.t === 'editor.scene.load' || env.t === 'scene.apply') && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
       : env.t === 'capture.frame' && env.replyTo ? captureLimit : BRIDGE_MAX_BYTES;
     if (data.length > limit) throw new BridgeError('too_large');
     this.port.postMessage(data);
@@ -154,7 +154,7 @@ export class PortBridge implements Bridge {
       if (large) {
         if (!raw || typeof raw !== 'object') return this.drop('invalid');
         const { t, replyTo } = raw as Partial<Envelope<string, unknown>>;
-        const isScene = scene && t === 'editor.scene.load' && replyTo === undefined;
+        const isScene = scene && (t === 'editor.scene.load' || t === 'scene.apply') && replyTo === undefined;
         const isCapture = capture && t === 'capture.frame' && typeof replyTo === 'string' && this.pending.get(replyTo)?.type === 'capture.still';
         if (!isScene && !isCapture) return this.drop('tooLarge');
       }

@@ -1,0 +1,13 @@
+{
+  "id": "ActivityBuildOrderDesktop.dc.html",
+  "order": 86016,
+  "board": {
+    "x": 4560,
+    "y": 2300,
+    "w": 1440,
+    "h": 900,
+    "title": "Activity · build order, desktop",
+    "page": "review",
+    "is_interactive": true
+  }
+}

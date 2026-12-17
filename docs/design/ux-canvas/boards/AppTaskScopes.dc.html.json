@@ -1,0 +1,13 @@
+{
+  "id": "AppTaskScopes.dc.html",
+  "order": 41984,
+  "board": {
+    "x": 0,
+    "y": 3300,
+    "w": 1320,
+    "h": 960,
+    "title": "Tasks: three scopes",
+    "page": "review",
+    "is_interactive": true
+  }
+}
