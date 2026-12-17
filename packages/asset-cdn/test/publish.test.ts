@@ -33,6 +33,7 @@ describe('publish upload and HEAD verification', () => {
       path: 'js/main.js',
       sha256: sha(Buffer.from('run()')),
       size: 5,
+      key: `${sha(Buffer.from('run()'))}.js`,
     });
   });
 

@@ -27,12 +27,7 @@ export class CdnPublishError extends Error {
 export function referencedObjects(entries: readonly PlanEntry[], buildRoot: string, sharedRoot?: string): CdnObject[] {
   const objects = new Map<string, CdnObject>();
   for (const entry of entries) {
-    if (!/^[0-9a-f]{64}$/u.test(entry.sha256)) throw new CdnPublishError('plan_hash_invalid');
-    const named = OBJECT_KEY.exec(basename(entry.url.split(/[?#]/u)[0]!));
-    const path = entry.sourcePath ?? entry.url.split(/[?#]/u)[0]!;
-    const extension = named ? named[2]! : extname(path).slice(1).toLowerCase() || 'bin';
-    const key = `${entry.sha256}.${extension}`;
-    if (!OBJECT_KEY.test(key)) throw new CdnPublishError('plan_extension_invalid', key);
+    const { key, named, path } = entryKey(entry);
     const inBuild = !isAbsolute(path) && !path.split('/').includes('..');
     let files: string[];
     if (entry.sourcePath || (!named && inBuild)) {
@@ -51,6 +46,17 @@ export function referencedObjects(entries: readonly PlanEntry[], buildRoot: stri
     if (!existing) objects.set(key, { key, sha256: entry.sha256, bytes: entry.bytes, files });
   }
   return [...objects.values()].sort((left, right) => left.key.localeCompare(right.key));
+}
+
+/** The store key of a plan entry: the extension of its `/a/<sha256>.<ext>` name, else of its path, else `bin`. */
+function entryKey(entry: PlanEntry) {
+  if (!/^[0-9a-f]{64}$/u.test(entry.sha256)) throw new CdnPublishError('plan_hash_invalid');
+  const named = OBJECT_KEY.exec(basename(entry.url.split(/[?#]/u)[0]!));
+  const path = entry.sourcePath ?? entry.url.split(/[?#]/u)[0]!;
+  const extension = named ? named[2]! : extname(path).slice(1).toLowerCase() || 'bin';
+  const key = `${entry.sha256}.${extension}`;
+  if (!OBJECT_KEY.test(key)) throw new CdnPublishError('plan_extension_invalid', key);
+  return { key, named, path };
 }
 
 /**
@@ -118,16 +124,24 @@ async function firstReadable(files: readonly string[]): Promise<Buffer | null> {
 export const MANIFEST_FILE = '.ogm-cdn-manifest';
 
 /** The content-addressed list of a build's files that promotion (#3321) fetches and checks. */
-export type CdnManifest = { version: 1; entries: { path: string; sha256: string; size: number }[] };
+export type CdnManifest = { version: 1; entries: { path: string; sha256: string; size: number; key: string }[] };
 
 export function buildManifest(entries: readonly PlanEntry[]): CdnManifest {
   return {
     version: 1,
     entries: entries
-      .map((entry) => ({ path: entry.sourcePath ?? entry.url, sha256: entry.sha256, size: entry.bytes }))
-      .sort((left, right) => left.path.localeCompare(right.path) || left.sha256.localeCompare(right.sha256)),
+      .map((entry) => ({
+        path: entryKey(entry).path,
+        sha256: entry.sha256,
+        size: entry.bytes,
+        key: entryKey(entry).key,
+      }))
+      // Code-unit order, not locale order, so the same plan gives the same bytes and key on every host.
+      .sort((left, right) => compare(left.path, right.path) || compare(left.sha256, right.sha256)),
   };
 }
+
+const compare = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 
 /**
  * Uploads and verifies the objects a completed build's `assets/cache-plan.json` references, then its manifest at
@@ -153,7 +167,9 @@ export async function publishBuildObjects(target: CdnTarget, buildRoot: string, 
       throw new CdnPublishError('upload_failed', object.key);
     });
   }
-  if (!matches(await headOf(target, object.key), object)) throw new CdnPublishError('head_mismatch', object.key);
+  const head = await headOf(target, object.key);
+  if (!head) throw new CdnPublishError('head_missing', object.key);
+  if (!matches(head, object)) throw new CdnPublishError('head_mismatch', object.key);
   await writeFile(join(buildRoot, MANIFEST_FILE), `${object.key}\n`);
   return { ...result, manifest: object.key };
 }

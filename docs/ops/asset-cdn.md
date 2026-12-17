@@ -12,7 +12,7 @@ build's `assets/cache-plan.json`, uploads each referenced object the store lacks
 checks its size and SHA-256. Only then does the branch point at the new build. A failed upload or HEAD fails the job
 with `cdn_<code>` (for example `cdn_upload_failed`) and the previous build stays live.
 
-After the objects verify, publish uploads the build's manifest (`{"version":1,"entries":[{path, sha256, size}]}`, one
+After the objects verify, publish uploads the build's manifest (`{"version":1,"entries":[{path, sha256, size, key}]}`, one
 entry per cache-plan entry) at `<sha256>.json`, HEAD-verifies it, and writes its key to the build's
 `.ogm-cdn-manifest`. Promotion (#3321) fetches that manifest; GC keeps it while the build is kept.
 

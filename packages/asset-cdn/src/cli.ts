@@ -53,7 +53,12 @@ export async function keptBuildObjects(
     } catch {
       throw new CdnPublishError('cache_plan_unreadable', id);
     }
-    const manifest = (await readFile(join(path, MANIFEST_FILE), 'utf8').catch(() => '')).trim();
+    const manifest = (
+      await readFile(join(path, MANIFEST_FILE), 'utf8').catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+        throw error;
+      })
+    ).trim();
     kept.set(id, [...referencedObjects(entries, path).map(({ key }) => key), ...(manifest ? [manifest] : [])]);
   }
   return { kept, inFlight };
