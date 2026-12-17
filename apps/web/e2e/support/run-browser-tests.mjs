@@ -21,8 +21,6 @@ const quarantine = [
     'a tab reloaded in the background comes back paused where the player left it',
     3205,
   ],
-  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 640', 3205],
-  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 752', 3205],
   ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3205],
   ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
   [

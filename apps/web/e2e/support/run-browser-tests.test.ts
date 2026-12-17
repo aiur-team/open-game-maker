@@ -37,8 +37,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
     'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
     'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
-    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
-    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
   ].sort();
@@ -81,6 +79,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   for (const entry of [
     'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
     'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
   ])
     expect(blockingTests).toContain(entry);
   for (const entry of expected) {
