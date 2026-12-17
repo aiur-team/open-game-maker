@@ -6,17 +6,24 @@ type PageRequest = Awaited<ReturnType<Page['waitForRequest']>>;
 
 /** The listed game named by its id, slug or title (any case): tiles are labelled by title, not slug (#3356). */
 export const findGame = (page: Page, game: string) =>
-  page.evaluate(async (name) => {
-    const gamesResponse = await fetch('/api/v1/games');
-    if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
-    const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string; title?: string }> };
-    const wanted = name.toLowerCase();
-    const selected = gamesBody.games?.find(
-      (item) => item.id === name || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
-    );
-    if (!selected) throw new Error(`game "${name}" was not found in the games list`);
-    return { id: selected.id, title: selected.title || selected.slug };
-  }, game);
+  page
+    .evaluate(async (name) => {
+      const gamesResponse = await fetch('/api/v1/games');
+      if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
+      const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string; title?: string }> };
+      const wanted = name.toLowerCase();
+      const selected = gamesBody.games?.find(
+        (item) => item.id === name || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
+      );
+      if (!selected) throw new Error(`game "${name}" was not found in the games list`);
+      return { id: selected.id, title: selected.title || selected.slug };
+    }, game)
+    .then(({ id, title }) => ({
+      id,
+      title,
+      // A tile's accessible name starts with its title, then ':' or ',': "Blobs" must not match "Blobs VS Blocks".
+      label: `^${title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?:[:,]|$)`,
+    }));
 
 /** Open a game (its release, or one build) and wait until its authenticated frame is ready and the network is idle. */
 export async function openGame(page: Page, origin: string, gameId: string, buildId?: string): Promise<void> {

@@ -247,3 +247,39 @@ it('keeps streaming a large file by range instead of downloading it whole', asyn
   expect(await ranged('v1', 'media/trailer.mp4', 'bytes=0-1')).toEqual([206, 'bytes 0-1/7', 'tr']);
   expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/media/trailer.mp4 bytes=0-1']);
 });
+
+it('falls back to the ranged request, storing nothing, when the whole file is transformed or not the planned size', async () => {
+  const store = memoryCaches();
+  const fetched = serveBuilds(
+    { v1: { 'media/a.mp3': 'aaaaaaaaaa', 'media/b.mp3': 'bbbbbbbbbb' } },
+    { transformed: 'media/a.mp3', sizes: { 'media/b.mp3': 20 } },
+  );
+  expect(await ranged('v1', 'media/a.mp3', 'bytes=0-1')).toEqual([206, 'bytes 0-1/10', 'aa']);
+  // The plan says 20 bytes and 10 arrive: a cut-off download must not answer the range.
+  expect(await ranged('v1', 'media/b.mp3', 'bytes=8-15')).toEqual([206, 'bytes 8-15/10', 'bb']);
+  expect(fetched).toEqual([
+    'v1/assets/cache-plan.json',
+    'v1/media/a.mp3',
+    'v1/media/a.mp3 bytes=0-1',
+    'v1/media/b.mp3',
+    'v1/media/b.mp3 bytes=8-15',
+  ]);
+  expect([...store.keys()].filter((key) => !key.includes('/plan/'))).toEqual([]);
+});
+
+it('downloads a kept plan again once it is a year old', async () => {
+  const store = memoryCaches();
+  const fetched = serveBuilds({ v1: { 'game.js': 'run()' } });
+  await load('v1', ['game.js']);
+  const [key] = [...store.keys()].filter((name) => name.includes('/plan/'));
+  const kept = store.get(key!)!;
+  store.set(
+    key!,
+    new Response(await kept.clone().arrayBuffer(), {
+      headers: { 'x-ogm-stored-at': String(Date.now() - 366 * 864e5) },
+    }),
+  );
+  fetched.length = 0;
+  expect(await load('v1', ['game.js'])).toEqual({ 'game.js': 'run()' });
+  expect(fetched).toEqual(['v1/assets/cache-plan.json']);
+});

@@ -174,7 +174,7 @@ export const command: GmCommand = {
           },
         );
         const waitForList = async (title: string) => {
-          const label = new RegExp(title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu');
+          const label = new RegExp(title, 'iu');
           const tile = page.getByRole('button', { name: label }).first();
           await tile.waitFor({ state: 'visible', timeout: 30_000 });
           // The tile can animate continuously; native scrolling does not wait for an actionability-stable box.
@@ -182,7 +182,7 @@ export const command: GmCommand = {
           await page.waitForFunction(
             (slug) => {
               const target = [...document.querySelectorAll<HTMLElement>('.game-tile')].find((el) =>
-                `${el.getAttribute('aria-label') ?? ''} ${el.innerText}`.toLowerCase().includes(slug.toLowerCase()),
+                new RegExp(slug, 'iu').test(el.getAttribute('aria-label') ?? ''),
               );
               const images = [...(target?.querySelectorAll<HTMLImageElement>('img') ?? [])];
               return images.length >= 2 && images.every((image) => image.complete && image.naturalWidth > 0);
@@ -193,7 +193,7 @@ export const command: GmCommand = {
           await page.waitForTimeout(500);
           return page.evaluate((slug) => {
             const target = [...document.querySelectorAll<HTMLElement>('.game-tile')].find((el) =>
-              `${el.getAttribute('aria-label') ?? ''} ${el.innerText}`.toLowerCase().includes(slug.toLowerCase()),
+              new RegExp(slug, 'iu').test(el.getAttribute('aria-label') ?? ''),
             );
             const images = [...(target?.querySelectorAll<HTMLImageElement>('img') ?? [])];
             const imageUrl = (className: string) => {
@@ -236,7 +236,7 @@ export const command: GmCommand = {
             };
             const wanted = slug.toLowerCase();
             const selected = gamesBody.games?.find(
-              (item) => item.id === slug || item.slug === slug || item.title?.toLowerCase() === wanted,
+              (item) => item.id === slug || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
             );
             if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
             const buildsResponse = await fetch(`/api/v1/games/${encodeURIComponent(selected.id)}/builds`);
@@ -378,9 +378,9 @@ export const command: GmCommand = {
 
         await page.goto(`${origin}/games`, { waitUntil: 'networkidle', timeout: 60_000 });
         const target = await findGame(page, game);
-        const first = await waitForList(target.title);
+        const first = await waitForList(target.label);
         await page.reload({ waitUntil: 'networkidle', timeout: 60_000 });
-        const second = await waitForList(target.title);
+        const second = await waitForList(target.label);
         const sample = (probe: ImageProbe, occurrence: number): ResourceSample | null => {
           if (!probe) return null;
           const response = networkByUrl.get(probe.url)?.[occurrence];

@@ -54,7 +54,7 @@ async function loadPlan(
  * is fetched whole once, checked and stored, and the frame gets its range sliced from it (#3356).
  */
 async function fetchWhole(
-  { path, size, limit }: { path: string; size: number; limit: number },
+  { path, size }: { path: string; size: number },
   headers: Headers,
   signal: AbortSignal,
   fetchFile: FetchFile,
@@ -66,7 +66,7 @@ async function fetchWhole(
   if (
     response.status !== 200 ||
     response.headers.get('x-ogm-transformed-integrity') !== 'identity' ||
-    Number(response.headers.get('content-length')) > limit ||
+    (response.headers.has('content-length') && Number(response.headers.get('content-length')) !== size) ||
     !response.body
   ) {
     void response.body?.cancel().catch(() => undefined);
@@ -84,6 +84,8 @@ async function fetchWhole(
     chunks.push(next.value);
     progress(true);
   }
+  // A short body is not the planned file: the frame gets its range from the network instead.
+  if (received !== size) return null;
   const body = new Uint8Array(received);
   chunks.reduce((offset, chunk) => (body.set(chunk, offset), offset + chunk.byteLength), 0);
   return { body: body.buffer, type: response.headers.get('x-ogm-asset-content-type') ?? '' };
@@ -113,7 +115,8 @@ export function frameHashStore(
     const hash = hashForPath(loaded?.index ?? null, path);
     if (!hash) return {};
     let cached = await readBlob(hash);
-    const pending = cached ? undefined : inflight.get(hash);
+    // A range never waits on another request's download: it would sit silent past the idle timeout. It streams instead.
+    const pending = cached || range ? undefined : inflight.get(hash);
     if (pending) {
       await pending;
       cached = await readBlob(hash);
@@ -141,7 +144,7 @@ export function frameHashStore(
     };
     if (!range) return { claim };
     try {
-      const blob = await fetchWhole({ path, size: size!, limit }, headers, signal, fetchFile, progress);
+      const blob = await fetchWhole({ path, size: size! }, headers, signal, fetchFile, progress);
       // Anything unexpected (a transform, a wrong size) falls back to the ranged request, stored nowhere.
       if (!blob) return {};
       claim.save(blob.body, blob.type);

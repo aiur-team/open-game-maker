@@ -49,13 +49,13 @@ export async function measureGamesCacheInWebkit(ctx: GmContext, session: Session
       );
       const listImages = async (title: string) => {
         const tile = page.getByRole('button', {
-          name: new RegExp(title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu'),
+          name: new RegExp(title, 'iu'),
         });
         await tile.first().waitFor({ state: 'visible', timeout: 30_000 });
         await page.waitForLoadState('networkidle', { timeout: 30_000 });
         return page.evaluate((name) => {
           const target = [...document.querySelectorAll<HTMLElement>('.game-tile')].find((el) =>
-            `${el.getAttribute('aria-label') ?? ''} ${el.innerText}`.toLowerCase().includes(name.toLowerCase()),
+            new RegExp(name, 'iu').test(el.getAttribute('aria-label') ?? ''),
           );
           const image = (className: string) => {
             const found = [...(target?.querySelectorAll<HTMLImageElement>('img') ?? [])].find((candidate) =>
@@ -70,10 +70,10 @@ export async function measureGamesCacheInWebkit(ctx: GmContext, session: Session
 
       await page.goto(`${session.origin}/games`, { waitUntil: 'networkidle', timeout: 60_000 });
       const target = await findGame(page, session.game);
-      await listImages(target.title);
+      await listImages(target.label);
       const firstList = await settled();
       await page.reload({ waitUntil: 'networkidle', timeout: 60_000 });
-      const images = await listImages(target.title);
+      const images = await listImages(target.label);
       const secondList = await settled();
       const firstLoad = await measureGameLoad(page, session.origin, target.id);
       await page.goto(`${session.origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
