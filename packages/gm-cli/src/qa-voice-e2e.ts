@@ -1,18 +1,18 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { qaNetworkReason } from './qa-deployment.js';
 import { openRunningTicket, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
+import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
+export { IPHONE_UA } from './qa-voice-recording.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Context = Awaited<ReturnType<Browser['newContext']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
 type Locator = ReturnType<Page['locator']>;
 
-// The prod voice check (#879): as the QA creator, open a seeded ticket's chat on a phone, dictate a recorded clip
-// into a fake microphone and see the words reach the chat, then hold a short voice session and
-// check the final transcript and reply audio on the live socket. Everything after the seed uses the deployed path:
-// the app, the API's tokens, the voice host and ElevenLabs.
+// The preview voice check (#879) uses recorded speech with the deployed app, API and voice host.
 
 /** Spoken by Piper's public-domain LJSpeech voice, 16 kHz mono; together 3.2 s, under the ticket's 10 s cap. */
 export const CLIPS = { dictate: 'say.wav', talk: 'hello.wav' } as const;
@@ -21,9 +21,6 @@ export const CLIP_SECONDS = { dictate: 1.61, talk: 1.62 } as const;
 export const DICTATED = /\bmake\b.*\bthe\b.*\bsk(?:y|ies)\b.*\bblue\b/iu;
 const SPOKEN = /\bhello[\s,.!?]+can you hear me\b/iu;
 const MEDIA_DIR = new URL('../qa/voice-e2e/', import.meta.url);
-const VIEWPORT = { width: 390, height: 844 };
-export const IPHONE_UA =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1';
 const TITLE = 'QA voice';
 const QA_VOICE_TICKET = '879';
 export const LABELS = {
@@ -69,6 +66,7 @@ export type VoiceE2eConfig = {
   cookie: { name: string; value: string };
   out: string;
   stamp: string;
+  deploymentSha?: string;
   /** Reads the ElevenLabs account's used characters; absent when no key is configured. */
   usage?: () => Promise<number | null>;
   /** How long to wait for each voice step; prod runs keep the default. */
@@ -100,7 +98,7 @@ export type VoiceCost = {
   callSeconds: number;
 };
 
-export type VoiceE2eResult = { steps: VoiceStep[]; cost: VoiceCost; stills: string[] };
+export type VoiceE2eResult = { steps: VoiceStep[]; cost: VoiceCost; stills: string[] } & VoiceEvidence;
 
 export function voiceE2eStepsPassed(steps: readonly VoiceStep[]): boolean {
   return steps.length === 3 && steps.every((step) => step.ok);
@@ -395,6 +393,10 @@ async function internal(config: VoiceE2eConfig, path: string, init: RequestInit 
     ...init,
     headers: { 'content-type': 'application/json', 'x-ogm-internal': config.internalToken, ...init.headers },
     signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    throw new StepFailed(`${init.method ?? 'GET'} ${path} could not reach the QA API (${qaNetworkReason(error)})`, {
+      cause: error,
+    });
   });
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) throw new StepFailed(`${init.method ?? 'GET'} ${path} answered ${response.status}`);
@@ -476,6 +478,8 @@ export async function dictateOn(
 
 export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promise<VoiceE2eResult> {
   mkdirSync(config.out, { recursive: true });
+  const report = join(config.out, 'voice-e2e.json');
+  rmSync(report, { force: true });
   const wait = config.timeoutMs ?? 30_000;
   const run = config.stamp;
   const stills: string[] = [];
@@ -489,19 +493,13 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
   );
   const before = (await config.usage?.()) ?? null;
   const webkit = config.browser === 'webkit';
-  const context = await browser.newContext({
-    viewport: VIEWPORT,
-    deviceScaleFactor: 2,
-    hasTouch: true,
-    // WebKit does not route a service worker's requests, so the draft fixture below would miss and a real draft
-    // (with real aiur work) would be created on prod: keep the app's worker out of the check.
-    ...(webkit ? { isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' as const } : {}),
-  });
+  const { context, finish } = await openVoiceRecording(browser, config.out, webkit);
+  let recordedPage: Page | undefined;
+  let recording: VoiceEvidence;
   try {
     // The host resolves its Funnel name to a local Tailnet address. Headless Chromium cannot accept the local-network
     // permission prompt, so grant it for this QA app origin as a user would when connecting to that address.
     if (!webkit) await context.grantPermissions(['local-network-access'], { origin: config.origin });
-    // A dead run's build would list beside this one; the seed replaces it.
     const fixture = await internal(config, '/voice-fixtures', { method: 'POST', body: JSON.stringify({ run }) });
     if (typeof fixture.draftId !== 'string' || typeof fixture.gameId !== 'string')
       throw new StepFailed('voice fixture did not return the draft and game IDs');
@@ -509,7 +507,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     await context.addInitScript(installFakeMic, clips);
     // Software WebKit drawing the glass on a loaded host starves the page, so taps never settle (#2131).
     if (webkit) await context.addInitScript(disableBackdropFilter);
-    const page = await context.newPage();
+    const page = (recordedPage = await context.newPage());
     page.on('websocket', (socket) => {
       if (!socket.url().includes('/ws/voice')) return;
       const frames: string[] = [];
@@ -611,6 +609,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       if (!heardReply) throw new StepFailed('no finalized reply with matching audio playback after the prompt');
       const frames = spokenSocket();
       await finishVoiceLiveCall(live, dialog, wait, () => still('voice'));
+      await still('voice-stopped');
       cost.callSeconds = (Date.now() - callStarted) / 1000;
       callStarted = undefined;
       const tally = tallyFrames(frames);
@@ -626,16 +625,17 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       await failed('two-way', error);
     }
   } finally {
-    // A step that failed mid-call still spent the minutes up to the hang-up that closing the page does.
     if (callStarted !== undefined) cost.callSeconds = (Date.now() - callStarted) / 1000;
-    await context.close().catch(() => undefined);
-    await internal(config, `/voice-fixtures/${run}`, { method: 'DELETE' }).catch(() => undefined);
+    try {
+      recording = await finish(recordedPage);
+    } finally {
+      await internal(config, `/voice-fixtures/${run}`, { method: 'DELETE' }).catch(() => undefined);
+    }
   }
   const after = (await config.usage?.()) ?? null;
   cost.characters = before === null || after === null ? null : after - before;
-  writeFileSync(
-    join(config.out, 'voice-e2e.json'),
-    `${JSON.stringify({ steps, cost, frames: tallyFrames(liveSockets.flat()), stills }, null, 2)}\n`,
-  );
-  return { steps, cost, stills };
+  const result = { steps, cost, stills, ...recording };
+  const deployment = { sha: config.deploymentSha, browser: config.browser ?? 'chromium' };
+  const frames = tallyFrames(liveSockets.flat());
+  return { ...result, writeDeploymentVerdict: writeVoiceReport(report, { ...deployment, ...result, frames }) };
 }
