@@ -2,6 +2,7 @@ import { gameSourcePath } from '@ogm/contracts';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
 import { isAssetFilename } from './asset-filenames.js';
+import { scanText } from './inventory-text.js';
 
 // A real address shape: the local part starts with a letter or digit and is not glued to a run of punctuation, each
 // domain label starts and ends with a letter or digit, and the TLD is not followed by more address characters.
@@ -60,34 +61,36 @@ export const piiRule: BoundaryRule = (input) => {
     const upstreamLicense =
       file.path.startsWith(licensePrefix) &&
       PUBLIC_LICENSE_HASHES.get(file.path.slice(licensePrefix.length)) === file.sha256;
-    file.content.split(/\r?\n/u).forEach((line, index) => {
-      const publicEmails =
-        file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
-      const privateEmail =
-        !upstreamLicense &&
-        [...line.matchAll(EMAILS)].some((match) => {
-          const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
-          return (
-            (isMailto || !isAssetFilename(match[0])) &&
-            !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
-          );
-        });
-      const classes = [
-        ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
-        ...(privateEmail ? ['email address'] : []),
-        ...(hasPhone(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line)
-          ? ['phone number']
-          : []),
-        ...(STREET.test(line) ? ['street address'] : []),
-      ];
-      for (const classification of classes) {
-        reasons.push({
-          code: 'pii',
-          path: file.path,
-          detail: `personal information (${classification}) at line ${index + 1}`,
-        });
-      }
-    });
+    scanText(input, file)!
+      .split(/\r?\n/u)
+      .forEach((line, index) => {
+        const publicEmails =
+          file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
+        const privateEmail =
+          !upstreamLicense &&
+          [...line.matchAll(EMAILS)].some((match) => {
+            const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
+            return (
+              (isMailto || !isAssetFilename(match[0])) &&
+              !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
+            );
+          });
+        const classes = [
+          ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
+          ...(privateEmail ? ['email address'] : []),
+          ...(hasPhone(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line)
+            ? ['phone number']
+            : []),
+          ...(STREET.test(line) ? ['street address'] : []),
+        ];
+        for (const classification of classes) {
+          reasons.push({
+            code: 'pii',
+            path: file.path,
+            detail: `personal information (${classification}) at line ${index + 1}`,
+          });
+        }
+      });
   }
   return reasons;
 };

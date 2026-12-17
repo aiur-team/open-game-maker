@@ -546,7 +546,7 @@ assert_grep 'api: /healthz did not answer within 0 s: check/host problem, not a 
 touch "$scratch/www/healthz"
 (sleep 2 && exec python3 -m http.server --bind 127.0.0.1 --directory "$scratch/www" "$port") > /dev/null 2>&1 &
 server=$!
-OGM_QA_HEALTH_WAIT_SEC=60 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
+OGM_QA_HEALTH_WAIT_SEC=60 OGM_QA_HEALTH_POLL_SEC=0.2 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
 kill "$server" 2> /dev/null || :
 assert_grep 'ok build_new: ok' "$scratch/out"
 assert_grep 'exit=0 qa-game-play' "$scratch/out"

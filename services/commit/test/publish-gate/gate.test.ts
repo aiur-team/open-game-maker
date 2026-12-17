@@ -6,7 +6,7 @@ import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../../src/boundary/api-client.js';
 import type { BlocklistLoader } from '../../src/boundary/blocklist.js';
-import { GitHubRateLimitError } from '../../src/github-request.js';
+import { GitHubRateLimitError, GitHubRequestError } from '../../src/github-request.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
 import type { GitHubApp, GitHubRequest, Repository } from '../../src/types.js';
 import { contextWith, fakeRequest } from '../helpers.js';
@@ -36,6 +36,14 @@ function dependencies(request: GitHubRequest): { app: GitHubApp; api: BoundaryAp
       },
     },
   };
+}
+
+function onlyLockRequest(): GitHubRequest {
+  return fakeRequest((call) => {
+    if (String(call.parameters.path).endsWith('assets.inventory.json')) throw new GitHubRequestError('missing', 404);
+    if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+    throw new Error(`unexpected route ${call.route}`);
+  }).request;
 }
 
 describe('RealBoundaryGate', () => {
@@ -159,10 +167,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks inline fold content against the diff rules', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
 
     const verdict = await gate.evaluate({
@@ -177,10 +182,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks inline allowlist content against the diff rules', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
     const verdict = await gate.evaluate({
       kind: 'update_asset_allowlist',
@@ -193,10 +195,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks a slot asset lock against the diff rules and the game folder', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
     const verdict = await gate.evaluate({
       kind: 'lock_slot_assets',
