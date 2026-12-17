@@ -3,19 +3,30 @@ import { schema, type Db } from '@ogm/db';
 
 // Stages with no durable row of their own elsewhere. They arrive on the `turnaround.stage` app event and are kept in
 // app_meta; every other stage is read from the table that already owns its timestamp, so there is one source of truth.
-// first_commit has no producer yet: aiur's exported feed catalog has no branch.push topic to subscribe to.
-export type RecordedStage = 'first_commit' | 'live_ready' | 'merged' | 'cdn_verified' | 'promoted';
+// first_commit has no producer yet: aiur's exported feed catalog has no branch.push topic to subscribe to. asked and
+// ticketed are recorded by an edit filed straight to the tracker rather than through a job (#3312).
+export type RecordedStage =
+  'asked' | 'ticketed' | 'first_commit' | 'live_ready' | 'merged' | 'cdn_verified' | 'promoted';
 export type TurnaroundStageEvent = { repo: string; ticket: number; stage: RecordedStage; at: string; ref: string };
 
 export type TurnaroundEvent = {
-  stage: 'asked' | 'ticketed' | 'dispatched' | 'card_visible' | 'verdict' | RecordedStage;
+  stage: 'dispatched' | 'card_visible' | 'verdict' | RecordedStage;
   at: string;
   verdict?: 'approved' | 'needs_work' | 'kill';
 };
 export type TurnaroundTicket = { repo: string; ticket: number; events: TurnaroundEvent[] };
 
 const PREFIX = 'turnaround:';
-const RECORDED = new Set<string>(['first_commit', 'live_ready', 'merged', 'cdn_verified', 'promoted']);
+const RECORDED = new Set<string>([
+  'asked',
+  'ticketed',
+  'first_commit',
+  'live_ready',
+  'merged',
+  'cdn_verified',
+  'promoted',
+]);
+const CREATOR_EDIT = new Set<string>(['asked', 'live_ready']);
 
 /** First write wins: a generation or a promotion seen again keeps the time it was first recorded. */
 export function recordTurnaroundStage(db: Db, event: TurnaroundStageEvent): void {
@@ -92,7 +103,7 @@ export function editTurnaroundTickets(db: Db, since: Date): TurnaroundTicket[] {
       continue;
     }
     if (typeof at === 'string')
-      add(match[1]!, Number(match[2]), { stage: match[3] as RecordedStage, at }, match[3] === 'live_ready');
+      add(match[1]!, Number(match[2]), { stage: match[3] as RecordedStage, at }, CREATOR_EDIT.has(match[3]!));
   }
 
   const floor = since.getTime();

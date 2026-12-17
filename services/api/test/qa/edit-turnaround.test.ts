@@ -62,6 +62,15 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
   live(12, '10:06:00', 'v1');
   live(12, '10:40:00', 'v1');
   live(12, '10:12:00', 'v2');
+  // An edit filed straight to the tracker records its own ask and filing.
+  deps.events.emit('turnaround.stage', { repo: 'ex/games', ticket: 15, stage: 'asked', at: at('11:00:00'), ref: 't9' });
+  deps.events.emit('turnaround.stage', {
+    repo: 'ex/games',
+    ticket: 15,
+    stage: 'ticketed',
+    at: at('11:00:05'),
+    ref: 't9',
+  });
 
   const path = `/internal/qa/edit-turnaround?since=${encodeURIComponent(at('09:00:00'))}`;
   expect((await app.request(path)).status).toBe(401);
@@ -90,6 +99,14 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
         events: [
           { stage: 'card_visible', at: at('10:50:00') },
           { stage: 'verdict', at: at('10:52:00'), verdict: 'needs_work' },
+        ],
+      },
+      {
+        repo: 'ex/games',
+        ticket: 15,
+        events: [
+          { stage: 'asked', at: at('11:00:00') },
+          { stage: 'ticketed', at: at('11:00:05') },
         ],
       },
     ],
