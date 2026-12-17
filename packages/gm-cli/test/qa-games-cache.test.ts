@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGamesCacheReport,
   buildAfterPublishReport,
+  buildGameLoadReport,
   matchesConfiguredOrigin,
   selectGameImageUrls,
   type CacheRun,
@@ -31,7 +32,37 @@ describe('gm qa games-cache report', () => {
     expect(JSON.stringify(report)).not.toContain('secret');
   });
 
-  it('accepts no-store images and redacts scoped access URLs', () => {
+  it('fails a version bump that downloads an unchanged hash again, whatever its URL', () => {
+    const report = buildAfterPublishReport({
+      game: 'blobs',
+      buildId: 'new',
+      previousBuildId: 'old',
+      previous: [{ sourcePath: 'sprites/a.png', url: '/bytes/old/sprites/a.png', identity: 'same', bytes: 10 }],
+      current: [{ sourcePath: 'sprites/a.png', url: '/bytes/new/sprites/a.png', identity: 'same', bytes: 10 }],
+      samples: [{ url: '/bytes/new/sprites/a.png', transferSize: 10 }],
+    });
+    expect(report.unexpectedTransfers).toMatchObject([{ path: 'sprites/a.png', bytes: 10 }]);
+    expect(report.ok).toBe(false);
+  });
+
+  it('fails when the second game load moves more than 5% of the first, and names what came again', () => {
+    const first = [
+      { url: 'https://api.test/api/v1/artifacts/bytes/g/b/big.bin', bytes: 6_000_000 },
+      { url: 'https://games.test/frame-bootstrap/g/b/index.html', bytes: 1_200_000 },
+    ];
+    const warm = buildGameLoadReport(first, [
+      { url: 'https://api.test/api/v1/artifacts/bytes/g/b/index.html', bytes: 900 },
+    ]);
+    expect(warm).toMatchObject({ firstBytes: 7_200_000, secondBytes: 900, ok: true });
+    const cold = buildGameLoadReport(first, first);
+    expect(cold).toMatchObject({ ratio: 1, ok: false });
+    expect(cold.repeated[0]).toEqual(first[0]);
+    expect(buildGameLoadReport([], []).ok).toBe(false);
+    expect(buildGamesCacheReport({ ...fixture, gameLoad: cold }).ok).toBe(false);
+    expect(buildGamesCacheReport(fixture).ok).toBe(false);
+  });
+
+  it('fails no-store images that download again and redacts scoped access URLs', () => {
     const scoped = 'https://games.example.test/d/g/build/secret/logo.png';
     const sample = {
       url: scoped,
@@ -42,7 +73,7 @@ describe('gm qa games-cache report', () => {
       cache: 'network' as const,
     };
     const report = buildGamesCacheReport({ ...fixture, logoUrl: scoped, thumbnailUrl: scoped, resources: [sample] });
-    expect(report.ok).toBe(true);
+    expect(report.ok).toBe(false);
     expect(JSON.stringify(report)).not.toContain('secret');
   });
   it('counts only bytes for changed files after a no-op publish', () => {
@@ -131,7 +162,10 @@ describe('gm qa games-cache report', () => {
   });
 
   it('reports the second-load image and API evidence and passes only when both images are cached', () => {
-    const report = buildGamesCacheReport(fixture);
+    const report = buildGamesCacheReport({
+      ...fixture,
+      gameLoad: buildGameLoadReport([{ url: 'https://api.test/big.bin', bytes: 1000 }], []),
+    });
     expect(report).toMatchObject({
       game: 'blobs',
       viewport: { width: 390, height: 844 },

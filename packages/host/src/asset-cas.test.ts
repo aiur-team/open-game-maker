@@ -1,0 +1,185 @@
+import { createHash } from 'node:crypto';
+import { afterEach, expect, it, vi } from 'vitest';
+import { blobResponse, hashForPath, planIndex } from './asset-cas.js';
+import { serveAssetPort } from './asset-broker.js';
+
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).buffer;
+
+class Port {
+  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+  postMessage = vi.fn((message: { id?: string; status?: number; nonce?: string }) => {
+    if (message.status === 200 || message.status === 206)
+      void Promise.resolve().then(() => this.receive({ ack: message.id, nonce: message.nonce }));
+  });
+  start = vi.fn();
+  close = vi.fn();
+  receive(data: unknown) {
+    this.onmessage?.({ data } as MessageEvent<unknown>);
+  }
+}
+
+function memoryCaches() {
+  const store = new Map<string, Response>();
+  const cache = {
+    match: async (key: string) => store.get(key)?.clone(),
+    put: async (key: string, response: Response) => {
+      store.set(key, new Response(await response.arrayBuffer(), { headers: response.headers }));
+    },
+    delete: async (key: string) => store.delete(key),
+  };
+  vi.stubGlobal('caches', { open: async () => cache });
+  return store;
+}
+
+/** A build server: `files` per build, each listed in that build's plan unless `unplanned`. */
+function serveBuilds(builds: Record<string, Record<string, string>>, options: { transformed?: string } = {}) {
+  const fetched: string[] = [];
+  const fetch = vi.fn(async (url: string) => {
+    const [, build, path] = /^\/api\/v1\/artifacts\/bytes\/game\/([^/]+)\/(.+)$/u.exec(url)!;
+    fetched.push(`${build}/${path}`);
+    const files = builds[build!]!;
+    if (path === 'assets/cache-plan.json')
+      return new Response(
+        JSON.stringify({
+          entries: Object.entries(files).map(([file, text]) => ({
+            url: `../${file}`,
+            sourcePath: file,
+            sha256: sha(text),
+          })),
+        }),
+        { headers: { 'x-ogm-transformed-integrity': 'identity' } },
+      );
+    const text = files[path!];
+    if (text === undefined) return new Response('missing', { status: 404 });
+    return new Response(text, {
+      headers: {
+        'x-ogm-asset-content-type': 'image/png',
+        'x-ogm-transformed-integrity': path === options.transformed ? 'unverifiable' : 'identity',
+      },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetched;
+}
+
+async function load(build: string, paths: string[], limits: Parameters<typeof serveAssetPort>[3] = {}) {
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', build, limits);
+  const bodies: Record<string, string> = {};
+  for (const path of paths) {
+    const id = `${build}-${path}`;
+    port.receive({ id, path });
+    await vi.waitFor(() =>
+      expect(port.postMessage.mock.calls.some(([message]) => message.id === id && message.status)).toBe(true),
+    );
+    const [message] = port.postMessage.mock.calls.find(
+      ([message]) => message.id === id && message.status,
+    )! as unknown as [{ status: number; body?: ArrayBuffer }];
+    bodies[path] = message.body ? new TextDecoder().decode(message.body) : String(message.status);
+  }
+  // Let the background store finish before the next load.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  return bodies;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('maps plan entries to request paths, keeping only hashes the plan lists', () => {
+  const a = sha('a');
+  const b = sha('b');
+  const index = planIndex(
+    json({
+      entries: [
+        { url: `/a/${a}.png`, sourcePath: 'assets/hero-12345678.png', sha256: a },
+        { url: './assets/café theme.ogg', sha256: b },
+        { url: '/g/game/build/assets/same.bin', sha256: b },
+        { url: 'https://elsewhere.test/x.bin', sha256: sha('x') },
+        { url: 'clash.bin', sourcePath: 'clash.bin', sha256: a },
+        { url: '../clash.bin', sha256: b },
+      ],
+    }),
+    'game',
+    'build',
+  );
+  expect(hashForPath(index, `a/${a}.png`)).toBe(a);
+  expect(hashForPath(index, 'assets/hero-12345678.png')).toBe(a);
+  expect(hashForPath(index, 'assets/caf%C3%A9%20theme.ogg')).toBe(b);
+  expect(hashForPath(index, 'assets/same.bin')).toBe(b);
+  expect(hashForPath(index, `a/${sha('unlisted')}.png`)).toBeUndefined();
+  expect(hashForPath(index, 'clash.bin')).toBeUndefined();
+  expect(hashForPath(null, `a/${a}.png`)).toBeUndefined();
+  expect(planIndex(new TextEncoder().encode('not json').buffer, 'game', 'build')).toBeNull();
+});
+
+it('slices ranges from stored bytes', async () => {
+  const blob = { body: new TextEncoder().encode('0123456789').buffer, type: 'audio/ogg' };
+  const full = blobResponse(blob);
+  expect([full.status, full.headers.get('content-length'), await full.text()]).toEqual([200, '10', '0123456789']);
+  const part = blobResponse(blob, 'bytes=2-4');
+  expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/10', '234']);
+  expect(await blobResponse(blob, 'bytes=-3').text()).toBe('789');
+  expect(await blobResponse(blob, 'bytes=8-').text()).toBe('89');
+  expect(blobResponse(blob, 'bytes=10-').status).toBe(416);
+});
+
+it('a reload fetches only the plan, and a new version fetches only the changed hash', async () => {
+  memoryCaches();
+  const v1 = { 'assets/big.bin': 'big'.repeat(1000), 'assets/tex.png': 'texture v1', 'game.js': 'run()' };
+  const v2 = { ...v1, 'assets/tex.png': 'texture v2' };
+  const fetched = serveBuilds({ v1, v2 });
+  const paths = ['game.js', 'assets/big.bin', 'assets/tex.png'];
+
+  expect(await load('v1', paths)).toEqual(v1);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json', ...paths.map((path) => `v1/${path}`)]);
+
+  expect(await load('v1', paths)).toEqual(v1);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json']);
+
+  expect(await load('v2', paths)).toEqual(v2);
+  expect(fetched.splice(0)).toEqual(['v2/assets/cache-plan.json', 'v2/assets/tex.png']);
+
+  // Rolling back needs nothing new either.
+  expect(await load('v1', paths)).toEqual(v1);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json']);
+});
+
+it('serves the game its plan from the broker copy and shares one fetch between concurrent requests', async () => {
+  memoryCaches();
+  const fetched = serveBuilds({ v1: { 'assets/big.bin': 'big' } });
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'v1');
+  for (const id of ['one', 'two']) port.receive({ id, path: 'assets/big.bin' });
+  port.receive({ id: 'plan', path: 'assets/cache-plan.json' });
+  await vi.waitFor(() =>
+    expect(port.postMessage.mock.calls.filter(([message]) => message.status === 200)).toHaveLength(3),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/assets/big.bin']);
+  stop();
+});
+
+it('refetches a corrupt entry, never stores transformed bytes, and skips the store for previews', async () => {
+  const store = memoryCaches();
+  const files = { 'assets/big.bin': 'big', 'scoped.js': 'rewritten' };
+  const fetched = serveBuilds({ v1: files }, { transformed: 'scoped.js' });
+  await load('v1', ['assets/big.bin', 'scoped.js']);
+  expect(store.size).toBe(1);
+  const [key] = store.keys();
+  store.set(key!, new Response('corrupt', { headers: { 'x-ogm-stored-at': String(Date.now()) } }));
+  fetched.length = 0;
+  expect(await load('v1', ['assets/big.bin', 'scoped.js'])).toEqual(files);
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/assets/big.bin', 'v1/scoped.js']);
+
+  const preview = 'preview-12345678-1234-1234-1234-123456789abc';
+  serveBuilds({ [preview]: files });
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', preview, { previewTicket: '1' });
+  port.receive({ id: 'one', path: 'assets/big.bin' });
+  await vi.waitFor(() => expect(port.postMessage.mock.calls.some(([message]) => message.id === 'one')).toBe(true));
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+    `/api/v1/artifacts/preview-bytes/game/1/${preview}/assets/big.bin`,
+  ]);
+  stop();
+});

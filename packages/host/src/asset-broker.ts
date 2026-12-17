@@ -1,5 +1,6 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
+import { blobResponse, hashForPath, PLAN_PATH, planIndex, readBlob, storeBlob, type PlanIndex } from './asset-cas.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
@@ -9,6 +10,8 @@ const IDLE_TIMEOUT_MS = 30_000;
 
 type AssetRequest = { id: string; path: string; limit: number; method: 'GET' | 'HEAD'; range?: string };
 class AssetTooLarge extends Error {}
+/** Hashes being fetched and stored now, shared by every frame: a second request waits and reads the stored copy. */
+const inflight = new Map<string, Promise<void>>();
 const safeRange = (range: string): boolean => {
   if (range.length > 128) return false;
   const match = /^bytes=(\d*)-(\d*)$/u.exec(range);
@@ -241,6 +244,34 @@ export function serveAssetPort(
     }
     return renewal;
   };
+  const fetchAsset = async (path: string, method: 'GET' | 'HEAD', headers: Headers, signal: AbortSignal) => {
+    const once = () =>
+      fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
+    const response = await once();
+    if (!frameId || response.status !== 404) return response;
+    const current = await activeBinding(true);
+    if (!current) return response;
+    void response.body?.cancel().catch(() => undefined);
+    headers.set('x-ogm-frame-binding', current.token);
+    return once();
+  };
+  // Review previews and live builds change in place; only immutable builds use the hash store.
+  const storeHashes =
+    typeof caches !== 'undefined' && limits.previewTicket === undefined && limits.liveTicket === undefined;
+  let plan: Promise<{ index: PlanIndex | null; body: ArrayBuffer; headers: Headers } | null> | undefined;
+  /** Fetched once per frame with its session and binding: a cached hash is served only if this plan lists it. */
+  const loadPlan = (headers: Headers) =>
+    (plan ??= (async () => {
+      const planHeaders = new Headers(headers);
+      planHeaders.delete('range');
+      const response = await fetchAsset(PLAN_PATH, 'GET', planHeaders, controller.signal);
+      if (response.status !== 200 || Number(response.headers.get('content-length')) > maxAssetBytes) {
+        void response.body?.cancel().catch(() => undefined);
+        return null;
+      }
+      const body = await response.arrayBuffer();
+      return { index: planIndex(body, gameId, buildId), body, headers: response.headers };
+    })().catch(() => null));
   let active = 0;
   let admitted = 0;
   let buffered = 0;
@@ -272,6 +303,7 @@ export function serveAssetPort(
       void (async () => {
         let reserved = 0;
         let waitingAck = false;
+        let storeAs: { hash: string; done: () => void } | undefined;
         const requestController = new AbortController();
         const activeRequest = { controller: requestController, canceled: false, waitingAck: false };
         activeRequests.set(request.id, activeRequest);
@@ -304,36 +336,38 @@ export function serveAssetPort(
             if (!current) throw new Error('frame binding unavailable');
             headers.set('x-ogm-frame-binding', current.token);
           }
-          let response = await Promise.race([
-            fetch(prefix + request.path, {
-              method: request.method,
-              credentials: 'include',
-              cache: 'no-store',
-              headers,
-              signal: requestController.signal,
-              redirect: 'error',
-            }),
-            aborted,
-          ]);
-          progress();
-          if (frameId && response.status === 404) {
-            const current = await Promise.race([activeBinding(true), aborted]);
-            if (current) {
-              void response.body?.cancel().catch(() => undefined);
-              headers.set('x-ogm-frame-binding', current.token);
-              response = await Promise.race([
-                fetch(prefix + request.path, {
-                  method: request.method,
-                  credentials: 'include',
-                  cache: 'no-store',
-                  headers,
-                  signal: requestController.signal,
-                  redirect: 'error',
-                }),
-                aborted,
-              ]);
+          let response: Response | undefined;
+          if (storeHashes && request.method === 'GET') {
+            const loaded = await Promise.race([loadPlan(headers), aborted]);
+            if (loaded && request.path === PLAN_PATH && !request.range)
+              response = new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers });
+            const hash = hashForPath(loaded?.index ?? null, request.path);
+            if (hash) {
+              let cached = await Promise.race([readBlob(hash), aborted]);
+              const pending = cached ? undefined : inflight.get(hash);
+              if (pending) {
+                await Promise.race([pending, aborted]);
+                cached = await Promise.race([readBlob(hash), aborted]);
+              }
+              if (cached) response = blobResponse(cached, request.range);
+              else if (!request.range && !inflight.has(hash)) {
+                let resolve!: () => void;
+                const stored = new Promise<void>((done) => (resolve = done));
+                inflight.set(hash, stored);
+                storeAs = {
+                  hash,
+                  done: () => {
+                    if (inflight.get(hash) === stored) inflight.delete(hash);
+                    resolve();
+                  },
+                };
+              }
             }
           }
+          response ??= await Promise.race([
+            fetchAsset(request.path, request.method, headers, requestController.signal),
+            aborted,
+          ]);
           progress();
           const responseHeaders: Record<string, string> = {};
           for (const name of HEADER_NAMES) {
@@ -368,6 +402,12 @@ export function serveAssetPort(
             aborted,
             request.limit,
           );
+          if (storeAs && response.status === 200 && responseHeaders['x-ogm-transformed-integrity'] === 'identity') {
+            const { hash, done } = storeAs;
+            storeAs = undefined;
+            // Waiting requests read the stored copy; the frame gets its bytes without waiting for the write.
+            void storeBlob(hash, body.slice(0), response.headers.get('x-ogm-asset-content-type') ?? '').finally(done);
+          }
           reportProgress();
           const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
             byte.toString(16).padStart(2, '0'),
@@ -383,6 +423,7 @@ export function serveAssetPort(
           else
             send({ id: request.id, status: activeRequest.canceled ? 499 : error instanceof AssetTooLarge ? 413 : 503 });
         } finally {
+          storeAs?.done();
           clearTimeout(timer);
           requestController.signal.removeEventListener('abort', onAbort);
           controller.signal.removeEventListener('abort', stopRequest);

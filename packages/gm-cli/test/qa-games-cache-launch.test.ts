@@ -97,7 +97,9 @@ it.each([true, false])('measures authenticated frame transfers; current asset av
       const build = new URL(url).searchParams.get('build');
       if (!build) return;
       const base = `https://app.example.test/api/v1/artifacts/bytes/game-id/${build}/`;
-      if (build === 'old' || available) {
+      // The new build shares every hash with the old one, so a working device cache fetches only its entry file.
+      if (build === 'new' && available) emitRequest(`${base}index.html?frameObserver=2`, 20);
+      if (build === 'old') {
         emitRequest(`${base}index.html?frameObserver=2`, 20);
         emitRequest(`${base}a/${hash}.png`, 5);
         emitRequest(`${base}a/${hash}.png`, 7);
@@ -155,5 +157,5 @@ it.each([true, false])('measures authenticated frame transfers; current asset av
     'https://app.example.test/g/game-id?test=1&build=old',
     'https://app.example.test/g/game-id?test=1&build=new',
   ]);
-  expect(JSON.parse(reports.join(''))).toMatchObject({ totalBytesTransferred: 59, ok: true });
+  expect(JSON.parse(reports.join(''))).toMatchObject({ totalBytesTransferred: 20, unexpectedTransfers: [], ok: true });
 });

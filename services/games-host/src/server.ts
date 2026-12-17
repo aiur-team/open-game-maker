@@ -24,7 +24,7 @@ import { rewriteRootReferences } from './root-references.js';
 import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
-import { frameBootstrap } from './frame-bootstrap.js';
+import { frameBootstrap, frameRuntimeResponse } from './frame-bootstrap.js';
 
 export interface GamesHostOptions {
   appOrigin: string;
@@ -248,7 +248,11 @@ export function createApp(options: GamesHostOptions): Hono {
       context.req.param('gameId'),
       context.req.param('buildId'),
       options.frameRuntimeSource ?? '',
+      options.gamesOrigin && new URL(options.gamesOrigin).origin,
     ),
+  );
+  app.get('/frame-runtime/:file', (context) =>
+    frameRuntimeResponse(options.frameRuntimeSource ?? '', new URL(context.req.url).pathname),
   );
 
   const serveGame: Handler = async (context) => {
