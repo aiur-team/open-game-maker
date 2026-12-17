@@ -1,0 +1,129 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { GameCommand } from '@ogm/contracts';
+
+import { resetReviewDrafts } from '../../features/commands-inbox/drafts';
+import { api, ApiError } from '../../lib/api/client';
+import { ShortReviewScreen } from './ReviewScreen';
+
+// #3051: the game's review list follows the ReportReviewList board, and a missing, answered or hidden review is an
+// ordinary state, so it reads as plain copy rather than as a failure.
+
+vi.mock('../../lib/api/client', async (original) => {
+  const actual = await original<typeof import('../../lib/api/client')>();
+  return { ...actual, api: vi.fn() };
+});
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_owner' }, session: { id: 'session_1' } } }),
+}));
+
+const mockedApi = vi.mocked(api);
+const game = { id: 'g_blobs', ownerId: 'u_owner', title: 'Blobs', slug: 'blobs', visibility: 'listed' as const };
+
+const report: GameCommand = {
+  job_id: null,
+  ticket: null,
+  title: 'Bug report',
+  command_id: 'c_door',
+  decision_id: 'd_door',
+  version: 1,
+  question: 'Fix this?',
+  options: [
+    { id: 'approve', label: 'Approve' },
+    { id: 'decline', label: 'Decline' },
+  ],
+  blocking: false,
+  opened_at: '2026-12-14T10:00:00.000Z',
+  review_number: 1,
+  report: {
+    reporter: { role: 'player' },
+    created_at: '2026-12-14T10:00:00.000Z',
+    text: 'The door is stuck.',
+    build_label: 'Latest build',
+    diagnostics: [],
+  },
+};
+
+// `commands` answers the game's open Commands; an ApiError stands for a read this account may not make.
+function serve(commands: GameCommand[] | ApiError) {
+  mockedApi.mockImplementation(async (path: string) => {
+    if (path.startsWith('/games/resolve/')) return { game };
+    if (path === `/games/${game.id}/commands`) {
+      if (commands instanceof ApiError) throw commands;
+      return { commands };
+    }
+    if (path === `/games/${game.id}/review-drafts`) return { drafts: [] };
+    if (path === `/games/${game.id}/previews`) return { previews: [] };
+    if (path === `/games/${game.id}/review-rounds`) return { rounds: [] };
+    if (path.startsWith('/me/') || path.startsWith('/jobs')) return { commands: [], jobs: [] };
+    throw new Error(`unexpected ${path}`);
+  });
+}
+
+function renderAt(entry: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/:slug/review" element={<ShortReviewScreen />} />
+          <Route path="/:slug/review/:number" element={<ShortReviewScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  resetReviewDrafts();
+  mockedApi.mockReset();
+});
+
+it('heads the game’s list Reviews and says plainly when it is empty', async () => {
+  serve([]);
+  renderAt('/blobs/review');
+
+  expect(await screen.findByText('No reviews right now.')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Reviews' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Blobs' })).not.toBeInTheDocument();
+});
+
+it('lists the game’s bug reports under Reviews', async () => {
+  serve([report]);
+  renderAt('/blobs/review');
+
+  expect(await screen.findByRole('link', { name: /Bug report · The door is stuck\./ })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Reviews' })).toBeVisible();
+  expect(screen.queryByText('No reviews right now.')).not.toBeInTheDocument();
+});
+
+it('says there is nothing to review, not an error, for a review that is not open', async () => {
+  serve([report]);
+  renderAt('/blobs/review/7');
+
+  expect(await screen.findByText('Nothing to review here.')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+// Retrying cannot help a review this account may not see, so it gets the plain copy and no Retry.
+it('shows plain copy without Retry when the reviews are not open to this account', async () => {
+  serve(new ApiError(403, { error: 'forbidden' }));
+  renderAt('/blobs/review/1');
+
+  expect(await screen.findByText('Nothing to review here.')).toBeVisible();
+  expect(screen.queryByText('The review could not be loaded.')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+});
+
+// A real load failure still says so and offers Retry: only the ordinary states changed.
+it('keeps Retry for a review that failed to load', async () => {
+  serve(new ApiError(500, { error: 'boom' }));
+  renderAt('/blobs/review/1');
+
+  expect(await screen.findByText('The review could not be loaded.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
+});

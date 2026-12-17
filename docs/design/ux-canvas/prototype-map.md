@@ -135,13 +135,13 @@ listed in the Archive section below.
 | Screen | Board | Why | Route in apps/web | Supersedes | Prod status | Differences | Covering tickets | Uncovered |
 |---|---|---|---|---|---|---|---|---|
 | Review question | `Review` | Signed off (Review screen: Canvas) | /game/:gameId/review/:commandId | ProdReviewQa, ProdReviewBlobs | not reachable | No open review Command addressed to the QA account, so the one-question review screen could not be opened | #1426 |  |
-| Reviews: bug reports | `ReportReviewList` | Kevin approved today (#2968) | /:slug/review |  | behind | Prod shows the game title header and 'That review is not open. It may already be answered.' for QA Review; design lists bug-report cards (game thumbnail, 'Bug report · ...' title, select circle) under 'Reviews'; No list of open reviews when none target this game | #2968, #1426, #3051 |  |
+| Reviews: bug reports | `ReportReviewList` | Kevin approved today (#2968) | /:slug/review |  | matches | Built in #2985; #3051 heads the game's list 'Reviews' with the board's ink rule and says 'No reviews right now.' when empty (sheet `assets-local/review/pr-looks/core-report-review-3051/sheet-list.png`, parity 98%) | #2968, #1426, #3051 |  |
 | Bug report review | `ReportReview` | Kevin approved today (#2968) | /:slug/review/:number |  | behind | Prod: 'Review' header and 'The review could not be loaded.' with Retry (no such review for QA); Design: player's quoted words, reporter and date, Play/Latest build/device chips, screenshot, folded Diagnostics, Approve (start a fix) / Decline / Needs info | #2968 |  |
 | Bug report review: text only | `ReportReviewText` | Newest board for this screen | /:slug/review/:number |  | not reachable | No bug report on a QA-owned game: prod shows 'The review could not be loaded.' | #2968 |  |
-| Bug report: next decision | `ReportReviewNext` | Newest board for this screen | /:slug/review/:number |  | not reachable | As ReportReviewText: no data; the 'next decision' flow after an answer could not be exercised | #2968, #3051 |  |
-| Bug report: needs info sent | `ReportReviewSent` | Newest board for this screen | /:slug/review/:number |  | not reachable | As ReportReviewText: the Needs-info-sent state could not be exercised | #2968, #3051 |  |
-| Player: more details needed | `ReportNeedsInfoPlayer` | Newest board for this screen | notification (player) |  | missing in prod | No player-facing 'more details needed' notification screen found in prod (no route; QA has no reports) | #2968, #3051 |  |
-| Bug report: retry opening game | `ReportNeedsInfoRetry` | Newest board for this screen | notification (player) |  | missing in prod | No player screen to retry opening the game from a needs-info notification | #2968, #3051 |  |
+| Bug report: next decision | `ReportReviewNext` | Newest board for this screen | /:slug/review/:number |  | matches | Built in #2985; the actions sit in an orange-bordered panel from #3221 (#2957, 12-16: pending decisions are outlined), newer than the board (`sheet-next.png`, parity 98%) | #2968, #3051 |  |
+| Bug report: needs info sent | `ReportReviewSent` | Newest board for this screen | /:slug/review/:number |  | matches | Built in #2985; the verdict shows as a green pill from #3221 (#2957, 12-16: decided choices show a pill), newer than the board (`sheet-sent.png`, parity 99%) | #2968, #3051 |  |
+| Player: more details needed | `ReportNeedsInfoPlayer` | Newest board for this screen | notification (player) |  | matches | Built in #2985 as the player's toast with Open game and Dismiss (`sheet-notice.png`, toast region parity 97%) | #2968, #3051 |  |
+| Bug report: retry opening game | `ReportNeedsInfoRetry` | Newest board for this screen | notification (player) |  | matches | Built in #2985: the toast says 'Could not load game. Try again.' with a retry orb (`sheet-retry.png`, toast region parity 97%) | #2968, #3051 |  |
 | Activity: list | `Activity` (+ ActivityListDesktop) | r9, his #2539 note applied | /all/activity |  | matches | Header, game picker ('All my games'), List/Board/Timeline/Build-order switch match; QA account has no work, so prod shows 'Nothing running'; the summary card, Needs you, Working and Next sections with image work cards could not be compared | #1427, #2598 |  |
 | Activity: board | `ActivityBoard` (+ ActivityBoardDesktop) | Newest board for this screen | /all/activity (board) |  | matches | In progress / In review columns with page dots match; columns empty for QA so work cards could not be compared | #2598 |  |
 | Activity: build order | `ActivityBuildOrder` (+ ActivityBuildOrderDesktop) | Newest board for this screen | /all/activity (build order) |  | matches | Header and view switch match; prod shows 'Build order unavailable.' for the QA account, so waves, path and summary row could not be compared | #2598, #1427 |  |
@@ -278,10 +278,7 @@ Canvas version 1797300584-7428 (505 of 512 files). Screens no longer reached fro
 - **Editor: House of Loki tuning** (`V2LokiTuning`, behind): #3017, #3021
 - **Editor: RestoreBound sound** (`V2RestoreBound`, behind): #3018, #3021
 - **Editor: more from the catalogue** (`ABEditorPicks`, behind): #3016, #2538
-- **Reviews: bug reports** (`ReportReviewList`, behind): #2968, #1426, #3051
 - **Bug report review** (`ReportReview`, behind): #2968
-- **Player: more details needed** (`ReportNeedsInfoPlayer`, missing in prod): #2968, #3051
-- **Bug report: retry opening game** (`ReportNeedsInfoRetry`, missing in prod): #2968, #3051
 - **Catalogue: map** (`CatMap`, behind): #2844, #3046
 - **Settings: on-screen controls** (`SettingsControls`, missing in prod): #2933, #3039, #3040
 - **Resources: game** (`Resources`, behind): #2158, #1429, #3050
