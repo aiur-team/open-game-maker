@@ -803,7 +803,8 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 
    Changes to the games host, games/build API or games route also run `gm qa games-cache --game blobs --json` after a
    fresh QA session; its log is `~/.local/state/ogm/qa/games-cache/<sha>.log`, and a failed cache check appends an
-   attention line. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
+   attention line. Add `--browser webkit` to run the same check in WebKit (the iPhone engine) with an on-disk profile;
+   app API JSON such as `/api/v1/games` is reported beside the second-load budget, not counted in it. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 

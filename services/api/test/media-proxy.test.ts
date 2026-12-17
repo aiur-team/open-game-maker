@@ -51,6 +51,18 @@ it('streams game media through the configured host with a proof header and range
   expect(fetch.mock.calls[0]![1].headers.get('range')).toBe('bytes=0-3');
 });
 
+// #3356: card variants and loading music were no-store, so every open of a game downloaded them again.
+it("lets the browser keep a complete build's media, which never changes", async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(async () => new Response('png')),
+  );
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const response = await app.request(`/api/v1/artifacts/media/d/game/build/media/ogm-variants/${'a'.repeat(64)}.png`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+});
+
 it('rejects executable paths and upstream redirects', async () => {
   const fetch = vi
     .fn()

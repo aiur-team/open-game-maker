@@ -35,10 +35,10 @@ function memoryCaches() {
 /** A build server: `files` per build, each listed in that build's plan unless `unplanned`. */
 function serveBuilds(
   builds: Record<string, Record<string, string>>,
-  options: { transformed?: string; noPlan?: boolean } = {},
+  options: { transformed?: string; noPlan?: boolean; sizes?: Record<string, number> } = {},
 ) {
   const fetched: string[] = [];
-  const fetch = vi.fn(async (url: string) => {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const [, build, path] = /^\/api\/v1\/artifacts\/bytes\/game\/([^/]+)\/(.+)$/u.exec(url)!;
     fetched.push(`${build}/${path}`);
     const files = builds[build!]!;
@@ -49,12 +49,25 @@ function serveBuilds(
             url: `../${file}`,
             sourcePath: file,
             sha256: sha(text),
+            bytes: options.sizes?.[file] ?? text.length,
           })),
         }),
         { headers: { 'x-ogm-transformed-integrity': 'identity' } },
       );
     const text = files[path!];
     if (text === undefined) return new Response('missing', { status: 404 });
+    const range = new Headers(init?.headers).get('range');
+    if (range) {
+      fetched[fetched.length - 1] += ` ${range}`;
+      const [, first, last] = /^bytes=(\d+)-(\d+)$/u.exec(range)!;
+      return new Response(text.slice(Number(first), Number(last) + 1), {
+        status: 206,
+        headers: {
+          'content-range': `bytes ${first}-${last}/${text.length}`,
+          'x-ogm-transformed-integrity': 'identity',
+        },
+      });
+    }
     return new Response(text, {
       headers: {
         'x-ogm-asset-content-type': 'image/png',
@@ -129,7 +142,7 @@ it('slices ranges from stored bytes', async () => {
   expect(blobResponse(blob, 'bytes=10-').status).toBe(416);
 });
 
-it('a reload fetches only the plan, and a new version fetches only the changed hash', async () => {
+it('a reload fetches nothing, and a new version fetches only its plan and the changed hash', async () => {
   memoryCaches();
   const v1 = { 'assets/big.bin': 'big'.repeat(1000), 'assets/tex.png': 'texture v1', 'game.js': 'run()' };
   const v2 = { ...v1, 'assets/tex.png': 'texture v2' };
@@ -139,15 +152,16 @@ it('a reload fetches only the plan, and a new version fetches only the changed h
   expect(await load('v1', paths)).toEqual(v1);
   expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json', ...paths.map((path) => `v1/${path}`)]);
 
+  // The plan is kept per build too (#3356): a second open downloads no game file at all.
   expect(await load('v1', paths)).toEqual(v1);
-  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json']);
+  expect(fetched.splice(0)).toEqual([]);
 
   expect(await load('v2', paths)).toEqual(v2);
   expect(fetched.splice(0)).toEqual(['v2/assets/cache-plan.json', 'v2/assets/tex.png']);
 
   // Rolling back needs nothing new either.
   expect(await load('v1', paths)).toEqual(v1);
-  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json']);
+  expect(fetched.splice(0)).toEqual([]);
 });
 
 it('serves the game its plan from the broker copy and shares one fetch between concurrent requests', async () => {
@@ -182,12 +196,13 @@ it('refetches a corrupt entry, never stores transformed bytes, and skips the sto
   const files = { 'assets/big.bin': 'big', 'scoped.js': 'rewritten' };
   const fetched = serveBuilds({ v1: files }, { transformed: 'scoped.js' });
   await load('v1', ['assets/big.bin', 'scoped.js']);
-  expect(store.size).toBe(1);
-  const [key] = store.keys();
+  const blobs = [...store.keys()].filter((key) => !key.includes('/plan/'));
+  expect(blobs).toHaveLength(1);
+  const [key] = blobs;
   store.set(key!, new Response('corrupt', { headers: { 'x-ogm-stored-at': String(Date.now()) } }));
   fetched.length = 0;
   expect(await load('v1', ['assets/big.bin', 'scoped.js'])).toEqual(files);
-  expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/assets/big.bin', 'v1/scoped.js']);
+  expect(fetched).toEqual(['v1/assets/big.bin', 'v1/scoped.js']);
 
   const preview = 'preview-12345678-1234-1234-1234-123456789abc';
   serveBuilds({ [preview]: files });
@@ -199,4 +214,36 @@ it('refetches a corrupt entry, never stores transformed bytes, and skips the sto
     `/api/v1/artifacts/preview-bytes/game/1/${preview}/assets/big.bin`,
   ]);
   stop();
+});
+
+async function ranged(build: string, path: string, range: string) {
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', build);
+  port.receive({ id: 'r', path, range });
+  await vi.waitFor(() => expect(port.postMessage.mock.calls.some(([message]) => message.status)).toBe(true));
+  const [message] = port.postMessage.mock.calls.find(([message]) => message.status)! as unknown as [
+    { status: number; headers: Record<string, string>; body: ArrayBuffer },
+  ];
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  return [message.status, message.headers['content-range'], new TextDecoder().decode(message.body)];
+}
+
+// #3356: WebKit reads audio and video by range, so a ranged miss that is only passed through is never stored and a
+// 5 MB loading track downloaded again on every open.
+it('fetches a ranged miss whole once, stores it, and answers every later range from the device', async () => {
+  memoryCaches();
+  const music = 'music'.repeat(20);
+  const fetched = serveBuilds({ v1: { 'media/music.mp3': music } });
+  expect(await ranged('v1', 'media/music.mp3', 'bytes=0-1')).toEqual([206, `bytes 0-1/${music.length}`, 'mu']);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json', 'v1/media/music.mp3']);
+  expect(await ranged('v1', 'media/music.mp3', 'bytes=5-9')).toEqual([206, `bytes 5-9/${music.length}`, 'music']);
+  expect(fetched).toEqual([]);
+});
+
+it('keeps streaming a large file by range instead of downloading it whole', async () => {
+  memoryCaches();
+  const fetched = serveBuilds({ v1: { 'media/trailer.mp4': 'trailer' } }, { sizes: { 'media/trailer.mp4': 64 << 20 } });
+  expect(await ranged('v1', 'media/trailer.mp4', 'bytes=0-1')).toEqual([206, 'bytes 0-1/7', 'tr']);
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', 'v1/media/trailer.mp4 bytes=0-1']);
 });

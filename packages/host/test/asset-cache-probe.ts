@@ -187,6 +187,9 @@ try {
       failures.push(
         `second load moved ${second.bytes} bytes, more than 5% of the first load's ${first.bytes}: ${JSON.stringify(second.byPath)}`,
       );
+    // #3356: the plan is kept per build too, so a reload no longer downloads it for every frame.
+    if (second.byPath['/api/v1/artifacts/bytes/game/v1/assets/cache-plan.json'])
+      failures.push('second load downloaded the cache plan again');
     const unchanged = Object.entries(bump.byPath).filter(
       ([path, bytes]) =>
         bytes > 0 && Object.keys(common).some((file) => path === `/api/v1/artifacts/bytes/game/v2/${file}`),

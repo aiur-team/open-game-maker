@@ -141,7 +141,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     'Content-Type': TYPES[extension]!,
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'no-store',
+    'Cache-Control': preview || loadingPreview ? 'no-store' : 'private, max-age=31536000, immutable',
     'Cross-Origin-Resource-Policy': protection,
     'Referrer-Policy': 'no-referrer',
   });

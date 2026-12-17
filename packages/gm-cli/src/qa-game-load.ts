@@ -4,14 +4,18 @@ type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
 type PageRequest = Awaited<ReturnType<Page['waitForRequest']>>;
 
-export const findGameId = (page: Page, game: string) =>
-  page.evaluate(async (slug) => {
+/** The listed game named by its id, slug or title (any case): tiles are labelled by title, not slug (#3356). */
+export const findGame = (page: Page, game: string) =>
+  page.evaluate(async (name) => {
     const gamesResponse = await fetch('/api/v1/games');
     if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
-    const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string }> };
-    const selected = gamesBody.games?.find((item) => item.slug === slug);
-    if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
-    return selected.id;
+    const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string; title?: string }> };
+    const wanted = name.toLowerCase();
+    const selected = gamesBody.games?.find(
+      (item) => item.id === name || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
+    );
+    if (!selected) throw new Error(`game "${name}" was not found in the games list`);
+    return { id: selected.id, title: selected.title || selected.slug };
   }, game);
 
 /** Open a game (its release, or one build) and wait until its authenticated frame is ready and the network is idle. */

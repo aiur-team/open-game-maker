@@ -57,3 +57,17 @@ it('fails a version bump that downloads an unchanged hash again, whatever its UR
   expect(report.unexpectedTransfers).toMatchObject([{ path: 'sprites/a.png', bytes: 10 }]);
   expect(report.ok).toBe(false);
 });
+
+// #3356: the games list and game detail JSON (about 450 KB per open) are app state, not game files; counted, they
+// alone failed a Blobs reload. They are reported beside the result instead.
+it('reports app API JSON beside the budget instead of counting it', () => {
+  const report = buildGameLoadReport(first, [
+    { url: 'https://api.test/api/v1/games', bytes: 125_000 },
+    { url: 'https://api.test/api/v1/games/g', bytes: 59_000 },
+    { url: 'https://api.test/api/v1/artifacts/bytes/g/b/index.html', bytes: 900 },
+  ]);
+  expect(report).toMatchObject({ secondBytes: 900, appApiBytes: { first: 0, second: 184_000 }, ok: true });
+  expect(report.repeated.map((sample) => sample.url)).toEqual([
+    'https://api.test/api/v1/artifacts/bytes/g/b/index.html',
+  ]);
+});
