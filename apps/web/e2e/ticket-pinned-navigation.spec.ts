@@ -86,6 +86,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   await expect(header.getByRole('progressbar', { name: 'Ticket progress' })).toHaveAttribute('aria-valuenow', '50');
   const sheet = (await chat.boundingBox())!;
   expect(sheet.y).toBeLessThanOrEqual(14);
+  expect(sheet.y).toBeLessThanOrEqual((await page.getByRole('group', { name: 'Mode' }).boundingBox())!.y);
   expect(sheet.y + sheet.height).toBeGreaterThanOrEqual((await page.evaluate(() => window.innerHeight)) - 14);
   if (info.project.name === 'phone') {
     expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(44);

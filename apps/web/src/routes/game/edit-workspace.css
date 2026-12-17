@@ -94,7 +94,7 @@
 
 .ogm-glass-sheet.edit-workspace-chat:has(.build-chat-ticket-heading) {
   z-index: 51;
-  inset: max(14px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
+  inset: max(12px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
   width: min(420px, calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r))));
   height: auto;
   max-height: none;
