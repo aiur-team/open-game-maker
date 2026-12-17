@@ -80,7 +80,8 @@ assert_grep 'qa_email_in_use' "$scratch/err"
 # A stalled internal API must not block a standalone run indefinitely.
 start_server stall
 set +e
-timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
+# A short helper deadline keeps the suite fast (#3229); `timeout 60` still catches a helper that ignores it.
+OGM_QA_SESSION_TIMEOUT_MS=500 timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
 rc=$?
 set -e
 kill "$server_pid"

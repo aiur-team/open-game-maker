@@ -33,6 +33,7 @@ import { saveMain, scanMain } from '../../used-in.js';
 import { mergePrototypeReviews, parsePrototypeReview } from '../../prototype-review.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
+  publishChildEnv,
   publishSandboxEnv,
   sandboxExecutable,
   sandboxPath,
@@ -47,7 +48,7 @@ import { publishAssetManifests, readPublishInventory } from '../../publish-inven
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { stagePublishMetadata } from '../../stage-game-manifest.js';
+import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import {
@@ -244,8 +245,7 @@ export const command: GmCommand = {
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
     if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
-    const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
-    delete childEnv.OGM_INTERNAL_TOKEN;
+    const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
     const hostCommand = (cmd: string, extraEnv: Record<string, string>) => {
       const env = { ...childEnv, ...extraEnv };
@@ -563,24 +563,24 @@ export const command: GmCommand = {
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
       try {
+        rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
         await stagePublishAssets(
           game,
           stagedAssets,
           assetsRoot ?? null,
           standalone ? null : (blobRoot ?? null),
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone ? undefined : await legacyBlobGrants(game),
+          standalone ? undefined : await legacyBlobGrants(rightsSnapshot),
           publishIndexCache,
+          rightsSnapshot,
         );
-        // Pin the checked manifests outside the build sandbox for release and card delivery.
-        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
-        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
         await failCheck('asset rights and files');
         throw new CommandError(stagingError(error));
       }
       buildEnv.OGM_ASSETS_ROOT = stagedAssets;
+      buildEnv.OGM_PUBLISH_STAGED_ASSETS = stagedAssets;
       buildEnv.OGM_BLOB_ROOT = join(stagedAssets, 'blob-store');
       buildEnv.GM_ASSET_CACHE_DIR = mkdtempSync(join(work, '.gm-assets-cache-'));
       /*

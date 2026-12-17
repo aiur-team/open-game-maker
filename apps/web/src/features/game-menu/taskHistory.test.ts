@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { CommandReviewEntry } from '@ogm/contracts/browser';
 import { taskHistory } from './taskHistory';
 
-it('shows answered decisions and round verdicts for this conversation without duplicating a linked round', () => {
+it('keeps answered decisions and linked round verdicts when their versions are unknown', () => {
   const answer = (id: string, ticket: string | null, jobId: string | null): CommandReviewEntry => ({
     id,
     game_id: 'g',
@@ -31,10 +31,13 @@ it('shows answered decisions and round verdicts for this conversation without du
     'preview:preview',
     'answer:chosen',
     'answer:job-only',
+    'round:linked',
     'round:older',
   ]);
-  expect(history.find((item) => item.id === 'answer:chosen')?.summary).toContain('Blue');
-  expect(history.find((item) => item.id === 'round:older')?.summary).toContain('Needs work');
+  expect(history.find((item) => item.id === 'answer:chosen')?.choice).toBe('Picked Blue');
+  expect(history.find((item) => item.id === 'round:older')?.choice).toBe('Needs work');
+  expect(history[0]?.choice).toBeUndefined();
+  expect(history.find((item) => item.id === 'round:older')?.summary).toBe('Round 1');
   expect(history[0]?.summary).toBe('Changed per notes');
 });
 
@@ -59,4 +62,25 @@ it('matches job-only answers without including answers for another ticket', () =
       (item) => item.id,
     ),
   ).toEqual(['answer:a']);
+});
+
+it('keeps notes and dislikes without claiming an automatically supplied option was picked', () => {
+  const entry: CommandReviewEntry = {
+    id: 'a',
+    game_id: 'g',
+    ticket: '1',
+    job_id: null,
+    title: 'Title',
+    question: 'Pick',
+    option_id: 'a',
+    decision_id: 'd',
+    command_id: 'c',
+    likes: [],
+    dislikes: [{ option_id: 'b', label: 'Dark', reason: 'Too dark' }],
+    notes: 'Try again',
+    at: '2026-01-01',
+  };
+  const [item] = taskHistory({ gameId: 'g', ticket: '1' }, [], [entry], []);
+  expect(item?.choice).toBeUndefined();
+  expect(item?.summary).toBe('Disliked Dark: Too dark · Try again');
 });

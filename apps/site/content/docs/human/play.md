@@ -29,11 +29,11 @@ Approved changes become versions. Preview designs on a copy. Map maker saves upd
 
 ## Forks
 
-Fork a published game. Open **Forks** to inspect copies; owners review offers in a new version.
+Fork published games or inspect copies in **Forks**. Owners review offers in a new version; direct merge awaits private staging.
 
 ## Replay a run
 
-In supported games, use editor replays to revisit a run or jump to an event.
+In supported games, use editor replays to revisit runs or jump to events.
 
 ## Steam Deck and handhelds
 

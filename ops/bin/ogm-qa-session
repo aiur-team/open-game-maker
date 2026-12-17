@@ -82,7 +82,7 @@ const response = await fetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
   body: JSON.stringify({ email }),
-  signal: AbortSignal.timeout(30_000),
+  signal: AbortSignal.timeout(Number(process.env.OGM_QA_SESSION_TIMEOUT_MS) || 30_000),
 }).catch((error) => {
   console.error(`ogm-qa-session: the API did not answer (${error.cause?.code ?? error.name})`);
   process.exit(1);

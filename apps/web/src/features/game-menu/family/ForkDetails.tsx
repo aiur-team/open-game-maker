@@ -1,6 +1,6 @@
 import { MemberEstimate } from '@ogm/contracts/browser';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
@@ -47,6 +47,7 @@ export function ForkDetails({
   onNavigate?(): void;
 }) {
   const navigate = useNavigate();
+  const stagingId = useId();
   const [open, setOpen] = useState<number>();
   const [offerId, setOfferId] = useState(offers[0]?.id);
   const offer = offers.find((item) => item.id === offerId) ?? offers[0];
@@ -79,8 +80,8 @@ export function ForkDetails({
     return (
       <GlassPane strong className="fork-empty" role="status" aria-live="polite">
         <h3>Preparing {fork.title}</h3>
-        <p>Preparing the changes in a new version. Main stays unchanged until the merge is complete.</p>
-        <GlassButton disabled>Merging…</GlassButton>
+        <p>Opening the changes in a new version. Main stays unchanged.</p>
+        <GlassButton disabled>Preparing review…</GlassButton>
       </GlassPane>
     );
   return (
@@ -172,13 +173,20 @@ export function ForkDetails({
                     : 'Your current edit limit does not allow this merge.'}
                 </p>
               )}
-              <GlassButton tone="go" block disabled>
+              <section className="fork-staging" id={stagingId} aria-label="Staging step">
+                <GlassStatus tone="soon">Unavailable</GlassStatus>
+                <h4>Test in staging</h4>
+                <p>
+                  Private staging isn’t available yet, so direct merge is disabled. Review offer opens a new version;
+                  main stays unchanged.
+                </p>
+              </section>
+              <GlassButton tone="go" block disabled aria-describedby={stagingId}>
                 Merge into main
               </GlassButton>
               <GlassButton block disabled={declining} onClick={() => onReview(offer.id)}>
                 Review offer
               </GlassButton>
-              <p>Direct merge isn’t available yet. Review opens a new version; main stays unchanged.</p>
               <GlassOrb
                 size="sm"
                 disabled={declining}

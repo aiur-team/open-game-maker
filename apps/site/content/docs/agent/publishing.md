@@ -16,6 +16,8 @@ pair: play
 
 `gm publish <slug> --check [--checkout <path>] [--sha <ref>] [--repo-visibility <public|private>]` checks the committed game tree against the same source boundary rules used at release, without network access or an upload. It defaults to `HEAD` in the current checkout. The host's game registration, profile terms and commit-service blocklist are read locally, and the checkout's origin must match the registered repository. For a game registered as private, pass the repository's verified current GitHub visibility; the check stops if it is unavailable. A game registered as public always uses the public rules. A refusal exits 1, and unavailable host policy exits 75. Add `--json` for a machine-readable boundary verdict. Checks that require the built release still run during publish.
 
+Until [open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, rights-only findings for Blobs and RestoreBound in `its-everdred/open-games` are reported without failing the check; the JSON verdict remains `allowed: false`. Hosted publication still refuses those findings.
+
 Both publish checks allow generic role labels such as “QA Player” when they belong only to registered QA accounts. They still check account email addresses, custom QA display names and ordinary users' protected names.
 
 ## What ships
