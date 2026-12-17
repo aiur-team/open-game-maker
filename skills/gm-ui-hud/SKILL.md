@@ -84,6 +84,7 @@ frozen game; the others are the game's, and each needs a clear way forward (star
 
 ## Verify
 
+- A screen with a board is ported by copying its code and passes `gm design compare` ([design-port.md](../gm-core/references/design-port.md)).
 - For a screen with an approved design source, mark its artboard elements with unique `data-part` names. Register `reportParts` from `@gm/sdk` while the screen is mounted; return each matching part's current `{x, y, w, h}` in game-frame CSS pixels, projecting Three.js objects into that frame. Dispose the registration on unmount. Never list a host-owned screen (pause, settings, save, bug report, leave) in `review/decisions.json`: the look commands refuse it. The artboard must mark its copy of the host layer (menu button, back button, touch pads) with `data-host`, on each element or a wrapper, and name its fixed width in its viewport meta (`width=390`) so other sizes report as not-designed; record `settleMs` on a screen designed after a countdown or deal. Run `gm design parity` for the screen and fix every failing part and image score before review.
 - Title: `gm run --viewport both --frames 0,2,5`. Its stills come from a fresh run; inputs do not reach them.
 - Play, won, and lost: write one input script that reaches each, then `gm test --inputs won.json --ticks 900`
