@@ -79,3 +79,9 @@ export function rememberAsk(state: string, pick: Asked): void {
     console.error(`Could not record the ask for ${ticketKey(pick)}`);
   }
 }
+
+/** Post the pick's relay comment (tagged when it repeats an earlier ask), then remember the ask for later picks. */
+export function relayNote(state: string, pick: Asked & { key: string }, post: (text: string) => void): void {
+  post(`Review-page pick, ${pick.key}: ${relayWords(state, pick)}`);
+  rememberAsk(state, pick);
+}

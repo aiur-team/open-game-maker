@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { isRepeatAsk, REPEAT_ASK_TAG, relayWords, rememberAsk } from './repeat-ask.js';
+import { isRepeatAsk, REPEAT_ASK_TAG, relayNote, relayWords, rememberAsk } from './repeat-ask.js';
 
 // og #1910: Kevin asked for Cave Rock walls at Cut Stone's height and thickness round after round, and each worker
 // patched only the set named. A repeat must reach the worker tagged so it writes a check across every set.
@@ -57,6 +57,27 @@ it('relays untagged rather than failing when the asks ledger is corrupt', () => 
     const pick = { repo: 'games', ticket: 1910, label: 'Needs changes', note: first };
     expect(relayWords(state, pick)).toBe(`Needs changes. ${first}`);
     expect(() => rememberAsk(state, pick)).not.toThrow();
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+it('posts the relay comment before remembering, so only a delivered ask can make a later one a repeat', () => {
+  const state = mkdtempSync(join(tmpdir(), 'repeat-ask-'));
+  try {
+    const pick = { key: 'walls-2', repo: 'games', ticket: 1910, label: 'Needs changes', note: first };
+    expect(() =>
+      relayNote(state, pick, () => {
+        throw new Error('offline');
+      }),
+    ).toThrow('offline');
+    const posted: string[] = [];
+    relayNote(state, pick, (text) => posted.push(text));
+    relayNote(state, { ...pick, note: repeat }, (text) => posted.push(text));
+    expect(posted).toEqual([
+      `Review-page pick, walls-2: Needs changes. ${first}`,
+      `Review-page pick, walls-2: ${REPEAT_ASK_TAG} Needs changes. ${repeat}`,
+    ]);
   } finally {
     rmSync(state, { recursive: true, force: true });
   }
