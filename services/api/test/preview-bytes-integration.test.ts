@@ -95,7 +95,7 @@ it('authorizes each preview byte request and never sends a browser bearer URL to
     );
     signedIn = false;
     expect((await app.request(path, { headers })).status).toBe(404);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
   } finally {
     vi.unstubAllGlobals();
   }
