@@ -28,10 +28,6 @@ test('light buttons keep their approved contrast across themes', async ({ page, 
     await expect(page.locator('html')).toHaveAttribute('data-ogm-theme', theme);
     const passkey = page.getByRole('button', { name: 'Use a passkey' });
     await expectLightButton(passkey);
-    if (theme === 'light') {
-      await passkey.evaluate((element) => element.style.setProperty('--access-art-9', 'initial'));
-      await expect(passkey).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    }
 
     await page.evaluate(() =>
       localStorage.setItem('ogm.signinEmail', JSON.stringify({ email: 'kim@example.com', at: Date.now() })),
@@ -48,7 +44,12 @@ test('light buttons keep their approved contrast across themes', async ({ page, 
     });
     await page.goto('/admin/ui');
     const specimen = page.getByTestId('specimen-glass-button');
-    await expectLightButton(specimen.getByRole('button', { name: 'Use a passkey' }));
+    const specimenPasskey = specimen.getByRole('button', { name: 'Use a passkey' });
+    await expectLightButton(specimenPasskey);
+    if (theme === 'light') {
+      await specimenPasskey.evaluate((element) => element.style.setProperty('--access-art-9', 'initial'));
+      await expect(specimenPasskey).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    }
     const selected = specimen.getByRole('button', { name: 'On', exact: true });
     const fills = await selected.evaluate((element) => {
       const probe = document.createElement('i');
