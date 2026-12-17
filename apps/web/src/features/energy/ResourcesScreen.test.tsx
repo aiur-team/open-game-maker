@@ -53,7 +53,11 @@ const cellar: ResourceGame = {
   mineralsPercent: 46.6,
   gasPercent: 22,
   active: [task('j_torch', 'Torch light flicker', 3.1, null)],
-  previous: [task('j_potion', 'Health potion pickup', 2, 3.2)],
+  // A failed build that used Gas is still listed as previous work, but it did not ship.
+  previous: [
+    task('j_potion', 'Health potion pickup', 2, 3.2),
+    { ...task('j_fail', 'Broken lantern', 0, 1), stopped: true },
+  ],
 };
 const dusk: ResourceGame = { ...cellar, id: 'g_dusk', slug: 'dusk', title: 'Dusk Helm', active: [], previous: [] };
 const games: ResourceContexts = { period, games: [cellar, dusk] };
@@ -123,9 +127,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(context: 'games' | 'admin') {
+function open(context: 'games' | 'admin', energy: EnergyView = view) {
   const replies: Record<string, unknown> = {
-    '/energy': view,
+    '/energy': energy,
     '/energy/admin': adminView,
     '/energy/resources': games,
     '/energy/resources/admin': admin,
@@ -174,6 +178,18 @@ describe('Resources by context (#3050)', () => {
     expect(screen.getByRole('button', { name: /Dusk Helm/ })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Dusk Helm/ }));
     expect(screen.getByText('No agents working')).toBeVisible();
+    // Members never ask for the admin ledger, so no dollars can reach them.
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContainEqual(
+      expect.stringContaining('/energy/admin'),
+    );
+  });
+
+  it('scales game shares by the weekly Minerals window, not a fuller five-hour one', async () => {
+    const fiveHour = { ...view.sources![0]!, id: 'claude:five_hour', usedPercent: 90 };
+    open('games', { ...view, sources: [fiveHour, ...view.sources!] });
+    // The card shows the tightest window; the rows are this week's use, so they follow the weekly 38%.
+    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('10%left');
+    expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
   });
 
   it('opens from admin with players, asset uses and sources, each with its drill-down', async () => {

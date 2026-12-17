@@ -17,6 +17,7 @@ const SHIPPED = 'j_18000000-0000-4000-8000-000000000002';
 const PRIVATE = 'g_18000000-0000-4000-8000-000000000002';
 const OTHER = 'j_18000000-0000-4000-8000-000000000003';
 const OLD = 'j_18000000-0000-4000-8000-000000000004';
+const FAILED = 'j_18000000-0000-4000-8000-000000000005';
 const STILL = `sha256:${'a'.repeat(64)}`;
 const BEFORE_PERIOD = '2026-10-25T04:59:59.000Z';
 let scratch: string;
@@ -134,6 +135,26 @@ describe('Resources by context (#3050)', () => {
     ]);
     // Another player's private game, dollar amounts and generator names never reach a member.
     expect(JSON.stringify(body)).not.toMatch(/MicroUsd|Secret work|fal-ai/u);
+  });
+
+  it('keeps a failed build that used Minerals in previous work, marked as stopped', async () => {
+    const deps = fixture();
+    insertJob(deps, { id: FAILED, state: 'failed', terminalAt: NOW.toISOString() });
+    recordUsage({
+      db: deps.db,
+      jobId: FAILED,
+      microUsd: 500_000,
+      runId: FAILED,
+      at: NOW,
+      zone: ZONE,
+      note: 'estimate',
+    });
+    const { app } = await makeApp(deps);
+    const body = ResourceContexts.parse(await (await app.request(ROOT, { headers: asUser(ids.creator) })).json());
+    // Its use counts toward the game, so the task that used it must be on the list to explain the share.
+    const previous = body.games[0]?.previous ?? [];
+    expect(previous.find(({ id }) => id === FAILED)).toMatchObject({ stopped: true, mineralsPercent: 20 });
+    expect(previous.find(({ id }) => id === SHIPPED)).not.toHaveProperty('stopped');
   });
 
   it('gives the admin context per-player and per-asset-use drill-down, and refuses everyone else', async () => {

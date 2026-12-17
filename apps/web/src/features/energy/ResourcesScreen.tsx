@@ -4,6 +4,7 @@ import { useEnergy } from './api';
 import { ResourceAdmin } from './ResourceAdmin';
 import { ResourceBalances } from './ResourceBalances';
 import { ResourceGames } from './ResourceGames';
+import { periodText } from './resource-format';
 import { remainingPercent, resourceReadings } from './resource-readings';
 import { MineralsUsed } from './ResourceRows';
 import './resources.css';
@@ -20,7 +21,9 @@ export function ResourcesScreen({ context }: { context: ResourcesContext }) {
   const wide = useApprovedDesktopLayout();
   const { scope, back } = CONTEXTS[context];
   const { data } = useEnergy();
-  const left = remainingPercent(resourceReadings(data?.sources ?? [], 'minerals'));
+  // Row shares are of this week's recorded use, so scale them by the weekly window only.
+  const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
+  const left = remainingPercent(weekly);
   return (
     <SettingsPage title="Resources" subtitle={scope} back={back}>
       <MineralsUsed.Provider value={left === null ? null : 100 - left}>

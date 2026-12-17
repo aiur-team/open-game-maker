@@ -17,7 +17,8 @@ export type Work = {
   title: string;
   detail?: string;
   issue: number | null;
-  shipped: boolean;
+  previous: boolean;
+  stopped: boolean;
   minerals: number | null;
   gas: number | undefined;
 };
@@ -100,8 +101,10 @@ export function readResourceWork(db: Db, period: Window, now: Date, gasLedger: G
       ...job,
       title: typeof title === 'string' && title.trim() ? title : 'Build job',
       ...(detail ? { detail } : {}),
-      // Keep older shipped jobs that contributed to either resource's current usage.
-      shipped: !job.active && state === 'done' && (inMineralsWindow || (job.minerals ?? 0) > 0 || (gasUsed ?? 0) > 0),
+      // Previous work: jobs shipped this period, and any finished job (failed ones too) that used either resource.
+      previous:
+        !job.active && ((state === 'done' && inMineralsWindow) || (job.minerals ?? 0) > 0 || (gasUsed ?? 0) > 0),
+      stopped: !job.active && state !== 'done',
       gas: gasUsed,
     };
   });
@@ -148,6 +151,7 @@ export function resourceGames(
     title: item.title,
     ...(item.detail ? { detail: item.detail } : {}),
     imageUrl: taskImages.get(item.id) ?? null,
+    ...(item.stopped ? { stopped: true as const } : {}),
     ...share([item]),
   });
   const byGame = new Map<string, Work[]>();
@@ -164,7 +168,7 @@ export function resourceGames(
       slug,
       imageUrl: images.get(id) ?? null,
       active: group.filter((item) => item.active).map(tasks),
-      previous: group.filter((item) => item.shipped).map(tasks),
+      previous: group.filter((item) => item.previous).map(tasks),
       ...share(group),
     };
   });

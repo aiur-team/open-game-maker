@@ -23,6 +23,7 @@ it('keeps the newer catalogue entries in their original collections and order', 
   expect(entries('cards')).toEqual([
     'glass-pane',
     'glass-work-card',
+    'work-card-list',
     'glass-menu-card',
     'glass-cover',
     'glass-empty-state',

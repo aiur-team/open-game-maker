@@ -17,6 +17,8 @@ export const ResourceTask = ResourceShare.extend({
   title: z.string(),
   detail: z.string().optional(),
   imageUrl: z.string().nullable(),
+  // A previous task that ended without shipping but still used Minerals or Gas.
+  stopped: z.literal(true).optional(),
 });
 
 export const ResourceGame = ResourceShare.extend({

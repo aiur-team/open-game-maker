@@ -1,14 +1,14 @@
 import { schema, type Db } from '@ogm/db';
 import { and, desc, inArray } from 'drizzle-orm';
 
-type ImageWork = { id: string; gameId: string; issue: number | null; active: boolean; shipped: boolean };
+type ImageWork = { id: string; gameId: string; issue: number | null; active: boolean; previous: boolean };
 type ReviewItem = { kind?: unknown; ref?: unknown; role?: unknown } | null;
 const ticketKey = (gameId: string, ticket: string | number) => `${gameId}:${ticket}`;
 
 // Existing review blob policy serves these URLs. Query only jobs the viewer may see and reuse the latest result still.
 export function resourceTaskImages(db: Db, appOrigin: string, work: ImageWork[]): Map<string, string> {
   const images = new Map<string, string>();
-  const jobs = new Map(work.filter(({ active, shipped }) => active || shipped).map((row) => [row.id, row]));
+  const jobs = new Map(work.filter(({ active, previous }) => active || previous).map((row) => [row.id, row]));
   if (jobs.size === 0) return images;
   const jobByTicket = new Map<string, string>();
   const tickets = new Set<string>();

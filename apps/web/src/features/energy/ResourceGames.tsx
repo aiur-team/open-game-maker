@@ -25,7 +25,7 @@ export function ResourceGames({ wide }: { wide: boolean }) {
                 key={game.id}
                 variant="game"
                 title={game.title}
-                detail={`${game.active.length} working · ${game.previous.length} shipped`}
+                detail={`${game.active.length} working · ${game.previous.filter((task) => !task.stopped).length} shipped`}
                 image={game.imageUrl}
                 fallbackKey={game.id}
                 progress={game.mineralsPercent}
