@@ -43,6 +43,7 @@ usage() {
 
 ops_bin=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd -- "$ops_bin/../.." && pwd)
+alert_helper=$repo/ops/bin/qa-review-alerts.mjs
 attention=${OGM_QA_ATTENTION:-}
 daily=0
 web=0
@@ -174,8 +175,8 @@ if ((publish_sweep)); then
   rc=$?
   if ((rc != 0)); then
     worst=1
-    [[ -n $attention ]] && printf '%s published prototype review reconciliation failed (exit %s): %s\n' "$(date -u +%FT%TZ)" "$rc" "$log" >> "$attention"
   fi
+  node "$alert_helper" "$log_dir/reconcile-alerts.json" "$log" "$attention" "$rc" || worst=1
   tail -n 1 "$log" || true
   printf 'exit=%s qa-publish-review-sweep\n' "$rc"
   exit "$worst"
@@ -228,7 +229,9 @@ if ((${#game_publish[@]})); then
   # Serving files is not playing (#1272: three stacked causes kept every game on "Try again" for a day): play the
   # published game in the production shell to a first frame and one input. Its own lines carry the trace and stills.
   play_log=$log_dir/$build_id.play.log
-  play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
+  lock_dir=$qa_root/review-play-locks
+  mkdir -p "$lock_dir"
+  play=(flock -n -E 75 "$lock_dir/$slug-$build_id.lock" ${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
   [[ -z $attention ]] || play+=(--attention "$attention")
   "${play[@]}" > "$play_log" 2>&1
   play_rc=$?
