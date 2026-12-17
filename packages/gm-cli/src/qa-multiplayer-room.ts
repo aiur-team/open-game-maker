@@ -76,12 +76,7 @@ async function createRoom(host: QaPage, origin: string, game: Game) {
   if (invite.status() !== 201) throw new RoomFailure('room invite failed');
   const room = decodeURIComponent(new URL(invite.url()).pathname.split('/')[4]!);
   const body = (await invite.json()) as { url?: string };
-  const link = inviteOnOrigin(body.url, origin);
-  await host
-    .getByRole('dialog', { name: 'Invite', exact: true })
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
-  return { room, link };
+  return { room, link: inviteOnOrigin(body.url, origin) };
 }
 
 export async function joinMultiplayerRoom(
@@ -101,6 +96,11 @@ export async function joinMultiplayerRoom(
   const response = await peer.goto(link, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
   if (!response?.ok()) throw new RoomFailure('room invite did not open');
   await Promise.all(pages.map((page) => seated(page, maker.game, room)));
+  // Entering the room can dismiss the Invite dialog before either player is seated.
+  const closeInvite = host
+    .getByRole('dialog', { name: 'Invite', exact: true })
+    .getByRole('button', { name: 'Close', exact: true });
+  if (await closeInvite.isVisible()) await closeInvite.click();
   await Promise.all(
     pages.map(async (page) => {
       const button = lobby(page, maker.game).getByRole('button', { name: 'Ready', exact: true });

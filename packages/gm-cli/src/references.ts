@@ -28,14 +28,23 @@ const TEST = /\.(?:test|spec)\.[^.]+$/;
 const LITERAL = /(['"`])(t[123]:[A-Za-z0-9][A-Za-z0-9_-]*\/[A-Za-z0-9/._-]+?(?:@[A-Za-z0-9._-]+)?)\1/g;
 const TEMPLATE = /`(t[123]:[^`]*?\$\{[^`]*)`/g;
 
+export function isScannedSource(path: string): boolean {
+  if (path === 'index.html') return true;
+  if (!path.startsWith('src/')) return false;
+  const parts = path.split('/');
+  const name = parts.at(-1)!;
+  return (
+    SOURCE.test(name) && !TEST.test(name) && !parts.some((part) => part === 'node_modules' || part === '__tests__')
+  );
+}
+
 async function sourceFiles(cwd: string): Promise<string[]> {
   const files = existsSync(join(cwd, 'index.html')) ? ['index.html'] : [];
   const root = join(cwd, 'src');
   if (!existsSync(root)) return files;
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     const path = relative(cwd, join(entry.parentPath, entry.name)).replaceAll(sep, '/');
-    if (!entry.isFile() || !SOURCE.test(entry.name) || TEST.test(entry.name)) continue;
-    if (path.split('/').some((part) => part === 'node_modules' || part === '__tests__')) continue;
+    if (!entry.isFile() || !isScannedSource(path)) continue;
     files.push(path);
   }
   return files.sort();

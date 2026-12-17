@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # OGM QA review hook: after a deploy, check creator ticket and review reads (`gm qa review-e2e --creator-only`) when it touched the review
 # screens or the review API, and the prod voice E2E (`gm qa voice-e2e`, #879) when it touched a voice path, and wake the
-# Executor when a run fails. New Game runs for template, games API or commit-service changes and on the daily timer.
+# Executor when a run fails. New Game preflight runs for template, games API or commit-service changes and on the daily timer.
 # Deploys that touch a player's boot path (the shell, the bridge, the SDK, the games host, publishing) also play every
 # published game in the production shell (ops/bin/ogm-qa-game-play, #1272); a game publish plays that game.
 # Room changes run the two-account production room journey.
@@ -19,7 +19,7 @@
 #
 #   <have> <want>  the deployed range; only paths changed in it decide which E2E runs
 #   --repo         the deployed checkout (default: this script's repository)
-#   --daily        run the New Game smoke even when no relevant paths changed
+#   --daily        run New Game preflight even when no relevant paths changed
 #   --web          app upload handles game health and catalogue QA; voice E2E stays on the stack release
 #   --attention    the file the Executor listens on; a failure appends one line to it (default: $OGM_QA_ATTENTION)
 #
@@ -42,6 +42,7 @@ usage() {
 }
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+alert_helper=$repo/ops/bin/qa-review-alerts.mjs
 attention=${OGM_QA_ATTENTION:-}
 daily=0
 web=0
@@ -145,8 +146,8 @@ if ((publish_sweep)); then
   rc=$?
   if ((rc != 0)); then
     worst=1
-    [[ -n $attention ]] && printf '%s published prototype review reconciliation failed (exit %s): %s\n' "$(date -u +%FT%TZ)" "$rc" "$log" >> "$attention"
   fi
+  node "$alert_helper" "$log_dir/reconcile-alerts.json" "$log" "$attention" "$rc" || worst=1
   tail -n 1 "$log" || true
   printf 'exit=%s qa-publish-review-sweep\n' "$rc"
   exit "$worst"
@@ -199,7 +200,9 @@ if ((${#game_publish[@]})); then
   # Serving files is not playing (#1272: three stacked causes kept every game on "Try again" for a day): play the
   # published game in the production shell to a first frame and one input. Its own lines carry the trace and stills.
   play_log=$log_dir/$build_id.play.log
-  play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
+  lock_dir=$qa_root/review-play-locks
+  mkdir -p "$lock_dir"
+  play=(flock -n -E 75 "$lock_dir/$slug-$build_id.lock" ${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
   [[ -z $attention ]] || play+=(--attention "$attention")
   "${play[@]}" > "$play_log" 2>&1
   play_rc=$?
@@ -282,16 +285,17 @@ for kind in "${runs[@]}"; do
   [[ $kind == phone-performance ]] && name=qa-phone-performance
   [[ $kind == app-routes ]] && name=qa-app-routes
   [[ $kind == test-games ]] && name=qa-test-games
+  [[ $kind == new-game ]] && name=qa-new-game-preflight
   stills=qa-e2e
   [[ $kind == voice ]] && stills=voice-e2e
   [[ $kind == voice-webkit ]] && stills=voice-e2e-webkit
-  [[ $kind == new-game ]] && stills=new-game-e2e
   logs=$qa_root/$kind-e2e
   [[ $kind == games-cache ]] && logs=$qa_root/games-cache
   [[ $kind == game-boot ]] && logs=$qa_root/game-boot
   [[ $kind == game-play ]] && logs=$qa_root/game-play
   [[ $kind == paid-apis ]] && logs=$qa_root/paid-apis
   [[ $kind == ticket-chat ]] && logs=$qa_root/ticket-chat
+  [[ $kind == new-game ]] && logs=$qa_root/new-game-preflight
   mkdir -p "$logs"
   log=$logs/$sha.log
   : > "$log"
@@ -330,6 +334,9 @@ for kind in "${runs[@]}"; do
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa review-e2e --creator-only --sha "$sha" --out "$repo/assets-local/review/app/$stills/$sha") >> "$log" 2>&1
     elif [[ $kind == voice-webkit ]]; then
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa voice-e2e --browser webkit --sha "$sha" --out "$repo/assets-local/review/app/$stills/$sha") >> "$log" 2>&1
+    elif [[ $kind == new-game ]]; then
+      # The preview can share the live API. Only the deliberate launch run creates games and requests provider work.
+      (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa new-game-e2e --preflight) >> "$log" 2>&1
     elif [[ $kind == games-cache ]]; then
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa games-cache --game blobs --json) >> "$log" 2>&1
     else
