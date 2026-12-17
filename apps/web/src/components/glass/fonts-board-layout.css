@@ -85,7 +85,9 @@
   right: 0;
   bottom: 0;
   height: 120px;
-  background: linear-gradient(to top, rgba(15, 14, 22, 0.92), rgba(15, 14, 22, 0));
+  /* The board fades from 92% night: the shared night-to-clear shade at 0.92 opacity. */
+  background: var(--ogm-component-asset-browser-wave-shade);
+  opacity: 0.92;
   z-index: 5;
   pointer-events: none;
 }

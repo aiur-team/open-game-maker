@@ -3,23 +3,25 @@
    screen uses. Layout per viewport is in fonts-board-layout.css. */
 /* glass.css 4-16 (variables used here), 17-24, 28-34, 37, 123-125, 132, 134, 136-140, 184-186, 196 */
 .ngf {
-  --night: #0f0e16;
-  --ink: #f2ead6;
-  --muted: #c4beb0;
-  --rule: rgba(242, 234, 214, 0.14);
-  --dark: #1d1b16;
-  --blue: #74c8ed;
-  --aqua: #6fd6b4;
-  --gloss: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.24),
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0) 51%
-  );
   --r-lg: 20px;
   --r-pill: 999px;
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   --body: 'Nunito', system-ui, sans-serif;
+}
+.ngf {
+  --night: var(--access-art-6);
+  --ink: var(--access-art-9);
+  --muted: var(--access-art-11);
+  --rule: var(--access-art-13);
+  --dark: var(--ogm-ink-dark);
+  --blue: var(--ogm-role-working);
+  --aqua: var(--access-art-21);
+  --gloss: var(--access-art-1);
+  --acc: var(--ogm-role-working);
+  --acc-ink: var(--catalogue-on-blue);
+  --lt: var(--catalogue-border-light);
+  --dk: var(--access-art-47);
+  --soft: 0 6px 18px color-mix(in srgb, black 30%, transparent);
 }
 .ngf.g * {
   box-sizing: border-box;
@@ -75,22 +77,22 @@
 .ngf .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  background: var(--access-art-43);
 }
 .ngf .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  background: var(--access-art-44);
 }
 .ngf .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  background: var(--access-art-45);
 }
 .ngf .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  background: var(--access-art-46);
 }
 .ngf.wide .glows i {
   width: 900px;
@@ -106,7 +108,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-pill);
-  background: rgba(15, 14, 22, 0.5);
+  background: var(--access-art-39);
   border: 1px solid var(--rule);
 }
 .ngf .seg button {
@@ -146,17 +148,17 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: rgba(15, 14, 22, 0.28);
+  background: color-mix(in srgb, var(--night) 28%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
 }
 .ngf .cover {
   position: relative;
   border-radius: var(--r-lg);
   overflow: hidden;
-  background: #000;
+  background: var(--catalogue-flag-tile);
 }
 .ngf .cover img {
   display: block;
@@ -167,7 +169,7 @@
 .ngf .cover .shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
+  background: var(--ogm-component-cover-shade);
 }
 @media (prefers-reduced-motion: reduce) {
   .ngf.g * {
@@ -177,13 +179,7 @@
 }
 
 /* catalogue.css 4-33, 50, 58, 71-74, 100-123 */
-.ngf.cat {
-  --acc: #74c8ed;
-  --acc-ink: #0f1a22;
-  --lt: rgba(255, 255, 255, 0.3);
-  --dk: rgba(0, 0, 0, 0.42);
-  --soft: 0 6px 18px rgba(0, 0, 0, 0.3);
-}
+
 .ngf.cat .gb {
   position: relative;
   display: inline-flex;
@@ -196,7 +192,7 @@
   border-radius: 999px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: rgba(40, 36, 52, 0.62);
+  background: var(--ogm-component-option-catalogue-fill);
   color: var(--ink);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
@@ -218,7 +214,7 @@
   border-radius: 24px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: rgba(28, 25, 38, 0.72);
+  background: var(--catalogue-panel-fill);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(22px) saturate(1.3);
   backdrop-filter: blur(22px) saturate(1.3);
@@ -233,7 +229,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: rgba(242, 234, 214, 0.08);
+  background: var(--reviews-art-5);
   color: var(--ink);
   box-shadow: none;
   font: 700 14px/1 var(--body);
@@ -263,7 +259,7 @@
   font: 600 16px var(--body);
 }
 .ngf.cat .search input::placeholder {
-  color: rgba(242, 234, 214, 0.5);
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
 }
 .ngf.cat .tabs {
   display: flex;
@@ -293,10 +289,11 @@
   aspect-ratio: 1;
   border-radius: 16px;
   overflow: hidden;
-  background: #1a1824;
+  background: var(--access-art-7);
   border: 1px solid;
-  border-color: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border-color: color-mix(in srgb, white 16%, transparent) color-mix(in srgb, black 40%, transparent)
+    color-mix(in srgb, white 12%, transparent) color-mix(in srgb, black 40%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
 }
 .ngf.cat .tile .nm {
   font: 700 13px/1.2 var(--body);
@@ -327,7 +324,7 @@
   height: 22px;
   padding: 0 7px;
   border-radius: 11px;
-  background: rgba(15, 14, 22, 0.78);
+  background: var(--catalogue-dark-overlay);
   color: var(--ink);
   font: 800 11px/1 var(--body);
 }
@@ -353,10 +350,10 @@
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: rgba(242, 234, 214, 0.24);
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 .ngf.cat .dots i.done {
-  background: color-mix(in srgb, var(--acc) 55%, rgba(242, 234, 214, 0.24));
+  background: color-mix(in srgb, var(--acc) 55%, color-mix(in srgb, var(--ink) 24%, transparent));
 }
 .ngf.cat .dots i.on {
   width: 22px;
@@ -380,11 +377,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 2px 10px color-mix(in srgb, black 70%, transparent);
 }
 .ngf.cat .fprev .ttl {
   line-height: 1;
-  color: #fff;
+  color: var(--catalogue-white);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -404,7 +401,7 @@
   display: grid;
   place-items: center;
   padding: 28px 8px 6px;
-  background: rgba(28, 25, 38, 0.72);
+  background: var(--catalogue-panel-fill);
   text-align: center;
 }
 .ngf.cat .ftile .smp {
@@ -418,11 +415,11 @@
   color: var(--ink);
 }
 .ngf.cat .tile.sel .im {
-  background: color-mix(in srgb, var(--acc) 14%, rgba(28, 25, 38, 0.72));
+  background: color-mix(in srgb, var(--acc) 14%, var(--catalogue-panel-fill));
 }
 .ngf.cat .tabs .gb[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--acc) 26%, rgba(40, 36, 52, 0.62));
-  color: #fff;
+  background: color-mix(in srgb, var(--acc) 26%, var(--ogm-component-option-catalogue-fill));
+  color: var(--catalogue-white);
   box-shadow:
     var(--soft),
     inset 0 0 0 2px var(--acc);
@@ -454,18 +451,11 @@
   background: var(--acc);
   color: var(--acc-ink);
 }
+/* catalogue.css 116-123: the raised-glass rim blended round the corners (its --rim is baked into two tokens). */
 .ngf.cat .gb,
 .ngf.cat .gf,
 .ngf.cat .fprev {
   border-color: transparent;
-  --rim: 50%;
-}
-.ngf.cat .gf,
-.ngf.cat .fprev {
-  --rim: 24px;
-}
-.ngf.cat .fprev {
-  position: relative;
 }
 .ngf.cat .gb::before,
 .ngf.cat .gf::before,
@@ -476,12 +466,16 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--lt), var(--dk) var(--rim), var(--dk) calc(100% - var(--rim)), var(--lt));
+  background: var(--board-rim-pill);
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
   -webkit-mask-composite: xor;
   mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+.ngf.cat .gf::before,
+.ngf.cat .fprev::before {
+  background: var(--board-rim-field);
 }
