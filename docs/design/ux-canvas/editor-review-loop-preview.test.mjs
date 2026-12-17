@@ -47,6 +47,10 @@ it('shows each loop state on its own', () => {
   expect(card(root).querySelector('a').textContent).toContain('Open preview');
   expect(card(root).querySelector('img')).not.toBeNull();
 
+  pick(root, 'Review state', 'Promoting');
+  expect(card(root).querySelectorAll('ol li')).toHaveLength(4);
+  expect(card(root).querySelector('[aria-label="Thumbs up"]')).toBeNull();
+
   pick(root, 'Review state', 'Live');
   expect(card(root).textContent).toContain('Live');
   expect(card(root).querySelector('[aria-label="Play on prod"]')).not.toBeNull();
@@ -65,17 +69,27 @@ it('keeps icon buttons unlabelled on screen, named for assistive tech', () => {
   }
 });
 
-it('sends thumbs-down words back as a rework round, and thumbs up promotes', () => {
+it('sends thumbs-down words back as the next round, and thumbs up promotes', () => {
   const root = preview(FILE);
+  expect(card(root).textContent).toContain('Round 2');
   card(root).querySelector('[aria-label="Thumbs down"]').click();
   expect(card(root).querySelector('[aria-label="Thumbs down"]').getAttribute('aria-pressed')).toBe('true');
+  // Thumbs down swaps thumbs up for Send; pressing it again backs out.
+  expect(card(root).querySelector('[aria-label="Thumbs up"]')).toBeNull();
+  card(root).querySelector('[aria-label="Thumbs down"]').click();
+  expect(card(root).querySelector('[aria-label="Thumbs up"]')).not.toBeNull();
+  card(root).querySelector('[aria-label="Thumbs down"]').click();
+
   const note = card(root).querySelector('input[aria-label="What to change"]');
   note.value = 'Add torches';
   note.dispatchEvent(new Event('input'));
   card(root).querySelector('[aria-label="Send"]').click();
+  // The words go back with the rework, and the card shows what was sent.
   expect(card(root).textContent).toContain('Reworking the preview');
+  expect(card(root).querySelector('q').textContent).toBe('Add torches');
 
   pick(root, 'Review state', 'Preview ready');
+  expect(card(root).textContent).toContain('Round 3');
   card(root).querySelector('[aria-label="Thumbs up"]').click();
   expect(card(root).textContent).toContain('Going live');
   expect(card(root).textContent).toContain('Live on prod');
@@ -83,4 +97,14 @@ it('sends thumbs-down words back as a rework round, and thumbs up promotes', () 
   pick(root, 'Review state', 'Failed');
   [...card(root).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Try again').click();
   expect(card(root).textContent).toContain('Going live');
+});
+
+it('keeps the card on the chat blue in every state (preference context-accent-colour)', () => {
+  // Kevin 2026-11-27: "single blue for all chat elements"; state shows by icon and words, not by colour.
+  const offAccent = '.pill.you, .pill.done, .pill.fail, .btn.warn, .btn.go, .btn.danger, .orb.go, .msg.me';
+  const root = preview(FILE);
+  for (const state of ['Working', 'Preview ready', 'Thumbs down', 'Promoting', 'Live', 'Failed']) {
+    pick(root, 'Review state', state);
+    expect(card(root).querySelectorAll(offAccent), state).toHaveLength(0);
+  }
 });
