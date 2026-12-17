@@ -151,6 +151,44 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   }
 });
 
+for (const state of [
+  { name: '0%', title: 'Forest path', statuses: ['pending', 'pending'], percent: '0' },
+  { name: '50%', title: 'Forest path', statuses: ['completed', 'running'], percent: '50' },
+  { name: '100%', title: 'Forest path', statuses: ['completed', 'completed'], percent: '100' },
+  {
+    name: 'long title',
+    title: 'Widen the forest road near the camp and add trees along the entire winding path',
+    statuses: ['completed', 'completed'],
+    percent: '100',
+  },
+]) {
+  test(`editor ticket header leaves room for Close at ${state.name}`, async ({ page }, info) => {
+    if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
+    await installEditorChat(page, state.title, state.statuses);
+    await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+    await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
+    const header = page.locator('.edit-workspace-chat .build-chat-ticket-heading');
+    const title = header.getByRole('heading', { name: state.title });
+    const progress = header.getByRole('progressbar', { name: 'Ticket progress' });
+    const percent = header.locator('b');
+    const close = page.getByRole('button', { name: 'Chat', exact: true }).last();
+    await expect(progress).toHaveAttribute('aria-valuenow', state.percent);
+    await expect(percent).toHaveText(`${state.percent}%`);
+    if (state.name === 'long title') {
+      expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    }
+    for (const safeTop of info.project.name === 'phone' ? ['0px', '44px'] : ['0px']) {
+      await page.evaluate((value) => document.documentElement.style.setProperty('--safe-t', value), safeTop);
+      const closeBox = (await close.boundingBox())!;
+      for (const element of [title, percent, progress]) {
+        const box = (await element.boundingBox())!;
+        expect(box.x + box.width, `${state.name}, safe top ${safeTop}`).toBeLessThanOrEqual(closeBox.x - 8);
+      }
+    }
+  });
+}
+
 async function expectOpaqueNav(nav: Locator) {
   for (const theme of ['dark', 'light', 'prism'] as const) {
     await nav.page().evaluate((value) => (document.documentElement.dataset.ogmTheme = value), theme);
@@ -164,7 +202,7 @@ async function expectOpaqueNav(nav: Locator) {
   }
 }
 
-async function installEditorChat(page: Page) {
+async function installEditorChat(page: Page, title = 'Forest path', statuses = ['completed', 'running']) {
   await installGameApi(page);
   await installAuthRoutes(page, { signedIn: true });
   const job = {
@@ -174,7 +212,7 @@ async function installEditorChat(page: Page) {
     creatorId: 'u1',
     aiurIssueNumber: 57,
     state: 'running',
-    plan: { title: 'Forest path', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
+    plan: { title, summary: '', scope: { included: [], excluded: [] }, tickets: [] },
     updatedAt: '2026-11-01T09:01:00Z',
   };
   await page.route('**/api/v1/jobs?gameId=*', (route) => route.fulfill({ json: { jobs: [job] } }));
@@ -182,11 +220,11 @@ async function installEditorChat(page: Page) {
     route.fulfill({
       json: {
         workflow: {
-          title: 'Forest path',
+          title,
           interpretation: null,
           stages: [
-            { id: 'mock', lane: 'request', kind: 'work', status: 'completed', needs: [], round: 1 },
-            { id: 'build', lane: 'request', kind: 'work', status: 'running', needs: [], round: 1 },
+            { id: 'mock', lane: 'request', kind: 'work', status: statuses[0], needs: [], round: 1 },
+            { id: 'build', lane: 'request', kind: 'work', status: statuses[1], needs: [], round: 1 },
           ],
         },
       },

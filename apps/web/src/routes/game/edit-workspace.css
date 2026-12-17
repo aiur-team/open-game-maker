@@ -69,7 +69,8 @@
 .build-chat-ticket-heading {
   flex-basis: 100%;
   min-width: 0;
-  padding: 10px 64px 10px 14px;
+  /* The close orb sits outside the navigation, so reserve its width and gap. */
+  padding: 10px calc(14px + var(--ogm-orb-md) + var(--ogm-space-4)) 10px 14px;
 }
 
 .build-chat-ticket-heading > div:first-child {
