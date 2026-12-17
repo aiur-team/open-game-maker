@@ -61,11 +61,16 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
     await expect(dialog.getByText('The first forest still is ready.')).toHaveCount(0);
+    await dialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
     const bounds = await dialog.boundingBox();
     expect(bounds).not.toBeNull();
     if (size.width < 700) {
-      expect(bounds!.width).toBe(size.width);
-      expect(bounds!.height).toBe(size.height);
+      expect(bounds!.x).toBeCloseTo(0, 2);
+      expect(bounds!.y).toBeCloseTo(0, 2);
+      expect(bounds!.width).toBeCloseTo(size.width, 2);
+      expect(bounds!.height).toBeCloseTo(size.height, 2);
     } else {
       expect(bounds!.width).toBeLessThanOrEqual(420);
       expect(bounds!.x).toBeGreaterThanOrEqual(size.width - 450);
