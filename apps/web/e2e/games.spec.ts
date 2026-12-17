@@ -257,13 +257,13 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await expect(play).toBeEnabled({ timeout: 30_000 });
   await expect(create).toHaveCount(0);
 
-  // The spotlight's Play orb and Edit have matching touch targets (#2821).
   const playBox = (await play.boundingBox())!;
+  const editBox = (await edit.boundingBox())!;
   expect(playBox.height).toBeGreaterThanOrEqual(50);
-  expect(playBox.width).toBe(playBox.height);
-  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height });
+  expect(playBox.width).toBeGreaterThan(playBox.height);
+  expect(editBox.width).toBeCloseTo(playBox.width, 1);
+  expect(editBox.height).toBe(playBox.height);
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-
   await close.click();
   await expect(create).toBeVisible();
 
@@ -313,7 +313,6 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 2 })));
   await page.goto('/all?test&spotlight=g_2');
   await page.addStyleTag({ content: '.games-screen { --safe-l: 47px; }' });
-
   const play = page.getByRole('button', { name: 'Play', exact: true });
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
@@ -321,10 +320,11 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   await expect(edit).toBeVisible();
   await expect(settings).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-
   const playBox = (await play.boundingBox())!;
-  expect(playBox.width).toBe(playBox.height);
-  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height, y: playBox.y });
+  const editBox = (await edit.boundingBox())!;
+  expect(playBox.width).toBeGreaterThanOrEqual(44);
+  expect(editBox.width).toBeCloseTo(playBox.width, 1);
+  expect(editBox).toMatchObject({ height: playBox.height, y: playBox.y });
   const { button, text } = await edit.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -335,7 +335,7 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
 
   const actionsBox = (await page.locator('.games-spotlight-actions').boundingBox())!;
   const settingsBox = (await settings.boundingBox())!;
-  expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(actionsBox.x + actionsBox.width);
+  expect(settingsBox.x + settingsBox.width).toBeCloseTo(actionsBox.x + actionsBox.width, 1);
 });
 
 test('keeps tile badges inside their card and clear of the controls and title', async ({ page }) => {

@@ -26,7 +26,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use `GlassPlayButton` for game launch, including the wide pill in Run Options. Use one primary role colour per view and the light pill for the passkey option.
+- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use `GlassPlayButton` for game launch, including the wide pill in Run Options and the Games spotlight. Use one primary role colour per view and the light pill for the passkey option.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.

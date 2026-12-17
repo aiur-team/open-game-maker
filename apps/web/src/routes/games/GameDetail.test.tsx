@@ -93,13 +93,11 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
-    expect(screen.getByRole('button', { name: /^Play$/ })).toHaveClass(
-      'ogm-glass-orb',
-      'ogm-glass-play',
-      'ogm-tone-go',
-    );
-    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
+    // The opened card uses the library's wide green Play, gold-accented Edit, and settings orb.
+    const play = screen.getByRole('button', { name: 'Play', exact: true });
+    const edit = screen.getByRole('button', { name: 'Edit', exact: true });
+    expect(play).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
+    expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-glassy', 'ogm-accent-create');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))

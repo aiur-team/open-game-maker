@@ -314,19 +314,17 @@
   height: 100%;
 }
 
-/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
   --minimum-action-size: 50px;
   --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--action-size));
-  justify-content: start;
+  --ogm-pill-lg: var(--action-size);
+  --ogm-orb-md: var(--action-size);
+  display: flex;
   gap: 10px;
 }
 
-.games-screen .games-spotlight-actions > * {
-  width: 100%;
-  height: var(--action-size);
+.games-screen .games-spotlight-actions > :is(.games-play, .games-edit) {
+  flex: 1;
   padding: 0;
 }
 

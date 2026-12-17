@@ -236,6 +236,7 @@ export function GameDetail({
         )}
         <div className="games-spotlight-actions">
           <GlassPlayButton
+            wide
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
@@ -244,7 +245,7 @@ export function GameDetail({
             <GlassButton
               tone="glassy"
               accent="create"
-              size="sm"
+              size="lg"
               className="games-edit"
               aria-label="Edit"
               onClick={onEdit}

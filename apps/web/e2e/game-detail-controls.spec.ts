@@ -48,6 +48,47 @@ async function openWhileLoading(page: Page) {
   return release;
 }
 
+test('uses the full action row beside the cog for players of a published game', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone layout assertion');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'none', capability: 'player' } }),
+  );
+  const game = {
+    ...fixture.games.find(({ id }) => id === 'g_2')!,
+    ownerId: 'other-owner',
+    creatorName: 'Dungeon Maker',
+    canPlay: true,
+    canEdit: false,
+    tags: ['Dungeon'],
+    stats: { version: '2.0.0', plays: 42 },
+  };
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: [game] } }));
+  await page.goto('/all?test&spotlight=g_2');
+
+  const detail = page.getByRole('region', { name: 'Goblin Cellar spotlight' });
+  await expect(detail.getByText('Dungeon Maker')).toBeVisible();
+  await expect(detail.getByText('v2.0.0')).toBeVisible();
+  await expect(detail.getByText('42 plays')).toBeVisible();
+  await expect(detail.getByText('Build a dungeon full of goblins.')).toBeVisible();
+  await expect(detail.getByRole('list', { name: 'Tags' })).toContainText('Dungeon');
+  await expect(detail.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+
+  const play = detail.getByRole('button', { name: 'Play', exact: true });
+  const settings = detail.getByRole('button', { name: 'Goblin Cellar settings' });
+  await expect(play).toBeEnabled();
+  await expect(settings).toBeVisible();
+  const row = (await detail.locator('.games-spotlight-actions').boundingBox())!;
+  const playBox = (await play.boundingBox())!;
+  const settingsBox = (await settings.boundingBox())!;
+  expect(playBox.width).toBeGreaterThan(settingsBox.width * 2);
+  expect(playBox.x).toBe(row.x);
+  expect(settingsBox.x + settingsBox.width).toBeCloseTo(row.x + row.width, 1);
+});
+
 for (const size of sizes) {
   test(`nothing covers the detail controls while loading at ${size.width}x${size.height}`, async ({
     page,
