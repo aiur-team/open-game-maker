@@ -1,0 +1,12 @@
+{
+  "id": "SettingsGithubOff.dc.html",
+  "order": 224256,
+  "board": {
+    "x": 470,
+    "y": 14020,
+    "w": 390,
+    "h": 970,
+    "title": "Settings: GitHub not connected (#2616)",
+    "page": "archive"
+  }
+}

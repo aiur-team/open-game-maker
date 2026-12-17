@@ -1,0 +1,14 @@
+{
+  "id": "V2PlaceEdit.dc.html",
+  "order": 319488,
+  "board": {
+    "x": 940,
+    "y": 7480,
+    "w": 390,
+    "h": 844,
+    "title": "Place 3 · Edit: the brute’s properties",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

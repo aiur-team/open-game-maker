@@ -1,0 +1,13 @@
+{
+  "id": "WorkflowProgress.dc.html",
+  "order": 46080,
+  "board": {
+    "x": 1400,
+    "y": 3300,
+    "w": 1480,
+    "h": 1020,
+    "title": "Ticket: progress and visual updates",
+    "page": "review",
+    "is_interactive": true
+  }
+}

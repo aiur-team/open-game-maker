@@ -1,0 +1,13 @@
+{
+  "id": "ExportChecking.dc.html",
+  "order": 240640,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Checking the game",
+    "is_interactive": true
+  }
+}

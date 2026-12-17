@@ -1,0 +1,13 @@
+{
+  "id": "ExportDeviceLandscape.dc.html",
+  "order": 245760,
+  "board": {
+    "x": 3290,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "page": "handheld",
+    "title": "Device, landscape",
+    "is_interactive": true
+  }
+}
