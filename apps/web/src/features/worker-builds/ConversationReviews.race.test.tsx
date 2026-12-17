@@ -268,7 +268,9 @@ it.each([
   ).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Approve → Prototype' })).toBeDisabled();
   expect(lock.result.current.sending).toHaveLength(1);
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  const close = within(dialog).getByRole('button', { name: 'Close' });
+  await waitFor(() => expect(close).toBeEnabled(), { timeout: 10_000 });
+  fireEvent.click(close);
   await waitFor(() => expect(lock.result.current.sending).toHaveLength(0));
   expect(await screen.findByText('Approved → Prototype', { selector: '.ogm-status-done' })).toBeVisible();
 });
