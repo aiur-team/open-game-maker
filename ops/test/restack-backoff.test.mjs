@@ -10,6 +10,7 @@ const shim = mkdtempSync(join(tmpdir(), 'ogm-backoff-shim-'));
 const countFile = join(shim, 'fetch-count');
 const failPush = join(shim, 'fail-push');
 const priorWins = join(shim, 'prior-wins');
+const gitDate = join(shim, 'git-date');
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const oldPath = process.env.PATH;
 writeFileSync(
@@ -36,7 +37,7 @@ process.exit(result.status ?? 1);
 `,
   { mode: 0o755 },
 );
-writeGitShim(shim, realGit, true);
+writeGitShim(shim, realGit, true, gitDate);
 process.env.PATH = `${shim}:${oldPath}`;
 const { reconcileStacks } = await import('../executor/restack.ts');
 process.env.PATH = oldPath;
@@ -196,6 +197,8 @@ for (const winner of ['survivor', 'prior']) {
     let now = 1_000_000;
     try {
       Date.now = () => now;
+      // Git timestamps determine the IDs of otherwise identical attempts.
+      writeFileSync(gitDate, '2001-01-01T00:00:00Z\n');
       writeFileSync(failPush, 'fail');
       assert.ok(run(f).held.has(2));
       const prior = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents[0];
@@ -205,11 +208,16 @@ for (const winner of ['survivor', 'prior']) {
       rmSync(failPush);
       if (winner === 'prior') writeFileSync(priorWins, JSON.stringify({ prior, remote: f.remote }));
       now += 16 * 60_000;
+      writeFileSync(gitDate, '2001-01-02T00:00:00Z\n');
       assert.equal(run(f).changed, true);
       const root = git(f.remote, 'rev-parse', 'refs/heads/child');
       const child = git(f.remote, 'rev-parse', 'refs/heads/grandchild');
+      const replacement = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents[0];
+      assert.notEqual(replacement.updates[0].next, prior.updates[0].next);
       assert.equal(root === prior.updates[0].next, winner === 'prior');
       assert.equal(child === prior.updates[1].next, winner === 'prior');
+      assert.equal(root, winner === 'prior' ? prior.updates[0].next : replacement.updates[0].next);
+      assert.equal(child, winner === 'prior' ? prior.updates[1].next : prior.updates[1].pull.head.sha);
       f.open[0].head.sha = root;
       f.closed[0].head.sha = child;
       run(f);
@@ -221,6 +229,7 @@ for (const winner of ['survivor', 'prior']) {
       Date.now = originalNow;
       rmSync(failPush, { force: true });
       rmSync(priorWins, { force: true });
+      rmSync(gitDate, { force: true });
       rmSync(f.temp, { recursive: true, force: true });
     }
   });
