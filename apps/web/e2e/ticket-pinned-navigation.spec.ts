@@ -45,25 +45,19 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Forest task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
-  const header = dialog.locator('.conversation-dialog-head');
+  const header = dialog.locator('.ticket-chat-header');
   const log = dialog.getByRole('log');
   await expect(dialog.getByText('Ticket message 19')).toBeVisible();
   await log.evaluate((el) => (el.scrollTop = 180));
-  await expectOpaqueNav(header);
-  expect(
-    await log.evaluate((el) => {
-      const header = el.querySelector('.conversation-dialog-head')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
-        const row = message.getBoundingClientRect();
-        return row.top < header.bottom && row.bottom > header.top;
-      });
-    }),
-  ).toBe(true);
+  expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  // PR 3149 board: the thread starts under the header and the Messages/Ticket switch, so nothing scrolls behind them.
+  await expectBelow(log, dialog.locator('.ticket-chat-tabs'));
+  await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
   await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
   await expect(dialog.getByLabel('Ticket details')).toBeVisible();
   await dialog.getByRole('button', { name: 'Reviews', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Back to ticket' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
 
@@ -81,12 +75,12 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
   const chat = page.locator('.edit-workspace-chat');
   await expect(chat.getByText('Editor message 17')).toBeVisible();
-  const header = chat.locator('.build-chat-tabs');
+  const header = chat.locator('.ticket-chat-header');
+  const tabs = chat.locator('.ticket-chat-tabs');
   await expect(header.getByRole('heading', { name: 'Forest path' })).toBeVisible();
   await expect(header.getByRole('progressbar', { name: 'Ticket progress' })).toHaveAttribute('aria-valuenow', '50');
   const sheet = (await chat.boundingBox())!;
   expect(sheet.y).toBeLessThanOrEqual(14);
-  expect(sheet.y).toBeLessThanOrEqual((await page.getByRole('group', { name: 'Mode' }).boundingBox())!.y);
   expect(sheet.y + sheet.height).toBeGreaterThanOrEqual((await page.evaluate(() => window.innerHeight)) - 14);
   if (info.project.name === 'phone') {
     expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(44);
@@ -101,12 +95,11 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   const log = chat.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 100));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(
-    (await header.boundingBox())!.y + (await header.boundingBox())!.height,
-  );
+  await expectBelow(log, tabs);
+  await expectBelow(tabs, header);
   for (const element of [
     header.getByRole('heading', { name: 'Forest path' }),
-    header.locator('.build-chat-ticket-heading b'),
+    header.locator('.ticket-chat-title b'),
   ]) {
     expect(
       await element.evaluate((el) => {
@@ -116,18 +109,10 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
       }),
     ).toBe(true);
   }
-  const close = page.getByRole('button', { name: 'Chat', exact: true }).last();
-  const percent = (await header.locator('.build-chat-ticket-heading b').boundingBox())!;
-  expect(percent.x + percent.width).toBeLessThanOrEqual((await close.boundingBox())!.x);
-  expect(
-    await close.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      return hit === el || el.contains(hit);
-    }),
-  ).toBe(true);
+  // The board's Back closes the pane; no chat bubble or X floats over the open ticket chat.
+  await expect(page.locator('.edit-workspace-chat-bubble')).toHaveCount(0);
   const bounds = await chat.evaluate((el) => {
-    const nav = el.querySelector('.build-chat-tabs')!.getBoundingClientRect();
+    const nav = el.querySelector('.ticket-chat-tabs')!.getBoundingClientRect();
     const rows = [...el.querySelectorAll('.build-chat-row')].map((row) => row.getBoundingClientRect());
     return {
       left: nav.left,
@@ -138,7 +123,6 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   });
   expect(bounds.left).toBeLessThanOrEqual(bounds.first);
   expect(bounds.right).toBeGreaterThanOrEqual(bounds.last);
-  await expectOpaqueNav(header);
   if (info.project.name === 'desktop') {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {
@@ -149,6 +133,9 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     expect(landscape.x).toBeGreaterThanOrEqual(44);
     expect(landscape.x + landscape.width).toBeLessThanOrEqual(844 - 44);
   }
+  await header.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(chat).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Chat', exact: true }).last()).toBeVisible();
 });
 
 for (const state of [
@@ -162,17 +149,17 @@ for (const state of [
     percent: '100',
   },
 ]) {
-  test(`editor ticket header leaves room for Close at ${state.name}`, async ({ page }, info) => {
+  test(`editor ticket header keeps its title clear of Back and the edge at ${state.name}`, async ({ page }, info) => {
     if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
     await installEditorChat(page, state.title, state.statuses);
     await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
     await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
-    const header = page.locator('.edit-workspace-chat .build-chat-ticket-heading');
+    const header = page.locator('.edit-workspace-chat .ticket-chat-header');
     const title = header.getByRole('heading', { name: state.title });
     const progress = header.getByRole('progressbar', { name: 'Ticket progress' });
-    const percent = header.locator('b');
-    const close = page.getByRole('button', { name: 'Chat', exact: true }).last();
+    const percent = header.locator('.ticket-chat-title b');
+    const back = header.getByRole('button', { name: 'Back', exact: true });
     await expect(progress).toHaveAttribute('aria-valuenow', state.percent);
     await expect(percent).toHaveText(`${state.percent}%`);
     if (state.name === 'long title') {
@@ -180,26 +167,23 @@ for (const state of [
     }
     for (const safeTop of info.project.name === 'phone' ? ['0px', '44px'] : ['0px']) {
       await page.evaluate((value) => document.documentElement.style.setProperty('--safe-t', value), safeTop);
-      const closeBox = (await close.boundingBox())!;
+      const backBox = (await back.boundingBox())!;
+      const headerBox = (await header.boundingBox())!;
       for (const element of [title, percent, progress]) {
         const box = (await element.boundingBox())!;
-        expect(box.x + box.width, `${state.name}, safe top ${safeTop}`).toBeLessThanOrEqual(closeBox.x - 8);
+        expect(box.x, `${state.name}, safe top ${safeTop}`).toBeGreaterThanOrEqual(backBox.x + backBox.width + 8);
+        expect(box.x + box.width, `${state.name}, safe top ${safeTop}`).toBeLessThanOrEqual(
+          headerBox.x + headerBox.width - 14,
+        );
       }
     }
   });
 }
 
-async function expectOpaqueNav(nav: Locator) {
-  for (const theme of ['dark', 'light', 'prism'] as const) {
-    await nav.page().evaluate((value) => (document.documentElement.dataset.ogmTheme = value), theme);
-    const alpha = await nav.evaluate((el) => {
-      const context = document.createElement('canvas').getContext('2d')!;
-      context.fillStyle = getComputedStyle(el).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-      return context.getImageData(0, 0, 1, 1).data[3];
-    });
-    expect(alpha, `${theme} header hides scrolling messages`).toBe(255);
-  }
+async function expectBelow(lower: Locator, upper: Locator) {
+  const top = (await lower.boundingBox())!.y;
+  const above = (await upper.boundingBox())!;
+  expect(top).toBeGreaterThanOrEqual(above.y + above.height);
 }
 
 async function installEditorChat(page: Page, title = 'Forest path', statuses = ['completed', 'running']) {

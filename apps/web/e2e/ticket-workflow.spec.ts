@@ -80,6 +80,6 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
     await dialog.getByRole('button', { name: 'Messages' }).click();
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   }
 });

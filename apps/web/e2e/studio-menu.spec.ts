@@ -313,7 +313,7 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
     .toEqual({ verdict: 'needs_work', note: 'More contrast', reReview: false });
   const conversation = page.getByRole('dialog', { name: 'Ticket 41' });
   await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Close' }).click();
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await expect(dialog.getByText('Asked the agent for media in the next round.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
