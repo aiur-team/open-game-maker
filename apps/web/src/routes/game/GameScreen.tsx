@@ -2419,8 +2419,7 @@ export function GameScreen({
     sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
-        gameName={game.data?.title}
-        gameImage={game.data?.coverUrl}
+        game={game.data}
         onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}

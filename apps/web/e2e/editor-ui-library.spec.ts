@@ -1,0 +1,127 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { buildId, installGameApi } from './support/mock-game-api';
+import { bridgeOrigin } from './support/visibility';
+
+/* Board EditorUiLibrary.dc.html (ticket 1476): gallery, loading, error and no-library states of the editor's UI pick. */
+test.use({ serviceWorkers: 'block' });
+
+const gallery = 'ui-library/States.dc.html';
+const galleryHtml =
+  '<!doctype html><link rel="stylesheet" href="gallery.css"><main><h1>Goblin Cellar UI</h1><button class="chip">Start</button></main>';
+
+async function openEditor(page: Page, options: { library: boolean }) {
+  await installAuthRoutes(page, { signedIn: true });
+  await installGameApi(page);
+  if (options.library) {
+    await page.route('**/api/v1/games/game', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              ...{ id: 'game', ownerId: 'u1', title: 'Goblin Cellar', canEdit: true },
+              ...{ visibility: 'private', repoVisibility: 'private', uiLibrary: gallery, uiLibraryBuildId: buildId },
+            },
+          })
+        : route.fallback(),
+    );
+  }
+  await page.route(`**/api/v1/games/game/builds/${buildId}/design`, async (route) => {
+    const fixture = await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/design/design.json` });
+    await route.fulfill({ json: { rev: 4, buildId, doc: await fixture.json() } });
+  });
+  await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/manifest.json`, async (route) => {
+    const fixture = await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/manifest.json` });
+    const editorPanels = [
+      { id: 'map', controls: [] },
+      { id: 'audio', controls: [] },
+    ];
+    await asset(route, JSON.stringify({ ...(await fixture.json()), editorPanels }), 'application/json');
+  });
+  await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/ui-library/**`, (route) => {
+    const css = route.request().url().endsWith('/gallery.css');
+    return asset(route, css ? '.chip { color: rgb(255, 191, 50); }' : galleryHtml, css ? 'text/css' : 'text/html');
+  });
+  await page.goto('/g/game?mode=edit&test');
+  await page.getByLabel('Game editor').click();
+  await expect(page.getByRole('navigation', { name: 'Editor panels' })).toBeVisible();
+}
+
+function asset(route: Route, body: string, type: string) {
+  return route.fulfill({
+    status: 200,
+    headers: {
+      'content-type': 'application/octet-stream',
+      'x-ogm-asset-content-type': type,
+      'x-ogm-transformed-integrity': 'identity',
+      'cache-control': 'no-store',
+    },
+    body,
+  });
+}
+
+const galleryBootstrap = (url: URL) =>
+  url.pathname.startsWith('/frame-bootstrap/') && url.searchParams.get('uiLibrary') === gallery;
+const pickNames = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Editor panels' })
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+
+test('gallery: the UI pick opens the build gallery, scrollable inside the panel', async ({ page }) => {
+  await openEditor(page, { library: true });
+  expect(await pickNames(page)).toEqual(['Minimize editor panels', 'Map', 'UI', 'Audio', 'Chat']);
+  await page.getByRole('button', { name: 'UI', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'UI', exact: true });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Save as default' })).toHaveCount(0);
+  const viewport = panel.getByLabel('UI component gallery, scroll to browse');
+  await expect(viewport).toBeVisible();
+  const frame = page.frameLocator('iframe[title="Goblin Cellar UI component gallery"]');
+  await expect(frame.getByRole('heading', { name: 'Goblin Cellar UI' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Start' })).toHaveCSS('color', 'rgb(255, 191, 50)');
+  const scroll = await viewport.evaluate((element) => {
+    element.scrollTop = 200;
+    element.scrollLeft = 200;
+    return { top: element.scrollTop, left: element.scrollLeft };
+  });
+  expect(scroll.top).toBeGreaterThan(0);
+  expect(scroll.left).toBeGreaterThan(0);
+  await panel.getByRole('button', { name: 'Collapse panel' }).click();
+  await expect(panel).toHaveCount(0);
+});
+
+test('loading: the panel shows the loading placeholder until the gallery connects', async ({ page }) => {
+  await page.route(`${bridgeOrigin}/frame-bootstrap/**`, (route) =>
+    galleryBootstrap(new URL(route.request().url())) ? undefined : route.fallback(),
+  );
+  await openEditor(page, { library: true });
+  await page.getByRole('button', { name: 'UI', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'UI', exact: true });
+  await expect(panel.getByRole('status')).toHaveText('Loading UI…');
+  await expect(panel.getByLabel('UI component gallery, scroll to browse')).toBeHidden();
+});
+
+test('error: a failed gallery offers Try again, which reloads it and returns focus to the pick', async ({ page }) => {
+  test.slow(); // the asset handshake gives up after its 10 s timeout
+  let fail = true;
+  await page.route(`${bridgeOrigin}/frame-bootstrap/**`, (route) =>
+    fail && galleryBootstrap(new URL(route.request().url()))
+      ? route.fulfill({ status: 403, body: 'Forbidden' })
+      : route.fallback(),
+  );
+  await openEditor(page, { library: true });
+  await page.getByRole('button', { name: 'UI', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'UI', exact: true });
+  await expect(panel.getByRole('alert')).toHaveText(/Could not load the UI library\./u, { timeout: 20_000 });
+  fail = false;
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'UI', exact: true })).toBeFocused();
+  const frame = page.frameLocator('iframe[title="Goblin Cellar UI component gallery"]');
+  await expect(frame.getByRole('heading', { name: 'Goblin Cellar UI' })).toBeVisible();
+});
+
+test('no library: the editor rail has no UI pick', async ({ page }) => {
+  await openEditor(page, { library: false });
+  expect(await pickNames(page)).toEqual(['Minimize editor panels', 'Map', 'Audio', 'Chat']);
+});

@@ -1,0 +1,87 @@
+/* The editor's UI pick panel, copied from the approved board EditorUiLibrary.dc.html (ticket 1476). */
+.dev-panel-host .ui-library-panel {
+  height: min(760px, calc(100% - 70px));
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .dev-panel-host .ui-library-panel {
+    height: 50%;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .dev-panel-host .ui-library-panel {
+    height: calc(100% - 66px);
+  }
+}
+.ui-library-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--ogm-ground-night-3);
+  scrollbar-color: var(--ogm-ink-muted) var(--ogm-ground-night-3);
+  scrollbar-width: thin;
+}
+.ui-library-viewport[hidden] {
+  display: none;
+}
+.ui-library-viewport:focus-visible {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: -3px;
+}
+.ui-library-viewport::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.ui-library-viewport::-webkit-scrollbar-track {
+  background: var(--ogm-ground-night-3);
+}
+.ui-library-viewport::-webkit-scrollbar-thumb {
+  background: var(--ogm-ink-muted);
+  border-radius: 8px;
+}
+.ui-library-frame {
+  display: block;
+  width: 960px;
+  height: 720px;
+  border: 0;
+}
+.ui-library-loading,
+.ui-library-error {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--ogm-ground-night-2);
+}
+.ui-library-loading p,
+.ui-library-error p {
+  margin: 0;
+  color: var(--ogm-ink-ink-2);
+}
+.ui-library-loading .line,
+.ui-library-loading .tile {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 12%, transparent);
+}
+.ui-library-loading .line {
+  height: 20px;
+  width: 54%;
+}
+.ui-library-loading .line.short {
+  width: 34%;
+}
+.ui-library-loading .pair {
+  display: flex;
+  gap: 8px;
+}
+.ui-library-loading .tile {
+  width: 38%;
+  height: 54px;
+}
+.ui-library-error {
+  justify-content: center;
+  align-items: flex-start;
+}

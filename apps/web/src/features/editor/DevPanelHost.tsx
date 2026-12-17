@@ -7,14 +7,16 @@ import {
   GlassDevControlGroup,
   GlassEditorPick,
   GlassEditorPicks,
+  pickLabels,
 } from '../../components/glass/GlassDevPanel';
 import { FocusZone } from '../../lib/input';
-import { DevPanel } from './DevPanel';
+import { DevPanel, groupActions } from './DevPanel';
 import { ArenaPanel, useArenaButtonFocus, type ArenaControls } from './arena';
 import { DevPanelControls } from './DevPanelControls';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SplitCompare } from './SplitCompare';
 import { usePanelNavigation } from './panel-navigation';
+import { UiLibraryPanel, withUiPick, type UiLibraryGallery } from './UiLibraryPanel';
 import { controlContext, type ControlContext } from './Inspector';
 import type { InstanceCountChange } from './instanceCount';
 import type { PlacementResult } from '@ogm/contracts/browser';
@@ -52,20 +54,13 @@ type Props = {
   captureLook?(): Promise<string | undefined>;
   /** The element the running game fills; the split covers it. */
   compareRoot?: HTMLElement | null;
+  uiLibrary?: UiLibraryGallery;
 };
 /**
  * The game's report frames are sampled at most every 5 s, so a still is taken only after the panel has had no
  * unsaved changes for longer than that; otherwise it could still show the values just reverted.
  */
 export const SAVED_LOOK_SETTLE_MS = 6_000;
-const labels: Record<Panel['id'], string> = {
-  map: 'Map',
-  arena: 'Arena',
-  visuals: 'Visuals',
-  characters: 'Characters',
-  tuning: 'Tuning',
-  audio: 'Audio',
-};
 const order: Panel['id'][] = ['map', 'arena', 'visuals', 'characters', 'tuning', 'audio'];
 
 function ArenaPick({ focusable, ...props }: ComponentProps<typeof GlassEditorPick> & { focusable: boolean }) {
@@ -95,6 +90,7 @@ export function DevPanelHost({
   panelState = {},
   captureLook,
   compareRoot,
+  uiLibrary,
 }: Props) {
   const navigation = usePanelNavigation();
   const arenaRef = useRef(arena);
@@ -104,15 +100,16 @@ export function DevPanelHost({
     const panel = panels.find((candidate) => candidate.id === id);
     return panel && panelState[panel.id]?.visible !== false ? [panel] : [];
   });
-  const [selected, setSelected] = useState<Panel['id']>();
+  const picks = withUiPick(available, uiLibrary);
+  const [selected, setSelected] = useState<(typeof picks)[number]['id']>();
   const [railOpen, setRailOpen] = useState(true);
   useEffect(() => {
-    if (selected && !available.some((candidate) => candidate.id === selected)) {
+    if (selected && !picks.some((candidate) => candidate.id === selected)) {
       if (selected === 'arena') arena?.close(readOnly);
       setSelected(undefined);
     }
     if (readOnly && !arena?.recoveryRequired) arena?.close(true);
-  }, [available, selected, readOnly, arena]);
+  }, [picks, selected, readOnly, arena]);
   const panel = available.find((candidate) => candidate.id === selected);
   const selectedEntity = selectedIds.map((id) => doc.entities[id]).find((entity) => entity !== undefined);
   const lastEntity = useRef(selectedEntity);
@@ -219,15 +216,8 @@ export function DevPanelHost({
     if (!unsaved || !panelId) setSplit(false);
   }, [panelId, unsaved]);
   const selectedChanged = active.filter((change) => isPanelChange(change, overrideKeys));
-  const actionGroups = new Map<string, NonNullable<Panel['actions']>>();
-  const seenActions = new Set<string>();
-  for (const action of panel?.actions ?? []) {
-    if (seenActions.has(action.id)) continue;
-    seenActions.add(action.id);
-    const group = action.group || 'Actions';
-    actionGroups.set(group, [...(actionGroups.get(group) ?? []), action]);
-  }
-  if (available.length === 0) return null;
+  const actionGroups = groupActions(panel?.actions ?? []);
+  if (picks.length === 0) return null;
   const content = (
     <>
       <GlassEditorPicks className="dev-panel-picks">
@@ -247,10 +237,10 @@ export function DevPanelHost({
           <Icon name={railOpen ? 'caretLeft' : 'caretRight'} />
         </GlassOrb>
         {railOpen &&
-          available.map((item) => {
+          picks.map((item) => {
             const pick = {
               id: item.id,
-              selected: item.id === panel?.id,
+              selected: item.id === selected,
               onClick: () => {
                 if (item.id !== 'arena' || selected === 'arena') arena?.close();
                 navigation.closeChat();
@@ -286,7 +276,7 @@ export function DevPanelHost({
       {panel ? (
         <DevPanel
           key={panel.id}
-          title={labels[panel.id]}
+          title={pickLabels[panel.id]}
           changed={changed.length}
           saving={readOnly || saving}
           saveDisabled={saveDisabled}
@@ -329,6 +319,9 @@ export function DevPanelHost({
             </>
           )}
         </DevPanel>
+      ) : null}
+      {selected === 'ui' && uiLibrary ? (
+        <UiLibraryPanel gallery={uiLibrary} onClose={() => setSelected(undefined)} />
       ) : null}
       {panel && split && unsaved && savedLook && compareRoot ? (
         <SplitCompare before={savedLook} root={compareRoot} />
