@@ -112,7 +112,6 @@ for (const viewport of [
     await page.goto('/new?step=family');
     await expect(page.getByRole('heading', { name: 'Look' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-    await expect(page.locator('.app-chrome > .studio-scroll-edge')).toBeHidden();
     const tiles = page.locator('[data-style-family]');
     await expect(tiles).toHaveCount(5);
     await expect(tiles.locator('img')).toHaveCount(5);
@@ -132,8 +131,10 @@ for (const viewport of [
     const iso = page.getByRole('button', { name: 'Isometric' });
     await expect(iso).toHaveAccessibleDescription('1 pack');
     await expect(iso.getByLabel('1 pack')).toHaveClass('catalogue-used');
-    await expect(iso.locator('.catalogue-used')).toHaveCount(1);
-    await expect(iso.locator('.ogm-adjust-drill-count')).toHaveCount(0);
+    for (const tile of await tiles.all()) {
+      await expect(tile.locator('.catalogue-used')).toHaveCount(1);
+      await expect(tile.locator('.ogm-adjust-drill-count')).toHaveCount(0);
+    }
     await expect(iso.getByLabel('Used in 2 games')).toHaveCount(0);
     await expect(page.getByRole('switch', { name: /AI-generated/i })).toHaveCount(0);
     await info.attach(`look-art-${viewport.width}x${viewport.height}`, {

@@ -19,8 +19,7 @@
   > :is(.studio-logo, .studio-menu-control) {
   display: none;
 }
-.app-chrome:has(:is(.new-canvas-head, .new-asset-head, .new-logo-head, .new-game-screen[data-step='family']))
-  > .studio-scroll-edge {
+.app-chrome:has(:is(.new-canvas-head, .new-asset-head, .new-logo-head)) > .studio-scroll-edge {
   display: none;
 }
 .app-chrome:has(.new-style-detail) > :is(.studio-logo, .studio-menu-control, .studio-scroll-edge) {
