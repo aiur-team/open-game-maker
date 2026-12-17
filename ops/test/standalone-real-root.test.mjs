@@ -1,6 +1,36 @@
 import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { fixture } from './standalone-fixture.mjs';
+
+test('standalone policy accepts a safe commit and refuses an unsafe commit', () => {
+  const cli = fileURLToPath(new URL('../../packages/gm-cli/dist/index.js', import.meta.url));
+  for (const unsafe of [false, true]) {
+    const f = fixture({ realGates: true, unsafe });
+    const result = spawnSync(
+      process.execPath,
+      [
+        cli,
+        'publish',
+        'lantern',
+        '--check',
+        '--checkout',
+        f.checkout,
+        '--sha',
+        f.head,
+        '--repo-visibility',
+        'private',
+        '--json',
+      ],
+      { encoding: 'utf8', env: f.env },
+    );
+    assert.equal(result.status, unsafe ? 1 : 0, result.stderr);
+    const verdict = JSON.parse(result.stdout);
+    assert.equal(verdict.allowed, !unsafe);
+    if (unsafe) assert(verdict.reasons.some((reason) => reason.code === 'secret' && reason.path === 'unsafe.txt'));
+  }
+});
 
 test(
   'runs the real offline root scripts and local Chromium ready gate for the tested candidate',

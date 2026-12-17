@@ -206,9 +206,9 @@ function createHostRegistry(data, unrelated) {
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec('create table game_daemons (checkout_path text not null)');
   db.exec(
-    'create table games (slug text, github_path text, github_owner text, github_repo text, repo_visibility text)',
+    'create table games (slug text, github_path text, github_owner text, github_repo text, repo_visibility text, visibility text)',
   );
-  db.exec("insert into games values ('lantern', '', 'example', 'lantern', 'private')");
+  db.exec("insert into games values ('lantern', '', 'example', 'lantern', 'private', 'listed')");
   db.exec('create table user (name text, email text)');
   db.exec('create table allowed_users (email text, added_by text)');
   db.exec('create table qa_users (email text)');
