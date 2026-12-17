@@ -107,10 +107,11 @@ async function exercisePublishedInvite(
   const roomId = new URL(invite.url()).pathname.split('/').at(-2);
   if (!roomId) throw new Error('invitation response has no room ID');
   const room = relay.getRoomById<GameRoom>(roomId);
-  await expect(host.getByRole('dialog', { name: 'Invite' })).toBeVisible();
-  await host.getByRole('dialog', { name: 'Invite' }).getByRole('button', { name: 'Close', exact: true }).click();
   const hostLobby = host.getByRole('region', { name: 'Test game room' });
   await expect(hostLobby.getByRole('button', { name: 'Ready' })).toBeVisible({ timeout: 60_000 });
+  // The invite dialog can unmount during the handoff to the connected room.
+  const inviteDialog = host.getByRole('dialog', { name: 'Invite' });
+  if (await inviteDialog.isVisible()) await host.keyboard.press('Escape');
 
   await guest.bringToFront();
   const [joined] = await Promise.all([
