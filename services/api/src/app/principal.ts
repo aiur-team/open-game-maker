@@ -55,12 +55,9 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
     if (c.req.method === 'POST' && /^\/api\/v1\/voice\/(?:token|dictation-token)$/u.test(c.req.path)) {
       requireMeteredDispatch(c);
     }
-    /* A player reads a game's previews as play (Kevin 2026-12-17); the handlers check Play access to the game. */
+    /* Anyone who may play reads a game's previews (Kevin 2026-12-17); the handlers check Play access to the game. */
     const playerPreviewRead =
-      principal?.kind === 'user' &&
-      principal.capability === 'player' &&
-      principal.platformRole !== 'qa' &&
-      isQaPreviewRead(c.req.path, c.req.method);
+      principal?.kind === 'user' && principal.platformRole === 'none' && isQaPreviewRead(c.req.path, c.req.method);
     if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method) && !playerPreviewRead) {
       if (!principal || principal.kind === 'anonymous') throw new HttpError(401, 'unauthenticated');
       if (principal.kind !== 'user' || principal.capability !== 'creator') throw new HttpError(403, 'forbidden');

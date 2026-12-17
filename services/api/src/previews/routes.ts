@@ -187,7 +187,7 @@ export default new Hono<ApiBindings>()
     });
     const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
     const principal = requirePrincipal(c, ['user']);
-    /* A creator's review question and pending note stay with editors; players see only the build. */
+    /* The review question, pending note and source revision stay with editors; players see only the build. */
     const reviewer =
       principal.platformRole === 'qa' || isReviewAdmin(deps, principal) || isCurrentGameEditor(deps, game, principal);
     const named = await Promise.all(
@@ -196,7 +196,7 @@ export default new Hono<ApiBindings>()
         const round = roundForBuild(deps.db, game.id, preview.ticket, preview.buildId);
         return {
           ...preview,
-          ...(reviewer ? {} : { pendingMessage: undefined }),
+          ...(reviewer ? {} : { pendingMessage: undefined, sha: undefined, branchId: undefined }),
           ...(title ? { title } : {}),
           ...(reviewer && round?.question ? { question: round.question } : {}),
         };

@@ -20,11 +20,16 @@ const owner: TestUser = {
 const player: TestUser = { ...owner, userId: 'u_player', email: 'player@example.test', capability: 'player' };
 const stranger: TestUser = { ...player, userId: 'u_stranger', email: 'stranger@example.test' };
 
-// Kevin 2026-12-17: access is per-game play access, and previews show in the Versions menu to whoever may play.
-it('lists, describes and serves a private game preview to a player with Play access only', async () => {
+const maker: TestUser = { ...player, userId: 'u_maker', email: 'maker@example.test', capability: 'creator' };
+
+async function setup() {
   const deps = makeDeps();
   const { app } = await makeApp(deps);
-  seedAccounts(deps, [owner, player, stranger]);
+  seedAccounts(deps, [owner, player, stranger, maker]);
+  /* The maker has no fresh agent sign-in: reading previews is play, not agent work. */
+  deps.registry.principalResolvers.push(async (c) =>
+    c.req.header('x-test-user') === maker.userId ? { ...maker, kind: 'user' as const } : null,
+  );
   installUsers(deps, [owner, player, stranger]);
   deps.db
     .insert(schema.games)
@@ -49,14 +54,22 @@ it('lists, describes and serves a private game preview to a player with Play acc
   const list = (userId: string) => app.request(`/api/v1/games/${ids.game}/previews`, { headers: asUser(userId) });
   const design = (userId: string) =>
     app.request(`/api/v1/games/${ids.game}/previews/${TICKET}/design?buildId=${buildId}`, { headers: asUser(userId) });
+  const allow = (email: string) =>
+    deps.db
+      .insert(schema.gameAccess)
+      .values({ gameId: ids.game, email, access: 'play', updatedBy: owner.userId, updatedAt: 'now' })
+      .run();
+  return { deps, buildId, list, design, allow };
+}
+
+// Kevin 2026-12-17: access is per-game play access, and previews show in the Versions menu to whoever may play.
+it('lists, describes and serves a private game preview to a player with Play access only', async () => {
+  const { deps, buildId, list, design, allow } = await setup();
 
   expect((await list(player.userId)).status).toBe(404);
   expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(false);
 
-  deps.db
-    .insert(schema.gameAccess)
-    .values({ gameId: ids.game, email: player.email, access: 'play', updatedBy: owner.userId, updatedAt: 'now' })
-    .run();
+  allow(player.email);
   const round = { id: 'round-1', gameId: ids.game, track: 'game', phase: 'build', category: 'gameplay' as const };
   const media = JSON.stringify([{ kind: 'build', ref: buildId }]);
   const at = new Date().toISOString();
@@ -85,4 +98,16 @@ it('lists, describes and serves a private game preview to a player with Play acc
   expect((await design(player.userId)).status).toBe(404);
   expect(await authorizedPreview(deps, player, ids.game, TICKET, buildId)).toBe(false);
   expect(await authorizedPreview(deps, owner, ids.game, TICKET, buildId)).toBe(true);
+});
+
+it('lists previews to a maker who may play the game, without a fresh agent sign-in', async () => {
+  const { list, allow } = await setup();
+  expect((await list(maker.userId)).status).toBe(404);
+
+  allow(maker.email);
+  const listed = await list(maker.userId);
+  expect(listed.status).toBe(200);
+  const [shown] = ((await listed.json()) as { previews: Record<string, unknown>[] }).previews;
+  expect(shown).not.toHaveProperty('sha');
+  expect(shown).not.toHaveProperty('branchId');
 });
