@@ -45,7 +45,7 @@ export type SoundEvent =
   | { type: 'music-gain'; timeMs: number; target: number; timeConstant: number }
   | { type: 'music-filter'; timeMs: number; frequency: number; timeConstant: number }
   | { type: 'music-duck'; timeMs: number; amount: number; timeConstant: number }
-  | { type: 'synth'; timeMs: number; samples: number[]; gain: number };
+  | { type: 'synth'; timeMs: number; samples: number[]; gain: number; musicBus?: boolean };
 export type SoundLog = { events: SoundEvent[]; unsupported: string[]; musicGain?: number };
 
 /** Resolve only files from the game build that the local capture server actually served. */

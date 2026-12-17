@@ -1,0 +1,16 @@
+{
+  "id": "SettingsModels2158Desktop.dc.html",
+  "order": [
+    "135936",
+    "9656632762108665954830381242407915014769033816540368244763626091566806976458092"
+  ],
+  "board": {
+    "x": 1880,
+    "y": 2300,
+    "w": 1440,
+    "h": 900,
+    "title": "Settings: new-ticket model, desktop (#2158)",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

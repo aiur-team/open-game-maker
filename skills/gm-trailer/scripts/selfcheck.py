@@ -6,6 +6,7 @@
 Reads the cut list (references/cut-list.md) for what each shot shows and the video for what it really does. Fails
 (exit 1) when the trailer has too few shots, drags (average or longest shot), leaves an inventory item out, has too
 little action, has cuts the eye cannot see (two shots that look alike) or dead frames (a frozen or black stretch).
+Checks the rendered soundtrack for an unplanned switch, restart, or gap.
 Writes <video>.contact.png, one still from the middle of every shot, to look at before posting.
 Needs ffmpeg and ffprobe on PATH.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble import timeline  # noqa: E402
+from trailer_music import CutError, check_music, music_plan, music_segments  # noqa: E402
 
 DEFAULTS = {
     "min_shots": 12,  # a 25-30 s trailer
@@ -127,10 +129,18 @@ def main(argv: list[str]) -> int:
     parser.add_argument("video", type=Path)
     args = parser.parse_args(argv)
     plan = json.loads(args.cut.read_text())
-    report, failures = plan_report(plan)
-    vreport, vfailures = video_report(args.video, plan)
+    try:
+        report, failures = plan_report(plan)
+        times = timeline(plan)
+        fps = int(plan.get("fps", 30))
+        duration = round((times[-1]["start"] + times[-1]["length"]) * fps) / fps
+        music_failures = check_music(args.video, music_segments(music_plan(plan), duration))
+        vreport, vfailures = video_report(args.video, plan)
+    except CutError as error:
+        print(f"FAIL {error}", file=sys.stderr)
+        return 1
     report.update(vreport)
-    failures += vfailures
+    failures += music_failures + vfailures
     print(json.dumps(report, indent=1))
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)

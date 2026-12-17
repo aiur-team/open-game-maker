@@ -33,7 +33,7 @@ function owner() {
       id: 'session-one',
       userId: ids.user,
       token: 'session-token',
-      expiresAt: new Date(windowStart + 7 * 24 * 3_600_000),
+      expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000),
       createdAt: new Date(),
       updatedAt: new Date(),
     })
