@@ -34,3 +34,8 @@ it("draws the board's line icons for its tags and the shared artwork for the res
   expect(versus!.querySelector('path')).toHaveAttribute('d', 'M5 19 19 5M5 5l14 14');
   expect(dungeon!.getAttribute('viewBox')).not.toBe('0 0 24 24');
 });
+
+it('treats a creator tag named like an object property as an ordinary tag', () => {
+  const { container } = render(<DetailTagIcon tag="constructor" />);
+  expect(container.querySelector('svg')?.getAttribute('viewBox')).not.toBe('0 0 24 24');
+});

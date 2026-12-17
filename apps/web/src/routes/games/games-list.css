@@ -139,7 +139,7 @@
   z-index: 5;
 }
 
-/* The opened game. Its ring and tint are the boards' aqua (GamesOpen.dc.html:147, `--k:#6fd6b4`). */
+/* The opened game. Its ring and tint are the boards' aqua --k (GamesOpen.dc.html:147). */
 .games-screen .games-grid [role='gridcell'].is-selected {
   --k: var(--aqua-b);
 }
