@@ -1,6 +1,6 @@
 import type { ResourceAsset } from '@ogm/contracts';
 
-import type { FalCall } from './providers.js';
+import type { FalCall } from './fal-calls.js';
 
 export function sharePercent(amount: number, total: number): number {
   return total === 0 ? 0 : Math.min(100, (amount / total) * 100);

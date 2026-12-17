@@ -4,6 +4,7 @@ import type { EnergyBasis, EnergyResource } from '@ogm/contracts';
 import { CapacityViewSchema, type CapacityView } from '@ogm/aiur-client';
 
 import { safeMicro, usdToMicro } from '../budget/micro.js';
+import { falLedger, falPrice, type FalCall } from './fal-calls.js';
 
 // One provider reading (#1217). A share is null whenever it is unknown or stale: never 0, never 100.
 export type ProviderReading = {
@@ -19,8 +20,7 @@ export type ProviderReading = {
   // Money, for admins only; null where the provider reports none.
   spentMicroUsd: number | null;
   capMicroUsd: number | null;
-  // fal's booked calls, for the Resources attribution (#3050).
-  falCalls?: FalCall[];
+  falCalls?: FalCall[]; // fal's booked calls, for Resources by context (#3050)
   // The player-facing service this reading stands for, if any.
   service?: 'voice';
   // A quota's raw count, for admins (ElevenLabs characters).
@@ -393,25 +393,6 @@ export async function readAiurCapacity(readings: ProviderReadings | null, now: D
 // Anything this large is not a fal price; it reads as unknown rather than overflowing the micro-dollar range.
 const MAX_USD = 1_000_000;
 
-export type FalCall = { endpoint: string | null; usd: number; jobId: string | null; bookedDate: string | null };
-
-const falPrice = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < MAX_USD;
-
-function falCall(value: unknown): FalCall | null {
-  if (!isObject(value) || !falPrice(value.usd)) return null;
-  return {
-    endpoint:
-      typeof value.endpoint === 'string' && /^[a-z0-9][a-z0-9/_\-.]{0,180}$/iu.test(value.endpoint)
-        ? value.endpoint
-        : null,
-    usd: value.usd,
-    jobId: typeof value.job_id === 'string' && /^j_[a-f0-9-]{36}$/u.test(value.job_id) ? value.job_id : null,
-    // The ledger writes local wall time. Keep its calendar day without inventing a time zone.
-    bookedDate: typeof value.when === 'string' ? (/^\d{4}-\d{2}-\d{2}(?=T)/u.exec(value.when)?.[0] ?? null) : null,
-  };
-}
-
 // fal3d.py books each call at its listed price before sending it, so the total is an estimate. No ledger file
 // means nothing has been booked yet: 0 of the cap, not unknown.
 export function falReading(path: string, defaultCapUsd: number, now: Date): ProviderReading {
@@ -423,11 +404,10 @@ export function falReading(path: string, defaultCapUsd: number, now: Date): Prov
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return unknownReading(base);
     ledger = { calls: [] };
   }
-  if (!isObject(ledger) || !Array.isArray(ledger.calls)) return unknownReading(base);
-  const calls = ledger.calls.map(falCall);
-  if (!calls.every((call) => call !== null)) return unknownReading(base);
-  const capUsd = falPrice(ledger.stop_usd) && ledger.stop_usd > 0 ? ledger.stop_usd : defaultCapUsd;
-  const total = calls.reduce((sum, call) => sum + call.usd, 0);
+  const parsed = falLedger(ledger);
+  if (!parsed) return unknownReading(base);
+  const capUsd = parsed.stopUsd ?? defaultCapUsd;
+  const total = parsed.calls.reduce((sum, call) => sum + call.usd, 0);
   if (!falPrice(total)) return unknownReading(base);
   const spent = safeMicro(usdToMicro(total.toFixed(6)));
   const cap = safeMicro(usdToMicro(capUsd.toFixed(6)));
@@ -441,7 +421,7 @@ export function falReading(path: string, defaultCapUsd: number, now: Date): Prov
     basis: 'estimate',
     spentMicroUsd: spent,
     capMicroUsd: cap,
-    falCalls: calls,
+    falCalls: parsed.calls,
   };
 }
 

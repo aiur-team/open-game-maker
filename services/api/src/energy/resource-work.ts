@@ -4,7 +4,7 @@ import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-or
 
 import type { GameRow } from '../games/games.js';
 import { jobHasOutstandingWork } from '../jobs/creator-slot.js';
-import type { FalCall } from './providers.js';
+import type { FalCall } from './fal-calls.js';
 import { sharePercent } from './resource-assets.js';
 
 type Window = { startsAt: string; resetsAt: string };
