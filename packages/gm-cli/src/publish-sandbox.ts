@@ -125,6 +125,7 @@ export function writePublishSandbox(
     '.aiur/workspaces',
     '.aiur/repo',
     '.local/share/ogm/daemons',
+    '.local/state/ogm/prototype-review-posts',
     '.cache/ogm/assets',
   ].map((part) => join(home, part));
   denied.push(...assetRoots);

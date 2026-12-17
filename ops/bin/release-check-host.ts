@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
 
@@ -231,18 +231,43 @@ export class ReleaseCheckHost {
     if (!next || Date.now() - next.lastAttempt < 300_000) return;
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const { gameId, slug, buildId } = next.build;
+    let attempted = true;
     try {
       if (next.build.reviewNeedsPost) {
         await this.request(`games/${gameId}/builds/${buildId}/prototype-review/retry`, {});
       } else {
         const script = process.env.OGM_QA_GAME_PLAY || join(this.repo, 'ops/bin/ogm-qa-game-play');
-        spawnSync(script, ['--game', slug || gameId, '--build', buildId, '--repo', this.repo], {
-          timeout: 3_600_000,
-          stdio: ['ignore', 2, 2],
-        });
+        const locks = join(dirname(this.state), 'review-play-locks');
+        mkdirSync(locks, { recursive: true, mode: 0o700 });
+        const run = spawnSync(
+          'flock',
+          [
+            '-n',
+            '-E',
+            '76',
+            join(locks, `${slug || gameId}-${buildId}.lock`),
+            script,
+            '--game',
+            slug || gameId,
+            '--build',
+            buildId,
+            '--repo',
+            this.repo,
+          ],
+          {
+            timeout: 3_600_000,
+            stdio: ['ignore', 2, 2],
+          },
+        );
+        if (run.status === 76) {
+          attempted = false;
+          return;
+        }
+        if (run.error || run.status !== 0)
+          throw new Error(`held review play incomplete for ${gameId} build ${buildId}`);
       }
     } finally {
-      writeFileSync(next.marker, '', { mode: 0o600 });
+      if (attempted) writeFileSync(next.marker, '', { mode: 0o600 });
     }
   }
 

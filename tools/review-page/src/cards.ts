@@ -43,8 +43,8 @@ export interface Card {
   playSource?: 'preview' | 'command';
   /** Internal path to the round's `gm design parity` report, removed before cards are published. */
   parity?: string;
-  /** Internal review round key (`gm-decision-key` marker), removed once cards are merged per round. */
   round?: string;
+  reviewAudit?: string;
   take?: string;
   top?: number;
   big?: number;

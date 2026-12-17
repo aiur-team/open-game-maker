@@ -83,6 +83,24 @@ describe('external shim adapter', () => {
 });
 
 describe('external shim lifecycle', () => {
+  it('reports a shim failure through the hosted session without native diagnostics', async () => {
+    const { value } = context();
+    const fail = vi.fn();
+    value.fail = fail;
+    const adapter = createExternalShim({
+      actions: [],
+      start(_context, host) {
+        host.reportError?.('runtime');
+        return { runtime: { setPaused() {}, dispose() {} } };
+      },
+    });
+    await adapter.start(value);
+    await Promise.resolve();
+    expect(fail).toHaveBeenCalledOnce();
+    expect(fail.mock.calls[0]?.[0]).toMatchObject({ message: 'The game engine stopped unexpectedly.' });
+    adapter.dispose();
+  });
+
   it('starts frame ticks when an input listener actually receives a frame', async () => {
     const received: ActionFrame[] = [];
     const adapter = createExternalShim({

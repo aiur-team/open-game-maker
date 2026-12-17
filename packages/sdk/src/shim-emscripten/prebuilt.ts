@@ -14,7 +14,7 @@ import type { EmscriptenRuntimeV1 } from './runtime.js';
 import { fitEmscriptenViewport } from './viewport.js';
 
 type InputFrame = Pick<ActionFrame, 'actions' | 'playerIndex' | 'cancelPending'>;
-type PrebuiltModule = {
+export type PrebuiltModule = {
   FS?: ExternalMemfs;
   addRunDependency(id: string): void;
   removeRunDependency(id: string): void;
@@ -25,6 +25,7 @@ type PrebuiltModule = {
   ogmResetFrameTime?(): void;
   ogmPrepareDispose?(): void;
   ogmDispose?(): void;
+  callMain?(args: readonly string[]): number | void;
 };
 
 export interface PrebuiltBootOptions {
@@ -36,6 +37,13 @@ export interface PrebuiltBootOptions {
   onStorageAttached?(): void;
   loadClassic?(url: string, signal: AbortSignal): Promise<void>;
   fetchFile?: typeof fetch;
+  /** Run a family-specific setup after the native exports exist and before main. */
+  onModuleReady?(module: PrebuiltModule): void;
+  /** Use a native input bridge in place of the standard synthetic keyboard. */
+  onInputFrame?(frame: InputFrame): void;
+  fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
+  /** Invoke main explicitly after initialization and verify its status. */
+  manualMain?: boolean;
 }
 
 let inputSerial = 0;
@@ -95,9 +103,11 @@ class PrebuiltSession {
   private memoryReported = false;
   private module: PrebuiltModule | undefined;
   private releaseStart: (() => void) | undefined;
+  private releaseMain: (() => void) | undefined;
   private disposeFactory: (() => void) | undefined;
   private storageHandle: ReturnType<typeof preparePrebuiltMemfs> | undefined;
   private paused = false;
+  private initialized = false;
   private started = false;
   private presented = false;
   private pendingFrame = false;
@@ -213,7 +223,9 @@ class PrebuiltSession {
   }
 
   private updateViewport(view: Viewport) {
-    const box = fitEmscriptenViewport(view, this.config.viewport);
+    const box = this.options.fitViewport
+      ? this.options.fitViewport(view)
+      : fitEmscriptenViewport(view, this.config.viewport);
     if (!box) return;
     const width = box.backingWidth;
     const height = box.backingHeight;
@@ -244,6 +256,10 @@ class PrebuiltSession {
 
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
+    if (this.options.onInputFrame) {
+      if (this.started && !this.paused) this.options.onInputFrame(frame);
+      return;
+    }
     if (frame.cancelPending) {
       for (const key of Object.keys(this.actions)) delete this.actions[key];
     } else {
@@ -258,7 +274,7 @@ class PrebuiltSession {
     this.paused = value;
     this.input.setPaused(value);
     this.audio.setPaused(value);
-    if (value && !this.started) this.holdStart();
+    if (value && !this.initialized) this.holdStart();
     if (this.started && this.module) {
       const loop = this.config.runtime.pause === 'browserMainLoop' ? this.module.Browser!.mainLoop! : undefined;
       if (value) {
@@ -275,7 +291,10 @@ class PrebuiltSession {
       queueMicrotask(() => {
         if (this.disposed || this.paused) return;
         try {
-          this.guard(() => this.releaseStart?.());
+          this.guard(() => {
+            this.releaseStart?.();
+            this.releaseMain?.();
+          });
         } catch {
           /* Failure is already reported. */
         }
@@ -293,6 +312,8 @@ class PrebuiltSession {
     this.rejectStartup?.(new DOMException('Prebuilt engine disposed', 'AbortError'));
     this.abort.abort();
     this.releaseStart = undefined;
+    this.releaseMain?.();
+    this.releaseMain = undefined;
     const module = this.module;
     let failure: { error: unknown } | undefined;
     for (const cleanup of [
@@ -354,7 +375,9 @@ class PrebuiltSession {
     const files = emscriptenFiles(this.config);
     const module = await loaded.factory({
       canvas: this.canvas,
+      parent: this.target,
       arguments: this.config.args ?? [],
+      ...(this.options.manualMain ? { noInitialRun: true } : {}),
       ogmKeyboardElement: `#${this.target.id}`,
       locateFile: (path: string) => {
         const file = files.find((candidate) => path === candidate || path === candidate.split('/').at(-1));
@@ -375,8 +398,17 @@ class PrebuiltSession {
         /* Keep the startup failure if an unexpected module cannot be disposed. */
       }
     }
-    if (!this.disposed && (!this.started || module !== this.module))
+    if (!this.disposed && (!this.initialized || module !== this.module))
       throw new Error('Prebuilt factory did not initialize');
+    if (!this.disposed && this.options.manualMain) {
+      while (this.paused && !this.disposed) await new Promise<void>((resolve) => (this.releaseMain = resolve));
+      this.releaseMain = undefined;
+      if (this.disposed) return;
+      if (typeof this.module?.callMain !== 'function') throw new Error('Missing prebuilt main');
+      this.started = true;
+      const status = this.module.callMain(this.config.args ?? []);
+      if (status !== undefined && status !== 0) throw new Error(`Prebuilt main exited with status ${status}`);
+    }
   }
 
   private preRun(module: PrebuiltModule, payloads: { path: string; bytes: Uint8Array }[]) {
@@ -434,6 +466,8 @@ class PrebuiltSession {
 
   private runtimeInitialized() {
     if (this.disposed || this.paused) throw new Error('Prebuilt engine cannot start while paused or disposed');
-    this.started = true;
+    this.options.onModuleReady?.(this.module!);
+    this.initialized = true;
+    if (!this.options.manualMain) this.started = true;
   }
 }
