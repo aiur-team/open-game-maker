@@ -111,18 +111,19 @@ import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
 import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
-import { readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
+import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
 import { usePlayerSaves } from './use-player-saves';
+import { useImportedSaveRestart } from './use-imported-save-restart';
 import { useFinalNativeCheckpoint, useLeaveRoom, useReloadWhenSolo, useReturnToRoot } from './leave-save';
 import { roomInviteIdentity, useCloseMenuAfterCheckpoint, useRoomInviteActivation } from './save-navigation';
 import { useSaveAwareMode } from './save-mode';
 import { roomFacts } from './room-facts';
 import { replacePlayDocument, takeReloadedPlayId, trackPlayDocument } from './play-document';
 import { recordPlay } from './recordPlay';
-import { saveOptions, unavailableSaveOptions } from './startup-save';
-import { captureSnapshot, failSnapshotOpen, markSnapshotOpen, snapshotRestoreOptions } from './play-snapshot';
+import { selectStartupSave, type StartupSaveOptions } from './startup-save';
+import { captureSnapshot, failSnapshotOpen, markSnapshotOpen } from './play-snapshot';
 import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
 import { useStableLaunchSnapshot } from './launch-snapshot';
@@ -561,6 +562,20 @@ export function GameScreen({
   });
   const isolatedFrame = !!(isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
   const frameScope = frameSaveScope(isolatedFrame, saveBranch, saveUnavailable, playerSaves);
+  const saveAccount = verified && roomId === undefined && !freshStart ? session?.user?.email : undefined;
+  const recoveryRestart = useImportedSaveRestart({
+    scope: frameScope.saves,
+    room: roomIdRef,
+    canRestart: verified && mode === 'play' && !wantsEdit && !scenePreviewActive && !freshStart,
+    onRestart: () => setFrameAttempt((attempt) => attempt + 1),
+    onRestored: () => {
+      if (document.visibilityState === 'hidden') return;
+      suppressMenuStart.current = true;
+      awayHold.current = menuOpenRef.current = false;
+      setCloseLocked(false);
+      setMenuOpen(false);
+    },
+  });
   const needsImportedSaveRestore =
     mode === 'play' &&
     roomId === undefined &&
@@ -1174,17 +1189,8 @@ export function GameScreen({
   type PreparedFrame = NonNullable<ReturnType<typeof prepareFrame>>;
   const createFrame = (
     { container, generation, snapshot, framePreview, frameStage, replayEnabled, params }: PreparedFrame,
-    {
-      faults,
-      restoreOnStart,
-      openSnapshot,
-      away,
-    }: {
-      faults: { count: number };
-      restoreOnStart: boolean;
-      openSnapshot: string | undefined;
-      away: ReturnType<typeof readAway>;
-    },
+    faults: { count: number },
+    startup: StartupSaveOptions,
   ): GameFrameController => {
     const recordReplay = mode === 'play' && replayEnabled;
     const enableReplay = mode === 'edit' && replayEnabled;
@@ -1212,26 +1218,7 @@ export function GameScreen({
             gateEntryAudio: holdingListRef.current || entryWasHeld.current,
             ...(params ? { params } : {}),
             ...(isolatedSnapshot ? { canResume: () => resumeOrDeferSnapshot(generation) } : {}),
-            ...(restoreOnStart
-              ? frameScope.unavailable
-                ? unavailableSaveOptions(reportRestoreError)
-                : saveOptions(
-                    gameId,
-                    roomIdRef,
-                    menuOpenRef,
-                    away,
-                    awayHold,
-                    reportRestoreError,
-                    frameScope.saves,
-                    playerId,
-                  )
-              : openSnapshot !== undefined
-                ? snapshotRestoreOptions(gameId, openSnapshot, snapshot.buildId, () => {
-                    if (snapshotGeneration.current !== generation) return;
-                    if (window.__ogmSnapshot?.id === openSnapshot) delete window.__ogmSnapshot;
-                    setSnapshotLoaded({ id: openSnapshot, generation });
-                  })
-                : {}),
+            ...startup,
             design: framePreview ? previewDesign.data! : snapshot,
             build,
             onState: setFrameState,
@@ -1268,6 +1255,7 @@ export function GameScreen({
   const finishFrame = (
     controller: GameFrameController,
     { generation, snapshot, framePreview, replayFrameSeed }: PreparedFrame,
+    cancelRecovery?: () => void,
   ) => {
     if (mode === 'edit') {
       frameMountedInEditor.current = controller;
@@ -1287,6 +1275,7 @@ export function GameScreen({
     setMountedFrame({ controller, recordsPlayEvents: !isSlice && !snapshotId && snapshot.buildId !== NO_BUILD_ID });
     setWatcherCamera('follow');
     return () => {
+      cancelRecovery?.();
       if (snapshotGeneration.current === generation) {
         snapshotGeneration.current += 1;
         delete window.__ogmSnapshot;
@@ -1306,7 +1295,7 @@ export function GameScreen({
   };
 
   const mountPreparedFrame = (prepared: PreparedFrame) => {
-    const { snapshot, framePreview } = prepared;
+    const { snapshot, framePreview, generation } = prepared;
     if (wasmRuntime) {
       const missing = missingWasmRequirement(wasmRuntime, globalThis, { checkIsolation: !requestIsolation });
       if (missing) {
@@ -1323,6 +1312,7 @@ export function GameScreen({
     }
     const faults = { count: 0 };
     frameFaults.current = faults;
+    const recovery = !framePreview && !prepared.frameStage ? recoveryRestart.take() : undefined;
     const restoreOnStart =
       mode === 'play' &&
       playtestHead === undefined &&
@@ -1337,23 +1327,32 @@ export function GameScreen({
       isolatedSnapshot && playtestHead === undefined && !framePreview && !snapshotRun.current.restarted
         ? snapshotId
         : undefined;
-    const away =
-      restoreOnStart && !frameScope.unavailable
-        ? readAway(gameId, snapshot.buildId, playerId, { userId: playerId, branch: frameScope.branch ?? branch })
-        : undefined;
-    if (away) {
-      awayHold.current = true;
-      setMenuOpen(true);
-    }
+    const startup = selectStartupSave({
+      scope: { ...frameScope, gameId, playerId, buildId: snapshot.buildId, branch: frameScope.branch ?? branch },
+      room: roomIdRef,
+      menu: menuOpenRef,
+      awayHold,
+      openMenu: () => setMenuOpen(true),
+      reportError: reportRestoreError,
+      recover: recovery?.options,
+      restorePlayer: restoreOnStart,
+      snapshotId: openSnapshot,
+      onSnapshotRestored: (id) => {
+        if (snapshotGeneration.current !== generation) return;
+        if (window.__ogmSnapshot?.id === id) delete window.__ogmSnapshot;
+        setSnapshotLoaded({ id, generation });
+      },
+    });
     skipRestore.current = false;
     let controller: GameFrameController;
     try {
-      controller = createFrame(prepared, { faults, restoreOnStart, openSnapshot, away });
+      controller = createFrame(prepared, faults, startup);
     } catch {
+      recovery?.dispose();
       setFrameState({ bridgeState: 'error', dropped: 0 });
       return;
     }
-    return finishFrame(controller, prepared);
+    return finishFrame(controller, prepared, recovery?.dispose);
   };
 
   useEffect(() => {
@@ -2308,6 +2307,7 @@ export function GameScreen({
               expectedUserId: playerId,
             }}
             saveApi={playerSaves?.forManifest(frameState.manifest)}
+            saveRecovery={saveAccount ? { accountLabel: saveAccount, restart: recoveryRestart.restart } : undefined}
             hideDownload={isSlice || !!snapshotId || !!activePreview}
             saves={!awaySaveIsolated && !saveUnavailable && frameState.manifest.saves}
             saveWritesDisabled={frameState.startupSaveError || saveUnavailable}

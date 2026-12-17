@@ -26,6 +26,7 @@ export type RunOptions = {
 
 const ENV = {
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
+  OGM_PUBLISH_STAGED_ASSETS: { kind: 'path', required: false },
   OGM_FORK_ASSET_HISTORY_DIR: { kind: 'path', required: false },
   GM_SKILLS_DIR: { kind: 'path', required: false },
   GM_EVENTS_FILE: { kind: 'path', required: false },
@@ -127,19 +128,16 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           ? { url: env.OGM_INTERNAL_URL, secretFile: env.OGM_HOOK_SECRET_FILE }
           : null,
       blocklistFile: env.OGM_BLOCKLIST_FILE ? resolve(cwd, env.OGM_BLOCKLIST_FILE) : null,
+      stagedAssetsRoot: env.OGM_PUBLISH_STAGED_ASSETS ? resolve(cwd, env.OGM_PUBLISH_STAGED_ASSETS) : undefined,
       // eslint-disable-next-line no-restricted-properties -- a command's children (git, pnpm) inherit the caller's whole environment
       env: { ...(options.env ?? process.env), OGM_FORK_ASSET_HISTORY_DIR: env.OGM_FORK_ASSET_HISTORY_DIR },
       home: options.home ?? homedir(),
     };
     return await command.run(ctx, args, flags);
   } catch (error) {
-    if (error instanceof UsageError) {
+    if (error instanceof UsageError || error instanceof CommandError) {
       err(error.message);
-      return EXIT.usage;
-    }
-    if (error instanceof CommandError) {
-      err(error.message);
-      return EXIT.failed;
+      return error instanceof UsageError ? EXIT.usage : EXIT.failed;
     }
     throw error;
   }

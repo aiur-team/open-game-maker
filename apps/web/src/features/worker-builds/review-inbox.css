@@ -31,6 +31,23 @@
   white-space: nowrap;
   opacity: 0.8;
 }
+.worker-review-answered .ogm-glass-status {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  opacity: 1;
+}
+.ticket-conversation-dialog .ogm-status-done {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .review-deck-stage.worker-review-stage {
   display: block;
   container-type: normal;

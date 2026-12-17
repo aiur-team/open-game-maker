@@ -8,7 +8,17 @@ import { loadIndex } from '@ogm/asset-cards';
 import { creditForCard, libraryLockEntry } from '@ogm/asset-cards/lock-entry';
 import type { AssetsLock } from '@ogm/contracts';
 
-import { MAP, ORC, SHEET, SHEET_META, SYNTY, WALL, preparedLibrary, useOrc } from './assets-fixture.js';
+import {
+  MAP,
+  ORC,
+  SHEET,
+  SHEET_META,
+  SYNTY,
+  WALL,
+  preparedLibrary,
+  seedLegacyVendored,
+  useOrc,
+} from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 function sha(text: string): string {
@@ -23,15 +33,16 @@ describe('gm assets use', () => {
     expect(existsSync(join(cwd, 'assets.lock.json'))).toBe(false);
   });
 
-  it('does not copy vendored assets when code credits are invalid', async () => {
+  it('leaves invalid code credits untouched when a library copy is refused', async () => {
     const cwd = tempDir();
     writeFileSync(join(cwd, 'code-credits.json'), '{');
-    await expect(
-      gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
-        cwd,
-        env: { OGM_ASSETS_ROOT: preparedLibrary() },
-      }),
-    ).rejects.toThrow('code-credits.json is invalid');
+    const result = await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
+      cwd,
+      env: { OGM_ASSETS_ROOT: preparedLibrary() },
+    });
+    expect(result.code).toBe(2);
+    expect(result.err.join('\n')).toContain('library assets must be referenced');
+    expect(readFileSync(join(cwd, 'code-credits.json'), 'utf8')).toBe('{');
     expect(existsSync(join(cwd, 'assets'))).toBe(false);
     expect(existsSync(join(cwd, 'assets.lock.json'))).toBe(false);
   });
@@ -279,31 +290,26 @@ describe('gm assets use', () => {
     expect(lock.assets.map((entry) => entry.id)).toEqual([ORC]);
   });
 
-  it('copies the primary and its companions into the repo only with --vendor', async () => {
+  it('refuses to copy a primary library asset and its companions with --vendor', async () => {
     const cwd = tempDir();
     const result = await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
       cwd,
       env: { OGM_ASSETS_ROOT: preparedLibrary() },
     });
-    expect(result).toEqual({ code: 0, out: [], err: [] });
-    expect(readFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/wall.glb'), 'utf8')).toBe('wall-bytes');
-    expect(readFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/colormap.png'), 'utf8')).toBe('map-bytes');
-    const lock = JSON.parse(readFileSync(join(cwd, 'assets.lock.json'), 'utf8')) as AssetsLock;
-    expect(lock.assets[0]).toMatchObject({
-      source: 'vendored',
-      path: 'assets/model/kenney-mini-dungeon/wall.glb',
-      sha256: sha('wall-bytes'),
-      files: [{ path: 'assets/model/kenney-mini-dungeon/colormap.png', sha256: sha('map-bytes') }],
-    });
+    expect(result.code).toBe(2);
+    expect(result.err.join('\n')).toContain('library assets must be referenced');
+    expect(existsSync(join(cwd, 'assets'))).toBe(false);
+    expect(existsSync(join(cwd, 'assets.lock.json'))).toBe(false);
   });
 
   it('deletes the repo copies of a vendored id when it becomes a library reference', async () => {
     const cwd = tempDir();
     const root = preparedLibrary();
-    await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
+    await gm(['assets', 'use', WALL, '--family', 'chunky-low-poly', '--pov', 'iso'], {
       cwd,
       env: { OGM_ASSETS_ROOT: root },
     });
+    seedLegacyVendored(cwd, root, WALL, 'assets/model/kenney-mini-dungeon');
     const referenced = await gm(['assets', 'use', WALL], { cwd, env: { OGM_ASSETS_ROOT: root } });
     expect(referenced.code).toBe(0);
     expect(existsSync(join(cwd, 'assets/model/kenney-mini-dungeon/wall.glb'))).toBe(false);
@@ -311,29 +317,7 @@ describe('gm assets use', () => {
     expect((await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } })).code).toBe(0);
   });
 
-  // Vendoring flattens files into one folder; two files with one name would leave a lock pinning bytes it lost.
-  it('refuses to vendor a card whose files share a name without copying anything', async () => {
-    const cwd = tempDir();
-    const root = preparedLibrary();
-    const cardPath = join(root, 'packs/kenney-mini-dungeon/cards/wall.card.json');
-    const card = JSON.parse(readFileSync(cardPath, 'utf8')) as { source: { files: Array<Record<string, unknown>> } };
-    card.source.files.push({ ...card.source.files[1], path: 'Models/OBJ format/Textures/colormap.png' });
-    writeFileSync(cardPath, `${JSON.stringify(card, null, 2)}\n`);
-    mkdirSync(join(root, 'packs/kenney-mini-dungeon/2.0/extracted/Models/OBJ format/Textures'), { recursive: true });
-    writeFileSync(join(root, 'packs/kenney-mini-dungeon/2.0/extracted/Models/OBJ format/Textures/colormap.png'), 'obj');
-    rmSync(join(root, 'index'), { recursive: true, force: true });
-
-    const result = await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
-      cwd,
-      env: { OGM_ASSETS_ROOT: root },
-    });
-    expect(result.code).toBe(2);
-    expect(result.err.join('\n')).toContain(`${WALL}  name-collision`);
-    expect(existsSync(join(cwd, 'assets'))).toBe(false);
-    expect(existsSync(join(cwd, 'assets.lock.json'))).toBe(false);
-  });
-
-  it('refuses to vendor a second card whose file would overwrite different vendored bytes', async () => {
+  it('does not overwrite a legacy copy when a second library copy is refused', async () => {
     const cwd = tempDir();
     const root = preparedLibrary();
     const cardPath = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
@@ -344,21 +328,23 @@ describe('gm assets use', () => {
     writeFileSync(join(root, 'packs/kenney-mini-dungeon/2.0/extracted/Models/OBJ format/colormap.png'), 'orc-map');
     rmSync(join(root, 'index'), { recursive: true, force: true });
     const env = { OGM_ASSETS_ROOT: root };
-    await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], { cwd, env });
+    await gm(['assets', 'use', WALL, '--family', 'chunky-low-poly', '--pov', 'iso'], { cwd, env });
+    seedLegacyVendored(cwd, root, WALL, 'assets/model/kenney-mini-dungeon');
 
     const result = await gm(['assets', 'use', ORC, '--vendor'], { cwd, env });
     expect(result.code).toBe(2);
-    expect(result.err.join('\n')).toContain(`${ORC}  name-collision`);
+    expect(result.err.join('\n')).toContain('library assets must be referenced');
     expect(readFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/colormap.png'), 'utf8')).toBe('map-bytes');
   });
 
   it('keeps a vendored copy edited since vendoring when the id becomes a library reference', async () => {
     const cwd = tempDir();
     const root = preparedLibrary();
-    await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
+    await gm(['assets', 'use', WALL, '--family', 'chunky-low-poly', '--pov', 'iso'], {
       cwd,
       env: { OGM_ASSETS_ROOT: root },
     });
+    seedLegacyVendored(cwd, root, WALL, 'assets/model/kenney-mini-dungeon');
     writeFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/colormap.png'), 'recoloured');
     expect((await gm(['assets', 'use', WALL], { cwd, env: { OGM_ASSETS_ROOT: root } })).code).toBe(0);
     expect(readFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/colormap.png'), 'utf8')).toBe('recoloured');
@@ -373,7 +359,7 @@ describe('gm assets use', () => {
       env: { OGM_ASSETS_ROOT: preparedLibrary() },
     });
     expect(result.code).toBe(2);
-    expect(result.err.join('\n')).toContain(`${SYNTY}  no-redistribution`);
+    expect(result.err.join('\n')).toContain('library assets must be referenced');
     expect(existsSync(join(cwd, 'assets'))).toBe(false);
     expect(existsSync(join(cwd, 'assets.lock.json'))).toBe(false);
   });

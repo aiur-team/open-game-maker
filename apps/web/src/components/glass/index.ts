@@ -27,7 +27,7 @@ export {
 } from './GlassChrome';
 export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
-export { GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
+export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
 export { GlassComposerCost } from './GlassComposerCost';
 export { GlassHostPointerPreview } from './GlassHostPointerPreview';
 export { GlassSelectionDots } from './GlassSelectionDots';

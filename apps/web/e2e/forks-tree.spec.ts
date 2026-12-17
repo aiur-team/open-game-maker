@@ -195,11 +195,17 @@ for (const { state, width, height } of captures) {
     if (state === 'over-budget')
       await expect(page.getByRole('img', { name: /8% of your daily build allowance left/ })).toBeVisible();
     if (state === 'unavailable') await expect(page.getByText('Estimate unavailable')).toBeVisible();
-    if (state === 'detail' || state === 'merging')
+    if (state === 'detail' || state === 'merging') {
       await expect(page.getByRole('button', { name: 'Review offer' })).toBeEnabled();
+      const staging = page.getByRole('region', { name: 'Staging step' });
+      await expect(staging).toContainText('Unavailable');
+      await expect(staging).toContainText('Private staging isn’t available yet');
+      await expect(page.getByRole('button', { name: 'Merge into main' })).toBeDisabled();
+    }
     if (state === 'merging') {
       await page.getByRole('button', { name: 'Review offer' }).click();
       await expect(page.getByText('Preparing Night Mode')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Preparing review…' })).toBeDisabled();
     }
     const screenshot = testInfo.outputPath(`${state}-${width}x${height}.png`);
     await page.evaluate(() => document.fonts.ready);

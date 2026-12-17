@@ -176,8 +176,12 @@
   visibility: hidden;
 }
 
-.studio-review-row:has([data-selected]) {
-  border-color: transparent;
+.studio-review-row[data-decision-pending] {
+  border-color: var(--ogm-role-needs-you);
+}
+
+.studio-review-row[data-decision-pending]:has([data-selected]) {
+  border-color: var(--ogm-role-needs-you);
   box-shadow:
     0 0 0 2px var(--orange-b),
     0 14px 34px -14px var(--orange-b);
@@ -223,6 +227,15 @@
   flex: 1;
   gap: 7px;
   padding-top: 1px;
+}
+
+.studio-task-history .ogm-glass-status {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .studio-reviews-page[data-task-scope='all'] .studio-review-row .game-menu-rev {

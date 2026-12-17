@@ -110,6 +110,9 @@
   display: grid;
   gap: 8px;
   margin-top: auto;
+  padding: 12px;
+  border: 1px solid var(--ogm-role-needs-you);
+  border-radius: var(--ogm-radius-lg);
 }
 .report-review-action {
   display: flex;

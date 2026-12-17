@@ -97,6 +97,7 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 | `OGM_INTERNAL_TOKEN` | shared with `api.env` |
 | `OGM_DATA_DIR` | absolute path, same as `api.env` |
 | `OGM_BLOCKLIST_FILE` | optional, defaults to `$OGM_DATA_DIR/blocklist.txt` |
+| `OGM_ASSETS_ROOT` | optional at startup; required for vendored-file and derivative checks against the complete host asset library |
 | `OGM_API_INTERNAL_URL` | `http://127.0.0.1:<OGM_API_PORT>` |
 | `OGM_PLATFORM_ISSUE_REPO` | `owner/repo` that receives bug reports; the App must be installed on its owner |
 | `GITHUB_APP_ID` | the App id |
@@ -105,6 +106,10 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 | `GITHUB_APP_CLIENT_SECRET` | the App's OAuth client secret; exchanged for the user token that proves ownership |
 | `OGM_GITHUB_WEBHOOK_SECRET` | optional, see Events |
 | `OGM_BUILDER_BOT_LOGIN` | same as `api.env`; invited to the instance repository with push |
+
+Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before publishing games
+with vendored assets. It must point to the complete host library. Each game commits an `assets.inventory.json` generated
+with `gm assets inventory`; publication refuses a missing, incomplete, or mismatched inventory.
 
 ### Shared tokens
 

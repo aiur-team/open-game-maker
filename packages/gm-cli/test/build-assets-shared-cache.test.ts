@@ -13,7 +13,6 @@ import { join } from 'node:path';
 
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-
 import {
   assetCacheMaxBytes,
   builderFingerprint,
@@ -23,12 +22,12 @@ import {
 } from '../src/commands/build/assets/cache.js';
 import { stableJson } from '../src/commands/build/assets/files.js';
 import type { BuildJob } from '../src/commands/build/assets/types.js';
+import { commitInventory, emptyLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
-
 async function png(color: string): Promise<Buffer> {
   return sharp({ create: { width: 8, height: 8, channels: 4, background: color } })
     .png()
@@ -65,6 +64,7 @@ function checkout(images: Record<string, Buffer>): string {
 }
 
 async function build(cwd: string, env: Record<string, string>, home?: string) {
+  await commitInventory(cwd, emptyLibrary());
   const result = await gm(['build', 'assets', '--json'], { cwd, env, ...(home ? { home } : {}) });
   expect(result.code, result.err.join('\n')).toBe(0);
   const parsed = JSON.parse(result.out.at(-1)!) as { cache: { hits: number; misses: number } };

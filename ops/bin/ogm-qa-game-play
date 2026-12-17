@@ -96,7 +96,7 @@ def wait_for_api(api):
             pass
         if time.monotonic() >= deadline:
             return False
-        time.sleep(5)
+        time.sleep(float(os.environ.get('OGM_QA_HEALTH_POLL_SEC', '5')))
 
 
 def scoped_url(_api, games, game_id, build_id):

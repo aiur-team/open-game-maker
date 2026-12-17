@@ -200,7 +200,7 @@ Names read by more than one unit must hold the same value in each file:
 | `OGM_GAMES_ROOT`                                                             | `api`, `games`, `repair`                                              |
 | `OGM_APP_ORIGIN`                                                             | `api`, `games`                                                        |
 | `OGM_GAMES_ORIGIN`                                                           | `api`, `rooms`                                                        |
-| `OGM_ASSETS_ROOT`                                                            | `api`, `intake`                                                       |
+| `OGM_ASSETS_ROOT`                                                            | `api`, `intake`, `ogm-commit`                                         |
 | `OGM_API_INTERNAL_URL`                                                       | `rooms`, `voice-host`, `ogm-commit`, `repair` (the API's port)        |
 | `OGM_BUILDER_BOT_LOGIN`                                                      | `api`, `ogm-commit`                                                   |
 | `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`                           | `api`, `rooms`                                                        |

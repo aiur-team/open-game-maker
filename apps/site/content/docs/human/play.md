@@ -8,7 +8,8 @@ pair: publishing
 ---
 ## Play anywhere
 
-Play on phones, tablets and computers with touch controls and cross-device saves. Find settings in the game menu.
+Play on phones, tablets and computers with touch controls and cross-device saves. In supported imports, recover saves
+from **Menu → More → Saves**.
 
 ## Bring your own game files
 
@@ -28,7 +29,7 @@ Approved changes become versions. Preview designs on a copy. Map maker saves upd
 
 ## Forks
 
-Fork a published game. Open **Forks** to inspect copies; owners review offers in a new version.
+Fork published games or inspect copies in **Forks**. Owners review offers in a new version; direct merge awaits private staging.
 
 ## Replay a run
 

@@ -14,8 +14,38 @@ export type SentReview = {
   dislikes: { option_id: string; reason?: string }[];
   notes?: string;
   advance?: 'prototype' | 'build' | 'ship';
+  choice?: string;
+  optionId?: string;
 };
-export type SessionAnsweredCommand = { command: ReviewCommand; review?: SentReview };
+export type SessionAnsweredCommand = {
+  command: ReviewCommand;
+  review?: SentReview;
+  at?: string;
+  localChoice?: boolean;
+  awaitingLedger?: boolean;
+};
+
+export function scopedAnswerKey(creatorId: string, sessionId?: string): string {
+  return `${storageKey}:${creatorId}:${sessionId ?? 'none'}`;
+}
+
+export function rememberScopedAnswer(
+  creatorId: string,
+  sessionId: string | undefined,
+  command: ReviewCommand,
+  review: SentReview,
+  awaitingLedger = false,
+) {
+  const key = scopedAnswerKey(creatorId, sessionId);
+  try {
+    sessionStorage.setItem(
+      key,
+      JSON.stringify(appendAnswer(readSessionCommands(key), command, review, true, awaitingLedger)),
+    );
+  } catch {
+    /* Persistence is best effort. */
+  }
+}
 
 export type AnsweredScope = {
   scope: 'all' | 'game' | 'chat';
@@ -25,6 +55,15 @@ export type AnsweredScope = {
   sessionId?: string;
   includeLedger: boolean;
 };
+
+export function ownerAnswerScope(
+  games: readonly { id: string }[],
+  creatorId: string | undefined,
+  sessionId: string | undefined,
+  includeLedger: boolean,
+): AnsweredScope {
+  return { scope: 'all', games: games.map(({ id }) => id), creatorId, sessionId, includeLedger };
+}
 
 function withinScope(scope: AnsweredScope | undefined, gameId: string, ticket?: string | null, jobId?: string | null) {
   if (!scope) return true;
@@ -113,9 +152,9 @@ export function useAnsweredReviews(
       .filter((review) => withinScope(scope, gameId, review.ticket, review.job_id))
       .map((review) => ({ id: review.id, gameId, review })),
   );
-  const rememberCommand = (command: ReviewCommand, review?: SentReview) => {
+  const rememberCommand = (command: ReviewCommand, review?: SentReview, awaitingLedger = false) => {
     setSessionAnsweredCommands((previous) => {
-      const next = appendAnswer(previous, command, review);
+      const next = appendAnswer(previous, command, review, awaitingLedger, awaitingLedger);
       try {
         sessionStorage.setItem(commandStorage, JSON.stringify(next));
       } catch {
@@ -137,17 +176,27 @@ function appendAnswer(
   previous: SessionAnsweredCommand[],
   command: ReviewCommand,
   review?: SentReview,
+  localChoice = false,
+  awaitingLedger = false,
 ): SessionAnsweredCommand[] {
   return [
     ...previous.filter(
       ({ command: prior }) =>
-        commandSource(prior) !== commandSource(command) || prior.decision_id !== command.decision_id,
+        commandSource(prior) !== commandSource(command) ||
+        prior.decision_id !== command.decision_id ||
+        prior.version !== command.version,
     ),
-    { command, ...(review ? { review } : {}) },
+    {
+      command,
+      ...(review ? { review } : {}),
+      at: new Date().toISOString(),
+      ...(localChoice ? { localChoice } : {}),
+      ...(awaitingLedger ? { awaitingLedger } : {}),
+    },
   ];
 }
 
-function readSessionCommands(key: string): SessionAnsweredCommand[] {
+export function readSessionCommands(key: string): SessionAnsweredCommand[] {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
     if (!Array.isArray(value)) return [];

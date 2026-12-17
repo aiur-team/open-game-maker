@@ -1,4 +1,5 @@
 import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { commandChoice, ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from './decision-choice';
 import { commandSource, type ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
 import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
@@ -6,7 +7,7 @@ import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from './useA
 type AnswerRow =
   | { kind: 'review'; item: WorkerReview; key: string }
   | { kind: 'command'; item: ReviewCommand; key: string }
-  | { kind: 'saved-command'; item: AnsweredCommand; key: string }
+  | { kind: 'saved-command'; item: AnsweredCommand; key: string; choice?: string | null }
   | { kind: 'session-command'; item: SessionAnsweredCommand; key: string };
 
 export function buildAnswerRows(
@@ -15,33 +16,54 @@ export function buildAnswerRows(
   savedCommands: AnsweredCommand[],
   sessionAnsweredCommands: SessionAnsweredCommand[],
 ): AnswerRow[] {
+  const matches = pairLedgerAnswers(
+    savedCommands.map(({ review }) => review),
+    sessionAnsweredCommands,
+  );
+  const paired = new Set(matches.values());
   return [
     ...answeredReviews.map((item) => ({ kind: 'review' as const, item, key: `answered-review:${keyOf(item)}` })),
     ...answeredCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
     ...savedCommands
       .filter(
         (item) =>
-          !answeredCommands.some(
-            (command) => commandSource(command) === item.gameId && command.decision_id === item.review.decision_id,
-          ),
+          !answeredCommands.some((command) => {
+            const matched = matches.get(item.review.id)?.command;
+            return (
+              matched &&
+              commandSource(command) === item.gameId &&
+              command.decision_id === matched.decision_id &&
+              command.version === matched.version
+            );
+          }),
       )
-      .map((item) => ({ kind: 'saved-command' as const, item, key: `saved-command:${item.review.id}` })),
+      .map((item) => ({
+        kind: 'saved-command' as const,
+        item,
+        key: `saved-command:${item.review.id}`,
+        choice:
+          matches.get(item.review.id)?.review?.choice ??
+          (sessionAnsweredCommands.some(
+            (answer) =>
+              answer.localChoice && commandSource(answer.command) === item.gameId && matchesLedger(item.review, answer),
+          )
+            ? null
+            : undefined),
+      })),
     ...sessionAnsweredCommands
       .filter(
-        ({ command: item }) =>
+        (session) =>
           !answeredCommands.some(
             (answeredCommand) =>
-              commandSource(answeredCommand) === commandSource(item) &&
-              answeredCommand.decision_id === item.decision_id,
-          ) &&
-          !savedCommands.some(
-            (saved) => saved.gameId === commandSource(item) && saved.review.decision_id === item.decision_id,
-          ),
+              commandSource(answeredCommand) === commandSource(session.command) &&
+              answeredCommand.decision_id === session.command.decision_id &&
+              answeredCommand.version === session.command.version,
+          ) && !paired.has(session),
       )
       .map((item) => ({
         kind: 'session-command' as const,
         item,
-        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}`,
+        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}:${item.command.version}`,
       })),
   ];
 }
@@ -78,7 +100,7 @@ export function ReviewInboxAnswers({
                   : (entry.item.round.question ?? `Ticket ${entry.item.round.ticket}`);
         const answer =
           entry.kind === 'saved-command'
-            ? `${entry.item.review.likes.map(({ label }) => `Liked ${label}`).join(', ')}${entry.item.review.dislikes.length ? ` · disliked ${entry.item.review.dislikes.map(({ label, reason }) => `${label}${reason ? `: ${reason}` : ''}`).join(', ')}` : ''}${entry.item.review.notes ? ` · ${entry.item.review.notes}` : ''}`
+            ? ledgerSummary(entry.item.review)
             : entry.kind === 'review'
               ? 'Answered in this session'
               : entry.kind === 'session-command'
@@ -91,7 +113,34 @@ export function ReviewInboxAnswers({
                         sent.decision_id === entry.item.decision_id,
                     )?.review,
                   );
-        return <AnsweredReviewCard key={entry.key} title={title} summary={answer} onClick={() => onShow(entry)} />;
+        const sent =
+          entry.kind === 'session-command'
+            ? entry.item
+            : entry.kind === 'command'
+              ? sessionAnsweredCommands.find(
+                  ({ command }) =>
+                    commandSource(command) === commandSource(entry.item) &&
+                    command.decision_id === entry.item.decision_id,
+                )
+              : undefined;
+        const choice =
+          entry.kind === 'saved-command'
+            ? entry.choice === null
+              ? undefined
+              : (entry.choice ?? ledgerChoice(entry.item.review))
+            : sent?.review?.choice ||
+              (sent?.review?.likes.length
+                ? commandChoice(sent.command, sent.review.likes, sent.review.likes[0]!)
+                : undefined);
+        return (
+          <AnsweredReviewCard
+            key={entry.key}
+            title={title}
+            summary={answer}
+            choice={choice}
+            onClick={() => onShow(entry)}
+          />
+        );
       })}
     </section>
   ) : null;

@@ -381,6 +381,9 @@ importers:
 
   packages/game-repo-template:
     dependencies:
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../asset-cards
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -940,6 +943,9 @@ importers:
       '@octokit/request':
         specifier: 10.0.16
         version: 10.0.16
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../../packages/asset-cards
       '@ogm/config':
         specifier: workspace:*
         version: link:../../packages/config

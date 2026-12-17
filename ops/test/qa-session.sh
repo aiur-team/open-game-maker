@@ -77,12 +77,15 @@ assert_eq 1 "$rc" 'a refusal exits 1'
 assert_grep 'qa_email_in_use' "$scratch/err"
 [[ ! -e $OGM_ENV_DIR/qa.env ]] || fail 'a refused run wrote qa.env'
 
-# A stalled internal API must not block a standalone run indefinitely.
-# Verify the production timeout and abort after the fake server receives the request.
+# Check both timeout values; abort the default after the fake server receives the request.
 cat > "$scratch/short timeout.cjs" << 'NODE'
 const { watch } = require('node:fs');
+const realTimeout = AbortSignal.timeout.bind(AbortSignal);
 AbortSignal.timeout = (milliseconds) => {
-  if (milliseconds !== 30_000) throw new Error(`unexpected session timeout: ${milliseconds}`);
+  if (milliseconds !== Number(process.env.OGM_TEST_EXPECTED_TIMEOUT)) {
+    throw new Error(`unexpected session timeout: ${milliseconds}`);
+  }
+  if (milliseconds === 500) return realTimeout(milliseconds);
   const controller = new AbortController();
   const watcher = watch(process.env.OGM_TEST_REQUESTS, () => {
     watcher.close();
@@ -96,14 +99,31 @@ cat > "$scratch/node" << 'SH'
 exec "$OGM_TEST_NODE" --require "$OGM_TEST_TIMEOUT_PRELOAD" "$@"
 SH
 chmod +x "$scratch/node"
+
+# A short helper deadline keeps the suite fast (#3229); `timeout 60` still catches a helper that ignores it.
 start_server stall
 set +e
-OGM_TEST_NODE=$(command -v node) OGM_TEST_TIMEOUT_PRELOAD="$scratch/short timeout.cjs" OGM_TEST_REQUESTS="$scratch/requests" \
-  PATH="$scratch:$PATH" timeout 10 "$session" > "$scratch/out" 2> "$scratch/err"
+OGM_QA_SESSION_TIMEOUT_MS=500 OGM_TEST_EXPECTED_TIMEOUT=500 OGM_TEST_NODE="$(command -v node)" \
+  OGM_TEST_TIMEOUT_PRELOAD="$scratch/short timeout.cjs" OGM_TEST_REQUESTS="$scratch/requests" \
+  PATH="$scratch:$PATH" timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a stalled API is bounded by the session helper'
+assert_grep 'the API did not answer (TimeoutError)' "$scratch/err"
+[[ ! -e $OGM_ENV_DIR/qa.env ]] || fail 'a stalled run wrote qa.env'
+kill "$server_pid"
+wait "$server_pid" 2> /dev/null || true
+
+# A fresh stalled server confirms the default deadline is used for a real request.
+start_server stall
+set +e
+env -u OGM_QA_SESSION_TIMEOUT_MS OGM_TEST_EXPECTED_TIMEOUT=30000 OGM_TEST_NODE="$(command -v node)" \
+  OGM_TEST_TIMEOUT_PRELOAD="$scratch/short timeout.cjs" OGM_TEST_REQUESTS="$scratch/requests" \
+  PATH="$scratch:$PATH" timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
 rc=$?
 set -e
 kill "$server_pid"
-assert_eq 1 "$rc" 'a stalled API is bounded by the session helper'
+assert_eq 1 "$rc" 'the default session timeout is bounded'
 assert_grep 'the API did not answer (TimeoutError)' "$scratch/err"
 assert_grep 'POST /internal/qa/session' "$scratch/requests"
 [[ ! -e $OGM_ENV_DIR/qa.env ]] || fail 'a stalled run wrote qa.env'
