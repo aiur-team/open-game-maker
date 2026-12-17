@@ -174,6 +174,10 @@ it('opens Controls as the board sheet with Back, Close and text On-screen modes'
   openControls(onResume);
   const sheet = screen.getByRole('dialog', { name: 'Controls' });
   expect(sheet).toHaveClass('ogm-glass-sheet', 'game-controls-sheet');
+  /* Scrim and sheet are siblings as on the board: a blurring scrim around the sheet would be its backdrop root and
+     darken it. */
+  expect(sheet.parentElement).not.toHaveClass('ogm-glass-scrim');
+  expect(sheet.parentElement?.querySelector(':scope > .ogm-glass-scrim')).not.toBeNull();
   expect(within(sheet).getByRole('group', { name: 'On-screen' })).toHaveTextContent('AutoShowHide');
   expect(within(sheet).getByText('Buttons')).toBeVisible();
   fireEvent.keyDown(sheet, { key: 'Escape' });
