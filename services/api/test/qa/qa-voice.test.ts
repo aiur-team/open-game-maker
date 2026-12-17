@@ -1,7 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { QA_VOICE_ISSUE, QA_VOICE_TITLE } from '../../src/qa/voice.js';
+import { QA_VOICE_ISSUE, QA_VOICE_TITLE, qaVoiceJobId } from '../../src/qa/voice.js';
 import { sweepExpiredDrafts } from '../../src/game-drafts/cleanup.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
 import { createQaAiurClient, withQaAiur } from '../../src/qa/aiur.js';
@@ -144,7 +144,7 @@ describe('QA voice fixtures (#879)', () => {
       body: JSON.stringify({ run: 'run-2' }),
     });
     expect(next.status).toBe(201);
-    expect(deps.db.select({ id: schema.jobs.id }).from(schema.jobs).all()).toEqual([{ id: 'j_qa-voice-run-2' }]);
+    expect(deps.db.select({ id: schema.jobs.id }).from(schema.jobs).all()).toEqual([{ id: qaVoiceJobId('run-2') }]);
     expect(deps.db.select().from(schema.gameDrafts).all()).toHaveLength(1);
     expect(deps.db.select().from(schema.buildChatMessages).all()).toEqual([]);
     expect(readQaState(deps.db)?.received).toEqual([otherReceipt]);
@@ -182,7 +182,7 @@ describe('QA voice fixtures (#879)', () => {
     expect((await asQa(conversation, { id: 'active-dictation', text: 'Active run dictation' })).status).toBe(200);
     deps.sqlite
       .prepare(`INSERT INTO build_chat_messages (id, job_id, at, actor, kind, text) VALUES (?, ?, ?, ?, ?, ?)`)
-      .run('m-1', 'j_qa-voice-run-2', new Date().toISOString(), 'creator', 'text', 'Hello');
+      .run('m-1', qaVoiceJobId('run-2'), new Date().toISOString(), 'creator', 'text', 'Hello');
     const deleted = await internal('/internal/qa/voice-fixtures/run-2', { method: 'DELETE' });
     expect(deleted.status).toBe(200);
     expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
