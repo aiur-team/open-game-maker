@@ -90,7 +90,6 @@ type OfflineAudioWindow = Window & {
 export function createAudio(options: CreateAudioOptions): GmAudio {
   const native = (globalThis as { ogm?: { audio?: OgmAudioNative } }).ogm?.audio;
   if (native) return createNativeAudio(options, native);
-
   const win = options.win ?? globalThis.window;
   if (!win) throw new Error('createAudio requires a browser Window');
   const graph = createAudioGraph(win, options.AudioContextCtor);
@@ -321,6 +320,7 @@ export function createAudio(options: CreateAudioOptions): GmAudio {
           type: 'synth',
           timeMs: trailerTime(win, capture),
           samples,
+          ...(bus === 'music' ? { musicBus: true } : {}),
           gain: settings.mute
             ? 0
             : (effectOptions?.vol ?? 1) *
