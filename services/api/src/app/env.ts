@@ -1,6 +1,5 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-
 import { ConfigError, loadEnv } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { loadRoleEnv } from './role-env.js';
