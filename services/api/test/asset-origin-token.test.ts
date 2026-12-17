@@ -95,9 +95,8 @@ it('serves frame bytes on the asset origin from the frame binding alone, never a
   // A cookie this host set for another app (the tailnet preview shares the host) neither helps nor hurts.
   expect((await app.request(url, { headers: { ...broker, cookie: 'session=other' } })).status).toBe(200);
 
-  const { 'x-ogm-frame-binding': _binding, ...unbound } = broker;
   for (const headers of [
-    { ...unbound, cookie: 'session=owner' },
+    { origin: appOrigin, 'sec-fetch-site': 'cross-site', 'x-ogm-artifact-request': '1', cookie: 'session=owner' },
     { ...broker, origin: 'https://evil.example.test' },
     { ...broker, 'x-ogm-frame-binding': `${binding.slice(0, -2)}AA` },
   ])

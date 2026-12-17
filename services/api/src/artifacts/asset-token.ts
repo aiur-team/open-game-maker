@@ -70,7 +70,7 @@ function claims(c: Context<ApiBindings>, secret: string): { user: string; sessio
 export async function assetTokenPrincipal(
   c: Context<ApiBindings>,
   resolve: (headers: Headers) => Promise<Principal | null>,
-): Promise<{ principal: Principal; sessionId: string } | null> {
+): Promise<{ principal: Principal; sessionId: string; headers: Headers } | null> {
   const deps = c.get('deps');
   const secret = deps.config.artifactProofSecret;
   if (!secret) return null;
@@ -87,8 +87,16 @@ export async function assetTokenPrincipal(
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   });
   if (!session) return null;
-  const principal = await resolve(new Headers({ authorization: `Bearer ${session.token}` }));
-  return principal?.kind === 'user' && principal.userId === named.user ? { principal, sessionId: session.id } : null;
+  const headers = new Headers({ authorization: `Bearer ${session.token}` });
+  const principal = await resolve(headers);
+  return principal?.kind === 'user' && principal.userId === named.user
+    ? { principal, sessionId: session.id, headers }
+    : null;
+}
+
+/** The credentials a byte route re-checks its session with: the token's session on the asset origin, else the cookie. */
+export function sessionHeaders(c: Context<ApiBindings>): Headers {
+  return c.get('assetSessionHeaders') ?? c.req.raw.headers;
 }
 
 /** Issue the signed-in session's asset pass, read through the same-site /api proxy. */

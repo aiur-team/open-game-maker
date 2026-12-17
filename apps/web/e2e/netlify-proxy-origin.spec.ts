@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -41,9 +42,11 @@ async function signIn(page: Page, stack: Stack) {
   if (!link) throw new Error('No email link in the test outbox');
   expect(new URL(link).origin).toBe(stack.appOrigin);
   await page.goto(link, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page).toHaveURL(`${stack.appOrigin}/all`);
   const name = page.getByRole('heading', { name: 'Your name' });
-  await expect(name.or(page.getByRole('heading', { name: 'Test game' }))).toBeVisible();
+  const signedIn = page.getByRole('button', { name: 'Menu', exact: true });
+  await expect(name.or(signedIn).first()).toBeVisible();
   if (await name.isVisible()) {
     await page.getByLabel('Name', { exact: true }).fill('Test player');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -52,13 +55,14 @@ async function signIn(page: Page, stack: Stack) {
 }
 
 test.skip(({ isMobile }) => isMobile, 'The spec launches Chromium and WebKit itself');
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
 test('the proxied public app reads /api and /auth on its origin and every asset byte from the asset origin', async ({}, testInfo) => {
   test.setTimeout(600_000);
   const stack = await startDirectOriginSystem(false, true);
   const proxy = await edgeProxy(stack.edgePort);
   const log: string[] = [];
   try {
-    const game = await stack.publishGame();
+    let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
     const engines: [BrowserType, string[]][] = [
       [chromium, launchArgs()],
       [webkit, []],
@@ -76,15 +80,29 @@ test('the proxied public app reads /api and /auth on its origin and every asset 
         });
         const page = await context.newPage();
         const requests: Logged[] = [];
+        log.push(`# ${engine.name()}`);
         page.on('request', (request) => {
           const { origin, pathname } = new URL(request.url());
           if (/^\/(?:api|auth|blobs)\//u.test(pathname)) requests.push({ origin, pathname, method: request.method() });
         });
+        // Statuses only, never query strings: asset passes ride in them.
+        page.on('response', (response) => {
+          const { origin, pathname } = new URL(response.url());
+          if (/^\/(?:api|auth|blobs)\//u.test(pathname)) log.push(`${response.status()} ${origin}${pathname}`);
+        });
+        page.on('requestfailed', (request) => {
+          const { origin, pathname } = new URL(request.url());
+          log.push(`failed ${request.failure()?.errorText ?? ''} ${origin}${pathname}`);
+        });
+        page.on('console', (message) => {
+          if (message.type() === 'error') log.push(`console ${message.text().slice(0, 300)}`);
+        });
         await signIn(page, stack);
         // The session cookie is the app host's own, so it survives a reload in Safari's engine.
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
         await expect(page.getByLabel('Email')).toHaveCount(0);
+        expect(await page.evaluate(async () => (await fetch('/api/v1/me')).status)).toBe(200);
+        game ??= await stack.publishGame();
 
         await page.goto(`${stack.appOrigin}/g/${game.gameId}`, { waitUntil: 'domcontentloaded' });
         const frame = page.frameLocator('.game-frame iframe');
@@ -117,6 +135,7 @@ test('the proxied public app reads /api and /auth on its origin and every asset 
     }
   } finally {
     await testInfo.attach('request log', { body: log.join('\n'), contentType: 'text/plain' });
+    await writeFile(testInfo.outputPath('request-log.txt'), log.join('\n'));
     const closed = new Promise<void>((resolve) => proxy.close(() => resolve()));
     proxy.closeAllConnections();
     await closed;

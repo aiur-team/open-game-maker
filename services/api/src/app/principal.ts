@@ -54,6 +54,7 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         principal = resolved.principal;
         c.set('sessionId', resolved.sessionId);
         c.set('assetAuthenticated', true);
+        c.set('assetSessionHeaders', resolved.headers);
       }
     } else {
       for (const resolve of deps.registry.principalResolvers) {

@@ -8,6 +8,7 @@ import { allowedArtifactRequest, allowedPassiveMedia } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
 import { currentArtifactSession } from './current-session.js';
+import { sessionHeaders } from './asset-token.js';
 import { artifactEpoch } from './session-grants.js';
 import { issueLegacyFrameGrant } from './legacy-frame.js';
 
@@ -77,7 +78,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   if (loadingPreview && extension !== 'png') return c.notFound();
   const authorize = async () => {
     if (preview) return authorizedPreview(deps, principal, gameId, ticket, buildId);
-    if (await authorizedGrant(deps, principal, gameId, buildId, c.req.raw.headers)) return true;
+    if (await authorizedGrant(deps, principal, gameId, buildId, sessionHeaders(c))) return true;
     // A selected early-access card trailer is readable without access to the rest of its build.
     return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));
   };

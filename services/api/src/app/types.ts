@@ -102,6 +102,8 @@ export type ApiBindings = {
     agentAuthenticated: boolean;
     /** The principal came from an asset-origin token, not a cookie. */
     assetAuthenticated?: boolean;
+    /** Bearer headers for the asset token's session, for checks that re-read the session. */
+    assetSessionHeaders?: Headers;
     sessionId?: string;
     keepSessionExpiry?: boolean;
   };
