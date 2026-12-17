@@ -1,5 +1,6 @@
-import { useRef, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 
+import type { GameMenuControls } from '../../app/GameMenu';
 import { GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { PlayBugReportForm } from './PlayBugReportForm';
@@ -43,5 +44,25 @@ export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) 
     >
       <PlayBugReportForm {...props} dismissedRef={dismissed} />
     </GlassDialog>
+  );
+}
+
+/** The app menu opens Report a bug before the game is ready; it shows the same sheet as the pause menu (#3038). */
+export function MenuBugReportSheet({ bug, onBack }: { bug: NonNullable<GameMenuControls['bug']>; onBack(): void }) {
+  const [log] = useState(bug.readLog);
+  const [errorCount] = useState(() => bug.errorCount?.() ?? 0);
+  return (
+    <BugReportSheet
+      log={log}
+      gameTitle={bug.gameTitle}
+      version={bug.version}
+      privateIssue={bug.privateIssue}
+      errorCount={errorCount}
+      dictationOwner={bug.dictationOwner}
+      fileBug={bug.file}
+      captureStills={bug.captureStills}
+      captureReplay={bug.captureReplay}
+      onBack={onBack}
+    />
   );
 }

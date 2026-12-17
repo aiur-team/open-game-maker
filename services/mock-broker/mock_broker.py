@@ -17,7 +17,7 @@ Host paths come from the environment (~/.config/ogm/env/mock-broker.env):
   MOCK_CODEX_BIN, MOCK_CODEX_HOME  the signed-in Codex CLI used for images
   MOCK_IMAGE_MODEL   the Codex model, effort and API prices for every image (default ~/.config/ogm/image-model.json)
 """
-import base64, glob, hashlib, importlib.util, json, os, re, subprocess, sys, time, urllib.request, datetime
+import base64, glob, hashlib, importlib.util, json, os, re, subprocess, sys, time, urllib.request, datetime, threading
 
 HOME = os.path.expanduser('~')
 E = os.environ.get('MOCK_STATE_DIR') or os.path.join(HOME, '.local/state/ogm/mock-broker')
@@ -36,6 +36,9 @@ MODELS = {'google/gemini-3.1-flash-image', 'google/gemini-3-pro-image', 'google/
 # Kevin 2026-12-08: bake off Nano Banana 3 against Codex in every image mock; ~$0.05 each, capped per day.
 BAKEOFF_MODEL = 'google/gemini-nano-banana-3'
 BAKEOFF_CAP = int(os.environ.get('MOCK_BAKEOFF_DAILY_CAP', '40'))
+BAKEOFF_PER_TICKET = int(os.environ.get('MOCK_BAKEOFF_PER_TICKET', '4'))  # per workspace (ticket) per UTC day; Kevin 2026-12-15: masters only
+NO_BAKEOFF = re.compile(r'(?<![a-z])(sheets?|frames?|variants?|strips?|anim\w*|walk\w*|cycles?)(?![a-z])')  # id or out path
+BAKEOFF_LOCK = threading.Lock(); BAKEOFF_PENDING = {}  # in-flight bake-offs per workspace, so parallel requests can't overrun a cap
 CAP = int(os.environ.get('MOCK_DAILY_CAP', '400'))  # images are free through Codex now; 80 stalled seven creative tickets (2026-11-21)
 LOGO_MAX_AGE_SECONDS = 20 * 60
 FREE = {'CC0-1.0', 'CC-BY-4.0', 'MIT'}
@@ -354,10 +357,16 @@ def look(ws, req, done):
 
 def bakeoff(ws, req, refs, out, name):
     """Same prompt and refs through Nano Banana 3, saved beside the Codex image as <name>-nb3.png (never blocks the mock)."""
-    # Kevin 2026-12-09: keep the NB3 bake-off ("it was close"); MOCK_BAKEOFF=0 turns it off.
-    if os.environ.get('MOCK_BAKEOFF', '1') == '0': return None
-    n = sum(1 for l in open(LOG) if l.startswith(time.strftime('%Y-%m-%d', time.gmtime())) and ' bakeoff-ok ' in l) if os.path.exists(LOG) else 0
-    if n >= BAKEOFF_CAP: return {'skipped': 'daily bake-off cap %d' % BAKEOFF_CAP}
+    if os.environ.get('MOCK_BAKEOFF', '1') == '0': return None  # Kevin 2026-12-09: keep the NB3 bake-off ("it was close")
+    skip = 'request opt-out' if req.get('bakeoff') is False else None  # true forces one for a sheet/frame (--bakeoff on|off)
+    if not skip and req.get('bakeoff') is not True and NO_BAKEOFF.search((req['id'] + ' ' + req.get('out', '')).lower()): skip = 'frame/variant'
+    with BAKEOFF_LOCK:
+        day = [l for l in open(LOG) if l.startswith(time.strftime('%Y-%m-%d', time.gmtime()))] if os.path.exists(LOG) else []
+        if not skip and sum(' bakeoff-ok ' in l for l in day) + sum(BAKEOFF_PENDING.values()) >= BAKEOFF_CAP: skip = 'daily bake-off cap %d' % BAKEOFF_CAP
+        mine = sum(' bakeoff-ok %s ' % ws in l or ' bakeoff-fail %s ' % ws in l for l in day) + BAKEOFF_PENDING.get(ws, 0)  # a failed call may still bill
+        if not skip and mine >= BAKEOFF_PER_TICKET: skip = 'per-ticket bake-off cap %d/day reached' % BAKEOFF_PER_TICKET
+        if not skip: BAKEOFF_PENDING[ws] = BAKEOFF_PENDING.get(ws, 0) + 1
+    if skip: log('bakeoff-skip %s %s %s' % (ws, req['id'], skip)); return {'skipped': skip}
     try:
         t0 = time.time(); png, cost, model, _ = generate_openrouter(dict(req, model=BAKEOFF_MODEL), refs)
         b = name[:-4] + '-nb3.png'; open(os.path.join(out, b), 'wb').write(png)
@@ -366,6 +375,8 @@ def bakeoff(ws, req, refs, out, name):
         return {'file': b, 'model': model, 'cost_usd': cost, 'seconds': round(time.time() - t0, 1)}
     except Exception as e:
         log('bakeoff-fail %s %s %s' % (ws, req['id'], str(e)[:200])); return {'error': str(e)[:200]}
+    finally:
+        with BAKEOFF_LOCK: BAKEOFF_PENDING[ws] -= 1
 
 def write_receipt(done, result):
     with open(done + '.tmp', 'w', encoding='utf-8') as receipt:

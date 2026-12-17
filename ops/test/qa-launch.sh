@@ -82,6 +82,7 @@ grep -Fq '| S9 | sign-in | email sign-in and permissions | local (temp) | pass |
 grep -Fq '| S5 | play and edit menus | menu specs (fixtures), desktop and phone | local (temp) | pass | 1 passed' <<< "$app" ||
   fail "a test that skips itself in one project and passes in another must pass"
 grep -Fq '| S1 | New Game | New Game admission, both sizes | local (temp) | pass | 2 passed' <<< "$app" || fail "New Game row"
+grep -Fq '| S2 | New Game, edit chat | dictation and two-way voice | tailnet preview | pass |' <<< "$app" || fail "the voice QA row must name the preview"
 grep -Fq '| S4 | ticket chat |' <<< "$app" || fail "the ticket chat prod row is missing"
 grep -Fq 'blobs' <<< "$app" && fail "a Blobs row leaked into the app table"
 grep -Fq '| S7 | blobs | hosted CPU match | local (temp) | pass | 2 passed' <<< "$game" || fail "Blobs CPU row"
@@ -99,7 +100,8 @@ tmp=$(grep -o 'tmp=[^ ]*' "$OGM_TEST_CALLS" | head -n 1 | cut -d= -f2)
 [[ $tmp == "$TMPDIR"/ogm-qa-launch.* ]] || fail "the system suite must run in its own temp folder, got $tmp"
 [[ ! -e $tmp ]] || fail "the system temp folder must be removed"
 assert_grep 'pnpm exec playwright test e2e/auth-system.spec.ts --project=desktop --reporter=json' "$OGM_TEST_CALLS"
-assert_grep 'gm qa voice-e2e --sha' "$OGM_TEST_CALLS"
+assert_grep "gm qa voice-e2e --out $scratch/go/voice-e2e" "$OGM_TEST_CALLS"
+assert_not_grep 'gm qa voice-e2e --sha' "$OGM_TEST_CALLS"
 assert_grep 'gm qa catalogue-check' "$OGM_TEST_CALLS"
 assert_grep 'pnpm --filter @ogm/gm-cli build' "$OGM_TEST_CALLS"
 assert_grep 'gh issue comment 1423 --body-file' "$OGM_TEST_CALLS"

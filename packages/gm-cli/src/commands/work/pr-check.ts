@@ -12,15 +12,16 @@ import {
   relatedWorkProblems,
   reviewerProblems,
 } from '../../related-work-check.js';
-import { matchesWorkTicket, pullFiles, workRead as invoke } from '../../work-io.js';
+import { matchesWorkTicket, pullFiles, workJsonLines as lines, workRead as invoke } from '../../work-io.js';
+import {
+  hasLocalClosingRefs,
+  linkedProofProblems,
+  relatedLocalTickets,
+  reviewProofProblems,
+} from '../../review-proof-check.js';
 
 type Issue = { number: number; labels: { name: string }[]; body?: string | null };
 type Pull = { number: number; state: string; body: string | null; head: { ref: string } };
-
-const refs = (body: string) =>
-  [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#\d+(?:\s*(?:,|and)\s*#\d+)*/gi)].flatMap(
-    (match) => [...match[0].matchAll(/#(\d+)\b/g)].map((id) => Number(id[1])),
-  );
 
 /** CI-side check uses GitHub's feature label projection; no aiur daemon is required on the runner. */
 export const command: GmCommand = {
@@ -54,23 +55,19 @@ export const command: GmCommand = {
     const changed = (await invoke(ctx, 'git', ['-C', root, 'diff', '--name-only', '-z', `${flags.base}...HEAD`]))
       .split('\0')
       .filter(Boolean);
-    const problems: string[] = [];
+    const problems = reviewProofProblems(body);
     const warnings = relatedWorkProblems(body, changed);
-    const ticketIds = [...new Set(refs(body))];
-    if (!ticketIds.length) problems.push('PR must link its ticket with Closes or Refs to check feature overlap');
+    const ticketIds = [...new Set(relatedLocalTickets(body))];
     const gameDesign = changed.some((file) => {
       const prefix = /^games\/[^/]+\//.exec(file)?.[0];
       return (Boolean(prefix) || standalone) && isUiDocumentPath(prefix ? file.slice(prefix.length) : file);
     });
-    if ((!docsOnly(changed) || gameDesign) && ticketIds.length) {
+    const checkRelatedWork = (!docsOnly(changed) || gameDesign) && ticketIds.length > 0;
+    if (!problems.length) problems.push(...(await linkedProofProblems(ctx, body, !checkRelatedWork)));
+    if (!ticketIds.length) problems.push('PR must link its ticket with Closes or Refs to check feature overlap');
+    if (checkRelatedWork) {
       try {
-        if (ticketIds.length)
-          warnings.push('Aiur reviewer notes are not head-bound and can arrive after this check starts.');
-        const lines = <T>(value: string): T[] =>
-          value
-            .split('\n')
-            .filter(Boolean)
-            .map((line) => JSON.parse(line) as T);
+        warnings.push('Aiur reviewer notes are not head-bound and can arrive after this check starts.');
         let issues: Issue[];
         try {
           issues = await Promise.all(
@@ -79,10 +76,12 @@ export const command: GmCommand = {
             ),
           );
         } catch (error) {
+          if (hasLocalClosingRefs(body)) problems.push('Could not check the closing tickets for real-path proof');
           if (changed.some((file) => isGameUiPath(file, standalone)))
             problems.push('Could not read linked ticket labels to check game UI work');
           throw error;
         }
+        if (!problems.length) problems.push(...reviewProofProblems(body, issues));
         try {
           const ui = await gameUiPrCheck({ ...ctx, cwd: root }, flags.base, changed, issues, body);
           problems.push(...ui.problems);
