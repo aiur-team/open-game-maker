@@ -628,7 +628,8 @@ It runs two parts and never creates or deletes a game on prod:
   `apps/web/e2e/auth-system.spec.ts`, the New Game local-stack journey (`system.playwright.config.ts`) and the play and
   edit menu specs. The hosted Blobs tests need a built Blobs dist: `--blobs-dist <dir>` or `OGM_BLOBS_DIST`, default
   `~/games/open-games/games/blobs/dist`.
-- **Prod:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e`, `gm qa review-e2e`, `gm qa ticket-chat`,
+- **Deployed app and services:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e` on the tailnet preview,
+  `gm qa review-e2e`, `gm qa ticket-chat`,
   `qa-energy-budget`, `ogm-qa-paid-apis`, `ogm-qa-test-games`, `ogm-qa-game-boot`, `ogm-qa-game-play` and `ogm-qa-coming-soon`.
 
 The dedicated QA creator signs in afresh through the internal endpoint. The full review and ticket-chat owner verdict checks
@@ -837,10 +838,12 @@ run is stopped after 45 minutes, and API termination kills the sandbox. A forced
 `ogm-review-daemon-*` under the API service's temporary directory: after confirming no QA check is running, remove
 only that abandoned directory. Do not weaken the namespace isolation if the host cannot start it.
 
-## Check voice on prod
+## Check voice on preview
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+`gm qa voice-e2e --sha <deployed web sha>` checks New Game dictation, ticket-chat dictation and two-way voice on the tailnet
+preview as the QA creator, at 390×844. Read `sha` from `/ogm-build.json` on the preview and pass the same value in both
+browser runs. Omit `--sha` to use the build served when the command starts. It fails if the served SHA changes during
+the run. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
 conversation from Activity. The check replaces the microphone with recorded speech from
 `packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
@@ -853,15 +856,19 @@ conversation from Activity. The check replaces the microphone with recorded spee
    call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
-deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
-`assets-local/review/app/voice-e2e/<sha>/`, prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
+deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
+steps, socket tally and cost) in `assets-local/review/app/voice-e2e/<sha>/` for Chromium or `voice-e2e-webkit/<sha>/`
+for WebKit. It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
 call_s=<s>` (characters are the account's usage before and after, so another session at the same time counts too;
 `unknown` without `ELEVENLABS_API_KEY`) and ends with `exit=<n> qa-voice-e2e`. Each run spends ElevenLabs
 transcription and conversational-AI credits, so it runs only when voice code changes: `ogm-qa-review-hook` runs it after
-a deploy that touches a path in `ops/voice-paths` (the list CI's voice host job also reads), logs to
-`~/.local/state/ogm/qa/voice-e2e/<sha>.log`, cuts off a run that takes longer than `OGM_QA_TIMEOUT_SEC` (3600), and
-appends a `qa-voice-e2e failed` line to the attention file when it
-fails. Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed.
+a stack deploy that touches a path in `ops/voice-paths` (the list CI's voice host job also reads). The hook reports an
+incomplete check if the preview does not yet contain the changed voice frontend. Run both browsers once that preview
+is live. The hook names the evidence folders and logs by the 12-character preview SHA and appends the 12-character stack
+SHA when it differs. Logs are in `~/.local/state/ogm/qa/voice-e2e/` and `voice-webkit-e2e/`. The hook cuts off a run that
+takes longer than `OGM_QA_TIMEOUT_SEC` (3600) and appends a `qa-voice-e2e failed` line to the attention file on failure.
+Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed. Use reports with
+`deploymentVerified: true` as evidence for the marked SHA, and check all three step outcomes.
 
 `gm qa voice-e2e --target executor --browser webkit --sha <deployed sha>` checks the pinned Executor chat. It sends
 text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
@@ -872,11 +879,14 @@ instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE
 standard QA-role session is limited to build fixtures. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
-On the physical iPhone, sign in to production in Safari, open the pinned chat, and send text. Tap Voice, dictate, and
-tap Send. Tap Voice again, then Talk live. Speak twice and confirm each reply appears once in the journal and plays
-aloud. Tap Talk live again to return to dictation, then tap Close voice. On the UI library page, use Point at something
-to select and comment on a component. Confirm the posted comment has the component, crop, route, viewport, and build
-SHA, and check that the bar clears the bottom safe area.
+On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.
+
+1. Tap Voice, allow the microphone, dictate one line and tap Send. Confirm the full line appears in the chat.
+2. Tap Voice, then Talk live. Say one sentence and confirm the reply plays aloud.
+3. Tap Close voice and confirm the call ends and the reply stays in the chat. Record the result on the review card.
+
+For the separate Point at something check, select and comment on a UI library component. Confirm the posted comment
+has the component, crop, route, viewport and build SHA, and check that the bar clears the bottom safe area.
 
 ## Check the ticket chat round trip
 
@@ -941,6 +951,10 @@ and the check fails. With the setting on it sends nothing and passes.
 `ogm-qa-review-hook` runs it after every deploy, logs to `~/.local/state/ogm/qa/paid-apis/<sha>.log`, and appends a
 `qa-paid-apis failed` line to the attention file when a request is not refused. It ends with `exit=<n> qa-paid-apis`
 (0 refused, 1 not refused, 64 missing configuration).
+
+The canonical app and the trusted app previews in `OGM_PREVIEW_ORIGINS` use the creator voice routes. The API still
+checks the session and target. A request from the games origin, a sandboxed frame with `Origin: null`, or an unlisted
+browser origin stays subject to the gameplay setting.
 
 Nothing else on the host can reach a paid provider from a game: the games origin's CSP allows `connect-src 'self'`
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration

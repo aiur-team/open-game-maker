@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import { createGameRow, provisionGame } from '../../src/games/games.js';
 import { readQaState } from '../../src/qa/state.js';
+import { qaVoiceJobId } from '../../src/qa/voice.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
 describe('QA New Game cleanup', () => {
@@ -117,7 +117,7 @@ describe('QA New Game cleanup', () => {
     expect((await remove()).status).toBe(409);
     deps.db.update(schema.jobs).set({ state: 'cancelled' }).where(eq(schema.jobs.gameId, game.id)).run();
     expect((await remove()).status).toBe(409);
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db.update(schema.jobs).set({ kind: 'scope' }).where(eq(schema.jobs.gameId, game.id)).run();
     deps.db
       .insert(schema.gameDaemons)
@@ -132,20 +132,20 @@ describe('QA New Game cleanup', () => {
         createdAt: new Date().toISOString(),
       })
       .run();
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db.update(schema.gameDaemons).set({ status: 'stopped' }).where(eq(schema.gameDaemons.slug, game.slug!)).run();
     deps.db
       .update(schema.gameDaemons)
       .set({ repo: 'other/games' })
       .where(eq(schema.gameDaemons.slug, game.slug!))
       .run();
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db
       .update(schema.gameDaemons)
       .set({ repo: 'instance/games' })
       .where(eq(schema.gameDaemons.slug, game.slug!))
       .run();
-    const ticket = { jobId: 'j_qa-voice-cleanup-test', key: 'scope', repo: 'instance/games', issue: 42 };
+    const ticket = { jobId: qaVoiceJobId('cleanup-test'), key: 'scope', repo: 'instance/games', issue: 42 };
     deps.db
       .insert(schema.jobTickets)
       .values({ jobId: ticket.jobId, key: ticket.key, repo: ticket.repo, issueNumber: ticket.issue, sig: 'qa' })

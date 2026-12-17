@@ -28,6 +28,14 @@ for (const file of (await readdir(dist)).filter(
             else: { properties: { options: { type: 'array', minItems: 2 } } },
           },
         },
+        {
+          if: { anyOf: [{ required: ['approved_state'] }, { required: ['approved_media'] }] },
+          then: {
+            required: ['answer_source'],
+            properties: { status: { const: 'answered' } },
+            not: { required: ['approved_state', 'approved_media'] },
+          },
+        },
       ];
     }
     const output = `${JSON.stringify(

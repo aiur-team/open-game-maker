@@ -88,6 +88,10 @@ export type UserDirectory = {
 };
 export interface IssueStateWriter {
   close?(repo: string, issue: number): Promise<void>;
+  create?(
+    repo: string,
+    issue: { title: string; body: string; labels: string[] },
+  ): Promise<{ number: number; url: string }>;
   findByMarkers?(repo: string, jobId: string, key: string): Promise<{ number: number } | null>;
   setStateLabel(repo: string, issue: number, state: 'cancelled', prefix?: string): Promise<void>;
 }
@@ -144,6 +148,7 @@ export interface Registry {
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
+  reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
   // Provider readings for Energy (#1217); null leaves them out (tests, or no host to read).
   energyReadings: import('../energy/providers.js').ProviderReadings | null;
   // The production deploy log `deploy.sh` appends to (#1219); null leaves Netlify unknown.
@@ -175,6 +180,7 @@ export function createRegistry(): Registry {
     fidelityWriter: null,
     reviewHold: null,
     reviewLabels: null,
+    reviewProofRequired: null,
     energyReadings: null,
     energyNetlifyLog: null,
   };

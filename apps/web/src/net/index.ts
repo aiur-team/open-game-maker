@@ -40,7 +40,7 @@ export type RoomTransportOptions = {
 export type RoomConnection = {
   client: RoomClient;
   store: RoomStoreApi;
-  watcher: WatcherSync;
+  watcher?: WatcherSync;
   forwarding: BridgeForwarding;
   testHandle?: RoomTestHandle;
   /** Present only on a `protocol >= 2` room; today's v1 rooms never construct it. */
@@ -52,6 +52,8 @@ export type CreateRoomConnectionOptions = {
   roomsUrl: string;
   bridge: Pick<Bridge, 'send'>;
   store?: RoomStoreApi;
+  /** Defaults to synchronizing branch revisions. Disable when the pinned build supplies the design. */
+  syncDesign?: boolean;
   fetchGrant?: (roomId: string) => Promise<RoomGrant>;
   fetchSnapshot?: SnapshotFetcher;
   clientFactory?: RoomClientOptions['clientFactory'];
@@ -60,11 +62,14 @@ export type CreateRoomConnectionOptions = {
 
 export function createRoomConnection(options: CreateRoomConnectionOptions): RoomConnection {
   const store = options.store ?? createRoomStore();
-  const watcher = new WatcherSync({
-    bridge: options.bridge,
-    fetchSnapshot: options.fetchSnapshot ?? fetchDesignSnapshot,
-    store,
-  });
+  const watcher =
+    options.syncDesign === false
+      ? undefined
+      : new WatcherSync({
+          bridge: options.bridge,
+          fetchSnapshot: options.fetchSnapshot ?? fetchDesignSnapshot,
+          store,
+        });
   const client = new RoomClient({
     roomsUrl: options.roomsUrl,
     store,
@@ -91,7 +96,7 @@ export function createRoomConnection(options: CreateRoomConnectionOptions): Room
   };
   const removeWatcherMessages = client.subscribe((message) => {
     if (message.t === 'welcome') connectTransport(message.state);
-    if (store.getState().role !== 'peer') return;
+    if (watcher === undefined || store.getState().role !== 'peer') return;
     if (message.t === 'welcome') void watcher.onWelcome(message.state);
     if (message.t === 'design.tx') watcher.onTransaction(message.tx);
     if (message.t === 'resync') void watcher.onResync(message.fromRev);
@@ -111,7 +116,7 @@ export function createRoomConnection(options: CreateRoomConnectionOptions): Room
     async destroy(consented = true) {
       removeWatcherMessages();
       forwarding.detach();
-      watcher.stop();
+      watcher?.stop();
       switchboard?.close('connection closed');
       switchboard = undefined;
       await client.leave(consented, false);

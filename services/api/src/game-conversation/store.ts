@@ -79,7 +79,10 @@ export function saveAdmissionError(db: Db, thread: Thread, id: string, admission
     .run();
 }
 
-export function presentTurn(turn: Turn) {
+export function presentTurn(
+  turn: Turn,
+  ticket: { state: string; number: number | null; url: string | null } | null = null,
+) {
   return {
     seq: turn.seq,
     id: turn.id,
@@ -93,5 +96,6 @@ export function presentTurn(turn: Turn) {
       : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
+    ticket,
   };
 }
