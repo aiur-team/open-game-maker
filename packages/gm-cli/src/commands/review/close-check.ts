@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+import { realPathRecording } from '@ogm/contracts';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { hostEnv } from '../publish/index.js';
 
@@ -6,9 +9,11 @@ import { hostEnv } from '../publish/index.js';
 export const command: GmCommand = {
   name: 'review close-check',
   summary: 'check whether a review ticket may close',
-  usage: '<game> <ticket> <sha>',
-  flags: {},
-  async run(ctx, args) {
+  usage: '<game> <ticket> <sha> [--closing-comment <file>]',
+  flags: {
+    'closing-comment': { type: 'string', help: 'verified closing comment with a Real-path proof recording link' },
+  },
+  async run(ctx, args, flags) {
     if (
       args.length !== 3 ||
       !/^[a-z0-9][a-z0-9-]*$/u.test(args[0]!) ||
@@ -30,7 +35,21 @@ export const command: GmCommand = {
     const body: unknown = await response.json();
     if (!body || typeof body !== 'object' || !('allowed' in body) || typeof body.allowed !== 'boolean')
       throw new CommandError('review close check returned an invalid response');
-    ctx.out(body.allowed ? 'allowed' : 'blocked');
-    return body.allowed ? EXIT.ok : EXIT.failed;
+    let allowed = body.allowed;
+    if (!allowed && 'proofRequired' in body && body.proofRequired === true) {
+      const commentPath = flags['closing-comment'];
+      let comment = '';
+      if (typeof commentPath === 'string') {
+        try {
+          comment = await readFile(resolve(ctx.cwd, commentPath), 'utf8');
+        } catch {
+          throw new CommandError('cannot read the closing comment');
+        }
+      }
+      allowed = Boolean(realPathRecording(comment));
+      if (!allowed) ctx.err('The closing comment needs a Real-path proof: link to the verified recording.');
+    }
+    ctx.out(allowed ? 'allowed' : 'blocked');
+    return allowed ? EXIT.ok : EXIT.failed;
   },
 };

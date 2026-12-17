@@ -5,6 +5,11 @@ import { QaGitHubError } from './qa-new-game-gh-request.js';
 import type { GitHubRequest } from './qa-new-game-folder-github.js';
 
 type ObjectValue = Record<string, unknown>;
+const MISSING_INVENTORY = 'New Game decision inventory is missing from its game branch';
+const MEDIA_PENDING = 'New Game decision inventory has fewer than five media-backed decisions';
+const COMMANDS_PENDING = 'New Game has not raised five media-backed decisions as creator Commands';
+
+export class QaDecisionInventoryPendingError extends Error {}
 
 function object(value: unknown): ObjectValue {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
@@ -33,9 +38,11 @@ export function decisionInventoryFailure(value: unknown): string | null {
   )
     return 'New Game decision inventory contains an engineering-level choice';
   const mediaReady = inventory.filter((decision) => decision.options.every((option) => option.media));
-  if (mediaReady.length < 5) return 'New Game decision inventory has fewer than five media-backed decisions';
-  if (mediaReady.filter((decision) => decision.status === 'asked').length < 5)
-    return 'New Game has not raised five media-backed decisions as creator Commands';
+  if (mediaReady.length < 5) return MEDIA_PENDING;
+  const commands = new Set(
+    mediaReady.flatMap(({ status, command_id }) => (status === 'asked' && command_id ? [command_id] : [])),
+  );
+  if (commands.size < 5) return COMMANDS_PENDING;
   return null;
 }
 
@@ -53,9 +60,9 @@ export async function readNewGameDecisionInventory(repo: string, slug: string, r
       if (!(error instanceof QaGitHubError) || error.status !== 404) throw error;
     }
   }
-  if (!response) throw new Error('New Game decision inventory is missing from its game branch');
+  if (!response) throw new QaDecisionInventoryPendingError(MISSING_INVENTORY);
   if (response.encoding !== 'base64' || typeof response.content !== 'string' || !response.content.trim())
-    throw new Error('New Game decision inventory is missing from its game branch');
+    throw new Error(MISSING_INVENTORY);
   let inventory: unknown;
   try {
     inventory = JSON.parse(Buffer.from(response.content, 'base64').toString('utf8')) as unknown;
@@ -63,5 +70,6 @@ export async function readNewGameDecisionInventory(repo: string, slug: string, r
     throw new Error('New Game decision inventory is not valid JSON');
   }
   const failure = decisionInventoryFailure(inventory);
+  if (failure === MEDIA_PENDING || failure === COMMANDS_PENDING) throw new QaDecisionInventoryPendingError(failure);
   if (failure) throw new Error(failure);
 }

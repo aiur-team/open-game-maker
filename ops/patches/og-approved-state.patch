@@ -1,0 +1,28 @@
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -44,1 +44,14 @@
++# Approved rounds are compared against the prospective merge build and decisions at the trusted base.
++if [ $r = 0 ]; then
++  approval_gm="$HOME/ogm-stack/packages/gm-cli/dist/index.js"
++  if [ ! -f "${approval_gm%/index.js}/commands/check/approved-state.js" ]; then
++    echo "== approved-state: stack CLI needs rebuilding"
++    r=1
++  else
++    for g in $mine; do
++      (cd "$W" && node "$approval_gm" check approved-state --game "$g" --base "$base" --ci-built) || r=1
++    done
++  fi
++fi
++
+ # Design-parity gate (core #2064): a screen with an approved design source that this PR touches must match its design. PRs that touch none run nothing extra.
+--- og-affected-games.ts
++++ og-affected-games.ts
+@@ -15,6 +15,8 @@
+ for (const p of paths) {
+   const match = /^games\/([^/]+)\//.exec(p);
+   if (match) games.add(match[1]);
++  const inventory = /^docs\/([a-z0-9][a-z0-9-]*)\/decisions\.json$/.exec(p);
++  if (inventory) games.add(inventory[1]);
+ }
+ const changedOld = (old: Record<string, unknown>, next: Record<string, unknown>) =>
+   Object.keys(old).some((k) => !(k in next) || JSON.stringify(old[k]) !== JSON.stringify(next[k]));

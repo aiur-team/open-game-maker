@@ -45,6 +45,7 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
     waitFor: vi.fn(),
     isVisible: () => true,
     fill: vi.fn(),
+    or: () => ({ first: () => locator }),
   };
   const waitForReply = (index: number) => ({
     waitFor: async () => {
@@ -54,7 +55,11 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
   });
   const page = {
     goto: vi.fn(),
-    locator: vi.fn(() => ({ count: () => visibleReplies, first: () => waitForReply(0), nth: waitForReply })),
+    locator: vi.fn((selector: string) =>
+      selector === '.asset-browser-track'
+        ? { getByRole: () => ({ first: () => locator }) }
+        : { count: () => visibleReplies, first: () => waitForReply(0), nth: waitForReply },
+    ),
     getByRole: (_role: string, { name }: { name: string }) => {
       if (name === 'Send') return { click: send };
       if (name !== 'Make the plan') return locator;
@@ -89,7 +94,7 @@ describe('New Game QA receipt recording', () => {
     const run = newGameSteps(page, origin, vi.fn(), vi.fn());
 
     try {
-      await vi.waitFor(() => expect(page.locator).toHaveBeenCalled());
+      await vi.waitFor(() => expect(page.locator).toHaveBeenCalledWith('.talk-log .ogm-message-agent'));
       expect(send).not.toHaveBeenCalled();
     } finally {
       greet();
@@ -105,6 +110,20 @@ describe('New Game QA receipt recording', () => {
       requestId: 'j_123',
     });
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('captures the sound choice and Logo before Talk', async () => {
+    const { page } = submission();
+    const still = vi.fn();
+    await newGameSteps(page, origin, still, vi.fn());
+    expect(still.mock.calls.map(([name]) => name).slice(-6)).toEqual([
+      'sound',
+      'sound-pick',
+      'logo',
+      'talk',
+      'conversation',
+      'library',
+    ]);
   });
 
   it('records the game ID before letting the page continue admission', async () => {
