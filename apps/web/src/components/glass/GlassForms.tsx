@@ -29,6 +29,7 @@ export function GlassSegmented({
   appearance = 'default',
   spatialFocus,
   variant,
+  className,
 }: {
   label: string;
   value: string;
@@ -41,6 +42,7 @@ export function GlassSegmented({
   appearance?: 'default' | 'glossy' | 'icons' | 'touch-icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
+  className?: string;
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
@@ -51,6 +53,7 @@ export function GlassSegmented({
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
         rim === 'glass' && 'ogm-segment-glass-rim',
+        className,
       ]
         .filter(Boolean)
         .join(' ')}

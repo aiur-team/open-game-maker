@@ -1,3 +1,15 @@
+/* GameControls.dc.html:40 in the .rim frame: .ulist is not a pane, so it casts no shadow; .rim .ulist has a transparent
+   border and its rim is clipped by the list's own overflow, so the board shows no rim around it (glass.css:265,274-275). */
+.ulist.ogm-glass-pane {
+  overflow: hidden;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.ulist.ogm-glass-pane::before {
+  display: none;
+}
+
 /* GameControls.dc.html:23 and glass.css .ulist .t: a 16px display title that fills the row. */
 .game-control-name {
   flex: 1;

@@ -7,11 +7,11 @@ export function GameControlList({ rows }: { rows: ControlRow[] }) {
   if (!rows.length) return <p className="mf-note">No controls listed</p>;
 
   return (
-    <GlassUserList label="Game controls">
+    <GlassUserList label="Game controls" className="ulist">
       {rows.map(({ action, label, glyphs }) => (
         <li key={action}>
-          <GlassRow className="ogm-user-row game-control-row">
-            <span className="game-control-name">{label}</span>
+          <GlassRow className="ogm-user-row game-control-row u">
+            <span className="game-control-name grow t">{label}</span>
             {glyphs.length > 0 && (
               <span className="game-control-glyphs">
                 {glyphs.map((glyph) =>

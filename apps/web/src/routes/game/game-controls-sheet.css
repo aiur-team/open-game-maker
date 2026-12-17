@@ -1,6 +1,15 @@
-/* GameControls.dc.html:28-29 with glass.css .sheet and .scrim: the sheet starts 60px down, 10px from the other edges. */
-.game-controls-scrim {
+/* GameControls.dc.html:26-29: the frame holds the scrim and the sheet side by side, so the sheet's blur sees the game
+   through the scrim rather than only the scrim's fill. The sheet starts 60px down, 10px from the other edges. */
+.game-controls-frame {
+  position: fixed;
+  z-index: var(--ogm-component-overlay-z);
+  inset: 0;
   pointer-events: auto;
+}
+
+.game-controls-frame > .ogm-glass-scrim {
+  position: absolute;
+  z-index: auto;
 }
 
 .ogm-glass-sheet.game-controls-sheet {

@@ -9,7 +9,6 @@
   flex: none;
   width: calc(84px * var(--ogm-text-scale, 1));
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
-  white-space: nowrap;
 }
 
 .on-screen-controls-row[data-disabled] .on-screen-controls-label {

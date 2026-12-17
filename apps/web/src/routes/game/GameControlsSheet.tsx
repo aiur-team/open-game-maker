@@ -57,12 +57,13 @@ export function GameControlsSheet({
 
   return (
     <div
-      className="platform-pause-shade ogm-glass-scrim game-controls-scrim"
+      className="platform-pause-shade game-controls-frame g rim phone"
       data-gm-overlay-allowed
       data-gamepad-escape-target
     >
+      <div className="ogm-glass-scrim scrim" />
       <GlassSheet
-        className="mf platform-pause-dialog game-controls-sheet"
+        className="mf platform-pause-dialog game-controls-sheet sheet pane strong"
         modalTitleId={titleId}
         data-studio-menu-boundary
         onKeyDown={(event) => {
@@ -74,8 +75,8 @@ export function GameControlsSheet({
           }
         }}
       >
-        <header className="game-controls-header">
-          <GlassOrb ref={backRef} aria-label="Back" size="sm" onClick={onBack}>
+        <header className="game-controls-header gc-hd">
+          <GlassOrb ref={backRef} className="orb sm" aria-label="Back" size="sm" onClick={onBack}>
             <svg
               viewBox="0 0 24 24"
               width="18"
@@ -90,8 +91,10 @@ export function GameControlsSheet({
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </GlassOrb>
-          <h2 id={titleId}>Controls</h2>
-          <GlassOrb aria-label="Close" size="sm" onClick={onClose} disabled={resumeDisabled}>
+          <h2 id={titleId} className="h2">
+            Controls
+          </h2>
+          <GlassOrb className="orb sm" aria-label="Close" size="sm" onClick={onClose} disabled={resumeDisabled}>
             <svg
               viewBox="0 0 24 24"
               width="18"
@@ -107,7 +110,7 @@ export function GameControlsSheet({
           </GlassOrb>
         </header>
         <div className="game-controls-body">
-          <div className="game-controls-group">
+          <div className="game-controls-group grp">
             <OnScreenControls settings={settings} onChange={onChange} material="card" />
           </div>
           <GameControlList rows={rows} />
