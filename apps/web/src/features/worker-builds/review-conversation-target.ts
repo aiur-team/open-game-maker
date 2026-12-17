@@ -1,12 +1,58 @@
 import type { ReviewCommand } from './review-command';
+import type { SentReview } from './useAnsweredReviews';
+import type { WorkerReview } from './useWorkerReviews';
+import { rememberPreviewHistory } from './preview-history';
+
+export type RecentTicketAnswer = (
+  | { kind: 'command'; command: ReviewCommand; review: SentReview; at: string; previousLedgerIds?: string[] }
+  | { kind: 'round' | 'preview'; id: string; title: string; choice: string; at?: string }
+) & { sessionId?: string };
 
 export type ConversationTarget = (
   { gameId: string; ticket: string; title: string } | { source: 'core'; daemon?: 'pc'; ticket: string; title: string }
-) & { decisionChoice?: string };
+) & { recentAnswer?: RecentTicketAnswer };
 
-export function commandConversation(command: ReviewCommand, decisionChoice?: string): ConversationTarget | undefined {
+export function commandConversation(
+  command: ReviewCommand,
+  review: SentReview,
+  sessionId?: string,
+): ConversationTarget | undefined {
   if (!command.ticket) return undefined;
+  const recentAnswer = { kind: 'command' as const, command, review, at: new Date().toISOString(), sessionId };
   return 'source' in command
-    ? { source: 'core', daemon: command.daemon, ticket: command.ticket, title: command.title, decisionChoice }
-    : { gameId: command.game_id, ticket: command.ticket, title: command.title, decisionChoice };
+    ? { source: 'core', daemon: command.daemon, ticket: command.ticket, title: command.title, recentAnswer }
+    : { gameId: command.game_id, ticket: command.ticket, title: command.title, recentAnswer };
+}
+
+export function recentReviewAnswer(review: WorkerReview, choice: string, sessionId?: string): RecentTicketAnswer {
+  const ticket = review.kind === 'standalone-preview' ? review.preview.ticket : review.round.ticket;
+  return {
+    kind: review.kind === 'standalone-preview' ? 'preview' : 'round',
+    id: review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id,
+    title:
+      review.kind === 'standalone-preview'
+        ? (review.preview.title ?? `Ticket ${ticket}`)
+        : (review.round.question ?? `Ticket ${ticket}`),
+    choice,
+    at: new Date().toISOString(),
+    sessionId,
+  };
+}
+
+export function reviewConversation(
+  review: WorkerReview,
+  choice?: string,
+  sessionId?: string,
+  creatorId?: string,
+): ConversationTarget {
+  const ticket = review.kind === 'standalone-preview' ? review.preview.ticket : review.round.ticket;
+  const recentAnswer = choice ? recentReviewAnswer(review, choice, sessionId) : undefined;
+  if (creatorId && recentAnswer?.kind === 'preview')
+    rememberPreviewHistory(creatorId, sessionId, review.gameId, ticket, recentAnswer);
+  return {
+    gameId: review.gameId,
+    ticket,
+    title: review.kind === 'standalone-preview' ? (review.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+    ...(recentAnswer ? { recentAnswer } : {}),
+  };
 }

@@ -1,10 +1,11 @@
 import type { CommandReviewEntry } from '@ogm/contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import { queryClient } from '../../app/query';
 import { commandSource, type ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
+import { decisionIdentity } from './useHistorySending';
 
 const storageKey = 'ogm:answered-review-commands';
 const gameIdsStorageKey = 'ogm:answered-review-game-ids';
@@ -23,6 +24,7 @@ export type SessionAnsweredCommand = {
   at?: string;
   localChoice?: boolean;
   awaitingLedger?: boolean;
+  previousLedgerIds?: string[];
 };
 
 export function scopedAnswerKey(creatorId: string, sessionId?: string): string {
@@ -35,12 +37,16 @@ export function rememberScopedAnswer(
   command: ReviewCommand,
   review: SentReview,
   awaitingLedger = false,
+  localChoice = true,
+  previousLedgerIds?: string[],
 ) {
   const key = scopedAnswerKey(creatorId, sessionId);
   try {
     sessionStorage.setItem(
       key,
-      JSON.stringify(appendAnswer(readSessionCommands(key), command, review, true, awaitingLedger)),
+      JSON.stringify(
+        appendAnswer(readSessionCommands(key), command, review, localChoice, awaitingLedger, previousLedgerIds),
+      ),
     );
   } catch {
     /* Persistence is best effort. */
@@ -88,6 +94,7 @@ export function useAnsweredReviews(
   );
   const [knownGameIds, setKnownGameIds] = useState<string[]>(() => readKnownGameIds(gameStorage));
   const [ledgerPages, setLedgerPages] = useState<Record<string, CommandReviewEntry[]>>({});
+  const ledgerSnapshots = useRef(new Map<string, string[] | undefined>());
   const visibleGameIds = commands.filter((command) => !('source' in command)).map(commandSource);
   const gameIds = Array.from(
     new Set([
@@ -152,16 +159,15 @@ export function useAnsweredReviews(
       .filter((review) => withinScope(scope, gameId, review.ticket, review.job_id))
       .map((review) => ({ id: review.id, gameId, review })),
   );
+  const snapshotCommand = (command: ReviewCommand) =>
+    ledgerSnapshots.current.set(commandKey(command), snapshotLedger(ledgerPages, command));
   const rememberCommand = (command: ReviewCommand, review?: SentReview, awaitingLedger = false) => {
-    setSessionAnsweredCommands((previous) => {
-      const next = appendAnswer(previous, command, review, awaitingLedger, awaitingLedger);
-      try {
-        sessionStorage.setItem(commandStorage, JSON.stringify(next));
-      } catch {
-        /* Persistence is best effort. */
-      }
-      return next;
-    });
+    const key = commandKey(command);
+    const previousLedgerIds = ledgerSnapshots.current.get(key);
+    ledgerSnapshots.current.delete(key);
+    setSessionAnsweredCommands((previous) =>
+      persistSessionAnswer(commandStorage, previous, command, review, awaitingLedger, previousLedgerIds),
+    );
   };
   return {
     savedCommands,
@@ -169,7 +175,38 @@ export function useAnsweredReviews(
       withinScope(scope, commandSource(command), command.ticket, command.job_id),
     ),
     rememberCommand,
+    snapshotCommand,
   };
+}
+
+function commandKey(command: ReviewCommand): string {
+  return JSON.stringify([commandSource(command), ...decisionIdentity(command)]);
+}
+
+function snapshotLedger(
+  ledgerPages: Record<string, CommandReviewEntry[]>,
+  command: ReviewCommand,
+): string[] | undefined {
+  return ledgerPages[commandSource(command)]
+    ?.filter((entry) => entry.decision_id === command.decision_id)
+    .map((entry) => entry.id);
+}
+
+function persistSessionAnswer(
+  key: string,
+  previous: SessionAnsweredCommand[],
+  command: ReviewCommand,
+  review: SentReview | undefined,
+  awaitingLedger: boolean,
+  previousLedgerIds?: string[],
+): SessionAnsweredCommand[] {
+  const next = appendAnswer(previous, command, review, awaitingLedger, awaitingLedger, previousLedgerIds);
+  try {
+    sessionStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    /* Persistence is best effort. */
+  }
+  return next;
 }
 
 function appendAnswer(
@@ -178,11 +215,15 @@ function appendAnswer(
   review?: SentReview,
   localChoice = false,
   awaitingLedger = false,
+  previousLedgerIds?: string[],
 ): SessionAnsweredCommand[] {
   return [
     ...previous.filter(
       ({ command: prior }) =>
         commandSource(prior) !== commandSource(command) ||
+        prior.ticket !== command.ticket ||
+        prior.job_id !== command.job_id ||
+        prior.command_id !== command.command_id ||
         prior.decision_id !== command.decision_id ||
         prior.version !== command.version,
     ),
@@ -192,6 +233,7 @@ function appendAnswer(
       at: new Date().toISOString(),
       ...(localChoice ? { localChoice } : {}),
       ...(awaitingLedger ? { awaitingLedger } : {}),
+      ...(previousLedgerIds ? { previousLedgerIds } : {}),
     },
   ];
 }

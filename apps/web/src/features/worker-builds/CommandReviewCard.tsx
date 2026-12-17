@@ -22,28 +22,29 @@ import { TicketScenes } from './TicketScenes';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
 import './review-sheet.css';
-
 // Mirrors `nextRung` in the contracts, which the web bundle does not import at runtime.
 const nextRung = (phase: FidelityPhase): CommandAdvance =>
   phase === 'mock' ? 'prototype' : phase === 'prototype' ? 'build' : 'ship';
-
+type CommandReviewCardProps = {
+  command: ReviewCommand;
+  onAnswered(review: SentReview): void;
+  onLedgerPending?(review: SentReview): void;
+  ticketState?: string;
+  onSend?: { start?(review: SentReview): void; result?(review: SentReview, pending: boolean): void; settled?(): void };
+  onSendingChange?(sending: boolean): void;
+  readOnly?: boolean;
+  creatorId?: string;
+};
 export function CommandReviewCard({
   command,
   onAnswered,
   onLedgerPending,
   ticketState,
+  onSend,
   onSendingChange,
   readOnly = false,
   creatorId,
-}: {
-  command: ReviewCommand;
-  onAnswered(review: SentReview): void;
-  onLedgerPending?(review: SentReview): void;
-  ticketState?: string;
-  onSendingChange?(sending: boolean): void;
-  readOnly?: boolean;
-  creatorId?: string;
-}) {
+}: CommandReviewCardProps) {
   const [note, setNote] = useState('');
   const draftRef = useRef<ComposerElement | null>(null);
   const [dictationSession] = useState(() => crypto.randomUUID());
@@ -116,15 +117,12 @@ export function CommandReviewCard({
     explicitChoice?: string,
   ) => {
     const submittedVersion = command.version;
+    const phase = advance ? `Approved → ${RUNG_LABEL[advance]}` : undefined;
+    const choice = [commandChoice(command, review.likes, optionId), explicitChoice, phase].filter(Boolean).join(' · ');
+    const submittedReview = { ...review, optionId, ...(advance ? { advance } : {}), ...(choice ? { choice } : {}) };
+    onSend?.start?.(submittedReview);
     setSending(true);
     setError(undefined);
-    const choice = [
-      commandChoice(command, review.likes, optionId),
-      explicitChoice,
-      advance ? `Approved → ${RUNG_LABEL[advance]}` : undefined,
-    ]
-      .filter(Boolean)
-      .join(' · ');
     try {
       const result = await api<{ advanced?: boolean }>(
         commandPath(command, `/${encodeURIComponent(command.decision_id)}/answer`),
@@ -141,20 +139,28 @@ export function CommandReviewCard({
           },
         },
       );
-      if (!mounted.current || currentVersion.current !== submittedVersion) return;
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
-        queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
-      ]);
+      onSend?.result?.(submittedReview, false);
       if (!mounted.current || currentVersion.current !== submittedVersion) return;
       setAdvanceFailed(result?.advanced === false);
       setSaved(true);
       setSavedChoice(choice || undefined);
       setPicking(undefined);
-      onAnswered({ ...review, optionId, ...(advance ? { advance } : {}), ...(choice ? { choice } : {}) });
+      onAnswered(submittedReview);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
+      ]);
     } catch (error) {
-      if (!mounted.current || currentVersion.current !== submittedVersion) return;
       const body = error instanceof ApiError ? error.body : null;
+      const ledgerPending =
+        error instanceof ApiError &&
+        error.status === 503 &&
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        body.error === 'review_ledger_pending';
+      if (ledgerPending) onSend?.result?.(submittedReview, true);
+      if (!mounted.current || currentVersion.current !== submittedVersion) return;
       const held =
         body &&
         typeof body === 'object' &&
@@ -164,18 +170,11 @@ export function CommandReviewCard({
             typeof body.error === 'object' &&
             'code' in body.error &&
             body.error.code === 'review_ticket_held'));
-      const ledgerPending =
-        error instanceof ApiError &&
-        error.status === 503 &&
-        body &&
-        typeof body === 'object' &&
-        'error' in body &&
-        body.error === 'review_ledger_pending';
       if (ledgerPending) {
         setSaved(true);
         setSavedChoice(choice || undefined);
         setPicking(undefined);
-        onLedgerPending?.({ ...review, optionId, ...(advance ? { advance } : {}), ...(choice ? { choice } : {}) });
+        onLedgerPending?.(submittedReview);
       }
       setError(
         held
@@ -187,10 +186,10 @@ export function CommandReviewCard({
       if (throwOnError) throw error;
     } finally {
       setSending(false);
+      onSend?.settled?.();
     }
   };
   const rows = matrixRows(command.options);
-  // An original is shown for comparison, never voted on.
   const candidates = command.options.filter((option) => !isOriginal(option));
   const likes = candidates.filter(({ id }) => votes[id] === 'like').map(({ id }) => id);
   const dislikes = candidates.filter(({ id }) => votes[id] === 'dislike');

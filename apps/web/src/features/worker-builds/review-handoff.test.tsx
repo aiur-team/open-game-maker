@@ -4,14 +4,19 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { ReviewInbox } from './ReviewInbox';
+import { clearHistorySending } from './useHistorySending';
 
 const api = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'creator' }, session: { id: 'session' } } }),
+}));
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api,
 }));
 afterEach(() => {
   cleanup();
+  clearHistorySending();
   queryClient.clear();
   vi.clearAllMocks();
 });
@@ -42,7 +47,20 @@ it('sends the selected option and note together and opens its ticket conversatio
   };
   render(
     <QueryClientProvider client={queryClient}>
-      <ReviewInbox reviews={[]} commands={[command]} creatorId="creator" onClose={() => {}} />
+      <ReviewInbox
+        reviews={[]}
+        commands={[command]}
+        creatorId="creator"
+        answerScope={{
+          scope: 'game',
+          context: { gameId: 'g' },
+          games: ['g'],
+          creatorId: 'creator',
+          sessionId: 'session',
+          includeLedger: true,
+        }}
+        onClose={() => {}}
+      />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: Blue' }));
@@ -72,7 +90,8 @@ it('sends the selected option and note together and opens its ticket conversatio
       }),
     ),
   );
-  expect(await screen.findByText(/More contrast/)).toBeVisible();
+  const picked = await screen.findByText('Picked Blue');
+  expect(picked.closest('.worker-review-answered')).toHaveTextContent('Which?');
   const working = screen.getByRole('status');
   expect(working).toHaveTextContent('Working');
   expect(working).toHaveClass('ogm-glass-chat-step');

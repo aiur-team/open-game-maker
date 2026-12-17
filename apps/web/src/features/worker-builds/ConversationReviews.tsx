@@ -1,13 +1,30 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { CommandReviewEntry, GameCommandsPage } from '@ogm/contracts';
+import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
-import { RoundCard, type Round } from '../../routes/review/RoundReviews';
-import { PreviewCard } from '../../routes/review/PreviewReviews';
-import { CommandReviewCard } from './CommandReviewCard';
-import { AnsweredReviewCard } from './AnsweredReviewCard';
-import { ledgerChoice, ledgerSummary } from './decision-choice';
-import { useWorkerReviews } from './useWorkerReviews';
+import { useSession } from '../../lib/api/session';
+import type { Round } from '../../routes/review/RoundReviews';
+import { taskHistory } from '../game-menu/taskHistory';
+import {
+  addCompletedAnswers,
+  commandHistoryEntries,
+  completedHistoryCommand,
+  snapshotHistoryCommand,
+  type CommandSnapshot,
+} from './history-command-state';
+import { ConversationReviewRows } from './ConversationReviewRows';
+import { commandSource } from './review-command';
+import { readPreviewHistory, rememberPreviewHistory } from './preview-history';
+import { recentReviewAnswer, type RecentTicketAnswer } from './review-conversation-target';
+import {
+  readSessionCommands,
+  rememberScopedAnswer,
+  scopedAnswerKey,
+  type SentReview,
+  type SessionAnsweredCommand,
+} from './useAnsweredReviews';
+import { useWorkerReviews, type WorkerReview } from './useWorkerReviews';
+import { decisionIdentity, historySendScope, useHistorySending } from './useHistorySending';
 import './review-inbox.css';
 import '../commands-inbox/review-deck.css';
 import '../commands-inbox/review-glass.css';
@@ -21,6 +38,7 @@ export function ConversationReviews({
   inline = false,
   showEmpty = false,
   visible = true,
+  recentAnswer,
   onAnswered,
 }: {
   gameId: string;
@@ -30,8 +48,10 @@ export function ConversationReviews({
   inline?: boolean;
   showEmpty?: boolean;
   visible?: boolean;
+  recentAnswer?: RecentTicketAnswer;
   onAnswered?(): void;
 }) {
+  const { data: session } = useSession();
   const commands = useQuery({
     queryKey: ['conversation-commands', creatorId, gameId],
     enabled: Boolean(creatorId),
@@ -57,27 +77,139 @@ export function ConversationReviews({
     refetchInterval: 30_000,
     retry: false,
   });
+  const scopeKey = JSON.stringify(['game', creatorId, session?.user?.id, session?.session?.id, gameId, ticket, jobId]);
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+  const [inlineAnswer, setInlineAnswer] = useState<{ scope: string; answer: RecentTicketAnswer }>();
+  const lockScope = historySendScope(creatorId, session?.session?.id, gameId, ticket, jobId);
+  const { sending, answers: completed, retain, release, complete } = useHistorySending<GameCommand>(lockScope);
+  const commandSnapshots = useRef(new Map<string, CommandSnapshot>());
+  const currentAnswer = inlineAnswer?.scope === scopeKey ? inlineAnswer.answer : recentAnswer;
+  const snapshotCommand = (command: GameCommand, review: SentReview) => {
+    snapshotHistoryCommand(
+      commandSnapshots.current,
+      scopeKey,
+      command,
+      review,
+      ledger.isSuccess ? answered : undefined,
+    );
+    retain(command);
+  };
+  const rememberCommand = (command: GameCommand, review: SentReview, pending: boolean) => {
+    const key = JSON.stringify([scopeKey, ...decisionIdentity(command)]);
+    const previousLedgerIds = commandSnapshots.current.get(key)?.previousLedgerIds;
+    commandSnapshots.current.delete(key);
+    if (creatorId && session?.user?.id === creatorId) {
+      rememberScopedAnswer(
+        creatorId,
+        session.session?.id,
+        { ...command, game_id: gameId, game_title: '' },
+        review,
+        pending,
+        pending,
+        previousLedgerIds,
+      );
+      complete(completedHistoryCommand(command, gameId, review, pending, previousLedgerIds));
+    }
+    if (currentScope.current === scopeKey) {
+      void commands.refetch();
+      void ledger.refetch();
+    }
+  };
+  const rememberReview = (review: WorkerReview, choice?: string) => {
+    if (choice) {
+      const answer = recentReviewAnswer(review, choice, session?.session?.id);
+      if (answer.kind === 'preview' && creatorId && session?.user?.id === creatorId)
+        rememberPreviewHistory(creatorId, session.session?.id, gameId, ticket, answer);
+      setInlineAnswer({ scope: scopeKey, answer });
+    }
+    void history.refetch();
+    onAnswered?.();
+  };
   const answered = (ledger.data?.reviews ?? []).filter(
     (item) => item.ticket === ticket || (!item.ticket && !!jobId && item.job_id === jobId),
   );
+  const sessionAnswers =
+    creatorId && session?.user?.id === creatorId
+      ? readSessionCommands(scopedAnswerKey(creatorId, session.session?.id))
+      : [];
+  if (creatorId && session?.user?.id === creatorId) addCompletedAnswers(sessionAnswers, completed);
+  addRecentAnswer(
+    sessionAnswers,
+    currentAnswer,
+    Boolean(creatorId && session?.user?.id === creatorId),
+    session?.session?.id,
+  );
+  const pastAnswers = taskHistory({ gameId, ticket, jobId }, [], answered, [], sessionAnswers);
+  const recentReview =
+    creatorId &&
+    session?.user?.id === creatorId &&
+    currentAnswer?.sessionId === session.session?.id &&
+    (currentAnswer?.kind === 'round' || currentAnswer?.kind === 'preview')
+      ? currentAnswer
+      : undefined;
+  const savedPreviews =
+    creatorId && session?.user?.id === creatorId
+      ? readPreviewHistory(creatorId, session.session?.id, gameId, ticket)
+      : [];
+  const recorded =
+    recentReview?.kind === 'round'
+      ? history.data?.rounds.some((round) => round.id === recentReview.id && Boolean(round.verdict))
+      : history.data?.previewChanges?.some((change) => change.id === recentReview?.id);
   const list = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const entries = [
-    ...(commands.data?.commands ?? [])
-      .filter(
-        (item) =>
-          (item.ticket === ticket || (!item.ticket && !!jobId && item.job_id === jobId)) &&
-          !answered.some((review) => review.decision_id === item.decision_id),
-      )
-      .map((item) => ({ kind: 'command' as const, at: item.opened_at, item })),
+    ...commandHistoryEntries({
+      commands: commands.data?.commands ?? [],
+      sending,
+      answers: sessionAnswers,
+      snapshots: commandSnapshots.current,
+      ledger: answered,
+      gameId,
+      ticket,
+      jobId,
+      scope: scopeKey,
+    }),
     ...reviews.reviews
       .filter((item) => (item.kind === 'standalone-preview' ? item.preview.ticket : item.round.ticket) === ticket)
+      .filter((item) =>
+        item.kind === 'standalone-preview'
+          ? !history.data?.previewChanges?.some((change) => change.id === item.preview.buildId)
+          : !history.data?.rounds.some((round) => round.id === item.round.id && Boolean(round.verdict)),
+      )
+      .filter(
+        (item) =>
+          item.kind !== 'standalone-preview' || !savedPreviews.some((answer) => answer.id === item.preview.buildId),
+      )
+      .filter(
+        (item) =>
+          !recentReview ||
+          (recentReview.kind === 'round'
+            ? item.kind === 'standalone-preview' || item.round.id !== recentReview.id
+            : item.kind !== 'standalone-preview' || item.preview.buildId !== recentReview.id),
+      )
       .map((item) => ({
         kind: 'review' as const,
         at: item.kind === 'standalone-preview' ? item.preview.createdAt : (item.round.postedAt ?? ''),
         item,
       })),
-    ...answered.map((item) => ({ kind: 'answered' as const, at: item.at, item })),
+    ...pastAnswers.map((item) => ({ kind: 'answered' as const, at: item.at, item })),
+    ...(recentReview && !recorded
+      ? [
+          {
+            kind: 'recent-answer' as const,
+            at: recentReview.at ?? '',
+            item: recentReview,
+          },
+        ]
+      : []),
+    ...savedPreviews
+      .filter(
+        (answer) =>
+          !(recentReview?.kind === 'preview' && recentReview.id === answer.id) &&
+          !history.data?.previewChanges?.some((change) => change.id === answer.id),
+      )
+      .map((item) => ({ kind: 'recent-answer' as const, at: item.at ?? '', item })),
     ...(history.data?.previewChanges ?? []).map((item) => ({
       kind: 'changed-preview' as const,
       at: item.postedAt,
@@ -86,12 +218,11 @@ export function ConversationReviews({
     ...(history.data?.rounds ?? [])
       .filter(
         (round) =>
-          !round.decisionIds?.some((id) => answered.some((entry) => entry.decision_id === id)) &&
-          (round.verdict ||
-            (!reviews.loading &&
-              !reviews.error &&
-              !!creatorId &&
-              !reviews.reviews.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id))),
+          round.verdict ||
+          (!reviews.loading &&
+            !reviews.error &&
+            !!creatorId &&
+            !reviews.reviews.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id)),
       )
       .map((item) => ({ kind: 'answered-round' as const, at: item.postedAt ?? item.verdictAt ?? '', item })),
   ].sort((a, b) => a.at.localeCompare(b.at));
@@ -109,86 +240,20 @@ export function ConversationReviews({
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
       }}
     >
-      {entries.map((entry) => {
-        if (entry.kind === 'changed-preview')
-          return (
-            <AnsweredReviewCard
-              key={`changed-preview:${entry.item.id}`}
-              title={`Ticket ${ticket}`}
-              summary="Changed per notes"
-            />
-          );
-        if (entry.kind === 'command')
-          return (
-            <CommandReviewCard
-              key={`command:${entry.item.decision_id}`}
-              command={{ ...entry.item, game_id: gameId, game_title: '' }}
-              creatorId={creatorId}
-              onAnswered={() => {
-                void commands.refetch();
-                void ledger.refetch();
-                onAnswered?.();
-              }}
-            />
-          );
-        if (entry.kind === 'answered')
-          return (
-            <AnsweredReviewCard
-              key={`answered:${entry.item.id}`}
-              title={entry.item.title}
-              choice={ledgerChoice(entry.item)}
-              summary={ledgerSummary(entry.item)}
-            />
-          );
-        if (entry.kind === 'answered-round')
-          return (
-            <AnsweredReviewCard
-              key={`answered-round:${entry.item.id}`}
-              title={entry.item.question ?? `Ticket ${ticket}`}
-              choice={
-                entry.item.verdict === 'approved'
-                  ? 'Looks right'
-                  : entry.item.verdict === 'needs_work'
-                    ? 'Needs work'
-                    : entry.item.verdict === 'kill'
-                      ? 'Stopped'
-                      : undefined
-              }
-              summary={
-                entry.item.verdict === 'approved'
-                  ? 'Approved'
-                  : entry.item.verdict === 'needs_work'
-                    ? entry.item.changedPerNotesSha
-                      ? 'Changed per notes'
-                      : 'Needs work'
-                    : entry.item.verdict === 'kill'
-                      ? 'Stopped'
-                      : entry.item.verdict === 'dismissed'
-                        ? 'Dismissed'
-                        : 'Superseded'
-              }
-            />
-          );
-        const review = entry.item;
-        return review.kind === 'round' ? (
-          <RoundCard
-            key={`round:${review.round.id}`}
-            gameId={gameId}
-            round={review.round}
-            creatorId={creatorId}
-            onAnswered={onAnswered}
-          />
-        ) : (
-          <PreviewCard
-            key={`preview:${review.preview.buildId}`}
-            gameId={gameId}
-            creatorId={creatorId}
-            preview={review.preview}
-            onAnswered={onAnswered}
-            {...(review.kind === 'preview' ? { roundId: review.round.id, media: review.round.media } : {})}
-          />
-        );
-      })}
+      <ConversationReviewRows
+        entries={entries}
+        scopeKey={scopeKey}
+        gameId={gameId}
+        ticket={ticket}
+        creatorId={creatorId}
+        recentReview={recentReview}
+        savedPreviews={savedPreviews}
+        onCommandStart={snapshotCommand}
+        onCommandFinish={release}
+        onCommandAnswer={rememberCommand}
+        onReviewAnswer={rememberReview}
+        onAnswered={onAnswered}
+      />
       {(!inline || showEmpty) &&
         !entries.length &&
         !commands.isLoading &&
@@ -204,4 +269,26 @@ export function ConversationReviews({
       )}
     </div>
   );
+}
+
+function addRecentAnswer(
+  answers: SessionAnsweredCommand[],
+  recent: RecentTicketAnswer | undefined,
+  authorized: boolean,
+  sessionId?: string,
+) {
+  if (
+    recent?.kind === 'command' &&
+    authorized &&
+    recent.sessionId === sessionId &&
+    !answers.some(
+      ({ command }) =>
+        commandSource(command) === commandSource(recent.command) &&
+        command.ticket === recent.command.ticket &&
+        command.command_id === recent.command.command_id &&
+        command.decision_id === recent.command.decision_id &&
+        command.version === recent.command.version,
+    )
+  )
+    answers.push(recent);
 }

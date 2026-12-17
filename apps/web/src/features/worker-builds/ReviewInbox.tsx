@@ -2,17 +2,28 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'r
 import {
   commandPath,
   commandSource,
+  liveCommandForLedger,
+  hasReviewMedia,
+  hasUnsupportedCorePlayable,
   targetPath,
   targetSource,
   type ReviewCommand,
   type ReviewTarget,
 } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
-import { CommandReviewCard } from './CommandReviewCard';
+import { InboxCommand } from './InboxCommand';
+import { sameDecisionLineage } from './useHistorySending';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { commandConversation } from './review-conversation-target';
-import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
+import { commandConversation, reviewConversation } from './review-conversation-target';
+import {
+  ReviewInboxAnswers,
+  buildAnswerRows,
+  keyOf,
+  commandKey,
+  commandLineageKey,
+  sentSummary,
+} from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
@@ -87,7 +98,7 @@ export function ReviewInbox({
   const busy = sending;
   const [target, setTarget] = useState<ReviewTarget | undefined>(initialTarget);
   const answeredReviewData = useAnsweredReviews(reviews, commands, answerScope);
-  const { savedCommands, sessionAnsweredCommands, rememberCommand } = answeredReviewData;
+  const { savedCommands, sessionAnsweredCommands, rememberCommand, snapshotCommand } = answeredReviewData;
   const answeredReviews = reviews.filter((review) => answered.has(keyOf(review)));
   const answeredCommands = commands.filter((item) => answered.has(commandKey(item)));
   const pendingReviews = reviews.filter((review) => !answered.has(keyOf(review)));
@@ -121,9 +132,7 @@ export function ReviewInbox({
         : [],
     ),
     ...pendingCommands.flatMap((item) =>
-      readOnlyReviewGames.includes(commandSource(item)) ||
-      item.text_only ||
-      item.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable)
+      readOnlyReviewGames.includes(commandSource(item)) || hasReviewMedia(item)
         ? []
         : [commandPath(item, `/${encodeURIComponent(item.decision_id)}/missing-media`)],
     ),
@@ -151,14 +160,13 @@ export function ReviewInbox({
       entry?.kind === 'command'
         ? entry.item
         : entry?.kind === 'saved-command'
-          ? commands.find(
-              (item) => commandSource(item) === entry.item.gameId && item.decision_id === entry.item.review.decision_id,
-            )
+          ? liveCommandForLedger(commands, entry.item.gameId, entry.item.review)
           : entry?.kind === 'session-command'
             ? commands.find(
                 (item) =>
                   commandSource(item) === commandSource(entry.item.command) &&
-                  item.decision_id === entry.item.command.decision_id,
+                  sameDecisionLineage(item, entry.item.command) &&
+                  item.version > entry.item.command.version,
               )
             : undefined,
     );
@@ -212,9 +220,7 @@ export function ReviewInbox({
       }
     } else if (command && !answered.has(commandKey(command))) {
       const replacement =
-        commands.find(
-          (item) => commandSource(item) === commandSource(command) && item.decision_id === command.decision_id,
-        ) ??
+        commands.find((item) => commandSource(item) === commandSource(command) && sameDecisionLineage(item, command)) ??
         (command.ticket
           ? commands.find((item) => commandSource(item) === commandSource(command) && item.ticket === command.ticket)
           : undefined);
@@ -297,7 +303,7 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  if (command && 'source' in command && command.options.some((option) => option.playable)) {
+  if (command && hasUnsupportedCorePlayable(command)) {
     return (
       <ReviewDialog
         embedded={embedded}
@@ -319,13 +325,7 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  if (
-    command &&
-    (command.text_only ||
-      command.options.every(
-        ({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable,
-      ))
-  ) {
+  if (command && hasReviewMedia(command)) {
     return (
       <ReviewDialog
         embedded={embedded}
@@ -348,11 +348,13 @@ export function ReviewInbox({
             </p>
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
-          <CommandReviewCard
+          <InboxCommand
             onLedgerPending={(review) => rememberCommand(command, review, true)}
-            key={`${commandSource(command)}:${command.decision_id}`}
+            key={commandLineageKey(command)}
             command={command}
             creatorId={creatorId}
+            sessionId={answerScope?.sessionId}
+            onSendStart={() => snapshotCommand(command)}
             readOnly={readOnlyReviewGames.includes(commandSource(command))}
             onSendingChange={setSending}
             ticketState={
@@ -361,7 +363,7 @@ export function ReviewInbox({
             onAnswered={(review) => {
               setAnswered((seen) => new Set(seen).add(commandKey(command)));
               rememberCommand(command, review);
-              const target = commandConversation(command, review.choice);
+              const target = commandConversation(command, review, answerScope?.sessionId);
               if (target) setConversation(target);
             }}
           />
@@ -436,12 +438,7 @@ export function ReviewInbox({
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
     setAnsweredTickets((previous) => new Set(previous).add(`${current.gameId}:${ticket}`));
-    setConversation({
-      gameId: current.gameId,
-      ticket,
-      title: current.kind === 'standalone-preview' ? (current.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
-      decisionChoice,
-    });
+    setConversation(reviewConversation(current, decisionChoice, answerScope?.sessionId, creatorId));
   };
   return (
     <ReviewDialog

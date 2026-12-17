@@ -1,7 +1,16 @@
-import type { CreatorCommand, GameCommand } from '@ogm/contracts';
+import type { CommandReviewEntry, CreatorCommand, GameCommand } from '@ogm/contracts';
 // `daemon: 'pc'` marks a Command held by the PC's core daemon rather than the NUC's.
 export type CoreReviewCommand = GameCommand & { source: 'core'; daemon?: 'pc' };
 export type ReviewCommand = CreatorCommand | CoreReviewCommand;
+export function hasReviewMedia(command: Pick<GameCommand, 'text_only' | 'options'>): boolean {
+  return Boolean(
+    command.text_only ||
+    command.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable),
+  );
+}
+export function hasUnsupportedCorePlayable(command: ReviewCommand): boolean {
+  return 'source' in command && command.options.some((option) => option.playable);
+}
 export function readOnlyGameIds(
   games: readonly { id: string; ownerId: string }[],
   userId: string | undefined,
@@ -19,6 +28,16 @@ export function withoutGameCommands<T extends { decision_id: string }>(
 export function commandSource(command: ReviewCommand): string {
   if (!('source' in command)) return command.game_id;
   return command.daemon === 'pc' ? 'core:pc' : 'core';
+}
+export function liveCommandForLedger(commands: readonly ReviewCommand[], gameId: string, review: CommandReviewEntry) {
+  return commands.find(
+    (item) =>
+      commandSource(item) === gameId &&
+      item.ticket === review.ticket &&
+      item.job_id === review.job_id &&
+      item.command_id === review.command_id &&
+      item.decision_id === review.decision_id,
+  );
 }
 function daemonQuery(command: ReviewCommand): string {
   return 'source' in command && command.daemon === 'pc' ? '?daemon=pc' : '';

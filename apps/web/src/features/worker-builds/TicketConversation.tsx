@@ -3,20 +3,19 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
-import { blobUrl } from '../../lib/blob-url';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
 import { buildChatTitle } from '../build-chat/edit';
 import { ConversationReviews } from './ConversationReviews';
+import { TicketConversationMessages, type TicketMessage } from './TicketConversationMessages';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import { TicketHeading } from './TicketHeading';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassButton, GlassChatMessage, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
+import { GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
-
 export function TicketConversation({
   ticket,
   creatorId,
@@ -36,7 +35,6 @@ export function TicketConversation({
   const [sendError, setSendError] = useState(false);
   const [tab, setTab] = useState(initialTab);
   const queryClient = useQueryClient();
-  // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
   const retry = useRef<{ key: string; id: string }>(undefined);
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
@@ -65,13 +63,7 @@ export function TicketConversation({
     queryKey: ['ticket-conversation', creatorId, source, ticket.ticket],
     queryFn: () =>
       api<{
-        messages: {
-          text: string;
-          actor?: 'creator';
-          pending?: boolean;
-          id?: string;
-          images?: { name: string; id: string }[];
-        }[];
+        messages: TicketMessage[];
         workerUnavailable: boolean;
         workerState?: string;
       }>(path),
@@ -181,40 +173,16 @@ export function TicketConversation({
               onTabChange={setTab}
               working={chat?.workerState === 'running'}
             />
-            {ticket.decisionChoice && <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>}
-            {tab === 'chat' &&
-              chat?.messages.map((message, index) => (
-                <GlassChatMessage
-                  key={message.id ?? index}
-                  tone={message.actor === 'creator' ? 'self' : 'agent'}
-                  className="build-chat-row text"
-                >
-                  {message.text}
-                  {message.images?.map((image) => (
-                    <img
-                      key={image.id}
-                      className="ticket-conversation-image"
-                      src={blobUrl(image.id)}
-                      alt={image.name}
-                    />
-                  ))}
-                  {message.pending && (
-                    <>
-                      {' '}
-                      (delivery unconfirmed){' '}
-                      {message.id && (
-                        <GlassButton
-                          size="sm"
-                          disabled={sending}
-                          onClick={() => void resend({ text: message.text, id: message.id! })}
-                        >
-                          Retry
-                        </GlassButton>
-                      )}
-                    </>
-                  )}
-                </GlassChatMessage>
-              ))}
+            {tab === 'chat' && chat && (
+              <TicketConversationMessages
+                messages={chat.messages}
+                ticket={ticket}
+                creatorId={creatorId}
+                sending={sending}
+                onRetry={(message) => void resend(message)}
+                onAnswered={() => void conversation.refetch()}
+              />
+            )}
             {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
             {showConversationError && <p role="alert">Could not load this conversation.</p>}
             {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
@@ -224,6 +192,7 @@ export function TicketConversation({
                 gameId={ticket.gameId}
                 ticket={ticket.ticket}
                 creatorId={creatorId}
+                recentAnswer={ticket.recentAnswer}
                 onAnswered={() => {
                   setTab('chat');
                   void conversation.refetch();

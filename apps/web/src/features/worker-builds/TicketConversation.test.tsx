@@ -5,7 +5,7 @@ import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-cont
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { TicketConversation } from './TicketConversation';
 
-vi.mock('./CommandReviewCard', () => ({ CommandReviewCard: () => <input aria-label="Review note" /> }));
+vi.mock('./HistoryCommandCard', () => ({ HistoryCommandCard: () => <input aria-label="Review note" /> }));
 
 afterEach(() => {
   cleanup();

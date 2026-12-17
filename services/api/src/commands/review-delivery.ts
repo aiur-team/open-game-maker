@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { eq, like } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import type { AiurClient } from '@ogm/aiur-client';
+import { ReviewAnswerPayload } from '@ogm/contracts';
 import type { AppDeps } from '../app/types.js';
 import { aiurReworkDelivery } from '../review-rounds/aiur-delivery.js';
 import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '../review-rounds/store.js';
@@ -140,7 +141,12 @@ export function coreReviewHistory(
   daemon: string,
   repo: { owner: string; name: string },
   ticket: string,
-): { text: string; actor: 'creator'; at?: string }[] {
+): {
+  text: string;
+  actor: 'creator';
+  at?: string;
+  review: { decisionId: string; version: number; selectedLabel?: string };
+}[] {
   return deps.db
     .select()
     .from(schema.appMeta)
@@ -149,17 +155,55 @@ export function coreReviewHistory(
     .flatMap((row) => {
       try {
         const input = JSON.parse(row.value) as ReviewDelivery & { at?: string };
+        const selectedLabel = singleCoreChoice(input);
         return input.source.kind === 'core' &&
           input.source.id === daemon &&
           input.ticket === ticket &&
           input.repo.owner.toLowerCase() === repo.owner.toLowerCase() &&
           input.repo.name.toLowerCase() === repo.name.toLowerCase()
-          ? [{ text: input.text, actor: 'creator' as const, at: input.at }]
+          ? [
+              {
+                text: input.text,
+                actor: 'creator' as const,
+                at: input.at,
+                review: {
+                  decisionId: input.decisionId,
+                  version: input.version,
+                  ...(selectedLabel ? { selectedLabel } : {}),
+                },
+              },
+            ]
           : [];
       } catch {
         return [];
       }
     });
+}
+
+function singleCoreChoice(input: ReviewDelivery): string | undefined {
+  const prefix = 'Creator review:\nLiked ';
+  let suffix = '';
+  if (!input.option) {
+    if (!input.response) return undefined;
+    try {
+      const payload = ReviewAnswerPayload.safeParse(JSON.parse(input.response));
+      if (!payload.success) return undefined;
+      const review = payload.data;
+      const answer = review.answers[0];
+      if (review.answers.length !== 1 || answer?.verdict !== 'like' || answer.reason || review.advance)
+        return undefined;
+      suffix = [
+        answer.note ? `: ${answer.note}` : '',
+        review.notes ? `\n${review.notes}` : '',
+        review.reReview ? '\nRe-review requested.' : '',
+      ].join('');
+    } catch {
+      return undefined;
+    }
+  }
+  if (!input.text.startsWith(prefix) || !input.text.endsWith(suffix)) return undefined;
+  const label = input.text.slice(prefix.length, input.text.length - suffix.length);
+  return label || undefined;
 }
 
 export async function reconcileReviewDeliveries(deps: AppDeps): Promise<void> {

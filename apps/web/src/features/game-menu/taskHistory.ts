@@ -33,18 +33,25 @@ export function taskHistory(
       (context.ticket && entry.ticket === context.ticket) ||
       (!entry.ticket && context.jobId && entry.job_id === context.jobId),
   );
-  const scopedAnswers = sessionAnswers.filter(({ command }) =>
-    Boolean(
-      commandSource(command) === context.gameId &&
-      ((context.ticket && command.ticket === context.ticket) ||
-        (!command.ticket && context.jobId && command.job_id === context.jobId)),
-    ),
-  );
+  const scopedAnswers = sessionAnswers
+    .filter(({ command }) =>
+      Boolean(
+        commandSource(command) === context.gameId &&
+        ((context.ticket && command.ticket === context.ticket) ||
+          (!command.ticket && context.jobId && command.job_id === context.jobId)),
+      ),
+    )
+    .map((item) => {
+      const matching = answered.filter((entry) => matchesLedger(entry, item));
+      return item.command.version > 1 && matching.length > 0 && item.previousLedgerIds === undefined
+        ? { ...item, localChoice: true }
+        : item;
+    });
   const matches = pairLedgerAnswers(answered, scopedAnswers);
   const paired = new Set(matches.values());
   const items: TaskHistoryItem[] = [
     ...scopedAnswers
-      .filter((item) => item.localChoice && item.review?.choice && !paired.has(item))
+      .filter((item) => item.review?.choice && !paired.has(item))
       .map(({ command, review, at }) => ({
         id: `session:${command.decision_id}:${command.version}`,
         title: command.question || command.title,
@@ -57,7 +64,13 @@ export function taskHistory(
       title: entry.question || entry.title,
       choice:
         matches.get(entry.id)?.review?.choice ??
-        (scopedAnswers.some((item) => item.localChoice && matchesLedger(entry, item))
+        (scopedAnswers.some(
+          (item) =>
+            item.localChoice &&
+            !item.previousLedgerIds?.includes(entry.id) &&
+            matchesLedger(entry, item) &&
+            !item.review?.likes.includes(entry.option_id ?? ''),
+        )
           ? undefined
           : ledgerChoice(entry)),
       summary: ledgerSummary(entry),

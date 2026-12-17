@@ -4,18 +4,19 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { ReviewInbox } from './ReviewInbox';
 import type { ConversationTarget } from './review-conversation-target';
-
+import { clearHistorySending } from './useHistorySending';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api }));
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket, onClose }: { ticket: ConversationTarget; onClose(): void }) => (
-    <div role="dialog" aria-label={ticket.title} data-choice={ticket.decisionChoice}>
+    <div role="dialog" aria-label={ticket.title}>
       <button onClick={onClose}>Close</button>
     </div>
   ),
 }));
 afterEach(() => {
   cleanup();
+  clearHistorySending();
   queryClient.clear();
   sessionStorage.removeItem('ogm:answered-review-commands');
   sessionStorage.removeItem('ogm:answered-review-game-ids');
@@ -23,7 +24,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
 it('keeps an embedded review inside the page and closes it on Escape', () => {
   api.mockResolvedValue({ reviews: [] });
   const onClose = vi.fn();
@@ -46,7 +46,6 @@ it('keeps an embedded review inside the page and closes it on Escape', () => {
   fireEvent.keyDown(detail, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledOnce();
 });
-
 // Opened from the edit menu (not embedded), the review is the library dialog sheet (core #2423).
 it('opens a modal review as a library dialog sheet', () => {
   api.mockResolvedValue({ reviews: [] });
@@ -216,7 +215,8 @@ it('restores a saved Command answer and resends its still-live Command', async (
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith('/games/g/commands/d/answer', expect.objectContaining({ method: 'POST' })),
   );
-  expect(await screen.findByRole('dialog', { name: 'Castle' })).toHaveAttribute('data-choice', 'Picked Red');
+  await screen.findByRole('dialog', { name: 'Castle' });
+  expect(sessionStorage.getItem('ogm:answered-review-commands')).toContain('Picked Red');
 });
 
 it('keeps a core Command answer when the deck closes and reopens in the same session', async () => {
