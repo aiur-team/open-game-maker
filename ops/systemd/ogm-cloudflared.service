@@ -1,4 +1,4 @@
-# OGM staging preview tunnel (#3315): Cloudflare Tunnel to the Access-gated preview and the staging games host only.
+# OGM staging preview tunnel (#3315): Cloudflare Tunnel to the preview and the staging games host only.
 # Installed by ops/bin/ogm-host-setup.sh (replaces @REPO@) but not enabled by it: after Kevin's Cloudflare setup, put the
 # token in ~/.config/ogm/cloudflare/tunnel.token and run `systemctl --user enable --now ogm-cloudflared`.
 # Logs: journalctl --user -u ogm-cloudflared -f

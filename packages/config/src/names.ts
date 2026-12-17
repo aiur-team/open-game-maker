@@ -109,7 +109,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_GAMES_STAGING_ORIGIN',
     unit: 'games',
     kind: 'url',
-    doc: 'https://games-staging.<games domain>, staging game frames through the tunnel, Access bypassed (optional)',
+    doc: 'https://games-staging.<domain>, staging game frames through the Cloudflare Tunnel (optional)',
   },
   {
     name: 'OGM_PUBLIC_APP_ORIGIN',
@@ -139,7 +139,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN',
     unit: 'web',
     kind: 'url',
-    doc: 'https://preview.<domain>, the preview through the Access-gated Cloudflare Tunnel (optional; ops/bin/ogm-tunnel)',
+    doc: 'https://preview.<domain>, the preview through the Cloudflare Tunnel (optional; ops/bin/ogm-tunnel)',
   },
   {
     name: 'OGM_INSTANCE_ALL_ASSETS',

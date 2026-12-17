@@ -4,7 +4,7 @@
 #   ogm-tunnel run     render it to the state dir and run cloudflared with the token file (the ogm-cloudflared unit)
 #   ogm-tunnel audit   compare the running tunnel's ingress with the rendered template; exit 1 on drift, 3 when down
 # web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>).
-# games.env: OGM_GAMES_PORT and OGM_GAMES_STAGING_ORIGIN (https://games-staging.<games domain>).
+# games.env: OGM_GAMES_PORT and OGM_GAMES_STAGING_ORIGIN (https://games-staging.<domain>).
 set -euo pipefail
 # A failed check inside $(render) must stop the script, not leave an empty hostname in the config.
 shopt -s inherit_errexit
@@ -55,7 +55,7 @@ render() {
   preview_port=$(port web OGM_WEB_PREVIEW_PORT)
   games_port=$(port games OGM_GAMES_PORT)
   [[ $preview_port != "$games_port" ]] || fail 'the preview and games ports must differ'
-  # games-staging bypasses Access (Safari drops its cookie in sandboxed frames), so only grants may open game bytes.
+  # Grants are the only gate on games-staging, so legacy frame URLs must be off before it is reachable.
   for unit in games api; do
     [[ $(value "$unit" OGM_ENFORCE_FRAME_ASSET_AUTH) =~ ^(true|1)$ ]] ||
       fail "set OGM_ENFORCE_FRAME_ASSET_AUTH=true in $unit.env before games-staging goes through the tunnel"

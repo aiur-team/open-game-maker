@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The staging tunnel (#3315) must expose only the Access-gated preview and the staging games host, and the health audit
+# The staging tunnel (#3315) must expose only the preview and the staging games host, and the health audit
 # must notice when the running tunnel serves anything else (a dashboard override, an extra hostname).
 set -euo pipefail
 
@@ -57,7 +57,7 @@ refuses 'ports must differ' 3300 https://preview.example.test 3300 https://games
 refuses 'valid OGM_GAMES_PORT' 3500 https://preview.example.test 70000 https://games-staging.example.test
 refuses 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env' 3500 https://preview.example.test/ 3300 \
   https://games-staging.example.test
-# The staging games host bypasses Access, so the tunnel never starts while legacy frame URLs are still served.
+# Grants are the only gate on the staging games host, so the tunnel never starts while legacy frame URLs are served.
 refuses 'OGM_ENFORCE_FRAME_ASSET_AUTH=true in games.env' 3500 https://preview.example.test 3300 \
   https://games-staging.example.test false
 refuses 'OGM_ENFORCE_FRAME_ASSET_AUTH=true in api.env' 3500 https://preview.example.test 3300 \

@@ -224,7 +224,7 @@ export function createPreviewServer({ dir, api }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  // --origin: the tailnet origin, and the Access-gated tunnel origin when one is configured (#3315).
+  // --origin: the tailnet origin, and the Cloudflare Tunnel origin when one is configured (#3315).
   const string = { type: 'string' };
   const options = { dir: string, port: string, api: string, origin: { ...string, multiple: true } };
   const { values } = parseArgs({ options });

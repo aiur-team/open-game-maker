@@ -1,8 +1,8 @@
 // The staging preview through Cloudflare Tunnel (#3315), in Chromium and WebKit (playwright.tunnel.config.ts).
-// The preview proxy serves the tunnel hostname behind a stand-in for Access, beside the tailnet origin. Sign-in uses the
-// emailed code. The game runs in a sandboxed frame on the staging games hostname, which bypasses Access: Safari keeps
-// Access cookies out of sandboxed third-party frames, so the games host's own grant check is the only gate there, and a
-// request without a grant must be refused.
+// The preview proxy serves the tunnel hostname beside the tailnet origin; no Cloudflare Access sits in front, so OGM's
+// own sign-in (here the emailed code) and per-game play access are the gate. The game runs in a sandboxed frame on the
+// staging games hostname, a sibling subdomain, where the games host's grant check is the only gate: a request without a
+// grant must be refused.
 import { createServer, type Server } from 'node:http';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
@@ -37,7 +37,7 @@ async function startProxy(edgePort: number): Promise<Server> {
 
 test.skip(({ isMobile }) => isMobile, 'One desktop browser per engine covers the tunnel origin');
 
-test('the tunnel preview signs in with an emailed code and plays a staging game frame without Access', async ({
+test('the tunnel preview signs in with an emailed code and plays a staging game frame', async ({
   playwright,
   browserName,
 }) => {
@@ -58,13 +58,7 @@ test('the tunnel preview signs in with an emailed code and plays a staging game 
       });
       const page = await context.newPage();
 
-      // Without the Access session the preview hostname shows only the Access screen.
-      const gated = await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-      expect(gated?.status()).toBe(403);
-      await context.addCookies([
-        { name: stack.accessCookie, value: 'access-session', url: stack.appOrigin, secure: true, httpOnly: true },
-      ]);
-
+      // Signed out, the tunnel preview shows only OGM's sign-in.
       await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
       await expect(page).toHaveURL(/\/signin/u);
       await page.getByLabel('Email').fill('player@example.test');

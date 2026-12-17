@@ -5,7 +5,7 @@
 #   ogm-web-preview queue <checkout> <sha>   enqueue ensure without holding up the host updater
 #   ogm-web-preview serve               serve `current` on 127.0.0.1:$OGM_WEB_PREVIEW_PORT (the ogm-web-preview unit)
 # web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN (the tailnet URL ogm-ingress.sh serves it on), and optionally
-# OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>, the Access-gated Cloudflare Tunnel URL, #3315). Each origin
+# OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>, the Cloudflare Tunnel URL, #3315). Each origin
 # must also be in api.env OGM_PREVIEW_ORIGINS (sign-in) and games.env OGM_APP_ORIGIN (frame-ancestors).
 set -euo pipefail
 

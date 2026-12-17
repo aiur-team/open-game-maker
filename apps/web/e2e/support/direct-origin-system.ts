@@ -17,10 +17,9 @@ const run = promisify(execFile);
 const appHost = 'app.ogm.test';
 const apiHost = 'api.ogm.test';
 const tailnetHost = 'preview.other.test';
-// The Cloudflare Tunnel hostnames (#3315): the Access-gated preview and the staging games host that bypasses Access.
+// The Cloudflare Tunnel hostnames (#3315), subdomains of one domain: the preview and the staging games host.
 const tunnelHost = 'preview.tunnel.test';
 const stagingGamesHost = 'games-staging.tunnel.test';
-const accessCookie = 'CF_Authorization';
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
 const pixelPng = Buffer.from(
@@ -99,8 +98,8 @@ async function startApp(outDir: string, api: string, usePreviewProxy: boolean): 
   return (await preview({ root: webRoot, build: { outDir }, preview: { port: 0, host: '127.0.0.1' } })).httpServer;
 }
 
-/** `tunnel` serves the preview proxy on the tunnel hostname behind a stand-in for Cloudflare Access (no Access cookie,
- * no preview), beside the tailnet origin, and the games host on the staging hostname with Access bypassed. */
+/** `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
+ * hostname. No Cloudflare Access sits in front: OGM sign-in and per-game play access are the gate. */
 export async function startDirectOriginSystem(usePreviewProxy = false, tunnel = false) {
   const previewHost = tunnel ? tunnelHost : tailnetHost;
   const gamesHost = tunnel ? stagingGamesHost : 'games.other.test';
@@ -124,10 +123,6 @@ export async function startDirectOriginSystem(usePreviewProxy = false, tunnel = 
     edge = createServer(await tlsOptions(directory), (input, output) => {
       const host = (input.headers.host ?? '').split(':')[0]!;
       const target = upstreams.get(host);
-      if (tunnel && host === tunnelHost && !/(?:^|;\s*)CF_Authorization=/u.test(input.headers.cookie ?? '')) {
-        output.writeHead(403, { 'content-type': 'text/plain' }).end('Cloudflare Access: sign in first');
-        return;
-      }
       if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(input.url ?? ''))) {
         output.writeHead(404).end();
         return;
@@ -174,7 +169,6 @@ export async function startDirectOriginSystem(usePreviewProxy = false, tunnel = 
       globalThis.fetch = originalFetch;
     };
     return {
-      accessCookie,
       edgePort: port,
       appOrigin,
       apiOrigin,

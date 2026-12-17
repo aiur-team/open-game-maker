@@ -22,7 +22,7 @@ Fill the placeholders first: `<user>` is the account that runs OGM, `<tailnet-ho
   - ctx: OGM-008 docs/ops/hand-steps.md
 - [ ] `xdg-open https://console.cloud.google.com/apis/credentials` — GATE-GOOGLE-OAUTH: create an OAuth client (testing mode) for Google sign-in, the main sign-in method; steps in [netlify-proxy.md](netlify-proxy.md#google-sign-in-client-gate-google-oauth); until then the page falls back to email links
   - ctx: OGM-008 docs/ops/hand-steps.md
-- [ ] `xdg-open https://dash.cloudflare.com` — staging preview tunnel: add the domain, create a locally managed tunnel routing `preview.<domain>` and `games-staging.<games domain>`, then put its token in `~/.config/ogm/cloudflare/tunnel.token` (mode 0600) and the Access account id and API token beside it; the rest is the Executor's ([ingress.md](ingress.md#staging-preview-through-cloudflare-tunnel))
+- [ ] `xdg-open https://dash.cloudflare.com` — staging preview tunnel: add `makeopen.games`, create a locally managed tunnel routing `preview.<domain>` and `games-staging.<domain>`, then put its token in `~/.config/ogm/cloudflare/tunnel.token` (mode 0600); the rest is the Executor's ([ingress.md](ingress.md#staging-preview-through-cloudflare-tunnel))
   - ctx: #3315 docs/ops/hand-steps.md · docs/ops/ingress.md
 - [ ] `sudoedit /etc/systemd/journald.conf` — optional: set `SystemMaxUse=4G` and restart `systemd-journald`; the journal holds 2 GB today
   - ctx: OGM-008 docs/ops/hand-steps.md · T11 E11-14
