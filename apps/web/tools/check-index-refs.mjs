@@ -36,7 +36,12 @@ export function checkIndexRefs(payload) {
     // No _redirects: nothing shadows a file.
   }
   const fileAt = (path) => {
-    const file = resolve(root, `.${path}`);
+    let file;
+    try {
+      file = resolve(root, `.${decodeURIComponent(path)}`);
+    } catch {
+      return undefined; /* a malformed %-escape names no file */
+    }
     if (!file.startsWith(root + sep)) return undefined;
     return statSync(file, { throwIfNoEntry: false })?.isFile() ? file : undefined;
   };
@@ -46,18 +51,17 @@ export function checkIndexRefs(payload) {
     try {
       html = readFileSync(join(root, page), 'utf8');
     } catch {
-      if (page === 'index.html') problems.push('index.html: missing');
+      problems.push(`${page}: missing`);
       continue;
     }
     for (const url of indexReferences(html)) {
       const path = new URL(url, `http://payload.invalid/${page}`).pathname;
-      const decoded = decodeURIComponent(path);
-      const target = resolveRequest(rules, path, (p) => fileAt(decodeURIComponent(p)) !== undefined);
-      if (target.kind !== 'file' || target.path !== path)
-        problems.push(`${page}: ${url} is redirected (${target.kind})`);
-      else if (!fileAt(decoded))
-        problems.push(`${page}: ${url} is not in the payload (the SPA fallback would serve it)`);
-      else if (extname(decoded) === '.html') problems.push(`${page}: ${url} is an HTML page, not an asset`);
+      const file = fileAt(path);
+      const target = resolveRequest(rules, path, (p) => fileAt(p) !== undefined);
+      if (!file) problems.push(`${page}: ${url} is not in the payload (the SPA fallback would serve it)`);
+      else if (target.kind !== 'file' || target.path !== path || target.status !== 200)
+        problems.push(`${page}: ${url} is rewritten by _redirects`);
+      else if (extname(file) === '.html') problems.push(`${page}: ${url} is an HTML page, not an asset`);
     }
   }
   return problems;
