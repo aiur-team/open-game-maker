@@ -60,12 +60,12 @@
   out of a longer file. Use cues from the effects bus, so they land on the frame that made them. Assembly mixes
   them on a separate stem and ducks the bed under them.
 - **targets** (optional) override the self-check's defaults: `min_shots` 12, `max_average` 2.5 s, `max_shot` 4 s,
-  `min_action_share` 0.35, `max_frozen` 0.8 s, `min_cuts_seen` 0.8, `max_line_words` 6, `max_overlay_words` 2.
+  `min_action_share` 0.35, `max_frozen` 0.8 s, `min_cuts_seen` 0.8. The overlay word limits are fixed.
 
 Assembly writes a `.music.json` record with the MP4's SHA-256 and the rendered bed's source offsets, time spans
 and any crossfade. Keep it beside the MP4 for `selfcheck.py` and `gm trailer --check`. Reassemble after an edit so
 the record covers the delivered video.
 
-The frame record (`trailer-landscape.frames.json`) has one scene per shot. Mark each `story` shot's scene
-`"kind": "story"` and copy every shot's `overlay` into its scene. `gm trailer --check` then allows frames outside
-play only in story scenes, and only when they open the trailer, carry their line and fill at most half of it.
+Assembly also writes the frame record (`.frames.json`, one scene per shot) for `gm trailer --check`: `story` shots
+are recorded as the game's intro, outside play, and every drawn overlay is recorded with its scene. The check allows
+frames outside play only in story scenes that open the trailer, carry their line and fill at most half of it.

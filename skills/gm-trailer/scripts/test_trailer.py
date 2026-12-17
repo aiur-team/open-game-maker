@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assemble import CutError, check_frame, timeline  # noqa: E402
+from assemble import CutError, check_frame, overlay_filter, timeline, video_filter  # noqa: E402
 from selfcheck import cuts_seen, frozen_spans, plan_report  # noqa: E402
 from trailer_music import music_segments  # noqa: E402
 
@@ -162,6 +162,23 @@ class Arc(unittest.TestCase):
         self.assertTrue(any("shot sd needs its closing line" in f for f in self.failures(shots)))
         shots[-1] = shot("d", kind="boss", overlay="The end")
         self.assertTrue(any("end on the player's death" in f for f in self.failures(shots)))
+
+    def test_true_and_false_are_not_stage_numbers(self):
+        failures = self.failures(arc([shot(1, stage=False), shot(2, stage=True)]))
+        self.assertTrue(any("without a stage number: s1, s2" in f for f in failures))
+
+    def test_a_blank_line_is_no_line(self):
+        shots = arc([shot(1, stage=1), shot(2, stage=2)])
+        shots[0]["overlay"] = shots[-1]["overlay"] = "  "
+        failures = self.failures(shots)
+        self.assertTrue(any("shot sp needs its premise line" in f for f in failures))
+        self.assertTrue(any("shot sd needs its closing line" in f for f in failures))
+
+    def test_the_overlay_is_drawn_literally_over_the_scaled_picture(self):
+        drawn = video_filter({"id": "x"}, 30, (1280, 720), overlay_filter(Path("line.txt"), None))
+        self.assertIn("drawtext=textfile='line.txt':expansion=none:", drawn)
+        self.assertLess(drawn.index("scale="), drawn.index("drawtext"))
+        self.assertNotIn("drawtext", video_filter({"id": "x"}, 30, (1280, 720)))
 
     def test_overlays_stay_short(self):
         shots = arc([shot(1, stage=1, overlay="So many power ups"), shot(2, stage=2)])

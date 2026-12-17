@@ -36,7 +36,7 @@ const trailerRecordSchema = z.object({
         frames: z.number().int().positive(),
         inPlay: z.number().int().nonnegative(),
         kind: z.literal('story').optional(),
-        overlay: z.string().min(1).optional(),
+        overlay: z.string().trim().min(1).optional(),
       }),
     )
     .min(1),

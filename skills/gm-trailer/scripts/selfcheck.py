@@ -33,12 +33,13 @@ DEFAULTS = {
     "action_kinds": ["action", "boss"],
     "max_frozen": 0.8,  # seconds without visible change
     "min_cuts_seen": 0.8,  # of planned cuts the scene detector finds
-    "max_line_words": 6,  # a premise or closing line
-    "max_overlay_words": 2,  # a feature overlay
 }
+# fixed, like gm trailer --check: a premise or closing line, and a feature overlay
+LINE_WORDS = 6
+FEATURE_WORDS = 2
 
 
-def arc_failures(shots: list[dict], targets: dict) -> list[str]:
+def arc_failures(shots: list[dict]) -> list[str]:
     """Kevin's arc (2026-12-17, preference trailer-arc): story shots carrying the premise, the key moment, stages
     rising from calm to the hardest, then the player's death under a closing line. Overlays stay short."""
     kinds = [s.get("tags", {}).get("kind", "") for s in shots]
@@ -53,7 +54,7 @@ def arc_failures(shots: list[dict], targets: dict) -> list[str]:
     if kinds[-1] != "death":
         failures.append(f"ends on a {kinds[-1] or 'untagged'} shot; end on the player's death and the closing line")
     stages = [s.get("tags", {}).get("stage") for s in shots[opening + 1:-1]]
-    unstaged = [s["id"] for s, stage in zip(shots[opening + 1:-1], stages) if not isinstance(stage, (int, float))]
+    unstaged = [s["id"] for s, stage in zip(shots[opening + 1:-1], stages) if type(stage) not in (int, float)]
     if unstaged:
         failures.append(f"shots without a stage number: {', '.join(unstaged)}")
     else:
@@ -64,10 +65,10 @@ def arc_failures(shots: list[dict], targets: dict) -> list[str]:
             failures.append("one stage only; show the progression from a calm stage to the hardest")
     for i, (shot, kind) in enumerate(zip(shots, kinds)):
         line = kind == "story" or i == len(shots) - 1
-        overlay = shot.get("overlay", "")
+        overlay = (shot.get("overlay") or "").strip()
         if line and not overlay:
             failures.append(f"shot {shot['id']} needs its {'premise' if kind == 'story' else 'closing'} line as an overlay")
-        limit = targets["max_line_words"] if line else targets["max_overlay_words"]
+        limit = LINE_WORDS if line else FEATURE_WORDS
         if len(overlay.split()) > limit:
             failures.append(f"shot {shot['id']} overlay \"{overlay}\" runs over {limit} words")
     return failures
@@ -110,7 +111,7 @@ def plan_report(plan: dict) -> tuple[dict, list[str]]:
         missing = [item for item in wanted if item not in shown[key]]
         if missing:
             failures.append(f"inventory {key} never shown: {', '.join(missing)}")
-    failures += arc_failures(shots, targets)
+    failures += arc_failures(shots)
     return report, failures
 
 

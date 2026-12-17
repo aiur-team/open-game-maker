@@ -76,6 +76,12 @@ class TrailerMusic(unittest.TestCase):
         assemble(plan, self.root, out)
         result = self.check(plan, out)
         self.assertEqual(result.returncode, 0, result.stderr)
+        # the frame record gm trailer --check reads: the premise is the intro, the drawn lines are recorded
+        scenes = json.loads(out.with_suffix(".frames.json").read_text())["scenes"]
+        self.assertEqual(scenes[0], {"scenario": "premise", "seconds": 1.0, "frames": 30, "inPlay": 0,
+                                     "kind": "story", "overlay": "Long ago"})
+        self.assertEqual([s["inPlay"] for s in scenes[1:]], [s["frames"] for s in scenes[1:]])
+        self.assertEqual(scenes[-1]["overlay"], "How long will you survive?")
         samples = self.samples(out)
         before = self.amplitude(samples, 441, 1.4, 1.6)
         duck = self.amplitude(samples, 523, 2.05, 2.25)
