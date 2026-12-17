@@ -4,6 +4,7 @@ import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
+import { gbaKeyboardInput } from './manifest.js';
 import { createMgbaModule, type MgbaGameConfig } from './module.js';
 import { createPlaybackGate } from './playback-gate.js';
 import { createSramStore } from './sram.js';
@@ -196,13 +197,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
       resize();
       const canvas = document.querySelector<HTMLCanvasElement>('.ejs_canvas');
       if (canvas) {
-        // With no OGM menu, Esc is the game's START.
-        const keyboard = { ...(hostMenu ? {} : { Escape: 'start' }), ...options.manifest.controlBindings };
-        runtime.attachInput({
-          canvas,
-          escapeAsAction: !hostMenu,
-          mapping: { keyboard, touch: 'tap', gamepad: {}, pointerLock: false },
-        });
+        runtime.attachInput({ canvas, ...gbaKeyboardInput(options.manifest.controlBindings, hostMenu) });
         canvas.addEventListener('pointerdown', () => canvas.focus());
         canvas.focus();
       }
