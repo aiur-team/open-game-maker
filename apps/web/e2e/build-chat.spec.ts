@@ -190,12 +190,12 @@ test('model settings remains available beside the native conversation with a leg
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
 });
 
-test('model settings follows the editor conversation and keeps its draft', async ({ page }) => {
+// Kevin (#2954 r3): the in-game chat sheet has no sun (model settings) button; the dock and job chats keep theirs.
+test('the editor conversation keeps its draft and shows no model settings orb', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/jobs?gameId=game', (route) => json(route, { jobs: [{ ...job, gameId: 'game' }] }));
-  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
   await page.goto('/g/game?mode=edit&test');
 
   const chatToggle = page.getByRole('button', { name: 'Chat', exact: true });
@@ -204,13 +204,7 @@ test('model settings follows the editor conversation and keeps its draft', async
   const chat = page.locator('#edit-chat');
   const draft = chat.locator('aiur-composer textarea');
   await draft.fill('Keep this editor draft.');
-  const trigger = chat.getByRole('button', { name: 'Model and effort settings' });
-  await trigger.click();
-  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
-  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(chat.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
   await expect(draft).toHaveValue('Keep this editor draft.');
 });
 
