@@ -15,6 +15,7 @@ import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js'
 import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
 import { checkPlayArea } from '../../play-area-check.js';
+import { withApprovedState } from '../../approved-state-check.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
 import { checkPrReview } from '../../pr-review-check.js';
 import {
@@ -247,7 +248,6 @@ export function checkGameLocation(cwd: string): { checkDir: string; game: string
     return { checkDir: standalone ? root : cwd, game, standalone };
   } catch (error) {
     rethrowAmbiguousGame(error);
-    // Static checks also work outside a git workspace, but a broken worktree must not bypass game selection.
     let dir = resolve(cwd);
     while (true) {
       let hasGit: boolean;
@@ -305,7 +305,7 @@ export const command: GmCommand = {
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
     const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
-    const gate = verify.runL0(checkDir);
+    const gate = await withApprovedState(ctx, game, verify.runL0(checkDir), flags.base as string | undefined);
 
     const out: string[] = [];
     const err: string[] = [];

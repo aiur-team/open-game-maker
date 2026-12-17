@@ -1,0 +1,79 @@
+--- review-all-build.py
++++ review-all-build.py
+@@ -586,3 +586,3 @@
+ def _has_media(card):
+-    if card.get('shared'): return True
++    if card.get('shared') or card.get('approvedComparisons'): return True
+     for o in card.get('options') or []:
+@@ -833,2 +833,34 @@
+
++# Keep rejected staged cards off the feed even if a note-less old pick tries to restore its cached card.
++_REJECTED_REVIEW_EVIDENCE = set()
++
++
++def _review_card_evidence(card, path, key):
++    required_after = os.path.join(SCRATCH, 'review-card-evidence-since')
++    required = os.path.exists(required_after) and os.path.getmtime(path) >= os.path.getmtime(required_after)
++    if not required and not any(field in card for field in ('creator_feedback', 'approved_screen', 'approved_comparison')):
++        return {}
++    try:
++        gm = os.path.join(HOME, '.local/bin/gm')
++        args = [gm, 'review', 'card-check', path, '--games-root', os.path.join(HOME, 'games', 'open-games')]
++        checked = subprocess.run(args, capture_output=True, text=True, timeout=45)
++        if checked.returncode:
++            raise ValueError(checked.stderr.strip() or f'gm exited {checked.returncode}')
++        evidence = json.loads(checked.stdout)
++        comparisons = []
++        for approved in evidence.pop('approvedComparisons', []):
++            comparison = media_item(os.path.join(os.path.dirname(path), approved['file']), False)
++            if not comparison:
++                raise ValueError('approved comparison could not be staged')
++            comparison['label'] = approved['note']
++            comparisons.append(comparison)
++        if comparisons:
++            evidence['approvedComparisons'] = comparisons
++        return evidence
++    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
++        _REJECTED_REVIEW_EVIDENCE.add(key)
++        print(f'REVIEW-EVIDENCE-REFUSED {key}: {error}', file=sys.stderr)
++        return None
++
++
+ def render_cards(done):
+@@ -883,2 +915,8 @@
+             print('NEWER-ROUND', key, 'shown; same tickets+title as answered', retired[fp], '(media differs)' if old_sig is not None else '(answered media unknown)', file=sys.stderr)
++        evidence = {}
++        pack_card = slug.startswith('pack-watch-') or e.get('pack_watch_key') or e.get('kind') == 'pack'
++        if prlook and tk and not pack_card:
++            evidence = _review_card_evidence(e, cj, key)
++            if evidence is None:
++                continue
+         paths, labels = [], {}
+@@ -898,2 +936,7 @@
+         paths = list(dict.fromkeys(paths))
++        comparisons = evidence.get('approvedComparisons', [])
++        if comparisons:
++            files = e['approved_comparison']
++            evidence_paths = {os.path.realpath(os.path.join(folder, f)) for f in ([files] if isinstance(files, str) else files)}
++            paths = [path for path in paths if os.path.realpath(path) not in evidence_paths]
+         if not prlook:  # s38: size budget: drop a '-phone' render when its landscape sibling is on the card; s39: keep the first one (phone first, asset store)
+@@ -905,3 +948,3 @@
+             paths = [ph[0]] + [p for p in paths if p != ph[0]]
+-        if not paths and not (prlook and any(prlook_play(e).get(k) for k in ('play', 'play2'))):  # c134: or a preview_url Play (core#2483 scroll tilt)  # c106 (Kevin, card-every-round: "Play link if no media"): a round with a Play link is carded without media (og#1665 r2 was dropped)
++        if not paths and not comparisons and not (prlook and any(prlook_play(e).get(k) for k in ('play', 'play2'))):  # c134: or a preview_url Play (core#2483 scroll tilt)  # c106 (Kevin, card-every-round: "Play link if no media"): a round with a Play link is carded without media (og#1665 r2 was dropped)
+             continue
+@@ -913,3 +956,3 @@
+         opts = e.get('options') if isinstance(e.get('options'), list) and e['options'] else (['Approve look', 'Needs changes'] if prlook else ['Like', 'Dislike', 'Use for Dusk Helm'])
+-        out.append({'key': key, 'repo': 'core', 'ticket': 0, 'decision': '', 'title': str(titles.get(key) or e.get('title') or slug),
++        out.append({'key': key, 'repo': 'core', 'ticket': 0, 'decision': '', 'title': str(titles.get(key) or e.get('title') or slug), **evidence,
+                     'at': mtime_iso(cj), 'mode': 'review', 'top': 2 if slug == 'bf-free-packs' else 1, 'big': 1, **(prlook_play(e) if prlook else {}), **({'shipped': 1} if e.get('shipped') else {}), **({'aliases': [str(a) for a in e['answers']]} if isinstance(e.get('answers'), list) else {}),  # c12: Command ids this card also answers (audit grep); s47: card.json shipped -> chip
+@@ -1311,2 +1354,4 @@
+   const h=$('h2',{},...(c.tag?[$('span',{class:'tag',text:c.tag})]:[]),c.title,...(c.shipped?[$('span',{class:'chip',text:'Shipped'})]:[]));card.append(h);if(c.play)card.append($('a',{class:'play',href:c.play,target:'_blank',rel:'noopener',text:'\u25B6 '+(c.playtext||'Play this')}),$('p',{class:'playurl',text:c.play}));if(/\.ts\.net/.test(c.play)){const cb=$('button',{class:'play',type:'button',text:'Copy link'});cb.addEventListener('click',()=>{navigator.clipboard.writeText(c.play).then(()=>{cb.textContent='Copied'},()=>{cb.textContent='Select the link above'})});card.append(cb)}if(c.play2)card.append($('a',{class:'play',href:c.play2,target:'_blank',rel:'noopener',text:'\u25B6 '+c.play2text}));if(c.playnote)card.append($('p',{class:'playnote',text:c.playnote}));if(c.link)card.append(c.big?$('a',{class:'play',href:c.link,target:'_blank',rel:'noopener',text:new URL(c.link).hostname}):$('p',{class:'take'},$('a',{href:c.link,target:'_blank',rel:'noopener',text:new URL(c.link).hostname})));if(c.links)for(const l of c.links)card.append($('p',{class:'take'},$('a',{href:l.url,target:'_blank',rel:'noopener',text:l.label})));
++  if(c.creatorFeedback)for(const a of c.creatorFeedback.answers)card.append($('blockquote',{text:a.quote}),$('p',{text:a.response}));
++  if(c.approvedComparisons)card.append(...media(c.approvedComparisons));
+   const s=ui[c.key]={btns:[],pick:null};
+@@ -1907,3 +1952,3 @@
+         d = _j(f) or {}; d = d.get('data', d)
+-        if k in have or k not in cc or any(c['ticket'] == cc[k]['ticket'] and (c['title'] == cc[k]['title'] or c['key'].startswith('dec_') and _ms(c['at']) > d.get('at', 0)) for c in cards): continue  # re-raised or a follow-up question: the new card replaces it
++        if k in _REJECTED_REVIEW_EVIDENCE or k in have or k not in cc or any(c['ticket'] == cc[k]['ticket'] and (c['title'] == cc[k]['title'] or c['key'].startswith('dec_') and _ms(c['at']) > d.get('at', 0)) for c in cards): continue  # re-raised or a follow-up question: the new card replaces it
+         if re.match(r'(needs|change)', str(d.get('label', '')), re.I) and not (d.get('note') or '').strip() and time.time() * 1000 - d.get('at', 0) < 86400000:

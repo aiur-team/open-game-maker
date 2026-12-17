@@ -1,0 +1,15 @@
+{
+  "id": "agent-made-asset-license",
+  "date": "2026-12-16",
+  "quote": "default license should be MIT unless otherwise specified",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3212#issuecomment-7778616187",
+  "scope": "all",
+  "topic": "agent-made-asset-license",
+  "value": "MIT by default; preserve stricter source rights and explicit terms",
+  "owner_ticket": 3212,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review the intake writer's defaults, explicit terms and inherited rights."
+  },
+  "status": "active"
+}

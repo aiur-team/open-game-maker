@@ -633,7 +633,8 @@ It runs two parts and never creates or deletes a game on prod:
   `apps/web/e2e/auth-system.spec.ts`, the New Game local-stack journey (`system.playwright.config.ts`) and the play and
   edit menu specs. The hosted Blobs tests need a built Blobs dist: `--blobs-dist <dir>` or `OGM_BLOBS_DIST`, default
   `~/games/open-games/games/blobs/dist`.
-- **Prod:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e`, `gm qa review-e2e`, `gm qa ticket-chat`,
+- **Deployed app and services:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e` on the tailnet preview,
+  `gm qa review-e2e`, `gm qa ticket-chat`,
   `qa-energy-budget`, `ogm-qa-paid-apis`, `ogm-qa-test-games`, `ogm-qa-game-boot`, `ogm-qa-game-play` and `ogm-qa-coming-soon`.
 
 The dedicated QA creator signs in afresh through the internal endpoint. The full review and ticket-chat owner verdict checks
@@ -670,26 +671,36 @@ games, and declines the pending bug reports QA filed. It keeps maintainers, the 
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
-## Check new game creation on prod
+## Check New Game on the tailnet preview
 
-`ops/bin/ogm-qa-session` signs the QA maker in at the start of each host run.
+For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
+Confirm which backend serves it before changing host configuration. Set `OGM_QA_INSTANCE_REPO` in that API's `api.env` to
+the approved `owner/repository`, distinct from `OGM_INSTANCE_REPO`. The existing commit service GitHub App and builder
+and intake credentials need access there. After the API loads the setting, sign in with `ops/bin/ogm-qa-session` and
+run `gm qa new-game-e2e --preflight --sha <sha>` on the host. Preflight checks the served SHA, the loopback API's
+repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
-On the host after deploy, run `gm qa new-game-e2e --sha <deployed sha>` with the QA creator session from
-`ops/bin/ogm-qa-session`. The host needs ffmpeg, its user service manager, and a `gh` credential with write access to
-the QA repository (and the instance repository when cleaning older runs). The command creates a game at each phone orientation, sends two text messages,
-finishes creation, and checks the private context, privacy-safe parent issue, and library progress. It saves stills,
-MP4s, a result, and private recovery state under `assets-local/review/app/new-game-e2e/<sha>/`.
-Set `OGM_QA_INSTANCE_REPO` in `api.env` to a separate `owner/repository` before running this check. Install the commit
-service's GitHub App and grant the builder and intake credentials access to that repository. The QA creator's new games
-are refused if this setting is absent or names `OGM_INSTANCE_REPO`.
+Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
+scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
+Sound, visits Logo, sends two text turns, finishes creation, checks the private context and privacy-safe parent issue,
+and opens the starter in Edit. It records the status shown during the flow, stills, MP4s, the verified preview SHA and
+private recovery state under `assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json`
+to locate the current run's media under `runs/`.
+
+For the launch acceptance, check generated Logo options and a voice turn in Talk on that deployed SHA. The existing
+`gm qa voice-e2e` exercises New Game dictation. Check delivery of the media-backed choices in the instance owner's
+Requests. Use the creator's phone to confirm the full launch path, including the
+first agent build's notification. Reserve a QA game for the first-agent-build check separately from this smoke, whose
+cleanup is limited to New Game and scope jobs. In Development Activity, open the game's first build ticket and check
+its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
+game opens. A phone notification also requires a subscribed device.
 
 It removes the QA games and their associated repository, scope and issue artifacts, including earlier QA leftovers. Cleanup
 can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
 cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
-If a run fails, preserve its recovery state and rerun with the same SHA; an ambiguous game or unexpected repository
-change stops cleanup for inspection. `--out` selects another
-evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
-only the internal token.
+If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
+repository change stops cleanup for inspection. `--out` selects another evidence directory. `--origin` verifies the
+configured QA app origin and `--api` selects the loopback API. The internal QA routes accept only the internal token.
 
 ## Register an existing game and read mail
 
@@ -787,9 +798,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    A failed or missing measurement is not a pass. For each budget miss, file a separate performance issue with the
    deploy SHA, the measured value, budget and report; investigate an unavailable measurement before drawing conclusions.
 
-   The hook also runs `gm qa new-game-e2e` when game templates, the game repository template, games API routes,
+   The hook also runs `gm qa new-game-e2e --preflight` when game templates, the game repository template, games API routes,
    or commit service change. `ops/bin/ogm-host-setup.sh` installs and enables `ogm-qa-new-game.timer` for a daily
-   run; it uses the deployed checkout's HEAD and saves stills under `assets-local/review/app/new-game-e2e/<sha>/`.
+   preflight. The hook saves `new-game-preflight/<stack sha>.log` with the preview SHA when the checks pass.
+   Run the [New Game preview smoke](#check-new-game-on-the-tailnet-preview) deliberately to create QA games and save media.
    The hook remembers the attention file passed by auto-update for the timer; alternatively set `OGM_QA_ATTENTION`
    in `~/.config/ogm/env/qa-hook.env`. Check the timer and its journal with `systemctl --user status
 ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
@@ -831,10 +843,12 @@ run is stopped after 45 minutes, and API termination kills the sandbox. A forced
 `ogm-review-daemon-*` under the API service's temporary directory: after confirming no QA check is running, remove
 only that abandoned directory. Do not weaken the namespace isolation if the host cannot start it.
 
-## Check voice on prod
+## Check voice on preview
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+`gm qa voice-e2e --sha <deployed web sha>` checks New Game dictation, ticket-chat dictation and two-way voice on the tailnet
+preview as the QA creator, at 390×844. Read `sha` from `/ogm-build.json` on the preview and pass the same value in both
+browser runs. Omit `--sha` to use the build served when the command starts. It fails if the served SHA changes during
+the run. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
 conversation from Activity. The check replaces the microphone with recorded speech from
 `packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
@@ -847,15 +861,19 @@ conversation from Activity. The check replaces the microphone with recorded spee
    call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
-deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
-`assets-local/review/app/voice-e2e/<sha>/`, prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
+deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
+steps, socket tally and cost) in `assets-local/review/app/voice-e2e/<sha>/` for Chromium or `voice-e2e-webkit/<sha>/`
+for WebKit. It prints `cost elevenlabs characters=<n> minutes=<m> audio_sent_s=<s>
 call_s=<s>` (characters are the account's usage before and after, so another session at the same time counts too;
 `unknown` without `ELEVENLABS_API_KEY`) and ends with `exit=<n> qa-voice-e2e`. Each run spends ElevenLabs
 transcription and conversational-AI credits, so it runs only when voice code changes: `ogm-qa-review-hook` runs it after
-a deploy that touches a path in `ops/voice-paths` (the list CI's voice host job also reads), logs to
-`~/.local/state/ogm/qa/voice-e2e/<sha>.log`, cuts off a run that takes longer than `OGM_QA_TIMEOUT_SEC` (3600), and
-appends a `qa-voice-e2e failed` line to the attention file when it
-fails. Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed.
+a stack deploy that touches a path in `ops/voice-paths` (the list CI's voice host job also reads). The hook reports an
+incomplete check if the preview does not yet contain the changed voice frontend. Run both browsers once that preview
+is live. The hook names the evidence folders and logs by the 12-character preview SHA and appends the 12-character stack
+SHA when it differs. Logs are in `~/.local/state/ogm/qa/voice-e2e/` and `voice-webkit-e2e/`. The hook cuts off a run that
+takes longer than `OGM_QA_TIMEOUT_SEC` (3600) and appends a `qa-voice-e2e failed` line to the attention file on failure.
+Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed. Use reports with
+`deploymentVerified: true` as evidence for the marked SHA, and check all three step outcomes.
 
 `gm qa voice-e2e --target executor --browser webkit --sha <deployed sha>` checks the pinned Executor chat. It sends
 text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
@@ -866,11 +884,14 @@ instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE
 standard QA-role session is limited to build fixtures. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
-On the physical iPhone, sign in to production in Safari, open the pinned chat, and send text. Tap Voice, dictate, and
-tap Send. Tap Voice again, then Talk live. Speak twice and confirm each reply appears once in the journal and plays
-aloud. Tap Talk live again to return to dictation, then tap Close voice. On the UI library page, use Point at something
-to select and comment on a component. Confirm the posted comment has the component, crop, route, viewport, and build
-SHA, and check that the bar clears the bottom safe area.
+On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.
+
+1. Tap Voice, allow the microphone, dictate one line and tap Send. Confirm the full line appears in the chat.
+2. Tap Voice, then Talk live. Say one sentence and confirm the reply plays aloud.
+3. Tap Close voice and confirm the call ends and the reply stays in the chat. Record the result on the review card.
+
+For the separate Point at something check, select and comment on a UI library component. Confirm the posted comment
+has the component, crop, route, viewport and build SHA, and check that the bar clears the bottom safe area.
 
 ## Check the ticket chat round trip
 
@@ -935,6 +956,10 @@ and the check fails. With the setting on it sends nothing and passes.
 `ogm-qa-review-hook` runs it after every deploy, logs to `~/.local/state/ogm/qa/paid-apis/<sha>.log`, and appends a
 `qa-paid-apis failed` line to the attention file when a request is not refused. It ends with `exit=<n> qa-paid-apis`
 (0 refused, 1 not refused, 64 missing configuration).
+
+The canonical app and the trusted app previews in `OGM_PREVIEW_ORIGINS` use the creator voice routes. The API still
+checks the session and target. A request from the games origin, a sandboxed frame with `Origin: null`, or an unlisted
+browser origin stays subject to the gameplay setting.
 
 Nothing else on the host can reach a paid provider from a game: the games origin's CSP allows `connect-src 'self'`
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration

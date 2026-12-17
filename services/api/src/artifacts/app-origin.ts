@@ -1,23 +1,13 @@
 import type { Context } from 'hono';
-import type { ApiBindings, AppDeps } from '../app/types.js';
-import { isPublicApiRequest } from '../app/browser-origins.js';
-
-/** The same origins trusted by app authentication may initiate an app-origin asset request. */
-export function allowedAppOrigin(deps: AppDeps, origin: string | undefined): boolean {
-  if (!origin) return true;
-  try {
-    return origin === new URL(deps.config.appOrigin).origin || (deps.config.previewOrigins ?? []).includes(origin);
-  } catch {
-    return false;
-  }
-}
+import type { ApiBindings } from '../app/types.js';
+import { isPublicApiRequest, isTrustedAppOrigin } from '../app/browser-origins.js';
 
 /** The app's parent window is trusted, never an opaque game frame or another same-site sibling. */
 export function allowedArtifactRequest(c: Context<ApiBindings>): boolean {
   const deps = c.get('deps');
   const site = c.req.header('sec-fetch-site');
   const origin = c.req.header('origin');
-  if (!site || site === 'same-origin') return allowedAppOrigin(deps, origin);
+  if (!site || site === 'same-origin') return !origin || isTrustedAppOrigin(deps.config, origin);
   return (
     site === 'same-site' &&
     isPublicApiRequest(deps.config, c.req.url) &&
