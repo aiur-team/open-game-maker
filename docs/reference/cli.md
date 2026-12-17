@@ -223,7 +223,14 @@ playback, including items changed since the last successful audit. The post-depl
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
-waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
+waiting for a round. A prototype-review submission is saved privately before posting; the `--all` sweep retries
+unconfirmed submissions with backoff and removes them only after the API confirms a round. The host timer runs every
+minute and records a persistent gap once in the configured QA attention file. Keep the publish command and timer on
+the same host account so they share `~/.local/state/ogm/prototype-review-posts`.
+Retain `~/.config/ogm/env/review-outbox.env` while posts are queued; replacing its signing key makes existing entries
+unverifiable. Rotating the API token itself does not invalidate the queue.
+For a post originally sent to a different API endpoint, the sweep does not send a newly changed token there
+automatically; reconcile that post with the original endpoint's authorized token.
 
 ## Export a game for a handheld
 

@@ -797,10 +797,14 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
    The publish comparison uses the QA account, game origin and internal operator credential.
 
    `ops/bin/ogm-host-setup.sh` also installs `ogm-qa-publish-review.timer`, which runs `gm qa publish-review-check
---all` every ten minutes. It finds published builds whose review state is still pending and appends one line per
-   sweep to the configured QA attention file; explicit `Prototype review: none` results are recorded as complete and
+--all` every minute. It retries queued submissions and reports each pending post or published-build gap once until it
+   clears; explicit `Prototype review: none` results are recorded as complete and
    do not alert. Check it with `systemctl --user status ogm-qa-publish-review.timer` and `journalctl --user -u
 ogm-qa-publish-review.service`.
+
+   `ogm-qa-held-review.timer` retries phone checks for held reviews independently of release-health processing.
+   Its review plays run one at a time, so a slow play can delay other held rounds. A rejected release's queued post
+   is retained in the private retry directory's `rejected/` subdirectory for diagnosis.
 
 The host routes behind it, `/internal/qa/session`, `/internal/qa/review-fixtures[/<run>]`,
 `/internal/qa/ticket-fixtures[/<run>]` and `/internal/qa/voice-fixtures[/<run>]`, take only the internal

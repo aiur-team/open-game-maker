@@ -3,6 +3,13 @@ import { publishedPlayLink } from './published-play-link.ts';
 import type { Card, Command, Media } from './cards.ts';
 import { commandCard } from './cards.ts';
 import { InvalidAudioError } from './media.ts';
+import type { FeedCard } from './feeds.ts';
+import {
+  latestReviewPullRequest,
+  prototypeReviewTake,
+  waivesPrototypeReview,
+  type ReviewPullRequest,
+} from './uncarded.ts';
 
 export interface Source {
   key: string;
@@ -19,13 +26,43 @@ export interface Source {
   appPreviewOrigin?: string;
 }
 export type Run = (program: string, args: string[], cwd: string) => string;
-
 function readWithRetry(run: Run, program: string, args: string[], cwd: string): string {
   try {
     return run(program, args, cwd);
   } catch {
     return run(program, args, cwd);
   }
+}
+
+function newestTimestamp(...values: (string | null | undefined)[]): string {
+  return (
+    values
+      .filter((value): value is string => !!value && Number.isFinite(Date.parse(value)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? ''
+  );
+}
+
+function reviewPullRequests(source: Source, run: Run, ticket: number): ReviewPullRequest[] {
+  return JSON.parse(
+    run(
+      source.gh ?? 'gh',
+      [
+        'pr',
+        'list',
+        '--repo',
+        source.repository,
+        '--state',
+        'all',
+        '--search',
+        `#${ticket} in:body`,
+        '--limit',
+        '100',
+        '--json',
+        'body,author,number,state,updatedAt,mergedAt',
+      ],
+      source.checkout,
+    ),
+  ) as ReviewPullRequest[];
 }
 
 /** Fetch all open creator Commands; an unavailable source fails the build closed. */
@@ -150,40 +187,29 @@ export function collectReviewTickets(source: Source, run: Run, mediaFromText: (t
         source.checkout,
       ),
     ) as { comments: { body: string; author?: { login: string } }[] };
-    const prs = JSON.parse(
-      run(
-        source.gh ?? 'gh',
-        [
-          'pr',
-          'list',
-          '--repo',
-          source.repository,
-          '--state',
-          'open',
-          '--search',
-          `#${issue.number} in:body`,
-          '--limit',
-          '100',
-          '--json',
-          'body,author',
-        ],
-        source.checkout,
-      ),
-    ) as { body: string; author?: { login: string } }[];
-    const reference = new RegExp(`#${issue.number}(?!\\d)`);
+    const prs = reviewPullRequests(source, run, issue.number);
     const trusted = (author?: { login: string }) => !!author && (source.trustedAuthors ?? []).includes(author.login);
-    const texts = [
+    const latest = latestReviewPullRequest(prs, issue.number, source.trustedAuthors ?? []);
+    const waived = !!latest && waivesPrototypeReview(latest.body);
+    const includePr =
+      !waived ||
+      /^\s*(?:Prototype review:\s*none|none\s*:)[^\n]*\b(?:mocks?|mockups?|artboards?|design boards?)\b/imu.test(
+        latest?.body ?? '',
+      );
+    const independent = [
       ...(trusted(issue.author) ? [issue.body] : []),
       ...detail.comments
         .filter((comment) => trusted(comment.author) && comment.body.includes('## Agent Workpad'))
         .map((comment) => comment.body),
-      ...prs.filter((pr) => trusted(pr.author) && reference.test(pr.body)).map((pr) => pr.body),
     ];
+    const texts = [...independent, ...(latest && includePr ? [latest.body] : [])];
     const requiresPlay =
       issue.labels?.some(({ name }) => /^(?:role:)?(?:gameplay|rules|feel|controls)$/i.test(name)) ||
       texts.some((text) => /<!-- gm-choice-kind:(?:gameplay|rules|feel|controls) -->/i.test(text));
-    const play = texts
-      .map((text) => /^\s*(?:Play|Play link):\s*(?:\[[^\]]+\]\()?([^\s)]+)\)?/im.exec(text)?.[1])
+    const play = (
+      latest?.state?.toUpperCase() === 'MERGED' ? [] : [...(latest && !waived ? [latest.body] : []), ...independent]
+    )
+      .map((text) => /^\s*(?:\*\*)?(?:Play|Play link):(?:\*\*)?\s*(?:\[[^\]]+\]\()?([^\s)]+)\)?/im.exec(text)?.[1])
       .map((link) => publishedPlayLink(link ?? ''))
       .find(Boolean);
     /* The newest declaration wins: a worker re-runs parity and posts the new report after the old one. */
@@ -192,16 +218,18 @@ export function collectReviewTickets(source: Source, run: Run, mediaFromText: (t
       .at(-1);
     const media = texts.flatMap((text) => mediaFromText(text || ''));
     const unique = [...new Map(media.map((item) => [item.src, item])).values()];
-    const card: Card = {
+    const card: FeedCard = {
       key: `ticket-${source.key}-${source.id ? `${source.id}-` : ''}${issue.number}`,
       repo: source.key,
       ticket: issue.number,
       decision: '',
       title: issue.title,
-      at: issue.updatedAt,
+      at: newestTimestamp(issue.updatedAt, latest?.mergedAt, latest?.updatedAt),
       mode: 'review',
       ...(requiresPlay ? { requiresPlay: true } : {}),
       ...(play ? { play, playSource: 'preview' as const } : {}),
+      ...(latest?.number && !waived ? { prNumber: latest.number } : {}),
+      ...(latest && !waived ? { take: prototypeReviewTake(latest.body) } : {}),
       ...(parity ? { parity } : {}),
       shared: unique,
       options: [
@@ -210,11 +238,14 @@ export function collectReviewTickets(source: Source, run: Run, mediaFromText: (t
       ],
       ...(source.id ? { source: source.id } : {}),
     };
-    addAppPreview(
-      card,
-      source.appPreviewOrigin,
-      (issue.labels ?? []).map(({ name }) => name),
+    const labels = (issue.labels ?? []).map(({ name }) => name);
+    addAppPreview(card, source.appPreviewOrigin, labels);
+    const requestedPreview = independent.some((text) =>
+      /\b(?:review|check|look)\b[^\n]{0,80}\b(?:app|ui)\s+preview\b|\b(?:app|ui)\s+preview\b[^\n]{0,80}\b(?:review|check)\b/iu.test(
+        text,
+      ),
     );
-    return unique.length || play || requiresPlay || card.appPreview ? [card] : [];
+    if (waived && !unique.length && !play && !(card.appPreview && requestedPreview)) return [];
+    return [card];
   });
 }
