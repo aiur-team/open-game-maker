@@ -123,6 +123,48 @@ export async function serveApp(
   };
 }
 
+/** Per fixture: the element that shows the route has rendered, POST mocks, and the steps to the artboard's state. */
+const FIXTURES: Record<string, { head: string; post: Record<string, unknown>; arrive(page: Page): Promise<void> }> = {
+  'new-game': {
+    head: '.new-game-head',
+    post: {},
+    async arrive(page) {
+      for (const name of ['Adventure', 'RPG']) {
+        const button = page.getByRole('button', { name, exact: true });
+        await button.waitFor({ state: 'visible', timeout: 10_000 });
+        await button.evaluate((element) => (element as HTMLElement).click());
+        await page.waitForFunction(
+          (label) =>
+            Array.from(document.querySelectorAll('button')).some(
+              (element) => element.textContent?.trim() === label && element.getAttribute('aria-pressed') === 'true',
+            ),
+          name,
+          { timeout: 10_000 },
+        );
+      }
+    },
+  },
+  'new-game-logo': {
+    head: '.new-logo-head',
+    post: {
+      '/api/v1/new-game/logos': {
+        id: 'ready',
+        status: 'ready',
+        options: [0, 1].map((index) => ({
+          index,
+          url: '/brand/logo.webp',
+          meta: { aiGenerated: true, source: 'parity fixture' },
+        })),
+      },
+    },
+    async arrive(page) {
+      await page
+        .locator('button[aria-label="Logo option 1"][aria-pressed="true"]')
+        .waitFor({ state: 'visible', timeout: 10_000 });
+    },
+  },
+};
+
 /** A closed fixture: no real auth, account, API, external network or game frame is needed. */
 export async function captureApp(
   browser: Browser,
@@ -134,7 +176,8 @@ export async function captureApp(
   time: number,
   requiredFonts: string[],
 ): Promise<{ image: Buffer; parts: Record<string, Rect>; errors: string[] }> {
-  if (fixture !== 'new-game') throw new Error(`unknown app capture fixture: ${fixture}`);
+  const setup = Object.hasOwn(FIXTURES, fixture) ? FIXTURES[fixture]! : undefined;
+  if (!setup) throw new Error(`unknown app capture fixture: ${fixture}`);
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
@@ -186,6 +229,8 @@ export async function captureApp(
           await route.fulfill({ status: 204 });
         } else if (target.pathname === '/api/v1/notifications/stream') {
           await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
+        } else if (Object.hasOwn(setup.post, target.pathname) && route.request().method() === 'POST') {
+          await route.fulfill({ status: 200, json: setup.post[target.pathname] });
         } else if (Object.hasOwn(mocks, target.pathname) && route.request().method() === 'GET') {
           await route.fulfill({ status: 200, json: mocks[target.pathname] });
         } else {
@@ -230,22 +275,10 @@ export async function captureApp(
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (!response?.ok()) throw new Error(`app navigation failed (${response?.status() ?? 'no response'})`);
-      await page.locator('.new-game-head').waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator(setup.head).waitFor({ state: 'visible', timeout: 30_000 });
       if (new URL(page.url()).pathname !== new URL(url).pathname)
         throw new Error('app navigated away from the requested route');
-      for (const name of ['Adventure', 'RPG']) {
-        const button = page.getByRole('button', { name, exact: true });
-        await button.waitFor({ state: 'visible', timeout: 10_000 });
-        await button.evaluate((element) => (element as HTMLElement).click());
-        await page.waitForFunction(
-          (label) =>
-            Array.from(document.querySelectorAll('button')).some(
-              (element) => element.textContent?.trim() === label && element.getAttribute('aria-pressed') === 'true',
-            ),
-          name,
-          { timeout: 10_000 },
-        );
-      }
+      await setup.arrive(page);
       await page.waitForLoadState('networkidle', { timeout: 10_000 });
       await page.evaluate(async () => {
         await document.fonts.ready;

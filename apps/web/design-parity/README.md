@@ -19,6 +19,12 @@ JavaScript, CSS and route are otherwise the built app. Unexpected API calls, fai
 missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
 the resource capture.
 
+The `new-game-logo` entry uses the [NgLogo canvas](../../../docs/design/ux-canvas/project/NgLogo.dc.html) at
+390×844 ([Kevin approved the board in #3049](https://github.com/its-everdred/open-game-maker/issues/3049#issuecomment-7806440433)).
+Its fixture visits `/new?step=logo` and answers the logo request with two ready options (`/brand/logo.webp`), so the
+board's sample word-marks and the app's logo image differ by design. Parity compares the header, preview, composer and
+Skip/Next row.
+
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the
 fonts stylesheet is redirected to these local files for both the artboard and app; no network access is needed.
