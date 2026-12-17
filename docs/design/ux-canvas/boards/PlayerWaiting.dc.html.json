@@ -1,0 +1,13 @@
+{
+  "id": "PlayerWaiting.dc.html",
+  "order": 256000,
+  "board": {
+    "x": 4160,
+    "y": 1300,
+    "w": 752,
+    "h": 560,
+    "page": "handheld",
+    "title": "Waiting for players (#2691) · 752×560",
+    "is_interactive": true
+  }
+}

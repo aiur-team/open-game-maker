@@ -4,7 +4,7 @@ import { lstat, mkdir, readFile, readdir, rename, stat, unlink, writeFile } from
 import { join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 
-import { CARD_INDEX_VERSION, INDEX_PATH, loadIndex, readIndexJson, type CardIndex } from '@ogm/asset-cards';
+import { CARD_INDEX_VERSION, INDEX_PATH, buildIndex, loadIndex, readIndexJson, type CardIndex } from '@ogm/asset-cards';
 
 const exec = promisify(execFile);
 const tops = ['packs', 'inspiration', 'sets'];
@@ -216,7 +216,9 @@ export async function loadPublishIndex(
   ids: readonly string[],
   cacheRoot: string | null,
   scope: string,
+  readOnly = false,
 ): Promise<CardIndex> {
+  if (readOnly) return (await readFreshPublishIndex(root, ids))?.index ?? buildIndex(root);
   if (!cacheRoot) return loadIndex(root);
   const cached = await tryLoadPublishIndex(root, ids, cacheRoot, scope);
   if (cached) return cached;

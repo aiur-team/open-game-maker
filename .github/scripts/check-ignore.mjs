@@ -56,4 +56,9 @@ for (const requiredText of [
   }
 }
 
+// CI already runs this repository-policy check before the workspace jobs.
+const canvas = spawnSync('python3', ['docs/design/ux-canvas/tools/canvas_registry.py', '--check'], { stdio: 'inherit' });
+if (canvas.error) throw canvas.error;
+if (canvas.status !== 0) throw new Error('canvas registry format check failed');
+
 process.stdout.write('ignore: required paths and AGENTS.md guidance ok\n');

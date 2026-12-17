@@ -10,9 +10,13 @@ import { createArenaSession } from './arena-session.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
-import { installFaultRelay, sanitizeDiagnostic } from './faults.js';
+import { installFaultRelay } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
-import { SdkHostApi, type SendEnvelope } from './host-api.js';
+import { createLiveEditSession } from './live-edit.js';
+import { shouldQueueLiveEdit } from './live-edit-queue.js';
+import { SdkHostApi } from './host-api.js';
+import { createBootSender } from './boot-sender.js';
+import { loadEditorScene } from './scene-load.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -29,7 +33,7 @@ import {
 } from '../saves/thumbnail.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
-import { onThreeRender } from '../three/render-events.js';
+import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
@@ -116,7 +120,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const deferredRecoveries: Array<Extract<HostToGame, { t: 'net.recovery' }>['payload']> = [];
   let cancelPausePreparation: (() => void) | undefined;
   let networkResumeTimer: ReturnType<typeof setTimeout> | undefined;
-  let nextId = 0;
   let resolveHello!: (hello: Extract<HostToGame, { t: 'hello' }>) => void;
   let rejectHello!: (error: unknown) => void;
   let helloSettled = false;
@@ -125,25 +128,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     rejectHello = reject;
   });
 
-  const sendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => {
-    const safePayload =
-      type === 'error' &&
-      payload !== null &&
-      typeof payload === 'object' &&
-      'message' in payload &&
-      typeof payload.message === 'string'
-        ? { ...payload, message: sanitizeDiagnostic(payload.message) }
-        : payload;
-    const envelope: Envelope<string, unknown> = {
-      v: 1,
-      id: id ?? `sdk-${++nextId}`,
-      t: type,
-      payload: safePayload,
-      ...(replyTo ? { replyTo } : {}),
-    };
-    return { id: envelope.id, delivery: bridge.send(envelope) };
-  };
-  const send: SendEnvelope = (type, payload, replyTo, id) => sendEnvelope(type, payload, replyTo, id).id;
+  const { send, sendEnvelope } = createBootSender(() => bridge);
 
   const sceneHost: { current?: SdkHostApi } = {};
   const handleIncoming = (raw: Envelope<string, unknown>) => {
@@ -238,7 +223,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   sceneHost.current = host;
   const designState: { current?: D } = {};
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
-    const holdAllPlayers = arena.inputHeld || host.textEntryActive;
+    const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
   const arena = createArenaSession<D, S>({
@@ -247,9 +232,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     getDesign: () => designState.current as D,
     syncInputHold: syncLocalInputHold,
     pauseForRecovery: (active) => {
-      const needsResume = !active.clock.paused || lifecyclePaused || networkPaused;
+      const needsResume = !active.clock.isBasePaused || lifecyclePaused || networkPaused;
       announcePause(true);
-      if (!active.clock.paused) {
+      if (!active.clock.isBasePaused) {
         captureCache?.pause();
         active.clock.pause();
         try {
@@ -261,7 +246,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       return needsResume;
     },
     resumeAfterRecovery: (active, needsResume) => {
-      if (lifecyclePaused || networkPaused) return;
+      if (lifecyclePaused || networkPaused) {
+        active.clock.pause();
+        return;
+      }
       if (needsResume && !replayMode) {
         active.instance.resume();
         active.clock.resume();
@@ -271,6 +259,14 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       if (!cancelPausePreparation) deliverMenuResume();
     },
     onRestored: invalidateSaveThumbnail,
+  });
+  const liveEdit = createLiveEditSession({
+    manifest: module.manifest,
+    current: () => runtimeState.current,
+    roomAttached: () => roomAttached,
+    syncInputHold: syncLocalInputHold,
+    arena,
+    send,
   });
   try {
     configureHostCapabilities(host, hello.payload.capabilities, replayMode, module.manifest.inputs, options.headless);
@@ -304,6 +300,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.addCleanup(installQa(instance));
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
     runtimeState.current = runtime;
+    runtime.addCleanup(() => {
+      if (runtimeState.current === runtime) delete runtimeState.current;
+    });
     if (host.textEntryActive) refreshLocalInputHold();
     runtime.addCleanup(() => {
       awaitingStartupSave = false;
@@ -341,12 +340,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         }
         callback();
       };
-      const stopRuntime = runtime.onFrame(sampleFrame);
-      const stopRenderer = onThreeRender(sampleFrame);
-      return () => {
-        stopRuntime();
-        stopRenderer();
-      };
+      return onDrawnFrame(runtime, sampleFrame);
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
@@ -510,13 +504,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     );
   }
 
-  function dispatchRuntime(envelope: HostToGame): void {
+  function dispatchRuntime(envelope: HostToGame, ordered = false): void | Promise<void> {
     const active = runtimeState.current;
     if (!active) return;
-    if (roomDisconnecting && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached') {
-      rejectDeferredRoomRequest(active, envelope);
+    if (!ordered && shouldQueueLiveEdit(envelope.t, roomAttached)) {
+      liveEdit.enqueue(() => dispatchRuntime(envelope, true));
       return;
     }
+    if (roomDisconnecting && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached')
+      return rejectDeferredRoomRequest(active, envelope);
     if (deferredRoomMessages.length && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached') {
       // Room state must not be applied to a game whose pre-arena snapshot has not been restored yet.
       if (deferredRoomMessages.length === 128) {
@@ -641,7 +637,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return options.onLifecycleDispose ? options.onLifecycleDispose(() => active.dispose()) : active.dispose();
         case 'mode.set':
           active.setMode(envelope.payload.mode);
+          liveEdit.syncArenaHold(active);
           return;
+        case 'mode:edit':
+        case 'mode:play':
+          return liveEdit.changeMode(active, envelope);
+        case 'scene.apply':
+          return liveEdit.applyScene(active, envelope);
         case 'design.apply': {
           const design = module.designSchema.safeParse(envelope.payload.doc);
           if (!design.success) {
@@ -700,7 +702,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             );
             return;
           }
-          if (arena.apply(active, envelope, roomAttached)) {
+          const restored = arena.apply(active, envelope, roomAttached);
+          liveEdit.syncArenaHold(active);
+          if (restored) {
             for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
           }
           return;
@@ -709,20 +713,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);
           return;
-        case 'editor.scene.load': {
-          if (active.mode !== 'edit' || !active.instance.loadScene) {
-            send('editor.scene.loaded', { ok: false, reason: 'Scene loading is unavailable' }, envelope.id);
-            return;
-          }
-          try {
-            active.instance.loadScene(envelope.payload);
-          } catch (error) {
-            send('editor.scene.loaded', { ok: false, reason: String(error).slice(0, 200) }, envelope.id);
-            return;
-          }
-          send('editor.scene.loaded', { ok: true }, envelope.id);
-          return;
-        }
+        case 'editor.scene.load':
+          return loadEditorScene(active, envelope, send);
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
@@ -880,6 +872,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'net.transport':
           /* Netcode v2 inbound: routing stays N3's, and the SDK consumes the names a per-seat match needs. */
           if (['net.players', 'net.role', 'net.seats', 'net.mode', 'net.start'].includes(envelope.t)) {
+            if (liveEdit.rejectRoomAttach()) return;
             roomAttached = true;
             if (arena.active || arena.inputHeld) {
               dispatchRuntime({

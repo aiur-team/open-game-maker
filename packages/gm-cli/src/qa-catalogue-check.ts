@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { webDeploymentSha } from './qa-deployment.js';
 
 /** Require a nonempty listing containing assets of the requested kind. */
 export function cataloguePageProblem(body: unknown, kind: string): string | undefined {
@@ -39,31 +40,12 @@ export function catalogueBrowserInterrupted(error: unknown, pageClosed: boolean,
   );
 }
 
-/** A missing or malformed deployment marker must never be mistaken for a stable audit. */
-export async function catalogueDeploymentSha(app: string, request: typeof fetch = fetch): Promise<string> {
-  const response = await request(`${app}/ogm-build.json`, {
-    headers: { 'cache-control': 'no-cache' },
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!response.ok) throw new Error(`deployment marker returned ${response.status}`);
-  const body: unknown = await response.json();
-  if (
-    !body ||
-    typeof body !== 'object' ||
-    !('sha' in body) ||
-    typeof body.sha !== 'string' ||
-    !/^[0-9a-f]{40}$/.test(body.sha)
-  )
-    throw new Error('invalid deployment marker');
-  return body.sha;
-}
-
 export async function requireCatalogueDeployment(
   app: string,
   expected: string,
   request: typeof fetch = fetch,
 ): Promise<void> {
-  if ((await catalogueDeploymentSha(app, request)) !== expected) throw new Error('deployment changed during the audit');
+  if ((await webDeploymentSha(app, request)) !== expected) throw new Error('deployment changed during the audit');
 }
 
 export type CatalogueIdentity = { generation: string; version: string; startedAtMs: number };

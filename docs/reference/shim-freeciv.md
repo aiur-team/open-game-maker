@@ -26,21 +26,22 @@ requirement. Do not use a no-op pause to claim support.
 | Pause and disposal | Required port callbacks; the pinned server worker still needs a real pause and frame teardown proof. |
 
 `saved` is the only worker message carrying save bytes. A `snapshotted` acknowledgement can arrive without a save or
-without identifying a particular save, so the V1 adapter never presents it as a successful capture. The synthetic
-results below do not establish real-game support; the fixture simulates transport readiness and startup hold, so
-`boot.transport-hold` remains unverified against a real host (#2699). [#1387's viability research](../research/2026-12-10-civ-viability-1387.md)
-is the starting evidence for the following named follow-ups:
+without identifying a particular save, so the V1 adapter never presents it as a successful capture.
+[#1387's viability research](../research/2026-12-10-civ-viability-1387.md) found that `Module.wgHeld` holds the client
+while active server AI can continue. The [native host follow-up](https://github.com/its-everdred/open-game-maker/issues/3280)
+tracks the gaps between that research, the synthetic checks and real OGM play.
 
 | Shared check | Result and follow-up |
 | --- | --- |
-| `boot.after-render`, `teardown.releases` | Pass with a synthetic client, worker and first-frame marker. The Freeciv hosted-frame and real-worker proof remains in #2699. |
-| `input.once`, `pause.owned` | Skipped: the Freeciv hosted input and native worker-pause integration remains in #2699. |
-| `pause.frozen`, `audio.settings` | Skipped: the Freeciv worker-pause and SDL audio integration remains in #2699. |
-| `save.round-trip` | Skipped: V1 save capture and restore need a reliable native checkpoint and the hosted binary-save integration (#1386 and #2699). |
-| `stage.reject-before-output` | Skipped: this adapter does not declare a V1 staging implementation; the pinned standalone recipe remains the staging boundary. Track a V1 stage in #2699. |
+| `boot.transport-hold` | The fixture simulates host readiness and the startup hold. Verify them in an OGM frame in #3280. |
+| `boot.after-render`, `teardown.releases` | Pass with a synthetic client, worker and first-frame marker. Verify a displayed map after the worker handshake and clean frame and worker teardown in #3280. |
+| `input.once`, `pause.owned` | Skipped. Verify hosted input, neutral controls and the single native pause in #3280. |
+| `pause.frozen`, `audio.settings` | Skipped. Verify that the client, server AI and SDL audio stop during pause and resume without catch-up in #3280. |
+| `boot.restore-first`, `save.round-trip` | Skipped. Verify a reliable native checkpoint, restore through `--file` and transfer over the OGM binary bridge from #1386 in #3280. |
+| `stage.reject-before-output` | Skipped. The pinned standalone recipe governs staging today. Track V1 staging conformance in #3280. |
 
-The shared `bootExternalGame` hosted path is not yet connected for this experimental entry; that integration remains in
-#2699 after its native input, pause and save boundaries are resolved.
+The experimental entry uses a caller-supplied port. #3280 covers connecting the shared `bootExternalGame` path after
+verifying the native input, pause and save boundaries.
 
 ## Pinned port and build inputs
 

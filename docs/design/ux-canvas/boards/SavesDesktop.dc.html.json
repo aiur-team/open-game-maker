@@ -1,0 +1,13 @@
+{
+  "id": "SavesDesktop.dc.html",
+  "order": 223232,
+  "board": {
+    "x": 3744,
+    "y": 0,
+    "w": 1440,
+    "h": 900,
+    "title": "Cloud saves, desktop",
+    "page": "future",
+    "is_interactive": true
+  }
+}

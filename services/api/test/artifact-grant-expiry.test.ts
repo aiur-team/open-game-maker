@@ -33,7 +33,7 @@ function owner() {
       id: 'session-one',
       userId: ids.user,
       token: 'session-token',
-      expiresAt: new Date(windowStart + 7 * 24 * 3_600_000),
+      expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000),
       createdAt: new Date(),
       updatedAt: new Date(),
     })
@@ -84,7 +84,11 @@ describe('session grant expiry', () => {
   });
 
   it('denies a session grant sealed without an expiry', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
+    const liveGrant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
+    expect(await validGrant(deps, liveGrant, ids.game, buildId)).toBe(true);
     // The pre-#1902 payload shape, sealed with the real key: such a URL was valid for the session's whole life.
     const payload = JSON.stringify({
       session: 'session-one',
@@ -105,6 +109,8 @@ describe('session grant expiry', () => {
   });
 
   it('denies a live grant after sign-out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(windowStart + 1);
     const { deps, authorize } = owner();
     const grant = issueSessionGrant(deps, 'session-one', ids.user, ids.game, buildId, 'owner');
     expect(await authorize(grant)).toEqual({ allowed: true, cacheable: true });

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 import type { Pull } from './core-batch-github.ts';
 import { delay, recordAttempt, removeRepos, retryDelayed, type Failures } from './restack-backoff.ts';
-import { AlreadyReconciled, prepareStack, pushStack, RestackConflict, sameMain, StackChanged } from './restack-git.ts';
+import { prepareStack, pushStack, RestackConflict, sameMain, StackChanged } from './restack-git.ts';
 import {
   active,
   changedByUser,
@@ -164,9 +164,10 @@ function prepareReplacement(options: Options, intent: Intent, receipt: Receipt, 
     )
   )
     return false;
-  const prepared = prepareStack(state, remote, main, parent, stack);
+  let prepared;
   let retained = false;
   try {
+    prepared = prepareStack(state, remote, main, parent, stack);
     if (
       !stack.every((pull) => confirmed(api, pull)) ||
       !sameMain(remote, main, prepared.repo) ||
@@ -181,8 +182,12 @@ function prepareReplacement(options: Options, intent: Intent, receipt: Receipt, 
     record(path, receipt);
     removeRepos(intent, state, true);
     return true;
+  } catch (error) {
+    if (error instanceof RestackConflict)
+      notify(api, receipt, path, error.pull, parent, 'a rebase conflict needs resolution');
+    throw error;
   } finally {
-    if (!retained) prepared.dispose();
+    if (!retained) prepared?.dispose();
   }
 }
 
@@ -295,19 +300,19 @@ function processStack(
   origin: Origin,
   receipt: Receipt,
   path: string,
-): { changed: boolean; processed: boolean; hold: boolean; retry?: boolean } {
+): { changed: boolean; retry?: boolean } {
   const { api, state, remote, main, dryRun } = options;
   let prepared;
   let retained = false;
   try {
     if (!stack.every((pull) => ready(api, pull))) {
       console.log(`#${root.number}: stack has an unverified or held owning ticket`);
-      return { changed: false, processed: false, hold: true };
+      return { changed: false };
     }
     prepared = prepareStack(state, remote, main, parent, stack);
     if (dryRun) {
       console.log(`#${root.number}: stack can be rebased onto ${main}`);
-      return { changed: false, processed: false, hold: true };
+      return { changed: false };
     }
     if (!stack.every((pull) => confirmed(api, pull)) || !sameMain(remote, main, prepared.repo))
       throw new StackChanged('stack or main changed before update');
@@ -339,28 +344,20 @@ function processStack(
         record(path, receipt);
         if (outcome === 'changed') notify(api, receipt, path, root, parent, 'the branch update was rejected');
         else console.log(`#${root.number}: pending branch update will be checked again`);
-        return { changed: false, processed: false, hold: true };
+        return { changed: false };
       }
     }
     console.log(`#${root.number}: rebased ${stack.length} PR(s) onto main ${main}`);
-    return { changed: true, processed: false, hold: true };
+    return { changed: true };
   } catch (error) {
     if (error instanceof RestackConflict) {
       if (!dryRun) notify(api, receipt, path, error.pull, parent, 'a rebase conflict needs resolution');
       console.log(`#${error.pull.number}: restack has a conflict`);
-      return { changed: false, processed: false, hold: true, retry: true };
-    }
-    if (error instanceof AlreadyReconciled) {
-      if (!stack.every((pull) => confirmed(api, pull))) {
-        console.log(`#${root.number}: reconciled stack changed during verification`);
-        return { changed: false, processed: false, hold: true, retry: true };
-      }
-      console.log(`#${root.number}: parent merge is already in the PR head`);
-      return { changed: false, processed: true, hold: false };
+      return { changed: false, retry: true };
     }
     if (error instanceof StackChanged) {
       console.log(`#${root.number}: restack deferred: ${error.message}`);
-      return { changed: false, processed: false, hold: true, retry: true };
+      return { changed: false, retry: true };
     }
     throw error;
   } finally {
@@ -468,14 +465,6 @@ export function reconcileStacks(options: Options) {
     if (!dryRun && recordAttempt(receipt.failures, origin.id, options.main, parent, stack, Boolean(result.retry)))
       record(path, receipt);
     changed ||= result.changed;
-    if (!result.hold) for (const pull of stack) held.delete(pull.number);
-    if (result.processed && !dryRun) {
-      receipt.processed.push(origin.id);
-      delete receipt.pending[root.number];
-      delete receipt.seenNonMain[root.number];
-      delete receipt.parents[origin.id];
-      record(path, receipt);
-    }
   }
   return { changed, held };
 }

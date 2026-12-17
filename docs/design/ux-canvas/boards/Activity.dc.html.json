@@ -1,0 +1,14 @@
+{
+  "id": "Activity.dc.html",
+  "order": 43008,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Activity · list",
+    "page": "review",
+    "is_interactive": true,
+    "radius": 38
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "CatFlag.dc.html",
+  "order": 56320,
+  "board": {
+    "x": 2820,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Useful for a game",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

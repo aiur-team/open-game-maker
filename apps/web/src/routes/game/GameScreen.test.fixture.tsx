@@ -7,7 +7,7 @@ import type { GameFault } from '@ogm/contracts/browser';
 
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
-import { BugComposer } from '../../features/game-menu/BugComposer';
+import { MenuBugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { readyPlayFrame as readyFrame } from './play-frame.testing';
 import type { SaveRecoveryApi } from './save-recovery';
 
@@ -157,12 +157,13 @@ vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined
 const playerSave = vi.hoisted(() => ({
   recovery: undefined as SaveRecoveryApi | undefined,
   resetRecoverySession: vi.fn(),
+  start: vi.fn(async () => undefined),
 }));
 vi.mock('./player-saves', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./player-saves')>()),
   PlayerSaves: class {
     constructor(private scope: { userId: string; gameId: string }) {}
-    start = async () => undefined;
+    start = playerSave.start;
     suspend = () => undefined;
     dispose = () => undefined;
     setReleaseId = () => undefined;
@@ -288,13 +289,7 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer ? <button onClick={() => navigate('/g/game?v=side')}>Open side version</button> : null}
       {showBugComposer ? <button onClick={() => navigate('/g/game')}>Open main version</button> : null}
       {showBugComposer && globalOpen && controls?.bug ? (
-        <BugComposer
-          log={controls.bug.readLog()}
-          fileBug={controls.bug.file}
-          captureStills={controls.bug.captureStills}
-          captureReplay={controls.bug.captureReplay}
-          onBack={() => setGlobalOpen(false)}
-        />
+        <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
       <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
       {open && controls ? (

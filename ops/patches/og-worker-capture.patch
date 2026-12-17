@@ -1,0 +1,65 @@
+--- codex-launch.sh
++++ codex-launch.sh
+@@ -1,3 +1,3 @@
+ #!/usr/bin/env bash
+-# codex-launch.sh [--dry-run] [--resume] [--note TEXT] [--no-prepare] [--force] <og|core> <ticket>
++# codex-launch.sh [--dry-run] [--resume] [--capture] [--note TEXT] [--no-prepare] [--force] <og|core> <ticket>
+ # Codex driver launcher (2026-12-09, aiur paused; design: docs/research/2026-12-09-codex-driver/plan.md). Starts one
+@@ -6,5 +6,6 @@
+ # comments), the gamebuilder CODEX_HOME and the repo's writable roots. Runs `codex exec --json` as a transient
+-# systemd user service in ogm-games.slice; state in ~/.local/state/ogm/codex-driver/<og|core>-<n>/ (thread, pid,
++# systemd user service under ogm-games.slice; state in ~/.local/state/ogm/codex-driver/<og|core>-<n>/ (thread, pid,
+ # unit, started_at, ended_at, exit, log, runs.tsv).
+ #   --resume      `codex exec resume <thread>` with the Executor comments since the last start (+ --note TEXT)
++#   --capture     use the three-core capture slice for this ticket and later launches
+ #   --no-prepare  skip prepare-workspace.sh (the workspace must exist)
+@@ -16,5 +17,5 @@
+ D=$(dirname "$(readlink -f "$0")"); CD=$D/codex-driver
+-dry=0 resume=0 note="" prep=1 force=0
++dry=0 resume=0 capture=0 note="" prep=1 force=0
+ while [ $# -gt 0 ]; do case $1 in
+-  --dry-run) dry=1;; --resume) resume=1;; --note) note=$2; shift;; --no-prepare) prep=0;; --force) force=1;;
++  --dry-run) dry=1;; --resume) resume=1;; --capture) capture=1;; --note) note=$2; shift;; --no-prepare) prep=0;; --force) force=1;;
+   -*) echo "unknown option $1" >&2; exit 2;; *) break;; esac; shift; done
+@@ -35,2 +36,11 @@
+   echo "refuse: $(cat "$SD/unit") is still running (pid $(cat "$SD/pid" 2>/dev/null))"; done_ 3 running; fi
++
++# Reuse the last launch's capture placement on retries and automatic resumes.
++worker_slice=ogm-games.slice
++last_unit=$(cat "$SD/unit" 2>/dev/null)
++if [ "$capture" = 1 ] || [[ $last_unit = *-capture ]]; then
++  worker_slice=ogm-games-capture.slice
++  quota=$(systemctl --user show "$worker_slice" -p CPUQuotaPerSecUSec --value 2>/dev/null)
++  [ "$quota" = 3s ] || done_ 7 "install and reload $worker_slice with CPUQuota=300% before launching captures"
++fi
+
+@@ -90,5 +100,6 @@
+ unit=codex-$kind-$n-$rid
++[ "$worker_slice" = ogm-games-capture.slice ] && unit+=-capture
+ envs=(-E "PATH=$PATH" -E "HOME=$HOME" -E "CODEX_HOME=$CODEX_HOME" -E "TMPDIR=$W/.aiur-runtime/tmp" -E "TMP=$W/.aiur-runtime/tmp"
+       -E "TEMP=$W/.aiur-runtime/tmp" -E AIUR_BASE_BRANCH=main -E "AIUR_AGENT_WORKSPACE=$W" -E "MISE_TRUSTED_CONFIG_PATHS=$W")
+-run=(systemd-run --user --collect --unit="$unit" --slice=ogm-games.slice -p MemoryHigh=${CODEX_MEM_HIGH:-6G} -p MemoryMax=${CODEX_MEM_MAX:-7G} -p MemorySwapMax=1G -p OOMPolicy=continue -p "WorkingDirectory=$W" "${envs[@]}"
++run=(systemd-run --user --collect --unit="$unit" --slice="$worker_slice" -p MemoryHigh=${CODEX_MEM_HIGH:-6G} -p MemoryMax=${CODEX_MEM_MAX:-7G} -p MemorySwapMax=1G -p OOMPolicy=continue -p "WorkingDirectory=$W" "${envs[@]}"
+      "$CD/codex-run.sh" "$SD" "$rid" "$P" --)
+@@ -100,3 +111,8 @@
+ mkdir -p "$W/.aiur-runtime/tmp"
+-echo "$unit" > "$SD/unit"; echo "$([ $resume = 1 ] && echo resume || echo cold)" > "$SD/mode"; echo "$P" > "$SD/prompt"
++unit_tmp=$(mktemp "$SD/.unit.XXXXXX") || done_ 7 "cannot stage worker unit name"
++if ! printf '%s\n' "$unit" > "$unit_tmp" || ! mv -f -- "$unit_tmp" "$SD/unit"; then
++  rm -f -- "$unit_tmp"
++  done_ 7 "cannot record worker unit name"
++fi
++echo "$([ $resume = 1 ] && echo resume || echo cold)" > "$SD/mode"; echo "$P" > "$SD/prompt"
+ "${run[@]}" "${cmd[@]}" || done_ 7 "systemd-run failed"
+--- heavy-run.sh
++++ heavy-run.sh
+@@ -12,2 +12,9 @@
+ # unit already sits in ogm-games.slice (memory/CPU capped), so run there directly when the bus is unreachable.
++# A capture already in its capped child must keep that cgroup even if the user bus is available.
++capture_cgroup=$(sed -n 's/^0:://p' /proc/self/cgroup)
++case "$capture_cgroup/" in
++  */ogm-agents.slice/ogm-agents-capture.slice/*|*/ogm-games.slice/ogm-games-capture.slice/*)
++    exec choom -n 800 -- "$@"
++    ;;
++esac
+ if systemctl --user show-environment >/dev/null 2>&1; then

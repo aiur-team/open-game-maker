@@ -1,0 +1,13 @@
+{
+  "id": "MapBrowse.dc.html",
+  "order": 68608,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Map builder browse",
+    "page": "future",
+    "radius": 38
+  }
+}

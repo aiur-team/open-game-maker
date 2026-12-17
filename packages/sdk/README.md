@@ -209,6 +209,28 @@ the game requires before replacing its current scene. Throw if the document cann
 the failure. The hook receives the persisted scene revision. The game owns its save and design state.
 A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
 
+### Live play and edit
+
+Games can opt into the live-edit bridge by declaring `live-edit` in their manifest capabilities and implementing both
+`GameInstance.liveEdit.setMode(mode)` and `GameInstance.liveEdit.applyScene(doc)`. The SDK advertises the capability
+only when both hooks are present. The app's play/edit controls must also support the bridge before creators can use it.
+
+The host sends `mode:edit {}` and `mode:play {}`. The SDK replies with
+`mode.changed { mode: 'edit' | 'play', ok, error? }`, using `replyTo` to identify the request. In edit mode, the SDK
+holds its fixed-step clock without calling the lifecycle pause hook; the game keeps rendering and controls its ambient
+animation. `setMode` must also stop any simulation the game runs outside that clock. A separate lifecycle or network
+pause remains in effect when edit mode ends; game-owned simulation must respect those separate pauses too. If a mode
+hook fails or a live hook does not finish, the SDK disposes the game because its state can no longer be confirmed.
+Live edit starts only outside a multiplayer room. Close an active Arena session before returning to Play.
+
+The host sends `scene.apply { doc: SceneDoc }` while the edit hold is active. The SDK validates the scene and replies
+`scene.applied { ok, error? }`. The game should validate its own assets and apply the scene in place, leaving the old
+scene intact if it rejects the change. Both hooks may return a promise. The SDK processes live mode and scene requests,
+design updates, scene loads, editor actions, and arena operations in order; acknowledgements follow the corresponding hook. A scene update has the
+same 16,777,216-character envelope limit as a scene load. Existing `design.apply` transactions carry entity edits.
+Hooks must finish within eight seconds; preload assets before a transition or scene update.
+The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).

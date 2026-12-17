@@ -1,0 +1,14 @@
+{
+  "id": "V2SceneFloors.dc.html",
+  "order": 322560,
+  "board": {
+    "x": 470,
+    "y": 8704,
+    "w": 390,
+    "h": 844,
+    "title": "Scene 2 · Floors & walls, brush on",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

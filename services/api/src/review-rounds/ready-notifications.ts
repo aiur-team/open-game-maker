@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { listGameCommandRefs } from '../commands/list.js';
 import type { GameRow } from '../games/games.js';
 import { insertNotification } from '../notify/store.js';
+import { createCreatorEditRounds } from '../game-conversation/live-rounds.js';
 import { latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { REVIEW_NOTIFICATION_COOLDOWN_MS } from './notification-cooldown.js';
 
@@ -107,13 +108,18 @@ export function createReadyReviewNotifier(
     commands?: (game: GameRow) => Promise<readonly CommandRef[]>;
     deliver(notification: Notification): Promise<void>;
     now?: () => Date;
+    raiseRounds?: () => Promise<boolean>;
   },
 ) {
   let running = false;
   const commands = options.commands ?? ((game: GameRow) => listGameCommandRefs(deps, game));
-  return async () => {
+  const raiseRounds = options.raiseRounds ?? createCreatorEditRounds(deps);
+  // Set when a new round lands during a pass that may have scanned before it.
+  let repass = false;
+  const notify = async (): Promise<void> => {
     if (running) return;
     running = true;
+    repass = false;
     try {
       const games = deps.db.select().from(schema.games).all();
       const commandsByGame = new Map<string, readonly CommandRef[]>();
@@ -177,6 +183,18 @@ export function createReadyReviewNotifier(
     } finally {
       running = false;
     }
+    if (repass) await notify();
+  };
+  // A still capture can take minutes: raise creator-edit rounds beside the scan, then push as soon as one is posted.
+  return async () => {
+    void raiseRounds()
+      .then((posted) => {
+        if (!posted) return;
+        repass = true;
+        return notify();
+      })
+      .catch((error: unknown) => deps.log({ event: 'creator_edit_rounds_error', error: (error as Error).name }));
+    await notify();
   };
 }
 

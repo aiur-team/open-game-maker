@@ -37,7 +37,14 @@ const game =
     : {
         build: pointer ? (query.has('preview') ? ('test' as const) : ('published' as const)) : ('draft' as const),
         buildId: 'draft-1',
-        gameId: template === 'menu' ? 'menu-game' : pointer ? 'pointer-game' : 'fixture',
+        gameId:
+          template === 'menu'
+            ? 'menu-game'
+            : pointer
+              ? 'pointer-game'
+              : template === 'live-edit'
+                ? 'live-edit'
+                : 'fixture',
         mode: 'play' as const,
       };
 /** Fixture options passed through to the menu game. */

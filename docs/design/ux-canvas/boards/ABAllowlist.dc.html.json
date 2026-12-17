@@ -1,0 +1,14 @@
+{
+  "id": "ABAllowlist.dc.html",
+  "order": 200704,
+  "board": {
+    "x": 2350,
+    "y": 2400,
+    "w": 390,
+    "h": 844,
+    "title": "Allowlist",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}
