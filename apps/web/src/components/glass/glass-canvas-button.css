@@ -40,8 +40,9 @@
 }
 
 /* The canvas's report list row (ReportReviewList `.report-link`): a flat ink edge and fill, no shine or drop shadow.
-   Draft and sent rows keep their state colour. */
-.ogm-canvas-row:not([data-state='draft'], [data-state='sent']) {
+   Draft and sent rows keep their state colour; light themes keep the glass row. */
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+  .ogm-canvas-row:not([data-state='draft'], [data-state='sent']) {
   border: 1.5px solid rgba(242, 234, 214, 0.35);
   background: rgba(42, 40, 50, 0.72);
   box-shadow: none;
