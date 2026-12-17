@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Imported games in the library</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:var(--night)}
+.board{box-sizing:border-box;width:1480px;min-height:1140px;padding:18px 20px;color:var(--ink);font:700 14px/1.4 var(--body)}
+.context{max-width:1400px;margin-bottom:14px}
+.context p{margin:0 0 4px}.context strong{color:var(--ink)}.context span{color:var(--muted)}
+.board-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.board-controls .seg button{padding:0 14px;white-space:nowrap;cursor:pointer}
+.board-controls button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.preview{display:flex;justify-content:center}
+.app-screen{width:390px;height:844px;border-radius:38px}
+.app-screen[data-layout="desktop"]{width:1440px;height:900px;border-radius:0}
+.app-screen .bar{position:absolute;inset:0 0 auto;height:64px;padding:10px 14px;display:flex;align-items:center;gap:10px;z-index:3}
+.app-screen .bar .logo{height:40px;width:auto}.bar .sp{flex:1}
+.app-screen .bar .orb{width:44px;height:44px}
+.library,.game-page{position:absolute;inset:64px 0 0;overflow:auto;padding:0 14px 24px;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+.library-cards{display:grid;gap:14px}
+.art{display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;color:var(--ink);text-align:left}
+.art img{position:absolute;inset:0}
+.art .title{position:absolute;inset:0;display:grid;place-items:center;padding:36px;text-align:center;font:700 28px/1.05 var(--display);text-shadow:0 3px 14px var(--night)}
+.art .pill{position:absolute;top:10px;left:10px}
+.art.browser{background:var(--card-fill-hi)}
+.new-game{position:absolute;right:16px;bottom:24px;z-index:4;width:64px;height:64px}
+.game-layout{display:grid;gap:14px}.rail{display:none}
+.detail{overflow:hidden}
+.detail .art{border-radius:0;max-height:200px}
+.detail .close{position:absolute;right:10px;top:10px;z-index:2}
+.detail-body{padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px}
+.title-row{display:flex;align-items:center;gap:6px;min-width:0}
+.detail-body h1{font:700 24px/1.1 var(--display);margin:0}
+.detail-body .meta{font:700 13px/1.2 var(--body);color:var(--muted)}
+.import-trigger{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--ink-2);cursor:pointer}
+.import-trigger:focus-visible,.detail a:focus-visible,.detail button:focus-visible,.import-sheet button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.actions{display:flex;gap:10px}.actions .orb,.actions .btn{width:50px;height:50px;min-height:50px;padding:0}
+.settings{width:100%;max-width:440px}
+.mf-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mf .mf-tile{box-sizing:border-box;gap:10px;min-height:60px;padding:8px 10px;font:600 calc(16px * var(--ogm-text-scale,1))/1 var(--display);text-decoration:none}
+.mf-tint{display:grid;flex:none;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--k) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent);color:var(--k)}
+.mf-tint svg{width:22px;height:22px}
+.import-scrim{z-index:5}
+.import-sheet{top:auto;z-index:6;max-height:calc(100% - 20px)}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:16px 12px 10px 18px}
+.sheet-head h2{flex:1;margin:0;font:700 22px/1.1 var(--display)}
+.sheet-body{padding:4px 14px 16px;overflow:auto}
+.import-details{margin:0 0 14px;display:grid;grid-template-columns:auto 1fr;gap:10px 20px;font:700 15px/1.3 var(--body)}
+.import-details dt{color:var(--muted)}.import-details dd{margin:0}
+.runtime-label{margin:0 0 8px;font:700 15px/1.2 var(--body)}
+.sheet-body .seg{width:100%;box-sizing:border-box}.sheet-body .seg button{white-space:nowrap}
+.app-screen[data-layout="desktop"] .library-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-screen[data-layout="desktop"] .game-layout{grid-template-columns:300px minmax(0,1fr);align-items:start}
+.app-screen[data-layout="desktop"] .rail{display:grid;gap:12px}
+.app-screen[data-layout="desktop"] .rail .art{max-height:160px}
+.rail .art[aria-pressed="true"]{outline:2px solid var(--green);outline-offset:-2px}
+.rail .art:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
+.app-screen[data-layout="desktop"] .detail .art{max-height:360px}
+.app-screen[data-layout="desktop"] .detail-body{padding:18px 22px 22px}
+.app-screen[data-layout="desktop"] .detail-body h1{font-size:30px}
+.app-screen[data-layout="desktop"] .actions .orb,.app-screen[data-layout="desktop"] .actions .btn{width:56px;height:56px;min-height:56px}
+.app-screen[data-layout="desktop"] .import-sheet{left:auto;right:14px;bottom:14px;width:420px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</helmet>
+<div class="board">
+<div class="context">
+<p><strong>Where this sits:</strong> Games → select a game → tap its import icon for details, or its settings cog for the existing game tools. Imported games appear in the ordinary library.</p>
+<p><strong>Reuses:</strong> the GamesOpen / GameDetail layout and Play orb, shipped GameToolTiles spacing and icons (Activity, Versions, Forks, Access, Source), the GameSettings canvas Assets tile, GlassSheet / canvas sheet and scrim, and the existing segmented control.</p>
+<p><strong>Remove:</strong> the separate Supported games entry, discovery, release selection and catalog states. <strong>Keep behind the scenes:</strong> reviewed release metadata and shim pins for import.</p>
+<p><span>Illustrative examples: House of Loki uses mGBA here; the browser game and scaling choices illustrate the design. Runtime settings appear only when a game exposes them; Edit follows the existing permission check.</span> <span id="example-links">Play and the game-tool links open existing canvas examples, not this game; Source &amp; updates opens the separate Blobs VS Blocks example.</span></p>
+</div>
+<div class="board-controls">
+<div class="seg" role="group" aria-label="Preview size">
+<button type="button" aria-label="Phone preview" aria-pressed="{{phone}}" onClick="{{sizePhone}}" ref="{{phonePreviewRef}}">Phone</button>
+<button type="button" aria-label="Desktop preview" aria-pressed="{{desktop}}" onClick="{{sizeDesktop}}" ref="{{desktopPreviewRef}}">Desktop</button>
+</div>
+<div class="seg" role="group" aria-label="Preview screen">
+<button type="button" aria-pressed="{{library}}" onClick="{{showLibrary}}" ref="{{libraryPreviewRef}}">Library</button>
+<button type="button" aria-pressed="{{gameOnly}}" onClick="{{showGame}}" ref="{{gamePreviewRef}}">Game page</button>
+<button type="button" aria-pressed="{{lokiSettings}}" onClick="{{showSettings}}" ref="{{settingsPreviewRef}}">Game settings</button>
+<button type="button" aria-pressed="{{lokiInfo}}" onClick="{{showInfo}}" ref="{{infoPreviewRef}}">Import info</button>
+<button type="button" aria-pressed="{{browserInfo}}" onClick="{{showBrowser}}" ref="{{browserPreviewRef}}">No runtime controls</button>
+</div>
+</div>
+<div class="preview">
+<div class="g app-screen" data-layout="{{layout}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="bar">
+<a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
+<div class="sp"></div>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+<sc-if value="{{library}}" hint-placeholder-val="{{ true }}">
+<main class="library" aria-label="Games library">
+<div class="library-cards">
+<button class="art cover" type="button" aria-label="Open The House of Loki" onClick="{{openLoki}}" ref="{{lokiRef}}"><img src="assets/ev2/loki.png" alt=""><span class="title">The House of Loki</span></button>
+<button class="art cover" type="button" aria-label="Open Blobs VS Blocks" onClick="{{openNative}}" ref="{{nativeRef}}"><img src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span></button>
+<button class="art cover browser" type="button" aria-label="Open Example browser game" onClick="{{openBrowser}}" ref="{{browserRef}}"><span class="title">Example browser game</span></button>
+</div>
+</main>
+<a class="orb new new-game" href="NgGenre.dc.html" aria-label="New game"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"></path></svg></a>
+</sc-if>
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+<main class="game-page" aria-label="Game page">
+<div class="game-layout">
+<nav class="rail" aria-label="Games">
+<button class="art cover" type="button" aria-label="Open The House of Loki" aria-pressed="{{isLoki}}" onClick="{{openLoki}}"><img src="assets/ev2/loki.png" alt=""><span class="title">The House of Loki</span></button>
+<button class="art cover" type="button" aria-label="Open Blobs VS Blocks" aria-pressed="{{native}}" onClick="{{openNative}}"><img src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""></button>
+<button class="art cover browser" type="button" aria-label="Open Example browser game" aria-pressed="{{isBrowser}}" onClick="{{openBrowser}}"><span class="title">Example browser game</span></button>
+</nav>
+<section class="detail pane strong" aria-label="{{gameTitle}}">
+<div class="art cover {{browserClass}}">
+<sc-if value="{{hasArt}}" hint-placeholder-val="{{ true }}"><img src="{{cover}}" alt=""></sc-if>
+<sc-if value="{{showTitle}}" hint-placeholder-val="{{ true }}"><span class="title">{{gameTitle}}</span></sc-if>
+</div>
+<button class="orb sm close" type="button" aria-label="Close game" onClick="{{closeGame}}" ref="{{closeRef}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+<div class="detail-body">
+<div class="title-row"><h1>{{gameTitle}}</h1><sc-if value="{{imported}}" hint-placeholder-val="{{ true }}"><button class="import-trigger" type="button" aria-label="Import info" aria-haspopup="dialog" onClick="{{openInfo}}" ref="{{importRef}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"></path></svg></button></sc-if></div>
+<div class="meta">{{gameMeta}}</div>
+<div class="actions">
+<a class="orb go" href="PlayView.dc.html" aria-label="Play {{gameTitle}}" aria-describedby="example-links"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.5 5.5v13l11-6.5z" fill="currentColor"></path></svg></a>
+<a class="btn sm glassy" style="--c:var(--yellow)" href="Editor.dc.html" aria-label="Edit {{gameTitle}}" aria-describedby="example-links"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></a>
+<button class="orb" type="button" aria-label="Game settings" aria-expanded="{{settings}}" onClick="{{toggleSettings}}" ref="{{settingsRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+</div>
+<sc-if value="{{settings}}" hint-placeholder-val="{{ false }}">
+<div class="settings mf"><div class="mf-tiles">
+<a class="row mf-tile" href="Activity.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--purple)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></span><span>Activity</span></a>
+<a class="row mf-tile" href="Versions.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--green)"><svg viewBox="0 -4 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M72 48v112a40 40 0 0 0 40 40h72M72 88h48a32 32 0 0 0 32-32v-8M152 48l-20-20M152 48l20-20M184 200l-20-20M184 200l-20 20"></path></svg></span><span>Versions</span></a>
+<a class="row mf-tile" href="ForksTree.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--orange)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span>Forks</span></a>
+<a class="row mf-tile" href="AccessEntry.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--blue)"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="128" cy="72" r="36"></circle><path d="M56 216v-32a72 72 0 0 1 144 0v32"></path></svg></span><span>Access</span></a>
+<a class="row mf-tile" href="ABAllowlist.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--yellow)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span><span>Assets</span></a>
+<sc-if value="{{imported}}" hint-placeholder-val="{{ true }}"><a class="row mf-tile" href="ExternalGames.dc.html" aria-describedby="example-links"><span class="mf-tint" style="--k:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span>Source &amp; updates</span></a></sc-if>
+</div></div>
+</sc-if>
+</div>
+</section>
+</div>
+</main>
+</sc-if>
+<sc-if value="{{drawerOpen}}" hint-placeholder-val="{{ false }}">
+<div class="scrim import-scrim" onClick="{{closeInfo}}"></div>
+<section class="sheet pane strong import-sheet" role="dialog" aria-modal="true" aria-labelledby="import-title" onKeyDown="{{sheetKeys}}">
+<div class="sheet-head">
+<h2 id="import-title">Import info</h2>
+<button class="orb sm" type="button" aria-label="Close import info" onClick="{{closeInfo}}" ref="{{drawerCloseRef}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+<div class="sheet-body">
+<dl class="import-details"><dt>{{runtimeLabel}}</dt><dd>{{runtime}}</dd><dt>Source</dt><dd>{{source}}</dd></dl>
+<sc-if value="{{hasRuntimeSettings}}" hint-placeholder-val="{{ true }}">
+<p class="runtime-label">Screen scaling</p>
+<div class="seg" role="group" aria-label="Screen scaling"><button type="button" aria-label="Pixel scaling" aria-pressed="{{pixel}}" onClick="{{setPixel}}" ref="{{pixelRef}}">Pixel</button><button type="button" aria-label="Fit to screen" aria-pressed="{{fit}}" onClick="{{setFit}}" ref="{{fitRef}}">Fit</button></div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":1140}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var state = this.state || {};
+    var layout = state.layout || 'phone';
+    var game = state.game || '';
+    var settings = !!state.settings;
+    var drawer = state.drawer || '';
+    var fit = state.fit === true;
+    function focusRef(name) {
+      return function (element) {
+        if (self.focusTarget === name) { self.focusTarget = null; element.focus(); }
+      };
+    }
+    function openGame(name) {
+      return function () { self.focusTarget = 'close'; self.setState({ game: name, settings: false, drawer: '' }); };
+    }
+    function show(gameName, showSettings, drawerName, focus) {
+      return function () { self.focusTarget = focus; self.setState({ game: gameName, settings: showSettings, drawer: drawerName }); };
+    }
+    function closeInfo() { self.focusTarget = 'import'; self.setState({ drawer: '' }); }
+    var isLoki = game === 'loki';
+    var isBrowser = game === 'browser';
+    return {
+      layout: layout, phone: layout === 'phone', desktop: layout === 'desktop',
+      library: !game, open: !!game, gameOnly: isLoki && !settings && !drawer,
+      lokiSettings: isLoki && settings && !drawer, lokiInfo: isLoki && drawer === 'info',
+      browserInfo: isBrowser && drawer === 'info',
+      imported: isLoki || isBrowser, isLoki: isLoki, isBrowser: isBrowser, native: game === 'native', settings: settings,
+      drawerOpen: !!drawer,
+      gameTitle: isLoki ? 'The House of Loki' : isBrowser ? 'Example browser game' : 'Blobs VS Blocks',
+      gameMeta: isBrowser ? 'Example game' : 'Kim',
+      runtimeLabel: isLoki ? 'Emulator' : 'Runtime', runtime: isLoki ? 'mGBA' : 'Browser',
+      source: isLoki ? 'its-everdred/house-of-loki' : 'Example repository', browserClass: isBrowser ? 'browser' : '',
+      cover: isLoki ? 'assets/ev2/loki.png' : '/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4',
+      hasArt: !isBrowser, showTitle: isLoki || isBrowser, hasRuntimeSettings: isLoki,
+      pixel: !fit, fit: fit,
+      sizePhone: function () { self.focusTarget = 'previewPhone'; self.setState({ layout: 'phone' }); },
+      sizeDesktop: function () { self.focusTarget = 'previewDesktop'; self.setState({ layout: 'desktop' }); },
+      showLibrary: show('', false, '', 'previewLibrary'), showGame: show('loki', false, '', 'previewGame'),
+      showSettings: show('loki', true, '', 'previewSettings'), showInfo: show('loki', false, 'info', 'previewInfo'),
+      showBrowser: show('browser', false, 'info', 'previewBrowser'),
+      openLoki: openGame('loki'), openNative: openGame('native'), openBrowser: openGame('browser'),
+      closeGame: function () { self.focusTarget = game; self.setState({ game: '', settings: false, drawer: '' }); },
+      toggleSettings: function () { self.focusTarget = 'settings'; self.setState({ settings: !settings }); },
+      openInfo: function () { self.focusTarget = 'drawerClose'; self.setState({ drawer: 'info' }); },
+      closeInfo: closeInfo,
+      sheetKeys: function (event) {
+        if (event.key === 'Escape') { event.preventDefault(); closeInfo(); return; }
+        if (event.key !== 'Tab') return;
+        var controls = event.currentTarget.querySelectorAll('button:not([disabled]), a[href]');
+        var first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      },
+      setPixel: function () { self.focusTarget = 'pixel'; self.setState({ fit: false }); },
+      setFit: function () { self.focusTarget = 'fit'; self.setState({ fit: true }); },
+      lokiRef: focusRef('loki'), nativeRef: focusRef('native'), browserRef: focusRef('browser'),
+      closeRef: focusRef('close'), settingsRef: focusRef('settings'), importRef: focusRef('import'),
+      drawerCloseRef: focusRef('drawerClose'),
+      pixelRef: focusRef('pixel'), fitRef: focusRef('fit'),
+      phonePreviewRef: focusRef('previewPhone'), desktopPreviewRef: focusRef('previewDesktop'),
+      libraryPreviewRef: focusRef('previewLibrary'), gamePreviewRef: focusRef('previewGame'),
+      settingsPreviewRef: focusRef('previewSettings'), infoPreviewRef: focusRef('previewInfo'),
+      browserPreviewRef: focusRef('previewBrowser')
+    };
+  }
+}
+</script>
+</body>
+</html>
