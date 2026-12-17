@@ -1,0 +1,13 @@
+{
+  "id": "SavesSlot.dc.html",
+  "order": 221184,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Cloud saves: a slot (#2618)",
+    "page": "future",
+    "is_interactive": true
+  }
+}

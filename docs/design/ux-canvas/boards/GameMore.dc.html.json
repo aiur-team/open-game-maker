@@ -1,0 +1,13 @@
+{
+  "id": "GameMore.dc.html",
+  "order": 286720,
+  "board": {
+    "x": 10042,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Play menu: More (no Download)",
+    "page": "handheld",
+    "is_interactive": true
+  }
+}

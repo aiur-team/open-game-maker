@@ -13,7 +13,13 @@ export function readyManifest<D, S>(
   inScenario: boolean,
 ): GameManifest {
   const names = declaredScenarios(module);
-  const manifest: GameManifest = names.length ? { ...module.manifest, scenarios: names } : module.manifest;
+  let manifest: GameManifest = names.length ? { ...module.manifest, scenarios: names } : module.manifest;
+  if (
+    manifest.capabilities.includes('live-edit') &&
+    (typeof instance.liveEdit?.setMode !== 'function' || typeof instance.liveEdit.applyScene !== 'function')
+  ) {
+    manifest = { ...manifest, capabilities: manifest.capabilities.filter((capability) => capability !== 'live-edit') };
+  }
   /* A scenario run is a slice, not the player's game: the host neither restores nor keeps its saves. */
   if (inScenario) return { ...manifest, saves: false, manualSaveSlots: false };
   if (!manifest.saves) return manifest;

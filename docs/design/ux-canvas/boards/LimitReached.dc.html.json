@@ -1,0 +1,14 @@
+{
+  "id": "LimitReached.dc.html",
+  "order": 30720,
+  "board": {
+    "x": 1880,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Limit reached",
+    "page": "play",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

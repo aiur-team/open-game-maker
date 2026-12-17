@@ -8,11 +8,14 @@ Reads <project-dir>/prototype-links.json and tools/proto-core.js (beside this sc
 `<script src="./proto.js"></script>` line after the support.js line and `data-proto="<Board>"` on <html>.
 --check only reports what would change and exits 1 if anything is missing or a link names a missing board.
 """
+import copy
 import html
 import json
 import pathlib
 import re
 import sys
+
+from canvas_registry import read_canvas, write_canvas
 
 HERE = pathlib.Path(__file__).resolve().parent
 SUPPORT = '<script src="./support.js"></script>'
@@ -125,7 +128,8 @@ def main():
             changed.append(f.name)
             if not check:
                 f.write_text(page)
-        canvas = json.loads((proj / "canvas.json").read_text())
+        canvas = read_canvas(proj)
+        original_canvas = copy.deepcopy(canvas)
         key = f"{index}.dc.html"
         if key not in canvas["boards"]:
             cov = canvas["boards"].get("Coverage.dc.html", {"x": 0, "y": 0, "w": 0, "page": None})
@@ -133,9 +137,9 @@ def main():
                                      "title": "Prototype: every screen", "page": cov.get("page"),
                                      "expand": "fill", "is_interactive": True}
             canvas["order"].append(key)
-            changed.append("canvas.json")
+            changed.append(f"../boards/{key}.json")
             if not check:
-                (proj / "canvas.json").write_text(json.dumps(canvas, separators=(",", ":"), ensure_ascii=False))
+                write_canvas(proj, canvas, expected=original_canvas)
     core = (HERE / "proto-core.js").read_text()
     js = core.replace("__LINKS__", json.dumps({k: links[k] for k in ("screens", "redirects", "links", "index") if k in links}, separators=(",", ":")))
     out = proj / "proto.js"

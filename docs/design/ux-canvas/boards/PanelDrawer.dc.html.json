@@ -1,0 +1,13 @@
+{
+  "id": "PanelDrawer.dc.html",
+  "order": 99328,
+  "board": {
+    "x": 5718,
+    "y": 2844,
+    "w": 390,
+    "h": 844,
+    "title": "Panel as side drawer",
+    "page": "archive",
+    "radius": 38
+  }
+}

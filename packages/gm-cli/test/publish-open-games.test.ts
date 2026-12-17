@@ -1,8 +1,4 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-
 import { BoundaryVerdict, boundaryProfileTerms, githubCheckoutRepository } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
@@ -10,7 +6,7 @@ import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree, readGit } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
 import { legacyPublishRightsIssue } from '../src/legacy-publish-rights.js';
-import { gm, tempDir } from './helpers.js';
+import { committedSourceVerdict } from './publish-open-games-fixture.js';
 
 // eslint-disable-next-line no-restricted-properties -- These settings only configure the private integration fixture.
 const fixtureEnv = process.env;
@@ -22,32 +18,6 @@ const {
 const baselineGames = ['blobs', 'goblin-cellar', 'house-of-loki', 'restorebound'];
 // Exercise the technical profile false positive without importing account data into CI.
 const fixtureProfile = { name: 'Browser Profile', email: 'profile@example.invalid', addedBy: null, qaEmail: null };
-
-function localPolicy(checkout: string, games: string[]) {
-  const repository = githubCheckoutRepository(readGit(checkout, 'remote', 'get-url', 'origin').toString().trim());
-  if (!repository) throw new Error('Open Games checkout needs a GitHub origin');
-  const home = tempDir('publish-open-games-');
-  const envDir = join(home, 'env');
-  mkdirSync(envDir);
-  writeFileSync(join(envDir, 'api.env'), `OGM_INSTANCE_REPO=${repository}\n`);
-  writeFileSync(join(envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${home}\n`);
-  writeFileSync(join(home, 'blocklist.txt'), '');
-  const db = new DatabaseSync(join(home, 'ogm.sqlite3'));
-  try {
-    db.exec(`
-      CREATE TABLE games (slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT);
-      CREATE TABLE user (name TEXT, email TEXT);
-      CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT);
-      CREATE TABLE qa_users (email TEXT PRIMARY KEY);
-    `);
-    const insert = db.prepare("INSERT INTO games VALUES (?, ?, NULL, NULL, 'private')");
-    for (const slug of games) insert.run(slug, `games/${slug}`);
-    db.prepare('INSERT INTO user VALUES (?, ?)').run(fixtureProfile.name, fixtureProfile.email);
-  } finally {
-    db.close();
-  }
-  return { home, envDir, repository };
-}
 
 function rightsDiagnostic(detail: string): string {
   if (detail === 'asset inventory manifest is missing') return 'inventory missing';
@@ -75,15 +45,6 @@ function finding({ code, path, detail }: BoundaryVerdict['reasons'][number], red
   return `${code}${file}${diagnostic}`;
 }
 
-function parseVerdict(stdout: string[]): BoundaryVerdict | undefined {
-  if (stdout.length !== 1) return undefined;
-  try {
-    return BoundaryVerdict.safeParse(JSON.parse(stdout[0]!)).data;
-  } catch {
-    return undefined;
-  }
-}
-
 function report(
   label: string,
   verdict: BoundaryVerdict | undefined,
@@ -109,8 +70,8 @@ function compatibilityBlocked(
   const cliLegacy = cli && legacyPublishRightsIssue(repository, slug, `games/${slug}`, cli);
   const releaseLegacy = release && legacyPublishRightsIssue(repository, slug, `games/${slug}`, release);
   return (
-    localCode !== 0 ||
     !cli ||
+    !((localCode === 0 && cli.allowed) || (localCode === 1 && cliLegacy)) ||
     !((cli.allowed && cli.reasons.length === 0) || cliLegacy) ||
     !release ||
     !((release.allowed && release.reasons.length === 0) || releaseLegacy)
@@ -170,8 +131,8 @@ it('only exempts named games from rights-only CI findings', () => {
     reasons: [...rights.reasons, { code: 'secret', detail: 'secret found' }],
   };
   for (const slug of ['blobs', 'restorebound']) {
-    expect(compatibilityBlocked('its-everdred/open-games', slug, 0, rights, rights)).toBe(false);
-    expect(compatibilityBlocked('its-everdred/open-games', slug, 1, rights, rights)).toBe(true);
+    expect(compatibilityBlocked('its-everdred/open-games', slug, 0, rights, rights)).toBe(true);
+    expect(compatibilityBlocked('its-everdred/open-games', slug, 1, rights, rights)).toBe(false);
     expect(compatibilityBlocked('its-everdred/open-games', slug, 0, mixed, mixed)).toBe(true);
     expect(compatibilityBlocked('other/games', slug, 0, rights, rights)).toBe(true);
   }
@@ -180,7 +141,7 @@ it('only exempts named games from rights-only CI findings', () => {
 });
 
 it.skipIf(!gameCheckout)(
-  'checks active Open Games games and reports legacy rights exceptions',
+  'checks host-independent source rules for active Open Games games and reports legacy rights exceptions',
   async () => {
     const checkout = gameCheckout!;
     const { sha, tree, request } = committedGitTree(checkout, ref, 'games/');
@@ -190,7 +151,8 @@ it.skipIf(!gameCheckout)(
       .filter((slug) => slug !== 'dusk-helm');
     if (baselineGames.some((slug) => !games.includes(slug)))
       throw new Error('Open Games checkout is missing expected games');
-    const { home, envDir, repository } = localPolicy(checkout, games);
+    const repository = githubCheckoutRepository(readGit(checkout, 'remote', 'get-url', 'origin').toString().trim());
+    if (!repository) throw new Error('Open Games checkout needs a GitHub origin');
     const hosted = new RealBoundaryGate({
       app: contextWith(request).app,
       api: { activeRepositories: async () => [], piiTerms: async () => boundaryProfileTerms([fixtureProfile]) },
@@ -200,14 +162,7 @@ it.skipIf(!gameCheckout)(
     let blocked = false;
     for (const slug of games) {
       const [localResult, hostedResult] = await Promise.allSettled([
-        gm(
-          ['publish', slug, '--check', '--json', '--sha', sha, '--checkout', checkout, '--repo-visibility', 'private'],
-          {
-            cwd: checkout,
-            home,
-            env: { OGM_DATA_DIR: home, OGM_ENV_DIR: envDir },
-          },
-        ),
+        committedSourceVerdict(checkout, slug, tree),
         hosted.evaluate({
           kind: 'release',
           gameId: slug,
@@ -216,18 +171,31 @@ it.skipIf(!gameCheckout)(
           gamePath: `games/${slug}`,
         }),
       ]);
-      const local = localResult.status === 'fulfilled' ? localResult.value : undefined;
-      const cli = local ? parseVerdict(local.out) : undefined;
+      const cli = localResult.status === 'fulfilled' ? localResult.value : undefined;
       const release = hostedResult.status === 'fulfilled' ? hostedResult.value : undefined;
+      const hostIndependentReasons = release?.reasons.filter(
+        ({ detail }) => detail !== 'host asset library verification is unavailable',
+      );
+      const hostIndependentRelease = hostIndependentReasons && {
+        allowed: hostIndependentReasons.length === 0,
+        reasons: hostIndependentReasons,
+      };
       const cliLegacy = cli && legacyPublishRightsIssue(repository, slug, `games/${slug}`, cli);
-      const releaseLegacy = release && legacyPublishRightsIssue(repository, slug, `games/${slug}`, release);
+      const releaseLegacy =
+        hostIndependentRelease && legacyPublishRightsIssue(repository, slug, `games/${slug}`, hostIndependentRelease);
       results.push(
-        ...report(`${slug} CLI (exit ${local?.code ?? 'unknown'})`, cli, undefined, cliLegacy),
+        ...report(`${slug} CLI source`, cli, undefined, cliLegacy),
         ...report(`${slug} hosted`, release, undefined, releaseLegacy),
       );
-      blocked ||= compatibilityBlocked(repository, slug, local?.code, cli, release);
+      blocked ||= compatibilityBlocked(
+        repository,
+        slug,
+        cli ? (cli.allowed ? 0 : 1) : undefined,
+        cli,
+        hostIndependentRelease,
+      );
     }
-    const result = `Open Games ${sha}\n${results.join('\n')}`;
+    const result = `Open Games ${sha}\nHost asset stores are unavailable in core CI; the merge host verifies staging.\n${results.join('\n')}`;
     if (blocked) throw new Error(result);
     console.info(result);
   },

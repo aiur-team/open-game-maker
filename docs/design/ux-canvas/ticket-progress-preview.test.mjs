@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { expect, it } from 'vitest';
+import { resolve } from 'node:path';
 
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
 
 it('registers the ticket board for canvas sync', () => {
-  const canvas = JSON.parse(readFileSync(resolve('docs/design/ux-canvas/project/canvas.json'), 'utf8'));
+  const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
   expect(canvas.boards['WorkflowProgress.dc.html']).toMatchObject({
     page: 'review',
     is_interactive: true,

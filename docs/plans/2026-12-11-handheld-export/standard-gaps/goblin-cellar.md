@@ -2,7 +2,14 @@
 
 3D iso roguelite dungeon crawl (three.js), solo.
 
-## Today
+## 2026-12-16 profile census
+
+Open Games `936a8865eb28b85c80fb9df92fd25717728e1c33` declares zero portable targets for Goblin Cellar. The reduced
+rendering tier and compact HUD landed with a passing checkout build. The merge record leaves Deck and Android handheld
+journeys and the 30% frame-time comparison for the asset host. Build size, peak memory and profile verdicts are
+unmeasured. [Manifest](https://github.com/its-everdred/open-games/blob/936a8865eb28b85c80fb9df92fd25717728e1c33/games/goblin-cellar/gm.manifest.json) · [Reduced tier and compact HUD](https://github.com/its-everdred/open-games/pull/1868)
+
+## Initial findings
 
 | Area | Finding | Evidence |
 |---|---|---|
@@ -18,7 +25,7 @@
 | Host coupling | Registers `/game-cache.js` with scope `/g/` | `src/main.ts:332` |
 | Screen | any orientation, `minLogical` 360×640; fixed-px HUD (38 px chips, 76 px inset); no 4:3 art | `gm.manifest.json:155-161`, `design/ui/cellar-ui.css:67`, `src/ui.css:22` |
 
-## Needs
+## Initial profile recommendations
 
 **deck (S–M) / handheld-android (M), PGS-22**
 - `portable.pad`: `aim` → right stick, `attack` south, `use` west, `block` l1, `potion` r1, `healthPotion` north,

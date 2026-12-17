@@ -1,0 +1,13 @@
+{
+  "id": "ProdAdmin.dc.html",
+  "order": 138240,
+  "board": {
+    "x": 6374,
+    "y": 6392,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: oversight",
+    "page": "archive",
+    "radius": 38
+  }
+}

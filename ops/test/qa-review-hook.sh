@@ -33,6 +33,7 @@ api=$(commit services/api/src/review-rounds/routes.ts)
 cat > "$scratch/gm" << 'GM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$OGM_TEST_CALLS"
+[[ -z ${OGM_TEST_GAPS:-} ]] || printf '%s\n' "$OGM_TEST_GAPS" >&2
 if [[ $2 == publish-review-check && ${OGM_TEST_REQUIRE_QUEUED:-0} == 1 && ! -s $OGM_TEST_HEALTH_QUEUE ]]; then
   exit 2
 fi
@@ -92,12 +93,7 @@ chmod +x "$scratch/rooms"
 export OGM_QA_ROOMS=$scratch/rooms
 attention=$scratch/attention
 
-# Bad usage.
-set +e
-"$hook" "$base" > /dev/null 2>&1
-rc=$?
-set -e
-assert_eq 64 "$rc" 'one commit is bad usage'
+source "$test_dir/fixtures/qa-review-hook/retry.sh"
 
 # No review path changed: only the paid-API check runs, on a fresh session, and passes without a wake.
 : > "$scratch/calls"

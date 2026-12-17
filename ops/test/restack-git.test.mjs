@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 
-import { AlreadyReconciled, prepareStack, RestackConflict, StackChanged } from '../executor/restack-git.ts';
+import { prepareStack, RestackConflict, StackChanged } from '../executor/restack-git.ts';
 
 const env = {
   ...process.env,
@@ -186,7 +186,7 @@ for (const mode of ['merge', 'squash']) {
 
 for (const mergedMain of [false, true]) {
   for (const stale of [false, true]) {
-    test(`a manually reconciled ${mergedMain ? 'merged-main' : 'rebased'} stack ${stale ? 'holds a stale descendant' : 'proves all descendants'}`, (t) => {
+    test(`a manually reconciled ${mergedMain ? 'merged-main' : 'rebased'} stack ${stale ? 'holds a stale descendant' : 'refreshes every head without changing its tree'}`, (t) => {
       const f = fixture(t, 'squash');
       git(f.repo, 'checkout', '-q', '--detach', f.grandchild.head.sha);
       const staleGreat = commit(f.repo, 'great.txt', 'great\n', f.grandchild.head.sha);
@@ -217,21 +217,77 @@ for (const mergedMain of [false, true]) {
         pull(3, 'grandchild', grandchild, 'child', child),
         pull(4, 'great', great, 'grandchild', grandchild),
       ];
-      assert.throws(
-        () => prepareStack(f.state, f.repo, f.main, f.parent, stack),
-        stale ? StackChanged : AlreadyReconciled,
-      );
-      if (!stale) {
-        const wrongSha = [
-          ...stack.slice(0, 2),
-          { ...stack[2], base: { ...stack[2].base, sha: f.grandchild.head.sha } },
-        ];
-        assert.throws(() => prepareStack(f.state, f.repo, f.main, f.parent, wrongSha), StackChanged);
-        const unknownParent = [...stack.slice(0, 2), { ...stack[2], base: { ...stack[2].base, ref: 'unknown' } }];
-        assert.throws(() => prepareStack(f.state, f.repo, f.main, f.parent, unknownParent), StackChanged);
+      if (stale) {
+        assert.throws(() => prepareStack(f.state, f.repo, f.main, f.parent, stack), StackChanged);
+        return;
       }
+      const wrongSha = [...stack.slice(0, 2), { ...stack[2], base: { ...stack[2].base, sha: f.grandchild.head.sha } }];
+      assert.throws(() => prepareStack(f.state, f.repo, f.main, f.parent, wrongSha), StackChanged);
+      const unknownParent = [...stack.slice(0, 2), { ...stack[2], base: { ...stack[2].base, ref: 'unknown' } }];
+      assert.throws(() => prepareStack(f.state, f.repo, f.main, f.parent, unknownParent), StackChanged);
+
+      const prepared = prepareStack(f.state, f.repo, f.main, f.parent, stack);
+      t.after(prepared.dispose);
+      assert.equal(prepared.updates.length, stack.length);
+      let updatedBase = f.main;
+      for (const { pull, next } of prepared.updates) {
+        assert.notEqual(next, pull.head.sha);
+        assert.ok(isAncestor(prepared.repo, pull.head.sha, next));
+        assert.ok(isAncestor(prepared.repo, updatedBase, next));
+        assert.equal(
+          git(prepared.repo, 'rev-parse', `${next}^{tree}`),
+          git(f.repo, 'rev-parse', `${pull.head.sha}^{tree}`),
+        );
+        updatedBase = next;
+      }
+
+      const [refreshedChild, refreshedGrandchild] = prepared.updates.map(({ next }) => next);
+      git(f.repo, 'fetch', '-q', '--no-tags', '--', prepared.repo, refreshedChild, refreshedGrandchild);
+      git(f.repo, 'checkout', '-q', '--detach', refreshedChild);
+      const landed = treeCommit(f.repo, mergedMain ? [f.main, refreshedChild] : [f.main], 'land refreshed child');
+      git(f.repo, 'update-ref', 'refs/heads/main', landed);
+      git(f.repo, 'update-ref', 'refs/pull/2/head', refreshedChild);
+      git(f.repo, 'update-ref', 'refs/pull/3/head', refreshedGrandchild);
+      const parent = pull(2, 'child', refreshedChild, 'main', f.main, landed);
+      const next = prepareStack(f.state, f.repo, landed, parent, [
+        pull(3, 'grandchild', refreshedGrandchild, 'main', landed),
+      ]);
+      t.after(next.dispose);
+      assert.equal(git(next.repo, 'diff', '--name-only', landed, next.updates[0].next), 'grandchild.txt');
     });
   }
+}
+
+for (const changedFile of ['later.txt', 'child.txt', 'grandchild.txt']) {
+  test(`refresh compares a manually reconciled stack against newer main changing ${changedFile}`, (t) => {
+    const f = fixture(t, 'merge', { alreadyBased: true });
+    git(f.repo, 'checkout', '-q', '--detach', f.child.head.sha);
+    const grandchild = commit(f.repo, 'grandchild.txt', 'grandchild\n', f.child.head.sha);
+    git(f.repo, 'update-ref', 'refs/pull/3/head', grandchild);
+    git(f.repo, 'checkout', '-q', '--detach', f.main);
+    const main = commit(f.repo, changedFile, 'new main\n', f.main);
+    git(f.repo, 'update-ref', 'refs/heads/main', main);
+    const stack = [
+      pull(2, 'child', f.child.head.sha, 'main', main),
+      pull(3, 'grandchild', grandchild, 'child', f.child.head.sha),
+    ];
+    if (changedFile !== 'later.txt') {
+      assert.throws(
+        () => prepareStack(f.state, f.repo, main, f.parent, stack),
+        (error) => error instanceof RestackConflict && error.pull.number === (changedFile === 'child.txt' ? 2 : 3),
+      );
+      return;
+    }
+
+    const prepared = prepareStack(f.state, f.repo, main, f.parent, stack);
+    t.after(prepared.dispose);
+    const [child, nextGrandchild] = prepared.updates.map(({ next }) => next);
+    assert.ok(isAncestor(prepared.repo, main, child));
+    assert.ok(isAncestor(prepared.repo, child, nextGrandchild));
+    assert.equal(contents(prepared.repo, child, 'later.txt'), 'new main\n');
+    assert.equal(git(prepared.repo, 'diff', '--name-only', main, child), 'child.txt');
+    assert.equal(git(prepared.repo, 'diff', '--name-only', child, nextGrandchild), 'grandchild.txt');
+  });
 }
 
 test('holds a child containing a merge with merge-only resolution content', (t) => {

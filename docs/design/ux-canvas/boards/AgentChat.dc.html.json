@@ -1,0 +1,14 @@
+{
+  "id": "AgentChat.dc.html",
+  "order": 38912,
+  "board": {
+    "x": 3290,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Agent chat",
+    "page": "edit",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

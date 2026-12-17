@@ -4,15 +4,17 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { writeGitShim } from './fixtures/restack-git-shim.mjs';
 
 const shim = mkdtempSync(join(tmpdir(), 'ogm-backoff-shim-'));
 const countFile = join(shim, 'fetch-count');
 const failPush = join(shim, 'fail-push');
 const priorWins = join(shim, 'prior-wins');
+const gitDate = join(shim, 'git-date');
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const oldPath = process.env.PATH;
 writeFileSync(
-  join(shim, 'git'),
+  join(shim, 'git.cjs'),
   `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -35,6 +37,7 @@ process.exit(result.status ?? 1);
 `,
   { mode: 0o755 },
 );
+writeGitShim(shim, realGit, true, gitDate);
 process.env.PATH = `${shim}:${oldPath}`;
 const { reconcileStacks } = await import('../executor/restack.ts');
 process.env.PATH = oldPath;
@@ -187,6 +190,59 @@ test('repeated main advances retain prior outcomes but remove old scratch reposi
   }
 });
 
+test('a retry conflicting with newer main leaves the reconciled stack untouched and reports once', () => {
+  const f = fixture(false);
+  const originalNow = Date.now;
+  let now = 1_000_000;
+  try {
+    Date.now = () => now;
+    git(f.tree, 'checkout', '-q', 'child');
+    git(f.tree, 'merge', '--no-ff', '-qm', 'reconcile child with main', 'main');
+    const child = git(f.tree, 'rev-parse', 'HEAD');
+    git(f.tree, 'checkout', '-q', 'grandchild');
+    git(f.tree, 'merge', '--no-ff', '-qm', 'reconcile grandchild with child', 'child');
+    const grandchild = git(f.tree, 'rev-parse', 'HEAD');
+    git(
+      f.tree,
+      'push',
+      '-q',
+      f.remote,
+      'child',
+      'grandchild',
+      `${child}:refs/pull/2/head`,
+      `${grandchild}:refs/pull/3/head`,
+    );
+    f.open[0].head.sha = child;
+    f.open[1].head.sha = grandchild;
+    f.open[1].base.sha = child;
+
+    writeFileSync(failPush, 'fail');
+    assert.equal(run(f).changed, false);
+    assert.equal(f.notes.length, 0);
+    const pending = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents;
+    assert.equal(pending[0]?.main, f.main);
+    rmSync(failPush);
+    git(f.tree, 'checkout', '-q', 'main');
+    f.main = commit(f.tree, 'child', 'conflicting main change\n');
+    git(f.tree, 'push', '-q', f.remote, 'main');
+    f.open[0].base.sha = f.main;
+    now += 16 * 60_000;
+    assert.deepEqual(run(f), { changed: false, held: new Set([2, 3]) });
+    assert.equal(f.notes[0]?.[0].number, 2);
+    assert.match(f.notes[0][1], /rebase conflict/);
+
+    now += 7 * 60 * 60_000;
+    assert.equal(run(f).changed, false);
+    assert.equal(f.notes.length, 1);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/child'), child);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/grandchild'), grandchild);
+  } finally {
+    Date.now = originalNow;
+    rmSync(failPush, { force: true });
+    rmSync(f.temp, { recursive: true, force: true });
+  }
+});
+
 for (const winner of ['survivor', 'prior']) {
   test(`a ${winner} push wins safely after a descendant closes with its old branch`, () => {
     const f = fixture(false);
@@ -194,6 +250,8 @@ for (const winner of ['survivor', 'prior']) {
     let now = 1_000_000;
     try {
       Date.now = () => now;
+      // Git timestamps determine the IDs of otherwise identical attempts.
+      writeFileSync(gitDate, '2001-01-01T00:00:00Z\n');
       writeFileSync(failPush, 'fail');
       assert.ok(run(f).held.has(2));
       const prior = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents[0];
@@ -203,11 +261,16 @@ for (const winner of ['survivor', 'prior']) {
       rmSync(failPush);
       if (winner === 'prior') writeFileSync(priorWins, JSON.stringify({ prior, remote: f.remote }));
       now += 16 * 60_000;
+      writeFileSync(gitDate, '2001-01-02T00:00:00Z\n');
       assert.equal(run(f).changed, true);
       const root = git(f.remote, 'rev-parse', 'refs/heads/child');
       const child = git(f.remote, 'rev-parse', 'refs/heads/grandchild');
+      const replacement = JSON.parse(readFileSync(join(f.state, 'restack-receipts.json'), 'utf8')).intents[0];
+      assert.notEqual(replacement.updates[0].next, prior.updates[0].next);
       assert.equal(root === prior.updates[0].next, winner === 'prior');
       assert.equal(child === prior.updates[1].next, winner === 'prior');
+      assert.equal(root, winner === 'prior' ? prior.updates[0].next : replacement.updates[0].next);
+      assert.equal(child, winner === 'prior' ? prior.updates[1].next : prior.updates[1].pull.head.sha);
       f.open[0].head.sha = root;
       f.closed[0].head.sha = child;
       run(f);
@@ -219,6 +282,7 @@ for (const winner of ['survivor', 'prior']) {
       Date.now = originalNow;
       rmSync(failPush, { force: true });
       rmSync(priorWins, { force: true });
+      rmSync(gitDate, { force: true });
       rmSync(f.temp, { recursive: true, force: true });
     }
   });

@@ -2,6 +2,8 @@
 """Flag added meshes in a variant GLB that won't match their pack's style.
 
 Usage: style-check.py [--standalone] <variant.glb> [<source.glb> ...]
+       style-check.py --render [--json] <candidate.png> <reference.png> [<reference.png> ...]
+
 Meshes that also appear in a source GLB (same name) are the pack's own. Every other mesh is "added" and gets checked
 against the pack's numbers:
   - shading: vertices per triangle. Pack meshes share vertices (KayKit 0.7-1.0) and so shade smooth and round. Above
@@ -10,6 +12,9 @@ against the pack's numbers:
   - density: triangles per unit of bounding-box area, against the pack meshes' median. Far below means a coarse,
     blocky silhouette.
 Exits 1 when any added mesh fails. It doesn't replace the close-up; it catches the faults that make a part look added.
+
+Render mode scores a candidate against each original. Use the same transparent canvas, camera, lighting and
+game scale without labels or cast shadows. It exits 1 when no original passes all checks, or 2 for invalid inputs.
 """
 import json
 import statistics
@@ -70,6 +75,14 @@ def main(variant, sources, standalone=False):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
+    if '--render' in args:
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from render_style import run
+
+        args.remove('--render')
+        sys.exit(run(args))
     standalone = '--standalone' in args
     if standalone:
         args.remove('--standalone')

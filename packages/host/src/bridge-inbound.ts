@@ -1,6 +1,23 @@
-import { gameHelloSchema, gameToHostSchema, type Envelope } from '@ogm/contracts/bridge';
+import { gameHelloSchema, gameToHostSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import { gameManifestSchema } from '@ogm/contracts/game';
 import { z } from 'zod';
+import type { Role } from './bridge.js';
+
+export function canApply(role: Role): boolean {
+  return role === 'owner' || role === 'editor';
+}
+
+export function blocksPrivateHostMessage(type: HostToGame['t'], message: HostToGame): boolean {
+  return (
+    type.startsWith('net.') ||
+    type.startsWith('test.') ||
+    type === 'report.capture' ||
+    type === 'capture.still' ||
+    type.startsWith('mode:') ||
+    type === 'scene.apply' ||
+    (message.t === 'mode.set' && message.payload.mode === 'edit')
+  );
+}
 
 const readyPadEnvelope = z.looseObject({
   t: z.literal('ready'),
@@ -12,6 +29,18 @@ const readyPadEnvelope = z.looseObject({
 });
 export const ignoredStartBindings = Symbol('ignoredStartBindings');
 export type InboundEnvelope = Envelope<string, unknown> & { [ignoredStartBindings]?: string[] };
+
+export const editorMessages = new Set<HostToGame['t']>([
+  'design.apply',
+  'hd2d.apply',
+  'mode.set',
+  'editor.action',
+  'editor.scene.load',
+  'editor.arena',
+  'mode:edit',
+  'mode:play',
+  'scene.apply',
+]);
 
 export function parseInbound(raw: unknown): InboundEnvelope | null {
   const message = gameToHostSchema.safeParse(raw);

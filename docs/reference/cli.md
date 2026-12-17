@@ -130,10 +130,8 @@ separation from 0 to 10. It exits successfully only when all three scores are at
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
-`gm publish <slug> --check` checks a committed tree without publishing. Until
-[open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, checks for Blobs and
-RestoreBound in `its-everdred/open-games` report legacy asset-rights findings but exit successfully if those are the
-only findings. JSON output still reports `allowed: false`; the host release gate continues to refuse publication.
+`gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
+publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -223,7 +221,14 @@ playback, including items changed since the last successful audit. The post-depl
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
-waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
+waiting for a round. A prototype-review submission is saved privately before posting; the `--all` sweep retries
+unconfirmed submissions with backoff and removes them only after the API confirms a round. The host timer runs every
+minute and records a persistent gap once in the configured QA attention file. Keep the publish command and timer on
+the same host account so they share `~/.local/state/ogm/prototype-review-posts`.
+Retain `~/.config/ogm/env/review-outbox.env` while posts are queued; replacing its signing key makes existing entries
+unverifiable. Rotating the API token itself does not invalidate the queue.
+For a post originally sent to a different API endpoint, the sweep does not send a newly changed token there
+automatically; reconcile that post with the original endpoint's authorized token.
 
 ## Export a game for a handheld
 
@@ -445,6 +450,12 @@ frames). `--probe-trace 5s` steps the primary viewport one fixed tick at a time 
 their tick, and writes the game's `probes()` after every tick to `probe-trace.csv` (columns `tick`, `t`, `gameTick`,
 then each probe), named as `probeTrace` in `report.json`: hit-stop, attack-phase, i-frame and token windows are row
 counts. A build on an SDK that reports the scenario it started fails the run when that scenario is not declared.
+
+`gm trailer <game> --script scenarios.json --out <directory>` captures gameplay and effects, then mixes a continuous
+soundtrack over the cuts. Use `--music-id` to choose a captured track, `--music-start` to set its downbeat in seconds,
+and `--bpm` to snap cuts to the soundtrack tempo. `--portrait` writes a phone review cut. Keep the generated music
+record beside the MP4. `gm trailer <game> --check --dir <directory>` verifies landscape delivery, gameplay frame
+provenance, and soundtrack continuity. See the [trailer workflow](../../skills/gm-trailer/SKILL.md).
 
 `gm sim <game dir>` is the pacing and economy simulator: it boots `<game>/dist` bare at phone size in the scenario and
 seed, steps it tick by tick for `--seconds` of game time as fast as the page allows, and writes `sim.csv` (probes per
@@ -1004,10 +1015,10 @@ gm packs tag --kind audio --only drive-barbarian-chiptune --workers 4 --json
 ## Search the asset library
 
 ```text
-gm assets search <words...> [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
+gm assets search [<words...>] [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
                  [--pack <id>] [--style <id>] [--license <id>] [--tag <use-tag>] [--rights <category>]
                  [--ai-generated] [--directions <count>] [--exclude-ai-generated] [--allowed]
-                 [--game <slug>] [--any-scope --reason <why>]
+                 [--game <slug>] [--any-scope --reason <why>] [--limit <n>] [--offset <n>]
 ```
 
 Catalogue searches accept `--kind sprite`, `sheet`, `model`, `animation`, `map`, `tile`, `effect`, `music`, `sfx`,
@@ -1023,6 +1034,11 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 across every style; `gm assets facets` counts them under `tag`.
 Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
 with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
+
+To inventory a pack, omit the words, for example `gm assets search --pack <id> --kind model --limit 20`. Follow
+the `--offset` shown on stderr when the catalogue has another page. With `--json`, search still emits one JSON object
+per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
+that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.

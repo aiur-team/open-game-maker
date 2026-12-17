@@ -1,0 +1,14 @@
+{
+  "id": "BugReport.dc.html",
+  "order": 29696,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Report a bug",
+    "page": "play",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

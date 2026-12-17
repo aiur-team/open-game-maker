@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { UsageError, type GmContext } from './command.js';
-import { hostEnv } from './commands/publish/index.js';
+import { hostEnv, request } from './commands/publish/index.js';
 import { hostedBuild, QaSessionRequiredError } from './qa-hosted.js';
 import { withBrowser } from './qa.js';
 import { captureScreenshots, withoutUrls, type ScreenshotBuild } from './screenshot-freshness.js';
@@ -23,13 +23,27 @@ export async function captureHostedScreenshot(
   const url = `${origin.replace(/\/$/, '')}/g/${encodeURIComponent(gameId)}/${build.id}/`;
   const app = URL.canParse(url) ? hostedBuild(ctx, url, listed ? 'player' : undefined) : undefined;
   if (!app) throw new UsageError('capture needs the games origin', 'set OGM_GAMES_ORIGIN in api.env');
+  const play = new URL(app.url);
+  const game = new URL(`/api/v1/games/${encodeURIComponent(gameId)}`, play);
+  const { status } = await request(game.href, {
+    headers: { cookie: `${app.cookie.name}=${app.cookie.value}` },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => {
+    // Request errors can include the Cookie header when validation fails.
+    throw new Error('could not reach signed-in game details');
+  });
+  if (status === 401) throw new QaSessionRequiredError(listed);
+  if (status !== 200) throw new Error(`QA ${listed ? 'player' : 'maker'} could not open game details (HTTP ${status})`);
+
   if (build.releaseId) {
     // The public play route serves the active release. qaOpen still verifies the exact frame.
-    const play = new URL(app.url);
     play.searchParams.delete('build');
     play.searchParams.set('mode', 'play');
-    app.url = play.href;
   }
+  // Each viewport starts fresh without opening a shared save lease.
+  play.searchParams.set('test', '1');
+  play.searchParams.set('fresh', '1');
 
   await captureScreenshots(
     root,
@@ -43,7 +57,7 @@ export async function captureHostedScreenshot(
           outDir: dir,
           viewports: views,
           timeoutMs: 180_000,
-          app: { ...app, waitForLoading: true },
+          app: { ...app, url: play.href, waitForLoading: true },
         }),
       )
         .catch((error: unknown) => {

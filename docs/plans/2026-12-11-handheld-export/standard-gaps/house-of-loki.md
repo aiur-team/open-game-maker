@@ -1,9 +1,16 @@
 # House of Loki: portable gap note
 
 Native Game Boy Advance game (C++ on Butano) by Kevin's brother Adam, hosted privately with family permission
-(`RIGHTS.md:3`). OGM wraps the ROM in EmulatorJS 4.2.3 with the mGBA libretro core in WASM.
+(`RIGHTS.md:3`). At the initial audit, OGM wrapped the ROM in EmulatorJS 4.2.3 with the mGBA libretro core in WASM.
 
-## Today
+## 2026-12-16 profile census
+
+Open Games `936a8865eb28b85c80fb9df92fd25717728e1c33` declares zero portable targets for House of Loki. Its web wrapper
+now loads standalone mGBA. A separate phone-size Linux WebKit check measured 59.66 emulated fps, and an actual-ROM smoke
+test round-tripped 32 KiB of SRAM. Build size, peak memory and profile verdicts are unmeasured. The native ROM export was
+closed as not planned after the move to the full OGM web app. [Manifest](https://github.com/its-everdred/open-games/blob/936a8865eb28b85c80fb9df92fd25717728e1c33/games/house-of-loki/gm.manifest.json) · [Web emulator update](https://github.com/its-everdred/open-games/pull/1942) · [Native ROM export](https://github.com/its-everdred/open-games/issues/1840)
+
+## Initial findings
 
 | Area | Finding | Evidence |
 |---|---|---|
@@ -16,7 +23,7 @@ Native Game Boy Advance game (C++ on Butano) by Kevin's brother Adam, hosted pri
 | Build | Static; needs `OGM_BLOB_ROOT`; core fetched with `fetch()` so http only | `scripts/stage-runtime.mjs:9,64` |
 | Rights | Music source not yet identified | `RIGHTS.md` |
 
-## Needs
+## Initial profile recommendations
 
 **mini (S, MVP), PGS-20:** the portable form is the ROM, not the web wrapper.
 - `portable.kind: "rom"`, `portable.rom: { system: "gba", file: "HouseOfLoki.gba", sram: "srm" }`, targets all

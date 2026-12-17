@@ -90,7 +90,7 @@ export function matchSummary(packs: Record<string, number>, offset: number, show
 export const command: GmCommand = {
   name: 'assets search',
   summary: 'find assets and collections by words and filters (in-game rights by default)',
-  usage: '<words...> [filters]',
+  usage: '[<words...>] [filters]',
   example: 'assets search dungeon wall --kind model/kit',
   flags: {
     ...FILTER_FLAGS,
@@ -184,8 +184,7 @@ export const command: GmCommand = {
       q.gamePacks = undefined;
     }
     if (leaves) ctx.emit('assets.family_exception', { family: gameFamily, reason, query: args.join(' ') });
-    // The catalogue and CLI share one index and ordering; a game lock is a filter on those results.
-    // Only the specialist card filters keep the card search below.
+    // Ordinary searches share the catalogue index and ordering. Specialist filters search cards directly.
     const catalogQuery =
       !q.family &&
       !q.set &&
@@ -226,11 +225,11 @@ export const command: GmCommand = {
         scope,
         toolScope,
       };
-      // A persisted snapshot: rebuilding the full projection per call took a minute on the real library (#1771).
       const matches: Record<string, number> = {};
-      const hits = (
-        await searchCatalogue(assetsRoot, query, offset + ctx.limit, matches).catch(reportBusySearch)
-      ).slice(offset);
+      const pageEnd = offset + ctx.limit;
+      const lookahead = query.pack !== undefined && ctx.limit > 0 && !worded && !ctx.json ? 1 : 0;
+      const page = await searchCatalogue(assetsRoot, query, pageEnd + lookahead, matches).catch(reportBusySearch);
+      const hits = page.slice(offset, pageEnd);
       for (const hit of hits) {
         if (ctx.json) printJson(ctx, hit.card ?? hit.asset);
         else ctx.out(formatCatalogRow(hit));
@@ -239,6 +238,7 @@ export const command: GmCommand = {
         ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
       const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
       if (line) ctx.err(line);
+      if (lookahead && page.length > pageEnd) ctx.err(`More results in this pack. Next page: --offset ${pageEnd}`);
       // A crowded first page can hide matching tools below same-named pack assets (#1617).
       if (
         worded &&

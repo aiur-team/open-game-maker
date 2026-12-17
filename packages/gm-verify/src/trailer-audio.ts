@@ -8,6 +8,7 @@ export type TrailerCue = {
   loop?: boolean;
   rate?: number;
   length?: number;
+  sourceStart?: number;
   fadeIn?: number;
   fadeOut?: number;
   loopPoints?: [number, number];
@@ -17,6 +18,47 @@ export type TrailerCue = {
 
 /** Build an ffmpeg mix without interpolating file names into the filter graph. */
 export function trailerAudioArgs(input: string, output: string, duration: number, cues: TrailerCue[]): string[] {
+  const graph = cueGraph(duration, cues, 1);
+  return [
+    '-i',
+    input,
+    ...graph.inputs,
+    '-filter_complex',
+    `${graph.filters},alimiter=limit=0.891:level=0:latency=1[a]`,
+    '-map',
+    '0:v:0',
+    '-map',
+    '[a]',
+    '-t',
+    String(duration),
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-movflags',
+    '+faststart',
+    output,
+  ];
+}
+
+/** Render a lossless, frame-timed stem, including gaps between cues. */
+export function trailerStemArgs(output: string, duration: number, cues: TrailerCue[]): string[] {
+  const graph = cueGraph(duration, cues, 0);
+  return [
+    ...graph.inputs,
+    '-filter_complex',
+    `${graph.filters}[a]`,
+    '-map',
+    '[a]',
+    '-ac',
+    '2',
+    '-c:a',
+    'pcm_f32le',
+    output,
+  ];
+}
+
+function cueGraph(duration: number, cues: TrailerCue[], firstInput: number): { inputs: string[]; filters: string } {
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('duration must be positive');
   for (const cue of cues) {
     if (
@@ -25,6 +67,7 @@ export function trailerAudioArgs(input: string, output: string, duration: number
       cue.time < 0 ||
       !Number.isFinite(cue.gain) ||
       cue.gain < 0 ||
+      (cue.sourceStart !== undefined && (!Number.isFinite(cue.sourceStart) || cue.sourceStart < 0)) ||
       (cue.rate !== undefined && (!Number.isFinite(cue.rate) || cue.rate <= 0)) ||
       (cue.length !== undefined && (!Number.isFinite(cue.length) || cue.length <= 0)) ||
       (cue.loopPoints !== undefined &&
@@ -43,7 +86,7 @@ export function trailerAudioArgs(input: string, output: string, duration: number
   ]);
   const filters: string[] = [];
   cues.forEach((cue, i) => {
-    let source = `[${i + 1}:a]aresample=48000`;
+    let source = `[${i + firstInput}:a]aresample=48000`;
     if (cue.loopPoints) {
       const [start, end] = cue.loopPoints;
       const loop = `loop${i}`;
@@ -62,6 +105,7 @@ export function trailerAudioArgs(input: string, output: string, duration: number
       source = `[seq${i}]`;
     }
     const parts = [source];
+    if (cue.sourceStart) parts.push(`atrim=start=${cue.sourceStart}`, 'asetpts=PTS-STARTPTS');
     if (cue.rate !== undefined && cue.rate !== 1)
       parts.push(`asetrate=${Math.round(48000 * cue.rate)}`, 'aresample=48000');
     if (cue.length !== undefined) parts.push(`atrim=duration=${cue.length}`);
@@ -81,20 +125,37 @@ export function trailerAudioArgs(input: string, output: string, duration: number
   // A silent bed ensures the track spans the complete clip, including gaps and an empty cue list.
   filters.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${duration}[bed]`);
   filters.push(
-    `[bed]${cues.map((_, i) => `[a${i}]`).join('')}amix=inputs=${cues.length + 1}:duration=first:normalize=0,alimiter=limit=0.891:level=0:latency=1[a]`,
+    `[bed]${cues.map((_, i) => `[a${i}]`).join('')}amix=inputs=${cues.length + 1}:duration=first:normalize=0`,
   );
+  return { inputs, filters: filters.join(';') };
+}
+
+/** The sidechain runs over the full trailer. Mixing in half of the dry music caps ducking at about 6 dB. */
+export function trailerMixArgs(picture: string, music: string, sfxList: string, output: string): string[] {
+  const filters = [
+    // Match sample blocks before sidechaining, including the short blocks around WAV joins.
+    '[1:a]asetnsamples=n=1024:p=0[bed]',
+    '[2:a]asetpts=N/SR/TB,asetnsamples=n=1024:p=0,asplit=2[fx][trigger]',
+    '[bed][trigger]sidechaincompress=threshold=0.02:ratio=10:attack=30:release=250:knee=1:detection=peak:mix=0.5[ducked]',
+    '[ducked][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.8414:level=0:latency=1[a]',
+  ];
   return [
     '-i',
-    input,
-    ...inputs,
+    picture,
+    '-i',
+    music,
+    '-f',
+    'concat',
+    '-safe',
+    '1',
+    '-i',
+    sfxList,
     '-filter_complex',
     filters.join(';'),
     '-map',
     '0:v:0',
     '-map',
     '[a]',
-    '-t',
-    String(duration),
     '-c:v',
     'copy',
     '-c:a',

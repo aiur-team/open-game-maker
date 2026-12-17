@@ -1,0 +1,14 @@
+{
+  "id": "Main.dc.html",
+  "order": 0,
+  "board": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Title + Start",
+    "page": "start",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

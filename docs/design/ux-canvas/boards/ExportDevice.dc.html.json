@@ -1,0 +1,13 @@
+{
+  "id": "ExportDevice.dc.html",
+  "order": 239616,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Play on a handheld: device",
+    "is_interactive": true
+  }
+}

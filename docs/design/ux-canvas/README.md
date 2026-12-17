@@ -8,8 +8,8 @@ ids; this folder keeps the original ids (`~/.local/state/ogm/artifact-port/ux-ca
 - Re-exported 2026-12-15 from version 1797339637-e9db of the live canvas (earlier exports: 1797300584-7428, 1797138793-33e7, 1797112244-8cb2, 1797016371-0661, 1797031595-de98,
   1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
   1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c, 1797106518-ab7f).
-- 18 pages and 336 artboards (84 of them on the archive page). Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
-  holds the layout, notes and page order.
+- The canvas has 18 pages and 343 artboards. Board files are under `project/`, and `boards/` and
+  `project/canvas-meta.json` store their layout, order, pages and notes in the repository.
 
 Other files in this folder:
 
@@ -18,10 +18,62 @@ Other files in this folder:
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
 
-Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
-stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
+For each design wave, capture fresh game images from the current serving build in the signed-in app shell. On the QA
+host, run `gm qa drive --url <games-host-build-url> --journey <journey-file> --viewport <viewport> --out <private-dir>`.
+Use a journey with a `shot` step at the scene shown on the artboard. Take the still from that run's journey folder
+after confirming `journey-result.json` passed for the serving build and viewport.
+
+## Catalogue filter proposal (#2844)
+
+`project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
+applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
+browser's illustrative fixtures, not a check of the real library. The open sheet shows up to two existing catalogue
+item images from the current view when a pack has at least two matches, and one image for a single match. The selected
+sheet keeps its single previews. On phone, transparent single previews have no tile background or border; stacks fan
+right with a thin outline around each image. Sub-pack labels omit SSI while it is the parent style in the breadcrumb.
+The desktop rail retains its approved round-3 appearance. The revised phone sheet awaits another look. Counts and stacked
+previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
+single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
+the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
+pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
+registered in the per-board registry, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
+label is not approval of this sheet. Labelled local stills are in `stills/2844/`.
 
 ## Canvas sync and file budget
+
+Claude Design consumes a single `canvas.json`, but the repository stores `project/canvas-meta.json` and one
+`boards/<board-id>.json` per artboard. Each board file contains `id`, the canvas `board` object and an `order` rank;
+`null` keeps an artboard out of the canvas order. Ranks are integers or lists of integer strings and must be unique.
+To add a board, copy a related file's shape, use the new `.dc.html` name as its `id` and filename, and generate its
+rank after an existing ordered board:
+
+```sh
+python3 docs/design/ux-canvas/tools/canvas_registry.py --rank-after AppTaskScopes.dc.html --board-id NewBoard.dc.html
+```
+
+Use `--rank-after @start` to insert first, including in an empty registry. Paste the printed JSON value into the new
+file's `order` field. The rank includes the board ID, so concurrent additions
+at the same position do not collide and later boards can be inserted between them without changing existing files.
+Pages and canvas notes remain in the metadata file; change them only when the design itself changes them.
+
+The NUC canvas sync and artifact-bridge export must use the assembler at the boundary. Assemble the repo registry to a
+temporary file and publish its contents as `project/canvas.json`; do not upload the `boards/` folder or the repo-only
+metadata file to the canvas. Copy any new artboards into `project/` first, then import a downloaded live `canvas.json`
+from outside `docs/design/ux-canvas/` and run the check. Run these commands from the repository root:
+
+```sh
+python3 docs/design/ux-canvas/tools/canvas_registry.py --export /tmp/ogm-canvas.json
+python3 docs/design/ux-canvas/tools/canvas_registry.py --import /tmp/live-export/project/canvas.json
+python3 docs/design/ux-canvas/tools/canvas_registry.py --check
+```
+
+Import preserves the existing ranks when only new boards are inserted, and refuses an incomplete export that would
+drop repo boards. Reconcile changes to existing boards, pages and notes before importing: their values are taken from
+the live export. Reconcile missing boards before importing. Registry tools coordinate concurrent reads and writes;
+avoid editing board files directly while a sync or import is running. It rejects duplicate keys and invalid boards; CI rejects
+malformed board files, duplicate IDs or ranks, missing artboards, unknown pages and a shared canvas registry anywhere under
+`docs/design/ux-canvas/`. Move any such file outside that directory before importing it. The `--project <path>` option
+points the tools to another project directory, with its registry in the sibling `boards/` directory.
 
 Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
 directory is a sibling of `project/` and sits outside this count. Run the same read-only checker on the live export
@@ -36,7 +88,7 @@ sync would go over 480 own files, archive unreferenced assets and aim for 470 or
 512 own files. Keep `glass.css`, `themes.css` and other shared styles. Inline small styles and scripts used by a
 single artboard in its `<helmet>` or script block. Small artboard families can also share an existing stylesheet.
 
-The checker scans `.dc.html`, `.css`, `.js` and `canvas.json` across the entire project, including Archive boards.
+The checker scans `.dc.html`, `.css`, `.js` and the assembled canvas registry across the entire project, including Archive boards.
 It requires the project manifest and every artboard listed there before reporting candidates.
 It looks for assets in `assets/`, `previews/` and `prod/` and media files anywhere under `project/`. It lists an asset
 only when its project-relative path, basename and stem are all absent. Review the list for references assembled
@@ -62,7 +114,7 @@ cd docs/design/ux-canvas && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Open http://127.0.0.1:8765/ for `index.html`, which shows every artboard by page (generated from
-`project/canvas.json`). An artboard also opens straight from disk (`file://…/project/<Name>.dc.html`) when Chromium runs
+the canvas export). An artboard also opens straight from disk (`file://…/project/<Name>.dc.html`) when Chromium runs
 with `--allow-file-access-from-files`; support.js then points the absolute `/_blob/<id>` paths at this folder's `_blob/`.
 
 `project/support.js` is a local stand-in for the canvas runtime, which the artifact supplies at serve time. It does
@@ -81,7 +133,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 filter-sheet.test.mjs preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
 ```
 
 `export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
