@@ -67,8 +67,8 @@ the full access list are in [prompts and access](references/prompts-and-access.m
 Menus are not gameplay. Build each menu (title, class select, dialogs, won and lost) as DOM buttons, open it with
 `createMenu({ root, onBack })` from `@gm/sdk/menu` (`rootScreen: true` on the title, so it shows no host Back), and dispose the menu on close. The on-screen stick, a keyboard
 (arrows, Enter or Space, Escape), a gamepad (D-pad or left stick and the device's confirm and back buttons) and touch move focus and press. Declare
-a menu control set with the actions that navigate that menu. Mark the main action
-`data-gm-primary` so Enter or the gamepad's confirm button starts the game from the title, and style `[data-gm-focus]` in the game's UI kit.
+a menu control set whose `left`, `right`, `back` and `confirm` icon buttons keep the gameplay set's places (preference `menu-controls-match-gameplay`). Mark the main action
+`data-gm-primary` so Enter or the gamepad's confirm button starts the game from the title, and style `[data-gm-focus]` in the game's UI kit. A choice screen (character select) passes `choice: { onConfirm }`: ← and → cycle every item, each move is a tap on it, ✓ calls `onConfirm`.
 Newer menus take input until disposed; none react while the host's pause dialog is open. Never hand-roll menu key or pad
 handling. Check menu confirm with a gm-qa journey step on a `'menu'` screen. Choose each screen's on-screen controls with
 `host.controls?.set({ layout })`: `'none'` on the title (players tap Play), cutscenes and self-advancing dialogue,
