@@ -63,7 +63,9 @@ async function containedFile(root: string, path: string): Promise<string | null>
   try {
     const real = await resolveContainedPath(root, resolve(root, path));
     return real !== null && (await stat(real)).isFile() ? real : null;
-  } catch {
+  } catch (error) {
+    if (['EACCES', 'EPERM', 'EIO', 'EMFILE', 'ENFILE'].includes((error as NodeJS.ErrnoException).code ?? ''))
+      throw error;
     return null;
   }
 }

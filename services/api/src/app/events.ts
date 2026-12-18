@@ -1,5 +1,7 @@
 import type { JobStage, JobState, NotificationTrigger } from '@ogm/contracts';
 
+import type { TurnaroundStageEvent } from '../qa/edit-turnaround.js';
+
 export type AppEventMap = {
   notify: NotificationTrigger;
   'job.changed': { jobId: string; gameId: string; state: JobState };
@@ -7,6 +9,8 @@ export type AppEventMap = {
   'budget.changed': { userId: string };
   'job.stage.changed': { jobId: string; from: JobStage | null; to: JobStage; text: string };
   'job.usage.changed': { jobId: string };
+  // One edit-turnaround stage that no other table records (#3311); the QA context persists it.
+  'turnaround.stage': TurnaroundStageEvent;
 };
 
 type Listener<K extends keyof AppEventMap> = (event: AppEventMap[K]) => void;

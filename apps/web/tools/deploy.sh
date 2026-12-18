@@ -120,11 +120,12 @@ else
 fi
 INSTANCE_LOGO_URL="$(node "$ROOT/apps/web/tools/instance-branding.mjs")"
 
-# The public app reaches the API directly. Preview stages always use the loopback same-origin proxy.
-API_ORIGIN=''
+# The public app reaches /api and /auth through Netlify's same-site proxy and reads asset bytes from the asset origin,
+# never through Netlify (#3305). Preview stages serve everything from the loopback same-origin proxy.
+ASSET_ORIGIN=''
 REDIRECTS=''
 if [[ -z "$STAGE_DIR" ]]; then
-  API_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --api-origin)"
+  ASSET_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --asset-origin)"
   REDIRECTS="$(node "$ROOT/apps/web/tools/redirects.mjs")"
 fi
 if [[ "$DRY_RUN" == true ]]; then
@@ -196,7 +197,7 @@ fi
 WEB_PREVIEW=0
 if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
-  VITE_API_ORIGIN="$API_ORIGIN" \
+  VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" \
   VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
@@ -235,6 +236,14 @@ if [[ -n "$REDIRECTS" ]]; then printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirec
 node "$ROOT/apps/web/tools/webauthn-origins.mjs" "$DEPLOY_DIR"
 if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete
+fi
+
+# Every src, href and srcset URL in the built index pages must be a payload file, not the SPA fallback (#3306).
+if node "$ROOT/apps/web/tools/check-index-refs.mjs" "$DEPLOY_DIR"; then
+  record_check 'index refs' passed
+else
+  record_check 'index refs' failed
+  exit 1
 fi
 
 BUILD_STAMP="$(date +%s)"

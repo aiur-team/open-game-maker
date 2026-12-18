@@ -66,7 +66,7 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { useCloseOnLobbyHandoff, useGameMenu, type GameMenuAction } from './GameMenu';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, missingReviewTargets } from '../features/worker-builds/BuildTracker';
@@ -78,7 +78,7 @@ import { useAdminReviewGames } from '../features/worker-builds/useAdminReviewGam
 import { useWorkerFinishes, type FinishedWorker } from '../features/worker-builds/useWorkerFinishes';
 import { usePastTickets } from '../features/worker-builds/usePastTickets';
 import { EditMenu } from '../features/game-menu/EditMenu';
-import { BugComposer } from '../features/game-menu/BugComposer';
+import { MenuBugReportSheet } from '../features/game-menu/BugReportSheet';
 import { reviewCards } from '../features/game-menu/model';
 import { TaskListEntry } from '../features/game-menu/TaskListEntry';
 import {
@@ -287,6 +287,7 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
+  useCloseOnLobbyHandoff(isPlayView, setOpen);
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
@@ -359,7 +360,6 @@ export function StudioMenu() {
       wasPaused.current = false;
     }
   }, [pausePanelVisible, setOpen]);
-
   useEffect(() => {
     if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);
@@ -593,18 +593,12 @@ export function StudioMenu() {
   } else if (sheet === 'bug') {
     // A report that finishes after another circle was tapped must not close that circle's sheet.
     sheetContent = controls?.bug ? (
-      <BugComposer
-        fileBug={controls.bug.file}
-        log={controls.bug.readLog()}
-        captureStills={controls.bug.captureStills}
-        captureReplay={controls.bug.captureReplay}
-        onBack={() => setSheet(undefined)}
-      />
+      <MenuBugReportSheet bug={controls.bug} onBack={() => setSheet(undefined)} />
     ) : (
       <BugSheet draft={bugDraft} close={() => setSheet((current) => (current === 'bug' ? undefined : current))} />
     );
   } else if (sheet === 'energy' && session) {
-    sheetContent = <EnergyDetail close={close} />;
+    sheetContent = <EnergyDetail close={close} gameSelect={libraryMenu} />;
   } else if (sheet === 'builds' && canCreate) {
     sheetContent = (
       <>

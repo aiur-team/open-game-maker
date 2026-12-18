@@ -69,7 +69,7 @@ export function selectCards(
 export function renderPage(template: string, cards: FeedCard[]): string {
   if (!template.includes('__DATA__')) throw new Error('Review page template is missing its data placeholder');
   const data = JSON.stringify(cards, (key, value: unknown) =>
-    key === 'prNumber' || key === 'roundPlay' || key === 'playSource' ? undefined : value,
+    key === 'prNumber' || key === 'roundPlay' || key === 'playSource' || key === 'reviewAudit' ? undefined : value,
   );
   return template.replace('__DATA__', () => data.replaceAll('</', '<\\/'));
 }

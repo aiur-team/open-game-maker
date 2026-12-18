@@ -171,3 +171,21 @@ it('preserves unignored generated assets and refuses to mark a live build ready'
   );
   expect(existsSync(join(game, '.gm/live/current'))).toBe(false);
 });
+
+it('runs the lighter build:live script for a live generation when the game declares one', async () => {
+  mkdirSync(root, { recursive: true });
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  /* The fake pnpm only builds when asked for build:live, so a fallback to the full build fails the test. */
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { build: 'tsc --noEmit && vite build', 'build:live': 'vite build' } }),
+  );
+  writeFileSync(
+    join(bin, 'pnpm'),
+    '#!/bin/sh\nset -eu\ntest "$2" = build:live\nmkdir -p "$4/design"\nprintf live > "$4/index.html"\nprintf \'{"schemaVersion":1,"globals":{},"entities":{}}\' > "$4/design/design.json"\n',
+    { mode: 0o755 },
+  );
+  await buildLiveSnapshot(root, { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` });
+  expect(readFileSync(join(root, '.gm/live/current/index.html'), 'utf8')).toBe('live');
+});

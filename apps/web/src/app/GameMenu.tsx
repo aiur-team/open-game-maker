@@ -11,8 +11,10 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { useLocation } from 'react-router';
 
-import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/BugComposer';
+import { isDirectRoomEntry } from '../features/room/RoomLayer';
+import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/bug-capture';
 
 export type GameMenuAction = {
   id: string;
@@ -36,6 +38,11 @@ export type GameMenuControls = {
     readLog(): string;
     captureStills(): Promise<BugCapture[]>;
     captureReplay?(): Promise<BugReplay | undefined>;
+    gameTitle?: string;
+    version?: string;
+    privateIssue?: boolean;
+    errorCount?(): number;
+    dictationOwner?: { gameId: string; creatorId: string };
   };
   /** The game is on its own menu screen (`host.pause.visible` false). */
   hideButton?: boolean;
@@ -118,4 +125,16 @@ export function useGameMenuControls(controls: GameMenuControls | undefined): voi
     menu.setControls(controls);
     return () => menu.setControls((current) => (current === controls ? undefined : current));
   }, [controls, menu.setControls]);
+}
+
+/**
+ * An invite from the studio menu (opened before the game's pause panel was up) hands the player to the room's lobby; the
+ * menu closes with that handoff or it covers the lobby's Ready button (#3393).
+ */
+export function useCloseOnLobbyHandoff(playView: boolean, setOpen: (open: boolean) => void): void {
+  const { key, search, state } = useLocation();
+  const handoff = playView && isDirectRoomEntry(new URLSearchParams(search).get('room') ?? undefined, state);
+  useEffect(() => {
+    if (handoff) setOpen(false);
+  }, [handoff, key, setOpen]);
 }

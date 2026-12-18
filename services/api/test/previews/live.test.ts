@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -32,7 +32,12 @@ it.each(['games/demo', ''])('issues a private capability for game source path %j
       JSON.stringify({ repo, ticket: '12', game: 'demo', workspace, grant: '11111111-1111-1111-1111-111111111111' }),
     );
     const trackerTicket = vi.fn(async () => ({ ticket: '12', labels: ['game:demo'], closedAt: null }));
-    const deps = { config: { gamesRoot: join(home, 'games-root') }, registry: { trackerTicket } } as unknown as AppDeps;
+    const emit = vi.fn();
+    const deps = {
+      config: { gamesRoot: join(home, 'games-root') },
+      registry: { trackerTicket },
+      events: { emit },
+    } as unknown as AppDeps;
     const game = {
       id: 'demo',
       slug: 'demo',
@@ -41,6 +46,15 @@ it.each(['games/demo', ''])('issues a private capability for game source path %j
       githubPath: gamePath,
     } as GameRow;
     expect(await currentLiveVersion(deps, game, '12', home)).toBe(version);
+    // The edit turnaround clock's live_ready is when `current` was switched to this generation (#3311).
+    const switched = (await lstat(join(live, 'current'))).mtime.toISOString();
+    expect(emit).toHaveBeenCalledWith('turnaround.stage', {
+      repo,
+      ticket: 12,
+      stage: 'live_ready',
+      at: switched,
+      ref: version,
+    });
     const access = await issueLiveAccess(deps, game, '12', home);
     expect(access.version).toBe(version);
     expect(JSON.stringify(access)).not.toContain(workspace);

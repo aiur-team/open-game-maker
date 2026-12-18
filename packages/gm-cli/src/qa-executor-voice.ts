@@ -147,7 +147,7 @@ export async function executorVoiceE2e(browser: Browser, config: VoiceE2eConfig)
       const text = await dictateOn(
         page,
         dialog,
-        MESSAGE_PATH,
+        [MESSAGE_PATH],
         wait,
         () => {
           cost.audioSentSeconds += CLIP_SECONDS.dictate;

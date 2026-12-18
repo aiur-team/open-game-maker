@@ -2,14 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReviewSubmission } from '@ogm/contracts';
-import { CommandError } from './command.js';
+import { CommandError, UsageError, type GmContext } from './command.js';
+import { putBlob } from './blobs.js';
+
+type ReviewAttachment = { index: number; bytes: Buffer; mime: string };
 
 export async function submitReviewRelay(
   root: string,
   slug: string,
   token: string,
   submission: ReviewSubmission,
-  attachments: { index: number; bytes: Buffer; mime: string }[] = [],
+  attachments: ReviewAttachment[] = [],
 ): Promise<string> {
   const directory = join(root, '.gm', 'preview');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -68,4 +71,33 @@ export async function submitReviewRelay(
     rmSync(requestFile, { force: true });
     rmSync(responseFile, { force: true });
   }
+}
+
+export async function submitDaemonReview(
+  ctx: GmContext,
+  slug: string,
+  submission: ReviewSubmission,
+  attachments: ReviewAttachment[],
+) {
+  if (submission.media.some((media) => media.kind === 'audio'))
+    throw new CommandError('mock audio requires a ticket-scoped preview credential');
+  if (!ctx.blobApi) throw new UsageError('no daemon upload configuration', 'run inside a configured worker workspace');
+  for (const attachment of attachments) {
+    const media = submission.media[attachment.index]!;
+    await putBlob(ctx, attachment.bytes, media.ref.slice(7), attachment.mime);
+  }
+  const secret = readFileSync(ctx.blobApi.secretFile, 'utf8').trim();
+  if (!secret) throw new CommandError('daemon hook secret is empty');
+  const response = await fetch(
+    `${ctx.blobApi.url.replace(/\/+$/, '')}/internal/games/${encodeURIComponent(slug)}/review-rounds`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify(submission),
+      signal: AbortSignal.timeout(20_000),
+    },
+  );
+  const body = await response.text();
+  if (!response.ok) throw new CommandError(`review post failed (HTTP ${response.status}): ${body}`);
+  return body;
 }

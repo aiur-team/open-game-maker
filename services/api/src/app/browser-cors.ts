@@ -2,6 +2,7 @@ import { cors } from 'hono/cors';
 import type { MiddlewareHandler } from 'hono';
 
 import { isPublicApiRequest } from './browser-origins.js';
+import { isAssetOriginRequest } from '../artifacts/asset-token.js';
 import type { ApiBindings } from './types.js';
 
 const allowMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -68,6 +69,14 @@ export function browserCors(): MiddlewareHandler<ApiBindings> {
   });
   return async (c, next) => {
     const { config } = c.get('deps');
+    // The app reads asset-origin bytes across sites with a signed token; only the app origin may read them (#3305).
+    if (isAssetOriginRequest(config, c.req.raw)) {
+      if (c.req.header('origin') === new URL(config.appOrigin).origin) return allow(c, next);
+      if (c.req.method === 'OPTIONS' && c.req.header('access-control-request-method')) return c.notFound();
+      await next();
+      c.header('Vary', 'Origin', { append: true });
+      return;
+    }
     if (!/^\/(?:api|auth|blobs)(?:\/|$)/u.test(c.req.path) || !isPublicApiRequest(config, c.req.url)) return next();
     const origin = c.req.header('origin');
     const site = c.req.header('sec-fetch-site');

@@ -1,0 +1,16 @@
+{
+  "id": "ABCatalogueFilters.dc.html",
+  "order": [
+    "197120",
+    "104866913760887050909346131808737055740326626739717098228182380"
+  ],
+  "board": {
+    "x": 3370,
+    "y": 2400,
+    "w": 1488,
+    "h": 4900,
+    "title": "Catalogue: pack filter review (#2844)",
+    "page": "catalogue",
+    "is_interactive": true
+  }
+}
