@@ -111,12 +111,12 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
   return (
     <>
       {session && (
-        <GlassMenuItem className="ogm-surface-card settings-row" onClick={showPacks} disabled={busy}>
+        <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
           <span className="settings-grow">Game files</span>
           <Icon name="caretRight" />
         </GlassMenuItem>
       )}
-      <GlassMenuItem className="ogm-surface-card settings-row" onClick={() => void requestSignOut()} disabled={busy}>
+      <GlassMenuItem className="settings-row" onClick={() => void requestSignOut()} disabled={busy}>
         <span className="settings-icon settings-icon-signout">
           <Icon name="signOut" />
         </span>
