@@ -15,6 +15,7 @@ import { interpolateState } from '../peer.js';
 import { ClockSync, StartGate, type ClockSample } from '../foundations/clock-sync.js';
 import { fold } from '../foundations/checksum.js';
 import { RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
+import { Reconstructions } from '../foundations/reconstructions.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
 import { encodeSeatState, payloadFor, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
 import {
@@ -25,9 +26,9 @@ import {
 } from '../foundations/tick-inputs.js';
 
 /**
- * Per-seat authority (design §3.2). Every seat runs the whole simulation at the fixed step and applies its own input
- * in the same tick it is sampled; other seats are reconstructed from tick-stamped redundant inputs, corrected by the
- * owner's published state, and proven by a shared checksum that a recovery snapshot settles.
+ * Per-seat authority (design §3.2). Every seat runs the whole simulation at the fixed step and applies every input,
+ * its own included, `inputDelayTicks` after it was sampled; other seats are corrected by the owner's published state,
+ * and agreement is proven by a shared checksum that a recovery snapshot settles.
  *
  * Nothing here reads ambient time or randomness: `options.now()` is the only clock and every draw comes from the
  * seeded streams, because `src/test/no-random.test.ts` scans this directory.
@@ -98,6 +99,7 @@ export class PerSeatMode {
   private readonly consecutiveGaps = new Map<number, number>();
   private readonly sampledTicks = new Set<number>();
   private readonly pendingStates = new Map<number, { tick: number; state: unknown }[]>();
+  private readonly reconstructions = new Reconstructions((seat) => this.options.hooks.capture?.({ seat })?.state);
   private seats: NetSeat[];
   private hasSeatTable = false;
   private epochPrimary: number | undefined;
@@ -205,7 +207,7 @@ export class PerSeatMode {
     for (const sampled of this.sampledTicks) {
       if (sampled < frame.tick - 240) this.sampledTicks.delete(sampled);
     }
-    if (frame.tick % this.rings.cadenceTicks === 0) this.sendInputs(frame.tick);
+    if ((frame.tick - this.inputDelayTicks) % this.rings.cadenceTicks === 0) this.sendInputs(frame.tick);
   }
 
   /** Frames per seat for this step: the local seat's own frame plus one per other seat. */
@@ -215,14 +217,13 @@ export class PerSeatMode {
     this.gateOpen();
     if (!this.started) return;
 
+    // The runtime's frame is sent stamped `inputDelayTicks` ahead; this step applies the one sampled that long ago.
     const local = frames.find((frame) => frame.playerIndex === this.localSeat);
-    if (local && !this.sampledTicks.has(tick)) this.sampleLocal(local);
-    if (!local) {
-      // A caller that samples ahead (the loopback harness, a room-driven client) hands over remote frames only; the
-      // local seat's own frame is still applied in its own tick.
-      const own = this.rings.frameFor(this.localSeat, tick);
-      if (own) frames.push(decodeInputFrame(stamped(own), this.options.manifest.inputs.actions));
-    }
+    const due = tick + this.inputDelayTicks;
+    if (local && !this.sampledTicks.has(due)) this.sampleLocal({ ...local, tick: due });
+    if (local) frames.splice(0, frames.length, ...frames.filter((frame) => frame.playerIndex !== this.localSeat));
+    const own = this.rings.frameFor(this.localSeat, tick) ?? this.rings.lastAtOrBefore(this.localSeat, tick);
+    if (own) frames.push(decodeInputFrame(stamped(own), this.options.manifest.inputs.actions));
 
     for (const seat of this.seats) {
       if (seat.seat === this.localSeat) continue;
@@ -241,7 +242,7 @@ export class PerSeatMode {
     if (this.disposed || !this.started) return;
     this.currentTick = tick;
     for (const seat of this.seats) this.rings.markSimulated(seat.seat, tick);
-
+    if (tick % this.stateEveryTicks === 0) this.reconstructions.record(tick, this.seats);
     // A slice published at tick T is the owner's state *after* T, so it is applied after this seat's own step of T:
     // applying it any earlier would leave the receiver one move ahead of the owner, or one behind.
     this.applyPublishedStates(tick);
@@ -364,6 +365,7 @@ export class PerSeatMode {
     this.consecutiveGaps.clear();
     this.sampledTicks.clear();
     this.pendingStates.clear();
+    this.reconstructions.clear();
     this.options.emitSeats(this.seats);
     this.options.emitStart(start);
 
@@ -499,15 +501,13 @@ export class PerSeatMode {
     this.syncDiagnostics();
   }
 
-  /** Applies the newest published slice for every other seat whose tick the local simulation has reached. */
+  /** Applies the newest slice at or before the local tick, however late, unless it matches the reconstruction. */
   private applyPublishedStates(tick: number): void {
     for (const [seat, pending] of this.pendingStates) {
       let newest: { tick: number; state: unknown } | undefined;
-      while (pending.length > 0 && pending[0]!.tick <= tick) {
-        const candidate = pending.shift()!;
-        if (candidate.tick >= tick) newest = candidate;
-      }
+      while (pending.length > 0 && pending[0]!.tick <= tick) newest = pending.shift()!;
       if (!newest) continue;
+      if (this.reconstructions.matches(seat, newest.tick, newest.state)) continue;
       const previous = this.options.hooks.capture?.({ seat })?.state;
       this.options.hooks.restore?.({ tick: newest.tick, state: newest.state });
       if (hasEntities(newest.state)) this.corrections.set(seat, this.correctionFor(previous, newest.state));
