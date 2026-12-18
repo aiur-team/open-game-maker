@@ -32,7 +32,10 @@ function mount(inputs: Inputs, touchSide: 'left' | 'right' = 'right') {
     const { left, right, bottom, width } = button(action).style;
     return { left, right, bottom, width };
   };
-  return { layer, button, box };
+  /* Centre height of the stick and of a button, from the bottom edge. */
+  const middle = (element: HTMLElement) => parseFloat(element.style.bottom) + parseFloat(element.style.height) / 2;
+  const stick = () => layer.querySelector<HTMLElement>('[data-stick="move"]')!;
+  return { layer, button, box, middle, stick };
 }
 
 /** A game that declares stick and button actions but no control set. */
@@ -52,12 +55,12 @@ function declared(set: Partial<ControlSet>) {
   });
 }
 
-/* The diamond's centre is 110px in from the right edge and 110px up; each slot is 54px from it. */
+/* The diamond's centre is 106px in from the right edge and 106px up; each slot is 50px from it. */
 const slot = {
-  top: { left: 'auto', right: '84px', bottom: '138px', width: '52px' },
-  left: { left: 'auto', right: '138px', bottom: '84px', width: '52px' },
-  right: { left: 'auto', right: '30px', bottom: '84px', width: '52px' },
-  bottom: { left: 'auto', right: '84px', bottom: '30px', width: '52px' },
+  top: { left: 'auto', right: '80px', bottom: '130px', width: '52px' },
+  left: { left: 'auto', right: '130px', bottom: '80px', width: '52px' },
+  right: { left: 'auto', right: '30px', bottom: '80px', width: '52px' },
+  bottom: { left: 'auto', right: '80px', bottom: '30px', width: '52px' },
 };
 
 describe('default diamond for a game with no control set', () => {
@@ -78,8 +81,16 @@ describe('default diamond for a game with no control set', () => {
 
   it('mirrors for a left hand, like the cluster', () => {
     const { box } = undeclared(3, 'left');
-    expect(box('b')).toEqual({ ...slot.left, left: '138px', right: 'auto' });
+    expect(box('b')).toEqual({ ...slot.left, left: '130px', right: 'auto' });
     expect(box('c')).toEqual({ ...slot.right, left: '30px', right: 'auto' });
+  });
+
+  /* Kevin, 2026-12-18 on the first stills: "line up center of buttons with center of joystick". */
+  it.each(['right', 'left'] as const)('lines the stick up with the diamond centre (%s hand)', (hand) => {
+    const { button, middle, stick } = undeclared(4, hand);
+    expect(middle(stick())).toBe(106);
+    expect([middle(button('b')), middle(button('c'))]).toEqual([106, 106]);
+    expect(stick().style[hand === 'right' ? 'left' : 'right']).toBe('24px');
   });
 
   it('keeps the cluster for five buttons, which a diamond cannot hold', () => {
@@ -96,6 +107,7 @@ describe('a declared layout', () => {
     expect(box('a')).toEqual({ left: 'auto', right: '24px', bottom: '24px', width: '64px' });
     expect(box('b')).toEqual({ left: 'auto', right: '110px', bottom: '34px', width: '44px' });
     expect(button('a').hasAttribute('data-ogm-compact-button')).toBe(true);
+    expect(declared({}).stick().style.bottom).toBe('24px');
   });
 
   it('leaves positioned buttons at their edge and fills the diamond with the rest', () => {
@@ -149,7 +161,7 @@ describe('the primary button', () => {
 
   it('is drawn bigger, centred on its slot', () => {
     const { box, button } = loki();
-    expect(box('a')).toEqual({ left: 'auto', right: '78px', bottom: '24px', width: '64px' });
+    expect(box('a')).toEqual({ left: 'auto', right: '74px', bottom: '24px', width: '64px' });
     expect(button('a').style.height).toBe('64px');
     expect(button('a').querySelector<HTMLElement>('[data-icon]')!.style.width).toBe('32px');
     expect(box('b').width).toBe('52px');

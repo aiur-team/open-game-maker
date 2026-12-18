@@ -281,7 +281,7 @@ it('applies the player button-side setting to the active overlay', () => {
   game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
   frame.setSettings({ mute: false, volume: 1, textScale: 1, reduceMotion: false, touchSide: 'left' });
   /* No control set: attack fills the default diamond's top slot, measured from the left edge (#3401). */
-  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('84px');
+  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('80px');
   expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.style.right).toBe('24px');
   frame.dispose();
 });

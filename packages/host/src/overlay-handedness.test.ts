@@ -12,15 +12,15 @@ it('moves the stick and action buttons when the player changes button side', () 
     coarsePointer: () => true,
   });
   /* No control set: jump takes the default diamond's top slot (#3401). */
-  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.right).toBe('84px');
+  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.right).toBe('80px');
   overlay.setTouchSide('left');
-  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.left).toBe('84px');
+  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.left).toBe('80px');
   expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.style.right).toBe('24px');
   expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.dataset.ogmSafeSide).toBe('left');
   expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.dataset.ogmSafeSide).toBe('right');
   expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.dataset.side).toBe('left');
   overlay.setTouchSide('right');
-  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.right).toBe('84px');
+  expect(layer.querySelector<HTMLElement>('[data-action="jump"]')!.style.right).toBe('80px');
   overlay.dispose();
 });
 

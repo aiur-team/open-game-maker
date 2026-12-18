@@ -339,7 +339,7 @@ export class TouchOverlay {
         layer.append(button);
         return;
       }
-      if (diamond) placeInDiamond(button, diamond.shift()!, base, this.touchSide);
+      if (diamond) placeInDiamond(button, diamond.shift()!, base, this.touchSide, layer);
       else if (!aboveStick) button.dataset.ogmCompactButton = '';
       else if (midOnClusterSide && index < columns) raisedRow[index] = button;
       if (!selected && !style.MENU_BUTTONS.includes(index)) this.outsideMenu.push(button);

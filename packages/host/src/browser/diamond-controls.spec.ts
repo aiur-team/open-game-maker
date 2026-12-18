@@ -75,16 +75,23 @@ for (const [orientation, screen] of Object.entries(screens))
         r: rect.width / 2,
       }));
       const [top, left, right, bottom] = centres;
-      /* A true diamond: top over bottom, left and right level, all 54px from the centre. */
+      /* A true diamond: top over bottom, left and right level, all 50px from the centre. */
       expect(top!.x).toBeCloseTo(bottom!.x);
       expect(left!.y).toBeCloseTo(right!.y);
-      expect(right!.x - left!.x).toBeCloseTo(108);
-      expect(bottom!.y - top!.y).toBeCloseTo(108);
+      expect(right!.x - left!.x).toBeCloseTo(100);
+      expect(bottom!.y - top!.y).toBeCloseTo(100);
       expect(rects[3]!.width).toBe(name === 'primary' ? 64 : 52);
+      /* Low, with a margin at the bottom and side so a thumb never lands off the screen (Kevin, 2026-12-18). */
       for (const rect of rects) {
-        expect(rect.x + rect.width).toBeLessThanOrEqual(screen.width - screen.insets.right);
-        expect(rect.y + rect.height).toBeLessThanOrEqual(screen.height - screen.insets.bottom);
+        expect(rect.x + rect.width).toBeLessThanOrEqual(screen.width - screen.insets.right - 24);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(screen.height - screen.insets.bottom - 24);
       }
+      expect(Math.max(...rects.map((rect) => rect.y + rect.height))).toBeGreaterThan(
+        screen.height - screen.insets.bottom - 40,
+      );
+      /* The stick's centre is level with the diamond's centre. */
+      const stick = (await page.locator('[data-stick="move"]').boundingBox())!;
+      expect(stick.y + stick.height / 2).toBeCloseTo(left!.y);
       /* The buttons are round: no two circles touch. */
       for (const a of centres)
         for (const b of centres) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r);

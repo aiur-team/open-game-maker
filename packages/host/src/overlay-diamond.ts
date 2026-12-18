@@ -6,8 +6,8 @@ const ORDER: DiamondSlot[] = ['top', 'left', 'right', 'bottom'];
 export const DIAMOND_SIZE = 52;
 export const DIAMOND_PRIMARY_SIZE = 64;
 /* From the diamond's centre to each slot's centre. */
-export const DIAMOND_REACH = 54;
-/* The centre leaves a bottom primary EDGE above the screen edge; the outer slot stays clear of a portrait stick zone. */
+export const DIAMOND_REACH = 50;
+/* Low on the screen: a primary in an outer slot keeps EDGE (plus the safe area) to the bottom and side. */
 const CENTRE = EDGE + DIAMOND_REACH + DIAMOND_PRIMARY_SIZE / 2;
 
 interface DiamondButton {
@@ -44,8 +44,21 @@ export function diamondPlaces(
   });
 }
 
-/** Position a host button in its diamond slot, mirrored with the rest of the controls for left hands. */
-export function placeInDiamond(button: HTMLElement, place: DiamondPlace, raise: number, side: 'left' | 'right'): void {
+/**
+ * Position a host button in its diamond slot, mirrored with the rest of the controls for left hands, and line the
+ * stick on the other side up with the diamond's centre (Kevin, 2026-12-18). A diamond raised over a second stick
+ * leaves the sticks where they are.
+ */
+export function placeInDiamond(
+  button: HTMLElement,
+  place: DiamondPlace,
+  raise: number,
+  side: 'left' | 'right',
+  layer: HTMLElement,
+): void {
+  if (raise === EDGE)
+    for (const stick of layer.querySelectorAll<HTMLElement>('[data-stick]'))
+      if (stick.dataset.ogmSafeSide !== side) stick.style.bottom = `${CENTRE - parseFloat(stick.style.height) / 2}px`;
   const size = place.primary ? DIAMOND_PRIMARY_SIZE : DIAMOND_SIZE;
   const across = place.slot === 'left' ? -DIAMOND_REACH : place.slot === 'right' ? DIAMOND_REACH : 0;
   const up = place.slot === 'top' ? DIAMOND_REACH : place.slot === 'bottom' ? -DIAMOND_REACH : 0;
