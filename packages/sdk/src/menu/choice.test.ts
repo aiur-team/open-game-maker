@@ -42,14 +42,9 @@ const press = (action: string) => {
 };
 const key = (code: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
 
-describe('choice screens on the menu controller', () => {
-  let menus: Menu[] = [];
-  const open = (...args: Parameters<typeof createMenu>) => {
-    const menu = createMenu(...args);
-    menus.push(menu);
-    return menu;
-  };
-
+/** Opens menus on Blobs' menu set and disposes them after each test. */
+function menus() {
+  let opened: Menu[] = [];
   beforeEach(() => {
     setMenuControlInputs(structuredClone(inputs) as never);
     new SdkHostApi(
@@ -58,12 +53,20 @@ describe('choice screens on the menu controller', () => {
     ).controls.set({ layout: 'menu' });
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
   });
-
   afterEach(() => {
-    for (const menu of menus) menu.dispose();
-    menus = [];
+    for (const menu of opened) menu.dispose();
+    opened = [];
     vi.restoreAllMocks();
   });
+  return (...args: Parameters<typeof createMenu>) => {
+    const menu = createMenu(...args);
+    opened.push(menu);
+    return menu;
+  };
+}
+
+describe('choice screens on the menu controller', () => {
+  const open = menus();
 
   it('taps the next character on →, once per press, and the previous on ←', () => {
     const { root, taps } = select();
@@ -119,6 +122,73 @@ describe('choice screens on the menu controller', () => {
     key('ArrowLeft');
     key('Enter');
     expect(taps).toEqual(['sylvi', 'chud', 'snivel']);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('choice screens with two thumbs, game re-renders and other sets', () => {
+  const open = menus();
+
+  it('moves once per arrow press when a thumb holds or rolls across both arrows', () => {
+    const { root, taps } = select();
+    open({ root, choice: { onConfirm: vi.fn() } });
+    deliverMenuFrame(touch({ right: true }));
+    deliverMenuFrame(touch({ right: true, left: true }));
+    deliverMenuFrame(touch({ right: true, left: false }));
+    expect(taps).toEqual(['sylvi']);
+    deliverMenuFrame(touch({ right: true, left: true }));
+    deliverMenuFrame(touch({ right: false, left: true }));
+    expect(taps).toEqual(['sylvi', 'chud']);
+  });
+
+  it('keeps the place of a tapped character when the game re-renders the roster or stops the click', () => {
+    const { root, taps } = select();
+    const menu = open({ root, choice: { onConfirm: vi.fn() } });
+    const rerender = () => {
+      root.innerHTML = names.map((name) => `<button id="${name}">${name}</button>`).join('');
+      for (const button of root.querySelectorAll('button')) {
+        button.addEventListener('click', (event) => {
+          taps.push(button.id);
+          if (button.id === 'husk') event.stopPropagation();
+          else rerender();
+        });
+      }
+    };
+    rerender();
+    root.querySelector<HTMLElement>('#tilly')!.click();
+    press('right');
+    expect(taps).toEqual(['tilly', 'snivel']);
+    root.querySelector<HTMLElement>('#husk')!.click();
+    expect(menu.focused?.id).toBe('husk');
+    press('left');
+    expect(taps.at(-1)).toBe('sylvi');
+  });
+
+  it("confirms with a set's first button that is not ✗, ← or → when the set has no ✓ icon", () => {
+    setMenuControlInputs({
+      ...structuredClone(inputs),
+      controls: {
+        menu: {
+          layout: 'tap',
+          buttons: [
+            { action: 'left', icon: 'left', behavior: 'tap', side: 'left' },
+            { action: 'right', icon: 'right', behavior: 'tap', side: 'left' },
+            { action: 'back', icon: 'back', behavior: 'tap', side: 'right' },
+            { action: 'confirm', icon: 'action', behavior: 'tap', side: 'right' },
+          ],
+        },
+      },
+    } as never);
+    new SdkHostApi(
+      () => undefined,
+      () => undefined,
+    ).controls.set({ layout: 'menu' });
+    const { root } = select();
+    const onConfirm = vi.fn();
+    open({ root, choice: { onConfirm } });
+    press('left');
+    expect(onConfirm).not.toHaveBeenCalled();
+    press('confirm');
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 

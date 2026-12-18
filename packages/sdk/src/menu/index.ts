@@ -24,7 +24,8 @@ interface MenuScreenOptions {
   rootScreen?: boolean;
   /**
    * A choice screen (a character select): left and right step through every item in order, wrapping; every move taps
-   * the item it reaches and a tap moves focus there; confirm calls `onConfirm` instead of tapping (#3423).
+   * the item it reaches and a tap moves focus there; confirm calls `onConfirm` instead of tapping (#3423). Every
+   * control under `root` is a choice, so keep Back or Start outside it, and make a tap only preview, never start.
    */
   choice?: { onConfirm: () => void };
 }
@@ -110,6 +111,8 @@ interface MenuLayer {
 
 class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   current: Item | undefined;
+  /** Where the focused choice sat, so a game that re-renders its roster keeps the player's place. */
+  private at = -1;
 
   constructor(
     readonly options: ScreenOptions,
@@ -137,6 +140,7 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   private select(item: Item): void {
     const previous = this.current;
     this.current = item;
+    if (this.options.choice) this.at = this.renderer.items().indexOf(item);
     if (stack.at(-1) !== this) return;
     if (previous !== undefined && previous !== item) this.renderer.hide?.(previous);
     this.renderer.show(item);
@@ -146,7 +150,10 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   active(): Item | undefined {
     const items = this.renderer.items();
     if (this.current !== undefined && items.includes(this.current)) return this.current;
-    const initial = [this.initial, this.renderer.primary(items)].find((item) => item != null && items.includes(item));
+    const kept = this.options.choice ? items[this.at] : undefined;
+    const initial = [kept, this.initial, this.renderer.primary(items)].find(
+      (item) => item != null && items.includes(item),
+    );
     const next = initial ?? items[0];
     if (next !== undefined) this.select(next);
     return next;
@@ -200,9 +207,11 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   }
 }
 
-/** A touch set's ← and → buttons move focus like the stick. */
-function arrowOf(frame: ActionFrame, { left, right }: MenuBindings): MenuDirection | null {
-  return pressed(frame.actions[left ?? '']) ? 'left' : pressed(frame.actions[right ?? '']) ? 'right' : null;
+/** A touch set's ← and → buttons move focus like the stick; with both held, the one already held keeps effect. */
+function arrowOf(frame: ActionFrame, { left, right }: MenuBindings, held?: MenuDirection | null): MenuDirection | null {
+  const l = pressed(frame.actions[left ?? '']);
+  const r = pressed(frame.actions[right ?? '']);
+  return l && r ? (held === 'left' || held === 'right' ? held : null) : l ? 'left' : r ? 'right' : null;
 }
 
 function directionOf(x: number, y: number): MenuDirection | null {
@@ -274,14 +283,14 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
   const confirm = bindings ? bindings.confirm : buttons[CONFIRM_BUTTON];
   const back = bindings ? bindings.back : buttons[BACK_BUTTON];
   const vector = stick ? frame.actions[stick] : undefined;
+  const key = `${frame.source}:${frame.playerIndex}`;
   const edge = {
     confirm: pressed(frame.actions[confirm ?? '']),
     back: pressed(frame.actions[back ?? '']),
     direction:
-      (frame.source === 'touch' && bindings && arrowOf(frame, bindings)) ||
+      (frame.source === 'touch' && bindings && arrowOf(frame, bindings, edges.get(key)?.direction)) ||
       (typeof vector === 'object' ? directionOf(vector.x, vector.y) : null),
   };
-  const key = `${frame.source}:${frame.playerIndex}`;
   const gamepad = frame.browserGamepad;
   const deviceIndex = frame.source === 'gamepad' ? (gamepad?.deviceIndex ?? [...heldDomPads.keys()].at(-1)) : undefined;
   const held = deviceIndex === undefined ? undefined : heldDomPads.get(deviceIndex);

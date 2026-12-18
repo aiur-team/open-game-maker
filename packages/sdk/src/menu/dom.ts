@@ -44,7 +44,7 @@ export function createDomRenderer(
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>(ITEMS) : null;
     if (item && item !== root && root.contains(item)) onTap?.(item);
   };
-  root.addEventListener('click', tap);
+  root.addEventListener('click', tap, true);
   return {
     dom: true,
     items: () => [...root.querySelectorAll<HTMLElement>(ITEMS)].filter(visible),
@@ -56,7 +56,7 @@ export function createDomRenderer(
     dispose() {
       root.removeEventListener('click', blockCoveredControl, true);
       root.removeEventListener('keydown', blockCoveredControl, true);
-      root.removeEventListener('click', tap);
+      root.removeEventListener('click', tap, true);
     },
   };
 }
