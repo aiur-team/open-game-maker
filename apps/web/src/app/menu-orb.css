@@ -1,10 +1,5 @@
 /* The shell menu orb as the boards draw it. */
 
-/* The boards' .orb shadow (glass.css:58): an inset top highlight and a deeper drop than the shared soft shadow. */
-.studio-menu-button.ogm-glass-orb {
-  box-shadow: var(--ogm-component-orb-shadow);
-}
-
 /* Board .ring (glass.css:68, BannerB.dc.html:21): a 3.5px band 5px outside a 44px orb, 18% track, from 12 o'clock. */
 .studio-menu-button > .ring {
   position: absolute;
