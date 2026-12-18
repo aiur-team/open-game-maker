@@ -33,7 +33,7 @@ describe("the game's asset list", () => {
     });
     expect(added.code).toBe(0);
     const lock = readLockFile(cwd);
-    expect(lock.minor).toBe(8);
+    expect(lock.minor).toBe(9);
     expect(lock.assets.find((entry) => entry.id === SYNTY)).toMatchObject({ set: 'synty-polygon' });
     // Mini Dungeon joined the Kenney colormap set (core #2393). Every fixture pack with usable files is now in a set.
     expect(lock.assets.find((entry) => entry.id === ORC)).toMatchObject({ set: 'kenney-colormap' });

@@ -278,7 +278,7 @@ manifest or `index.html` changes. Restricted artifacts use `no-store`, so repeat
 needs `OGM_GAMES_ORIGIN`, `OGM_API_PORT` and `OGM_INTERNAL_TOKEN` in the QA host's `api.env`.
 
 ```text
-gm qa games-cache [--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]
+gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browser webkit] [--after-publish <buildId>] [--json]
 ```
 
 ```text
@@ -1158,6 +1158,7 @@ gm assets unused [--json]
 gm assets used-in [<id>] [--games-dir <dir>] [--write] [--json]
 gm assets vendor <id...>
 gm assets register <path> --made-by-agent [--from <id>...] --game <id>
+gm assets register <path> --receipt <file> [--vendored] [--license <id>] [--dry-run] --game <id>
 ```
 
 `gm assets use` normally records library references in `assets.lock.json` without copying bytes into the game repo.
@@ -1217,6 +1218,18 @@ invalid, or mismatched snapshot.
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its
 licence sources and attribution remain in the generated credits.
+
+`--receipt` registers an output from its `ogm.asset-provenance/1` receipt (schema in
+`packages/contracts/schemas/asset-provenance.receipt.v1.json`): kind, producer, AI status, prompt receipt status and
+opaque reference, output path and SHA-256, and each input's role, card or lock id, pin and card member path. The output
+path and bytes must match the receipt and every pin must match its card or lock entry; any mismatch fails before
+anything is written. Contributing inputs set the licence (`inherited`), rights, `derived_from` and credits. An original
+with no inputs declares `MIT` (`default`) unless the receipt or `--license` names a supported licence (`explicit`), and
+its rights stay `private` until a trusted verifier grants more. A missing pin, an unknown material input or a receipt
+with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, private rights and `status: unresolved`:
+draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
+`provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
+and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
 
 ## Export and import asset libraries
 

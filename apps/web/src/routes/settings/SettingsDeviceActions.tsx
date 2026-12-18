@@ -29,7 +29,7 @@ function packSummary(pack: OwnedDataPackListEntry) {
   return { packId: pack.packId, detail: pack.edition ? `${pack.edition} · ${displaySize}` : displaySize };
 }
 
-/** Game files sits on Devices (files kept on this device); Sign out on Settings. Both share the files dialog. */
+/** Game files sits on Devices (files kept on this device); Sign out sits on Account. Both share the files dialog. */
 export function SettingsDeviceActions({ part }: { part: 'files' | 'sign-out' }) {
   const { data } = useSession();
   const userId = data?.user?.id;
@@ -121,17 +121,41 @@ function DeviceActions({
     <>
       {session && part === 'files' && (
         <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
-          <Icon name="folder" />
+          {/* SettingsHierarchy.dc.html (Devices artboard) draws this folder glyph; copied as drawn. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
           <span className="settings-grow">Game files</span>
           <Icon name="caretRight" />
         </GlassMenuItem>
       )}
       {part === 'sign-out' && (
-        <GlassMenuItem className="settings-row" onClick={() => void requestSignOut()} disabled={busy}>
-          <span className="settings-icon settings-icon-signout">
-            <Icon name="signOut" />
-          </span>
-          <span className="settings-grow">Sign out</span>
+        <GlassMenuItem className="account-sign-out" onClick={() => void requestSignOut()} disabled={busy}>
+          {/* Account.dc.html line 41 draws this glyph off the circle-button centring grid; copied as drawn. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />
+          </svg>
+          <span className="account-t account-grow">Sign out</span>
         </GlassMenuItem>
       )}
       {!panel && error && <p role="alert">{error}</p>}

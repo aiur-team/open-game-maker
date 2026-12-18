@@ -5,7 +5,6 @@ export type Toast = {
   id: number;
   text: string;
   play?: { gameId: string; title: string };
-  report?: { noticeId: string; reportId?: string };
 };
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
@@ -34,7 +33,6 @@ const write = (patch: Partial<NotifySlice>) =>
 
 let nextId = 1;
 let ownerEpoch = 0;
-const acknowledgedReports = new Set<string>();
 export const notifyState = read;
 export const useNotify = <T>(pick: (s: NotifySlice) => T) => useHostStore((s) => pick(s.slices.notify as NotifySlice));
 export const setDenied = (denied: boolean) => write({ denied });
@@ -42,16 +40,6 @@ export function pushToast(text: string, play?: Toast['play']): void {
   const { toasts } = read();
   if (play && toasts.some((toast) => toast.play?.gameId === play.gameId)) return;
   write({ toasts: [...toasts, { id: nextId++, text, ...(play && { play }) }] });
-}
-export function pushReportNotice(noticeId: string, text: string, reportId?: string): void {
-  const { toasts } = read();
-  if (acknowledgedReports.has(noticeId) || toasts.some((toast) => toast.report?.noticeId === noticeId)) return;
-  write({ toasts: [...toasts, { id: nextId++, text, report: { noticeId, ...(reportId ? { reportId } : {}) } }] });
-}
-export function acknowledgeReportNotice(noticeId: string, toastId: number, owner: string | undefined): void {
-  if (read().updateOwner !== owner) return;
-  acknowledgedReports.add(noticeId);
-  dismissToast(toastId);
 }
 export function dismissToast(id: number): void {
   write({ toasts: read().toasts.filter((t) => t.id !== id) });
@@ -118,12 +106,11 @@ export function readUpdates(gameId?: string): void {
 export function setUpdateOwner(owner: string | undefined): void {
   if (read().updateOwner !== owner) {
     ownerEpoch++;
-    acknowledgedReports.clear();
     write({
       updateOwner: owner,
       updates: [],
       unreadUpdates: 0,
-      toasts: read().toasts.filter((toast) => !toast.play && !toast.report),
+      toasts: read().toasts.filter((toast) => !toast.play),
     });
   }
 }

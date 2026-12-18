@@ -12,7 +12,7 @@ import { assertNoSymlinks } from './files.js';
 import type { BuildFailure } from './types.js';
 
 const MIB = 1024 * 1024;
-const MAX_FILE_BYTES = 25 * MIB;
+export const MAX_FILE_BYTES = 25 * MIB;
 const MAX_GAME_BYTES = 64 * MIB;
 
 function lockedFiles(entry: LockEntry): Array<{ path: string; sha256: string }> {

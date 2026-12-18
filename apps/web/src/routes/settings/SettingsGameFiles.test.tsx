@@ -11,6 +11,7 @@ import {
 } from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
 import { route } from './route';
+import { SettingsDeviceActions } from './SettingsDeviceActions';
 
 const local = vi.hoisted(() => ({
   account: { user: { id: 'player-one' }, session: { id: 'session-one' } },
@@ -65,6 +66,18 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/* Sign out lives on Account (#3041) and shares this files dialog; render it as Account does. */
+function openSignOut() {
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/account']}>
+        <SettingsDeviceActions part="sign-out" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 
 function Routes() {
   return useRoutes([route]);
@@ -122,10 +135,10 @@ it('states that the player needs an owned copy and stores a matching folder on t
   expect(await screen.findByRole('dialog', { name: 'Game files' })).toBeInTheDocument();
 });
 
-it('keeps Sign out on Settings and Game files off it', () => {
+it('keeps Game files and Sign out off Settings', () => {
   open('/settings');
-  expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-surface-card');
   expect(screen.queryByRole('button', { name: 'Game files' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
 });
 
 it('rejects a folder with ch.dat but no g1.dat before writing files', async () => {
@@ -210,7 +223,7 @@ it('shows sign-out recovery if another tab fences the session while the import f
 
 it('offers an explicit device cleanup choice before signing out with stored files', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
@@ -223,7 +236,7 @@ it('offers the cleanup choice when local storage cannot be checked', async () =>
   const unavailable = new Error('Private disk path');
   local.hasFiles.mockRejectedValue(unavailable);
   local.list.mockRejectedValue(unavailable);
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
@@ -240,7 +253,7 @@ it('waits for device cleanup before signing out and reports a failed cleanup wit
         failCleanup = reject;
       }),
   );
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
@@ -259,7 +272,7 @@ it('binds the sign-out after cleanup to the session shown in Settings', async ()
   local.hasFiles.mockResolvedValueOnce(true);
   local.removeAll.mockImplementationOnce(async (_user, cleanup: { finish(): Promise<void> }) => cleanup.finish());
   local.signOut.mockRejectedValueOnce(new Error('The signed-in session changed'));
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
@@ -278,7 +291,7 @@ it('checks the live session before clearing files for the account still shown in
     await cleanup.checkCurrent();
     local.remove('player-one');
   });
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
@@ -295,7 +308,7 @@ it('checks the live session before clearing files for the account still shown in
 
 it('does not delete files or sign out another account from a previously opened dialog', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
-  open('/settings');
+  openSignOut();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   local.account.user.id = 'player-two';

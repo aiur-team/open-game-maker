@@ -11,7 +11,6 @@ import { isLightTheme, useTheme } from '../../features/settings/theme';
 
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
-import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
 
@@ -52,7 +51,6 @@ export function SettingsScreen() {
           <SettingsResources />
           <SettingsDevicesRow />
         </div>
-        <SettingsDeviceActions part="sign-out" />
       </div>
     </SettingsPage>
   );
