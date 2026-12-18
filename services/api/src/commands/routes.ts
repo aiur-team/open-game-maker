@@ -7,7 +7,6 @@ import { eq } from 'drizzle-orm';
 import { CommandAnswerBody, decisionKeyFromMarker } from '@ogm/contracts';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
-import { aiurOff } from '../app/aiur-switch.js';
 import { reviewGames } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
@@ -24,7 +23,7 @@ import coreRoutes, { hasMissingDeclaredMedia } from './core.js';
 import { findCommand, parseCommand } from '../build-chat/store.js';
 import { isForCreator } from '../job-commands/correlate.js';
 import { findGameCommand, listCreatorCommands, listGameCommandPage, listProductQuestions } from './list.js';
-import { gameTicketFilter } from './scope.js';
+import { aiurOff, gameTicketFilter } from './scope.js';
 import {
   beginReviewAnswer,
   bindReviewEpisode,

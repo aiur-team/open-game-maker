@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ConfigError, loadEnv } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
+import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
 
 export const API_HOST = '127.0.0.1';
@@ -10,10 +11,7 @@ const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export const apiEnvSpec = {
   OGM_API_PORT: { kind: 'port' },
   OGM_PUBLIC_API_PORT: { kind: 'port' },
-  AIUR_API_URL: { kind: 'url', required: false },
-  AIUR_API_TOKEN: { kind: 'secret', required: false },
-  // Off (the default) until aiur V1: no aiur client, no aiur poller, and aiur-only routes answer `source: "off"`.
-  OGM_AIUR_ENABLED: { kind: 'bool', default: 'false' },
+  ...aiurEnvSpec,
   OGM_CORE_PC_AIUR_URL: { kind: 'url', required: false },
   OGM_CORE_PC_AIUR_TOKEN: { kind: 'secret', required: false },
   OGM_CORE_PC_REPO: { kind: 'string', required: false },

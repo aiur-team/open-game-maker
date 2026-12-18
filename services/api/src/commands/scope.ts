@@ -6,6 +6,8 @@ import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { qaWorkers } from '../qa/tickets.js';
 
+export { aiurOff } from '../app/aiur-switch.js';
+
 // A shared daemon can carry decisions from several games. Tracker state is the authority for unowned tickets.
 export async function gameTicketFilter(
   deps: AppDeps,
