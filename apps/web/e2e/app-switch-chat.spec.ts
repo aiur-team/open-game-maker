@@ -122,6 +122,7 @@ test('play in a Safari tab keeps its Menu tappable after switching apps and afte
   // Kevin 12-18: Blobs play in a Safari tab, not a Home Screen app, came back with the top HUD and Menu blurred.
   await page.goto('/g/game?test');
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
   await applyIOSTouchStyles(page);
   await expectPlayScrollIsolation(page);
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
