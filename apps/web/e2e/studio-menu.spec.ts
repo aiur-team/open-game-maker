@@ -453,7 +453,7 @@ test('does not show a menu on the title', async ({ page }, testInfo) => {
   await stubTown(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await capturePhone(page, testInfo, 'title-no-menu');
 });
 

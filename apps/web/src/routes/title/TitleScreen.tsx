@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 
 import { InstanceLogo } from '../../app/InstanceLogo';
@@ -49,7 +49,10 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
             navigate(session ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
           }}
         >
-          Start
+          <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true">
+            <path d="M8 5v14l11-7z" fill="currentColor" />
+          </svg>
+          Play
         </MenuButton>
       </FocusZone>
     </div>
@@ -57,7 +60,7 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
 }
 
 // a real or gamepad Enter on the focused button clicks it, so Norigin only moves focus here
-function MenuButton({ onClick, children }: { onClick: () => void; children: string }) {
+function MenuButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   const { ref } = useFocusable();
   return (
     <GlassButton ref={ref} tone="go" size="lg" block compactLandscape onClick={onClick}>
