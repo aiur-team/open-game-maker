@@ -246,6 +246,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+  /* Account is one column under its centred title, as on its board. */
+  .settings-glass-content:has(> .account-body) {
+    display: flex;
+    max-width: 560px;
+  }
 }
 /* The page is the ground itself: no app inset around it, so safe areas are kept here. */
 .app-chrome:has(.settings-glass) {
@@ -265,10 +270,23 @@
   padding-top: 0;
   padding-inline: 0;
 }
+/* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
+   dragged past its top or bottom. Fixed layers do not move with the overscroll; the page itself does not bounce. */
+:root:has(.settings-glass > .studio-page-header) {
+  background: var(--ogm-ground-night);
+  overscroll-behavior-y: none;
+}
+.settings-glass:has(> .studio-page-header) > [data-settings-glow] {
+  background: var(--ogm-ground-night);
+}
+.settings-glass > .studio-page-header.ogm-pinned-nav {
+  position: fixed;
+  inset: 0 0 auto;
+}
 .studio-page-header + .settings-glass-content {
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
-  /* The boards start the body 80 px down (glass.css .body inset); the shared header ends 56 px down. */
-  margin-top: 24px;
+  /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. */
+  margin-top: calc(var(--safe-t) + 80px);
 }
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {

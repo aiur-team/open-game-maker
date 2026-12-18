@@ -1,16 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
 
 import { Icon } from '../../components/Icon';
-import {
-  GlassInput,
-  GlassOrb,
-  GlassPane,
-  GlassPinnedNav,
-  GlassRow,
-  GlassSegmented,
-  GlassTag,
-} from '../../components/glass';
+import { GlassInput, GlassOrb, GlassPane, GlassRow, GlassSegmented, GlassTag } from '../../components/glass';
 import { useSaveName } from '../../features/account/NameForm';
 import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
@@ -18,47 +9,23 @@ import { APP_ROLES, type AppRole, realRole, setViewAs, useViewAs } from '../../l
 import kit from '../glass-kit.module.css';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsGitHub } from './SettingsGitHub';
+import { SettingsPage } from './SettingsPage';
 import { SettingsSignIn } from './SettingsSignIn';
 import './account.css';
 
-/* Port of docs/design/ux-canvas/project/Account.dc.html (markup lines 15-43). */
+/* Port of docs/design/ux-canvas/project/Account.dc.html (markup lines 15-43), in the shared settings page with the
+   menu at top right and a centred title (Kevin 12-18). */
 const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Game maker', admin: 'Admin' };
 
 export function AccountScreen() {
-  const navigate = useNavigate();
   const { data: session } = useSession();
   const capability = useCapability();
   if (!session?.user) return null;
   const name = capability.data?.name || session.user.name || session.user.email;
   const canConnectGitHub = capability.data?.capability === 'creator' && capability.data.platformRole !== 'qa';
   return (
-    <div className={`${kit.g} account-screen`}>
-      <div className={kit.glows} aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <GlassPinnedNav className={`${kit.top} account-top`}>
-        <GlassOrb size="sm" aria-label="Back" onClick={() => navigate('/settings')}>
-          {/* Account.dc.html line 18: the board's own Back chevron, 18 px with a 2.2 stroke. */}
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </GlassOrb>
-        <h1 className={`${kit.h1} account-title`}>Account</h1>
-      </GlassPinnedNav>
-      <div className="account-body">
+    <SettingsPage title="Account" back="/settings" alignWithMenu>
+      <div className="account-screen account-body">
         <GlassPane className="account-profile">
           <span className="account-avatar" aria-hidden="true">
             {name.charAt(0).toUpperCase()}
@@ -78,7 +45,7 @@ export function AccountScreen() {
         </SettingsSignIn>
         <SettingsDeviceActions part="sign-out" />
       </div>
-    </div>
+    </SettingsPage>
   );
 }
 

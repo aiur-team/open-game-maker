@@ -1,6 +1,5 @@
 import { Outlet, useLocation } from 'react-router';
 
-import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassRow } from '../../components/glass';
 import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
@@ -17,14 +16,13 @@ import { SettingsPage } from './SettingsPage';
 
 export function SettingsScreen() {
   const location = useLocation();
-  const approvedDesktop = useApprovedDesktopLayout();
   const [settings, update] = usePlayerSettings();
   const [theme] = useTheme();
 
   if (/^\/settings\/(?:energy|devices)\/?$/u.test(location.pathname)) return <Outlet />;
 
   return (
-    <SettingsPage title="Settings" back="/all" alignWithMenu={!approvedDesktop}>
+    <SettingsPage title="Settings" back="/all" alignWithMenu>
       <div className="settings-column">
         <SettingsAccount />
         <div className="settings-group">

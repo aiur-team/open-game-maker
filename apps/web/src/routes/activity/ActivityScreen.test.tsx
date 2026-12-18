@@ -181,7 +181,6 @@ describe('Activity', () => {
     expect(screen.getByLabelText('Current path').textContent).toBe(back);
   });
 
-  // Settings no longer lists Activity (#3359), so Back never returns there.
   it.each([
     { from: { fromAdmin: true }, destination: 'People' },
     { from: undefined, destination: 'Games' },
@@ -192,7 +191,6 @@ describe('Activity', () => {
           <Route path="/all/activity" element={<ActivityScreen />} />
           <Route path="/all" element={<h1>Games</h1>} />
           <Route path="/admin" element={<h1>People</h1>} />
-          <Route path="/settings" element={<h1>Settings</h1>} />
         </Routes>
       </MemoryRouter>,
     );

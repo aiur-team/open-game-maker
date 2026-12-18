@@ -1,13 +1,7 @@
-/* Account screen: docs/design/ux-canvas/project/Account.dc.html lines 15-43 with glass.css .top, .pane, .sec, .row,
-   .tag, .seg and .btn.sm, adapted to the library components. */
+/* Account screen: docs/design/ux-canvas/project/Account.dc.html lines 15-43 with glass.css .pane, .sec, .row, .tag,
+   .seg and .btn.sm, adapted to the library components, under the shared settings header. */
 .account-screen {
   --ogm-glass-gloss: var(--access-art-1);
-  min-height: 100svh;
-}
-/* glass.css .orb.sm and .btn.sm: the board's rim and lift, not the library's soft shadow. */
-.account-top .ogm-glass-orb.ogm-size-sm {
-  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
-  border: 1px solid var(--ogm-component-orb-edge);
 }
 /* The board draws these with a plain border, not the library rim (Kevin 12-17: copy the board exactly). */
 .account-screen :is(.ogm-glass-orb, .ogm-glass-button).ogm-size-sm::after {
@@ -26,26 +20,12 @@
 .account-screen .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
 }
-.account-top {
-  position: sticky;
-  height: calc(76px + var(--safe-t, 0px));
-  margin-bottom: calc(-76px - var(--safe-t, 0px));
-  padding-top: calc(14px + var(--safe-t, 0px));
-}
-.account-top .account-title {
-  font-size: calc(26px * var(--ogm-text-scale, 1));
-  line-height: 40px;
-  text-shadow: none;
-}
 .account-body {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 560px;
-  min-height: 100svh;
-  margin-inline: auto;
-  padding: calc(80px + var(--safe-t, 0px)) 14px calc(14px + var(--safe-b, 0px));
+  /* Fills the screen below the header so Sign out sits at the bottom, as on the board. */
+  min-height: calc(100svh - var(--safe-t, 0px) - 80px - max(18px, var(--safe-b, 0px)));
 }
 .account-profile {
   --ogm-component-rim: var(--access-pane-edge);

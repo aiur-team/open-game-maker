@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { energyView } from './fixtures/energy';
 import { artifactShot } from './support/artifact-shot';
 
 const maker = {
@@ -78,4 +79,75 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
   expect(devicePaints.map((paint) => paint.image)).toEqual(devicePaints.map(() => 'none'));
   expect(new Set(devicePaints.map((paint) => paint.color)).size).toBe(1);
   await artifactShot(page, { path: testInfo.outputPath('devices.png') });
+});
+
+// Kevin 12-18 (#3359): "center all settings titles", "shouldn't all settings pages have menu top right?", "remove GM
+// logo from settings page so back button can be in standard nav position", the Back button and title "fixed to the
+// top, even if I scroll down further or scroll up further", and the dark layer "edge to edge and there are no gaps".
+test('every settings page keeps one pinned header and an edge-to-edge ground', async ({ page }, testInfo) => {
+  test.setTimeout(600_000);
+  await installAuthRoutes(page, { signedIn: true, passkeyAvailable: false });
+  await page.route('**/api/v1/me', (route) => json(route, maker));
+  await page.route('**/api/v1/me/devices', (route) => json(route, { devices: [] }));
+  await page.route('**/api/v1/github/connection', (route) => json(route, { connected: false }));
+  await page.route('**/api/v1/energy', (route) => json(route, energyView));
+  const sizes = [
+    ['390x844', { width: 390, height: 844 }],
+    ['820x1180', { width: 820, height: 1180 }],
+    ['1180x820', { width: 1180, height: 820 }],
+    ['1440x900', { width: 1440, height: 900 }],
+  ] as const;
+  for (const [name, size] of testInfo.project.name === 'phone' ? sizes : sizes.slice(-1)) {
+    await page.setViewportSize(size);
+    for (const path of ['/settings', '/settings/account', '/settings/devices', '/settings/energy']) {
+      await page.goto(path);
+      const header = page.locator('.studio-page-header');
+      const title = header.getByRole('heading', { level: 1 });
+      await expect(title).toBeVisible();
+      await expect(page.locator('.studio-logo')).toBeHidden();
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await expect(menu).toBeVisible();
+      const titleBox = (await title.boundingBox())!;
+      expect(Math.abs(titleBox.x + titleBox.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
+      const content = (await page.locator('.settings-glass-content').boundingBox())!;
+      expect(Math.abs(content.x + content.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
+      if (path === '/settings/account') expect(content.width).toBeLessThanOrEqual(560);
+      const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
+      const menuBox = (await menu.boundingBox())!;
+      expect(back.x).toBeLessThanOrEqual(16);
+      expect(size.width - (menuBox.x + menuBox.width)).toBeLessThanOrEqual(16);
+      expect(Math.abs(back.y + back.height / 2 - (menuBox.y + menuBox.height / 2))).toBeLessThanOrEqual(2);
+      const ground = await page.evaluate(() => {
+        const root = getComputedStyle(document.documentElement);
+        const glow = document.querySelector('[data-settings-glow]')!;
+        return {
+          overscroll: root.overscrollBehaviorY,
+          root: root.backgroundColor,
+          layer: getComputedStyle(glow).backgroundColor,
+          header: getComputedStyle(document.querySelector('.studio-page-header')!).position,
+        };
+      });
+      expect(ground).toEqual({ overscroll: 'none', root: ground.layer, layer: ground.layer, header: 'fixed' });
+      expect(ground.layer).not.toBe('rgba(0, 0, 0, 0)');
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.waitForTimeout(300);
+      const slug = path.split('/').pop();
+      await artifactShot(page, { path: testInfo.outputPath(`${slug}-${name}-top.png`) });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(200);
+      expect((await title.boundingBox())!.y).toBeCloseTo(titleBox.y, 0);
+      await artifactShot(page, { path: testInfo.outputPath(`${slug}-${name}-bottom.png`) });
+      if (name !== '820x1180') continue;
+      /* What a rubber-band drag would show: the page content pulled 160 px down, then up. */
+      for (const [edge, shift] of [
+        ['pulled-down', 160],
+        ['pulled-up', -160],
+      ] as const) {
+        await page.evaluate((y) => {
+          (document.querySelector('.settings-glass-content') as HTMLElement).style.transform = `translateY(${y}px)`;
+        }, shift);
+        await artifactShot(page, { path: testInfo.outputPath(`${slug}-${name}-${edge}.png`) });
+      }
+    }
+  }
 });

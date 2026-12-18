@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 
 import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contracts/devices';
 
-import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassInput, GlassOrb, GlassRow } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
@@ -139,7 +138,6 @@ function DeviceRow({
 }
 
 export function SettingsDevices() {
-  const approvedDesktop = useApprovedDesktopLayout();
   /* Game files needs a signed-in session to find this device's files; without one the section stays out. */
   const { data: session } = useSession();
   const { devices, queryKey } = useDevices();
@@ -161,7 +159,7 @@ export function SettingsDevices() {
   }, [confirmation, remove.isSuccess]);
 
   return (
-    <SettingsPage title="Devices" back="/settings" alignWithMenu={!approvedDesktop}>
+    <SettingsPage title="Devices" back="/settings" alignWithMenu>
       <div
         className="settings-column settings-device-list"
         role="region"
