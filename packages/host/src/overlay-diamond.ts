@@ -3,11 +3,11 @@ import { EDGE } from './overlay-style.js';
 
 /* The standard face-button diamond: declared buttons fill these slots in this order. */
 const ORDER: DiamondSlot[] = ['top', 'left', 'right', 'bottom'];
-export const DIAMOND_SIZE = 56;
-export const DIAMOND_PRIMARY_SIZE = 72;
+export const DIAMOND_SIZE = 52;
+export const DIAMOND_PRIMARY_SIZE = 64;
 /* From the diamond's centre to each slot's centre. */
-export const DIAMOND_REACH = 60;
-/* The centre sits so the outer slots clear the screen edge by EDGE, with room for a primary at the bottom. */
+export const DIAMOND_REACH = 54;
+/* The centre leaves a bottom primary EDGE above the screen edge; the outer slot stays clear of a portrait stick zone. */
 const CENTRE = EDGE + DIAMOND_REACH + DIAMOND_PRIMARY_SIZE / 2;
 
 interface DiamondButton {

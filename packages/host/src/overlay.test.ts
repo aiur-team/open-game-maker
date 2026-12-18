@@ -241,7 +241,7 @@ describe('TouchOverlay', () => {
     expect(jump.style.backgroundColor).toBe('rgba(0, 0, 0, 0.35)');
     expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.style.backgroundColor).toBe('rgba(0, 0, 0, 0.35)');
     /* No control set: both sit in the default diamond at one size, above the 44px floor (#3401). */
-    expect([jump.style.width, use.style.width]).toEqual(['56px', '56px']);
+    expect([jump.style.width, use.style.width]).toEqual(['52px', '52px']);
     overlay.dispose();
   });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { controlSetSchema } from '@ogm/contracts/input';
+import { controlSetSchema, hostControlSetSchema } from '@ogm/contracts/input';
 import type { GameManifest } from '@ogm/contracts/game';
 
 import { TouchOverlay } from './overlay.js';
@@ -52,12 +52,12 @@ function declared(set: Partial<ControlSet>) {
   });
 }
 
-/* The diamond's centre is 120px in from the right edge and 120px up; each slot is 60px from it. */
+/* The diamond's centre is 110px in from the right edge and 110px up; each slot is 54px from it. */
 const slot = {
-  top: { left: 'auto', right: '92px', bottom: '152px', width: '56px' },
-  left: { left: 'auto', right: '152px', bottom: '92px', width: '56px' },
-  right: { left: 'auto', right: '32px', bottom: '92px', width: '56px' },
-  bottom: { left: 'auto', right: '92px', bottom: '32px', width: '56px' },
+  top: { left: 'auto', right: '84px', bottom: '138px', width: '52px' },
+  left: { left: 'auto', right: '138px', bottom: '84px', width: '52px' },
+  right: { left: 'auto', right: '30px', bottom: '84px', width: '52px' },
+  bottom: { left: 'auto', right: '84px', bottom: '30px', width: '52px' },
 };
 
 describe('default diamond for a game with no control set', () => {
@@ -78,8 +78,8 @@ describe('default diamond for a game with no control set', () => {
 
   it('mirrors for a left hand, like the cluster', () => {
     const { box } = undeclared(3, 'left');
-    expect(box('b')).toEqual({ ...slot.left, left: '152px', right: 'auto' });
-    expect(box('c')).toEqual({ ...slot.right, left: '32px', right: 'auto' });
+    expect(box('b')).toEqual({ ...slot.left, left: '138px', right: 'auto' });
+    expect(box('c')).toEqual({ ...slot.right, left: '30px', right: 'auto' });
   });
 
   it('keeps the cluster for five buttons, which a diamond cannot hold', () => {
@@ -96,6 +96,27 @@ describe('a declared layout', () => {
     expect(box('a')).toEqual({ left: 'auto', right: '24px', bottom: '24px', width: '64px' });
     expect(box('b')).toEqual({ left: 'auto', right: '110px', bottom: '34px', width: '44px' });
     expect(button('a').hasAttribute('data-ogm-compact-button')).toBe(true);
+  });
+
+  it('leaves positioned buttons at their edge and fills the diamond with the rest', () => {
+    const { button } = declared({
+      buttonLayout: 'diamond',
+      buttons: [...buttons('a', 'b'), { ...buttons('l')[0]!, position: 'mid-right' }, ...buttons('r')],
+    });
+    expect(button('l').dataset.ogmDiamond).toBeUndefined();
+    expect(button('l').dataset.ogmMid).toBe('right');
+    expect(['a', 'b', 'r'].map((action) => button(action).dataset.ogmDiamond)).toEqual(['top', 'left', 'right']);
+  });
+
+  it('keeps the cluster for a layout or slot this host predates, so a newer game still plays', () => {
+    const set = hostControlSetSchema.parse({
+      layout: 'stick',
+      stick: 'move',
+      buttonLayout: 'hex',
+      buttons: [{ ...buttons('a')[0], slot: 'middle' }],
+    });
+    expect([set.buttonLayout, set.buttons[0]!.slot]).toEqual([undefined, undefined]);
+    expect(declared(set as ControlSet).button('a').dataset.ogmDiamond).toBeUndefined();
   });
 
   it('keeps the cluster when a set asks for it by name', () => {
@@ -128,10 +149,10 @@ describe('the primary button', () => {
 
   it('is drawn bigger, centred on its slot', () => {
     const { box, button } = loki();
-    expect(box('a')).toEqual({ left: 'auto', right: '84px', bottom: '24px', width: '72px' });
-    expect(button('a').style.height).toBe('72px');
-    expect(button('a').querySelector<HTMLElement>('[data-icon]')!.style.width).toBe('36px');
-    expect(box('b').width).toBe('56px');
+    expect(box('a')).toEqual({ left: 'auto', right: '78px', bottom: '24px', width: '64px' });
+    expect(button('a').style.height).toBe('64px');
+    expect(button('a').querySelector<HTMLElement>('[data-icon]')!.style.width).toBe('32px');
+    expect(box('b').width).toBe('52px');
   });
 });
 
