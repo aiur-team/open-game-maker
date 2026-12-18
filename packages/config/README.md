@@ -19,6 +19,8 @@ The API and games host both require `OGM_ARTIFACT_PROOF_SECRET` at startup. Init
 
 Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both files after deploying the authenticated web shell. Both services require the proof secret in this mode. The [rollout steps](../../docs/ops/runbook.md) describe when to retire the legacy frame URLs.
 
+The API runs as `OGM_API_ROLE=studio` (the default, on the NUC) or `OGM_API_ROLE=prod` (Railway). Prod mounts only the player routes listed in `services/api/src/app/roles.ts`, answers byte routes `404 bytes_not_served_here`, and refuses to start while any NUC-only name in `services/api/src/app/role-env.ts` is set.
+
 For a local run, source the same unit file explicitly:
 
 ```sh

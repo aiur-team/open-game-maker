@@ -1,10 +1,12 @@
 import { loadEnv } from '@ogm/config';
-import { publicApiSettings } from './public-api-settings.js';
+import { publicApiSettings, publicAssetOrigin } from './public-api-settings.js';
 
 export const authEnvSpec = {
   OGM_APP_ORIGIN: { kind: 'url' },
   OGM_PUBLIC_API_ORIGIN: { kind: 'url', required: false },
   OGM_AUTH_COOKIE_DOMAIN: { kind: 'string', required: false },
+  // The public app's asset origin (#3305): byte routes reached on it authorize with signed tokens, not cookies.
+  OGM_PUBLIC_ASSET_ORIGIN: { kind: 'url', required: false },
   // Space-separated origins of internal app previews (#1660); each may sign in and gets magic links to itself.
   OGM_PREVIEW_ORIGINS: { kind: 'string', required: false },
   OGM_SESSION_SECRET: { kind: 'secret' },
@@ -25,5 +27,6 @@ export function loadAuthEnv(source?: Record<string, string | undefined>) {
   return {
     ...env,
     publicApi: publicApiSettings(env.OGM_APP_ORIGIN, env.OGM_PUBLIC_API_ORIGIN, env.OGM_AUTH_COOKIE_DOMAIN),
+    assetOrigin: publicAssetOrigin(env.OGM_APP_ORIGIN, env.OGM_PUBLIC_ASSET_ORIGIN),
   };
 }

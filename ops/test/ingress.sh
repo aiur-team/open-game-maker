@@ -139,7 +139,8 @@ assert_grep "sudo tailscale set --operator=$(id -un)" "$scratch/denied.err"
 
 # The doc carries the same ports as the script, with the host left as a placeholder (#317).
 doc=$repo/docs/ops/ingress.md
-assert_grep 'https://<api-host>/{api,auth,blobs}/*' "$doc"
+assert_grep 'https://<app-host>/{api,auth}/*' "$doc"
+assert_grep '/blobs/*  /404  404!' "$doc"
 assert_grep '/*  /index.html  200' "$doc"
 assert_grep 'https://<tailnet-host>:10000' "$doc"
 assert_grep 'wss://<tailnet-host>:8443' "$doc"
