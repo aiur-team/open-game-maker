@@ -691,6 +691,22 @@ games, and archives the pending bug reports QA filed. It keeps maintainers, the 
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
+## MVP check after each preview deploy
+
+Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
+`ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
+session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
+Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, and New Game preflight; create, edit and
+play is listed as unchecked until it has a check. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+for the ticket chat item.
+
+It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
+take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
+`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
