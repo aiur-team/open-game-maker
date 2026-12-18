@@ -4,6 +4,7 @@ import { qaNetworkReason } from './qa-deployment.js';
 import { openRunningTicket, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
+import { sendDictation, ticketChatPaths } from './qa-voice-send.js';
 import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
 export { IPHONE_UA } from './qa-voice-recording.js';
 
@@ -445,7 +446,7 @@ export async function openNewGameChat(page: Page, context: Context, origin: stri
 export async function dictateOn(
   page: Page,
   container: Locator,
-  messagePath: string,
+  messagePaths: readonly string[],
   wait: number,
   onAudioSent: () => void,
   requiredPrefix = '',
@@ -461,13 +462,8 @@ export async function dictateOn(
   await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('dictate'));
   onAudioSent();
   await page.waitForTimeout(CLIP_SECONDS.dictate * 1000 + 800);
-  const [response] = await Promise.all([
-    page.waitForResponse((item) => new URL(item.url()).pathname === messagePath && item.request().method() === 'POST', {
-      timeout: wait,
-    }),
-    container.getByRole('button', { name: LABELS.send, exact: true }).tap({ timeout: 20_000 }),
-  ]);
-  if (!response.ok()) throw new StepFailed(`the dictated message send answered ${response.status()}`);
+  const send = container.getByRole('button', { name: LABELS.send, exact: true });
+  const response = await sendDictation(page, container, send, messagePaths, wait);
   const body = response.request().postDataJSON() as { text?: unknown } | null;
   const text = typeof body?.text === 'string' ? body.text : '';
   if (!text.startsWith(requiredPrefix)) throw new StepFailed('the dictated message lost its reply marker');
@@ -501,8 +497,8 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     // permission prompt, so grant it for this QA app origin as a user would when connecting to that address.
     if (!webkit) await context.grantPermissions(['local-network-access'], { origin: config.origin });
     const fixture = await internal(config, '/voice-fixtures', { method: 'POST', body: JSON.stringify({ run }) });
-    if (typeof fixture.draftId !== 'string' || typeof fixture.gameId !== 'string')
-      throw new StepFailed('voice fixture did not return the draft and game IDs');
+    if (typeof fixture.draftId !== 'string' || typeof fixture.gameId !== 'string' || typeof fixture.jobId !== 'string')
+      throw new StepFailed('voice fixture did not return the draft, game and job IDs');
     await context.addCookies([{ ...config.cookie, url: config.origin }]);
     await context.addInitScript(installFakeMic, clips);
     // Software WebKit drawing the glass on a loaded host starves the page, so taps never settle (#2131).
@@ -543,7 +539,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       const text = await dictateOn(
         page,
         page.locator('.talk-host'),
-        `/api/v1/jobs/${encodeURIComponent(`draft:${fixture.draftId}`)}/chat`,
+        [`/api/v1/jobs/${encodeURIComponent(`draft:${fixture.draftId}`)}/chat`],
         wait,
         () => {
           cost.audioSentSeconds += CLIP_SECONDS.dictate;
@@ -561,11 +557,11 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     try {
       await openChat(page, config.origin);
       const firstSocket = dictationSockets.length;
-      // Activity opens the fixture's ticket conversation for the QA account, whose job list is hidden.
+      // Activity opens the fixture's ticket conversation, or its job chat when it lists the fixture's job.
       const text = await dictateOn(
         page,
         dialog,
-        `/api/v1/games/${encodeURIComponent(fixture.gameId)}/tickets/${QA_VOICE_TICKET}/conversation`,
+        ticketChatPaths(fixture.gameId, QA_VOICE_TICKET, fixture.jobId),
         wait,
         () => {
           cost.audioSentSeconds += CLIP_SECONDS.dictate;

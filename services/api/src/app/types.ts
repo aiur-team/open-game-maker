@@ -1,3 +1,4 @@
+import type { CdnTarget } from '@ogm/asset-cdn';
 import type { BlobStore } from '@ogm/blob-store';
 import type { AiurClient } from '@ogm/aiur-client';
 import type { Principal } from '@ogm/contracts';
@@ -83,6 +84,8 @@ export interface AppDeps {
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;
+  /** Overrides the `OGM_ASSET_CDN_DIR` store that publish uploads to and HEAD-verifies before a build goes live. */
+  assetCdn?: CdnTarget;
   events: AppEvents;
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.

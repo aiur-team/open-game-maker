@@ -5,7 +5,7 @@ import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '.
 import { Icon } from '../../components/Icon';
 import { ReportCaptureRejected } from '../bug-report/send';
 import { openConversation } from '../build-chat/conversation';
-import type { BugCapture, BugReplay, FileBug } from './BugComposer';
+import { keptCaptures, type BugCapture, type BugReplay, type FileBug } from './bug-capture';
 import { useBugDictation } from './use-bug-dictation';
 import './game-menu.css';
 import './bug-report-sheet.css';
@@ -119,7 +119,7 @@ export function PlayBugReportForm({
   const send = async (text: string, retryCaptures?: BugCapture[]) => {
     if (submission.current || waitingForCaptures || (!captureStills && retryCaptures?.length)) return;
     const request = new AbortController();
-    const included = retryCaptures ?? displayedCaptures.filter(({ label }) => selected.has(label));
+    const included = retryCaptures ?? keptCaptures(displayedCaptures, selected);
     submission.current = request;
     setSent({ text, submittedCaptures: included });
     setState('sending');

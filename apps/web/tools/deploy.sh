@@ -238,6 +238,14 @@ if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete
 fi
 
+# Every src, href and srcset URL in the built index pages must be a payload file, not the SPA fallback (#3306).
+if node "$ROOT/apps/web/tools/check-index-refs.mjs" "$DEPLOY_DIR"; then
+  record_check 'index refs' passed
+else
+  record_check 'index refs' failed
+  exit 1
+fi
+
 BUILD_STAMP="$(date +%s)"
 for WORKER in "$DEPLOY_DIR/sw.js" "$DEPLOY_DIR/proto/sw.js"; do
   sed -i "s/__BUILD__/$BUILD_STAMP/" "$WORKER"
