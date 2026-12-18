@@ -84,7 +84,7 @@ function Routes() {
   return useRoutes([route]);
 }
 
-/* Kevin 12-18 (#3359 hierarchy): Game files lives on Devices, beside what is paired; Sign out stays on Settings. */
+/* Kevin 12-18 (#3359 hierarchy): Game files lives on Devices, beside what is paired; Sign out sits on Account. */
 function open(path = '/settings/devices') {
   const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   const view = render(
