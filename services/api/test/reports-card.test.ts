@@ -100,52 +100,25 @@ it('identifies the reporter and distinguishes latest, older and unknown builds',
   expect(reports[0]!.reporter).toEqual({ role: 'player', name: 'Maya' });
 });
 
-it('delivers one needs-info notice to the reporter when the owner asks for details', async () => {
-  const { fileWithBundle, answer, app, jobs } = await setup();
+// Kevin 12-18: owners archive a report; there is no "ask the player for more info" round trip (#3386).
+it('archives a report off the owner list without telling the reporter or starting a repair', async () => {
+  const { fileWithBundle, cards, answer, app, jobs } = await setup();
   const reportId = await fileWithBundle();
-  expect((await answer(`report:${reportId}`, { option_id: 'needs_info' })).status).toBe(200);
-  expect((await answer(`report:${reportId}`, { option_id: 'needs_info' })).status).toBe(409);
-  const response = await app.request('/api/v1/notifications?unread=1&kind=report.needs_info', {
-    headers: asUser(ids.player),
-  });
-  expect(await response.json()).toEqual([
-    expect.objectContaining({
-      userId: ids.player,
-      kind: 'report.needs_info',
-      body: expect.stringContaining('more details'),
-      data: { reportId, excerpt: 'The jump is too slow' },
-    }),
-  ]);
+  for (const retired of ['decline', 'needs_info'])
+    expect((await answer(`report:${reportId}`, { option_id: retired })).status).toBe(400);
+  expect((await answer(`report:${reportId}`, { option_id: 'archive' })).status).toBe(200);
+  expect((await answer(`report:${reportId}`, { option_id: 'archive' })).status).toBe(409);
+  expect(await cards()).toEqual([]);
+  const response = await app.request('/api/v1/notifications?unread=1', { headers: asUser(ids.player) });
+  expect(await response.json()).toEqual([]);
   expect(jobs()).toHaveLength(0);
 });
 
-it('does not disclose an email-valued name or a game made private after the report', async () => {
-  const { deps, fileWithBundle, cards, answer, app } = await setup();
+it('does not disclose an email-valued name', async () => {
+  const { deps, fileWithBundle, cards } = await setup();
   deps.db.update(schema.user).set({ name: 'P@EXAMPLE.TEST' }).where(eq(schema.user.id, ids.player)).run();
-  const reportId = await fileWithBundle();
+  await fileWithBundle();
   expect((await cards())[0]!.report.reporter).toEqual({ role: 'player' });
-  const context = await app.request(`/api/v1/reports/${reportId}?context=1`, { headers: asUser(ids.player) });
-  expect(context.status).toBe(200);
-  expect((await app.request(`/api/v1/reports/${reportId}?context=1`, { headers: asUser(ids.admin) })).status).toBe(404);
-  expect(await context.json()).toMatchObject({ gameId: ids.game, gameTitle: ids.game });
-  deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.userId, ids.player)).run();
-  deps.db
-    .update(schema.games)
-    .set({ visibility: 'private', title: 'Secret renamed game', slug: 'secret-renamed' })
-    .where(eq(schema.games.id, ids.game))
-    .run();
-  expect((await app.request(`/api/v1/games/${ids.game}`, { headers: asUser(ids.player) })).status).toBe(404);
-  expect((await app.request(`/api/v1/reports/${reportId}?context=1`, { headers: asUser(ids.player) })).status).toBe(
-    404,
-  );
-  expect((await answer(`report:${reportId}`, { option_id: 'needs_info' })).status).toBe(200);
-  const response = await app.request('/api/v1/notifications?unread=1&kind=report.needs_info', {
-    headers: asUser(ids.player),
-  });
-  const notice = JSON.stringify(await response.json());
-  expect(notice).not.toContain('Secret renamed game');
-  expect(notice).not.toContain('secret-renamed');
-  expect(notice).not.toContain(ids.game);
 });
 
 it('fences a report inbox read to the account that requested it', async () => {

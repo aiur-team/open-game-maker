@@ -21,8 +21,7 @@
         "review.ready",
         "executor.notify",
         "asset.update",
-        "energy.reminder",
-        "report.needs_info"
+        "energy.reminder"
       ]
     },
     "title": {
