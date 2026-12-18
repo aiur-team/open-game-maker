@@ -1,5 +1,7 @@
 export { assertObjectKey, FsCdnTarget, OBJECT_KEY } from './target.js';
 export type { CdnTarget, ObjectHead } from './target.js';
+export { cdnTargetFromEnv, R2CdnTarget, signV4 } from './r2.js';
+export type { R2Config } from './r2.js';
 export {
   buildManifest,
   CdnPublishError,
