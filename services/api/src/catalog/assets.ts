@@ -23,6 +23,7 @@ import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
+import { tileImage } from './tile-image.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -59,7 +60,7 @@ function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string 
 }
 
 function tileAsset(asset: CatalogAsset) {
-  const image = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
+  const image = tileImage(asset);
   return {
     id: asset.id,
     title: asset.title,
@@ -84,6 +85,13 @@ function editorTileAsset(asset: CatalogAsset) {
     ...(asset.clips.length ? { clips: asset.clips.slice(0, 1) } : {}),
     previews: { ...tile.previews, ...(asset.previews.source ? { source: asset.previews.source } : {}) },
   };
+}
+
+/** Browsing plays the short intake clip; the original is played only when no clip exists yet (#3443). */
+function browsePlayback(asset: CatalogAsset, source: string | undefined) {
+  if (asset.previews.loop) return { loop: asset.previews.loop };
+  if (asset.previews.clip) return { clip: asset.previews.clip };
+  return source ? { source } : {};
 }
 
 export function catalogAssetRoutes(
@@ -155,7 +163,7 @@ export function catalogAssetRoutes(
       targetRigId: asset.targetRigId,
       previews: {
         ...(image ? { thumb: image } : {}),
-        ...(waveform?.source ? { source: waveform.source } : {}),
+        ...(audio ? browsePlayback(asset, waveform?.source) : {}),
       },
       ...(waveform ? { waveform } : {}),
     };
