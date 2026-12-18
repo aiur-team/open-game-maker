@@ -317,8 +317,8 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
   await expect(play).toBeEnabled();
-  await expect(edit).toBeVisible();
-  await expect(settings).toBeVisible();
+  await Promise.all([expect(edit).toBeVisible(), expect(settings).toBeVisible()]);
+  await expect(play.locator('.ogm-play-label')).toBeHidden(); // Kevin 12-18: just the triangle when "Play" cannot fit.
   await page.evaluate(() => document.fonts.ready);
   const playBox = (await play.boundingBox())!;
   const editBox = (await edit.boundingBox())!;
