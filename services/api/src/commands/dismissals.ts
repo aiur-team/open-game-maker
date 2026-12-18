@@ -76,3 +76,18 @@ export function inboxMessageKey(record: InboxDismissal, command: InboxDismissal[
     .update(JSON.stringify([record.source, command.id, command.version]))
     .digest('hex')}`;
 }
+
+// A core daemon's Commands without the ones the owner dismissed at their current version.
+export function coreUndismissed<T extends { daemon: string; decision_id: string; version: number }>(
+  db: Db,
+  commands: T[],
+): T[] {
+  const hidden = new Set(
+    inboxDismissals(db).flatMap((item) =>
+      item.commands.map((command) => JSON.stringify([item.source, command.id, command.version])),
+    ),
+  );
+  return commands.filter(
+    (command) => !hidden.has(JSON.stringify([`core:${command.daemon}`, command.decision_id, command.version])),
+  );
+}

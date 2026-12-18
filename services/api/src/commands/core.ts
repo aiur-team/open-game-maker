@@ -21,7 +21,8 @@ import { toGameCommand } from './aiur.js';
 import { coreTicketFilter } from './core-scope.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance, withPhases } from './advance.js';
-import { dismissInbox, inboxDismissals, inboxHidden, undoInbox } from './dismissals.js';
+import { coreUndismissed, dismissInbox, inboxHidden, undoInbox } from './dismissals.js';
+import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import {
   queueReviewDelivery,
@@ -54,18 +55,24 @@ export function owner(c: import('hono').Context<ApiBindings>): {
   daemon: 'core' | 'pc';
   repo?: { owner: string; name: string };
 } {
-  requireCommandOwner(c);
+  const principal = instanceOwner(c);
   const deps = c.get('deps');
-  const user = requirePrincipal(c, ['user']);
-  const principal = user.userId;
-  const ownerId = deps.config.instanceOwnerId;
-  if (!ownerId || principal !== ownerId || (!isReviewAdmin(deps, user) && user.capability !== 'creator'))
-    throw new HttpError(403, 'forbidden');
+  refuseAiurOff(deps);
   const daemon = c.req.query('daemon') ?? 'core';
   if (daemon !== 'core' && daemon !== 'pc') throw new HttpError(400, 'invalid_daemon');
   const found = coreDaemon(deps, daemon);
   if (!found) throw new HttpError(503, 'core_daemon_unavailable');
   return { ...found, principal, daemon };
+}
+// The instance owner's own account, checked without reaching a daemon.
+export function instanceOwner(c: import('hono').Context<ApiBindings>): string {
+  requireCommandOwner(c);
+  const deps = c.get('deps');
+  const user = requirePrincipal(c, ['user']);
+  const ownerId = deps.config.instanceOwnerId;
+  if (!ownerId || user.userId !== ownerId || (!isReviewAdmin(deps, user) && user.capability !== 'creator'))
+    throw new HttpError(403, 'forbidden');
+  return user.userId;
 }
 export function coreDaemon(
   deps: AppDeps,
@@ -111,6 +118,7 @@ export default new Hono<ApiBindings>()
       (!isReviewAdmin(deps, user) && user.capability !== 'creator')
     )
       throw new HttpError(403, 'forbidden');
+    if (aiurOff(deps)) return c.json({ commands: [], targets: [], targetsUnavailable: false, ...AIUR_OFF });
     const entries = deps.registry.coreAiurClients.length
       ? deps.registry.coreAiurClients
       : deps.registry.coreAiurClient
@@ -166,16 +174,7 @@ export default new Hono<ApiBindings>()
     )
       .flat()
       .filter((command) => command !== null);
-    const hidden = new Set(
-      inboxDismissals(deps.db).flatMap((item) =>
-        item.commands.map((command) => JSON.stringify([item.source, command.id, command.version])),
-      ),
-    );
-    const visible = commands.filter(
-      (command) =>
-        command !== null &&
-        !hidden.has(JSON.stringify([`core:${command.daemon}`, command.decision_id, command.version])),
-    );
+    const visible = coreUndismissed(deps.db, commands);
     await logReviewFeedRefresh(
       'core_commands',
       'core',

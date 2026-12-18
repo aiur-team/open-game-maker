@@ -12,9 +12,8 @@ import type { AppDeps } from '../app/types.js';
 import type { MediaSigner } from '../build-chat/store.js';
 import { isForCreator, isTextOnly } from '../job-commands/correlate.js';
 import { optionMediaFromAiur, type ResolvedOptionMedia } from './aiur-media.js';
-import { gameTicketFilter, hasOpenGameTickets } from './scope.js';
+import { gameTicketFilter, hasOpenGameTickets, readsNoDaemon } from './scope.js';
 import type { GameRow } from '../games/games.js';
-import { isQaGame } from '../qa/state.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { join } from 'node:path';
 
@@ -150,7 +149,7 @@ export async function gameCommandsFromAiur(
   onVerifiedLinked?: (decisionId: string, requiresPlay: boolean, hasPlay: boolean) => void,
 ): Promise<GameCommand[]> {
   // An unlinked game has no daemon. The QA game deliberately uses its synthetic daemon without a repository.
-  if (!game.githubOwner && !game.githubRepo && !isQaGame(deps.db, game.id)) return [];
+  if (readsNoDaemon(deps, game)) return [];
   let client: AiurClient;
   let decisions: Decision[];
   try {

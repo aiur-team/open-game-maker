@@ -205,3 +205,17 @@ export async function reconcileReviewDeliveries(deps: AppDeps): Promise<void> {
     }
   }
 }
+
+// One reconcile pass at a time; the API runs it every command poll while aiur is on.
+export function reviewDeliveryTick(deps: AppDeps): () => void {
+  let running = false;
+  return () => {
+    if (running) return;
+    running = true;
+    void reconcileReviewDeliveries(deps)
+      .catch((error: unknown) => deps.log({ event: 'command_review_reconcile_failed', error: (error as Error).name }))
+      .finally(() => {
+        running = false;
+      });
+  };
+}

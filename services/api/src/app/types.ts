@@ -60,6 +60,8 @@ export interface AppDeps {
     chatPollMs?: number;
     gameConversationEnabled?: boolean;
     commandPollMs?: number;
+    // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
+    aiurEnabled?: boolean;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
     // How many queued product questions put a voice-session entry in the creator's inbox (#612); 5 when unset.

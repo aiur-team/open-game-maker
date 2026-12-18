@@ -53,3 +53,9 @@ export async function hasOpenGameTickets(deps: AppDeps, game: GameRow): Promise<
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
   return snapshot.tickets.some((ticket) => belongsToGame(ticket, scope));
 }
+
+// No game reads a daemon with aiur off (#3427), nor does an unlinked one; the QA game always reads its synthetic one.
+export function readsNoDaemon(deps: AppDeps, game: GameRow): boolean {
+  const off = deps.config.aiurEnabled === false || (!game.githubOwner && !game.githubRepo);
+  return off && !isQaGame(deps.db, game.id);
+}

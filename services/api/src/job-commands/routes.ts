@@ -8,6 +8,7 @@ import { authorizedChatJob } from '../build-chat/authorization.js';
 import { findCommand, parseCommand } from '../build-chat/store.js';
 import { requirePrincipal } from '../app/principal.js';
 import { HttpError } from '../app/errors.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { answerCommand, type AnswerOutcome } from './answer.js';
 import { commandBudget } from './budget.js';
 import { createCommandPoller } from './poller.js';
@@ -22,7 +23,7 @@ const AnswerBody = CommandAnswerBody;
 
 export function setup(deps: AppDeps): void {
   const runtime = setupCommandRuntime(deps);
-  if (deps.config.commandPollMs === undefined) return;
+  if (deps.config.commandPollMs === undefined || aiurOff(deps)) return;
   createCommandPoller({
     db: deps.db,
     sqlite: deps.sqlite,

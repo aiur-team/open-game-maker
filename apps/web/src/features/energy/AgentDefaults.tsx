@@ -43,6 +43,8 @@ function Picker() {
   const options = view.data?.options ?? null;
   const value = save.isPending ? save.variables : (view.data?.value ?? null);
   const current = options?.find(({ backend }) => backend === value?.backend);
+  // With aiur switched off no new-ticket default applies, so the row is not shown.
+  if (view.data?.source === 'off') return null;
 
   return (
     <section className="settings-section" aria-labelledby="settings-new-tickets" data-part="defaults">
