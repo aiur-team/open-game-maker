@@ -148,7 +148,7 @@ export function GlassOrb({
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
   'aria-label'?: string;
   wide?: boolean;
-  /** A wide pill that takes the rest of its row and keeps only the triangle when its label does not fit. */
+  /** A wide pill (implies wide) that takes the rest of its row and keeps only the triangle when its label does not fit. */
   fill?: boolean;
   label?: string;
   tone?: 'glass' | 'go';
@@ -177,7 +177,7 @@ export function GlassPlayButton({
   const icon = (
     <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
       {/* An icon-only wide Play pill sits its triangle 1.5 units right (GamesOpen.dc.html:153); with a label, or as an orb, it stays centred. */}
-      <path d={wide && !label ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
+      <path d={wide && !fill && !label ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
     </svg>
   );
 
@@ -195,7 +195,7 @@ export function GlassPlayButton({
       </a>
     );
   }
-  if (wide) {
+  if (wide || fill) {
     return (
       <GlassButton
         {...props}

@@ -175,7 +175,7 @@ it('shows an unknown resource reading as a dash, never as zero', () => {
 
 // Kevin 12-18: a play button with room is a filled-triangle + "Play" pill; the CSS drops the word when it cannot fit.
 it('marks a filling Play pill and keeps its word apart from the triangle so the word alone can drop', () => {
-  render(<GlassPlayButton wide fill label="Play" />);
+  render(<GlassPlayButton fill label="Play" />);
   const play = screen.getByRole('button', { name: 'Play' });
   expect(play).toHaveClass('ogm-glass-play', 'ogm-play-fill', 'ogm-tone-go');
   expect(play.querySelector('svg path')).toHaveAttribute('fill', 'currentColor');
