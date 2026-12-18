@@ -95,7 +95,6 @@ const TYPES = {
 };
 
 export const isBareHttpsOrigin = (v) => v.startsWith('https://') && URL.canParse(v) && new URL(v).origin === v;
-
 export function createPreviewServer({ dir, api }) {
   const current = resolve(dir);
   const apiTarget = new URL(api);
@@ -224,16 +223,13 @@ export function createPreviewServer({ dir, api }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  // --origin: the tailnet origin, and the Cloudflare Tunnel origin when one is configured (#3315).
   const string = { type: 'string' };
   const options = { dir: string, port: string, api: string, origin: { ...string, multiple: true } };
-  const { values } = parseArgs({ options });
-  const origins = values.origin ?? [];
-  if (!values.dir || !values.port || !values.api || !origins.length || !origins.every(isBareHttpsOrigin)) {
+  const { dir, port, api, origin: origins = [] } = parseArgs({ options }).values;
+  if (!dir || !port || !api || !origins.length || !origins.every(isBareHttpsOrigin)) {
     process.stderr.write('usage: preview-server.mjs --dir <build> --port <n> --api <url> --origin <https origin>...\n');
     process.exit(64);
   }
-  createPreviewServer({ dir: values.dir, api: values.api }).listen(Number(values.port), '127.0.0.1', () =>
-    process.stdout.write(`preview: ${origins.join(' and ')} serve ${values.dir} on 127.0.0.1:${values.port}\n`),
-  );
+  const listening = () => process.stdout.write(`preview: ${origins.join(' and ')} on 127.0.0.1:${port}\n`);
+  createPreviewServer({ dir, api }).listen(Number(port), '127.0.0.1', listening);
 }
