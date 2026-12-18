@@ -1,2 +1,0 @@
-Top right: the shell's menu orb (StudioMenu GlassOrb with MenuRing) draws a second inner ring and no gloss horizon, about 2 px left of the board's .orb. Shell-wide; follow-up #3367.
-Player drill-down: RestoreBound shows the real task count (the board's sample says 2 where its own total implies 4).
