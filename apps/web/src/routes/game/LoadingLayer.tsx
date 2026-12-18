@@ -3,7 +3,7 @@ import { VIEWPORTS, type ViewportId } from '@ogm/contracts/browser';
 
 import { GlassProgress } from '../../components/glass';
 import type { GameFrameState } from '../../features/editor/frame';
-import { apiMediaProps, apiOrigin, apiResourceUrl, apiUrl } from '../../lib/api/origin';
+import { apiMediaProps, apiOrigin, apiResourceUrl, apiUrl, assetOrigin } from '../../lib/api/origin';
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
 import type { DisplayImage, GameSummary } from '../games/types';
@@ -128,10 +128,11 @@ function fallbackUrl(path: string, gameId?: string, buildId?: string): string | 
   try {
     const url = new URL(path, window.location.origin);
     if (
-      (url.origin === window.location.origin || url.origin === apiOrigin) &&
+      (url.origin === window.location.origin || url.origin === apiOrigin || url.origin === assetOrigin) &&
       url.pathname.startsWith('/api/v1/artifacts/media/d/') &&
       /\.(png|webp|avif)$/u.test(url.pathname)
     ) {
+      url.searchParams.delete('ogm_pass');
       if (url.pathname.endsWith('.png')) url.searchParams.set('loadingPreview', '1');
       return apiUrl(`${url.pathname}${url.search}`);
     }

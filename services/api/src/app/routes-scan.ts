@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { Hono } from 'hono';
 
+import { type ApiRole, byteRoutes, bytesNotServedHere, contextRoles, mountsIn, prodAllowsRoute } from './roles.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 type RoutesModule = {
@@ -24,13 +25,17 @@ function mountedRoutePath(prefix: string, routePath: string): string {
 // Mounts every `<root>/<context>/routes.<ext>` in name order. Its default export is a Hono app,
 // mounted at `export const prefix` or `/api/v1/<context>`; an optional `setup(deps)` runs first
 // (resolver registration, event subscriptions). Nothing else under a context can mount.
+// With a role, only the contexts roles.ts gives that role mount; prod also refuses byte routes and the writes of
+// read-only contexts. Without one (tests on a temporary root), every context mounts.
 export async function scanRoutes(
   app: Hono<ApiBindings>,
-  opts: { deps: AppDeps; root?: URL },
+  opts: { deps: AppDeps; root?: URL; role?: ApiRole },
 ): Promise<{ mounted: { prefix: string; file: string }[] }> {
   const root = fileURLToPath(opts.root ?? new URL('../', import.meta.url));
   const mounted: { prefix: string; file: string }[] = [];
   const mountedRoutes = new Map<string, string>();
+  // Hono answers with the first matching handler, so these registrations win over any context's route.
+  if (opts.role === 'prod') for (const path of byteRoutes) app.all(path, bytesNotServedHere);
 
   const contexts = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name !== 'app' && contextName.test(entry.name))
@@ -40,6 +45,10 @@ export async function scanRoutes(
   for (const context of contexts) {
     const file = `${root}/${context}/routes.${extension}`;
     if (!existsSync(file)) continue;
+    if (opts.role !== undefined && !mountsIn(context, opts.role)) {
+      if (contextRoles[context] === undefined) opts.deps.log({ event: 'unroled_context', context });
+      continue;
+    }
 
     const module = (await import(pathToFileURL(file).href)) as RoutesModule;
     if (!(module.default instanceof Hono)) throw new Error(`${file}: default export must be a Hono app`);
@@ -52,7 +61,7 @@ export async function scanRoutes(
     const mountedFile = `${context}/routes.${extension}`;
     const routes = (module.default as Hono<ApiBindings>).routes.map(({ method, path: routePath }) => {
       const path = mountedRoutePath(prefix, routePath);
-      return { key: `${method} ${path}`, method, path };
+      return { key: `${method} ${path}`, method, path, routePath };
     });
     for (const route of routes) {
       const existingFile = mountedRoutes.get(route.key);
@@ -61,6 +70,11 @@ export async function scanRoutes(
       }
     }
 
+    if (opts.role === 'prod') {
+      for (const route of routes)
+        if (!prodAllowsRoute(context, route.method, route.routePath))
+          app.on(route.method, route.path, (c) => c.notFound());
+    }
     (module.setup as ((deps: AppDeps) => void) | undefined)?.(opts.deps);
     app.route(prefix, module.default as Hono<ApiBindings>);
     for (const route of routes) mountedRoutes.set(route.key, mountedFile);

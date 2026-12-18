@@ -23,6 +23,30 @@ type RoomLayerProps = {
   snapshot?: RoomSessionSnapshot;
 };
 
+/** The player reached this room from an invite or room link, not by staying in a game that opened one. */
+export function isDirectRoomEntry(roomId: string | undefined, state: unknown): boolean {
+  return roomId !== undefined && (state as { joinedRoom?: string } | null | undefined)?.joinedRoom === roomId;
+}
+
+function lobbySeat(snapshot: RoomSessionSnapshot) {
+  return snapshot.matchLobby?.seats.find((seat) => seat.userId === snapshot.you?.userId && !seat.spectator);
+}
+
+/** A player who entered through a room link waits in this lobby, seated and connected, until the match starts. */
+export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, directEntry: boolean | undefined): boolean {
+  const lobby = snapshot?.matchLobby;
+  const localSeat = snapshot && lobbySeat(snapshot);
+  return Boolean(
+    directEntry &&
+    snapshot?.status === 'connected' &&
+    snapshot.phase === 'playing' &&
+    lobby &&
+    !lobby.hasStarted &&
+    localSeat?.connected &&
+    !localSeat.forfeited,
+  );
+}
+
 export function RoomLayer({
   camera,
   directEntry,
@@ -55,17 +79,8 @@ export function RoomLayer({
 
   if (snapshot === undefined) return null;
   const lobby = snapshot.matchLobby;
-  const localSeat = lobby?.seats.find((seat) => seat.userId === snapshot.you?.userId && !seat.spectator);
-  if (
-    directEntry &&
-    session &&
-    snapshot.status === 'connected' &&
-    snapshot.phase === 'playing' &&
-    lobby &&
-    !lobby.hasStarted &&
-    localSeat?.connected &&
-    !localSeat.forfeited
-  ) {
+  const localSeat = lobbySeat(snapshot);
+  if (session && lobby && localSeat && showsMatchLobby(snapshot, directEntry)) {
     const players = lobby.seats.filter((seat) => seat.userId && !seat.spectator);
     const live = players.filter((seat) => seat.connected && !seat.forfeited);
     // The relay elects the first live seat and requires every live seat to be ready.
