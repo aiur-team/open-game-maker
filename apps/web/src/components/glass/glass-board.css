@@ -343,3 +343,28 @@
     transition: none !important;
   }
 }
+/* The shell is part of the screen (design-port.md): on a board-ported screen the app's menu orb is the board's .orb
+   (glass.css:56-58), whose gloss has a hard horizon (glass.css:12), with no idle track ring (build progress still shows,
+   as on admin tools, settings.css). */
+.app-chrome:has(.ogm-board) > .studio-menu-control > .studio-menu-button {
+  border: 1px solid var(--reviews-art-1);
+  background: var(--access-art-1), var(--reviews-art-2);
+  box-shadow: var(--ogm-component-orb-shadow);
+}
+.app-chrome:has(.ogm-board) > .studio-menu-control > .studio-menu-button::after {
+  display: none;
+}
+/* The board's menu icon: a 22px box, lines from 4 to 20 and at 7, 12 and 17 of 24 units, stroke 2. The app's icon (256
+   units: 40 to 216, at 72, 128 and 184) is scaled onto the same lines in the same box. */
+.app-chrome:has(.ogm-board) > .studio-menu-control > .studio-menu-button .icon {
+  width: 22px;
+  height: 22px;
+}
+.app-chrome:has(.ogm-board) > .studio-menu-control > .studio-menu-button .icon path {
+  transform: scale(calc(170.67 / 176), calc(106.67 / 112));
+  transform-origin: 128px 128px;
+  stroke-width: calc(21.33 * 176 / 170.67);
+}
+.app-chrome:has(.ogm-board) > .studio-menu-control > .studio-menu-button .menu-circle-ring:has(circle:only-child) {
+  display: none;
+}

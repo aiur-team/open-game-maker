@@ -38,6 +38,7 @@ export function resourceAssets(
     .map(([kind, { label, usd, bookings }]) => ({
       kind,
       label,
+      provider: 'fal', // every recorded asset use is a fal ledger booking
       count: bookings.length,
       gasPercent: sharePercent(usd, limitUsd),
       items: bookings

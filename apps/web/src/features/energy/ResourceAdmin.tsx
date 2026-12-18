@@ -146,8 +146,7 @@ function AssetRow({ asset, on, onPick }: { asset: ResourceAsset; on: boolean; on
       <span className="rs-kind">{ASSET_ICONS[asset.kind] ?? PICTURE}</span>
       <div className="grow">
         <div className="t">{asset.label}</div>
-        {/* Every asset use is booked in the fal ledger. */}
-        <div className="s">{`${asset.count} made · fal`}</div>
+        <div className="s">{`${asset.count} made · ${asset.provider}`}</div>
       </div>
       <ResourceValues share={asset} minerals={false} />
     </GlassBoardButton>

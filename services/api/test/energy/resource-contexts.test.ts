@@ -168,7 +168,7 @@ describe('Resources in admin (#3050)', () => {
     const endpoints = ['fal-ai/sam-3/3d-objects', 'tripo3d/h3.1/multiview-to-3d', 'fal-ai/meshy/rigging'];
     const calls = endpoints.map((endpoint) => ({ endpoint, usd: 1, jobId: null, bookedDate: null }));
     expect(resourceAssets(calls, 10, new Map())).toMatchObject([
-      { kind: 'models', count: 2, gasPercent: 20 },
+      { kind: 'models', provider: 'fal', count: 2, gasPercent: 20 },
       { kind: 'rigging', count: 1, gasPercent: 10 },
     ]);
   });

@@ -39,6 +39,7 @@ export const ResourcePlayer = ResourceShare.extend({
 export const ResourceAsset = z.strictObject({
   kind: z.string(),
   label: z.string(),
+  provider: z.string(), // who made them, e.g. 'fal'
   count: z.number().int().nonnegative(),
   gasPercent: Percent,
   items: z.array(

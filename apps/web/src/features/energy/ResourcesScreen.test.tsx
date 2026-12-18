@@ -68,6 +68,7 @@ const admin: ResourceAdminContexts = {
     {
       kind: 'models',
       label: '3D models',
+      provider: 'fal',
       count: 6,
       gasPercent: 24,
       items: [{ id: '0', label: 'Merchant stall', detail: 'Dusk Helm · Kevin', gasPercent: 4.8 }],
@@ -205,7 +206,7 @@ describe('Resources by context (#3050)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Assets' }));
     const models = screen.getByRole('button', { name: /3D models/ });
-    expect(models).toHaveTextContent('6 made');
+    expect(models).toHaveTextContent('6 made · fal');
     expect(models).toHaveTextContent('24%');
     fireEvent.click(models);
     expect(screen.getByRole('region', { name: '3D models' })).toHaveTextContent('Merchant stall');
