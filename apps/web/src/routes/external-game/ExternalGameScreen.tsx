@@ -121,7 +121,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               : deferred
                 ? 'Update saved for later'
                 : available
-                  ? 'Update available'
+                  ? 'Update Available'
                   : update.data?.status === 'upToDate'
                     ? 'Up to date'
                     : 'Update status unknown';
