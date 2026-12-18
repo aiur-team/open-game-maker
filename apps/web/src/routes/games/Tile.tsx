@@ -41,7 +41,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         type="button"
         data-parallax-card
         className="game-tile showcase-tile"
-        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
+        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}${game.imported ? ', Imported' : ''}`}
         aria-pressed={selected}
         disabled={disabled}
         tabIndex={tabIndex}
@@ -51,6 +51,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       >
         <span className="game-cover" data-coming-soon={comingSoon || undefined}>
           {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
+          {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
           {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
           {unavailable && (
             <span className="game-building-chip">
@@ -110,7 +111,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       type="button"
       data-parallax-card
       className="game-tile"
-      aria-label={`${label}${game.demo ? ', Demo' : ''}`}
+      aria-label={`${label}${game.demo ? ', Demo' : ''}${game.imported ? ', Imported' : ''}`}
       aria-description={badge ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
       aria-pressed={selected}
       disabled={disabled}
@@ -121,6 +122,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
     >
       <span className="game-cover" data-coming-soon={comingSoon || undefined}>
         {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
+        {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
         {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
         {unavailable && (
           <span className="game-building-chip">

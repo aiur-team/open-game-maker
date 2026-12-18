@@ -34,6 +34,7 @@ import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
+import { isImportedGame } from '../external-games/imported.js';
 import { assertGameListable } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
@@ -351,6 +352,7 @@ const routes = new Hono<ApiBindings>()
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
+          imported: isImportedGame(db, game),
         });
       }),
     );

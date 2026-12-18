@@ -135,6 +135,7 @@
 }
 
 .games-screen .game-demo-pill,
+.games-screen .game-imported-pill,
 .games-screen .game-building-chip {
   z-index: 5;
 }

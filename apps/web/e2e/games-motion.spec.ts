@@ -132,7 +132,7 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
     window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(callback, delay === 300 ? 10_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  // The in-flow Supported games entry can leave the fixed landscape panel open while the page is scrolled.
+  // The fixed landscape panel stays open while the page is scrolled.
   if (testInfo.project.name === 'desktop') {
     await page.evaluate(() => window.scrollTo({ top: 128, behavior: 'instant' }));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

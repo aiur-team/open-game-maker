@@ -406,5 +406,6 @@ welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), sli
 | `SettingsGithubOff` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
 | `ExportMore` | Handheld | Kevin 12-14: AccessEntry kept; links redirect to it |
 | `ChatB` | Open choices | Kevin 12-14: ChatA kept; links redirect to it |
+| `SupportedGames1384` | Games | Kevin 12-16: no separate supported-games concept; imported games are ordinary library games (ImportedGame1384R2, #3403) |
 
 Canvas title notes removed with their rows (their boards moved to Archive): "Live in prod, 2026-12-02" on New Game, Edit, Review & activity and Catalogue; "Live in prod: phone landscape"; "Round 1 · Superseded"; "The same game live in prod"; the `?mode=edit` app-shell title. The remaining prod rows (Start, Games, Play, Settings & admin, desktop) are retitled "Prod only: no design yet".

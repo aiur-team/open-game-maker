@@ -3,11 +3,11 @@
   "order": 6144,
   "board": {
     "x": 0,
-    "y": 2200,
+    "y": 16454,
     "w": 1480,
     "h": 990,
     "title": "Supported games discovery (#1384, superseded)",
-    "page": "games",
+    "page": "archive",
     "is_interactive": true
   }
 }
