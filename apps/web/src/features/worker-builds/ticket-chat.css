@@ -161,12 +161,29 @@
     padding: 4px 28px 10px;
   }
 }
+/* TicketChat.dc.html is a `rim` board: its bubbles take the #2422 rim gloss. WorkflowProgress.dc.html (the Edit pane,
+   and the Activity dialog from 700px up) has no `rim`, so its `.chat .msg` bubbles (chat.css lines 14-15) take
+   glass.css line 12's hard-midline `--gloss`. */
+.ticket-chat {
+  --ticket-bubble-gloss: var(--ogm-glass-gloss);
+}
+
+.edit-workspace-chat.ticket-chat {
+  --ticket-bubble-gloss: var(--gloss);
+}
+
+@media (min-width: 700px) {
+  .ticket-conversation-dialog.ticket-chat {
+    --ticket-bubble-gloss: var(--gloss);
+  }
+}
+
 .ticket-chat .ogm-message-agent {
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ticket-bubble-gloss), var(--ogm-component-voice-card-fill);
 }
 
 .ticket-chat .ogm-message-self {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ticket-bubble-gloss), var(--ogm-role-chat);
 }
 
 .ticket-chat .ogm-glass-message img {
@@ -241,7 +258,7 @@
     height: auto;
     max-height: none;
     margin: 0;
-    border: 1px solid var(--rule);
+    border: 1px solid var(--ogm-ink-rule);
     border-radius: 20px;
     background: var(--ogm-glass-fill-strong);
   }
@@ -257,7 +274,7 @@
   padding: 10px 14px;
   border-radius: 18px 18px 18px 6px;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ticket-bubble-gloss), var(--ogm-component-voice-card-fill);
   font: var(--ogm-component-message-font);
 }
 

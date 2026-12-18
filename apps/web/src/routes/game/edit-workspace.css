@@ -73,8 +73,10 @@
   height: auto;
   max-height: none;
   border-radius: var(--ogm-radius-xl);
-  /* WorkflowProgress board, landscape and desktop: `.chat-pane` is strong glass with a rule border. */
-  border: 1px solid var(--rule);
+  /* WorkflowProgress board, landscape and desktop: `.chat-pane` is strong glass with glass.css's .14 rule border and no
+     shadow. The game route redefines --rule as the opaque --border, so the ink token is named directly. */
+  border: 1px solid var(--ogm-ink-rule);
+  box-shadow: none;
   background: var(--ogm-glass-fill-strong);
 }
 
@@ -112,6 +114,14 @@
   .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop {
     position: absolute;
     display: block;
+  }
+
+  /* WorkflowProgress.dc.html line 30: the full-screen `.chat-pane` tints the glows with rgba(15,14,22,.4). */
+  .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: color-mix(in srgb, var(--ogm-ground-night) 40%, transparent);
   }
 }
 
