@@ -5,7 +5,7 @@ import { loadImportedAudioAsset } from './audio-media.js';
 const BLOCK_SECONDS = 0.02;
 const MAX_SCHEDULE_SECONDS = 0.08;
 const SCHEDULER_INTERVAL_MS = 10;
-const MEDIA_SCHEDULE_LEAD_SECONDS = 0.02;
+const SCHEDULE_LEAD_SECONDS = 0.02; // a block started after its time plays from offset 0 over the next one
 const CLOCK_TOLERANCE = 0.000001;
 
 export interface ImportedPcmProducer {
@@ -148,9 +148,9 @@ export function createImportedAudio(
     const generation = schedulingGeneration;
     try {
       const time = context.currentTime;
-      if (scheduledAt + CLOCK_TOLERANCE < time) {
+      if (scheduledAt + CLOCK_TOLERANCE < time + SCHEDULE_LEAD_SECONDS) {
         underruns += 1;
-        scheduledAt = time;
+        scheduledAt = time + SCHEDULE_LEAD_SECONDS;
       }
       while (scheduledAt + duration <= time + MAX_SCHEDULE_SECONDS + CLOCK_TOLERANCE) {
         const data = producer.read(frames);
@@ -187,14 +187,14 @@ export function createImportedAudio(
     if (producer && !producerActive) {
       producerActive = true;
       const generation = schedulingGeneration;
-      scheduledAt = context.currentTime;
+      scheduledAt = context.currentTime + SCHEDULE_LEAD_SECONDS;
       producer.start?.();
       if (!producerActive || schedulingGeneration !== generation) return;
       pump();
       if (producerActive && schedulingGeneration === generation) timer = win.setInterval(pump, SCHEDULER_INTERVAL_MS);
     }
     if (media && loadedMedia && !mediaSource) {
-      mediaStartedAt = context.currentTime + MEDIA_SCHEDULE_LEAD_SECONDS;
+      mediaStartedAt = context.currentTime + SCHEDULE_LEAD_SECONDS;
       mediaSource = startSource(loadedMedia.buffer, mediaStartedAt, mediaOffset, media.loop);
     }
   }
