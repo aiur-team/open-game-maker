@@ -172,7 +172,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         'ticket.cancel_requested',
         key,
         async (view) => {
-          if (view.state === 'closed' && view.labels.includes('agent:cancelled')) return false;
+          // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
+          if (view.state === 'closed') return false;
           await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
           await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
           await deps.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {

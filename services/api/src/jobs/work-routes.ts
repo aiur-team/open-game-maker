@@ -10,7 +10,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
 import { active, loadAuthorized, messageBody } from './controls.js';
-import { findJobRow, type JobRow } from './repo.js';
+import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
 
 const CANCEL_REASON = 'The creator stopped this request from the app.';
@@ -22,12 +22,12 @@ function liveTickets(deps: AppDeps, row: JobRow): WorkRef[] {
   return recorded.filter((t) => t.terminalState === null).map((t) => ({ repo: t.repo, issue: t.issueNumber }));
 }
 
-const filedAndLive = (row: JobRow) =>
-  ['filed', 'running', 'paused_budget'].includes(row.state) && row.aiurRepo !== null && row.aiurIssueNumber !== null;
+const filedAndLive = (deps: AppDeps, row: JobRow) =>
+  ['filed', 'running', 'paused_budget'].includes(row.state) && isWorkBacked(deps.db, row);
 
 /**
  * Cancel and message a filed job through the work runner (#3428) instead of its aiur daemon. Mounted ahead of the
- * aiur controls; anything else (no runner, a job not yet filed or already finished) falls through to them.
+ * aiur controls; anything else (no runner, a job aiur dispatched, not yet filed or already finished) falls through.
  */
 export function createWorkRoutes(): Hono<ApiBindings> {
   return new Hono<ApiBindings>()
@@ -36,16 +36,23 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.cancel');
-      if (!filedAndLive(row)) return next();
+      if (!filedAndLive(deps, row)) return next();
       return withJobDispatchLock(row.id, async () => {
         const current = findJobRow(deps.db, row.id);
-        if (!filedAndLive(current)) throw new HttpError(409, 'job_not_active');
+        if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+        let closedFirst = false;
         for (const ref of liveTickets(deps, current)) {
+          let applied: boolean;
           try {
-            await runner.cancel(ref, CANCEL_REASON, `cancel-${row.id}`);
+            ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${row.id}`));
           } catch (error) {
             deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, error: (error as Error).name });
             throw new HttpError(503, 'cancel_unconfirmed');
+          }
+          // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
+          if (!applied) {
+            closedFirst = true;
+            continue;
           }
           deps.db
             .update(schema.jobTickets)
@@ -59,6 +66,7 @@ export function createWorkRoutes(): Hono<ApiBindings> {
             )
             .run();
         }
+        if (closedFirst) throw new HttpError(409, 'job_not_active');
         const lifecycle = {
           db: deps.db,
           sqlite: deps.sqlite,
@@ -79,10 +87,17 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.edit');
+      if (!isWorkBacked(deps.db, row)) return next();
       active(row);
       const body = await parseBody(c, messageBody);
-      if (row.aiurRepo === null || row.aiurIssueNumber === null) throw new HttpError(409, 'job_not_filed');
-      await runner.message({ repo: row.aiurRepo, issue: row.aiurIssueNumber }, body.text, body.messageId);
+      const ref = { repo: row.aiurRepo!, issue: row.aiurIssueNumber! };
+      // One message at a time per job, so a double-sent key finds the first one's receipt instead of posting twice.
+      await withJobDispatchLock(row.id, () =>
+        runner.message(ref, body.text, body.messageId).catch((error: unknown) => {
+          deps.log({ event: 'work_message_failed', jobId: row.id, error: (error as Error).name });
+          throw new HttpError(503, 'daemon_unavailable');
+        }),
+      );
       return c.json({ request_id: body.messageId }, 202);
     });
 }

@@ -13,7 +13,7 @@ type Issue = {
   blockers: number;
 };
 
-type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number };
+type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number; failCreates: number[] };
 type Params = Record<string, unknown>;
 
 function touch(store: Store, issue: Issue) {
@@ -48,6 +48,8 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
       return ok(page === 1 ? found.map(view) : []);
     }
     case 'POST /repos/{owner}/{repo}/issues': {
+      const failed = store.failCreates.shift();
+      if (failed !== undefined) throw Object.assign(new Error('Create failed'), { status: failed });
       const issue: Issue = {
         number: store.issues.size + 1,
         title: String(parameters.title),
@@ -121,7 +123,7 @@ function sideRoutes(store: Store, route: string, parameters: Params) {
 
 /** One repository's issues held in memory behind the REST routes the issues client and work runner call. */
 export function fakeGitHub() {
-  const store: Store = { issues: new Map(), clock: 0, loseCreateAcks: 0 };
+  const store: Store = { issues: new Map(), clock: 0, loseCreateAcks: 0, failCreates: [] };
   const { issues } = store;
   const calls: string[] = [];
   const request: GitHubRequest = async (route, parameters) => {
@@ -143,6 +145,10 @@ export function fakeGitHub() {
     /** GitHub creates the next `count` issues but the response never arrives. */
     loseCreateAcks(count: number) {
       store.loseCreateAcks = count;
+    },
+    /** The next creates fail with these statuses before GitHub stores anything. */
+    failCreates(...statuses: number[]) {
+      store.failCreates.push(...statuses);
     },
     reopen(number: number) {
       const issue = issues.get(number)!;

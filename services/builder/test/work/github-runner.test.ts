@@ -2,6 +2,7 @@ import { migrate, openDb, schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { createWorkEventLog } from '../../src/work/events.js';
+import { OutcomeUnknownError } from '../../src/github/issues.js';
 import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { workRunnerIntake } from '../../src/work/intake.js';
 import { fakeGitHub } from './fake-github.js';
@@ -93,6 +94,22 @@ describe('GitHub work runner idempotency', () => {
   });
 });
 
+describe('GitHub work runner create failures', () => {
+  it('stops on a refusal GitHub answered, and retries a create that never landed on the next call', async () => {
+    const { github, runner } = setup();
+    github.failCreates(422, 502);
+
+    await expect(runner.file({ ...filing, key: 'job-1' })).rejects.toMatchObject({ status: 422 });
+    await expect(runner.file({ ...filing, key: 'job-1' })).rejects.toThrow(OutcomeUnknownError);
+    expect(github.calls.filter((call) => call === 'POST /repos/{owner}/{repo}/issues')).toHaveLength(2);
+    expect(github.issues.size).toBe(0);
+
+    // Nothing carries the marker, so a later attempt files the one issue.
+    expect(await runner.file({ ...filing, key: 'job-1' })).toEqual({ repo, issue: 1 });
+    expect(github.issues.size).toBe(1);
+  });
+});
+
 describe('GitHub work runner messages and cancel', () => {
   // OGM-PROBES: no raw private chat, voice or review text in GitHub; it stays in OGM behind an opaque key.
   it('posts one opaque pointer per message key and keeps the text in OGM', async () => {
@@ -129,6 +146,22 @@ describe('GitHub work runner messages and cancel', () => {
     expect(issue.labels).toEqual(['game:blobs', 'source:app', 'agent:cancelled']);
     expect(issue.comments).toHaveLength(1);
     expect(await runner.read(ref)).toMatchObject({ state: 'closed', outcome: 'cancelled' });
+  });
+
+  // OGM-PROBES: the poller had not yet seen the merge when the creator pressed cancel.
+  it('never re-closes a ticket that already closed as delivered', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    github.edit(ref.issue, (issue) => {
+      issue.state = 'closed';
+      issue.state_reason = 'completed';
+    });
+
+    expect(await runner.cancel(ref, 'The creator stopped this change.', 'cancel-1')).toMatchObject({ applied: false });
+    const issue = github.issues.get(ref.issue)!;
+    expect(issue.state_reason).toBe('completed');
+    expect(issue.labels).not.toContain('agent:cancelled');
+    expect(issue.comments).toHaveLength(0);
   });
 
   it('refuses keys that could break out of the HTML comment marker', async () => {
@@ -200,7 +233,7 @@ describe('GitHub work runner read', () => {
 describe('work runner intake seam', () => {
   it('turns intake marking agent:todo into a full start and needs no aiur daemon', async () => {
     const { github, runner } = setup();
-    const seam = workRunnerIntake(runner, github.client, github.request);
+    const seam = workRunnerIntake(runner, github.client, github.request, 'Owner/Game');
     const ref = await runner.file({ ...filing, key: 'job-1' });
 
     await seam.issues.addLabels(repo, ref.issue, ['slot:creator', 'agent:todo']);
@@ -214,6 +247,10 @@ describe('work runner intake seam', () => {
     ]);
     const daemon = await seam.fleet.ensureDaemon({ slug: 'blobs', repo }, 'feature');
     expect(daemon).toMatchObject({ status: 'running', daemon: { slug: 'blobs' }, labelPrefix: 'agent' });
+    // A game in a repository the launcher never reads is refused at intake instead of waiting forever.
+    expect(await seam.fleet.ensureDaemon({ slug: 'solo', repo: 'owner/solo' }, 'feature')).toMatchObject({
+      status: 'stopped',
+    });
     await expect((await seam.aiurForGame('blobs')).setSpendCap('1', '1.00')).resolves.toBeUndefined();
   });
 });

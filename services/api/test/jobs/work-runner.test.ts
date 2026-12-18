@@ -12,9 +12,10 @@ import { createWorkRoutes } from '../../src/jobs/work-routes.js';
 import { asUser, installUsers, makeDeps, seedAccounts } from '../helpers.js';
 
 const at = '2026-12-18T10:00:00.000Z';
+const receiptFor = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
 const ticket = { key: 't0', skills: [], dependsOn: [], acceptanceCriteria: ['jumps higher'] };
 
-function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
+function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
   const deps = makeDeps();
   deps.config.instanceOwnerId = 'u_1';
   deps.db
@@ -63,6 +64,12 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
       tickets.map((issue, i) => ({ jobId: 'j_1', key: `t${i}`, issueNumber: issue, repo: 'owner/games', sig: 's' })),
     )
     .run();
+  // The runner queued these tickets; an aiur-dispatched job has no such row.
+  if (backend === 'work')
+    deps.db
+      .insert(schema.workEvents)
+      .values(tickets.map((issue) => ({ repo: 'owner/games', issue, kind: 'ticket.queued', at, detail: '{}' })))
+      .run();
   const user = {
     kind: 'user',
     userId: 'u_1',
@@ -76,15 +83,14 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
   const facts = new Map<number, WorkFacts>();
   const set = (issue: number, value: Partial<WorkFacts>) =>
     facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
-  const receipt = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
   for (const issue of tickets) set(issue, {});
   const runner = {
     read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
     cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
       set(ref.issue, { state: 'closed', outcome: 'cancelled' });
-      return receipt(ref, key);
+      return receiptFor(ref, key);
     }),
-    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receipt(ref, key)),
+    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
     start: vi.fn(),
     file: vi.fn(),
   } satisfies WorkRunner;
@@ -151,29 +157,38 @@ describe('work poller', () => {
     expect(job().state).toBe('cancelled');
     expect(states).toEqual(['cancelled']);
   });
+
+  // A job aiur dispatched before the switch keeps aiur's settlement; a progress read must not adopt it.
+  it('leaves an aiur-dispatched job to aiur', async () => {
+    const { runner, set, poll, job } = setup('filed', [142], 'aiur');
+    set(142, { state: 'closed', outcome: 'delivered' });
+    await poll();
+    expect(runner.read).not.toHaveBeenCalled();
+    expect(job()).toMatchObject({ state: 'filed', releasedAt: null });
+  });
 });
 
-describe('work runner job controls', () => {
-  function app(deps: ReturnType<typeof makeDeps>, client: Partial<AiurClient> = {}) {
-    const instance = createApp(deps);
-    instance.route('/api/v1/jobs', createWorkRoutes());
-    instance.route(
-      '/api/v1/jobs',
-      createControlsRoutes({
-        daemonFor: async () => client as AiurClient,
-        issues: () => null,
-        sleep: async () => undefined,
-      }),
-    );
-    return instance;
-  }
-  const post = (instance: ReturnType<typeof createApp>, path: string, body?: unknown) =>
-    instance.request(`/api/v1/jobs/j_1/${path}`, {
-      method: 'POST',
-      headers: { ...asUser('u_1'), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+function app(deps: ReturnType<typeof makeDeps>, client: Partial<AiurClient> = {}) {
+  const instance = createApp(deps);
+  instance.route('/api/v1/jobs', createWorkRoutes());
+  instance.route(
+    '/api/v1/jobs',
+    createControlsRoutes({
+      daemonFor: async () => client as AiurClient,
+      issues: () => null,
+      sleep: async () => undefined,
+    }),
+  );
+  return instance;
+}
+const post = (instance: ReturnType<typeof createApp>, path: string, body?: unknown) =>
+  instance.request(`/api/v1/jobs/j_1/${path}`, {
+    method: 'POST',
+    headers: { ...asUser('u_1'), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 
+describe('work runner job controls', () => {
   it('cancels every live ticket through the runner once and releases the reservation', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
     deps.registry.workRunner = runner;
@@ -189,6 +204,65 @@ describe('work runner job controls', () => {
 
     expect((await post(instance, 'cancel')).status).toBe(200);
     expect(runner.cancel).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('work runner cancel edge cases', () => {
+  // A cancel GitHub did not confirm must not settle the job; the retry finishes only what is left.
+  it('reports an unconfirmed cancel and cancels only the remaining ticket on retry', async () => {
+    const { deps, runner, job } = setup('running', [142, 143]);
+    const cancelled = runner.cancel.getMockImplementation()!;
+    runner.cancel.mockImplementation(async (ref, reason, key) => {
+      if (ref.issue === 143 && runner.cancel.mock.calls.length === 2) throw new Error('github down');
+      return cancelled(ref, reason, key);
+    });
+    deps.registry.workRunner = runner;
+    const instance = app(deps);
+
+    expect((await post(instance, 'cancel')).status).toBe(503);
+    expect(job()).toMatchObject({ state: 'running', releasedAt: null });
+
+    expect((await post(instance, 'cancel')).status).toBe(200);
+    expect(runner.cancel.mock.calls.map(([ref]) => ref.issue)).toEqual([142, 143, 143]);
+    expect(job()).toMatchObject({ state: 'cancelled' });
+    expect(job().releasedAt).not.toBeNull();
+  });
+
+  it('keeps a ticket that merged before the cancel arrived, and leaves the job to the poller', async () => {
+    const { deps, runner, job } = setup('running', [142, 143]);
+    runner.cancel.mockImplementationOnce(async (ref: WorkRef, _reason: string, key: string) => ({
+      ...receiptFor(ref, key),
+      applied: false,
+    }));
+    deps.registry.workRunner = runner;
+
+    const response = await post(app(deps), 'cancel');
+    expect(response.status).toBe(409);
+    const tickets = deps.db.select().from(schema.jobTickets).all();
+    expect(tickets.map((t) => [t.issueNumber, t.terminalState])).toEqual([
+      [142, null],
+      [143, 'cancelled'],
+    ]);
+    expect(job()).toMatchObject({ state: 'running', releasedAt: null });
+  });
+
+  it('sends cancel and message for an aiur-dispatched job to the aiur controls', async () => {
+    const { deps, runner } = setup('running', [142], 'aiur');
+    deps.registry.workRunner = runner;
+    const cancel = vi.fn().mockResolvedValue({ process: { status: 'exited' } });
+    const message = vi.fn().mockResolvedValue({ request_id: 'turn-7' });
+    expect((await post(app(deps, { cancel, message }), 'cancel')).status).toBe(200);
+    expect(cancel).toHaveBeenCalledWith('142');
+    expect(runner.cancel).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 when the ticket comment cannot be posted', async () => {
+    const { deps, runner } = setup('running');
+    runner.message.mockRejectedValueOnce(new Error('github down'));
+    deps.registry.workRunner = runner;
+    const response = await post(app(deps), 'message', { text: 'Bluer', messageId: 'turn-7' });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'daemon_unavailable' });
   });
 
   it('delivers a message as a keyed ticket comment instead of an aiur call', async () => {

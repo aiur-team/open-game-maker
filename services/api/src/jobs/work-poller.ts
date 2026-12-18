@@ -2,6 +2,7 @@ import type { WorkFacts, WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
+import { isWorkBacked } from './repo.js';
 import { recordedTicketAggregate, recordTerminalSnapshot } from './ticket-lifecycle.js';
 
 type Terminal = 'done' | 'failed' | 'cancelled';
@@ -32,6 +33,8 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
     .where(and(inArray(schema.jobs.state, [...LIVE]), isNotNull(schema.jobs.aiurIssueNumber)))
     .all();
   for (const job of jobs) {
+    // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
+    if (!isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
     try {
       await pollJob(deps, job);
     } catch (error) {
