@@ -1,0 +1,15 @@
+{
+  "schema": "ogm.asset-provenance/1",
+  "kind": "generated",
+  "producer": { "type": "skill", "name": "gm-image-mock", "version": "2026-12-16" },
+  "ai_generated": true,
+  "model": { "provider": "example-provider", "name": "example-image-model" },
+  "prompt": { "status": "recorded", "ref": "mock-receipt:token-0001" },
+  "output": {
+    "kind": "ui",
+    "path": "art/ui/token.png",
+    "sha256": "4c5f6a1f5e1d9c2a7b3e0d8f6a4b2c1e9d7f5a3b1c0e8d6f4a2b0c9e7d5f3a1b"
+  },
+  "inputs": [],
+  "lineage": "complete"
+}

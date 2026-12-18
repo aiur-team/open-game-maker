@@ -110,7 +110,7 @@ describe('player report approval', () => {
     expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null, question: 'The jump is too slow' });
     expect(card!.report).toMatchObject({ reporter: { role: 'player' }, text: 'The jump is too slow' });
     expect(card!.report!.diagnostics).toContainEqual({ key: 'build', value: BUILD_HASH });
-    expect(card!.options.map((option) => option.id)).toEqual(['approve', 'decline', 'needs_info']);
+    expect(card!.options.map((option) => option.id)).toEqual(['approve', 'archive']);
     expect(card!.options[0]!.media).toMatchObject({ width: 640, height: 360 });
     expect(card!.report!.screenshot).toMatchObject({ width: 640, height: 360 });
     const screenshot = await app.request(new URL(card!.report!.screenshot!.url).pathname, {
@@ -268,13 +268,12 @@ describe('player report approval', () => {
   });
 
   it.each([
-    ['decline', { option_id: 'decline', review: { likes: ['decline'], dislikes: [] } }, 'declined'],
-    ['needs info', { option_id: 'needs_info', review: { likes: ['needs_info'], dislikes: [] } }, 'needs_info'],
+    ['archive', { option_id: 'archive', review: { likes: ['archive'], dislikes: [] } }, 'archived'],
     // Disliking every card sends the deck's fallback option id ("approve"); it must not count as approval.
     [
       'nothing liked',
-      { option_id: 'approve', review: { likes: [], dislikes: [{ option_id: 'approve' }, { option_id: 'decline' }] } },
-      'needs_info',
+      { option_id: 'approve', review: { likes: [], dislikes: [{ option_id: 'approve' }, { option_id: 'archive' }] } },
+      'archived',
     ],
   ])('keeps the report from every agent on %s', async (_name, body, approval) => {
     const { fileWithBundle, claim, answer, report, jobs } = await setup();

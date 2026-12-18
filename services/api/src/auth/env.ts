@@ -30,3 +30,16 @@ export function loadAuthEnv(source?: Record<string, string | undefined>) {
     assetOrigin: publicAssetOrigin(env.OGM_APP_ORIGIN, env.OGM_PUBLIC_ASSET_ORIGIN),
   };
 }
+
+/** Preview origins from a space-separated list, like OGM_APP_ORIGIN on the games host; anything that is not a bare HTTP(S) origin is refused at boot. */
+export function parsePreviewOrigins(list: string | undefined): string[] {
+  return (list ?? '')
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((item) => {
+      const url = URL.canParse(item) ? new URL(item) : undefined;
+      if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== item.replace(/\/$/u, ''))
+        throw new Error('OGM_PREVIEW_ORIGINS must list HTTP(S) origins');
+      return url.origin;
+    });
+}
