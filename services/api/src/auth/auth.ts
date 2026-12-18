@@ -8,12 +8,12 @@ import { bearer } from 'better-auth/plugins';
 import { schema, type Db } from '@ogm/db';
 
 import { normalizeEmail } from './access.js';
-import type { AuthEnv } from './env.js';
+import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
 import { databaseHooks } from './ownership-hooks.js';
-import { appPasskey, guardPasskeyManagement } from './app-passkey.js';
+import { appPasskey, guardPasskeyManagement, previewPasskeyRouter } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
 export { MAGIC_LINK_TTL_SEC };
@@ -55,19 +55,6 @@ export interface Auth {
   }>;
 }
 
-/** Preview origins from a space-separated list, like OGM_APP_ORIGIN on the games host; anything that is not a bare HTTP(S) origin is refused at boot. */
-export function parsePreviewOrigins(list: string | undefined): string[] {
-  return (list ?? '')
-    .split(/\s+/u)
-    .filter(Boolean)
-    .map((item) => {
-      const url = URL.canParse(item) ? new URL(item) : undefined;
-      if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== item.replace(/\/$/u, ''))
-        throw new Error('OGM_PREVIEW_ORIGINS must list HTTP(S) origins');
-      return url.origin;
-    });
-}
-
 type AuthDeps = {
   db: Db;
   env: AuthEnv;
@@ -87,22 +74,9 @@ export function createAuth(deps: AuthDeps): Auth {
     codeTry: createRateLimiter(10),
   };
   const proxy = createAuthInstance(deps, limits);
-  // A passkey is bound to one relying party, and Safari refuses another host's rpId, so each HTTPS preview signs in
-  // with passkeys of its own (#3400). The rest of auth is the same on every instance.
-  const previews = parsePreviewOrigins(deps.env.OGM_PREVIEW_ORIGINS)
-    .filter((origin) => origin.startsWith('https:'))
-    .map((origin) => ({
-      origin,
-      host: new URL(origin).host,
-      auth: createAuthInstance(deps, limits, undefined, origin),
-    }));
-  // A same-origin GET carries no Origin header; the preview proxy names its host in X-Forwarded-Host.
-  const previewFor = (request: Request) => {
-    if (!new URL(request.url).pathname.startsWith('/auth/passkey/')) return undefined;
-    const origin = request.headers.get('origin');
-    const host = request.headers.get('x-forwarded-host');
-    return previews.find((preview) => (origin ? preview.origin === origin : preview.host === host))?.auth;
-  };
+  const previewFor = previewPasskeyRouter(parsePreviewOrigins(deps.env.OGM_PREVIEW_ORIGINS), (origin) =>
+    createAuthInstance(deps, limits, undefined, origin),
+  );
   const publicApi = deps.env.publicApi;
   const direct = publicApi && createAuthInstance(deps, limits, publicApi);
   const publicHost = publicApi && new URL(publicApi.origin).host;

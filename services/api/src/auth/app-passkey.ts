@@ -18,6 +18,23 @@ export function appPasskey(rpOrigin: string, relatedOrigins: string[]): ReturnTy
   });
 }
 
+/**
+ * A passkey is bound to one relying party, and Safari refuses another host's rpId, so each HTTPS preview signs in with
+ * passkeys of its own (#3400): passkey requests from a listed preview go to its own auth instance, the rest to none.
+ */
+export function previewPasskeyRouter<T>(previewOrigins: string[], make: (origin: string) => T) {
+  const previews = previewOrigins
+    .filter((origin) => origin.startsWith('https:'))
+    .map((origin) => ({ origin, host: new URL(origin).host, auth: make(origin) }));
+  return (request: Request): T | undefined => {
+    if (!new URL(request.url).pathname.startsWith('/auth/passkey/')) return undefined;
+    // A same-origin GET carries no Origin header; the preview proxy names its host in X-Forwarded-Host.
+    const origin = request.headers.get('origin');
+    const host = request.headers.get('x-forwarded-host');
+    return previews.find((preview) => (origin ? preview.origin === origin : preview.host === host))?.auth;
+  };
+}
+
 export async function guardPasskeyManagement(
   ctx: Parameters<typeof getSessionFromCtx>[0],
   isAllowed: (email: string) => boolean,
