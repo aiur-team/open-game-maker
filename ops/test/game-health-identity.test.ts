@@ -31,6 +31,7 @@ test('the identity read survives a blocking browser run', async () => {
     const [app, games, api] = await new Promise<number[]>((resolve) =>
       child.stdout.once('data', (data) => resolve(JSON.parse(String(data)))),
     );
+    // eslint-disable-next-line no-restricted-properties
     Object.assign(process.env, {
       OGM_ENV_DIR: dir,
       OGM_QA_APP_ORIGIN: `http://127.0.0.1:${app}`,
