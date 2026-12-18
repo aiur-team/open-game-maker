@@ -116,7 +116,7 @@
     display: block;
   }
 
-  /* WorkflowProgress.dc.html line 30: the full-screen `.chat-pane` tints the glows with rgba(15,14,22,.4). */
+  /* WorkflowProgress.dc.html line 30: the full-screen `.chat-pane` tints the glows with 40% night ground. */
   .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop::after {
     position: absolute;
     inset: 0;

@@ -161,7 +161,7 @@
     padding: 4px 28px 10px;
   }
 }
-/* TicketChat.dc.html is a `rim` board: its bubbles take the #2422 rim gloss. WorkflowProgress.dc.html (the Edit pane,
+/* TicketChat.dc.html is a `rim` board: its bubbles take the PR 2422 rim gloss. WorkflowProgress.dc.html (the Edit pane,
    and the Activity dialog from 700px up) has no `rim`, so its `.chat .msg` bubbles (chat.css lines 14-15) take
    glass.css line 12's hard-midline `--gloss`. */
 .ticket-chat {
