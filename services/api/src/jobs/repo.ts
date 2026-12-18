@@ -8,6 +8,22 @@ import { hasUnfinishedTickets, jobHasOutstandingWork } from './creator-slot.js';
 
 export type JobRow = typeof schema.jobs.$inferSelect;
 
+/**
+ * Whether the work runner dispatched this job's ticket (#3428): it then has no aiur usage to wait for, so its
+ * reservation settles at the terminal. The stored work_events row, not the current mode, decides.
+ */
+export function isWorkBacked(db: Db, job: Pick<JobRow, 'aiurRepo' | 'aiurIssueNumber'>): boolean {
+  if (job.aiurRepo === null || job.aiurIssueNumber === null) return false;
+  const event = db
+    .select({ id: schema.workEvents.id })
+    .from(schema.workEvents)
+    .where(
+      and(eq(schema.workEvents.repo, job.aiurRepo.toLowerCase()), eq(schema.workEvents.issue, job.aiurIssueNumber)),
+    )
+    .get();
+  return event !== undefined;
+}
+
 export function toJob(
   row: JobRow,
   projection?: typeof schema.jobProjections.$inferSelect | null,
