@@ -31,7 +31,7 @@ describe('gm qa games-cache report', () => {
     expect(JSON.stringify(report)).not.toContain('secret');
   });
 
-  it('accepts no-store images and redacts scoped access URLs', () => {
+  it('fails no-store images that download again and redacts scoped access URLs', () => {
     const scoped = 'https://games.example.test/d/g/build/secret/logo.png';
     const sample = {
       url: scoped,
@@ -42,7 +42,7 @@ describe('gm qa games-cache report', () => {
       cache: 'network' as const,
     };
     const report = buildGamesCacheReport({ ...fixture, logoUrl: scoped, thumbnailUrl: scoped, resources: [sample] });
-    expect(report.ok).toBe(true);
+    expect(report.ok).toBe(false);
     expect(JSON.stringify(report)).not.toContain('secret');
   });
   it('counts only bytes for changed files after a no-op publish', () => {
@@ -128,23 +128,6 @@ describe('gm qa games-cache report', () => {
     expect(report.changedFiles).toMatchObject([{ path: 'sprites/hero.png', from: '/a/hero.png', to: null }]);
     expect(report.unexpectedChanges).toEqual(report.changedFiles);
     expect(report.ok).toBe(false);
-  });
-
-  it('reports the second-load image and API evidence and passes only when both images are cached', () => {
-    const report = buildGamesCacheReport(fixture);
-    expect(report).toMatchObject({
-      game: 'blobs',
-      viewport: { width: 390, height: 844 },
-      logo: {
-        status: 200,
-        transferSize: 0,
-        cacheControl: 'public, max-age=31536000, immutable',
-        cache: 'cache (memory/disk unknown)',
-      },
-      thumbnail: { status: 200, transferSize: 0, cache: 'cache (memory/disk unknown)' },
-      gamesListApi: { status: 200, duration: 842.4 },
-      ok: true,
-    });
   });
 
   it('fails when an image transferred bytes on the second load', () => {

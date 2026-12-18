@@ -179,7 +179,7 @@ describe('game access', () => {
       }),
       active: async () => [],
     };
-    const read = (userId: string) => app.request('/api/v1/jobs/job/chat/messages', { headers: asUser(userId) });
+    const read = (id: string) => app.request(`/api/v1/jobs/j_${'0'.repeat(36)}/chat/messages`, { headers: asUser(id) });
     expect((await read(editor.userId)).status).toBe(404);
     expect((await put(app, owner.userId, editor.email, 'edit')).status).toBe(200);
     expect((await read(editor.userId)).status).toBe(200);

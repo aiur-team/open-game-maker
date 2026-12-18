@@ -245,6 +245,25 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/asset-cdn:
+    dependencies:
+      '@ogm/config':
+        specifier: workspace:*
+        version: link:../config
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      eslint:
+        specifier: 10.14.0
+        version: 10.14.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/asset-measure:
     dependencies:
       '@gltf-transform/core':
@@ -834,6 +853,9 @@ importers:
       '@ogm/asset-cards':
         specifier: workspace:*
         version: link:../../packages/asset-cards
+      '@ogm/asset-cdn':
+        specifier: workspace:*
+        version: link:../../packages/asset-cdn
       '@ogm/blob-store':
         specifier: workspace:*
         version: link:../../packages/blob-store
