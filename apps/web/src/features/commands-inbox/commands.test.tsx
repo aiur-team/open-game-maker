@@ -33,7 +33,7 @@ it('treats a forbidden menu poll as an empty successful inbox', async () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useCreatorCommands('family'), { wrapper });
+  const { result } = renderHook(() => useCreatorCommands('player'), { wrapper });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current).toMatchObject({ commands: [], sessions: [], isError: false });
 });
@@ -45,7 +45,7 @@ it('does not contact a refused inbox again until the session changes', async () 
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result, rerender } = renderHook(({ sessionId }) => useCreatorCommands('family', sessionId), {
+  const { result, rerender } = renderHook(({ sessionId }) => useCreatorCommands('player', sessionId), {
     wrapper,
     initialProps: { sessionId: 'refused-session' },
   });

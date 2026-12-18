@@ -94,7 +94,7 @@ export const githubConnections = sqliteTable('github_connections', {
   connectedAt: text('connected_at').notNull(),
 });
 
-// Play and room invitations only: accounts come from the allow list, with no family (core#2272).
+// Play and room invitations only: accounts come from the allow list (core#2272).
 export const invitations = sqliteTable(
   'invitations',
   {

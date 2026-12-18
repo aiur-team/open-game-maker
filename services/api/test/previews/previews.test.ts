@@ -1189,7 +1189,7 @@ syncBuiltinESMExports();
         .set({ newGameLogo: { requestId: logoRequest, index: null } })
         .where(eq(schema.games.id, ids.game))
         .run();
-      // The planner's creator is a signed-up maker (core#2272: no family membership to check).
+      // The planner's creator is a signed-up maker (core#2272).
       seedAccounts(deps, [
         { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
       ]);

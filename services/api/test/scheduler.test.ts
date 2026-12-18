@@ -202,7 +202,7 @@ describe('job scheduler', () => {
     expect(child.releasedAt).toBeNull();
   });
 
-  it('starts an at-reset job exactly when the family reset arrives', () => {
+  it('starts an at-reset job exactly when the budget reset arrives', () => {
     const { deps, started, changed } = setup();
     queued(deps, 'j_reset', BEFORE.toISOString(), 'at_reset');
 
