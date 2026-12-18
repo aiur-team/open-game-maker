@@ -1,0 +1,42 @@
+import { ConfigError } from '@ogm/config';
+
+import { loadRoleEnv } from '../app/role-env.js';
+import type { AppDeps } from '../app/types.js';
+import { gameFacts } from './facts.js';
+import { createHeadlessConversation } from './headless.js';
+import { chargeTurn } from './store.js';
+import { parseBackends, transportFor, type Backend } from './transports.js';
+
+// Read only where the conversation routes mount (the studio role); the prod API never calls `setup`.
+export const conversationEnvSpec = {
+  OGM_GAME_CONVERSATION: { kind: 'string', required: false },
+  OGM_GAME_CONVERSATION_BACKENDS: { kind: 'string', default: 'claude,codex' },
+  OGM_GAME_CONVERSATION_DAILY_TURNS: { kind: 'int', default: '200' },
+} as const;
+
+/** Turns the game chats on from the environment, answering through the headless CLIs. */
+export function configureGameConversation(deps: AppDeps, source?: Record<string, string | undefined>): void {
+  const env = loadRoleEnv(conversationEnvSpec, source);
+  const mode = env.OGM_GAME_CONVERSATION ?? 'off';
+  if (mode !== 'on' && mode !== 'off')
+    throw new ConfigError('api', [], [{ name: 'OGM_GAME_CONVERSATION', reason: 'must be on or off' }]);
+  if (mode === 'off') return;
+  if (!(env.OGM_GAME_CONVERSATION_DAILY_TURNS > 0))
+    throw new ConfigError('api', [], [{ name: 'OGM_GAME_CONVERSATION_DAILY_TURNS', reason: 'must be positive' }]);
+  let backends: Backend[];
+  try {
+    backends = parseBackends(env.OGM_GAME_CONVERSATION_BACKENDS);
+  } catch {
+    backends = [];
+  }
+  if (!backends.length)
+    throw new ConfigError('api', [], [{ name: 'OGM_GAME_CONVERSATION_BACKENDS', reason: 'claude or codex entries' }]);
+  deps.config.gameConversationEnabled = true;
+  deps.config.gameConversationDailyTurns = env.OGM_GAME_CONVERSATION_DAILY_TURNS;
+  deps.gameConversation = createHeadlessConversation({
+    transports: backends.map(transportFor),
+    facts: (gameId) => gameFacts(deps, gameId),
+    charge: (turnId, microUsd) => chargeTurn(deps.db, turnId, microUsd),
+    log: deps.log,
+  });
+}

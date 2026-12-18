@@ -16,12 +16,16 @@ import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope } from './adapter.js';
+import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit, readRecord } from './creator-edit.js';
 import {
+  answeredSince,
   beginTurn,
+  claimAnswer,
   history,
   presentTurn,
   readTurn,
+  recentTurns,
   saveAdmissionError,
   saveAnswer,
   saveJob,
@@ -30,6 +34,8 @@ import {
 } from './store.js';
 
 export const prefix = '/api/v1';
+// The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
+export const setup = (deps: AppDeps) => configureGameConversation(deps);
 
 const path = '/games/:gameId/conversation/messages';
 const scopeQuery = { branch: z.string().min(1).max(128).optional() };
@@ -45,6 +51,10 @@ const messageBody = z
     view: EditorView.optional(),
   })
   .strict();
+// Per-turn deadline (#3429): the backends' fallback and the parse retry all fit inside it.
+const TURN_TIMEOUT_MS = 60_000;
+const RECENT_TURNS = 10;
+const DAY_MS = 24 * 60 * 60_000;
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 
 function allowTurn(deps: AppDeps, userId: string) {
@@ -92,7 +102,8 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
 
 const present = (deps: AppDeps, turn: Turn) => presentTurn(turn, creatorEditStatus(deps.db, turn.id));
 
-// An owner's change request on their own game's main branch files its ticket at once (no confirm step).
+// An owner's change request on their own game's main branch files its ticket at once (no confirm step), only where
+// the host turns chat filing on: a chat answer alone never creates work (#3429); the work seam (#3432) owns filing.
 async function fileOwnerEdit(
   c: Context<ApiBindings>,
   ctx: ReturnType<typeof threadFor>,
@@ -101,6 +112,7 @@ async function fileOwnerEdit(
 ) {
   const { deps, principal, game, scope } = ctx;
   if (
+    !deps.config.chatFilesEdits ||
     !turn.proposalJson ||
     turn.jobId ||
     scope.kind !== 'edit' ||
@@ -152,6 +164,12 @@ export default new Hono<ApiBindings>()
     const turn = beginTurn(deps.db, thread, requestId, message);
     if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
     if (turn.reply) return c.json(present(deps, await fileOwnerEdit(c, ctx, turn, view)));
+    const cap = deps.config.gameConversationDailyTurns;
+    if (cap && answeredSince(deps.db, principal.userId, new Date(Date.now() - DAY_MS).toISOString()) >= cap)
+      throw new HttpError(429, 'conversation_daily_limit');
+    // Reserved before any model call: an answer another API process started may still be spending.
+    if (!claimAnswer(deps.db, thread, turn.id, TURN_TIMEOUT_MS + 15_000))
+      throw new HttpError(409, 'conversation_turn_in_progress');
     let answer: z.output<typeof ConversationAnswer>;
     try {
       answer = ConversationAnswer.parse(
@@ -162,7 +180,9 @@ export default new Hono<ApiBindings>()
           scope,
           message: turn.message,
           sentAt: turn.sentAt,
-          signal: AbortSignal.timeout(30_000),
+          recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
+          ...(view ? { view } : {}),
+          signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
         }),
       );
       if (answer.proposal && JSON.stringify(answer.proposal).length > 32_000)

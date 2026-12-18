@@ -1,0 +1,153 @@
+import { schema } from '@ogm/db';
+import { expect, it, vi } from 'vitest';
+
+import { configureGameConversation } from '../src/game-conversation/config.js';
+import { createHeadlessConversation } from '../src/game-conversation/headless.js';
+import { GENERATION, chargeTurn } from '../src/game-conversation/store.js';
+import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
+
+const editor = 'u_52000000-0000-4000-8000-000000000001';
+const gameId = 'g_52000000-0000-4000-8000-000000000004';
+const editPath = `/api/v1/games/${gameId}/conversation/messages?branch=main`;
+
+async function setup(answer: (...args: never[]) => unknown) {
+  const deps = makeDeps();
+  deps.gameConversation = { answer: answer as never };
+  deps.config.gameConversationEnabled = true;
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: gameId,
+      ownerId: editor,
+      title: 'Example',
+      visibility: 'listed',
+      repoVisibility: 'private',
+      publishedReleaseId: 'release-1',
+      createdAt: '2026-12-15T00:00:00.000Z',
+    })
+    .run();
+  installUsers(deps, [
+    { kind: 'user', userId: editor, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
+  ]);
+  const { app } = await makeApp(deps);
+  const send = (requestId: string, message: string, view?: unknown) =>
+    app.request(editPath, {
+      method: 'POST',
+      headers: { ...asUser(editor), 'content-type': 'application/json' },
+      body: JSON.stringify({ requestId, message, ...(view ? { view } : {}) }),
+    });
+  return { deps, send };
+}
+
+it('hands the adapter the thread so far and the editor view, with a deadline', async () => {
+  const answer = vi.fn().mockResolvedValueOnce({ reply: 'Hello!' }).mockResolvedValueOnce({ reply: 'Sure.' });
+  const { send } = await setup(answer);
+  expect((await send('one', 'hi')).status).toBe(200);
+  expect((await send('two', 'what is new?', { scene: 'Title', category: 'art' })).status).toBe(200);
+  expect(answer.mock.calls[0]![0]).toMatchObject({ recent: [] });
+  expect(answer.mock.calls[1]![0]).toMatchObject({
+    recent: [{ message: 'hi', reply: 'Hello!' }],
+    view: { scene: 'Title', category: 'art' },
+  });
+  expect(answer.mock.calls[1]![0].signal).toBeInstanceOf(AbortSignal);
+});
+
+// A daily cap bounds what one account can spend on chat, separate from the hourly request limit.
+it('refuses a new turn past the daily cap but still returns answered ones, and charges turns', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Hi.' });
+  const { deps, send } = await setup(answer);
+  deps.config.gameConversationDailyTurns = 2;
+  expect((await send('one', 'a')).status).toBe(200);
+  expect((await send('two', 'b')).status).toBe(200);
+  const refused = await send('three', 'c');
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toMatchObject({ error: 'conversation_daily_limit' });
+  expect((await send('one', 'a')).status).toBe(200);
+  expect(answer).toHaveBeenCalledTimes(2);
+
+  const [turn] = deps.db.select().from(schema.gameConversationTurns).all();
+  chargeTurn(deps.db, turn!.id, 800.4);
+  chargeTurn(deps.db, turn!.id, 200);
+  expect(deps.db.select().from(schema.gameConversationTurns).all()[0]).toMatchObject({ usageMicroUsd: 1000 });
+});
+
+it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backends', () => {
+  const env = { OGM_GAME_CONVERSATION_BACKENDS: 'claude,codex', OGM_GAME_CONVERSATION_DAILY_TURNS: '50' };
+  const off = makeDeps();
+  configureGameConversation(off, env);
+  expect(off.config.gameConversationEnabled).toBeFalsy();
+  expect(off.gameConversation).toBeUndefined();
+
+  const on = makeDeps();
+  configureGameConversation(on, { ...env, OGM_GAME_CONVERSATION: 'on' });
+  expect(on.config.gameConversationEnabled).toBe(true);
+  expect(on.config.gameConversationDailyTurns).toBe(50);
+  expect(on.gameConversation).toBeDefined();
+
+  expect(() => configureGameConversation(makeDeps(), { ...env, OGM_GAME_CONVERSATION: 'yes' })).toThrow();
+  const gpt = { ...env, OGM_GAME_CONVERSATION: 'on', OGM_GAME_CONVERSATION_BACKENDS: 'gpt' };
+  expect(() => configureGameConversation(makeDeps(), gpt)).toThrow();
+});
+
+// OGM-PROBES: two identical questions in flight answered twice for one stored turn.
+it('answers two concurrent identical sends with one model call', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const run = vi.fn(async () => {
+    await gate;
+    return { text: '{"reply":"Hello!"}' };
+  });
+  const headless = createHeadlessConversation({
+    transports: [{ name: 'fake', run }],
+    facts: async () => ({ title: 'Example' }),
+    charge: vi.fn(),
+    log: vi.fn(),
+  });
+  const { send } = await setup((input: never) => headless.answer(input));
+  const first = send('same', 'hi');
+  const second = send('same', 'hi');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  expect([a.status, b.status]).toEqual([200, 200]);
+  expect((await a.json()).id).toBe((await b.json()).id);
+  expect(run).toHaveBeenCalledOnce();
+});
+
+// After a restart the old process's answer may still be spending: refuse until its claim is stale, then answer once.
+it('leaves a turn claimed by another process alone until the claim goes stale', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Hi.' });
+  const { deps, send } = await setup(answer);
+  const before = await send('one', 'hi');
+  expect(before.status).toBe(200);
+  const turns = schema.gameConversationTurns;
+  deps.db
+    .insert(turns)
+    .values({
+      id: 'turn-restart',
+      gameId,
+      userId: editor,
+      scope: 'edit:main',
+      requestId: 'restart',
+      message: 'again',
+      sentAt: new Date().toISOString(),
+      answerClaim: `old-generation ${new Date().toISOString()}`,
+    })
+    .run();
+  const refused = await send('restart', 'again');
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ error: 'conversation_turn_in_progress' });
+  expect(answer).toHaveBeenCalledOnce();
+
+  const { eq } = await import('drizzle-orm');
+  deps.db
+    .update(turns)
+    .set({ answerClaim: `old-generation ${new Date(Date.now() - 120_000).toISOString()}` })
+    .where(eq(turns.id, 'turn-restart'))
+    .run();
+  const answered = await send('restart', 'again');
+  expect(answered.status).toBe(200);
+  expect(answer).toHaveBeenCalledTimes(2);
+  const row = deps.db.select().from(turns).where(eq(turns.id, 'turn-restart')).get();
+  expect(row?.answerClaim?.startsWith(GENERATION)).toBe(true);
+});
