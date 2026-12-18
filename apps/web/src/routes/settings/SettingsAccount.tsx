@@ -18,7 +18,7 @@ export function SettingsAccount() {
   const canConnectGitHub = capability.data?.capability === 'creator' && capability.data.platformRole !== 'qa';
   return (
     <>
-      <Link to="/settings/account" className="ogm-glass-row ogm-surface-card settings-row settings-account">
+      <Link to="/settings/account" className="ogm-glass-row settings-row settings-account">
         <span className="settings-account-avatar" aria-hidden="true">
           {name.charAt(0).toUpperCase()}
         </span>

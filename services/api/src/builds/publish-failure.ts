@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 
-import { CdnPublishError, FsCdnTarget, publishBuildObjects } from '@ogm/asset-cdn';
-import { loadEnv } from '@ogm/config';
+import { CdnPublishError, cdnTargetFromEnv, publishBuildObjects, type CdnTarget } from '@ogm/asset-cdn';
 
 import type { AppDeps } from '../app/types.js';
 
@@ -12,8 +11,14 @@ export class PublishFailure extends Error {}
  * A failure refuses the publish, so the previous build stays live. No CDN configured: nothing to do.
  */
 export async function uploadBuildObjects(deps: AppDeps, files: string): Promise<void> {
-  const dir = loadEnv('api', { OGM_ASSET_CDN_DIR: { kind: 'path', required: false } }).OGM_ASSET_CDN_DIR;
-  const target = deps.assetCdn ?? (dir ? new FsCdnTarget(dir) : undefined);
+  let target: CdnTarget | undefined;
+  try {
+    target = deps.assetCdn ?? cdnTargetFromEnv('api');
+  } catch (error) {
+    // Names which setting is wrong; config errors carry names and reasons, never values.
+    deps.log({ event: 'cdn_config_invalid', reason: (error as Error).message });
+    throw new PublishFailure('cdn_config_invalid');
+  }
   if (!target) return;
   try {
     await publishBuildObjects(target, files, join(deps.config.gamesRoot, '_a'));

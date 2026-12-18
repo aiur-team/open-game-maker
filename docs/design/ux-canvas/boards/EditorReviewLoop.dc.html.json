@@ -1,0 +1,13 @@
+{
+  "id": "EditorReviewLoop.dc.html",
+  "order": ["220672", "1701492629580801928294974907800341770852627271265490857324"],
+  "board": {
+    "x": 8084,
+    "y": 0,
+    "w": 1520,
+    "h": 1000,
+    "title": "Editor review loop: working, preview, thumbs, promoting, live, failed (#3314)",
+    "page": "edit",
+    "is_interactive": true
+  }
+}

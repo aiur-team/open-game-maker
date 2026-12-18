@@ -120,7 +120,7 @@ function DeviceActions({
   return (
     <>
       {session && part === 'files' && (
-        <GlassMenuItem className="ogm-surface-card settings-row" onClick={showPacks} disabled={busy}>
+        <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
           <span className="settings-grow">Game files</span>
           <Icon name="caretRight" />
         </GlassMenuItem>

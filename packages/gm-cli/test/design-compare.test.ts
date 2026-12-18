@@ -43,6 +43,28 @@ describe('design compare', () => {
     expect(compareBoard(board, board, ['none']).pass).toBe(true);
   });
 
+  /* Kevin 12-17: desktop Catalogue lacked its whole filter rail, yet every tile failed on the drifting glow and the
+     only region reported was "whole screen", so the worker could not see what was missing. */
+  it('names a missing pane apart from a background that only drifts', () => {
+    const glow = (lift: number) => {
+      const pixels = Buffer.alloc(W * H * 3);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          pixels.fill(20 + lift + Math.round((30 * x) / W), (y * W + x) * 3, (y * W + x) * 3 + 3);
+      return { pixels, width: W, height: H } as Image;
+    };
+    const withRail = glow(0);
+    /* A left rail of text-like rows: light 2 px strokes every 8 px over x 0-127, y 130-443. */
+    for (let y = 130; y < 448; y += 8)
+      for (let dy = 0; dy < 2; dy++)
+        for (let x = 0; x < 128; x++) withRail.pixels.fill(230, ((y + dy) * W + x) * 3, ((y + dy) * W + x) * 3 + 3);
+    const report = compareBoard(withRail, glow(8), ['filter rail missing']);
+    expect(report.pass).toBe(false);
+    expect(report.kinds.missing).toBe(40);
+    expect(report.regions[0]).toMatchObject({ kind: 'missing', x: 0, y: 128, w: 128, h: 320 });
+    expect(report.regions.filter((r) => r.kind !== 'missing').every((r) => r.kind === 'background')).toBe(true);
+  });
+
   it('fails a build at another viewport size', () => {
     const small: Image = { pixels: Buffer.alloc(100 * 100 * 3), width: 100, height: 100 };
     expect(compareBoard(board, small, ['none']).errors[0]).toMatch(/board is 390x844/);

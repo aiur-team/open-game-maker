@@ -257,6 +257,10 @@
 .settings-glass {
   padding: calc(var(--safe-t) + 80px) max(14px, var(--safe-r)) max(18px, var(--safe-b)) max(14px, var(--safe-l));
 }
+/* The board's glows sit on the screen, not the scrolled page, so colour stays behind the flat panes at every length. */
+.settings-glass > [data-settings-glow] {
+  position: fixed;
+}
 .settings-glass:has(> .studio-page-header) {
   padding-top: 0;
   padding-inline: 0;
@@ -342,7 +346,7 @@
     --admin-tool-body-gap: 30px;
     --admin-tool-title-offset: -6px;
   }
-  .settings-admin-tool > [data-settings-glow] > i {
+  .settings-glass > [data-settings-glow] > i {
     width: 900px;
     height: 900px;
   }

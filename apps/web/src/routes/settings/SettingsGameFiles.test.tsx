@@ -97,7 +97,8 @@ function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/g1.dat') {
 
 it('states that the player needs an owned copy and stores a matching folder on the device', async () => {
   open();
-  expect(screen.getByRole('button', { name: 'Game files' })).toHaveClass('ogm-surface-card');
+  /* Kevin 12-17: Settings rows are flat like every other row in the list, never the glossy card. */
+  expect(screen.getByRole('button', { name: 'Game files' })).not.toHaveClass('ogm-surface-card');
   expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-menu-item', 'account-sign-out');
   const dialog = await importForm();
   expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
