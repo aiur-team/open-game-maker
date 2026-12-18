@@ -31,6 +31,7 @@ export * from './vocabulary.js';
 export * from './scope.js';
 export * from './game-links.js';
 export * from './energy.js';
+export * from './resource-contexts.js';
 export * from './review-drafts.js';
 export * from './scene.js';
 export * from './editor-library.js';

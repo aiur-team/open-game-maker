@@ -206,10 +206,18 @@ describe('committed inventory drift and staging', () => {
     await expect(stagePublishAssets(cwd, tempDir('gm-staged-'), root, null)).rejects.toThrow('mismatch');
   });
 
-  it('verifies the real host before publishing and rejects a missing snapshot', async () => {
+  it('checks the real host directly before publishing a game without a snapshot', async () => {
+    // core #3407: no game commits a snapshot, so requiring one blocked every publish.
     const cwd = game();
-    const root = emptyLibrary();
-    await expect(stagePublishAssets(cwd, tempDir('gm-staged-'), root, null)).rejects.toThrow(inventoryFile);
+    const stage = tempDir('gm-staged-');
+    await stagePublishAssets(cwd, stage, emptyLibrary(), null);
+    const built = await build(cwd, stage, { OGM_PUBLISH_STAGED_ASSETS: stage });
+    expect(built.code, built.err.join('\n')).toBe(0);
+    writeFileSync(join(stage, '.ogm-verified-inventory'), 'forged\n');
+    expect((await build(cwd, stage, { OGM_PUBLISH_STAGED_ASSETS: stage })).code).toBe(1);
+    await expect(stagePublishAssets(cwd, tempDir('gm-staged-'), null, null)).rejects.toThrow(
+      'asset library is required',
+    );
   });
 
   it('builds against a staged subset after the real host was verified', async () => {

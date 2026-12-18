@@ -49,7 +49,7 @@ test('the title scene reaches the bottom of the screen even when the title box i
   await page.route('**/town/index.html*', (route) => route.fulfill({ contentType: 'text/html', body: '<body>' }));
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(start).toBeVisible({ timeout: 15_000 });
   // iOS Safari sizes 100svh above its toolbar, which floats over (or hides from) the bottom of the screen; stand in
   // for that gap with a title box shorter than the window.

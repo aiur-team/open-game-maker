@@ -50,7 +50,7 @@ function seed(deps: ReturnType<typeof makeDeps>): void {
 }
 
 describe('commit boundary internal routes', () => {
-  it('lists active game repositories and returns in-memory PII terms for a game family', async () => {
+  it('lists active game repositories and returns in-memory PII terms for the games', async () => {
     const deps = makeDeps();
     seed(deps);
     const { app } = await makeApp(deps);

@@ -123,14 +123,14 @@ describe('GET /api/v1/games/:gameId/design-decisions', () => {
     expect(page.decisions[0]).not.toHaveProperty('decision_id');
   });
 
-  it('refuses a family player without a grant to the private game', async () => {
+  it('refuses a player without a grant to the private game', async () => {
     const { deps, get } = await setup();
     decision(deps, 'iron', NOW);
 
     expect((await get(`/api/v1/games/${GAME}/design-decisions`, as('player'))).status).toBe(404);
   });
 
-  it('reads a game outside the caller’s family as missing', async () => {
+  it('reads a game the caller may not open as missing', async () => {
     const { get } = await setup();
     expect(
       (await get('/api/v1/games/g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e77/design-decisions', as('owner'))).status,

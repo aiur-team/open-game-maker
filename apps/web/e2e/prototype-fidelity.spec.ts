@@ -254,7 +254,7 @@ async function prepareTitle(app: Page, reference: Page): Promise<Masks> {
   });
   await expect(app.locator('.title-town')).toHaveClass(/\blive\b/, { timeout: 10000 });
   await Promise.all([
-    expect(app.getByRole('button', { name: 'Start', exact: true })).toBeVisible(),
+    expect(app.getByRole('button', { name: 'Play', exact: true })).toBeVisible(),
     expect(reference.locator('#t-start')).toBeVisible(),
   ]);
   await reference.locator('#s-title .t-scene').evaluate((scene) => {

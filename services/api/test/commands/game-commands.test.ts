@@ -376,7 +376,7 @@ describe('game commands inbox', () => {
     expect(body.commands.map(({ job_id }) => job_id)).toEqual([ids.linkedJob]);
   });
 
-  it('refuses a game outside the caller’s family', async () => {
+  it('refuses a game the caller may not open', async () => {
     const { app } = await appWithJobs();
 
     expect((await get(app, ids.game, ids.outsider)).status).toBe(403);

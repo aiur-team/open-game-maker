@@ -266,10 +266,11 @@ A game declares who simulates in its manifest:
 
 - `'host'` (default, and what a manifest without `net` means) keeps the v1 path: the primary seat's browser runs the
   only simulation, sends a snapshot every third step (20 Hz), and peers draw 100 ms behind and interpolate.
-- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. A seat applies its own input in the
-  tick it is sampled (no round trip), reconstructs the others from tick-stamped redundant inputs (a three-tick window
-  at 30 Hz), publishes `capture({ seat })` at `net.seatStateHz` (10 Hz), and folds `digest()` into a shared checksum
-  at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
+- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input,
+  its own included, `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip, so the other seats
+  hold it in time; they are reconstructed from tick-stamped redundant inputs (a three-tick window at 30 Hz), corrected
+  by the owner's `capture({ seat })` published at `net.seatStateHz` (10 Hz) and applied even when it lands late, and
+  `digest()` is folded into a shared checksum at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
   trip a breaker and report the seat `desynced` instead of looping.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 

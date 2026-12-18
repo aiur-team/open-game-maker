@@ -126,7 +126,7 @@ describe('GET /api/v1/credits', () => {
     const { app, deps } = await setup();
     addGame(deps, 'g_one', 'build_one', [pack('open')]);
     addGame(deps, 'g_two', 'build_two', [pack('open'), pack('synty', true)]);
-    // Another account's private game is not the caller's to list (core#2272: no family scope), so its packs stay out.
+    // Another account's private game is not the caller's to list (core#2272), so its packs stay out.
     addGame(deps, 'g_other', 'build_other', [pack('hidden', true)], 'u_01ARZ3NDEKTSV4RRFFQ69G5FBV');
 
     const response = await app.request('/api/v1/credits', { headers: asUser(owner) });

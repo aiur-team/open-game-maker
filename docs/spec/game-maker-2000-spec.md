@@ -1,5 +1,7 @@
 # Uncle Kevin's Game Maker: Product Spec (draft v0.1)
 
+> **Superseded on accounts (2026-12-09, 2026-12-17):** OGM has no families. Accounts are player, maker or admin from the allow list, and access is set per game (Hide, Play, Edit); anyone with Play access plays a game's releases and previews. Family roles, family budgets and member invites below are history.
+
 Draft of 21 October 2026, written by Claude from Kevin's notes and a day of research. Kevin owns every decision in it.
 
 > **Version scope (2026-10-25):** this is a historical draft. Its kid-first and child-in-V1 scope is superseded. The current V1/V2/V3 split is in `release-plan.md`: V1 (MVP) is adults only (18+); teens are V2 (working); child accounts, parental controls and COPPA work are V3. Owner decisions since then are in `game-maker-2000-v0.5-decisions.md`.

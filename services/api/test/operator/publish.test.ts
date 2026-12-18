@@ -177,7 +177,7 @@ describe('operator publish', () => {
 
     const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, body.jobId)).get()!;
     expect(job).toMatchObject({ kind: 'feature', state: 'done', branchId: 'main' });
-    // The publish is settled before the request returns, so it never holds a family's job slot afterwards.
+    // The publish is settled before the request returns, so it never holds a job slot afterwards.
     expect(job.releasedAt).not.toBeNull();
     const protectedGame = operator();
     protectedGame.deps.db

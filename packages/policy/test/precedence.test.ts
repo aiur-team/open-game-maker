@@ -67,7 +67,7 @@ describe('deny-wins precedence', () => {
     expect(authorize(creator, 'game.play', { ...base, ownerId: creator.userId })).toEqual({ ok: true });
   });
 
-  it('lets every account play a listed released game of any owner, with no family scope (core#2269)', () => {
+  it('lets every account play a listed released game of any owner (core#2269)', () => {
     const player: Actor = { ...creator, capability: 'player' };
     const game = { ownerId: 'another-user', visibility: 'listed' as const };
     expect(authorize(player, 'game.play', game)).toEqual({ ok: true });

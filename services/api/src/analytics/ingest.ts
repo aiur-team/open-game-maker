@@ -117,7 +117,7 @@ export async function ingestAnalytics(input: {
         resolvedGames.set(event.gameId, game);
       }
       if (!game) throw new HttpError(403, 'game_unresolved');
-      // A person records activity only on a game they may play (core#2272: no family shortcut).
+      // A person records activity only on a game they may play (core#2272).
       let allowed = playable.get(event.gameId);
       if (allowed === undefined) {
         allowed = canPlayGame(input.db, event.gameId, input.principal);

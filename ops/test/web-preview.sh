@@ -88,14 +88,24 @@ if "$preview" ensure "$checkout" "$first"; then
 fi
 assert_eq "$first" "$(cat "$PREVIEW_TEST_LOG")" 'the wrong SHA should not start a build'
 
+# Each new automatic preview build queues the MVP check (#3430) on itself; a failed one does not.
+mkdir -p "$checkout/ops/bin"
+printf '#!/usr/bin/env bash\n' > "$checkout/ops/bin/ogm-qa-mvp"
+chmod +x "$checkout/ops/bin/ogm-qa-mvp"
 if PREVIEW_TEST_FAIL=1 "$preview" ensure "$checkout" "$second"; then
   fail 'a failing stage should fail the build'
 fi
+if grep -q -- '--unit=ogm-qa-mvp' "$PREVIEW_QUEUE_LOG"; then fail 'a failed preview build should not be checked'; fi
 assert_eq "$first_stage" "$(readlink "$OGM_WEB_PREVIEW_DIR/current")"
 assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 
 "$preview" ensure "$checkout" "$second"
 assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+assert_grep "--unit=ogm-qa-mvp-${second:0:12}" "$PREVIEW_QUEUE_LOG"
+assert_grep '--slice=ogm-games.slice' "$PREVIEW_QUEUE_LOG"
+assert_grep 'MemoryMax=4G' "$PREVIEW_QUEUE_LOG"
+assert_eq "$(printf '%s\n%s\n--repo\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$second" "$checkout")" "$(tail -n 4 "$PREVIEW_QUEUE_LOG")" \
+  'the MVP check runs from the live checkout on the published SHA'
 assert_grep 'host asset' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/input.txt"
 [[ ! -e $OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/removed.txt ]] || fail 'a removed host input should not be staged'
 assert_grep 'restored bake' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/bake.txt"
@@ -104,4 +114,23 @@ if PREVIEW_TEST_FAIL=1 "$preview" build "$checkout"; then
 fi
 assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 assert_eq 2 "$(find "$OGM_WEB_PREVIEW_DIR" -mindepth 1 -maxdepth 1 -type d ! -name checkout | wc -l | tr -d ' ')" 'partial stages should be cleaned up'
+
+# A configured tunnel origin (#3315) is served beside the tailnet one; a malformed one stops the build and the server.
+printf 'OGM_PUBLIC_API_PORT=3101\n' > "$OGM_ENV_DIR/api.env"
+fake_repo=$scratch/fake-repo
+mkdir -p "$fake_repo/apps/web/tools"
+printf 'process.stdout.write(process.argv.slice(2).join(" "));\n' > "$fake_repo/apps/web/tools/preview-server.mjs"
+served=$(OGM_REPO=$fake_repo "$preview" serve)
+assert_eq "--dir $OGM_WEB_PREVIEW_DIR/current/ --port 3500 --api http://127.0.0.1:3101 --origin https://preview.example.test:8444" \
+  "$served" 'tailnet origin only by default'
+printf 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.example.test\n' >> "$OGM_ENV_DIR/web.env"
+served=$(OGM_REPO=$fake_repo "$preview" serve)
+assert_eq "--dir $OGM_WEB_PREVIEW_DIR/current/ --port 3500 --api http://127.0.0.1:3101 --origin https://preview.example.test:8444 --origin https://preview.example.test" \
+  "$served" 'the tunnel origin is served beside the tailnet one'
+printf 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://app.example.test\n' >> "$OGM_ENV_DIR/web.env"
+if OGM_REPO=$fake_repo "$preview" serve 2> "$scratch/serve.err"; then fail 'a non-preview tunnel host should not serve'; fi
+assert_grep 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN' "$scratch/serve.err"
+third=$(git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -q --allow-empty -m third && git -C "$checkout" rev-parse HEAD)
+if "$preview" ensure "$checkout" "$third" 2> /dev/null; then fail 'a bad tunnel origin should stop the build'; fi
+assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 printf 'web-preview: ok\n'

@@ -115,7 +115,7 @@ describe('gm build assets sources', () => {
     expect(Object.keys((JSON.parse(manifest(cwd)) as { assets: object }).assets).sort()).toEqual([SHEET, DOOR].sort());
   });
 
-  /* #2141: a private family game builds a sprite whose pack forbids redistribution; a public one refuses it by id. */
+  /* #2141: a private game builds a sprite whose pack forbids redistribution; a public one refuses it by id. */
   it('builds an asset whose pack forbids redistribution only for a private game', async () => {
     const blobs = tempDir('gm-build-blobs-');
     const cwd = tempDir('gm-build-family-');
