@@ -97,7 +97,7 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
     ['1180x820', { width: 1180, height: 820 }],
     ['1440x900', { width: 1440, height: 900 }],
   ] as const;
-  for (const [name, size] of testInfo.project.name === 'phone' ? sizes : sizes.slice(-1)) {
+  for (const [name, size] of testInfo.project.name === 'phone' ? sizes.slice(0, -1) : sizes.slice(-1)) {
     await page.setViewportSize(size);
     for (const path of ['/settings', '/settings/account', '/settings/devices', '/settings/energy']) {
       await page.goto(path);
