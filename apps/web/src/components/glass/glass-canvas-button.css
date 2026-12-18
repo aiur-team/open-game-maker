@@ -36,6 +36,25 @@
   box-shadow: var(--ogm-component-orb-shadow);
 }
 
+/* The canvas's `.orb.go`: the action fill with the 1 px action edge and its coloured shadow. */
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-orb.ogm-orb-canvas.ogm-tone-go {
+  border: 1px solid var(--ogm-component-action-edge);
+  background: var(--gloss), var(--ogm-action-color);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+
+/* The canvas's flat card (ReportReviewCard `.rc-card`). */
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-pane.ogm-pane-canvas {
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  background: var(--ogm-glass-card-fill);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-pane.ogm-pane-canvas::before {
+  content: none;
+}
+
 /* The canvas's report list row (ReportReviewList `.report-link`): a flat ink edge and fill, no shine or drop shadow.
    Draft and sent rows keep their state colour; light themes keep the glass row. */
 :root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])

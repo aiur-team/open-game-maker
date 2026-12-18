@@ -204,6 +204,9 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassOrb aria-label="Close" size="sm" material="canvas">
             <Icon name="canvasClose" size={18} />
           </GlassOrb>
+          <GlassOrb aria-label="Approve" material="canvas" tone="go">
+            <Icon name="canvasApprove" size={22} />
+          </GlassOrb>
           <GlassOrb aria-label="Play menu" overArtwork>
             <CatalogueIcon name="menu" size={22} />
           </GlassOrb>

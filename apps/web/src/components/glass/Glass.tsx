@@ -226,8 +226,10 @@ type PaneProps = ComponentPropsWithRef<'div'> & {
   strong?: boolean;
   tint?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   surface?: 'card' | 'well';
+  /** The UX canvas's flat card (`.rc-card`): card fill and a faint ink edge, no glass rim, blur or shadow. */
+  material?: 'canvas';
 };
-export function GlassPane({ strong, tint, surface, className, ...props }: PaneProps) {
+export function GlassPane({ strong, tint, surface, material, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
@@ -237,6 +239,7 @@ export function GlassPane({ strong, tint, surface, className, ...props }: PanePr
         surface !== undefined && `ogm-glass-${surface}`,
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
+        material === 'canvas' && 'ogm-pane-canvas',
         className,
       )}
     />
