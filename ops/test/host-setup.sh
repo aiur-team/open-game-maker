@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "52" "$unit_count" "installer should render all unit files"
+assert_eq "53" "$unit_count" "installer should render all unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -106,6 +106,10 @@ assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-retention-low-space.service"
 # host's game-builder fleet slice (default weight 100).
 assert_grep 'CPUWeight=10000' "$unit_dir/ogm-prod.slice"
 assert_grep 'IOWeight=1000' "$unit_dir/ogm-prod.slice"
+# The staging preview tunnel (#3315) is prod serving, rendered but left for the Executor to enable after Cloudflare setup.
+assert_grep 'Slice=ogm-prod.slice' "$unit_dir/ogm-cloudflared.service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-tunnel run" "$unit_dir/ogm-cloudflared.service"
+assert_grep 'UMask=0077' "$unit_dir/ogm-cloudflared.service"
 assert_grep 'IOWeight=10' "$unit_dir/ogm-agents.slice"
 assert_grep 'CPUWeight=50' "$unit_dir/ogm-agents.slice"
 assert_grep 'MemoryMax=16G' "$unit_dir/ogm-agents.slice"
