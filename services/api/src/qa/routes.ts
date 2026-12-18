@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { hasInternalCredential } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { parseBody, parseQuery } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
 import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
@@ -21,6 +21,7 @@ import { deleteReviewFixtures, reviewFixtureReport, seedReviewFixtures } from '.
 import { beginQaReviewDaemon, endQaReviewDaemon } from './daemon-lifecycle.js';
 import { deleteVoiceFixtures, seedVoiceFixture, voiceFixtureReport } from './voice.js';
 import { deleteQaNewGame, listNewQaGames, newGameQaReport } from './unprovisioned-games.js';
+import { editTurnaroundTickets, recordTurnaroundStage } from './edit-turnaround.js';
 
 // The host's QA routes (#859): the QA creator account and its session (`ops/bin/ogm-qa-session`), and the fixtures a
 // prod review, voice and ticket chat checks (`gm qa review-e2e`, `gm qa voice-e2e`, `gm qa ticket-chat`) seed, read back and delete on the QA game. Only the internal token reaches
@@ -70,6 +71,13 @@ const ReviewFixturesBody = FixturesBody.extend({
     .optional(),
 });
 
+const TurnaroundQuery = z.object({ since: z.iso.datetime() }).strict();
+
+// Persist the edit-turnaround stages that no other table records (`gm qa edit-turnaround`, #3311).
+export function setup(deps: AppDeps): void {
+  deps.events.on('turnaround.stage', (event) => recordTurnaroundStage(deps.db, event));
+}
+
 function requireOperator(c: Context<ApiBindings>): void {
   if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
 }
@@ -112,6 +120,12 @@ async function commitQa(
 }
 
 export default new Hono<ApiBindings>()
+  .get('/edit-turnaround', (c) => {
+    requireOperator(c);
+    const { since } = parseQuery(c, TurnaroundQuery);
+    c.header('cache-control', 'no-store');
+    return c.json({ tickets: editTurnaroundTickets(c.get('deps').db, new Date(since)) });
+  })
   .get('/energy-budget', (c) => {
     requireOperator(c);
     c.header('cache-control', 'no-store');

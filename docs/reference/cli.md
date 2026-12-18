@@ -183,6 +183,15 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
+`gm qa edit-turnaround [--since 24h]` times creator edits on the API host from the ask to prod. It prints the p50, p90
+and worst ticket of each stage gap (asked, ticketed, dispatched, first_commit, live_ready, card_visible, verdict,
+next_live_ready, merged, cdn_verified, promoted). Each stage is timed from the latest earlier stage the ticket reached.
+It also checks the budgets: first preview within 5 minutes of the ask, each round within 3 minutes of its verdict and
+approval to prod within 8 minutes. Every span over budget prints as `OVER BUDGET`, and every span still open past
+its budget prints as `OVERDUE`; a killed round opens no span.
+`--ticket owner/repo#n` prints one ticket's stage times. first_commit has no source yet, and merged, cdn_verified and
+promoted fill in when the promotion work records them.
+
 `gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
 Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).

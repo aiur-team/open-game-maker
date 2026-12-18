@@ -99,7 +99,7 @@ import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
-import { RoomLayer } from '../../features/room/RoomLayer';
+import { isDirectRoomEntry, RoomLayer } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
 import { jobBranchName, useBranches } from '../games/useBranches';
@@ -1092,7 +1092,7 @@ export function GameScreen({
     if (wasMatchPaused.current && !paused && !awayHold.current) setMenuOpen(false);
     wasMatchPaused.current = paused;
   }, [room.snapshot?.matchPause, setMenuOpen]);
-  const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room });
+  const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, location });
   requestEarlyRoomPause.current = () => requestRoomPause(true);
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
@@ -2389,7 +2389,7 @@ export function GameScreen({
         ) : null}
         <GameExtras placement="overlay" {...extraProps} />
         <RoomLayer
-          directEntry={roomId !== undefined && location.state?.joinedRoom === roomId}
+          directEntry={isDirectRoomEntry(roomId, location.state)}
           session={room.session}
           gameTitle={game.data?.title ?? ''}
           lastSaveAt={lastSaveAt}

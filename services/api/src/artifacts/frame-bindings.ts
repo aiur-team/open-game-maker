@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
 import { PlaySnapshotIdSchema } from '@ogm/contracts';
 import type { ApiBindings } from '../app/types.js';
@@ -8,6 +8,7 @@ import { authorizedPreview } from './authorized-preview.js';
 import { authorizedLive } from './authorized-live.js';
 import { allowedArtifactRequest } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
+import { sign as digest } from './asset-token.js';
 
 type Kind = 'build' | 'preview' | 'live';
 type Binding = {
@@ -27,8 +28,6 @@ type Binding = {
 const TTL_MS = 12 * 60 * 60 * 1000;
 const RENEW_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const idPattern = /^[0-9a-f]{32}$/u;
-const digest = (secret: string, label: string, value: string) =>
-  createHmac('sha256', secret).update(label).update('\0').update(value).digest('base64url');
 
 async function bindingBody(request: Request): Promise<unknown> {
   if (!request.body) return null;
