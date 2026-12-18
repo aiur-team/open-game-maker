@@ -18,7 +18,7 @@ async function json(route: Route, body: unknown, status = 200) {
 
 // Kevin's acceptance (#2254): an admin who picks Player loses Admin, then gets it back, and the server role is
 // never asked to change. Stills sit beside the Account artboard at 390x844 and 844x390.
-test('an admin views the app as a Player and back from Settings', async ({ page }, testInfo) => {
+test('an admin views the app as a Player and back from Account', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
   const writes: string[] = [];
   await page.route('**/api/v1/me', (route) => json(route, admin));
@@ -37,14 +37,14 @@ test('an admin views the app as a Player and back from Settings', async ({ page 
   ] as const) {
     if (testInfo.project.name !== 'phone') break;
     await page.setViewportSize(size);
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await expect(page.getByRole('group', { name: 'View as' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.waitForTimeout(300);
     await artifactShot(page, { path: testInfo.outputPath(`account-${name}.png`) });
   }
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const viewAs = page.getByRole('group', { name: 'View as' });
   await expect(page.getByRole('region', { name: 'Role' })).toContainText('Admin');
   await viewAs.getByRole('button', { name: 'Player' }).click();
@@ -55,7 +55,7 @@ test('an admin views the app as a Player and back from Settings', async ({ page 
   await page.goto('/new');
   await expect(page).toHaveURL(/\/all$/);
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await page.getByRole('group', { name: 'View as' }).getByRole('button', { name: 'Admin' }).click();
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin$/);

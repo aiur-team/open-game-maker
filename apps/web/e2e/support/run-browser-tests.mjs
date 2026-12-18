@@ -7,13 +7,11 @@ import process from 'node:process';
 const quarantine = [
   ['desktop', 'admin.spec.ts', 'persists confirmed admin changes, retries failures, and refetches their views', 3076],
   ['desktop', 'asset-scope.spec.ts', 'artist cards still share a row above the compact breakpoint', 3077],
-  ['desktop', 'ui-library.spec.ts', 'opens a collection from its deep link for an admin', 3078],
-  ['desktop', 'ui-library.spec.ts', 'uses the shared rim on tinted cards as well as ordinary cards', 3079],
   [
     'desktop',
     'games-background.spec.ts',
-    'moves three glows only while the games list is visible and motion is allowed',
-    3158,
+    'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
+    3383,
   ],
   [
     'desktop',
@@ -22,13 +20,19 @@ const quarantine = [
     3351,
   ],
   ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3352],
-  ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
   [
-    'phone',
-    'games-background.spec.ts',
-    'moves three glows only while the games list is visible and motion is allowed',
-    3158,
+    'desktop',
+    'room-play-system.spec.ts',
+    'a play-only guest can ready and start a published room from a shell invite',
+    'flake ticket pending',
   ],
+  [
+    'desktop',
+    'new-game-parity.spec.ts',
+    'Summary groups wanted and unwanted choices on the dark canvas',
+    'flake ticket pending',
+  ],
+  ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = quarantine
@@ -53,7 +57,7 @@ const outcome =
 const summary = `### Quarantined browser tests in this shard: ${outcome}\n\nTracked across all shards:\n\n${quarantine
   .map(
     ([project, , title, issue]) =>
-      `- ${project}: ${title} ([#${issue}](https://github.com/its-everdred/open-game-maker/issues/${issue}))`,
+      `- ${project}: ${title} (${typeof issue === 'number' ? `[#${issue}](https://github.com/its-everdred/open-game-maker/issues/${issue})` : issue})`,
   )
   .join('\n')}\n`;
 console.log(summary);

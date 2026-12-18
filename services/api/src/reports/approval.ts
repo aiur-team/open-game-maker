@@ -11,14 +11,12 @@ import { scheduleReportCaptures } from './capture-delivery.js';
 import { hiddenReporters } from './qa-reporters.js';
 import { findReport, setReportRoute, signatureRow } from './store.js';
 import { reportDescription, reportDevice } from './report-display.js';
-import { insertNotification } from '../notify/store.js';
-import { getNotifyRuntime } from '../notify/routes.js';
 import { sessionDisplayName } from '../auth/principal.js';
 
 // A report from someone without Edit on its game reaches no agent until the game's owner approves it (#1530). The
 // owner sees it as a Command in the review deck; its decision id names the report, and answering it never calls aiur.
 const PREFIX = 'report:';
-const VERDICTS = { approve: 'approved', decline: 'declined', needs_info: 'needs_info' } as const;
+const VERDICTS = { approve: 'approved', archive: 'archived' } as const;
 type Verdict = keyof typeof VERDICTS;
 
 export function isReportDecision(decisionId: string): boolean {
@@ -128,7 +126,7 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
       },
       options: (Object.keys(VERDICTS) as Verdict[]).map((id) => ({
         id,
-        label: { approve: 'Approve', decline: 'Decline', needs_info: 'Needs info' }[id],
+        label: { approve: 'Approve', archive: 'Archive' }[id],
         ...(media ? { media } : {}),
       })),
       // A report with no screenshot is a text card; it stays out of voice-question batching (list.ts).
@@ -150,16 +148,21 @@ function isVerdict(id: string): id is Verdict {
   return Object.hasOwn(VERDICTS, id);
 }
 
+// The web ships separately from the API, so a bundle from before #3386 still sends Decline or Needs info: both archive.
+const RETIRED = new Set(['decline', 'needs_info']);
+const current = (id: string) => (RETIRED.has(id) ? 'archive' : id);
+
 // The deck sends its likes as the answer; a deck with nothing liked falls back to an option id the owner never chose,
-// so it is read as "needs info", which keeps the report away from agents.
+// so it is read as "archive", which keeps the report away from agents.
 function verdictOf(body: CommandAnswerBody): Verdict {
   if (!body.review) {
-    if (isVerdict(body.option_id)) return body.option_id;
+    const id = current(body.option_id);
+    if (isVerdict(id)) return id;
     throw new HttpError(400, 'command_option_invalid');
   }
-  const liked = body.review.likes.filter(isVerdict);
+  const liked = body.review.likes.map(current).filter(isVerdict);
   if (liked.length > 1) throw new HttpError(400, 'command_review_invalid', 'pick one');
-  return liked[0] ?? 'needs_info';
+  return liked[0] ?? 'archive';
 }
 
 /** Records the owner's verdict. Only Approve starts an agent: the repair job investigates, writes up and fixes. */
@@ -174,36 +177,13 @@ export async function answerReportApproval(
   const report = findReport(deps.db, decisionId.slice(PREFIX.length));
   if (report.gameId !== game.id) throw new HttpError(404, 'command_not_found');
   const verdict = verdictOf(body);
-  const excerpt = reportDescription(report.text).text.replace(/\s+/gu, ' ').trim().slice(0, 120);
-  const { claimed, notice } = deps.db.transaction(() => {
-    const claimed = deps.db
-      .update(schema.reports)
-      .set({ approval: VERDICTS[verdict] })
-      .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
-      .run().changes;
-    const notice =
-      claimed && verdict === 'needs_info'
-        ? insertNotification(deps.sqlite, {
-            userId: report.reporterId,
-            kind: 'report.needs_info',
-            title: 'More details needed',
-            body: 'Please file another bug report with more details.',
-            url: '/all',
-            data: { reportId: report.id, ...(excerpt ? { excerpt } : {}) },
-          })
-        : undefined;
-    return { claimed, notice };
-  });
+  // Archive only takes the report off the owner's list; the player is not told (#3386).
+  const claimed = deps.db
+    .update(schema.reports)
+    .set({ approval: VERDICTS[verdict] })
+    .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
+    .run().changes;
   if (!claimed) throw new HttpError(409, 'conflict');
-  if (notice) {
-    try {
-      void getNotifyRuntime(deps)
-        .deliverStored(notice)
-        .catch(() => undefined);
-    } catch {
-      // The durable inbox item remains available if the live notification service is unavailable.
-    }
-  }
   let jobId: string | undefined;
   if (verdict === 'approve') {
     const reopen = () =>

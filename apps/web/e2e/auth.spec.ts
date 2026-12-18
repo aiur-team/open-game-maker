@@ -6,11 +6,11 @@ test.use({ serviceWorkers: 'block' });
 
 const primaryActionGlow = /rgb\(148, 215, 66\) 0px 12px 30px -10px$/;
 
-test('Start goes straight to the magic-link sent state', async ({ page }) => {
+test('Play goes straight to the magic-link sent state', async ({ page }) => {
   await installAuthRoutes(page);
   await page.goto('/');
 
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(start).toHaveCSS('box-shadow', primaryActionGlow);
   await start.click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
@@ -25,14 +25,14 @@ test('Start goes straight to the magic-link sent state', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 });
 
-test('Start leads to Google when it is configured', async ({ page }) => {
+test('Play leads to Google when it is configured', async ({ page }) => {
   await installAuthRoutes(page, { google: true });
   await page.route('https://accounts.google.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Google</title>' }),
   );
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
   const google = page.getByRole('button', { name: 'Continue with Google' });
   expect((await google.boundingBox())!.height).toBeGreaterThanOrEqual(64);
@@ -54,7 +54,7 @@ test('a signed-in creator lands on the games screen without a GitHub step', asyn
   await installAuthRoutes(page, { signedIn: true, github: 'octocat' });
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   // Creators never connect GitHub: the instance operator installed the App on the instance repository once.
   await expect(page).toHaveURL(/\/all$/);
   await expect(page).not.toHaveURL(/\/connect\/github/);
@@ -116,6 +116,84 @@ test('leaving passkey enrollment aborts an in-flight verification request', asyn
   await expect(page).toHaveURL(/\/$/);
   releaseVerification();
   await expect(page).not.toHaveURL(/\/all$/);
+});
+
+test('Account refreshes the passkey list after enrollment succeeds', async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error('Playwright baseURL is required for the passkey test.');
+  const registration = { options: 0, verify: 0, rejectFirstVerify: true };
+  await installAuthRoutes(page, { signedIn: true, passkeys: [], passkeyRegistration: registration });
+  await installVirtualAuthenticator(page);
+  await page.route(
+    '**/auth/passkey/list-user-passkeys',
+    (route) => route.fulfill({ status: 503, json: { message: 'Temporarily unavailable' } }),
+    { times: 1 },
+  );
+
+  const accountUrl = new URL('/settings/account', baseURL);
+  accountUrl.hostname = 'localhost';
+  await page.goto(accountUrl.href);
+
+  const signIn = page.getByRole('region', { name: 'Sign-in' });
+  await expect(signIn.getByText('Email link', { exact: true })).toBeVisible();
+  await expect(signIn.getByText('kim@example.com', { exact: true })).toBeVisible();
+  await expect(signIn.getByText('Could not load passkeys.')).toBeVisible();
+  const add = signIn.getByRole('button', { name: 'Add a passkey' });
+  expect(registration).toMatchObject({ options: 0, verify: 0 });
+  await add.focus();
+  await expect(add).toBeFocused();
+  await add.press('Enter');
+  await expect(signIn.getByRole('alert')).toContainText('Password manager could not save the passkey.');
+  await expect(signIn.getByText('Could not load passkeys.')).toBeVisible();
+  expect(registration).toMatchObject({ options: 1, verify: 1 });
+
+  await add.click();
+  await expect(signIn.getByText('This phone', { exact: true })).toBeVisible();
+  await expect(signIn.getByRole('alert')).toHaveCount(0);
+  await expect(page).toHaveURL(accountUrl.href);
+  expect(registration).toMatchObject({ options: 2, verify: 2 });
+
+  await page.reload();
+  await expect(signIn.getByText('This phone', { exact: true })).toBeVisible();
+});
+
+test('Account keeps the email sign-in address when the provider does not offer passkeys', async ({ page }) => {
+  await installAuthRoutes(page, {
+    signedIn: true,
+    passkeyAvailable: false,
+    passkeys: [
+      { id: 'old-key', name: null, userId: 'u1' },
+      { id: 'other-key', name: 'Another account', userId: 'u2' },
+    ],
+  });
+  const providers = page.waitForResponse('**/auth/providers');
+  await page.goto('/settings/account');
+  await (await providers).finished();
+
+  const signIn = page.getByRole('region', { name: 'Sign-in' });
+  await expect(signIn.getByText('Email link', { exact: true })).toBeVisible();
+  await expect(signIn.getByText('kim@example.com', { exact: true })).toBeVisible();
+  await expect(signIn.getByText('Passkey', { exact: true })).toBeVisible();
+  await expect(signIn.getByText('Another account')).toHaveCount(0);
+  await expect(signIn.getByRole('button', { name: 'Add a passkey' })).toHaveCount(0);
+});
+
+test('Account offers to sign in again before adding a passkey with an older session', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  const optionsUrls: string[] = [];
+  await page.route('**/auth/passkey/generate-register-options?*', (route) => {
+    optionsUrls.push(route.request().url());
+    return route.fulfill({ status: 403, json: { code: 'SESSION_NOT_FRESH', message: 'Session is not fresh' } });
+  });
+  await page.goto('/settings/account');
+
+  const signIn = page.getByRole('region', { name: 'Sign-in' });
+  await expect(signIn.getByText('No passkeys yet', { exact: true })).toBeVisible();
+  await signIn.getByRole('button', { name: 'Add a passkey' }).click();
+  // The API refuses options for any other signed-in account before the passkey prompt opens.
+  expect(optionsUrls.map((url) => new URL(url).searchParams.get('context'))).toEqual(['u1']);
+  await signIn.getByRole('link', { name: 'Sign in again' }).click();
+  await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Faccount&reauth=1$/);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
 async function installVirtualAuthenticator(page: Page) {

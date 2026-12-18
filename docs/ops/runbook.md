@@ -370,6 +370,31 @@ recreate the ones the manifest lists with `ogm-env-init`.
 
 `bash ops/test/backup-restore.sh` runs the same drill against a `local:` target in temp directories (CI runs it).
 
+## Prod database: snapshot, replica and cutover
+
+`ops/bin/ogm-db` works on `$OGM_DATA_DIR/ogm.sqlite3` (`OGM_DATA_DIR` from the environment or `api.env`):
+
+```
+ogm-db snapshot --out <file>                 # online backup, integrity_check, foreign_key_check, <file>.manifest.json
+ogm-db restore <file> --data-dir <empty dir> # checks the manifest sha256, copies, runs the migrations
+ogm-db maintenance on|off|status             # API writes answer 503 while on; reads are served
+ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
+ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
+ogm-db replica-restore --data-dir <empty dir>
+ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+```
+
+The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
+`s3://<bucket>/<path>?endpoint=<host>` for an S3-compatible store), `LITESTREAM_ACCESS_KEY_ID` and
+`LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
+refuses a file whose counts differ.
+
+`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
+stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
+snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
+volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
+drills (CI runs both).
+
 ## Core bump
 
 `ogm-core-bump.timer` runs `services/core-bump` every 15 minutes (`OnBootSec=5min`, then every 15 minutes after that).
@@ -648,7 +673,7 @@ Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<a
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
-are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+are stored already archived. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
 change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
@@ -662,7 +687,7 @@ session carries agent proof for preview listing and design reads. See [Review Pl
 
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
 `--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
-games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+games, and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
@@ -803,7 +828,8 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 
    Changes to the games host, games/build API or games route also run `gm qa games-cache --game blobs --json` after a
    fresh QA session; its log is `~/.local/state/ogm/qa/games-cache/<sha>.log`, and a failed cache check appends an
-   attention line. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
+   attention line. Add `--browser webkit` to run the same check in WebKit (the iPhone engine) with an on-disk profile;
+   app API JSON such as `/api/v1/games` is reported beside the second-load budget, not counted in it. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 

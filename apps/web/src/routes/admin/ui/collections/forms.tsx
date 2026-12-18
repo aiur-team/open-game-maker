@@ -97,8 +97,8 @@ export const FORMS_COLLECTION: Collection = {
       demo: () => (
         <div className="g rim" style={{ display: 'grid', gap: 12, padding: 16 }}>
           <GlassBoardInput aria-label="Email" type="email" />
-          <GlassBoardButton className="go lg block">Send sign-in link</GlassBoardButton>
-          <GlassBoardButton className="lg block light">Use a passkey</GlassBoardButton>
+          <GlassBoardButton className="btn go lg block">Send sign-in link</GlassBoardButton>
+          <GlassBoardButton className="btn lg block light">Use a passkey</GlassBoardButton>
         </div>
       ),
     },

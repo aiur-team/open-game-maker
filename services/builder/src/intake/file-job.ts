@@ -11,7 +11,7 @@ import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } fro
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, plannerIssue } from './planner-issue.js';
 import { withJobDispatchLock } from './job-lock.js';
-import { renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
+import { creatorDefaultLabels, renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
 
 const DEFAULT_SWEEP_MS = 60_000;
@@ -364,7 +364,7 @@ export function createIntake(deps: IntakeDeps) {
         try {
           issue = await deps.issues.findByMarkers(repo, jobId, ticket.key);
           if (!issue) {
-            const labels = routingLabelsFor(ticket);
+            const labels = [...routingLabelsFor(ticket), ...creatorDefaultLabels(deps.db, found.job, rendered.labels)];
             await ensureRoutingLabels(labels);
             rendered.labels.push(...labels);
             try {

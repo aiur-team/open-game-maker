@@ -156,7 +156,7 @@ export function SignInScreen() {
 
   const passkeyButton = passkeyAvailable && (
     <GlassBoardButton
-      className="lg block light"
+      className="btn lg block light"
       type="button"
       disabled={pending !== null}
       onClick={() =>
@@ -196,7 +196,7 @@ export function SignInScreen() {
           <p className="si-lead">Access is by invitation. Request access.</p>
           <div className="si-stack">
             <GlassBoardButton
-              className="go lg block"
+              className="btn go lg block"
               type="button"
               disabled={pending !== null}
               onClick={() =>
@@ -236,7 +236,7 @@ export function SignInScreen() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </div>
-          <GlassBoardButton className="go lg block" disabled={pending !== null} type="submit">
+          <GlassBoardButton className="btn go lg block" disabled={pending !== null} type="submit">
             {pending === 'magic-link' ? 'Sending…' : 'Send sign-in link'}
           </GlassBoardButton>
         </div>

@@ -1,0 +1,1 @@
+Gas card: no 'Resets Fri 1 Jan' or 'Monthly' line. The fal ledger is a running total with a stop cap and never resets, so a reset date would be false; Kevin's decision (make it monthly, or keep it). Everything below the cards sits one line higher than the board as a result.
