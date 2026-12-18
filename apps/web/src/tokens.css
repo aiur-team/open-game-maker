@@ -116,7 +116,6 @@
   --catalogue-flag-name-shadow: rgba(0, 0, 0, 0.6);
   --catalogue-flag-composer: rgba(15, 14, 22, 0.55);
   --catalogue-flag-attach: rgba(242, 234, 214, 0.08);
-
   color-scheme: dark;
   --surface-page: #0f0e16;
   --surface-deep: #1d1b16;
@@ -137,6 +136,7 @@
   --paper-2: rgba(255, 255, 255, 0.06);
   --paper-3: rgba(255, 255, 255, 0.1);
   --canvas-row-fill: rgba(42, 40, 50, 0.72);
+  --canvas-pane-edge: linear-gradient(to bottom, #f2ead60d, #f2ead629 45%, #f2ead66b);
   --ink: #f2ead6;
   --ink-2: rgba(242, 234, 214, 0.82);
   --muted: rgba(242, 234, 214, 0.6);

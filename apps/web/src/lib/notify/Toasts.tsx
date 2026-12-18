@@ -113,6 +113,7 @@ function ReportNotice({ toast }: { toast: Toast }) {
   return (
     <GlassToast
       announce={false}
+      material="canvas"
       className="notify-playable"
       action={
         <div className="report-notice-actions">

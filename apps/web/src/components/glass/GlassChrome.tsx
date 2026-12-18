@@ -242,10 +242,18 @@ export function GlassToast({
   icon,
   action,
   announce = true,
+  material,
   children,
   ...props
-}: HTMLAttributes<HTMLDivElement> & { icon?: ReactNode; action?: ReactNode; announce?: boolean }) {
+}: HTMLAttributes<HTMLDivElement> & {
+  icon?: ReactNode;
+  action?: ReactNode;
+  announce?: boolean;
+  /** The UX canvas's plain `.pane` edge instead of the glass rim, for screens ported from a canvas board. */
+  material?: 'canvas';
+}) {
   const role = announce ? 'status' : undefined;
+  className = classes(material === 'canvas' ? 'ogm-pane-canvas' : undefined, className);
   if (!action) {
     return (
       <GlassPane {...props} strong role={role} className={classes('ogm-glass-toast', className)}>

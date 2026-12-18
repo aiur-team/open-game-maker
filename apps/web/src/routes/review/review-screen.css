@@ -48,6 +48,11 @@
   background: var(--glass-fill-strong);
 }
 
+/* The board's header is the fill alone: no pinned-nav scrim over it. */
+.review-screen-list-head::before {
+  content: none;
+}
+
 .review-screen-head h1 {
   flex: 1;
   min-width: 0;

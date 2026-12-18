@@ -59,6 +59,12 @@ it('does not restore a dismissed notice from a delayed unread response', async (
   const stack = container.querySelector('.notify-stack') as HTMLElement;
   const source = FakeEventSource.instances.at(-1)!;
   act(() => source.dispatchEvent(new MessageEvent('report.needs_info', { data: JSON.stringify(notice) })));
+  // ReportNeedsInfoPlayer draws the notice as the canvas's plain pane, not the glass rim (Kevin 12-17: copy the board).
+  expect(
+    within(stack)
+      .getByText(/Please describe it/)
+      .closest('.ogm-glass-pane'),
+  ).toHaveClass('ogm-pane-canvas');
   fireEvent.click(within(stack).getByRole('button', { name: 'Dismiss notification' }));
   await waitFor(() => expect(within(stack).queryByText(/Please describe it/)).toBeNull());
   await act(async () => release(json([notice])));
