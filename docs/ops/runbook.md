@@ -673,7 +673,7 @@ Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<a
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
-are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+are stored already archived. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
 change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
@@ -687,7 +687,7 @@ session carries agent proof for preview listing and design reads. See [Review Pl
 
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
 `--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
-games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+games, and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 

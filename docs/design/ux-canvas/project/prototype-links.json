@@ -1675,7 +1675,7 @@
    },
    {
     "sel": "button",
-    "text": "Decline",
+    "text": "Archive",
     "to": "ReportReviewNext"
    }
   ],
@@ -1691,7 +1691,7 @@
    },
    {
     "sel": "button",
-    "text": "Decline",
+    "text": "Archive",
     "to": "ReportReviewNext"
    }
   ],

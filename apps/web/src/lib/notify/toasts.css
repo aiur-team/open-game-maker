@@ -30,8 +30,3 @@
 .notify-playable {
   pointer-events: auto;
 }
-
-.report-notice-actions {
-  display: flex;
-  gap: 12px;
-}

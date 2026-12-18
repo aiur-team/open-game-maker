@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { GameCommand } from '@ogm/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,8 +24,7 @@ const command: GameCommand = {
   opened_at: '2026-12-14T12:00:00.000Z',
   options: [
     { id: 'approve', label: 'Approve' },
-    { id: 'decline', label: 'Decline' },
-    { id: 'needs_info', label: 'Needs info' },
+    { id: 'archive', label: 'Archive' },
   ],
   report: {
     reporter: { role: 'player', name: 'Maya' },
@@ -69,22 +68,37 @@ describe('bug report review', () => {
     expect(await screen.findByText('Copied')).toBeVisible();
   });
 
-  it('handles a text-only long report and reports the answer', async () => {
+  // Kevin 12-18: the owner approves or archives; there is no Decline and no asking the player for more info (#3386).
+  it('offers only Approve and Archive, and Archive starts no fix', async () => {
+    const onAnswered = vi.fn();
+    render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={onAnswered} />);
+    const actions = screen.getByText('Approve').closest('[data-decision-pending]') as HTMLElement;
+    expect(
+      within(actions)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Approve', 'Archive']);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText('Archived')).toBeVisible();
+    expect(screen.getByText('No fix will start.')).toBeVisible();
+    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'archive');
+    expect(onAnswered).toHaveBeenCalledWith('archive');
+  });
+
+  it('handles a text-only long report and reports that the request was sent', async () => {
     const onAnswered = vi.fn();
     const text = 'The goblin got stuck. '.repeat(80);
     const report = { ...command.report!, text, screenshot: undefined };
     render(<ReportReview gameId="g1" command={{ ...command, report }} onClose={vi.fn()} onAnswered={onAnswered} />);
-    expect(screen.getByRole('button', { name: 'Decline' }).closest('[data-decision-pending]')).not.toBeNull();
-    // Kevin 12-18 removed the ask-the-player flow: no Needs info answer even while the API still offers it (#3386).
-    expect(screen.queryByRole('button', { name: 'Needs info' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Archive' }).closest('[data-decision-pending]')).not.toBeNull();
     expect(screen.getByText(new RegExp(text.trim()))).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(await screen.findByText('Declined')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText('Archived')).toBeVisible();
     // The answered state heads with plain text, not a status pill (Kevin 12-17: copy the boards exactly).
-    expect(screen.getByRole('heading', { name: 'Declined' })).not.toHaveClass('ogm-status-done');
-    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'decline');
-    expect(onAnswered).toHaveBeenCalledWith('decline');
+    expect(screen.getByRole('heading', { name: 'Archived' })).not.toHaveClass('ogm-status-done');
+    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'archive');
+    expect(onAnswered).toHaveBeenCalledWith('archive');
   });
 
   it('leaves the actions available after a failed answer', async () => {
@@ -99,9 +113,9 @@ describe('bug report review', () => {
     answer.mockRejectedValueOnce(new ApiError(409, { error: 'conflict' }));
     const onAnswered = vi.fn();
     render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={onAnswered} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('Already answered')).toBeVisible();
-    expect(screen.queryByText('Declined')).toBeNull();
+    expect(screen.queryByText('Archived')).toBeNull();
     expect(onAnswered).toHaveBeenCalledWith('already_answered');
   });
 });

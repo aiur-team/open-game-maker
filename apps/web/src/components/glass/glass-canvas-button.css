@@ -44,8 +44,3 @@
   background: var(--canvas-row-fill);
   box-shadow: none;
 }
-
-/* The canvas's `.pane` edge (glass.css `--edge`): faint at the top, brighter at the bottom, instead of the glass rim. */
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-pane.ogm-pane-canvas::before {
-  background: var(--canvas-pane-edge);
-}

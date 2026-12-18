@@ -10,11 +10,11 @@ import { answerCommand, creatorCommandsQueryKey, gameCommandsQueryKey } from './
 import { GlowBackdrop } from './GlowBackdrop';
 import './report-review.css';
 
-export type ReportVerdict = 'approve' | 'decline' | 'already_answered';
+export type ReportVerdict = 'approve' | 'archive' | 'already_answered';
 type Verdict = Exclude<ReportVerdict, 'already_answered'>;
 const actions: { id: Verdict; label: string; meaning: string }[] = [
   { id: 'approve', label: 'Approve', meaning: 'Start a fix' },
-  { id: 'decline', label: 'Decline', meaning: 'Do not start a fix' },
+  { id: 'archive', label: 'Archive', meaning: 'Do not start a fix' },
 ];
 
 export function ReportReview({
@@ -110,7 +110,7 @@ export function ReportReview({
                 ? 'Already answered'
                 : (saved ?? sent) === 'approve'
                   ? 'Approved'
-                  : 'Declined'}
+                  : 'Archived'}
             </h2>
             <p>
               {(saved ?? sent) === 'already_answered'
