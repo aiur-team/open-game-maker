@@ -370,6 +370,31 @@ recreate the ones the manifest lists with `ogm-env-init`.
 
 `bash ops/test/backup-restore.sh` runs the same drill against a `local:` target in temp directories (CI runs it).
 
+## Prod database: snapshot, replica and cutover
+
+`ops/bin/ogm-db` works on `$OGM_DATA_DIR/ogm.sqlite3` (`OGM_DATA_DIR` from the environment or `api.env`):
+
+```
+ogm-db snapshot --out <file>                 # online backup, integrity_check, foreign_key_check, <file>.manifest.json
+ogm-db restore <file> --data-dir <empty dir> # checks the manifest sha256, copies, runs the migrations
+ogm-db maintenance on|off|status             # API writes answer 503 while on; reads are served
+ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
+ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
+ogm-db replica-restore --data-dir <empty dir>
+ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+```
+
+The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
+`s3://<bucket>/<path>?endpoint=<host>` for an S3-compatible store), `LITESTREAM_ACCESS_KEY_ID` and
+`LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
+refuses a file whose counts differ.
+
+`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
+stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
+snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
+volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
+drills (CI runs both).
+
 ## Core bump
 
 `ogm-core-bump.timer` runs `services/core-bump` every 15 minutes (`OnBootSec=5min`, then every 15 minutes after that).
