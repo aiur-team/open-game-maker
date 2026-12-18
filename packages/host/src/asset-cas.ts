@@ -7,10 +7,16 @@ const KEY_ROOT = 'https://cas.ogm.invalid/';
 const HASH = /^[0-9a-f]{64}$/u;
 const SHARED = /^a\/([0-9a-f]{64})\.[a-z0-9]{1,12}$/u;
 const MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+/** A ranged miss up to this size is fetched whole and stored; bigger media keeps streaming by range. */
+const WHOLE_FILE_BYTES = 16 * 1024 * 1024;
 export const PLAN_PATH = 'assets/cache-plan.json';
 
 /** The build's validated hash manifest: which hashes it may serve, and which request path names which hash. */
-export type PlanIndex = { hashes: ReadonlySet<string>; paths: ReadonlyMap<string, string> };
+export type PlanIndex = {
+  hashes: ReadonlySet<string>;
+  paths: ReadonlyMap<string, string>;
+  sizes: ReadonlyMap<string, number>;
+};
 export type CachedBlob = { body: ArrayBuffer; type: string };
 /** A miss this request will fetch: `save` stores its verified bytes, `release` lets waiting requests go on. */
 export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(): void };
@@ -18,49 +24,108 @@ export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(
 /** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
 const inflight = new Map<string, Promise<void>>();
 
+type LoadedPlan = { index: PlanIndex | null; body: ArrayBuffer; headers: Headers };
+type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
+
+/** An immutable build's plan never changes: one download per build per device, not one per frame (#3356). */
+async function loadPlan(
+  { gameId, buildId, maxBytes }: { gameId: string; buildId: string; maxBytes: number },
+  headers: Headers,
+  fetchFile: FetchFile,
+): Promise<LoadedPlan | null> {
+  const key = `${KEY_ROOT}plan/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}`;
+  const kept = await readPlan(key, gameId, buildId);
+  if (kept) return kept;
+  const planHeaders = new Headers(headers);
+  planHeaders.delete('range');
+  const response = await fetchFile(PLAN_PATH, planHeaders);
+  if (response.status !== 200 || Number(response.headers.get('content-length')) > maxBytes) {
+    void response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const body = await response.arrayBuffer();
+  const index = planIndex(body, gameId, buildId);
+  if (index) void storePlan(key, body.slice(0), response.headers);
+  return { index, body, headers: response.headers };
+}
+
 /**
- * One frame's view of the store. The plan is fetched once, with the frame's session and binding, and a stored file is
- * served only for a hash that plan lists. The game's own plan request is answered from that copy.
+ * WebKit reads audio and video by range, and a ranged miss passed through is never stored. A planned file small enough
+ * is fetched whole once, checked and stored, and the frame gets its range sliced from it (#3356).
+ */
+async function fetchWhole(
+  { path, size }: { path: string; size: number },
+  headers: Headers,
+  signal: AbortSignal,
+  fetchFile: FetchFile,
+  progress: (receivedBytes?: boolean) => void,
+): Promise<CachedBlob | null> {
+  const whole = new Headers(headers);
+  whole.delete('range');
+  const response = await fetchFile(path, whole, signal);
+  if (
+    response.status !== 200 ||
+    response.headers.get('x-ogm-transformed-integrity') !== 'identity' ||
+    (response.headers.has('content-length') && Number(response.headers.get('content-length')) !== size) ||
+    !response.body
+  ) {
+    void response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    received += next.value.byteLength;
+    if (received > size) {
+      void reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(next.value);
+    progress(true);
+  }
+  // A short body is not the planned file: the frame gets its range from the network instead.
+  if (received !== size) return null;
+  const body = new Uint8Array(received);
+  chunks.reduce((offset, chunk) => (body.set(chunk, offset), offset + chunk.byteLength), 0);
+  return { body: body.buffer, type: response.headers.get('x-ogm-asset-content-type') ?? '' };
+}
+
+/**
+ * One frame's view of the store. The plan comes from the device or, once per build, the network with the frame's session
+ * and binding, and a stored file is served only for a hash that plan lists. The game's own plan request is answered
+ * from that copy.
  */
 export function frameHashStore(
   scope: { gameId: string; buildId: string; maxBytes: number; previewTicket?: string; liveTicket?: string },
-  fetchPlan: (headers: Headers) => Promise<Response>,
+  fetchFile: FetchFile,
 ) {
-  const { gameId, buildId, maxBytes } = scope;
   // Review previews and live builds change in place; only immutable builds use the hash store.
   if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
-  let plan: Promise<{ index: PlanIndex | null; body: ArrayBuffer; headers: Headers } | null> | undefined;
-  const loadPlan = (headers: Headers) =>
-    (plan ??= (async () => {
-      const planHeaders = new Headers(headers);
-      planHeaders.delete('range');
-      const response = await fetchPlan(planHeaders);
-      if (response.status !== 200 || Number(response.headers.get('content-length')) > maxBytes) {
-        void response.body?.cancel().catch(() => undefined);
-        return null;
-      }
-      const body = await response.arrayBuffer();
-      return { index: planIndex(body, gameId, buildId), body, headers: response.headers };
-    })().catch(() => null));
+  let plan: Promise<LoadedPlan | null> | undefined;
   return async (
-    { path, range }: { path: string; range?: string },
+    { path, range, limit }: { path: string; range?: string; limit: number },
     headers: Headers,
     signal: AbortSignal,
+    progress: (receivedBytes?: boolean) => void = () => undefined,
   ): Promise<{ response?: Response; claim?: StoreClaim }> => {
-    const loaded = await loadPlan(headers);
+    const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
     if (!hash) return {};
     let cached = await readBlob(hash);
-    const pending = cached ? undefined : inflight.get(hash);
+    // A range never waits on another request's download: it would sit silent past the idle timeout. It streams instead.
+    const pending = cached || range ? undefined : inflight.get(hash);
     if (pending) {
       await pending;
       cached = await readBlob(hash);
     }
     if (cached) return { response: blobResponse(cached, range) };
     // A stopped request must not hold a claim nobody releases.
-    if (range || inflight.has(hash) || signal.aborted) return {};
+    if (inflight.has(hash) || signal.aborted) return {};
+    const size = loaded?.index?.sizes.get(hash);
+    if (range && !(size !== undefined && size <= Math.min(WHOLE_FILE_BYTES, limit))) return {};
     let resolve!: () => void;
     const stored = new Promise<void>((done) => (resolve = done));
     inflight.set(hash, stored);
@@ -69,16 +134,24 @@ export function frameHashStore(
       if (inflight.get(hash) === stored) inflight.delete(hash);
       resolve();
     };
-    return {
-      claim: {
-        save(body, type) {
-          saving = true;
-          // The frame gets its bytes without waiting for the write.
-          void storeBlob(hash, body.slice(0), type).finally(release);
-        },
-        release: () => saving || release(),
+    const claim = {
+      save(body: ArrayBuffer, type: string) {
+        saving = true;
+        // The frame gets its bytes without waiting for the write.
+        void storeBlob(hash, body.slice(0), type).finally(release);
       },
+      release: () => saving || release(),
     };
+    if (!range) return { claim };
+    try {
+      const blob = await fetchWhole({ path, size: size! }, headers, signal, fetchFile, progress);
+      // Anything unexpected (a transform, a wrong size) falls back to the ranged request, stored nowhere.
+      if (!blob) return {};
+      claim.save(blob.body, blob.type);
+      return { response: blobResponse(blob, range) };
+    } finally {
+      claim.release();
+    }
   };
 }
 
@@ -101,15 +174,18 @@ export function planIndex(body: ArrayBuffer, gameId: string, buildId: string): P
   const plan = new URL(PLAN_PATH, root);
   const published = `/g/${gameId}/${buildId}/`;
   const hashes = new Set<string>();
+  const sizes = new Map<string, number>();
   const paths = new Map<string, string>();
   const conflicts = new Set<string>();
   const add = (path: string, hash: string) => {
     if (paths.has(path) && paths.get(path) !== hash) conflicts.add(path);
     else paths.set(path, hash);
   };
-  for (const entry of entries as Array<{ url?: unknown; sha256?: unknown; sourcePath?: unknown }>) {
+  for (const entry of entries as Array<{ url?: unknown; sha256?: unknown; sourcePath?: unknown; bytes?: unknown }>) {
     if (typeof entry?.sha256 !== 'string' || !HASH.test(entry.sha256) || typeof entry.url !== 'string') continue;
     hashes.add(entry.sha256);
+    if (Number.isSafeInteger(entry.bytes) && (entry.bytes as number) >= 0)
+      sizes.set(entry.sha256, entry.bytes as number);
     try {
       if (typeof entry.sourcePath === 'string' && !entry.sourcePath.startsWith('/'))
         add(encodePath(new URL(entry.sourcePath, root).pathname.slice(1)), entry.sha256);
@@ -122,7 +198,7 @@ export function planIndex(body: ArrayBuffer, gameId: string, buildId: string): P
     }
   }
   for (const path of conflicts) paths.delete(path);
-  return { hashes, paths };
+  return { hashes, paths, sizes };
 }
 
 /** A request path maps to a hash only when this build's plan lists that hash. */
@@ -171,6 +247,39 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
     return true;
   } catch {
     return false;
+  }
+}
+
+const PLAN_HEADERS = ['content-type', 'x-ogm-asset-content-type', 'x-ogm-transformed-integrity'];
+
+/** A kept plan is served only while it is younger than a year and still parses. */
+async function readPlan(key: string, gameId: string, buildId: string) {
+  try {
+    const cache = await open();
+    const hit = await cache?.match(key);
+    if (!cache || !hit) return null;
+    const body = await hit.arrayBuffer();
+    const index = planIndex(body, gameId, buildId);
+    if (index && Date.now() - Number(hit.headers.get('x-ogm-stored-at')) < MAX_AGE_MS) {
+      const headers = new Headers();
+      for (const name of PLAN_HEADERS) if (hit.headers.has(name)) headers.set(name, hit.headers.get(name)!);
+      headers.set('content-length', String(body.byteLength));
+      return { index, body, headers };
+    }
+    await cache.delete(key);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function storePlan(key: string, body: ArrayBuffer, from: Headers): Promise<void> {
+  try {
+    const headers = new Headers({ 'x-ogm-stored-at': String(Date.now()) });
+    for (const name of PLAN_HEADERS) if (from.has(name)) headers.set(name, from.get(name)!);
+    await (await open())?.put(key, new Response(body, { headers }));
+  } catch {
+    // The next frame downloads the plan again.
   }
 }
 

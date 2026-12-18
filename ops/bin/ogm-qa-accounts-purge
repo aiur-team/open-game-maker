@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deletes every QA account except the fixed ones, with their games, sessions and grants, and declines the bug
+// Deletes every QA account except the fixed ones, with their games, sessions and grants, and archives the bug
 // reports any QA account filed (#2953). It backs the database up first. Without --apply it only prints what it would do.
 //
 // usage: ogm-qa-accounts-purge [--apply]
@@ -95,7 +95,7 @@ const reports = db
 console.log(`keep: ${qa.filter((email) => fixed.has(email)).join(', ') || 'none yet'}`);
 console.log(`delete ${doomed.length} account(s): ${doomed.join(', ') || 'none'}`);
 console.log(`delete ${games.length} game(s): ${games.map((g) => `${g.title} (${g.id})`).join(', ') || 'none'}`);
-console.log(`decline ${reports} pending QA bug report(s)`);
+console.log(`archive ${reports} pending QA bug report(s)`);
 if (!apply) {
   console.log('dry run; pass --apply to do it');
   db.close();
@@ -108,7 +108,7 @@ console.log(`backup ${backup}`);
 
 db.transaction(() => {
   run(
-    `UPDATE reports SET approval = 'declined' WHERE approval = 'pending' AND reporter_id IN (${marks(qaIds)})`,
+    `UPDATE reports SET approval = 'archived' WHERE approval = 'pending' AND reporter_id IN (${marks(qaIds)})`,
     qaIds,
   );
   // Every QA session ends, the kept accounts' too: the next run mints short ones. Passkeys and devices go with them.

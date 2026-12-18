@@ -66,7 +66,7 @@ test('the tunnel preview signs in with an emailed code and plays a staging game 
   browserName,
 }) => {
   test.setTimeout(600_000);
-  const stack = await startDirectOriginSystem(true, true);
+  const stack = await startDirectOriginSystem(true, false, true);
   let proxy: Server | undefined;
   try {
     proxy = await startProxy(stack.edgePort);

@@ -4,6 +4,13 @@ import { GM_PAUSE_EVENT, GM_PAUSED_FLAG } from '../unlock.js';
 
 import { importedFixtureBackend, type ImportedFixtureKind } from './imported-backend.js';
 
+/** Two of the scheduler's 10 ms pumps. */
+const PUMP_SETTLE_MS = 25;
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function setup(kind: ImportedFixtureKind) {
   const graph = createAudioGraph(window);
   const analyser = graph.context.createAnalyser();
@@ -25,9 +32,21 @@ function setup(kind: ImportedFixtureKind) {
     importedFixtureBackend(kind, './sine.mp3'),
   );
   window.__imported = {
-    rms() {
-      analyser.getFloatTimeDomainData(samples);
-      return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+    /**
+     * RMS of one analyser window the scheduler played without an underrun. A main-thread stall leaves silence (or a
+     * late, overlapping block) in the window; the next pump counts it, so a reading is kept only when the count holds
+     * from a window before the read until two pumps after it.
+     */
+    async rms() {
+      const windowMs = (1000 * samples.length) / graph.context.sampleRate;
+      for (;;) {
+        const underruns = player.metrics().underruns;
+        await delay(windowMs + PUMP_SETTLE_MS);
+        analyser.getFloatTimeDomainData(samples);
+        const level = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+        await delay(PUMP_SETTLE_MS);
+        if (player.metrics().underruns === underruns) return level;
+      }
     },
     settings(mute, value) {
       player.applySettings({ mute, volume: value, musicVolume: value });
@@ -54,7 +73,7 @@ function setup(kind: ImportedFixtureKind) {
 declare global {
   interface Window {
     __imported: {
-      rms(): number;
+      rms(): Promise<number>;
       settings(mute: boolean, value: number): void;
       pause(paused: boolean): void;
       hidden(hidden: boolean): void;
