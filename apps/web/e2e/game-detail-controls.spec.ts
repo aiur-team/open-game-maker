@@ -249,5 +249,10 @@ for (const size of [
         }),
       ).toBe(true);
     }
+    // Kevin 12-17: Edit is the board's glassy pill, its gold edge with no white glass rim (GamesOpen.dc.html:153).
+    const edgeAndRim = await page
+      .getByRole('button', { name: 'Edit', exact: true })
+      .evaluate((element) => ['::before', '::after'].map((part) => getComputedStyle(element, part).content));
+    expect(edgeAndRim).toEqual(['""', 'none']);
   });
 }

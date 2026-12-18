@@ -248,6 +248,7 @@ export function GameDetail({
               tone="glassy"
               accent="create"
               size="lg"
+              rim="tone"
               className="games-edit"
               aria-label="Edit"
               onClick={onEdit}

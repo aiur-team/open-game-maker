@@ -7,18 +7,3 @@
 .games-screen .games-plays-pill {
   background: var(--ogm-glass-card-fill-hi);
 }
-
-/* The opened game's Edit pill, as the board draws a glassy pill: no white glass rim, the gold edge instead
-   (docs/design/ux-canvas/project/glass.css:46, :83, :240). A transparent border keeps it as wide as Play. */
-.games-screen .games-spotlight-actions > .games-edit.ogm-tone-glassy {
-  border-color: transparent;
-}
-
-.games-screen .games-spotlight-actions > .games-edit.ogm-tone-glassy::before {
-  inset: -1px;
-  content: '';
-}
-
-.games-screen .games-spotlight-actions > .games-edit.ogm-tone-glassy::after {
-  content: none;
-}
