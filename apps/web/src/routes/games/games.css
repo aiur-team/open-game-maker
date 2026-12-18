@@ -581,14 +581,9 @@
   }
 }
 
-.game-demo-pill,
-.game-imported-pill {
+.game-demo-pill {
   position: absolute;
   z-index: 4;
   right: 12px;
   bottom: 12px;
-}
-
-.game-demo-pill ~ .game-imported-pill {
-  bottom: 44px;
 }

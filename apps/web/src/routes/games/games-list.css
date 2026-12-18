@@ -140,6 +140,16 @@
   z-index: 5;
 }
 
+.games-screen .game-imported-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+
+.games-screen .game-demo-pill ~ .game-imported-pill {
+  bottom: 44px;
+}
+
 /* The opened game */
 .games-screen .games-grid [role='gridcell'].is-selected > .game-cell-tile {
   opacity: 0;
