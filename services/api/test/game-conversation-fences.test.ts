@@ -151,3 +151,33 @@ it('leaves a turn claimed by another process alone until the claim goes stale', 
   const row = deps.db.select().from(turns).where(eq(turns.id, 'turn-restart')).get();
   expect(row?.answerClaim?.startsWith(GENERATION)).toBe(true);
 });
+
+// A repeat that lands after the model answered but before the reply is saved must wait for it, not ask again.
+it('answers a repeated send once even when the adapter does not share answers', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const answer = vi.fn(async () => {
+    await gate;
+    return { reply: 'Hello!' };
+  });
+  const { send } = await setup(answer);
+  const first = send('same', 'hi');
+  const second = send('same', 'hi');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  expect([a.status, b.status]).toEqual([200, 200]);
+  expect((await b.json()).reply).toBe('Hello!');
+  expect(answer).toHaveBeenCalledOnce();
+});
+
+// A turn whose answer failed may still have spent, so it counts toward the cap; retrying that same turn still works.
+it('counts failed turns toward the daily cap', async () => {
+  const answer = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ reply: 'Back again.' });
+  const { deps, send } = await setup(answer);
+  deps.config.gameConversationDailyTurns = 1;
+  expect((await send('one', 'a')).status).toBe(502);
+  expect((await send('two', 'b')).status).toBe(429);
+  expect((await send('one', 'a')).status).toBe(200);
+  expect(answer).toHaveBeenCalledTimes(2);
+});

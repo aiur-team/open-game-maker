@@ -5,7 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { gameFacts } from './facts.js';
 import { createHeadlessConversation } from './headless.js';
 import { chargeTurn } from './store.js';
-import { parseBackends, transportFor, type Backend } from './transports.js';
+import { loginIdentity, parseBackends, transportFor, type Backend } from './transports.js';
 
 // Read only where the conversation routes mount (the studio role); the prod API never calls `setup`.
 export const conversationEnvSpec = {
@@ -38,5 +38,6 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
     facts: (gameId) => gameFacts(deps, gameId),
     charge: (turnId, microUsd) => chargeTurn(deps.db, turnId, microUsd),
     log: deps.log,
+    identity: backends.flatMap(loginIdentity),
   });
 }

@@ -19,9 +19,9 @@ import { ConversationAnswer, WorkProposal, type GameConversationScope } from './
 import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit, readRecord } from './creator-edit.js';
 import {
-  answeredSince,
   beginTurn,
   claimAnswer,
+  claimedSince,
   history,
   presentTurn,
   readTurn,
@@ -55,6 +55,9 @@ const messageBody = z
 const TURN_TIMEOUT_MS = 60_000;
 const RECENT_TURNS = 10;
 const DAY_MS = 24 * 60 * 60_000;
+// Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
+// waits for that reply instead of asking the model again.
+const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 
 function allowTurn(deps: AppDeps, userId: string) {
@@ -164,37 +167,58 @@ export default new Hono<ApiBindings>()
     const turn = beginTurn(deps.db, thread, requestId, message);
     if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
     if (turn.reply) return c.json(present(deps, await fileOwnerEdit(c, ctx, turn, view)));
+    let answering = answeringByApp.get(deps);
+    if (!answering) answeringByApp.set(deps, (answering = new Map()));
+    const earlier = answering.get(turn.id);
+    if (earlier) {
+      await earlier;
+      const done = readTurn(deps.db, thread, turn.id);
+      if (!done?.reply) throw new HttpError(502, 'conversation_reply_unavailable');
+      return c.json(present(deps, await fileOwnerEdit(c, ctx, done, view)));
+    }
     const cap = deps.config.gameConversationDailyTurns;
-    if (cap && answeredSince(deps.db, principal.userId, new Date(Date.now() - DAY_MS).toISOString()) >= cap)
+    const since = new Date(Date.now() - DAY_MS).toISOString();
+    if (cap && claimedSince(deps.db, principal.userId, since, turn.id) >= cap)
       throw new HttpError(429, 'conversation_daily_limit');
     // Reserved before any model call: an answer another API process started may still be spending.
     if (!claimAnswer(deps.db, thread, turn.id, TURN_TIMEOUT_MS + 15_000))
       throw new HttpError(409, 'conversation_turn_in_progress');
-    let answer: z.output<typeof ConversationAnswer>;
+    let release!: () => void;
+    answering.set(turn.id, new Promise<void>((resolve) => (release = resolve)));
     try {
-      answer = ConversationAnswer.parse(
-        await adapter.answer({
-          threadKey: threadKey(thread),
-          turnId: turn.id,
-          gameId: thread.gameId,
-          scope,
-          message: turn.message,
-          sentAt: turn.sentAt,
-          recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
-          ...(view ? { view } : {}),
-          signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
-        }),
-      );
-      if (answer.proposal && JSON.stringify(answer.proposal).length > 32_000)
-        throw new Error('conversation_proposal_too_large');
-    } catch {
-      throw new HttpError(502, 'conversation_reply_unavailable');
+      return await answerTurn();
+    } finally {
+      answering.delete(turn.id);
+      release();
     }
-    // The provider may take time. Check that the caller still has access to this exact thread.
-    await refreshPrincipal(c, principal.userId);
-    if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
-    const saved = saveAnswer(deps.db, thread, turn.id, answer);
-    return c.json(present(deps, await fileOwnerEdit(c, threadFor(c, branch), saved, view)));
+
+    async function answerTurn() {
+      let answer: z.output<typeof ConversationAnswer>;
+      try {
+        answer = ConversationAnswer.parse(
+          await adapter.answer({
+            threadKey: threadKey(thread),
+            turnId: turn.id,
+            gameId: thread.gameId,
+            scope,
+            message: turn.message,
+            sentAt: turn.sentAt,
+            recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
+            ...(view ? { view } : {}),
+            signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+          }),
+        );
+        if (answer.proposal && JSON.stringify(answer.proposal).length > 32_000)
+          throw new Error('conversation_proposal_too_large');
+      } catch {
+        throw new HttpError(502, 'conversation_reply_unavailable');
+      }
+      // The provider may take time. Check that the caller still has access to this exact thread.
+      await refreshPrincipal(c, principal.userId);
+      if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
+      const saved = saveAnswer(deps.db, thread, turn.id, answer);
+      return c.json(present(deps, await fileOwnerEdit(c, threadFor(c, branch), saved, view)));
+    }
   })
   .post(`${path}/:turnId/confirm`, async (c) => {
     const { branch } = parseQuery(c, sendQuery);

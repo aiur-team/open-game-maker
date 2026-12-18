@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import type { ConversationAnswer } from './adapter.js';
@@ -76,12 +76,17 @@ export function recentTurns(db: Db, thread: Thread, beforeSeq: number, limit: nu
     .reverse() as { message: string; reply: string }[];
 }
 
-/** How many of a user's turns, in any game, got an answer since `since` (ISO time): the daily turn cap. */
-export function answeredSince(db: Db, userId: string, since: string): number {
+/**
+ * How many of a user's other turns, in any game, were sent since `since` (ISO time) and reached a model: the daily turn
+ * cap. A turn counts once claimed, so turns still in flight and turns whose answer failed count too.
+ */
+export function claimedSince(db: Db, userId: string, since: string, exceptId: string): number {
   return db
     .select({ count: sql<number>`count(*)` })
     .from(turns)
-    .where(and(eq(turns.userId, userId), gte(turns.repliedAt, since)))
+    .where(
+      and(eq(turns.userId, userId), gte(turns.sentAt, since), isNotNull(turns.answerClaim), ne(turns.id, exceptId)),
+    )
     .get()!.count;
 }
 

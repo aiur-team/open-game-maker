@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { LogLine } from '../app/types.js';
 import { ConversationAnswer, type GameConversationAdapter } from './adapter.js';
 import type { GameFacts } from './facts.js';
-import { BackendRefused, type Transport } from './transports.js';
+import { BackendFailed, BackendRefused, type Transport } from './transports.js';
 
 type Answer = z.output<typeof ConversationAnswer>;
 type Input = Parameters<GameConversationAdapter['answer']>[0];
@@ -97,6 +97,25 @@ export const redact = (text: string) =>
     .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/gu, '[hidden]')
     .replace(/(?:\/home|\/Users|\/root|\/tmp)\/[^\s"'\\]*/gu, '[hidden]');
 
+// Lowercase letters and digits only, with spelled-out "at" and "dot" dropped: "K e v i n at mail dot com" squashes the
+// same as "kevin@mail.com", so an answer cannot slip a login past the check by spacing or spelling it.
+const squash = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\b(?:at|dot)\b/gu, '')
+    .replace(/[^a-z0-9]/gu, '');
+
+/** True when the answer contains a login email's name part (or the whole email) or a login's full name. */
+export function revealsLogin(answer: Answer, identity: string[]): boolean {
+  const text = squash(JSON.stringify(answer));
+  return identity.some((value) => {
+    const local = value.includes('@') ? squash(value.split('@')[0] ?? '') : '';
+    const whole = squash(value);
+    if (local.length >= 4 && text.includes(local)) return true;
+    return (value.includes('@') || /\s/u.test(value.trim())) && whole.length >= 6 && text.includes(whole);
+  });
+}
+
 export function parseAnswer(text: string, scope: Input['scope']): Answer | null {
   const parsed = ConversationAnswer.safeParse(firstObject(redact(text)));
   if (!parsed.success) return null;
@@ -115,6 +134,8 @@ export function createHeadlessConversation(options: {
   facts: (gameId: string) => Promise<GameFacts>;
   charge: (turnId: string, microUsd: number) => void;
   log: (line: LogLine) => void;
+  /** The backend logins' emails and names: an answer that spells one out, in any form, is withheld. */
+  identity?: string[];
 }): GameConversationAdapter {
   const inflight = new Map<string, Promise<Answer>>();
   const threads = new Map<string, Promise<unknown>>();
@@ -130,8 +151,17 @@ export function createHeadlessConversation(options: {
         );
         return text;
       } catch (error) {
-        // Only a certain refusal moves on: after a timeout or crash the call may have spent, so the turn fails instead.
-        if (input.signal.aborted || !(error instanceof BackendRefused)) throw error;
+        // Only a certain refusal moves on: after a timeout or crash the call may have spent, so the turn fails instead,
+        // charged what the CLI reported or, failing that, the prompt's estimate.
+        if (input.signal.aborted || !(error instanceof BackendRefused)) {
+          options.charge(
+            input.turnId,
+            error instanceof BackendFailed && error.costUsd !== undefined
+              ? error.costUsd * 1_000_000
+              : estimateMicroUsd(prompt.length),
+          );
+          throw error;
+        }
         last = error;
         options.log({ event: 'conversation_backend_failed', backend: transport.name, error: (error as Error).name });
       }
@@ -139,7 +169,7 @@ export function createHeadlessConversation(options: {
     throw last;
   }
 
-  async function answer(input: Input): Promise<Answer> {
+  async function parsed(input: Input): Promise<Answer> {
     const prompt = buildPrompt(input, await options.facts(input.gameId));
     const first = parseAnswer(await ask(input, prompt), input.scope);
     if (first) return first;
@@ -147,6 +177,13 @@ export function createHeadlessConversation(options: {
     const second = parseAnswer(await ask(input, retry), input.scope);
     if (second) return second;
     options.log({ event: 'conversation_answer_unparsed', gameId: input.gameId });
+    return { reply: APOLOGY };
+  }
+
+  async function answer(input: Input): Promise<Answer> {
+    const result = await parsed(input);
+    if (!revealsLogin(result, options.identity ?? [])) return result;
+    options.log({ event: 'conversation_answer_withheld', gameId: input.gameId });
     return { reply: APOLOGY };
   }
 

@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
-import { APOLOGY, createHeadlessConversation, parseAnswer } from '../src/game-conversation/headless.js';
+import { APOLOGY, createHeadlessConversation, parseAnswer, revealsLogin } from '../src/game-conversation/headless.js';
 import {
+  BackendFailed,
   BackendRefused,
   claudeTransport,
   codexTransport,
@@ -200,6 +201,35 @@ describe('createHeadlessConversation backends and turns', () => {
   });
 });
 
+describe('login privacy and spent failures', () => {
+  const identity = ['its.owner@mail.example', 'Pat Q Owner'];
+
+  // The CLI shows the model its login; a player who coaxes it into spelling the address out still gets nothing.
+  it('withholds an answer that spells out a login email or full name in any form', async () => {
+    for (const reply of ['Ask i t s . o w n e r at mail dot example', 'ITS-OWNER (at) mail', 'You are pat q. owner!'])
+      expect(revealsLogin({ reply }, identity)).toBe(true);
+    expect(revealsLogin({ reply: 'Owners can add mail to the game.' }, identity)).toBe(false);
+    const transport = replying(JSON.stringify({ reply: 'The login is its owner at mail dot example' }));
+    const conversation = createHeadlessConversation({
+      transports: [transport],
+      facts: async () => ({ title: 'Blobs' }),
+      charge: vi.fn(),
+      log: vi.fn(),
+      identity,
+    });
+    expect(await conversation.answer(input({ scope: play }))).toEqual({ reply: APOLOGY });
+  });
+
+  it('charges a failure that spent and does not fail over', async () => {
+    const fenced: Transport = { name: 'claude', run: vi.fn().mockRejectedValue(new BackendFailed('x', 0.06)) };
+    const second = replying('{"reply":"From Codex."}');
+    const { conversation, charge } = adapter([fenced, second]);
+    await expect(conversation.answer(input())).rejects.toBeInstanceOf(BackendFailed);
+    expect(charge).toHaveBeenCalledExactlyOnceWith('turn-1', 60_000);
+    expect(second.run).not.toHaveBeenCalled();
+  });
+});
+
 describe('CLI transports', () => {
   const dirs: string[] = [];
   afterAll(async () => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
@@ -253,6 +283,13 @@ describe('CLI transports', () => {
     await expect(claudeTransport({ kind: 'claude' }, error.bin).run('p', AbortSignal.timeout(5_000))).rejects.toThrow(
       BackendRefused,
     );
+    // The budget fence stops a turn that already spent: that is a failure to charge, never a refusal to fail over.
+    const fenced = await fakeBin(`printf '{"is_error":true,"subtype":"error_max_budget_usd","total_cost_usd":0.06}'`);
+    const spent = await claudeTransport({ kind: 'claude' }, fenced.bin)
+      .run('p', AbortSignal.timeout(5_000))
+      .catch((e: unknown) => e);
+    expect(spent).toBeInstanceOf(BackendFailed);
+    expect(spent).toMatchObject({ costUsd: 0.06 });
     await expect(
       claudeTransport({ kind: 'claude' }, '/nonexistent/claude').run('p', AbortSignal.timeout(5_000)),
     ).rejects.toThrow(BackendRefused);
@@ -278,7 +315,8 @@ describe('CLI transports', () => {
     const args = (await readFile(join(dir, 'args'), 'utf8')).split('\n');
     expect(args[args.indexOf('--sandbox') + 1]).toBe('read-only');
     expect(args).toContain('--ignore-user-config');
-    expect(args[args.indexOf('shell_tool') - 1]).toBe('--disable');
+    for (const feature of ['shell_tool', 'unified_exec', 'view_image'])
+      expect(args[args.indexOf(feature) - 1]).toBe('--disable');
   });
 
   it('kills a hung CLI at the deadline', async () => {

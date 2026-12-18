@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,6 +13,17 @@ export type Transport = {
 /** The backend certainly produced no answer (it could not start or reported its own refusal, such as a usage floor). */
 export class BackendRefused extends Error {
   override name = 'BackendRefused';
+}
+
+/** The call failed after the model may have run; `costUsd` is what the CLI reported spending, when it did. */
+export class BackendFailed extends Error {
+  override name = 'BackendFailed';
+  constructor(
+    message: string,
+    readonly costUsd?: number,
+  ) {
+    super(message);
+  }
 }
 
 export type Backend = { kind: 'claude' | 'codex'; home?: string };
@@ -62,7 +74,17 @@ export function runCli(
     let settled = false;
     const stop = () => {
       try {
-        if (child.pid) process.kill(-child.pid, 'SIGTERM');
+        if (!child.pid) return;
+        process.kill(-child.pid, 'SIGTERM');
+        // A hook that ignores SIGTERM must not outlive the turn.
+        const pid = child.pid;
+        setTimeout(() => {
+          try {
+            process.kill(-pid, 'SIGKILL');
+          } catch {
+            /* already gone */
+          }
+        }, 3_000).unref();
       } catch {
         /* already gone */
       }
@@ -149,6 +171,9 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
         } catch {
           throw new Error('claude_turn_failed');
         }
+        // A refusal such as a usage floor costs nothing; an error that spent (the budget fence) is no refusal.
+        const cost = typeof out.total_cost_usd === 'number' ? out.total_cost_usd : 0;
+        if (out.is_error && cost > 0) throw new BackendFailed('claude_turn_failed', cost);
         if (out.is_error) throw new BackendRefused('claude_turn_refused');
         if (typeof out.result !== 'string') throw new Error('claude_turn_failed');
         return {
@@ -162,7 +187,18 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
 // A read-only sandbox still lets the shell read any file the API user can (its env secrets included), so the shell
 // and every other agent feature is off: the model only writes its answer. No config.toml, so no MCP servers either,
 // and no AGENTS.md from whatever repository the scratch directory sits in.
-const CODEX_OFF = ['shell_tool', 'apps', 'plugins', 'computer_use', 'browser_use', 'in_app_browser', 'multi_agent'];
+const CODEX_OFF = [
+  'shell_tool',
+  'unified_exec',
+  'view_image',
+  'image_generation',
+  'apps',
+  'plugins',
+  'computer_use',
+  'browser_use',
+  'in_app_browser',
+  'multi_agent',
+];
 
 export function codexTransport(backend: Backend, bin = 'codex'): Transport {
   return {
@@ -199,6 +235,38 @@ export function codexTransport(backend: Backend, bin = 'codex'): Transport {
         return { text };
       }),
   };
+}
+
+function readJson(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The login's own email and name, which its CLI shows the model and no chat answer may repeat. */
+export function loginIdentity(backend: Backend): string[] {
+  if (backend.kind === 'claude') {
+    const file = backend.home ? join(backend.home, '.claude.json') : join(homedir(), '.claude.json');
+    const account = (readJson(file) as { oauthAccount?: Record<string, unknown> } | undefined)?.oauthAccount;
+    return [account?.emailAddress, account?.fullName, account?.displayName].filter(
+      (value): value is string => typeof value === 'string' && value.length > 0,
+    );
+  }
+  const auth = readJson(join(backend.home ?? join(homedir(), '.codex'), 'auth.json')) as
+    { tokens?: { id_token?: unknown } } | undefined;
+  const token = auth?.tokens?.id_token;
+  if (typeof token !== 'string') return [];
+  try {
+    const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as {
+      email?: unknown;
+      name?: unknown;
+    };
+    return [claims.email, claims.name].filter((value): value is string => typeof value === 'string' && value !== '');
+  } catch {
+    return [];
+  }
 }
 
 export function transportFor(backend: Backend): Transport {
