@@ -5,7 +5,7 @@ import type { AssetsLock, LockEntry } from '@ogm/contracts';
 import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
 import { derivativeFailures } from '@ogm/game-repo-template';
 
-import { checkedGameInventory } from '../../../asset-inventory.js';
+import { checkedGameInventory, hasGameInventory, hostGameAssets } from '../../../asset-inventory.js';
 import type { GmContext } from '../../../command.js';
 import { entrySource, isLibraryVendor } from '../../../resolve.js';
 import { assertNoSymlinks } from './files.js';
@@ -81,15 +81,22 @@ export async function vendoredFailures(
   }
   if (failures.length) return failures;
   try {
-    const { inventory } = await checkedGameInventory(cwd, assetsRoot, {
-      stagedRoot: options.stagedAssetsRoot,
-      committedRoot: options.inventorySourceRoot,
-    });
-    const sources = inventorySources(inventory);
-    for (const { entry, detail } of derivativeFailures(lock.assets, [], sources)) {
-      failures.push({ id: entry.id, message: detail });
+    let checked: { sources: ReturnType<typeof inventorySources>; matches: Iterable<string> } | null;
+    if (await hasGameInventory(cwd)) {
+      const { inventory } = await checkedGameInventory(cwd, assetsRoot, {
+        stagedRoot: options.stagedAssetsRoot,
+        committedRoot: options.inventorySourceRoot,
+      });
+      checked = { sources: inventorySources(inventory), matches: inventoryMatches(inventory, hashes, vendored) };
+    } else {
+      checked = await hostGameAssets(cwd, assetsRoot, lock.assets, options.stagedAssetsRoot);
     }
-    for (const hash of inventoryMatches(inventory, hashes, vendored)) libraryHashes.add(hash);
+    if (checked) {
+      for (const { entry, detail } of derivativeFailures(lock.assets, [], checked.sources)) {
+        failures.push({ id: entry.id, message: detail });
+      }
+      for (const hash of checked.matches) if (hashes.has(hash)) libraryHashes.add(hash);
+    }
   } catch (error) {
     return [
       { id: 'assets.lock.json', message: error instanceof Error ? error.message : 'asset inventory unavailable' },
