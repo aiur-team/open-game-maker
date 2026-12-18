@@ -1,4 +1,5 @@
 import { publicApiNames } from './public-api-names.js';
+import { OGM_API_ENV_NAMES } from './names-api.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
@@ -27,15 +28,7 @@ export type EnvName = {
 };
 
 export const OGM_ENV_NAMES: readonly EnvName[] = [
-  { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
-  { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
-  { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
-  {
-    name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
-    unit: 'api',
-    kind: 'int',
-    doc: 'maximum new games per tester per local day (default 1)',
-  },
+  ...OGM_API_ENV_NAMES,
   {
     name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT',
     unit: 'api',
