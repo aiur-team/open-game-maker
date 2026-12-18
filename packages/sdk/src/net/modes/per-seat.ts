@@ -678,7 +678,7 @@ export class PerSeatMode {
     diagnostics.inputGaps = this.rings.inputGaps;
     diagnostics.lateInputs = this.rings.lateInputs;
     diagnostics.clockOffsetMs = this.clock.offsetMs;
-    diagnostics.localResponseMs = 0;
+    diagnostics.localResponseMs = Math.round((this.inputDelayTicks * 1000) / 60);
     diagnostics.remoteUpdateMs =
       this.lastRemoteUpdateMs === 0 ? 0 : Math.max(0, Math.round(this.options.now() - this.lastRemoteUpdateMs));
     diagnostics.recoveries = this.recovery.recoveries;

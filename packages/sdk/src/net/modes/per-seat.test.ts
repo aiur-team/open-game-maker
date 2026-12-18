@@ -66,9 +66,9 @@ describe('per-seat authority mode', () => {
           expect(step.frames.filter((frame) => frame.playerIndex === seat).length).toBe(1);
         }
       }
-      // The measurement itself never moves with RTT: there is no round trip in the path.
-      expect(loopback.stats(0).localResponseMs).toBe(0);
-      expect(loopback.stats(1).localResponseMs).toBe(0);
+      // The input delay (3 ticks) and nothing else: there is no round trip in the path.
+      expect(loopback.stats(0).localResponseMs).toBe(50);
+      expect(loopback.stats(1).localResponseMs).toBe(50);
     }
   });
 

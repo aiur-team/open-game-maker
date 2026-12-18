@@ -14,10 +14,15 @@ export class Reconstructions {
   /** Captures each seat's slice JSON-normalised, the same shape a received slice has after decoding. */
   record(tick: number, seats: readonly { seat: number }[]): void {
     for (const { seat } of seats) {
-      const state = this.capture(seat);
-      if (state === undefined) continue;
+      let held: unknown;
+      try {
+        held = JSON.parse(JSON.stringify(this.capture(seat)) ?? 'null') as unknown;
+      } catch {
+        continue; // the publish path reports a slice that cannot be encoded; a missing entry just never matches
+      }
+      if (held === null) continue;
       const ticks = this.held.get(seat) ?? new Map<number, unknown>();
-      ticks.set(tick, JSON.parse(JSON.stringify(state)) as unknown);
+      ticks.set(tick, held);
       for (const key of ticks.keys()) if (key < tick - HISTORY_TICKS) ticks.delete(key);
       this.held.set(seat, ticks);
     }
