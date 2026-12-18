@@ -57,7 +57,7 @@ function recordImport(deps: Deps, gameId: string, name: string) {
     .run();
 }
 
-function attachCheckout(deps: Deps, slug: string, name: string, recipe: boolean) {
+function attachCheckout(deps: Deps, slug: string, name: string, recipe: boolean, port: number) {
   const checkout = testTempDir('imported-tag-');
   if (recipe) writeFileSync(join(checkout, 'ogm.import-recipe.json'), '{}');
   deps.db
@@ -68,7 +68,7 @@ function attachCheckout(deps: Deps, slug: string, name: string, recipe: boolean)
       checkoutPath: checkout,
       unit: 'fixture',
       envFile: '/fixture',
-      port: 34567,
+      port,
       status: 'stopped',
       createdAt: '2026-12-15T12:00:00.000Z',
     })
@@ -82,9 +82,9 @@ it('flags imported games in the library list and leaves native games unflagged',
   const recorded = repoGame(deps, 'recorded-import');
   recordImport(deps, recorded.id, 'recorded-import');
   const committed = repoGame(deps, 'committed-import');
-  attachCheckout(deps, committed.slug!, 'committed-import', true);
+  attachCheckout(deps, committed.slug!, 'committed-import', true, 34567);
   const native = repoGame(deps, 'native-game');
-  attachCheckout(deps, native.slug!, 'native-game', false);
+  attachCheckout(deps, native.slug!, 'native-game', false, 34568);
 
   const response = await app.request('/api/v1/games', { headers: asUser(X.creator.userId) });
   expect(response.status).toBe(200);
