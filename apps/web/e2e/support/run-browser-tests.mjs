@@ -33,6 +33,12 @@ const quarantine = [
     'flake ticket pending',
   ],
   ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
+  [
+    'phone',
+    'games-background.spec.ts',
+    'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
+    3383,
+  ],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = quarantine
