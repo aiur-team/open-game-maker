@@ -54,7 +54,7 @@ export function SettingsScreen() {
           <SettingsActivity />
         </div>
         <AgentDefaults />
-        <SettingsDeviceActions />
+        <SettingsDeviceActions part="files" />
       </div>
     </SettingsPage>
   );
