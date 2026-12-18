@@ -21,6 +21,8 @@ function fakeGh(root: string, routes: Record<string, string[]>): string {
 const list = (repo: string) =>
   `'repos/${repo}/issues?labels=source:app&state=open&sort=created&direction=asc&per_page=100'`;
 const comments = (repo: string, n: number) => `'repos/${repo}/issues/${n}/comments?per_page=100'`;
+// The runner's comment carries only a key; the creator's words stay in OGM.
+const pointer = (key: string) => `A message from the app is waiting (\`ogm-msg:${key}\`).\n\n<!-- ogm-msg:${key} -->`;
 const issue = (number: number, labels: string[], comments = 0) =>
   JSON.stringify({ number, labels, updated_at: '2026-12-18T10:00:00Z', comments, pull: false });
 
@@ -35,17 +37,14 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
       issue(8, ['source:app', 'agent:in-progress', 'agent:todo']),
       JSON.stringify({ number: 9, labels: ['source:app', 'agent:todo'], updated_at: '', comments: 0, pull: true }),
     ],
-    [comments('o/games', 5)]: [JSON.stringify('Before launch\n\n<!-- ogm-msg:m1 -->')],
-    [comments('o/games', 6)]: [
-      JSON.stringify('A worker note without a marker'),
-      JSON.stringify("Make it blue, it's\nbetter\n\n<!-- ogm-msg:turn-7 -->"),
-    ],
+    [comments('o/games', 5)]: [JSON.stringify(pointer('m1'))],
+    [comments('o/games', 6)]: [JSON.stringify('A worker note without a marker'), JSON.stringify(pointer('turn-7'))],
     [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])],
   });
   const output: string[] = [];
   const ctx = {
     cwd: root,
-    env: { PATH: `${bin}:${process.env.PATH}` },
+    env: { PATH: `${bin}:/usr/bin:/bin` },
     json: false,
     out: (line: string) => output.push(line),
     err() {},
@@ -55,7 +54,7 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
   expect(await command.run(ctx, [], flags)).toBe(0);
   expect(output).toEqual([
     'og 5',
-    `og 6 --resume --note 'Message from the app: Make it blue, it'"'"'s better'`,
+    `og 6 --resume --note 'New messages from the app (turn-7): read them with gm work messages o/games#6'`,
     'core 12',
   ]);
 

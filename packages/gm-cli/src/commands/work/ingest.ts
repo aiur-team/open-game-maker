@@ -8,7 +8,6 @@ import { workJsonLines, workRead } from '../../work-io.js';
 const DEFAULT_REPOS = ['og=its-everdred/open-games', 'core=its-everdred/open-game-maker'];
 const LIVE = new Set(['in-progress', 'rework', 'ci-wait', 'human-review', 'merging']);
 const MARKER = /<!-- ogm-msg:([A-Za-z0-9_.:-]{1,128}) -->/;
-const NOTE_LIMIT = 2_000;
 const DELIVERED_LIMIT = 5_000;
 
 type Issue = { number: number; labels: string[]; updated_at: string; comments: number; pull: boolean };
@@ -25,6 +24,9 @@ function readState(path: string): State {
 
 // A queue line is split with POSIX shell rules (Python's shlex); single quotes keep the note one literal word.
 const quote = (text: string) => `'${text.replaceAll("'", `'"'"'`)}'`;
+// Message text never reaches GitHub or the queue file: the note names where the worker reads it on the host.
+const note = (repo: string, issue: number, keys: string[]) =>
+  `New messages from the app (${keys.join(', ')}): read them with gm work messages ${repo}#${issue}`;
 
 async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
   const jq = '.[] | {number, labels: [.labels[].name], updated_at, comments, pull: (.pull_request != null)}';
@@ -32,13 +34,10 @@ async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
   return workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url]));
 }
 
-async function messages(ctx: GmContext, repo: string, issue: number): Promise<{ key: string; text: string }[]> {
+async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise<string[]> {
   const url = `repos/${repo}/issues/${issue}/comments?per_page=100`;
   const bodies = workJsonLines<string>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', '.[].body', url]));
-  return bodies.flatMap((body) => {
-    const key = MARKER.exec(body)?.[1];
-    return key ? [{ key, text: body.replace(MARKER, '').trim() }] : [];
-  });
+  return bodies.flatMap((body) => MARKER.exec(body)?.[1] ?? []);
 }
 
 /**
@@ -75,20 +74,15 @@ export const command: GmCommand = {
         const changed = !state.lastRun || issue.updated_at >= state.lastRun;
         const fresh =
           issue.comments > 0 && (queued || (changed && states.some((s) => LIVE.has(s))))
-            ? (await messages(ctx, repo!, issue.number)).filter(
-                ({ key }) => !delivered.has(`${repo}#${issue.number}:${key}`),
+            ? (await messageKeys(ctx, repo!, issue.number)).filter(
+                (key) => !delivered.has(`${repo}#${issue.number}:${key}`),
               )
             : [];
         // A launch reads every comment on the ticket, so messages posted before it ride along with the launch.
-        for (const { key } of fresh) delivered.add(`${repo}#${issue.number}:${key}`);
+        for (const key of fresh) delivered.add(`${repo}#${issue.number}:${key}`);
         if (queued) lines.push(`${kind} ${issue.number}`);
-        else if (fresh.length) {
-          const note = fresh
-            .map(({ text }) => text.replace(/\s+/g, ' '))
-            .join(' / ')
-            .slice(0, NOTE_LIMIT);
-          lines.push(`${kind} ${issue.number} --resume --note ${quote(`Message from the app: ${note}`)}`);
-        }
+        else if (fresh.length)
+          lines.push(`${kind} ${issue.number} --resume --note ${quote(note(repo!, issue.number, fresh))}`);
       }
     }
     const next: State = { lastRun: startedAt, delivered: [...delivered].slice(-DELIVERED_LIMIT) };
