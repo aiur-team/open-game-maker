@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -246,16 +246,7 @@ export function GameDetail({
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (
-            <GlassOrb
-              tone="create"
-              className="games-edit"
-              aria-label="Edit"
-              onClick={onEdit}
-              disabled={editLoading}
-              aria-busy={editLoading}
-            >
-              <Icon name="edit" />
-            </GlassOrb>
+            <GlassEditButton className="games-edit" onClick={onEdit} disabled={editLoading} aria-busy={editLoading} />
           )}
           {settings && (
             <GlassOrb

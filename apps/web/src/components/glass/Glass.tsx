@@ -176,8 +176,7 @@ export function GlassPlayButton({
   const iconSize = wide ? 28 : 24;
   const icon = (
     <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
-      {/* An icon-only wide Play pill sits its triangle 1.5 units right (GamesOpen.dc.html:153); with a label, or as an orb, it stays centred. */}
-      <path d={wide && !fill && !label ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
+      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
     </svg>
   );
 
@@ -196,16 +195,18 @@ export function GlassPlayButton({
     );
   }
   if (wide || fill) {
+    // A pill has room for the word: "▶ Play", or the action it names (Resume); a circle shows the triangle only (#3406).
+    const word = label ?? props['aria-label'] ?? 'Play';
     return (
       <GlassButton
         {...props}
         className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
-        aria-label={props['aria-label'] ?? label ?? 'Play'}
+        aria-label={props['aria-label'] ?? word}
       >
         {icon}
-        {label && <span className="ogm-play-label">{label}</span>}
+        <span className="ogm-play-label">{word}</span>
       </GlassButton>
     );
   }

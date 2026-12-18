@@ -14,7 +14,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | none (passkey offer only) | #1448 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
-| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
+| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail: a ▶ Play pill takes the rest of the row beside the yellow Edit and Settings circles | #1419, #2843, #3406 |
 | New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
 | New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
 | New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary groups wanted and unwanted choices into separate dark, divided lists. | #2580, #2929 |

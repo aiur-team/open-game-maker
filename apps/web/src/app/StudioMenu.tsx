@@ -66,7 +66,8 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { useGameMenu } from './GameMenu';
+import { MenuAction } from './MenuAction';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, missingReviewTargets } from '../features/worker-builds/BuildTracker';
@@ -445,7 +446,7 @@ export function StudioMenu() {
     circles.push(
       ...controls.actions
         .filter((action) => !inPause || !action.onPausePanel)
-        .map((action) => <MenuAction key={action.id} action={action} close={close} />),
+        .map((action) => <MenuAction key={action.id} action={action} close={close} ring={<MenuRing />} />),
       ...controls.extras,
     );
   }
@@ -1173,24 +1174,6 @@ function MenuLink({
       <MenuRing />
       <Icon name={icon} />
     </Link>
-  );
-}
-
-function MenuAction({ action, close }: { action: GameMenuAction; close(): void }) {
-  return (
-    <GlassOrb
-      className="menu-circle"
-      aria-label={action.label}
-      disabled={action.disabled}
-      title={action.title}
-      onClick={() => {
-        close();
-        action.onSelect();
-      }}
-    >
-      <MenuRing />
-      <Icon name={action.icon} />
-    </GlassOrb>
   );
 }
 
