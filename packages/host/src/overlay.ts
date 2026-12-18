@@ -10,7 +10,7 @@ import type {
 
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
-import { diamondPlaces, observeRaisedRow, placeInDiamond } from './overlay-appearance.js';
+import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
@@ -302,21 +302,7 @@ export class TouchOverlay {
       /* A mid-right button mirrors with the cluster. Leave the outer slot in the raised second row clear. */
       const slot = aboveStick && midOnClusterSide && index === columns ? index + 1 : index;
       const button = this.createButton(action, slot, base, columns, declaration);
-      if (declaration?.position === 'bottom-center') {
-        /* Centred on the bottom edge whatever the hand, lifted over the home indicator. */
-        delete button.dataset.side;
-        delete button.dataset.ogmSafeSide;
-        Object.assign(button.style, {
-          left: '50%',
-          right: 'auto',
-          bottom: `${style.EDGE}px`,
-          width: '64px',
-          height: '64px',
-          transform: 'translate(-50%, calc(-1 * env(safe-area-inset-bottom, 0px)))',
-        });
-        layer.append(button);
-        return;
-      }
+      if (declaration?.position === 'bottom-center') return layer.append(pinBottomCentre(button));
       if (mid) {
         /* Inside the safe insets at its edge, mirrored with the rest of the controls for left hands. */
         layer.setAttribute('data-ogm-mid-controls', '');
