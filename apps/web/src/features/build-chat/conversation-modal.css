@@ -26,7 +26,7 @@
 
 .job-conversation-dialog h2 {
   margin: 0 48px 12px 0;
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 
 .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog {
@@ -45,7 +45,7 @@
   border-radius: 50%;
   background: var(--paper-2);
   color: var(--ink);
-  font: 800 18px var(--display);
+  font: 800 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   cursor: pointer;
 }
 

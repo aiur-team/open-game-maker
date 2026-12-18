@@ -102,7 +102,7 @@
   max-width: 100%;
   margin: 0;
   color: var(--ink);
-  font: 700 30px/1 var(--display);
+  font: 700 calc(30px * var(--ogm-text-scale, 1))/1 var(--display);
   text-align: center;
   text-shadow: 0 3px 14px var(--shadow-color-strong);
   white-space: normal;
@@ -129,7 +129,7 @@
   border-radius: 12px;
   background: var(--purple-b);
   color: var(--dark);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -247,7 +247,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink);
-  font: 700 24px/1.1 var(--display);
+  font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -255,7 +255,7 @@
 .games-screen .games-detail-meta {
   margin: -6px 0 0;
   color: var(--muted);
-  font: 700 13px/1.2 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -264,7 +264,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink-2);
-  font: 600 14px/1.4 var(--body);
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.4 var(--body);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -298,7 +298,7 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--tag-color) 16%, var(--games-tag-fill));
   color: var(--ink-2);
-  font: 700 12px/1 var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
 }
 
@@ -477,17 +477,17 @@
   }
 
   .games-screen .games-spotlight h1 {
-    font-size: 32px;
+    font-size: calc(32px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-tagline {
-    font-size: 16px;
+    font-size: calc(16px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-detail-tags li {
     min-height: 32px;
     padding: 0 12px 0 9px;
-    font-size: 14px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-spotlight-actions {
@@ -553,14 +553,14 @@
 
   .games-screen .games-spotlight h1 {
     display: -webkit-box;
-    font-size: 22px;
+    font-size: calc(22px * var(--ogm-text-scale, 1));
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 
   .games-screen .games-tagline {
-    font-size: 13px;
+    font-size: calc(13px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-spotlight-actions {

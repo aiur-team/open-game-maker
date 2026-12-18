@@ -95,6 +95,6 @@ button.glass-control {
 }
 .glass-control--ring span {
   font:
-    600 11px system-ui,
+    600 calc(11px * var(--ogm-text-scale, 1)) system-ui,
     sans-serif;
 }

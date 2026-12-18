@@ -15,7 +15,7 @@
 .admin-head h1 {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(2.75rem, 9vw, 6rem);
+  font-size: calc(clamp(2.75rem, 9vw, 6rem) * var(--ogm-text-scale, 1));
   line-height: 0.9;
 }
 
@@ -35,11 +35,11 @@
 
 .admin-content h2 {
   margin-bottom: 24px;
-  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-size: calc(clamp(2rem, 5vw, 3.5rem) * var(--ogm-text-scale, 1));
 }
 
 .admin-content h3 {
-  font-size: 1.5rem;
+  font-size: calc(1.5rem * var(--ogm-text-scale, 1));
 }
 
 .admin-kicker {
@@ -110,7 +110,7 @@
   place-items: center;
   color: var(--muted);
   font-family: var(--display);
-  font-size: 1.4rem;
+  font-size: calc(1.4rem * var(--ogm-text-scale, 1));
 }
 
 /* .admin-card is a GlassPane (forms carry its class); the stat and roll-up cards below are not migrated yet. */
@@ -180,7 +180,7 @@
 
 .admin-table th {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: calc(0.76rem * var(--ogm-text-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -236,7 +236,7 @@
 
 .admin-stat strong {
   font-family: var(--display);
-  font-size: 2rem;
+  font-size: calc(2rem * var(--ogm-text-scale, 1));
 }
 
 /* ConfirmDialog is a GlassDialog; this centres it as a card instead of a full sheet. */
@@ -257,7 +257,7 @@
   margin: 0;
   padding: 0;
   font-family: var(--display);
-  font-size: 2rem;
+  font-size: calc(2rem * var(--ogm-text-scale, 1));
 }
 
 .admin-dialog-error {
@@ -288,7 +288,7 @@
   width: 100%;
   min-width: 720px;
   font-family: var(--body);
-  font-size: 15px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
 }
 
 .admin-timeline line {
@@ -367,7 +367,7 @@
   gap: 9px 16px;
   margin-block: 16px 24px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--ogm-text-scale, 1));
 }
 
 .admin-rollup-legend span {

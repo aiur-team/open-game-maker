@@ -62,12 +62,12 @@
 }
 .ogm-asset-flag-title {
   font:
-    600 18px/1.2 Fredoka,
+    600 calc(18px * var(--ogm-text-scale, 1))/1.2 Fredoka,
     sans-serif;
 }
 .ogm-asset-flag-pack {
   font:
-    600 13px/1.35 Nunito,
+    600 calc(13px * var(--ogm-text-scale, 1))/1.35 Nunito,
     sans-serif;
   color: var(--catalogue-flag-pack);
 }
@@ -121,7 +121,7 @@
   right: 14px;
   bottom: 12px;
   font:
-    700 14px/1.05 Fredoka,
+    700 calc(14px * var(--ogm-text-scale, 1))/1.05 Fredoka,
     sans-serif;
   text-align: left;
   text-shadow: 0 2px 8px var(--catalogue-flag-name-shadow);
@@ -162,7 +162,7 @@
   background: transparent;
   color: inherit;
   font:
-    600 16px/1.4 Nunito,
+    600 calc(16px * var(--ogm-text-scale, 1))/1.4 Nunito,
     sans-serif;
 }
 .ogm-asset-flag-actions {
@@ -196,7 +196,7 @@
   margin: 0;
   color: var(--ink);
   font:
-    700 14px/1.3 Nunito,
+    700 calc(14px * var(--ogm-text-scale, 1))/1.3 Nunito,
     sans-serif;
   text-align: center;
 }
