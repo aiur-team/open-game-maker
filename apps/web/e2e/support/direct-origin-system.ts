@@ -12,12 +12,17 @@ import { build, preview } from 'vite';
 
 import { startBrowserSystem } from '../../../../services/api/test/browser-system-harness';
 import { createPreviewServer } from '../../tools/preview-server.mjs';
+import { BYTE_ROUTES } from '../../tools/redirects.mjs';
 
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
 const apiHost = 'api.ogm.test';
 const previewHost = 'preview.other.test';
 const gamesHost = 'games.other.test';
+// The proxied public app's asset origin sits on another site, as the NUC's API does from the app domain (#3305).
+const assetHost = 'assets.other.test';
+// The edge refuses the same byte routes the generated _redirects does.
+const byteRoutes = BYTE_ROUTES.map((route) => new RegExp(`^${route.replace('*', '')}`, 'u'));
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
 const pixelPng = Buffer.from(
@@ -43,7 +48,7 @@ async function tlsOptions(directory: string) {
     '-subj',
     `/CN=${appHost}`,
     '-addext',
-    `subjectAltName=DNS:${appHost},DNS:${apiHost},DNS:${previewHost},DNS:${gamesHost}`,
+    `subjectAltName=DNS:${appHost},DNS:${apiHost},DNS:${previewHost},DNS:${gamesHost},DNS:${assetHost}`,
   ]);
   return { key: await readFile(key), cert: await readFile(cert) };
 }
@@ -55,9 +60,9 @@ async function listen(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-function forward(input: IncomingMessage, output: ServerResponse, upstream: string, preserveHost: boolean): void {
+function forward(input: IncomingMessage, output: ServerResponse, upstream: string, host: string | boolean): void {
   const target = new URL(upstream);
-  const headers = { ...input.headers, host: preserveHost ? input.headers.host : target.host };
+  const headers = { ...input.headers, host: typeof host === 'string' ? host : host ? input.headers.host : target.host };
   const stream = request(target, { method: input.method, path: input.url, headers }, (response) => {
     output.writeHead(response.statusCode ?? 502, response.headers);
     response.pipe(output);
@@ -96,7 +101,34 @@ async function startApp(outDir: string, api: string, usePreviewProxy: boolean): 
   return (await preview({ root: webRoot, build: { outDir }, preview: { port: 0, host: '127.0.0.1' } })).httpServer;
 }
 
-export async function startDirectOriginSystem(usePreviewProxy = false) {
+function routeEdge(
+  input: IncomingMessage,
+  output: ServerResponse,
+  upstreams: Map<string, string>,
+  netlifyProxy: boolean,
+  port: number,
+): void {
+  const host = (input.headers.host ?? '').split(':')[0]!;
+  const url = input.url ?? '';
+  const target = upstreams.get(host);
+  if (
+    netlifyProxy &&
+    host === appHost &&
+    !byteRoutes.some((route) => route.test(url)) &&
+    /^\/(api|auth)\//u.test(url)
+  ) {
+    forward(input, output, upstreams.get(assetHost)!, `${assetHost}:${port}`);
+    return;
+  }
+  if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(url))) {
+    output.writeHead(404).end();
+    return;
+  }
+  forward(input, output, target, host !== appHost);
+}
+
+/** `netlifyProxy`: the public app's Netlify rules, /api and /auth proxied and every byte route refused (#3305). */
+export async function startDirectOriginSystem(usePreviewProxy = false, netlifyProxy = false) {
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Server | undefined;
@@ -114,40 +146,40 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
     }
   };
   try {
-    edge = createServer(await tlsOptions(directory), (input, output) => {
-      const host = (input.headers.host ?? '').split(':')[0]!;
-      const target = upstreams.get(host);
-      if (!target || (host === appHost && /^\/(api|auth|blobs)(\/|$)/u.test(input.url ?? ''))) {
-        output.writeHead(404).end();
-        return;
-      }
-      forward(input, output, target, host !== appHost);
-    });
+    edge = createServer(await tlsOptions(directory), (input, output) =>
+      routeEdge(input, output, upstreams, netlifyProxy, port),
+    );
     const port = await listen(edge);
     const publicAppOrigin = `https://${appHost}:${port}`;
     const previewOrigin = `https://${previewHost}:${port}`;
     const appOrigin = usePreviewProxy ? previewOrigin : publicAppOrigin;
     const apiOrigin = `https://${apiHost}:${port}`;
     const gamesOrigin = `https://${gamesHost}:${port}`;
+    const assetOrigin = `https://${assetHost}:${port}`;
     const outDir = join(directory, 'dist');
     await build({
       root: webRoot,
       logLevel: 'error',
       build: { outDir, sourcemap: false, minify: false, reportCompressedSize: false },
       define: {
-        'import.meta.env.VITE_API_ORIGIN': JSON.stringify(usePreviewProxy ? '' : apiOrigin),
+        'import.meta.env.VITE_API_ORIGIN': JSON.stringify(usePreviewProxy || netlifyProxy ? '' : apiOrigin),
+        'import.meta.env.VITE_ASSET_ORIGIN': JSON.stringify(netlifyProxy ? assetOrigin : ''),
         'import.meta.env.VITE_GAMES_ORIGIN': JSON.stringify(gamesOrigin),
         'import.meta.env.VITE_WEB_PREVIEW': JSON.stringify(usePreviewProxy ? '1' : '0'),
       },
     });
-    system = await startBrowserSystem(publicAppOrigin, await buildFixture(directory), gamesOrigin, {
-      origin: apiOrigin,
-      cookieDomain: '.ogm.test',
-      ...(usePreviewProxy ? { previewOrigin } : {}),
-    });
+    system = await startBrowserSystem(
+      publicAppOrigin,
+      await buildFixture(directory),
+      gamesOrigin,
+      netlifyProxy
+        ? { assetOrigin }
+        : { origin: apiOrigin, cookieDomain: '.ogm.test', ...(usePreviewProxy ? { previewOrigin } : {}) },
+    );
     staticApp = await startApp(outDir, system.origin, usePreviewProxy);
     upstreams.set(new URL(appOrigin).hostname, `http://127.0.0.1:${(staticApp.address() as AddressInfo).port}`);
     upstreams.set(apiHost, system.origin);
+    upstreams.set(assetHost, system.origin);
     // Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback.
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (input, init) => {
@@ -163,7 +195,9 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
     return {
       appOrigin,
       apiOrigin,
-      backendOrigin: usePreviewProxy ? appOrigin : apiOrigin,
+      assetOrigin,
+      edgePort: port,
+      backendOrigin: usePreviewProxy || netlifyProxy ? appOrigin : apiOrigin,
       gamesOrigin,
       system,
       async publishGame() {

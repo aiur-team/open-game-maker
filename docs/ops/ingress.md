@@ -1,31 +1,36 @@
 # Ingress
 
 Tailscale provides TLS for the games, sockets and tailnet preview listeners. Every OGM service binds `127.0.0.1`.
-The [public API origin](api-own-origin.md) uses a separate custom-domain TLS ingress.
+The public app proxies `/api` and `/auth` to the `:8443` mount and reads asset bytes from it directly ([public app origins](api-own-origin.md)).
 
 ## Origin map
 
 ```
 https://<marketing-host>/                   Netlify marketing site (apps/site)
 https://<app-host>/                         Netlify static app
-https://<api-host>/{api,auth,blobs}/*        Browser API through custom-domain TLS -> 127.0.0.1:$OGM_PUBLIC_API_PORT
+https://<app-host>/{api,auth}/*             Netlify same-site proxy -> https://<tailnet-host>:8443 (no asset bytes)
 wss://<tailnet-host>:8443/ws/rooms/*   rooms (OGM-051), token auth, no cookies      -> 127.0.0.1:$OGM_ROOMS_PORT
 wss://<tailnet-host>:8443/ws/voice/*   voice host (OGM-085), token auth              -> 127.0.0.1:$OGM_VOICE_PORT
-https://<tailnet-host>:8443/*          everything else: API, /blobs/*, /ws/chat SSE  -> 127.0.0.1:$OGM_PUBLIC_API_PORT
+https://<tailnet-host>:8443/*          everything else: API, asset origin, /ws/chat SSE -> 127.0.0.1:$OGM_PUBLIC_API_PORT
 https://<tailnet-host>:10000/g/<gameId>/<buildId>/   games origin (OGM-007)         -> 127.0.0.1:$OGM_GAMES_PORT
 https://<tailnet-host>/ (443) and :80  untouched (pre-existing tailnet-only serves)
 ```
 
-The app and API use the same site for cookie-based requests. Sockets connect to the 8443 ingress with short-lived
-tokens (OGM-011, OGM-052).
+Cookie-based requests stay on the app host through its proxy; the asset origin authorizes with signed tokens.
+Sockets connect to the 8443 ingress with short-lived tokens (OGM-011, OGM-052).
 
 ## Netlify routes
 
-`apps/web/tools/deploy.sh` generates the public `_redirects` from the app origin and aliases in `web.env`. Alias
-requests get a 301 to the canonical app origin. All other app routes use the static SPA fallback.
+`apps/web/tools/deploy.sh` generates the public `_redirects` from the app origin, aliases and `OGM_API_PROXY_ORIGIN`
+in `web.env`. Alias requests get a 301 to the canonical app origin, byte routes are refused, `/api` and `/auth` are
+proxied, and all other app routes use the static SPA fallback.
 
 ```
 <alias-origin>/*  <app-origin>/:splat  301!
+/api/v1/artifacts/bytes/*  /404  404!      (also live-bytes, preview-bytes, media, blob)
+/blobs/*  /404  404!
+/api/*  <api-proxy-origin>/api/:splat  200
+/auth/*  <api-proxy-origin>/auth/:splat  200
 /*  /index.html  200
 ```
 

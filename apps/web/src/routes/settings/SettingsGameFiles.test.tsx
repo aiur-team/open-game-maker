@@ -10,6 +10,7 @@ import {
   type OwnedDataStoreDependencies,
 } from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
+import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsScreen } from './SettingsScreen';
 
 const local = vi.hoisted(() => ({
@@ -70,6 +71,8 @@ function open() {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/settings']}>
         <SettingsScreen />
+        {/* Sign out moved to the Account screen; it shares this files dialog. */}
+        <SettingsDeviceActions part="sign-out" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -96,7 +99,7 @@ it('states that the player needs an owned copy and stores a matching folder on t
   open();
   /* Kevin 12-17: Settings rows are flat like every other row in the list, never the glossy card. */
   expect(screen.getByRole('button', { name: 'Game files' })).not.toHaveClass('ogm-surface-card');
-  expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-surface-card');
+  expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-menu-item', 'account-sign-out');
   const dialog = await importForm();
   expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Import files' })).toBeDisabled();

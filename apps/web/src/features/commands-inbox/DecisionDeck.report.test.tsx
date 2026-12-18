@@ -24,7 +24,7 @@ it('keeps the last report confirmation open after the inbox removes it', async (
     opened_at: '2026-12-14T12:00:00.000Z',
     options: [
       { id: 'approve', label: 'Approve' },
-      { id: 'needs_info', label: 'Needs info' },
+      { id: 'archive', label: 'Archive' },
     ],
     report: {
       reporter: { role: 'player' },
@@ -36,10 +36,10 @@ it('keeps the last report confirmation open after the inbox removes it', async (
   };
   const close = vi.fn();
   const view = render(<DecisionDeck commands={[command]} first={command} onClose={close} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  expect(await screen.findByText('Needs info sent')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+  expect(await screen.findByText('Archived')).toBeVisible();
   view.rerender(<DecisionDeck commands={[]} first={command} onClose={close} />);
-  expect(screen.getByText('Needs info sent')).toBeVisible();
+  expect(screen.getByText('Archived')).toBeVisible();
   expect(close).not.toHaveBeenCalled();
 });
 

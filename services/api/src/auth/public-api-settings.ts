@@ -25,3 +25,20 @@ export function publicApiSettings(appValue: string, apiValue?: string, domainVal
   }
   return { origin: api.origin, domain: `.${domain}` };
 }
+
+export function publicAssetOrigin(appValue: string, assetValue?: string): string | undefined {
+  if (!assetValue) return undefined;
+  const asset = new URL(assetValue);
+  if (
+    asset.protocol !== 'https:' ||
+    asset.origin !== assetValue.replace(/\/$/u, '') ||
+    asset.hostname === new URL(appValue).hostname
+  ) {
+    throw new ConfigError(
+      'api',
+      [],
+      [{ name: 'OGM_PUBLIC_ASSET_ORIGIN', reason: 'must be a bare HTTPS origin on its own host' }],
+    );
+  }
+  return asset.origin;
+}
