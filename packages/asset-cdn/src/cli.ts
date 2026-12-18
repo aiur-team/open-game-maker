@@ -5,11 +5,12 @@ import { parseArgs } from 'node:util';
 import { collectObjects, DEFAULT_GRACE_DAYS, readLedger, writeLedger } from './ledger.js';
 import { CdnPublishError, MANIFEST_FILE, referencedObjects, type PlanEntry } from './publish.js';
 import { reportLines, storageReport, type Pricing, type ProviderUsage } from './report.js';
+import { cdnTargetFromEnv } from './r2.js';
 import { FsCdnTarget, type CdnTarget } from './target.js';
 
 const HOUR_MS = 3_600_000;
-const USAGE = `usage: ogm-asset-cdn gc --db <ogm.sqlite3> --target-dir <dir> --ledger <file> [--grace-days 14] [--apply]
-       ogm-asset-cdn report --target-dir <dir> [--cap-usd <n>] [--pricing <json>] [--usage <file>] [--attention <file>]`;
+const USAGE = `usage: ogm-asset-cdn gc --db <ogm.sqlite3> [--target-dir <dir>] --ledger <file> [--grace-days 14] [--apply]
+       ogm-asset-cdn report [--target-dir <dir>] [--cap-usd <n>] [--pricing <json>] [--usage <file>] [--attention <file>]`;
 
 /**
  * The kept builds (the NUC keep set: every build whose artifact is still present) and the object keys each one's
@@ -89,9 +90,12 @@ function parsePricing(text: string | undefined): Pricing {
   return pricing;
 }
 
+/** `--target-dir` (blank counts as unset), else the R2 store named in the environment. */
 function target(dir: string | undefined): CdnTarget {
-  if (!dir) throw new Error('set --target-dir');
-  return new FsCdnTarget(dir);
+  if (dir) return new FsCdnTarget(dir);
+  const store = cdnTargetFromEnv('asset-cdn');
+  if (!store) throw new Error('set --target-dir or the OGM_ASSET_CDN_R2_* names');
+  return store;
 }
 
 async function gcCommand(values: Record<string, string | boolean | undefined>, now: Date): Promise<number> {
