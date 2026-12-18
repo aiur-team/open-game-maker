@@ -82,9 +82,9 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
-/* The library screenshot tile at the board's 3:4 (ReportReviewCard `.rc-shot`). */
+/* The library screenshot tile at the board's 4:5 (ReportReviewCard `.rc-shot`). */
 .ogm-glass-button.report-review-shot {
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 5;
   cursor: zoom-in;
 }
 .report-review-shot > b {
@@ -95,10 +95,12 @@
   line-height: 1;
 }
 
-.report-review-moment {
+.report-review-links {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+.report-review-links .ogm-glass-button {
+  gap: 8px;
 }
 .report-review-details {
   color: var(--ink-2);
@@ -122,14 +124,13 @@
   margin-left: 8px;
 }
 .report-review-sent {
-  text-align: center;
-}
-.report-review-sent h2 {
-  margin: 0;
-  font: 600 18px/1.2 var(--display);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .report-review-sent p {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--ogm-ink-muted);
   font: 700 13px/1.4 var(--body);
 }

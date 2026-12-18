@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GameCommand } from '@ogm/contracts';
 
-import { GlassButton, GlassOrb, GlassPane, GlassTag } from '../../components/glass';
+import { GlassOrb, GlassPane } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { queryClient } from '../../app/query';
 import { ApiError } from '../../lib/api/client';
 import { answerCommand, creatorCommandsQueryKey, gameCommandsQueryKey } from './commands';
 import { getGame } from '../editor/api';
 import { GlowBackdrop } from './GlowBackdrop';
+import { ReportJobOrbs, ReportStatus } from './ReportAnswer';
+import { ReportLinks } from './ReportLinks';
 import { ReportShots } from './ReportShots';
 import './report-review.css';
 
@@ -42,8 +44,7 @@ export function ReportReview({
   const [sent, setSent] = useState<ReportVerdict>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [copyStatus, setCopyStatus] = useState('');
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [jobId, setJobId] = useState<string>();
   const game = useQuery(
     { queryKey: ['game', gameId], queryFn: () => getGame(gameId), enabled: gameId !== '' },
     queryClient,
@@ -54,14 +55,14 @@ export function ReportReview({
     new Date(report.created_at),
   );
   const reporter = report.reporter.name || (report.reporter.role === 'creator' ? 'An editor' : 'A player');
-  const diagnosticText = report.diagnostics.map(({ key, value }) => `${key}: ${value}`).join('\n');
+  const labels = [report.build_label, report.device].filter(Boolean).join(' · ');
   const submit = async (verdict: Verdict) => {
     setSending(true);
     onSending?.(true);
     setError('');
     try {
-      if (creatorId) await answerCommand(gameId, command, verdict, undefined, creatorId);
-      else await answerCommand(gameId, command, verdict);
+      const response = ({ job_id }: { job_id?: string }) => setJobId(job_id);
+      await answerCommand(gameId, command, verdict, undefined, creatorId, response);
       setSent(verdict);
       onAnswered(verdict);
     } catch (failure) {
@@ -109,6 +110,12 @@ export function ReportReview({
         <GlassPane material="canvas" className="report-review-card" role="region" aria-label="Bug report">
           <p className="report-review-meta">
             {reporter} · {date}
+            {labels && (
+              <>
+                <br />
+                {labels}
+              </>
+            )}
           </p>
           {report.text ? (
             <blockquote className="report-review-quote">“{report.text}”</blockquote>
@@ -118,66 +125,10 @@ export function ReportReview({
           <ReportShots
             shots={report.screenshots ?? (report.screenshot ? [{ ...report.screenshot, label: 'now' }] : [])}
           />
-          {(report.mode || report.build_label || report.device) && (
-            <div className="report-review-moment">
-              {report.mode && <GlassTag>{report.mode === 'play' ? 'Play' : 'Edit'}</GlassTag>}
-              <GlassTag>{report.build_label}</GlassTag>
-              {report.device && <GlassTag>{report.device}</GlassTag>}
-            </div>
-          )}
-          {detailsOpen && (
-            <section className="report-review-details" aria-label="Diagnostics">
-              <dl>
-                {report.diagnostics.map(({ key, value }, index) => (
-                  <div key={`${key}:${index}`}>
-                    <dt>{key}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <GlassButton
-                size="sm"
-                onClick={() => {
-                  if (!navigator.clipboard?.writeText) {
-                    setCopyStatus('Copy failed. Select the details to copy them.');
-                    return;
-                  }
-                  void navigator.clipboard.writeText(diagnosticText).then(
-                    () => setCopyStatus('Copied'),
-                    () => setCopyStatus('Copy failed. Select the details to copy them.'),
-                  );
-                }}
-              >
-                Copy diagnostics
-              </GlassButton>
-              <span role="status">{copyStatus}</span>
-            </section>
-          )}
-          {answer && (
-            <div className="report-review-sent" role="status">
-              <h2>
-                {answer === 'already_answered' ? 'Already answered' : answer === 'approve' ? 'Approved' : 'Archived'}
-              </h2>
-              <p>
-                {answer === 'already_answered'
-                  ? 'This report has already been answered.'
-                  : answer === 'approve'
-                    ? 'A fix will start.'
-                    : 'No fix will start.'}
-              </p>
-            </div>
-          )}
+          <ReportLinks gameId={gameId} diagnostics={report.diagnostics} />
+          {answer && <ReportStatus answer={answer} />}
           <div className="report-review-actions" {...(answer ? {} : { 'data-decision-pending': '' })}>
-            {report.diagnostics.length > 0 && (
-              <GlassOrb
-                material="canvas"
-                aria-label="Diagnostics"
-                aria-expanded={detailsOpen}
-                onClick={() => setDetailsOpen(!detailsOpen)}
-              >
-                <Icon name="canvasDiagnostics" size={20} />
-              </GlassOrb>
-            )}
+            {answer === 'approve' && jobId && <ReportJobOrbs jobId={jobId} />}
             {!answer &&
               actions.map(({ id, label }) => (
                 <GlassOrb

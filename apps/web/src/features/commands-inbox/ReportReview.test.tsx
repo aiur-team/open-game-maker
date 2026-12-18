@@ -53,21 +53,22 @@ afterEach(() => {
 });
 
 describe('bug report review', () => {
-  it('shows the player’s words and screenshot with diagnostics folded and copyable', async () => {
+  it('shows the player’s words and screenshot with the logs folded and copyable', async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={vi.fn()} />);
     expect(screen.getByText(/The door is stuck/)).toHaveTextContent('It happened twice.');
     expect(screen.getByText(/Maya/)).toBeVisible();
-    expect(screen.getByText('Older build')).toBeVisible();
-    expect(screen.getByText('iPhone, Safari')).toBeVisible();
+    // Labels are plain text beside the reporter, never buttons (Kevin 12-18 round 6).
+    expect(screen.getByText(/Older build · iPhone, Safari/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Older build|iPhone/ })).toBeNull();
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     fireEvent.click(screen.getByRole('button', { name: 'Open screenshot from now' }));
     expect(open).toHaveBeenCalledWith(command.report!.screenshot!.url, '_blank', 'noopener,noreferrer');
     open.mockRestore();
     expect(screen.queryByText('390x844')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Diagnostics' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Logs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy logs' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('screen: 390x844\nbridge: ready'));
     expect(await screen.findByText('Copied')).toBeVisible();
   });
@@ -83,11 +84,18 @@ describe('bug report review', () => {
       within(actions)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Diagnostics', 'Archive, no fix', 'Approve, start a fix']);
+    ).toEqual(['Archive, no fix', 'Approve, start a fix']);
     fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
     expect(await screen.findByText('Archived')).toBeVisible();
     expect(screen.getByText('No fix will start.')).toBeVisible();
-    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'archive');
+    expect(answer).toHaveBeenCalledWith(
+      'g1',
+      expect.objectContaining({ decision_id: 'report:r1' }),
+      'archive',
+      undefined,
+      undefined,
+      expect.any(Function),
+    );
     expect(onAnswered).toHaveBeenCalledWith('archive');
   });
 
@@ -101,9 +109,16 @@ describe('bug report review', () => {
     expect(screen.queryByRole('button', { name: /^Open screenshot/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
     expect(await screen.findByText('Archived')).toBeVisible();
-    // The answered state heads with plain text, not a status pill (Kevin 12-17: copy the boards exactly).
-    expect(screen.getByRole('heading', { name: 'Archived' })).not.toHaveClass('ogm-status-done');
-    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'archive');
+    // Only Approved is the green pill (Kevin 12-18 round 6); Archived stays neutral.
+    expect(screen.getByText('Archived')).not.toHaveClass('ogm-status-done');
+    expect(answer).toHaveBeenCalledWith(
+      'g1',
+      expect.objectContaining({ decision_id: 'report:r1' }),
+      'archive',
+      undefined,
+      undefined,
+      expect.any(Function),
+    );
     expect(onAnswered).toHaveBeenCalledWith('archive');
   });
 
@@ -157,7 +172,7 @@ describe('bug report card', () => {
         .map((button) => button.textContent),
     ).toEqual(['now', '−5 s', '−10 s', '−15 s']);
     const actions = within(card).getByRole('button', { name: 'Next decision' }).parentElement!;
-    expect(within(actions).getAllByRole('button')).toHaveLength(4);
+    expect(within(actions).getAllByRole('button')).toHaveLength(3);
     expect(actions.textContent).toBe('');
   });
 });

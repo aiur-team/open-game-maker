@@ -1667,6 +1667,10 @@
     "to": "ReportReviewList"
    },
    {
+    "sel": "[aria-label=\"Play the reported moment\"]",
+    "to": "PlayView"
+   },
+   {
     "sel": "[aria-label=\"Approve, start a fix\"]",
     "to": "ReportReviewCardDone"
    },
@@ -1683,6 +1687,18 @@
    {
     "sel": "[aria-label=Close]",
     "to": "ReportReviewList"
+   },
+   {
+    "sel": "[aria-label=\"Play the reported moment\"]",
+    "to": "PlayView"
+   },
+   {
+    "sel": "[aria-label=\"Open task #212\"]",
+    "to": "TicketChat"
+   },
+   {
+    "sel": "[aria-label=\"Open the agent chat\"]",
+    "to": "AgentChat"
    },
    {
     "sel": "[aria-label=\"Next decision\"]",

@@ -4,7 +4,10 @@
  * the dark tokens that hold them: a 1 px edge and its sharp gloss instead of the glass rim. Dark theme only, like the
  * canvas.
  */
+/* The canvas sets `.g button{font:inherit}`, so its `.btn` keeps the body face at the `.btn` size. */
 :root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-canvas {
+  font-family: var(--ogm-font-body);
+  line-height: 1.35;
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--ogm-glass-card-fill-hi);
   box-shadow: var(--ogm-component-button-shadow);

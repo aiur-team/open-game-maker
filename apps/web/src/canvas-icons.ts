@@ -11,5 +11,14 @@ export const CANVAS_ICONS: Record<string, string> = {
     2,
   ),
   canvasApprove: canvas('<path d="M20 6 9 17l-5-5"/>', 2.4),
-  canvasDiagnostics: canvas('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', 2),
+  canvasPlay: canvas('<path d="M7 4.5v15L19 12Z"/>', 2),
+  canvasLogs: canvas(
+    '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    2,
+  ),
+  canvasTask: canvas(
+    '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h6"/>',
+    2,
+  ),
+  canvasChat: canvas('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>', 2),
 };
