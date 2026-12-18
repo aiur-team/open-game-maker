@@ -50,7 +50,7 @@ function ForkLines({ rows }: { rows: Row[] }) {
       strokeLinecap="round"
       aria-hidden="true"
     >
-      {main.length > 1 && <path d={`M40 ${main[0]}V${main[main.length - 1]}`} stroke="var(--forks-art-line)" />}
+      {main.length > 1 && <path d={`M40 ${main[0]}V${main[main.length - 1]}`} stroke="var(--forks-line)" />}
       {rows.map((row, index) => {
         const y = rowY(index);
         if (row.type === 'release')

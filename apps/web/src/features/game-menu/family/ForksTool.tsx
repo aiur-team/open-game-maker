@@ -23,6 +23,30 @@ import {
 type Version = { id: string; name: string; status: string; headRev: number };
 
 const gamePath = (gameId: string) => `/g/${encodeURIComponent(gameId)}`;
+// The board's back chevron and background glows (ForksTree.dc.html lines 59-61).
+const BACK = (
+  <svg
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+const GLOWS = (
+  <div className="glows" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+    <i />
+  </div>
+);
 /** A row that is a link takes the list row's look. */
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
 
@@ -149,19 +173,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             onClick={close}
             disabled={review.isPending}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+            {BACK}
           </GlassOrb>
           <div>
             <h1 className="h1" id={id}>
@@ -177,12 +189,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         </header>
       )}
     >
-      <div className="glows" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      {GLOWS}
       <div className="ft-body">
         {forks.isPending && !account.isError ? <p className="mf-note">Loading…</p> : null}
         {account.isError || forks.isError || blocked ? <p role="alert">Forks unavailable</p> : null}

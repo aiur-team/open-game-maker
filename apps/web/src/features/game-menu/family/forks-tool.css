@@ -1,6 +1,7 @@
 /* The Forks screens, copied from docs/design/ux-canvas/project/ForksTree.dc.html (style block, lines 15-56) and the
-   board's glass.css (:root tokens 4-16, .g 17-24, .glows 28-33, .h1 37, .sub 41). Colours are the board's, kept in
-   tokens.css (access-art and forks-art). The board's .ft-wide layout class is the min-width 700px query here. */
+   board's glass.css (:root tokens 4-16, .g 17-24, .glows 28-33, .h1 37, .sub 41). Colours are the board's values from
+   existing tokens (access-art, ogm-glass, ogm-component) or color-mix of them. The board's .ft-wide layout class is the
+   min-width 700px query here. */
 .fork-screen {
   --night: var(--access-art-6);
   --ink: var(--access-art-9);
@@ -15,8 +16,9 @@
   --blue: var(--access-art-20);
   --aqua: var(--access-art-21);
   --purple: var(--access-art-22);
-  --card-fill-strong: var(--forks-art-card-fill);
-  --card-gloss: var(--forks-art-card-gloss);
+  --card-fill-strong: var(--ogm-component-voice-card-fill);
+  --card-gloss: var(--ogm-glass-card-gloss);
+  --forks-line: color-mix(in srgb, var(--ink) 35%, transparent);
   --r-sm: 12px;
   --r-md: 16px;
   --r-lg: 20px;
@@ -96,14 +98,12 @@
     0 8px 22px var(--access-art-37);
 }
 .fork-screen .btn {
-  border: 1px solid var(--forks-art-btn-edge);
-  background: var(--access-art-1), var(--forks-art-card-fill-hi);
-  box-shadow:
-    inset 0 1px 0 var(--forks-art-btn-hi),
-    0 6px 18px var(--forks-art-btn-shadow);
+  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--access-art-1), var(--ogm-glass-card-fill-hi);
+  box-shadow: var(--ogm-component-button-shadow);
 }
 .fork-screen .btn:is(.ogm-tone-go, .ogm-tone-create) {
-  border-color: var(--forks-art-btn-edge-tone);
+  border-color: var(--ogm-component-action-edge);
   background: var(--access-art-1), var(--ogm-action-color);
 }
 .fork-screen :is(.ogm-glass-orb, .btn)::before {
@@ -225,23 +225,23 @@
   border-radius: var(--r-pill);
   font: 800 11px/1 var(--body);
   color: var(--ink);
-  background: var(--forks-art-pill);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 .ft-pill.offered {
   color: var(--orange);
-  background: var(--forks-art-pill-offered);
+  background: color-mix(in srgb, var(--orange) 13%, transparent);
 }
 .ft-pill.open {
   color: var(--blue);
-  background: var(--forks-art-pill-open);
+  background: color-mix(in srgb, var(--blue) 13%, transparent);
 }
 .ft-pill.merged {
   color: var(--purple);
-  background: var(--forks-art-pill-merged);
+  background: color-mix(in srgb, var(--purple) 13%, transparent);
 }
 .ft-pill.live {
   color: var(--green);
-  background: var(--forks-art-pill-live);
+  background: color-mix(in srgb, var(--green) 13%, transparent);
 }
 .ft-footer {
   position: relative;
