@@ -31,6 +31,15 @@ describe('per-game text size', () => {
     expect(result.current[0].reduceFlash).toBe(true);
   });
 
+  it('follows a change made in another tab', () => {
+    const { result } = renderHook(() => useGameSettings('blobs'));
+    localStorage.setItem('ogm.game-text-scale.blobs', '1.25');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'ogm.game-text-scale.blobs' }));
+    });
+    expect(result.current[0].textScale).toBe(1.25);
+  });
+
   it('ignores a stored value outside the slider range', () => {
     localStorage.setItem('ogm.game-text-scale.blobs', '9');
     expect(loadGameSettings('blobs').textScale).toBe(1);

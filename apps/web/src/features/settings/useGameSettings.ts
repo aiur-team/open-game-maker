@@ -25,7 +25,15 @@ export function loadGameSettings(gameId: string): PlayerSettings {
 export function useGameSettings(gameId: string) {
   const [shared, updateShared] = usePlayerSettings();
   const [textScale, setTextScale] = useState(() => loadGameTextScale(gameId));
-  useEffect(() => setTextScale(loadGameTextScale(gameId)), [gameId]);
+  useEffect(() => {
+    const sync = () => setTextScale(loadGameTextScale(gameId));
+    sync();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key(gameId) || event.key === null) sync();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [gameId]);
   const update = ({ textScale: next, ...patch }: Partial<PlayerSettings>) => {
     if (next !== undefined) {
       setTextScale(next);
