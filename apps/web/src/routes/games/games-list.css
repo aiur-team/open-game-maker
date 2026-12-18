@@ -323,11 +323,6 @@
   gap: 10px;
 }
 
-.games-screen .games-spotlight-actions > :is(.games-play, .games-edit) {
-  flex: 1;
-  padding: 0;
-}
-
 .games-screen .games-edit > .icon > svg {
   width: 26px;
   height: 26px;
@@ -565,6 +560,11 @@
 
   .games-screen .games-spotlight-actions {
     --minimum-action-size: 46px;
+    /* Play and both circles always fit the column: they shrink together before Play gets narrower than a circle. */
+    --action-size: min(
+      max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1))),
+      calc((var(--column) - 48px - var(--safe-l)) / 3)
+    );
     gap: 8px;
   }
 }

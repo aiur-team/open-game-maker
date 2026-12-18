@@ -261,7 +261,7 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   const editBox = (await edit.boundingBox())!;
   expect(playBox.height).toBeGreaterThanOrEqual(50);
   expect(playBox.width).toBeGreaterThan(playBox.height);
-  expect(editBox.width).toBeCloseTo(playBox.width, 1);
+  expect(editBox.width).toBe(editBox.height); // Kevin 12-18: Edit is a circle and Play takes the rest of the row.
   expect(editBox.height).toBe(playBox.height);
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await close.click();
@@ -323,9 +323,9 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   const playBox = (await play.boundingBox())!;
   const editBox = (await edit.boundingBox())!;
   expect(playBox.width).toBeGreaterThanOrEqual(44);
-  expect(editBox.width).toBeCloseTo(playBox.width, 1);
+  expect(editBox.width).toBe(editBox.height);
   expect(editBox).toMatchObject({ height: playBox.height, y: playBox.y });
-  const { button, text } = await edit.evaluate((element) => {
+  const { button, text } = await play.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return { button: element.getBoundingClientRect().toJSON(), text: range.getBoundingClientRect().toJSON() };
@@ -449,10 +449,10 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();
-  await expect(play.getByText('Play', { exact: true })).toHaveCount(0);
+  await expect(play.getByText('Play', { exact: true })).toBeVisible(); // Kevin 12-18: a "▶ Play" pill.
   await expect(edit.getByText('Edit', { exact: true })).toHaveCount(0);
   await expect(play).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
-  await expect(edit).toHaveCSS('box-shadow', /0px 10px 30px -10px/);
+  await expect(edit).toHaveCSS('background-color', 'rgb(255, 191, 50)'); // Kevin 12-18: Edit is yellow.
 
   await page.setViewportSize({ width: 844, height: 390 });
   const tags = page.getByRole('list', { name: 'Tags' });

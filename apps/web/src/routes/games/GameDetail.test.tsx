@@ -93,11 +93,11 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    // The opened card uses the library's wide green Play, gold-accented Edit, and settings orb.
+    // Kevin 12-18: the opened card uses the library's wide green Play pill, then a yellow Edit orb and the settings orb.
     const play = screen.getByRole('button', { name: /^Play$/ });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
     expect(play).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
-    expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-glassy', 'ogm-accent-create');
+    expect(edit).toHaveClass('ogm-glass-orb', 'ogm-tone-create');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))
@@ -231,10 +231,8 @@ describe('game detail', () => {
     expect(plays).toHaveClass('ogm-glass-tag');
     const play = screen.getByRole('button', { name: 'Play' });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
-    for (const action of [play, edit]) {
-      expect(action).toHaveTextContent(/^$/);
-      expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    }
+    expect(play).toHaveTextContent(/^Play$/);
+    for (const action of [play, edit]) expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   });

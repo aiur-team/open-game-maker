@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -239,16 +239,15 @@ export function GameDetail({
         <div className="games-spotlight-actions">
           <GlassPlayButton
             wide
+            fill
+            label="Play"
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (
-            <GlassButton
-              tone="glassy"
-              accent="create"
-              size="lg"
-              rim="tone"
+            <GlassOrb
+              tone="create"
               className="games-edit"
               aria-label="Edit"
               onClick={onEdit}
@@ -256,7 +255,7 @@ export function GameDetail({
               aria-busy={editLoading}
             >
               <Icon name="edit" />
-            </GlassButton>
+            </GlassOrb>
           )}
           {settings && (
             <GlassOrb

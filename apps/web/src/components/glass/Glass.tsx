@@ -13,6 +13,7 @@ import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
 import './glass-quiet-orb.css';
+import './play-fill.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -147,6 +148,8 @@ export function GlassOrb({
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
   'aria-label'?: string;
   wide?: boolean;
+  /** A wide pill that takes the rest of its row and keeps only the triangle when its label does not fit. */
+  fill?: boolean;
   label?: string;
   tone?: 'glass' | 'go';
   to?: never;
@@ -154,6 +157,7 @@ type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge'
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
   wide?: never;
+  fill?: never;
   label?: never;
   tone?: never;
 } & ((Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never });
@@ -163,6 +167,7 @@ export function GlassPlayButton({
   className,
   size = 'md',
   wide,
+  fill,
   label,
   tone,
   ...props
@@ -171,8 +176,8 @@ export function GlassPlayButton({
   const iconSize = wide ? 28 : 24;
   const icon = (
     <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
-      {/* The boards' wide Play pill sits its triangle 1.5 units right (GamesOpen.dc.html:153); the orb stays centred. */}
-      <path d={wide ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
+      {/* An icon-only wide Play pill sits its triangle 1.5 units right (GamesOpen.dc.html:153); with a label, or as an orb, it stays centred. */}
+      <path d={wide && !label ? 'M8 5.5v13l11-6.5z' : 'M6.5 5.5v13l11-6.5z'} fill="currentColor" />
     </svg>
   );
 
@@ -194,13 +199,13 @@ export function GlassPlayButton({
     return (
       <GlassButton
         {...props}
-        className={playClass}
+        className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
         aria-label={props['aria-label'] ?? label ?? 'Play'}
       >
         {icon}
-        {label}
+        {label && <span className="ogm-play-label">{label}</span>}
       </GlassButton>
     );
   }
