@@ -1,0 +1,160 @@
+/* Account screen: docs/design/ux-canvas/project/Account.dc.html lines 15-43 with glass.css .top, .pane, .sec, .row,
+   .tag, .seg and .btn.sm, adapted to the library components. */
+.account-screen {
+  --ogm-glass-gloss: var(--access-art-1);
+  min-height: 100svh;
+}
+/* glass.css .orb.sm and .btn.sm: the board's rim and lift, not the library's soft shadow. */
+.account-top .ogm-glass-orb.ogm-size-sm {
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+  border: 1px solid var(--ogm-component-orb-edge);
+}
+/* The board draws these with a plain border, not the library rim (Kevin 12-17: copy the board exactly). */
+.account-screen :is(.ogm-glass-orb, .ogm-glass-button).ogm-size-sm::after {
+  content: none;
+}
+.account-screen .ogm-glass-button.ogm-size-sm {
+  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
+  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+.account-screen .ogm-glass-segmented > button {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.account-screen .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+}
+.account-top {
+  position: sticky;
+  height: calc(76px + var(--safe-t, 0px));
+  margin-bottom: calc(-76px - var(--safe-t, 0px));
+  padding-top: calc(14px + var(--safe-t, 0px));
+}
+.account-top .account-title {
+  font-size: calc(26px * var(--ogm-text-scale, 1));
+  line-height: 40px;
+  text-shadow: none;
+}
+.account-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 560px;
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: calc(80px + var(--safe-t, 0px)) 14px calc(14px + var(--safe-b, 0px));
+}
+.account-profile {
+  --ogm-component-rim: var(--access-pane-edge);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+.account-avatar {
+  display: grid;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-component-account-avatar-fill);
+  font: 700 calc(24px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
+}
+.account-grow {
+  flex: 1;
+  min-width: 0;
+}
+.account-h3,
+.account-name .ogm-glass-input {
+  margin: 0;
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-name .ogm-glass-input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ogm-ink-ink);
+  text-overflow: ellipsis;
+}
+.account-sub {
+  color: var(--ogm-ink-muted);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+.account-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.account-sec > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 6px;
+}
+/* Consecutive rows in a section join into one card (glass.css .sec>.row+.row). */
+.account-sec > .ogm-glass-row:has(+ .ogm-glass-row) {
+  border-bottom-color: transparent;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.account-sec > .ogm-glass-row + .ogm-glass-row {
+  margin-top: -8px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.account-tags {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-tags .ogm-glass-tag {
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-card-fill-hi);
+}
+.account-tags .account-role-player {
+  border-color: var(--ogm-role-go);
+}
+.account-tags .account-role-creator {
+  border-color: var(--ogm-role-create);
+}
+.account-tags .account-role-admin {
+  border-color: var(--ogm-role-agents);
+}
+.account-t {
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-s {
+  overflow: hidden;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-sec > [role='alert'] {
+  padding: 0 6px;
+}
+.account-screen .icon {
+  display: block;
+  flex: none;
+}
+.account-screen .account-sign-out {
+  margin-top: auto;
+  color: var(--ogm-role-danger-ink);
+}

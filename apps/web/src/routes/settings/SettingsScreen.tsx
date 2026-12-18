@@ -52,7 +52,7 @@ export function SettingsScreen() {
           <SettingsDevicesRow />
           <SettingsActivity />
         </div>
-        <SettingsDeviceActions />
+        <SettingsDeviceActions part="files" />
       </div>
     </SettingsPage>
   );

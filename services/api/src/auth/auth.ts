@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
 
 import { schema, type Db } from '@ogm/db';
@@ -12,8 +12,8 @@ import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { databaseHooks, signInNotAllowed } from './ownership-hooks.js';
-import { appPasskey } from './app-passkey.js';
+import { databaseHooks } from './ownership-hooks.js';
+import { appPasskey, guardPasskeyManagement } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
 export { MAGIC_LINK_TTL_SEC };
@@ -31,12 +31,6 @@ export function createAuthLogger(log: (line: Record<string, unknown>) => void) {
     },
   };
 }
-
-const PASSKEY_SIGN_IN_PATHS = new Set([
-  '/passkey/generate-authenticate-options',
-  '/passkey/verify-authentication',
-  '/passkey/authenticate',
-]);
 
 // The two surfaces the API uses; the full inferred type drags in WebAuthn types this package cannot name.
 export interface Auth {
@@ -167,12 +161,7 @@ function createAuthInstance(
               throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
           }
         }
-        // Signing in with a passkey has no session yet: only registration and passkey management need one.
-        // The session-create hook below still refuses a passkey sign-in for an address off the allow-list.
-        if (ctx.path.startsWith('/passkey/') && !PASSKEY_SIGN_IN_PATHS.has(ctx.path)) {
-          const session = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
-          if (!session || !isAllowed(session.user.email)) throw signInNotAllowed();
-        }
+        if (ctx.path.startsWith('/passkey/')) await guardPasskeyManagement(ctx, isAllowed);
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/sign-in/magic-link' && !(ctx.context.returned instanceof APIError)) {
