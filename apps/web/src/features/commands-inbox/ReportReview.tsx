@@ -10,12 +10,11 @@ import { answerCommand, creatorCommandsQueryKey, gameCommandsQueryKey } from './
 import { GlowBackdrop } from './GlowBackdrop';
 import './report-review.css';
 
-export type ReportVerdict = 'approve' | 'decline' | 'needs_info' | 'already_answered';
+export type ReportVerdict = 'approve' | 'decline' | 'already_answered';
 type Verdict = Exclude<ReportVerdict, 'already_answered'>;
 const actions: { id: Verdict; label: string; meaning: string }[] = [
   { id: 'approve', label: 'Approve', meaning: 'Start a fix' },
   { id: 'decline', label: 'Decline', meaning: 'Do not start a fix' },
-  { id: 'needs_info', label: 'Needs info', meaning: 'Ask the player for details' },
 ];
 
 export function ReportReview({
@@ -109,20 +108,16 @@ export function ReportReview({
             <h2>
               {(saved ?? sent) === 'already_answered'
                 ? 'Already answered'
-                : (saved ?? sent) === 'needs_info'
-                  ? 'Needs info sent'
-                  : (saved ?? sent) === 'approve'
-                    ? 'Approved'
-                    : 'Declined'}
+                : (saved ?? sent) === 'approve'
+                  ? 'Approved'
+                  : 'Declined'}
             </h2>
             <p>
               {(saved ?? sent) === 'already_answered'
                 ? 'This report has already been answered.'
-                : (saved ?? sent) === 'needs_info'
-                  ? 'The player was asked for more details.'
-                  : (saved ?? sent) === 'approve'
-                    ? 'A fix will start.'
-                    : 'No fix will start.'}
+                : (saved ?? sent) === 'approve'
+                  ? 'A fix will start.'
+                  : 'No fix will start.'}
             </p>
             {onNext && <GlassButton onClick={onNext}>Next decision</GlassButton>}
           </div>

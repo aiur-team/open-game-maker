@@ -36,10 +36,10 @@ it('keeps the last report confirmation open after the inbox removes it', async (
   };
   const close = vi.fn();
   const view = render(<DecisionDeck commands={[command]} first={command} onClose={close} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  expect(await screen.findByText('Needs info sent')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+  expect(await screen.findByText('Declined')).toBeVisible();
   view.rerender(<DecisionDeck commands={[]} first={command} onClose={close} />);
-  expect(screen.getByText('Needs info sent')).toBeVisible();
+  expect(screen.getByText('Declined')).toBeVisible();
   expect(close).not.toHaveBeenCalled();
 });
 

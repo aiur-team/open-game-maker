@@ -1301,45 +1301,6 @@
   "uncovered": [],
   "note": "Prod capture reused from ReportReview."
  },
- "ReportReviewSent": {
-  "prod_status": "not reachable",
-  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
-  "differences": [
-   "As ReportReviewText: the Needs-info-sent state could not be exercised"
-  ],
-  "covering_tickets": [
-   2968,
-   3051
-  ],
-  "uncovered": [],
-  "note": "Prod capture reused from ReportReview."
- },
- "ReportNeedsInfoPlayer": {
-  "prod_status": "missing in prod",
-  "prod_url": "",
-  "differences": [
-   "No player-facing 'more details needed' notification screen found in prod (no route; QA has no reports)"
-  ],
-  "covering_tickets": [
-   2968,
-   3051
-  ],
-  "uncovered": [],
-  "note": "#2968's body covers the owner's review card only."
- },
- "ReportNeedsInfoRetry": {
-  "prod_status": "missing in prod",
-  "prod_url": "",
-  "differences": [
-   "No player screen to retry opening the game from a needs-info notification"
-  ],
-  "covering_tickets": [
-   2968,
-   3051
-  ],
-  "uncovered": [],
-  "note": ""
- },
  "TicketChat": {
   "prod_status": "not reachable",
   "prod_url": "https://<tailnet-host>:8444/all/activity",

@@ -57,8 +57,8 @@ it.each([false, true])('opens the report card from Tasks with screenshot %s', as
   expect(screen.getAllByRole('heading', { name: 'Bug report' })).toHaveLength(1);
   expect(screen.getByText(/The door is stuck/)).toBeVisible();
   expect(Boolean(screen.queryByRole('img', { name: 'Player screenshot' }))).toBe(screenshot);
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  expect(await screen.findByText('Needs info sent')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+  expect(await screen.findByText('Declined')).toBeVisible();
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox embedded commands={[]} reviews={[]} error initialCommand={command} onClose={() => {}} />

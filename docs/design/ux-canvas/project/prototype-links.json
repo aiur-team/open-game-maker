@@ -588,24 +588,6 @@
    "route": "/:slug/review/:number"
   },
   {
-   "board": "ReportReviewSent",
-   "name": "Bug report: needs info sent",
-   "group": "Review & activity",
-   "route": "/:slug/review/:number"
-  },
-  {
-   "board": "ReportNeedsInfoPlayer",
-   "name": "Player: more details needed",
-   "group": "Review & activity",
-   "route": "notification (player)"
-  },
-  {
-   "board": "ReportNeedsInfoRetry",
-   "name": "Bug report: retry opening game",
-   "group": "Review & activity",
-   "route": "notification (player)"
-  },
-  {
    "board": "Activity",
    "name": "Activity: list",
    "group": "Review & activity",
@@ -1695,11 +1677,6 @@
     "sel": "button",
     "text": "Decline",
     "to": "ReportReviewNext"
-   },
-   {
-    "sel": "button",
-    "text": "Needs info",
-    "to": "ReportReviewSent"
    }
   ],
   "ReportReviewText": [
@@ -1716,11 +1693,6 @@
     "sel": "button",
     "text": "Decline",
     "to": "ReportReviewNext"
-   },
-   {
-    "sel": "button",
-    "text": "Needs info",
-    "to": "ReportReviewSent"
    }
   ],
   "ReportReviewNext": [
@@ -1731,28 +1703,6 @@
    {
     "sel": "[aria-label='Next decision']",
     "to": "Review"
-   }
-  ],
-  "ReportReviewSent": [
-   {
-    "sel": "[aria-label=Close]",
-    "to": "ReportReviewList"
-   }
-  ],
-  "ReportNeedsInfoPlayer": [
-   {
-    "sel": "[aria-label='Open Goblin Cellar']",
-    "to": "BugReport"
-   },
-   {
-    "sel": "[aria-label='Dismiss notification']",
-    "to": "GamesOpenPlayer"
-   }
-  ],
-  "ReportNeedsInfoRetry": [
-   {
-    "sel": "[aria-label='Retry opening game']",
-    "to": "PlayView"
    }
   ],
   "SettingsControls": [

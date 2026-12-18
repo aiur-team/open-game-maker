@@ -69,20 +69,22 @@ describe('bug report review', () => {
     expect(await screen.findByText('Copied')).toBeVisible();
   });
 
-  it('handles a text-only long report and reports that the request was sent', async () => {
+  it('handles a text-only long report and reports the answer', async () => {
     const onAnswered = vi.fn();
     const text = 'The goblin got stuck. '.repeat(80);
     const report = { ...command.report!, text, screenshot: undefined };
     render(<ReportReview gameId="g1" command={{ ...command, report }} onClose={vi.fn()} onAnswered={onAnswered} />);
-    expect(screen.getByRole('button', { name: 'Needs info' }).closest('[data-decision-pending]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Decline' }).closest('[data-decision-pending]')).not.toBeNull();
+    // Kevin 12-18 removed the ask-the-player flow: no Needs info answer even while the API still offers it (#3386).
+    expect(screen.queryByRole('button', { name: 'Needs info' })).toBeNull();
     expect(screen.getByText(new RegExp(text.trim()))).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-    expect(await screen.findByText('Needs info sent')).toBeVisible();
-    // The ReportReviewSent board (Kevin 12-17: copy it exactly) heads the sent state with plain text, not a status pill.
-    expect(screen.getByRole('heading', { name: 'Needs info sent' })).not.toHaveClass('ogm-status-done');
-    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'needs_info');
-    expect(onAnswered).toHaveBeenCalledWith('needs_info');
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(await screen.findByText('Declined')).toBeVisible();
+    // The answered state heads with plain text, not a status pill (Kevin 12-17: copy the boards exactly).
+    expect(screen.getByRole('heading', { name: 'Declined' })).not.toHaveClass('ogm-status-done');
+    expect(answer).toHaveBeenCalledWith('g1', expect.objectContaining({ decision_id: 'report:r1' }), 'decline');
+    expect(onAnswered).toHaveBeenCalledWith('decline');
   });
 
   it('leaves the actions available after a failed answer', async () => {
@@ -97,9 +99,9 @@ describe('bug report review', () => {
     answer.mockRejectedValueOnce(new ApiError(409, { error: 'conflict' }));
     const onAnswered = vi.fn();
     render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={onAnswered} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     expect(await screen.findByText('Already answered')).toBeVisible();
-    expect(screen.queryByText('Needs info sent')).toBeNull();
+    expect(screen.queryByText('Declined')).toBeNull();
     expect(onAnswered).toHaveBeenCalledWith('already_answered');
   });
 });
