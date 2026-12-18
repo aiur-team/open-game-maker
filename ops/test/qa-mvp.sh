@@ -23,6 +23,7 @@ fake() {
 }
 fake "$OGM_QA_MVP_BIN/ogm-qa-origin" 'printf "https://host.tailnet.test:8444\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-session" 'printf "session %s\n" "$*" >> "$OGM_TEST_CALLS"'
+fake "$OGM_QA_MVP_BIN/ogm-qa-health-sessions" 'printf "health-sessions %s\n" "$*" >> "$OGM_TEST_CALLS"; printf "renewed qa-maker@example.test\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-game-health" '
 printf "health %s\n" "$*" >> "$OGM_TEST_CALLS"
 case $* in
@@ -32,6 +33,7 @@ esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_QA_INSTANCE_REPO in api.env\n"; exit 1; }
+[[ $* == *catalogue-check* ]] && { printf "qa catalogue-check: deployment identity unavailable\n"; exit 3; }
 exit 0'
 fake "$scratch/gh" '
 printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
@@ -47,7 +49,7 @@ assert_grep 'superseded' "$scratch/superseded.out"
 
 if "$mvp" "$sha" --repo "$repo" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
-for line in '- pass session' '- pass catalogue' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
+for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
   '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_QA_INSTANCE_REPO' '- unchecked create-edit-play'; do
   assert_grep "$line" "$report"
@@ -55,9 +57,11 @@ done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
+assert_grep 'health-sessions --renew' "$OGM_TEST_CALLS"
+assert_grep '- pass session: renewed <account>' "$report"
 assert_grep 'health --repo '"$repo"' --game goblin-cellar' "$OGM_TEST_CALLS"
 assert_eq 1 "$(wc -l < "$OGM_QA_ATTENTION" | tr -d ' ')" 'one inbox line per deploy'
-assert_grep "MVP preview ${sha:0:12}: session pass, catalogue pass, blobs unchecked, goblin-cellar fail" "$OGM_QA_ATTENTION"
+assert_grep "MVP preview ${sha:0:12}: session pass, catalogue unchecked, blobs unchecked, goblin-cellar fail" "$OGM_QA_ATTENTION"
 
 # Failures file or update their issue; passes and unchecked items do not.
 assert_grep 'gh issue create --title MVP preview check fails: goblin-cellar --label needs-triage --label agent:parked' \
