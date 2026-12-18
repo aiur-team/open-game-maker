@@ -12,17 +12,17 @@ async function drawerUnderCaptions(voice: Locator) {
     const drawer = getComputedStyle(dialog, '::before');
     const box = dialog.getBoundingClientRect();
     const log = dialog.querySelector('[role="log"]')!.getBoundingClientRect();
-    const opacity = (color: string) => (color.startsWith('rgba') ? Number(color.split(',')[3]!.replace(')', '')) : 1);
+    // Computed colours come back as rgb()/rgba() (0-255) or, from color-mix, color(srgb r g b / a) (0-1).
+    const channels = (color: string) => {
+      const values = color.match(/[\d.]+/g)!.map(Number);
+      const srgb = color.startsWith('color(');
+      const rgb = values.slice(0, 3).map((v) => (srgb ? v : v / 255));
+      return { rgb, alpha: values[3] ?? 1 };
+    };
+    const opacity = (color: string) => channels(color).alpha;
     const alpha = (selector: string) => opacity(getComputedStyle(dialog.querySelector(selector)!).backgroundColor);
-    const rgb = (color: string) =>
-      color
-        .match(/[\d.]+/g)!
-        .slice(0, 3)
-        .map(Number);
     const luminance = (color: string) => {
-      const [r, g, b] = rgb(color).map((v) =>
-        v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
-      );
+      const [r, g, b] = channels(color).rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
     const agent = getComputedStyle(dialog.querySelector('[data-speaker="assistant"]')!);
