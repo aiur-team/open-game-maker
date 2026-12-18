@@ -91,40 +91,6 @@ describe('bug report review', () => {
     expect(onAnswered).toHaveBeenCalledWith('archive');
   });
 
-  // Kevin 12-18 (ReportReviewCard): a card under the game's logo, four recent screenshots, and one group of
-  // icon-only buttons with no words beside them.
-  it('shows the game logo, up to four labelled screenshots and icon-only grouped actions', async () => {
-    const shots = ['now', '−5 s', '−10 s', '−15 s', '−20 s'].map((label, index) => ({
-      url: `https://example.test/still-${index}.webp`,
-      width: 390,
-      height: 844,
-      kind: 'image' as const,
-      label,
-    }));
-    render(
-      <ReportReview
-        gameId="g1"
-        command={{ ...command, report: { ...command.report!, screenshots: shots } }}
-        onClose={vi.fn()}
-        onAnswered={vi.fn()}
-        onNext={vi.fn()}
-      />,
-    );
-    expect(await screen.findByRole('img', { name: 'Goblin Cellar' })).toHaveAttribute(
-      'src',
-      'https://example.test/logo.webp',
-    );
-    const card = screen.getByRole('region', { name: 'Bug report' });
-    expect(
-      within(card)
-        .getAllByRole('button', { name: /^Open screenshot from/ })
-        .map((button) => button.textContent),
-    ).toEqual(['now', '−5 s', '−10 s', '−15 s']);
-    const actions = within(card).getByRole('button', { name: 'Next decision' }).parentElement!;
-    expect(within(actions).getAllByRole('button')).toHaveLength(4);
-    expect(actions.textContent).toBe('');
-  });
-
   it('handles a text-only long report and reports the answer', async () => {
     const onAnswered = vi.fn();
     const text = 'The goblin got stuck. '.repeat(80);
@@ -157,5 +123,41 @@ describe('bug report review', () => {
     expect(await screen.findByText('Already answered')).toBeVisible();
     expect(screen.queryByText('Archived')).toBeNull();
     expect(onAnswered).toHaveBeenCalledWith('already_answered');
+  });
+});
+
+describe('bug report card', () => {
+  // Kevin 12-18 (ReportReviewCard): a card under the game's logo, four recent screenshots, and one group of
+  // icon-only buttons with no words beside them.
+  it('shows the game logo, up to four labelled screenshots and icon-only grouped actions', async () => {
+    const shots = ['now', '−5 s', '−10 s', '−15 s', '−20 s'].map((label, index) => ({
+      url: `https://example.test/still-${index}.webp`,
+      width: 390,
+      height: 844,
+      kind: 'image' as const,
+      label,
+    }));
+    render(
+      <ReportReview
+        gameId="g1"
+        command={{ ...command, report: { ...command.report!, screenshots: shots } }}
+        onClose={vi.fn()}
+        onAnswered={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole('img', { name: 'Goblin Cellar' })).toHaveAttribute(
+      'src',
+      'https://example.test/logo.webp',
+    );
+    const card = screen.getByRole('region', { name: 'Bug report' });
+    expect(
+      within(card)
+        .getAllByRole('button', { name: /^Open screenshot from/ })
+        .map((button) => button.textContent),
+    ).toEqual(['now', '−5 s', '−10 s', '−15 s']);
+    const actions = within(card).getByRole('button', { name: 'Next decision' }).parentElement!;
+    expect(within(actions).getAllByRole('button')).toHaveLength(4);
+    expect(actions.textContent).toBe('');
   });
 });

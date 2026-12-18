@@ -492,7 +492,6 @@ const CENTRE: Record<string, [number, number]> = {
   pointer: [8, 0],
   brush: [0, -4],
 };
-
 export const ICONS: Record<string, string> = Object.fromEntries(
   Object.entries({ ...artwork, ...CANVAS_ICONS }).map(([name, icon]) => {
     const [x, y] = CENTRE[name] ?? [0, 0];
