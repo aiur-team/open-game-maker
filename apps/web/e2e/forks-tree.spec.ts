@@ -18,9 +18,9 @@ const fork = {
   baseVersion: '8',
   versionsAhead: 2,
   features: [
-    { text: 'After-dark arena', version: '2' },
-    { text: 'Night soundtrack', version: '2' },
-    { text: 'Lantern pickups', version: '2' },
+    { text: 'After-dark arena', version: '2', description: 'A darker arena with glowing hazards and softer lighting.' },
+    { text: 'Night soundtrack', version: '2', description: 'A new soundtrack plays during night matches.' },
+    { text: 'Lantern pickups', version: '2', description: 'Players can collect lanterns to light nearby blocks.' },
   ],
   status: 'offered',
   mergedIntoReleaseId: null,
@@ -38,6 +38,7 @@ const data = {
     { id: 'r8', version: '8', live: false, summary: 'Combo meter' },
     { id: 'r7', version: '7', live: false, summary: 'Chain counter sound' },
     { id: 'r6', version: '6', live: false, summary: 'Two-player mode' },
+    { id: 'r5', version: '5', live: false, summary: 'New blob faces' },
     { id: 'r4', version: '4', live: false, summary: 'Online rooms' },
   ],
   forks: [
@@ -59,6 +60,7 @@ const data = {
       creatorName: 'Kim',
       baseReleaseId: 'r4',
       baseVersion: '4',
+      versionsAhead: 1,
       status: 'open',
       mergedIntoReleaseId: null,
     },
@@ -81,7 +83,7 @@ const normal = {
   fits: true,
   allowance: { rangePercent: [2, 4], remainingPercent: 40, overBalance: false },
 };
-type State = 'tree' | 'detail' | 'over-budget' | 'unavailable' | 'player' | 'empty' | 'merging';
+type State = 'tree' | 'detail' | 'detail-open' | 'over-budget' | 'unavailable' | 'player' | 'empty' | 'merging';
 
 async function openForks(page: Page, state: State) {
   await page.route('**/*', (route) => {
@@ -152,6 +154,7 @@ async function openForks(page: Page, state: State) {
   await page.getByRole('button', { name: /^Forks/ }).click();
   await expect(page.getByRole('dialog', { name: 'Forks' })).toBeVisible();
   if (state !== 'tree' && state !== 'empty') await page.getByRole('button', { name: /Night Mode/ }).click();
+  if (state === 'detail-open') await page.getByText('After-dark arena').click();
 }
 
 const captures: Array<{ state: State; width: number; height: number }> = [
@@ -163,6 +166,11 @@ const captures: Array<{ state: State; width: number; height: number }> = [
   { state: 'empty', width: 390, height: 844 },
   { state: 'merging', width: 390, height: 844 },
   { state: 'detail', width: 1280, height: 800 },
+  { state: 'detail-open', width: 390, height: 844 },
+  { state: 'tree', width: 1440, height: 900 },
+  { state: 'detail', width: 1440, height: 900 },
+  { state: 'detail-open', width: 1440, height: 900 },
+  { state: 'empty', width: 1440, height: 900 },
   { state: 'tree', width: 844, height: 390 },
   { state: 'detail', width: 820, height: 1180 },
   { state: 'detail', width: 1180, height: 820 },
@@ -191,6 +199,7 @@ for (const { state, width, height } of captures) {
       await expect(page.getByRole('button', { name: /Zen/ })).toBeVisible();
     }
     if (state === 'empty') await expect(page.getByText('No forks yet')).toBeVisible();
+    if (state === 'detail-open') await expect(page.getByText('A darker arena with glowing hazards')).toBeVisible();
     if (state === 'player') await expect(page.getByRole('button', { name: 'Merge into main' })).toHaveCount(0);
     if (state === 'over-budget')
       await expect(page.getByRole('img', { name: /8% of your daily build allowance left/ })).toBeVisible();

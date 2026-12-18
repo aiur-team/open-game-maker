@@ -108,8 +108,75 @@
   gap: 10px;
 }
 
-.fork-empty > .icon {
+/* Copied from docs/design/ux-canvas/project/ForksTree.dc.html: .fd-feature (lines 34-38), .fd-state (46-48, 52). */
+.fd-feature {
+  border-bottom: 1px solid var(--rule);
+}
+.fd-feature:last-child {
+  border-bottom: 0;
+}
+.fd-feature summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 2px;
+  cursor: pointer;
+  list-style: none;
+  font: 700 16px/1.2 var(--display);
+}
+.fd-feature summary::-webkit-details-marker {
+  display: none;
+}
+.fd-feature summary:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+.fd-feature summary svg {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fd-feature[open] summary svg {
+  transform: rotate(180deg);
+}
+.fork-features .fd-feature p {
+  margin: 0;
+  padding: 0 2px 12px;
+  color: var(--muted);
+  font: 700 14px/1.4 var(--body);
+}
+
+.fd-state {
+  max-width: 600px;
+  margin: 10vh auto 0;
+  padding: 26px;
+  text-align: center;
+}
+.fd-state h2 {
+  margin: 14px 0 8px;
+  font: 700 24px/1.15 var(--display);
+}
+.fd-state p {
+  margin: 0 auto 20px;
+  max-width: 34ch;
+  color: var(--muted);
+}
+.fd-state .orb {
   margin: auto;
+  width: 48px;
+  height: 48px;
+}
+.fd-state .btn {
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-feature summary svg {
+    transition: none;
+  }
 }
 
 .fork-actions {
@@ -145,6 +212,9 @@
   .fork-features {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+  .fd-state {
+    margin: 12px auto 0;
   }
 }
 

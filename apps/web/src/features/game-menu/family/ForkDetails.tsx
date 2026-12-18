@@ -16,7 +16,6 @@ import {
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { estimateQuote } from '../../build-chat/useEditComposerEstimate';
-import { Fold } from './Fold';
 import type { ForkHistory, ForkNode, ForkOffer } from './forks-types';
 
 export function ForkDetails({
@@ -48,7 +47,6 @@ export function ForkDetails({
 }) {
   const navigate = useNavigate();
   const stagingId = useId();
-  const [open, setOpen] = useState<number>();
   const [offerId, setOfferId] = useState(offers[0]?.id);
   const offer = offers.find((item) => item.id === offerId) ?? offers[0];
   const candidate = offer?.estimateSummary?.trim();
@@ -88,7 +86,7 @@ export function ForkDetails({
     <div className="fork-details">
       <GlassPane strong className="fork-summary" aria-label="Selected fork">
         {canManage && (
-          <GlassStatus tone={fork.status === 'offered' ? 'you' : fork.status === 'merged' ? 'done' : 'work'}>
+          <GlassStatus tone={fork.status === 'offered' ? 'you' : fork.status === 'merged' ? 'soon' : 'work'}>
             {fork.status === 'offered' ? 'Offered' : fork.status === 'merged' ? 'Merged' : 'Open'}
           </GlassStatus>
         )}
@@ -116,14 +114,25 @@ export function ForkDetails({
         </h3>
         {features.length ? (
           features.map((feature, index) => (
-            <Fold
-              key={`${index}-${feature.text}`}
-              open={open === index}
-              onToggle={() => setOpen(open === index ? undefined : index)}
-              title={feature.text}
-            >
+            <details className="fd-feature" key={`${index}-${feature.text}`}>
+              <summary>
+                {feature.text}
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
               <p>{feature.description ?? 'No further details recorded.'}</p>
-            </Fold>
+            </details>
           ))
         ) : (
           <p>No feature summaries available.</p>
