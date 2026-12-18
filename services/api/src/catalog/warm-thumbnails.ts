@@ -1,7 +1,7 @@
 import { loadCatalog } from '@ogm/asset-cards';
 import { prewarmThumbnails } from './prewarm-thumbnails.js';
 
-// Run on the asset host after intake and before deploying, through the heavy slice. `--atlas-limit N` caps atlas rows.
+// Run on the asset host after intake, through the heavy slice. `--atlas-limit N` also warms the first N atlas rows.
 const [root, flag, value] = process.argv.slice(2);
 if (!root || (flag && (flag !== '--atlas-limit' || !/^\d+$/.test(value ?? ''))))
   throw new Error('usage: node warm-thumbnails.js <assets-root> [--atlas-limit N]');

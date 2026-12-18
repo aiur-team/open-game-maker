@@ -17,14 +17,17 @@ export function atlasRowCount(root: string, catalogue: CatalogIndex): number {
   }
 }
 
-/** Every catalogue tile the browser can ask for, atlas rows included, so no tile is first made on view (#3443). */
+/** The catalogue id of one virtual atlas row. */
+export const atlasTileId = (row: number) => `t1:${ATLAS_PACK}/sprites/${row}@${ATLAS_VERSION}`;
+
+/** Every catalogue tile the browser can ask for, plus up to `atlasLimit` atlas rows, so none is first made on view (#3443). */
 function* tileCandidates(root: string, catalogue: CatalogIndex, atlasLimit: number) {
   for (const asset of catalogue.assets) if (tileImage(asset)) yield { id: asset.id, pixel: asset.kind !== 'model' };
-  const rows = Math.min(atlasLimit, atlasRowCount(root, catalogue));
-  for (let row = 0; row < rows; row++) yield { id: `t1:${ATLAS_PACK}/sprites/${row}@${ATLAS_VERSION}`, pixel: true };
+  const rows = atlasLimit > 0 ? Math.min(atlasLimit, atlasRowCount(root, catalogue)) : 0;
+  for (let row = 0; row < rows; row++) yield { id: atlasTileId(row), pixel: true };
 }
 
-/** Precompute every catalogue tile; `atlasLimit` caps the 1.4M virtual atlas rows for partial runs. */
+/** Precompute every catalogue tile. Atlas rows (1.4M) are opt-in through `atlasLimit`, so a pre-deploy run stays short. */
 export async function prewarmThumbnails(root: string, catalogue: CatalogIndex, options: { atlasLimit?: number } = {}) {
   let processed = 0;
   let failed = 0;
@@ -33,7 +36,7 @@ export async function prewarmThumbnails(root: string, catalogue: CatalogIndex, o
   let largest = 0;
   let stopped = false;
   const digests = new Set<string>();
-  for (const { id, pixel } of tileCandidates(root, catalogue, options.atlasLimit ?? Infinity)) {
+  for (const { id, pixel } of tileCandidates(root, catalogue, options.atlasLimit ?? 0)) {
     try {
       const source = await tileSource(root, catalogue, id);
       if (!source) {

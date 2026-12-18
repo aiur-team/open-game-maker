@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import { expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
+import { browsePlayback, tileImage } from '../src/catalog/browse-media.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { previewCoverage } from '../src/catalog/preview-coverage.js';
 import { prewarmThumbnails } from '../src/catalog/prewarm-thumbnails.js';
@@ -147,3 +148,15 @@ it('counts a tile as pre-generated only once the prewarm job has made it', async
     rmSync(f.root, { recursive: true, force: true });
   }
 }, 30_000);
+
+it('offers a source tile only for 2D kinds, and playback only from a clip when one exists', () => {
+  const source = '/media/source';
+  expect(tileImage({ kind: 'sprite', previews: { source } })).toBe(source);
+  expect(tileImage({ kind: 'model', previews: { source } })).toBeUndefined();
+  expect(tileImage({ kind: 'model', previews: { thumb: '/media/thumb', source } })).toBe('/media/thumb');
+  expect(browsePlayback({ previews: { loop: '/loop', clip: '/clip' } }, source)).toEqual({ loop: '/loop' });
+  expect(browsePlayback({ previews: { clip: '/clip' } }, source)).toEqual({ clip: '/clip' });
+  // No clip yet (the backfill has not reached this card): the original is the only way to hear it.
+  expect(browsePlayback({ previews: {} }, source)).toEqual({ source });
+  expect(browsePlayback({ previews: {} }, undefined)).toEqual({});
+});

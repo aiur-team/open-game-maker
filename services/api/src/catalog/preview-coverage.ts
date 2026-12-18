@@ -1,7 +1,7 @@
-import { ATLAS_PACK, ATLAS_VERSION, type CatalogIndex } from '@ogm/asset-cards';
+import type { CatalogIndex } from '@ogm/asset-cards';
 
 import { resolveCatalogMediaFile, tileSource } from './media.js';
-import { atlasRowCount } from './prewarm-thumbnails.js';
+import { atlasRowCount, atlasTileId } from './prewarm-thumbnails.js';
 import { cachedThumbnailBytes } from './thumbnail-cache.js';
 import { tileImage } from './browse-media.js';
 
@@ -58,7 +58,7 @@ export async function previewCoverage(root: string, catalogue: CatalogIndex, opt
     // An even sample of the virtual rows; the report scales it to atlasRows.
     const entry = row(rows, 'atlas row (sample)');
     for (let index = 0; index < Math.min(sample, atlasRows); index++) {
-      const id = `t1:${ATLAS_PACK}/sprites/${Math.floor((index * atlasRows) / Math.min(sample, atlasRows))}@${ATLAS_VERSION}`;
+      const id = atlasTileId(Math.floor((index * atlasRows) / Math.min(sample, atlasRows)));
       const source = await tileSource(root, catalogue, id);
       const bytes = source && (await cachedThumbnailBytes(root, source.input, true));
       entry.assets++;
