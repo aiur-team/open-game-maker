@@ -31,9 +31,8 @@ export function createWorkDispatch(
   deps: AppDeps,
   env: { OGM_INTAKE_GITHUB_TOKEN: string },
   input: DispatchDeps,
-  source: Record<string, string | undefined> = process.env,
 ): { intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>; start: () => () => void } {
-  const { OGM_WORK_RUNNER: mode } = loadEnv('api', workEnvSpec, source);
+  const { OGM_WORK_RUNNER: mode } = loadEnv('api', workEnvSpec);
   if (mode !== 'github' && mode !== 'aiur')
     throw new ConfigError('api', [], [{ name: 'OGM_WORK_RUNNER', reason: 'must be github or aiur' }]);
   if (mode === 'aiur') {
