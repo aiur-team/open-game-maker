@@ -7,7 +7,7 @@ import type { GameRow } from '../games/games.js';
 import { sceneCheckout } from '../scenes/identity.js';
 import { recordedSource } from './source.js';
 
-/** The library's Imported tag: a recorded import run, or a game folder carrying a committed import recipe. */
+/** The library's Imported tag: a recorded import run, or a game folder holding an import recipe (no git call per listed game). */
 export function isImportedGame(db: Db, game: GameRow): boolean {
   if (recordedSource(db, game)) return true;
   const checkout = sceneCheckout(db, game);
