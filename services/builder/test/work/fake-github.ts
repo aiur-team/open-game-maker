@@ -13,99 +13,116 @@ type Issue = {
   blockers: number;
 };
 
+type Store = { issues: Map<number, Issue>; clock: number };
+type Params = Record<string, unknown>;
+
+function touch(store: Store, issue: Issue) {
+  store.clock += 1;
+  issue.updated_at = new Date(Date.UTC(2026, 11, 18, 0, 0, store.clock)).toISOString();
+}
+
+const view = (issue: Issue) => ({
+  number: issue.number,
+  title: issue.title,
+  body: issue.body,
+  state: issue.state,
+  state_reason: issue.state_reason,
+  labels: issue.labels.map((name) => ({ name })),
+  updated_at: issue.updated_at,
+  issue_dependencies_summary: { blocked_by: issue.blockers },
+});
+const ok = (data: unknown, headers: Record<string, string> = {}) => ({ status: 200, data, headers });
+
+function get(store: Store, parameters: Params) {
+  const issue = store.issues.get(Number(parameters.issue_number));
+  if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
+  return issue;
+}
+
+function issueRoutes(store: Store, route: string, parameters: Params) {
+  const page = Number(parameters.page ?? 1);
+  switch (route) {
+    case 'GET /repos/{owner}/{repo}/issues': {
+      const label = String(parameters.labels);
+      const found = [...store.issues.values()].filter((issue) => issue.labels.includes(label)).reverse();
+      return ok(page === 1 ? found.map(view) : []);
+    }
+    case 'POST /repos/{owner}/{repo}/issues': {
+      const issue: Issue = {
+        number: store.issues.size + 1,
+        title: String(parameters.title),
+        body: String(parameters.body),
+        state: 'open',
+        state_reason: null,
+        labels: [...(parameters.labels as string[])],
+        updated_at: '',
+        comments: [],
+        timeline: [],
+        blockers: 0,
+      };
+      touch(store, issue);
+      store.issues.set(issue.number, issue);
+      return ok({ number: issue.number, html_url: `https://example.test/${issue.number}` });
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}': {
+      const issue = get(store, parameters);
+      const etag = `"${issue.updated_at}"`;
+      const headers = parameters.headers as Record<string, string> | undefined;
+      if (headers?.['if-none-match'] === etag) throw Object.assign(new Error('Not Modified'), { status: 304 });
+      return ok(view(issue), { etag });
+    }
+    case 'PATCH /repos/{owner}/{repo}/issues/{issue_number}': {
+      const issue = get(store, parameters);
+      issue.state = parameters.state as 'open' | 'closed';
+      issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+      touch(store, issue);
+      return ok(view(issue));
+    }
+    default:
+      return undefined;
+  }
+}
+
+function sideRoutes(store: Store, route: string, parameters: Params) {
+  const page = Number(parameters.page ?? 1);
+  switch (route) {
+    case 'POST /repos/{owner}/{repo}/labels':
+      return ok({});
+    case 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels': {
+      const issue = get(store, parameters);
+      for (const name of parameters.labels as string[]) if (!issue.labels.includes(name)) issue.labels.push(name);
+      touch(store, issue);
+      return ok([]);
+    }
+    case 'DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}': {
+      const issue = get(store, parameters);
+      issue.labels = issue.labels.filter((name) => name !== parameters.name);
+      touch(store, issue);
+      return ok([]);
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}/comments':
+      return ok(page === 1 ? get(store, parameters).comments.map((body) => ({ body })) : []);
+    case 'POST /repos/{owner}/{repo}/issues/{issue_number}/comments': {
+      const issue = get(store, parameters);
+      issue.comments.push(String(parameters.body));
+      touch(store, issue);
+      return ok({});
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline':
+      return ok(page === 1 ? get(store, parameters).timeline : []);
+    default:
+      throw new Error(`unexpected route ${route}`);
+  }
+}
+
 /** One repository's issues held in memory behind the REST routes the issues client and work runner call. */
 export function fakeGitHub() {
-  const issues = new Map<number, Issue>();
+  const store: Store = { issues: new Map(), clock: 0 };
+  const { issues } = store;
   const calls: string[] = [];
-  let clock = 0;
-  const touch = (issue: Issue) => {
-    clock += 1;
-    issue.updated_at = new Date(Date.UTC(2026, 11, 18, 0, 0, clock)).toISOString();
-  };
-  const view = (issue: Issue) => ({
-    number: issue.number,
-    title: issue.title,
-    body: issue.body,
-    state: issue.state,
-    state_reason: issue.state_reason,
-    labels: issue.labels.map((name) => ({ name })),
-    updated_at: issue.updated_at,
-    issue_dependencies_summary: { blocked_by: issue.blockers },
-  });
-  const ok = (data: unknown, headers: Record<string, string> = {}) => ({ status: 200, data, headers });
-  const get = (parameters: Record<string, unknown>) => {
-    const issue = issues.get(Number(parameters.issue_number));
-    if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
-    return issue;
-  };
-
   const request: GitHubRequest = async (route, parameters) => {
     calls.push(route);
-    const page = Number(parameters.page ?? 1);
-    switch (route) {
-      case 'GET /repos/{owner}/{repo}/issues': {
-        const label = String(parameters.labels);
-        const found = [...issues.values()].filter((issue) => issue.labels.includes(label)).reverse();
-        return ok(page === 1 ? found.map(view) : []);
-      }
-      case 'POST /repos/{owner}/{repo}/issues': {
-        const issue: Issue = {
-          number: issues.size + 1,
-          title: String(parameters.title),
-          body: String(parameters.body),
-          state: 'open',
-          state_reason: null,
-          labels: [...(parameters.labels as string[])],
-          updated_at: '',
-          comments: [],
-          timeline: [],
-          blockers: 0,
-        };
-        touch(issue);
-        issues.set(issue.number, issue);
-        return ok({ number: issue.number, html_url: `https://example.test/${issue.number}` });
-      }
-      case 'GET /repos/{owner}/{repo}/issues/{issue_number}': {
-        const issue = get(parameters);
-        const etag = `"${issue.updated_at}"`;
-        const headers = parameters.headers as Record<string, string> | undefined;
-        if (headers?.['if-none-match'] === etag) throw Object.assign(new Error('Not Modified'), { status: 304 });
-        return ok(view(issue), { etag });
-      }
-      case 'PATCH /repos/{owner}/{repo}/issues/{issue_number}': {
-        const issue = get(parameters);
-        issue.state = parameters.state as 'open' | 'closed';
-        issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
-        touch(issue);
-        return ok(view(issue));
-      }
-      case 'POST /repos/{owner}/{repo}/labels':
-        return ok({});
-      case 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels': {
-        const issue = get(parameters);
-        for (const name of parameters.labels as string[]) if (!issue.labels.includes(name)) issue.labels.push(name);
-        touch(issue);
-        return ok([]);
-      }
-      case 'DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}': {
-        const issue = get(parameters);
-        issue.labels = issue.labels.filter((name) => name !== parameters.name);
-        touch(issue);
-        return ok([]);
-      }
-      case 'GET /repos/{owner}/{repo}/issues/{issue_number}/comments':
-        return ok(page === 1 ? get(parameters).comments.map((body) => ({ body })) : []);
-      case 'POST /repos/{owner}/{repo}/issues/{issue_number}/comments': {
-        const issue = get(parameters);
-        issue.comments.push(String(parameters.body));
-        touch(issue);
-        return ok({});
-      }
-      case 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline':
-        return ok(page === 1 ? get(parameters).timeline : []);
-      default:
-        throw new Error(`unexpected route ${route}`);
-    }
+    return issueRoutes(store, route, parameters) ?? sideRoutes(store, route, parameters);
   };
 
   return {
@@ -117,7 +134,7 @@ export function fakeGitHub() {
     edit(number: number, change: (issue: Issue) => void) {
       const issue = issues.get(number)!;
       change(issue);
-      touch(issue);
+      touch(store, issue);
     },
     linkPr(number: number, pr: number, merged: boolean, repo = 'owner/game') {
       issues.get(number)!.timeline.push({

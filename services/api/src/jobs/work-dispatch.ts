@@ -7,10 +7,14 @@ import {
   type IntakeDeps,
   type IssuesClient,
 } from '@ogm/builder';
+import { ConfigError, loadEnv } from '@ogm/config';
 
 import type { AppDeps } from '../app/types.js';
 import { markRunning, markTerminal, type LifecycleDeps } from './spend-cap.js';
 import { startWorkPoller } from './work-poller.js';
+
+// `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
+const workEnvSpec = { OGM_WORK_RUNNER: { kind: 'string', default: 'github' } } as const;
 
 type DispatchDeps = {
   issues: IssuesClient;
@@ -25,10 +29,14 @@ type DispatchDeps = {
  */
 export function createWorkDispatch(
   deps: AppDeps,
-  env: { OGM_WORK_RUNNER: string; OGM_INTAKE_GITHUB_TOKEN: string },
+  env: { OGM_INTAKE_GITHUB_TOKEN: string },
   input: DispatchDeps,
+  source: Record<string, string | undefined> = process.env,
 ): { intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>; start: () => () => void } {
-  if (env.OGM_WORK_RUNNER !== 'github') {
+  const { OGM_WORK_RUNNER: mode } = loadEnv('api', workEnvSpec, source);
+  if (mode !== 'github' && mode !== 'aiur')
+    throw new ConfigError('api', [], [{ name: 'OGM_WORK_RUNNER', reason: 'must be github or aiur' }]);
+  if (mode === 'aiur') {
     return {
       intake: {
         fleet: input.fleet,

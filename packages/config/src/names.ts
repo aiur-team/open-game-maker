@@ -217,7 +217,6 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'admitted-job recovery sweep period (default 60)',
   },
   ...OGM_AIUR_ENV_NAMES,
-  { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
   { name: 'OGM_CORE_PC_AIUR_URL', unit: 'api', kind: 'url', doc: 'loopback URL for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_AIUR_TOKEN', unit: 'api', kind: 'secret', doc: 'write token for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_REPO', unit: 'api', kind: 'string', doc: 'owner/repository for PC core review tickets' },
