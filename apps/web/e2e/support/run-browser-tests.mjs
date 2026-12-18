@@ -19,9 +19,9 @@ const quarantine = [
     'desktop',
     'app-switch-pause.spec.ts',
     'a tab reloaded in the background comes back paused where the player left it',
-    3205,
+    3351,
   ],
-  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3205],
+  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3352],
   ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
   [
     'phone',
