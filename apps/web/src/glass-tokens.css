@@ -491,6 +491,9 @@
   --ogm-component-status-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-label-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  --ogm-component-voice-drawer-fill: linear-gradient(180deg, #fff7f1, #fbeae0 60%);
+  --ogm-component-voice-drawer-edge: rgba(43, 31, 51, 0.14);
+  --ogm-component-voice-bubble-fill: #ffffff;
   --ogm-component-voice-core-fill: radial-gradient(
     circle at 38% 30%,
     #f3d9fa,
@@ -705,6 +708,9 @@
   --ogm-component-status-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-label-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  --ogm-component-voice-drawer-fill: linear-gradient(180deg, #fff7f1, #fbeae0 60%);
+  --ogm-component-voice-drawer-edge: rgba(43, 31, 51, 0.14);
+  --ogm-component-voice-bubble-fill: #ffffff;
   --ogm-component-voice-core-fill: radial-gradient(
     circle at 38% 30%,
     #f3d9fa,
