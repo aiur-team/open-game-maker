@@ -23,8 +23,12 @@ describe('card backgrounds', () => {
     for (const file of cssFiles(resolve(process.cwd(), 'src'))) {
       const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       for (const rule of css.split('}')) {
-        const [selector, body] = rule.split('{');
-        if (body === undefined || !cardSelector.test(selector)) continue;
+        /* The innermost block: a chunk can open with an at-rule such as @media before its first rule. */
+        const open = rule.lastIndexOf('{');
+        if (open === -1) continue;
+        const selector = rule.slice(0, open).split('{').pop()!;
+        const body = rule.slice(open + 1);
+        if (!cardSelector.test(selector)) continue;
         for (const declaration of body.split(';')) {
           if (/^\s*background(-image)?\s*:[^;]*gloss/.test(declaration)) {
             findings.push(`${file}: ${selector.trim()} -> ${declaration.trim()}`);
