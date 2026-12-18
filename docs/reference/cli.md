@@ -278,7 +278,7 @@ manifest or `index.html` changes. Restricted artifacts use `no-store`, so repeat
 needs `OGM_GAMES_ORIGIN`, `OGM_API_PORT` and `OGM_INTERNAL_TOKEN` in the QA host's `api.env`.
 
 ```text
-gm qa games-cache [--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]
+gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browser webkit] [--after-publish <buildId>] [--json]
 ```
 
 ```text

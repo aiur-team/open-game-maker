@@ -70,7 +70,23 @@ export type GameLoadReport = {
   ratio: number;
   /** The largest files the second load downloaded again. */
   repeated: GameLoadSample[];
+  /** App API JSON (games list, game detail) each load fetched; reported, not counted. */
+  appApiBytes: { first: number; second: number };
   ok: boolean;
+};
+
+/**
+ * The budget counts the game's own files (#3356). App API JSON such as `/api/v1/games` is app state the screen asks
+ * for whatever the game, so it is reported beside the result instead of counted; game bytes stay under
+ * `/api/v1/artifacts/`.
+ */
+const isAppApi = (url: string) => {
+  try {
+    const { pathname } = new URL(url);
+    return pathname.startsWith('/api/') && !pathname.startsWith('/api/v1/artifacts/');
+  } catch {
+    return false;
+  }
 };
 
 /** Load-twice gate: a reload of the same game in the same profile moves at most 5% of the first load's bytes. */
@@ -79,13 +95,18 @@ export function buildGameLoadReport(
   second: readonly GameLoadSample[],
 ): GameLoadReport {
   const total = (samples: readonly GameLoadSample[]) => samples.reduce((sum, sample) => sum + sample.bytes, 0);
-  const firstBytes = total(first);
-  const secondBytes = total(second);
+  const counted = (samples: readonly GameLoadSample[]) => samples.filter((sample) => !isAppApi(sample.url));
+  const firstBytes = total(counted(first));
+  const secondBytes = total(counted(second));
   return {
     firstBytes,
     secondBytes,
     ratio: firstBytes ? secondBytes / firstBytes : 1,
-    repeated: second
+    appApiBytes: {
+      first: total(first.filter((sample) => isAppApi(sample.url))),
+      second: total(second.filter((sample) => isAppApi(sample.url))),
+    },
+    repeated: counted(second)
       .filter((sample) => sample.bytes > 0)
       .sort((a, b) => b.bytes - a.bytes)
       .slice(0, 10),
