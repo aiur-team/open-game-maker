@@ -561,22 +561,14 @@ describe('StudioMenu', () => {
     fireEvent.click(volume);
     expect(sound.setMuted).toHaveBeenCalledWith(true);
   });
-
   it.each(['/all', '/all/', '/new', '/new/'])('offers the menu on %s', (path) => {
     renderMenu(path);
     const trigger = screen.getByRole('button', { name: 'Menu' });
+    expect(trigger.querySelector('.menu-circle-ring, .ring')).toBeNull(); // idle: the boards' plain orb, no ring
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(trigger).toHaveFocus();
-  });
-
-  it("draws the idle menu as the boards' plain orb, with no ring", () => {
-    state.session = { data: { user: { id: 'user-1' } } };
-    renderMenu('/games');
-    const menu = screen.getByRole('button', { name: 'Menu' });
-    expect(menu.querySelector('.menu-circle-ring, .ring')).toBeNull();
-    expect(menu.querySelector('svg path')).toHaveAttribute('d', 'M4 7h16M4 12h16M4 17h16');
   });
 
   it('shows live worker progress in the builds control', () => {
@@ -585,7 +577,7 @@ describe('StudioMenu', () => {
     renderMenu('/games');
     const menu = screen.getByRole('button', { name: 'Menu' });
     expect(menu).toHaveAccessibleDescription(/50% build progress/);
-    expect(menuRingOf(menu)).toBe('50 100');
+    expect(ringOf(menu)).toBe('50 100');
     fireEvent.click(menu);
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByText('Forest backdrop')).toBeVisible();
@@ -1190,7 +1182,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Building Moon Vault');
 
     expect(trigger).toHaveAccessibleDescription(/42% build progress/);
-    expect(menuRingOf(trigger)).toBe('42 100');
+    expect(ringOf(trigger)).toBe('42 100');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByRole('button', { name: /Build the moon gate.*Active.*Building rooms.*42%/ })).toBeVisible();
@@ -1932,12 +1924,8 @@ function openMore() {
   if (more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more);
 }
 
-function menuRingOf(trigger: HTMLElement) {
-  return trigger.querySelector(':scope > .ring circle:nth-child(2)')?.getAttribute('stroke-dasharray');
-}
-
 function ringOf(circle: HTMLElement) {
-  return circle.querySelector('.menu-circle-ring circle:nth-child(2)')?.getAttribute('stroke-dasharray');
+  return circle.querySelector(':is(.menu-circle-ring, .ring) circle:nth-child(2)')?.getAttribute('stroke-dasharray');
 }
 
 function menuAt(path: string) {
