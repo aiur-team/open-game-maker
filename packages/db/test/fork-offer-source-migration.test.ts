@@ -32,7 +32,8 @@ it('preserves existing offers and records both pinned builds without cascading o
     expect(migrate({ sqlite }).applied).toEqual([
       migration,
       '20261218045650_report_archive.sql',
-      '20261218063440_review_task_lifecycle.sql',
+      '20261218065036_agent_defaults.sql',
+      '20261218075854_review_task_lifecycle.sql',
     ]);
     expect(sqlite.prepare('SELECT title, source_build_id, source_base_build_id FROM fork_offers').get()).toEqual({
       title: 'Change',

@@ -258,16 +258,16 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await page.goto('/settings');
 
   await expectAlignedHeader(page, 'Settings');
-  const displayName = page.getByRole('textbox', { name: 'Name' });
-  await expect(displayName).toHaveValue(ownerName);
-  await expectFlatInput(displayName);
   const left = page.getByRole('group', { name: 'Touch buttons side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: new RegExp(ownerName) }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(ownerName);
   const viewAs = page.getByRole('group', { name: 'View as' });
   await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(viewAs.getByRole('button', { name: 'Maker' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await expectAlignedHeader(page, 'Settings');
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
   await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);

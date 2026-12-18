@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3cb3e80a-2b0b-4208-be3c-61d1a6b9908f",
+  "id": "f871e2fc-1c94-4c35-8125-27a67054458c",
   "prevId": "260cbc82-708f-4c50-a846-7a6e2cbca3dc",
   "tables": {
     "app_meta": {
@@ -6661,6 +6661,56 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "agent_defaults": {
+      "name": "agent_defaults",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "backend": {
+          "name": "backend",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "effort": {
+          "name": "effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "agent_defaults_effort": {
+          "name": "agent_defaults_effort",
+          "value": "\"agent_defaults\".\"effort\" IS NULL OR \"agent_defaults\".\"effort\" IN ('low', 'medium', 'high', 'xhigh', 'max')"
+        }
+      }
+    },
     "energy_caps": {
       "name": "energy_caps",
       "columns": {
@@ -9348,209 +9398,6 @@
         "game_conversation_turns_game_id_games_id_fk": {
           "name": "game_conversation_turns_game_id_games_id_fk",
           "tableFrom": "game_conversation_turns",
-          "tableTo": "games",
-          "columnsFrom": ["game_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "review_task_links": {
-      "name": "review_task_links",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "game_id": {
-          "name": "game_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "repo": {
-          "name": "repo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ticket": {
-          "name": "ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "daemon": {
-          "name": "daemon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "command_id": {
-          "name": "command_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "command_version": {
-          "name": "command_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "linked_at": {
-          "name": "linked_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "review_task_links_identity": {
-          "name": "review_task_links_identity",
-          "columns": ["game_id", "kind", "item_id", "repo", "ticket", "daemon", "command_id"],
-          "isUnique": true
-        },
-        "review_task_links_ticket": {
-          "name": "review_task_links_ticket",
-          "columns": ["repo", "ticket"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "review_task_links_game_id_games_id_fk": {
-          "name": "review_task_links_game_id_games_id_fk",
-          "tableFrom": "review_task_links",
-          "tableTo": "games",
-          "columnsFrom": ["game_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "review_task_retirements": {
-      "name": "review_task_retirements",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "game_id": {
-          "name": "game_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "repo": {
-          "name": "repo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ticket": {
-          "name": "ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "restored_at": {
-          "name": "restored_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "review_task_retirements_active": {
-          "name": "review_task_retirements_active",
-          "columns": ["game_id", "kind", "item_id"],
-          "isUnique": true,
-          "where": "\"review_task_retirements\".\"restored_at\" IS NULL"
-        },
-        "review_task_retirements_ticket": {
-          "name": "review_task_retirements_ticket",
-          "columns": ["repo", "ticket"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "review_task_retirements_game_id_games_id_fk": {
-          "name": "review_task_retirements_game_id_games_id_fk",
-          "tableFrom": "review_task_retirements",
           "tableTo": "games",
           "columnsFrom": ["game_id"],
           "columnsTo": ["id"],

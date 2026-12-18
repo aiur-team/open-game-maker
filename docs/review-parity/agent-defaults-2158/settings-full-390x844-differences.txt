@@ -1,0 +1,6 @@
+Board shows the approved Settings mock's reduced page (account, GitHub, Usage, New tickets); the build keeps the existing Settings rows the board leaves out (Role, View the app as, Text size, On-screen controls, Touch buttons, Light mode, Devices, Activity, Game files, Sign out), so everything below the account row sits lower (PR #3225: "implementation must preserve those pages")
+Account row: build keeps the editable name field and has no "Maker ·" role line
+GitHub row: QA fixture is not connected, so it reads "Connect GitHub" where the board's sample reads "Connected as @kim"
+No "Usage" caption above Resources: the row stays in its existing group with Devices and Activity
+Resources row: no "By model, game and task" line; the Resources page has no per-model, game or task view yet
+New tickets section is below the fold at 390x844 (see the section compare)

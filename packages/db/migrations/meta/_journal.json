@@ -621,8 +621,15 @@
     {
       "idx": 88,
       "version": "6",
-      "when": 1797575680203,
-      "tag": "20261218063440_review_task_lifecycle",
+      "when": 1797576636163,
+      "tag": "20261218065036_agent_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1797580734346,
+      "tag": "20261218075854_review_task_lifecycle",
       "breakpoints": true
     }
   ]
