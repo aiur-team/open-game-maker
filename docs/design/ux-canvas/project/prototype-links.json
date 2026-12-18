@@ -570,20 +570,14 @@
    "route": "/:slug/review"
   },
   {
-   "board": "ReportReview",
-   "name": "Bug report review",
+   "board": "ReportReviewCard",
+   "name": "Bug report",
    "group": "Review & activity",
    "route": "/:slug/review/:number"
   },
   {
-   "board": "ReportReviewText",
-   "name": "Bug report review: text only",
-   "group": "Review & activity",
-   "route": "/:slug/review/:number"
-  },
-  {
-   "board": "ReportReviewNext",
-   "name": "Bug report: next decision",
+   "board": "ReportReviewCardDone",
+   "name": "Bug report: answered",
    "group": "Review & activity",
    "route": "/:slug/review/:number"
   },
@@ -1025,7 +1019,11 @@
   "NgAdjustLandscape": "ProdNgAdjust",
   "NgAdjustDesktop": "ProdNgAdjust",
   "Settings": "ProdSettings",
-  "SettingsGithubOff": "ProdSettings"
+  "SettingsGithubOff": "ProdSettings",
+  "ReportReview": "ReportReviewCard",
+  "ReportReviewText": "ReportReviewCard",
+  "ReportReviewLong": "ReportReviewCard",
+  "ReportReviewNext": "ReportReviewCard"
  },
  "links": {
   "Main": [
@@ -1663,45 +1661,31 @@
     "to": "EditMenu"
    }
   ],
-  "ReportReview": [
+  "ReportReviewCard": [
    {
     "sel": "[aria-label=Close]",
     "to": "ReportReviewList"
    },
    {
-    "sel": "button",
-    "text": "Approve",
-    "to": "ReportReviewNext"
+    "sel": "[aria-label=\"Approve, start a fix\"]",
+    "to": "ReportReviewCardDone"
    },
    {
-    "sel": "button",
-    "text": "Archive",
-    "to": "ReportReviewNext"
+    "sel": "[aria-label=\"Archive, no fix\"]",
+    "to": "ReportReviewCardDone"
+   },
+   {
+    "sel": "[aria-label=\"Next decision\"]",
+    "to": "Review"
    }
   ],
-  "ReportReviewText": [
+  "ReportReviewCardDone": [
    {
     "sel": "[aria-label=Close]",
     "to": "ReportReviewList"
    },
    {
-    "sel": "button",
-    "text": "Approve",
-    "to": "ReportReviewNext"
-   },
-   {
-    "sel": "button",
-    "text": "Archive",
-    "to": "ReportReviewNext"
-   }
-  ],
-  "ReportReviewNext": [
-   {
-    "sel": "[aria-label=Close]",
-    "to": "ReportReviewList"
-   },
-   {
-    "sel": "[aria-label='Next decision']",
+    "sel": "[aria-label=\"Next decision\"]",
     "to": "Review"
    }
   ],

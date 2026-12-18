@@ -469,18 +469,29 @@
   "uncovered": [],
   "note": "Data-limited: QA Review has no open bug reports. The empty state itself differs: design has no empty state; prod's copy reads like an error."
  },
- "ReportReview": {
+ "ReportReviewCard": {
   "prod_status": "behind",
-  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
+  "prod_url": "",
   "differences": [
-   "Prod: 'Review' header and 'The review could not be loaded.' with Retry (no such review for QA)",
-   "Design: player's quoted words, reporter and date, Play/Latest build/device chips, screenshot, folded Diagnostics, Approve (start a fix) / Decline / Needs info"
+   "Prod shows the round-4 report (no card, labelled buttons spread down the page, one screenshot, no game logo)"
   ],
   "covering_tickets": [
-   2968
+   3051
   ],
   "uncovered": [],
-  "note": "Not reachable with real data (no bug report on a QA-owned game). #2968 is the open ticket for this card."
+  "note": "Redesign from Kevin 12-18; four screenshots need the capture and owner-view data path."
+ },
+ "ReportReviewCardDone": {
+  "prod_status": "behind",
+  "prod_url": "",
+  "differences": [
+   "Prod shows the round-4 answered state"
+  ],
+  "covering_tickets": [
+   3051
+  ],
+  "uncovered": [],
+  "note": ""
  },
  "Settings": {
   "prod_status": "behind",
@@ -1275,31 +1286,6 @@
   ],
   "uncovered": [],
   "note": "gaps.md: prod is a review deck (swipe/matrix), the board is one question per screen; Kevin signed off the canvas. Needs a live Command to capture."
- },
- "ReportReviewText": {
-  "prod_status": "not reachable",
-  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
-  "differences": [
-   "No bug report on a QA-owned game: prod shows 'The review could not be loaded.'"
-  ],
-  "covering_tickets": [
-   2968
-  ],
-  "uncovered": [],
-  "note": "Prod capture reused from ReportReview."
- },
- "ReportReviewNext": {
-  "prod_status": "not reachable",
-  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
-  "differences": [
-   "As ReportReviewText: no data; the 'next decision' flow after an answer could not be exercised"
-  ],
-  "covering_tickets": [
-   2968,
-   3051
-  ],
-  "uncovered": [],
-  "note": "Prod capture reused from ReportReview."
  },
  "TicketChat": {
   "prod_status": "not reachable",

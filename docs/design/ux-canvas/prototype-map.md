@@ -136,9 +136,8 @@ listed in the Archive section below.
 |---|---|---|---|---|---|---|---|---|
 | Review question | `Review` | Signed off (Review screen: Canvas) | /game/:gameId/review/:commandId | ProdReviewQa, ProdReviewBlobs | not reachable | No open review Command addressed to the QA account, so the one-question review screen could not be opened | #1426 |  |
 | Reviews: bug reports | `ReportReviewList` | Kevin approved today (#2968) | /:slug/review |  | matches | Built in #2985; #3051 copies the board's header, rows, glow and close glyph, and says 'No reviews right now.' when empty (sheet `assets-local/review/pr-looks/core-report-review-3051/sheet-list.png`, parity 99.6%) | #2968, #1426, #3051 |  |
-| Bug report review | `ReportReview` | Kevin approved today (#2968) | /:slug/review/:number |  | behind | Prod: 'Review' header and 'The review could not be loaded.' with Retry (no such review for QA); Design: player's quoted words, reporter and date, Play/Latest build/device chips, screenshot, folded Diagnostics, Approve (start a fix) / Archive (Kevin 12-18: Archive replaces Decline and Needs info, #3386) | #2968 |  |
-| Bug report review: text only | `ReportReviewText` | Newest board for this screen | /:slug/review/:number |  | not reachable | No bug report on a QA-owned game: prod shows 'The review could not be loaded.' | #2968 |  |
-| Bug report: next decision | `ReportReviewNext` | Newest board for this screen | /:slug/review/:number |  | matches | Built in #2985; #3051 copies the board's canvas buttons and orbs, with no outline around the actions (Kevin 12-17: copy the board exactly) ; Approve and Archive only (Kevin 12-18, #3386); strict `gm design compare` passes, 0 of 351 tiles | #2968, #3051 |  |
+| Bug report | `ReportReviewCard` | Newest board for this screen (Kevin 12-18 redesign) | /:slug/review/:number |  | behind | Card with the game logo above, the player's words, four recent screenshots (now, −5 s, −10 s, −15 s), chips, and one centred group of icon-only orbs: Diagnostics, Archive, Approve, Next | #3051 |  |
+| Bug report: answered | `ReportReviewCardDone` | Newest board for this screen (Kevin 12-18 redesign) | /:slug/review/:number |  | behind | The same card with the verdict ('Approved', 'A fix will start.') in place of Archive and Approve | #3051 |  |
 | Activity: list | `Activity` (+ ActivityListDesktop) | r9, his #2539 note applied | /all/activity |  | matches | Header, game picker ('All my games'), List/Board/Timeline/Build-order switch match; QA account has no work, so prod shows 'Nothing running'; the summary card, Needs you, Working and Next sections with image work cards could not be compared | #1427, #2598 |  |
 | Activity: board | `ActivityBoard` (+ ActivityBoardDesktop) | Newest board for this screen | /all/activity (board) |  | matches | In progress / In review columns with page dots match; columns empty for QA so work cards could not be compared | #2598 |  |
 | Activity: build order | `ActivityBuildOrder` (+ ActivityBuildOrderDesktop) | Newest board for this screen | /all/activity (build order) |  | matches | Header and view switch match; prod shows 'Build order unavailable.' for the QA account, so waves, path and summary row could not be compared | #2598, #1427 |  |
@@ -275,7 +274,7 @@ Canvas version 1797300584-7428 (505 of 512 files). Screens no longer reached fro
 - **Editor: House of Loki tuning** (`V2LokiTuning`, behind): #3017, #3021
 - **Editor: RestoreBound sound** (`V2RestoreBound`, behind): #3018, #3021
 - **Editor: more from the catalogue** (`ABEditorPicks`, behind): #3016, #2538
-- **Bug report review** (`ReportReview`, behind): #2968
+- **Bug report** (`ReportReviewCard`, behind): #3051
 - **Catalogue: map** (`CatMap`, behind): #2844, #3046
 - **Settings: on-screen controls** (`SettingsControls`, missing in prod): #2933, #3039, #3040
 - **Resources: game** (`Resources`, behind): #2158, #1429, #3050
@@ -403,5 +402,9 @@ welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), sli
 | `ReportReviewSent` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
 | `ReportNeedsInfoPlayer` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
 | `ReportNeedsInfoRetry` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
+| `ReportReview` | Review & activity | Kevin 12-18: redesigned as ReportReviewCard (card, icon-only grouped actions, game logo, four screenshots) |
+| `ReportReviewText` | Review & activity | Kevin 12-18: redesigned as ReportReviewCard (card, icon-only grouped actions, game logo, four screenshots) |
+| `ReportReviewLong` | Review & activity | Kevin 12-18: redesigned as ReportReviewCard (card, icon-only grouped actions, game logo, four screenshots) |
+| `ReportReviewNext` | Review & activity | Kevin 12-18: redesigned as ReportReviewCard (card, icon-only grouped actions, game logo, four screenshots) |
 
 Canvas title notes removed with their rows (their boards moved to Archive): "Live in prod, 2026-12-02" on New Game, Edit, Review & activity and Catalogue; "Live in prod: phone landscape"; "Round 1 · Superseded"; "The same game live in prod"; the `?mode=edit` app-shell title. The remaining prod rows (Start, Games, Play, Settings & admin, desktop) are retitled "Prod only: no design yet".
