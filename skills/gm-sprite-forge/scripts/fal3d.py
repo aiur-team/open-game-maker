@@ -107,6 +107,22 @@ def body_from(kvs):
     return body
 
 
+def build_job():
+    """The build job this call serves, as gm finds it (GM_JOB, else .gm/context/job.json above the working directory),
+    so Resources can show each game's and task's Gas (#3050). None outside a build."""
+    job = os.environ.get('GM_JOB', '').strip()
+    here = os.getcwd()
+    while not job:
+        try:
+            job = str(json.load(open(os.path.join(here, '.gm', 'context', 'job.json'))).get('job_id') or '').strip()
+            break
+        except (OSError, ValueError, AttributeError):
+            if os.path.dirname(here) == here:
+                break
+            here = os.path.dirname(here)
+    return job or None
+
+
 def run(ep, out, kvs, usd):
     lg = ledger()
     if total(lg) + usd > STOP_USD:
@@ -116,6 +132,9 @@ def run(ep, out, kvs, usd):
     sub = call(f'https://queue.fal.run/{ep}', body)
     entry = {'endpoint': ep, 'usd': usd, 'request_id': sub.get('request_id'),
              'when': time.strftime('%Y-%m-%dT%H:%M:%S'), 'params': kvs, 'out': out}
+    job = build_job()
+    if job:
+        entry['job_id'] = job
     lg['stop_usd'] = STOP_USD  # the cap enforced here, which the Energy menu reads
     lg['calls'].append(entry)  # booked at submit: a failure after submit may still bill
     write(lg)
