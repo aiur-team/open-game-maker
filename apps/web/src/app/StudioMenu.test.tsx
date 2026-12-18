@@ -571,13 +571,21 @@ describe('StudioMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("draws the idle menu as the boards' plain orb, with no ring", () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    renderMenu('/games');
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    expect(menu.querySelector('.menu-circle-ring, .ring')).toBeNull();
+    expect(menu.querySelector('svg path')).toHaveAttribute('d', 'M4 7h16M4 12h16M4 17h16');
+  });
+
   it('shows live worker progress in the builds control', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.workers = [{ ticket: '12', title: 'Forest backdrop', percent: 50, etaSeconds: 10 }];
     renderMenu('/games');
     const menu = screen.getByRole('button', { name: 'Menu' });
     expect(menu).toHaveAccessibleDescription(/50% build progress/);
-    expect(ringOf(menu)).toBe('50 100');
+    expect(menuRingOf(menu)).toBe('50 100');
     fireEvent.click(menu);
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByText('Forest backdrop')).toBeVisible();
@@ -600,7 +608,7 @@ describe('StudioMenu', () => {
     const menu = screen.getByRole('button', { name: 'Menu' });
     expect(menu).toHaveClass('ogm-glass-orb');
     expect(menu.closest('.studio-menu-control')).toHaveAttribute('data-play-view');
-    expect(menu.querySelector('.menu-circle-ring')).toBeNull();
+    expect(menu.querySelector('.menu-circle-ring, .ring')).toBeNull();
     expect(menu).not.toHaveAccessibleDescription(/build progress/);
   });
   it('keeps the editor hamburger in a room without game ownership', () => {
@@ -1182,7 +1190,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Building Moon Vault');
 
     expect(trigger).toHaveAccessibleDescription(/42% build progress/);
-    expect(ringOf(trigger)).toBe('42 100');
+    expect(menuRingOf(trigger)).toBe('42 100');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByRole('button', { name: /Build the moon gate.*Active.*Building rooms.*42%/ })).toBeVisible();
@@ -1922,6 +1930,10 @@ function openMore() {
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
   const more = screen.getByRole('button', { name: 'More' });
   if (more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more);
+}
+
+function menuRingOf(trigger: HTMLElement) {
+  return trigger.querySelector(':scope > .ring circle:nth-child(2)')?.getAttribute('stroke-dasharray');
 }
 
 function ringOf(circle: HTMLElement) {

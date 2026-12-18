@@ -186,9 +186,13 @@ body:has(> .studio-activity-banner) .games-screen {
 }
 
 .studio-menu-button {
-  --ring-color: var(--ogm-role-agents);
   position: absolute;
   inset: 0;
+}
+
+/* The boards' .orb shadow (glass.css:58): an inset top highlight and a deeper drop than the shared soft shadow. */
+.studio-menu-button.ogm-glass-orb {
+  box-shadow: var(--ogm-component-orb-shadow);
 }
 
 .studio-menu-control:not([data-play-view]) > .studio-menu-button,
@@ -227,7 +231,6 @@ body:has(> .studio-activity-banner) .games-screen {
   width: 24px;
   height: 24px;
 }
-
 .studio-menu-button .icon svg,
 .menu-circle .icon svg {
   width: 100%;
@@ -257,6 +260,26 @@ body:has(> .studio-activity-banner) .games-screen {
   background: var(--orange-b);
   color: var(--night);
   font: 800 13px/1 var(--body);
+}
+
+/* Board .ring (glass.css:68, BannerB.dc.html:21): a 3.5px band 5px outside a 44px orb, 18% track, from 12 o'clock. */
+.studio-menu-button > .ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 3.5;
+  pointer-events: none;
+}
+
+.studio-menu-button > .ring circle:first-child {
+  stroke: color-mix(in srgb, var(--ogm-role-agents) 18%, transparent);
+}
+
+.studio-menu-button > .ring circle:last-child {
+  stroke: var(--ogm-role-agents);
 }
 
 .studio-menu-button[data-building='true'] .studio-menu-ring {
@@ -726,8 +749,17 @@ button.studio-menu-questions {
 }
 
 /* The games list (ticket 1639): sound, then Builds, then the menu at the far right, as on the title screen. */
+/* Games board top bar (Games.dc.html:23-34, 86): a 44px orb, 14px in, centred in the 64px bar (56px landscape). */
 .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) {
-  right: max(16px, var(--safe-r));
+  --studio-orb-size: 44px;
+  top: calc(var(--safe-t) + 15px);
+  right: max(14px, var(--safe-r));
+}
+
+@media (orientation: landscape) {
+  .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) {
+    top: calc(var(--safe-t) + 10px);
+  }
 }
 
 .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) .studio-menu-tray {

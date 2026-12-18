@@ -906,14 +906,14 @@ export function StudioMenu() {
           setSheet(undefined);
         }}
       >
-        {isPlayView ? (
-          <CatalogueIcon name="menu" size={22} />
-        ) : (
-          <>
-            <MenuRing percent={menuProgress} />
-            <Icon name="menu" />
-          </>
+        {/* The board's .ring (BannerB.dc.html:21) as SVG: an outer progress band only while building; idle is a plain orb. */}
+        {isPlayView || menuProgress === undefined ? null : (
+          <svg className="ring" viewBox="0 0 54 54" aria-hidden="true">
+            <circle cx="27" cy="27" r="25.25" pathLength={100} />
+            <circle cx="27" cy="27" r="25.25" pathLength={100} strokeDasharray={`${menuProgress} 100`} />
+          </svg>
         )}
+        <CatalogueIcon name="menu" size={22} />
         {badge > 0 && !open ? (
           <span className="studio-menu-badge" aria-hidden="true">
             {badge}
