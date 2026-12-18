@@ -9,6 +9,7 @@ import { OnScreenControls } from '../../features/settings/OnScreenControls';
 import { LightThemePicker, ThemeSwitch } from '../../features/settings/ThemeControls';
 import { isLightTheme, useTheme } from '../../features/settings/theme';
 
+import { AgentDefaults } from '../../features/energy/AgentDefaults';
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsActivity } from './SettingsActivity';
@@ -52,6 +53,7 @@ export function SettingsScreen() {
           <SettingsDevicesRow />
           <SettingsActivity />
         </div>
+        <AgentDefaults />
         <SettingsDeviceActions />
       </div>
     </SettingsPage>

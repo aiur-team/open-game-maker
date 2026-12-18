@@ -29,6 +29,7 @@ vi.mock('../../lib/api/auth', async (importOriginal) => ({
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.account }) }));
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
+vi.mock('../../features/energy/AgentDefaults', () => ({ AgentDefaults: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 vi.mock('../../features/owned-data/store', async (importOriginal) => ({
