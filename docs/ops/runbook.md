@@ -696,8 +696,9 @@ operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
 `ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
 session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
-Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, and New Game preflight; create, edit and
-play is listed as unchecked until it has a check. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
+online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
 for the ticket chat item.
 
 It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under

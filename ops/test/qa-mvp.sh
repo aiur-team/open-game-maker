@@ -51,13 +51,15 @@ if "$mvp" "$sha" --repo "$repo" > "$scratch/run.out"; then fail 'failed and unch
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
 for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
   '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
-  '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_QA_INSTANCE_REPO' '- unchecked create-edit-play'; do
+  '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_QA_INSTANCE_REPO' '- unchecked create-edit-play' \
+  '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable'; do
   assert_grep "$line" "$report"
 done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
-assert_grep 'health-sessions --renew' "$OGM_TEST_CALLS"
+assert_grep "gm qa voice-e2e --target executor --origin https://host.tailnet.test:8444 --sha $sha" "$OGM_TEST_CALLS"
+assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
 assert_grep '- pass session: renewed <account>' "$report"
 assert_grep 'health --repo '"$repo"' --game goblin-cellar' "$OGM_TEST_CALLS"
 assert_eq 1 "$(wc -l < "$OGM_QA_ATTENTION" | tr -d ' ')" 'one inbox line per deploy'

@@ -10,7 +10,8 @@
 #
 # Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
 # iPhone WebKit and Android Chromium), chat replies on the Executor, editor and ticket surfaces, dictation and Talk in
-# Chromium and WebKit, New Game preflight, create-edit-play. Each writes logs/<item>.log; the report is
+# Chromium and WebKit, two-way voice to the isolated Executor, New Game preflight, and the release checklist cases that
+# have no check yet (create-edit-play, a delayed chat reply, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
 # files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
 # One report per SHA; a run whose SHA the preview no longer serves stops without one.
@@ -117,8 +118,9 @@ unchecked() {
 }
 
 evidence=$repo/assets-local/review/app/mvp/$short
-# The maker session and the role sessions game health and the catalogue owner browse use.
-check session plain bash -c '"$1/ogm-qa-session" && "$1/ogm-qa-health-sessions" --renew' _ "$bin"
+# The maker session, and fresh role sessions for game health and the catalogue owner browse: an unexpired role
+# session can still be refused (401), and only a new one recovers it.
+check session plain bash -c '"$1/ogm-qa-session" && "$1/ogm-qa-health-sessions"' _ "$bin"
 check catalogue plain $gm qa catalogue-check --browse-only
 check blobs health "$bin/ogm-qa-game-health" --repo "$repo" --game blobs
 check goblin-cellar health "$bin/ogm-qa-game-health" --repo "$repo" --game goblin-cellar
@@ -141,8 +143,15 @@ for browser in chromium webkit; do
   check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
     --out "$evidence/voice-$browser"
 done
+# Two-way voice to the isolated Executor is a separate path from build Talk (release checklist, 2026-12-18).
+check voice-executor plain $gm qa voice-e2e --target executor --origin "$origin" --sha "$sha" \
+  --out "$evidence/voice-executor"
 check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
 unchecked create-edit-play 'no automated create, edit and play check exists yet'
+# Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
+unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
+unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
+unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
 
 {
   printf '# MVP preview check %s\n\n' "$short"
