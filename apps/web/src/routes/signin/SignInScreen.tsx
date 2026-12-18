@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
 import { GlassField } from '../../components/glass/GlassForms';
+import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
 import { PasskeyOffer } from './PasskeyOffer';
@@ -32,7 +33,11 @@ export function SignInScreen() {
   const mounted = useRef(true);
   // The session can refresh before the code step has moved on, which must not skip the link's passkey offer.
   const codeSigningIn = useRef(false);
-  const finish = useCallback(() => navigate(next, { replace: true }), [navigate, next]);
+  // Media on the next screen reads from the asset origin with the new session's pass (#3305).
+  const finish = useCallback(
+    () => void refreshAssetPass().finally(() => navigate(next, { replace: true })),
+    [navigate, next],
+  );
 
   useEffect(() => {
     mounted.current = true;

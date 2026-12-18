@@ -18,6 +18,7 @@ vi.mock('../../lib/api/capability', () => ({
   useRealAccount: () => ({ data: account }),
 }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
+vi.mock('../../features/energy/AgentDefaults', () => ({ AgentDefaults: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 
@@ -104,9 +105,15 @@ it('switches and persists the app theme from settings', () => {
   expect(document.documentElement.dataset.ogmTheme).toBe('prism');
 });
 
-it('builds its rows and Sign out from the UI library (core #2423)', () => {
+// Settings board: the account is one row that opens the Account screen, which holds Sign out.
+it('opens Account from its account row and builds its rows from the UI library (core #2423)', () => {
   open();
-  expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-glass-row', 'ogm-glass-menu-item');
+  const row = screen.getByRole('link', { name: /Kim/ });
+  expect(row).toHaveAttribute('href', '/settings/account');
+  expect(row).toHaveClass('ogm-glass-row');
+  expect(row).toHaveTextContent('Maker · kim@example.test');
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
   expect(screen.getByRole('group', { name: 'Touch button side' }).closest('.settings-row')).toHaveClass(
     'ogm-glass-row',
   );
@@ -151,7 +158,7 @@ it.each([
 ])('skips the GitHub install flow for %s accounts with the %s platform role', (capability, platformRole) => {
   Object.assign(account, { capability, platformRole });
   open();
-  expect(screen.getByRole('region', { name: 'Role' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Kim/ })).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'GitHub' })).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
 });

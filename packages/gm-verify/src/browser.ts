@@ -94,6 +94,19 @@ export function launchWebkit(): Promise<Browser> {
   return launchScoped(webkit, { headless: true, env: { ...process.env, ...MUTED_AUDIO_ENV } });
 }
 
+/**
+ * Headless WebKit with an on-disk profile, as a device keeps one. Playwright's ephemeral WebKit context drops Cache
+ * Storage on every navigation, so a load-twice measurement in it can never see a kept file.
+ */
+export function launchWebkitProfile(profile: string, options: BrowserContextOptions = {}): Promise<BrowserContext> {
+  return webkit.launchPersistentContext(profile, {
+    ...options,
+    headless: true,
+    // eslint-disable-next-line no-restricted-properties -- the browser inherits the caller's whole environment (DISPLAY, PATH)
+    env: { ...process.env, ...MUTED_AUDIO_ENV },
+  });
+}
+
 /** `?build=test&capture=1&tier=` on top of the caller's query. */
 export function gameUrl(url: string, tier: WebTier): string {
   const target = new URL(url);
