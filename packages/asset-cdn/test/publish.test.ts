@@ -133,3 +133,33 @@ describe('publish refusals', () => {
     expect((error as CdnPublishError).code).toBe('object_file_mismatch');
   });
 });
+
+describe('publish request concurrency', () => {
+  it('talks to the store a few requests at a time, since publish holds the artifact lock meanwhile', async () => {
+    const dir = await scratch();
+    const build = join(dir, 'build');
+    await writeBuild(build, { asset: Array.from({ length: 20 }, (_, index) => `asset ${index}`) });
+    const inner = new FsCdnTarget(join(dir, 'cdn'));
+    let inFlight = 0;
+    let peak = 0;
+    const timed = async <T>(call: () => Promise<T>) => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      try {
+        return await call();
+      } finally {
+        inFlight -= 1;
+      }
+    };
+    const store: CdnTarget = {
+      head: (key) => timed(() => inner.head(key)),
+      put: (key, bytes) => timed(() => inner.put(key, bytes)),
+      delete: (key) => inner.delete(key),
+      list: () => inner.list(),
+    };
+
+    expect((await publishBuildObjects(store, build)).uploaded).toHaveLength(20);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(8);
+  });
+});

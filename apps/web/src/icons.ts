@@ -92,6 +92,7 @@ const artwork: Record<string, string> = {
   activityExternal: newGame('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
   mail: newGame('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  passkey: newGame('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/>'),
   download: newGame('<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>'),
   menuActivity: newGame('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
   menuSettings: newGame(

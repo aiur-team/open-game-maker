@@ -1,0 +1,15 @@
+{
+  "id": "mountain-scenery-reference",
+  "date": "2026-12-17",
+  "quote": "side note, i dont know if this is a mock or from other work that shipped, but the mountain here looks great. i struggled to get agents to make a good looking mountain over several iterations. just wanted to flag this feedback to make sure it gets to the right again",
+  "source": "https://github.com/its-everdred/open-games/issues/1731#issuecomment-7817645694",
+  "scope": "role:setting",
+  "topic": "mountain-scenery-reference",
+  "value": "goblin-cellar-forest-ridge",
+  "owner_ticket": 3354,
+  "check": {
+    "kind": "review-only",
+    "reason": "Put a still of the new mountain or cliff beside the reference, docs/design/ux-canvas/project/assets/scene-390x844.jpg (the live Goblin Cellar forest start of 2026-12-12: overlapping Kenney Mini Forest rocks-high formations rendered in-engine, open-games PRs 1849, 1865 and 1882), and judge whether it reads as well."
+  },
+  "status": "active"
+}

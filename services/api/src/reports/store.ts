@@ -36,7 +36,7 @@ export function recordReport(
   const { db } = deps;
   let { body } = input;
   const at = input.now.toISOString();
-  // A QA report on a person's game is kept, already declined, so no person or agent ever sees it (#2953).
+  // A QA report on a person's game is kept, already archived, so no person or agent ever sees it (#2953).
   const muted = isMutedReporter(db, body.gameId, input.reporterId);
   return deps.sqlite
     .transaction(() => {
@@ -125,7 +125,7 @@ export function recordReport(
         diagnosticsKey: null,
         reporterId: input.reporterId,
         // A platform report goes to the platform queue, never to a game's repair agent, so it needs no approval.
-        approval: muted ? 'declined' : input.approval && classification.route !== 'platform' ? 'pending' : null,
+        approval: muted ? 'archived' : input.approval && classification.route !== 'platform' ? 'pending' : null,
         reporterType: input.approval && classification.route !== 'platform' ? input.approval.reporterType : null,
         createdAt: at,
       };

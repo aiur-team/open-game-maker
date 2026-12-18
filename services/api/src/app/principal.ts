@@ -10,6 +10,7 @@ import { isAgentRoute, isQaPreviewRead } from './agent-routes.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { requireCommandOwner } from '../commands/owner.js';
+import { assetTokenPrincipal, isAssetOriginRequest } from '../artifacts/asset-token.js';
 
 type ServiceName = Extract<Principal, { kind: 'service' }>['service'];
 const SERVICES: readonly ServiceName[] = [
@@ -46,9 +47,20 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       if (claims) principal = { kind: 'job', jobId: claims.jobId, gameId: claims.gameId };
     }
 
-    for (const resolve of deps.registry.principalResolvers) {
-      if (principal) break;
-      principal = await resolve(c);
+    c.set('assetAuthenticated', false);
+    if (!principal && isAssetOriginRequest(deps.config, c.req.raw)) {
+      const resolved = await assetTokenPrincipal(c, (headers) => resolvePrincipal(deps, headers, true));
+      if (resolved) {
+        principal = resolved.principal;
+        c.set('sessionId', resolved.sessionId);
+        c.set('assetAuthenticated', true);
+        c.set('assetSessionHeaders', resolved.headers);
+      }
+    } else {
+      for (const resolve of deps.registry.principalResolvers) {
+        if (principal) break;
+        principal = await resolve(c);
+      }
     }
 
     c.set('principal', principal ?? { kind: 'anonymous' });

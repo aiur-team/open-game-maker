@@ -66,7 +66,7 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useGameMenu } from './GameMenu';
+import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
 import { MenuAction } from './MenuAction';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
@@ -288,6 +288,7 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
+  useCloseOnLobbyHandoff(isPlayView, setOpen);
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
@@ -360,7 +361,6 @@ export function StudioMenu() {
       wasPaused.current = false;
     }
   }, [pausePanelVisible, setOpen]);
-
   useEffect(() => {
     if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);

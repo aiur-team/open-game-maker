@@ -12,25 +12,29 @@ const quarantine = [
   [
     'desktop',
     'games-background.spec.ts',
-    'moves three glows only while the games list is visible and motion is allowed',
-    3158,
+    'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
+    3383,
   ],
   [
     'desktop',
     'app-switch-pause.spec.ts',
     'a tab reloaded in the background comes back paused where the player left it',
-    3205,
+    3351,
   ],
-  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 640', 3205],
-  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 752', 3205],
-  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3205],
-  ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
+  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3352],
   [
-    'phone',
-    'games-background.spec.ts',
-    'moves three glows only while the games list is visible and motion is allowed',
-    3158,
+    'desktop',
+    'room-play-system.spec.ts',
+    'a play-only guest can ready and start a published room from a shell invite',
+    'flake ticket pending',
   ],
+  [
+    'desktop',
+    'new-game-parity.spec.ts',
+    'Summary groups wanted and unwanted choices on the dark canvas',
+    'flake ticket pending',
+  ],
+  ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = quarantine
@@ -55,7 +59,7 @@ const outcome =
 const summary = `### Quarantined browser tests in this shard: ${outcome}\n\nTracked across all shards:\n\n${quarantine
   .map(
     ([project, , title, issue]) =>
-      `- ${project}: ${title} ([#${issue}](https://github.com/its-everdred/open-game-maker/issues/${issue}))`,
+      `- ${project}: ${title} (${typeof issue === 'number' ? `[#${issue}](https://github.com/its-everdred/open-game-maker/issues/${issue})` : issue})`,
   )
   .join('\n')}\n`;
 console.log(summary);

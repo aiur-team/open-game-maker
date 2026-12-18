@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Prod SQLite tools (#3319): snapshot, restore, maintenance flag, Litestream replica and the Railway cutover.
+#
+# usage: ogm-db snapshot --out <file>
+#        ogm-db restore <snapshot> --data-dir <empty dir>
+#        ogm-db maintenance on|off|status
+#        ogm-db install-litestream
+#        ogm-db replicate [--once]
+#        ogm-db replica-restore --data-dir <empty dir>
+#        ogm-db cutover --volume <volume> [--out <dir>] [--dry-run | --upload]
+#
+# The database is $OGM_DATA_DIR/ogm.sqlite3; OGM_DATA_DIR comes from the environment or $OGM_ENV_DIR/api.env.
+# The replica reads OGM_DB_REPLICA_URL (file:///path or s3://bucket/path?endpoint=...) and LITESTREAM_ACCESS_KEY_ID /
+# LITESTREAM_SECRET_ACCESS_KEY from the environment or $OGM_ENV_DIR/db-replica.env. Values are never printed.
+# exit 0 ok; 1 failed; 64 bad usage
+
+set -euo pipefail
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$script_dir/../.." && pwd)
+helper=$repo/ops/db/ogm-db.mjs
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+litestream_version=0.5.21
+declare -A litestream_sha256=(
+  [x86_64]=c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c914cb6
+  [arm64]=9633042e7586712b44412c8e4326175cb27ffd23f44696a2cea82100685be066
+)
+
+usage() {
+  sed -n '4,10p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  exit 64
+}
+
+die() {
+  printf 'ogm-db: %s\n' "$*" >&2
+  exit 1
+}
+
+# env_value <file> <name>: prints NAME's value from a KEY=VALUE file without sourcing it.
+env_value() {
+  [[ -f $1 ]] || return 0
+  sed -n "s/^$2=//p" "$1" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+data_dir() {
+  local dir=${OGM_DATA_DIR:-$(env_value "$env_dir/api.env" OGM_DATA_DIR)}
+  [[ -n $dir ]] || die "OGM_DATA_DIR is not set and $env_dir/api.env does not name it"
+  printf '%s\n' "$dir"
+}
+
+load_replica_env() {
+  local name value
+  for name in OGM_DB_REPLICA_URL LITESTREAM_ACCESS_KEY_ID LITESTREAM_SECRET_ACCESS_KEY; do
+    [[ -n ${!name:-} ]] && continue
+    value=$(env_value "$env_dir/db-replica.env" "$name")
+    [[ -z $value ]] || export "$name=$value"
+  done
+  [[ -n ${OGM_DB_REPLICA_URL:-} ]] || die "OGM_DB_REPLICA_URL is not set (environment or $env_dir/db-replica.env)"
+}
+
+litestream_bin() {
+  local installed=${OGM_TOOLS_DIR:-$HOME/.local/share/ogm/bin}/litestream
+  if [[ -n ${OGM_LITESTREAM_BIN:-} ]]; then
+    printf '%s\n' "$OGM_LITESTREAM_BIN"
+  elif [[ -x $installed ]]; then
+    printf '%s\n' "$installed"
+  elif command -v litestream > /dev/null; then
+    command -v litestream
+  else
+    die 'litestream is not installed; run: ogm-db install-litestream'
+  fi
+}
+
+install_litestream() {
+  local arch dir work tarball sum
+  case $(uname -m) in
+    x86_64 | amd64) arch=x86_64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) die "no pinned litestream build for $(uname -m)" ;;
+  esac
+  dir=${OGM_TOOLS_DIR:-$HOME/.local/share/ogm/bin}
+  if [[ -x $dir/litestream ]] && [[ $("$dir/litestream" version) == "$litestream_version" ]]; then
+    printf 'litestream %s already at %s\n' "$litestream_version" "$dir/litestream"
+    return
+  fi
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf -- '$work'" EXIT
+  tarball=litestream-$litestream_version-linux-$arch.tar.gz
+  curl -fsSL --retry 3 -o "$work/$tarball" \
+    "https://github.com/benbjohnson/litestream/releases/download/v$litestream_version/$tarball"
+  sum=$(sha256sum -- "$work/$tarball" | cut -d' ' -f1)
+  [[ $sum == "${litestream_sha256[$arch]}" ]] || die "litestream download sha256 $sum does not match the pin"
+  tar -xzf "$work/$tarball" -C "$work" litestream
+  install -d -m 0700 "$dir"
+  install -m 0755 "$work/litestream" "$dir/litestream"
+  printf 'installed litestream %s at %s\n' "$litestream_version" "$dir/litestream"
+}
+
+snapshot() {
+  node --no-warnings "$helper" snapshot "$(data_dir)/ogm.sqlite3" "$1"
+}
+
+# Migrations come from the built @ogm/db, the same code the API runs at boot.
+migrate_dir() {
+  local dist=$repo/packages/db/dist/index.js
+  [[ -f $dist ]] || die "build @ogm/db first (pnpm --filter @ogm/db build): $dist is missing"
+  node --no-warnings --input-type=module -e '
+    const { migrate, openDb } = await import(process.argv[1]);
+    const { sqlite } = openDb(process.argv[2]);
+    try { process.stdout.write(`${JSON.stringify({ migrated: migrate({ sqlite }) })}\n`); } finally { sqlite.close(); }
+  ' "$dist" "$1/ogm.sqlite3"
+}
+
+restore() {
+  node --no-warnings "$helper" restore "$1" "$2"
+  migrate_dir "$2"
+}
+
+replica_restore() {
+  local dir=$1 bin
+  [[ ! -e $dir || -z $(ls -A -- "$dir") ]] || die "refusing to restore into non-empty $dir"
+  load_replica_env
+  bin=$(litestream_bin)
+  install -d -m 0700 "$dir"
+  "$bin" restore -o "$dir/ogm.sqlite3" "$OGM_DB_REPLICA_URL"
+  chmod 0600 "$dir/ogm.sqlite3"
+  migrate_dir "$dir"
+}
+
+replicate() {
+  local bin
+  load_replica_env
+  bin=$(litestream_bin)
+  exec "$bin" replicate "$@" "$(data_dir)/ogm.sqlite3" "$OGM_DB_REPLICA_URL"
+}
+
+maintenance() {
+  local flag
+  flag=$(data_dir)/maintenance
+  case ${1:-} in
+    on) install -m 0600 /dev/null "$flag" && printf 'maintenance on: API writes answer 503 (%s)\n' "$flag" ;;
+    off) rm -f -- "$flag" && printf 'maintenance off\n' ;;
+    status) if [[ -e $flag ]]; then printf 'on\n'; else printf 'off\n'; fi ;;
+    *) usage ;;
+  esac
+}
+
+source "$repo/ops/db/cutover.sh"
+
+[[ $# -ge 1 ]] || usage
+command=$1
+shift
+case $command in
+  snapshot)
+    [[ $# -eq 2 && $1 == --out ]] || usage
+    snapshot "$2"
+    ;;
+  restore)
+    [[ $# -eq 3 && $2 == --data-dir ]] || usage
+    restore "$1" "$3"
+    ;;
+  maintenance) [[ $# -eq 1 ]] || usage; maintenance "$1" ;;
+  install-litestream) [[ $# -eq 0 ]] || usage; install_litestream ;;
+  replicate)
+    [[ $# -eq 0 || ($# -eq 1 && $1 == --once) ]] || usage
+    replicate "$@"
+    ;;
+  replica-restore)
+    [[ $# -eq 2 && $1 == --data-dir ]] || usage
+    replica_restore "$2"
+    ;;
+  cutover) cutover "$@" ;;
+  *) usage ;;
+esac
