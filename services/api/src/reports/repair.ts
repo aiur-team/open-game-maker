@@ -57,7 +57,7 @@ export function repairPlan(input: Pick<RepairInput, 'reportId' | 'releaseId' | '
 }
 
 function ownerActor(deps: AdmissionDeps, input: RepairInput): Actor {
-  // The owner's account type comes from the allow list (core#2272: no families).
+  // The owner's account type comes from the allow list (core#2272).
   const owner = deps.db
     .select({ role: schema.allowedUsers.role })
     .from(schema.user)

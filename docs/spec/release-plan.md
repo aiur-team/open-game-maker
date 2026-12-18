@@ -17,7 +17,7 @@ This is the single place that says what ships in each version. Every research re
 | **V2** | Adults, plus **teens (13–17)** once vendor approvals arrive (Working). | Teens are ordinary creators, but count as minors when choosing vendors (B9 vendor table). |
 | **V3** | Adds **child accounts (under 13)** with **parental controls** (Decided, 2026-10-25). | Mixed audience by design. COPPA duties apply to child accounts only. Needs the COPPA document set and guardian consent first. |
 
-The product has to make sense on its own at every version. V1 is a complete game maker for adults, not a children's product with the children removed. Family features in V1 are about shared billing and invites among adults.
+The product has to make sense on its own at every version. V1 is a complete game maker for adults, not a children's product with the children removed. V1 accounts are player, maker and admin; who plays or edits a game is set per game (Kevin, 2026-12-09).
 
 ## 2. V1 (MVP)
 
@@ -26,7 +26,7 @@ The product has to make sense on its own at every version. V1 is a complete game
 | Area | V1 scope | Status |
 |---|---|---|
 | Sign-in | Email required as the recovery path, plus passkey and/or Google (passkey + Google both recommended, B10). The operator allow-list controls admission; there is no age screen | Decided (email, allow-list); method Working |
-| Accounts and family | Owner and admins, peer admin management, member invites, invite-only play for adult player accounts. Admins set spending limits and build concurrency (default: 1 creation + 3 edit builds). Admins cannot take over another adult's game | Decided (roles, limits); takeover rule Working |
+| Accounts and access | Three account types from the allow list: player (plays), maker (creates and edits), admin (sees and does everything). Each game's owner sets Hide, Play or Edit per person; anyone with Play access plays its releases and previews. Admins set spending limits and build concurrency (default: 1 creation + 3 edit builds) | Decided (Kevin, 2026-12-09 and 2026-12-17) |
 | Admin UI | Membership, invites, budgets, concurrency. Game listing and abuse controls are in each game's settings. | Working |
 | Build analytics | Admins see each build's aiur phase timeline (dispatch → implement → test → PR → merge), cost and retries, plus Game Maker's game-activity breakdown (animation, playtesting, level building and so on), per build and rolled up. No prompt or source text is stored (C2) | Decided |
 | Creation | Guided creation by voice, text or images: clarify, agree scope, build and test through aiur. AI feature additions use one coding agent with skills | Decided |

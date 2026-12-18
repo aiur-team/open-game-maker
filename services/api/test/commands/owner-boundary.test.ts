@@ -13,7 +13,7 @@ describe('Command access', () => {
       capability: 'creator',
     }));
     const { app } = await makeApp(deps);
-    const nonOwner = await app.request('/api/v1/me/commands', { headers: asUser('family') });
+    const nonOwner = await app.request('/api/v1/me/commands', { headers: asUser('player') });
     expect(nonOwner.status).toBe(403);
     expect(await nonOwner.json()).toEqual({ error: 'forbidden' });
     const owner = await app.request('/api/v1/me/commands', { headers: asUser('owner') });
