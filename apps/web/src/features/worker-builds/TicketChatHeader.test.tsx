@@ -36,3 +36,18 @@ it('leaves out progress, image and unsafe issue links it does not have', () => {
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
 });
+
+it('keeps the conversation orb place, empty and hidden, in the pane that is that conversation', () => {
+  const { container } = render(
+    <TicketChatHeader
+      title="Forest road"
+      conversationSlot
+      issueUrl="https://github.com/o/r/issues/1"
+      onBack={() => {}}
+    />,
+  );
+  const slot = container.querySelector('.ticket-chat-orb-slot');
+  expect(slot).toHaveAttribute('aria-hidden', 'true');
+  expect(slot?.nextElementSibling).toHaveAccessibleName('Open the issue');
+  expect(screen.queryByRole('link', { name: 'Open game conversation' })).toBeNull();
+});

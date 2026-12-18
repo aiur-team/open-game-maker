@@ -64,6 +64,7 @@ export function useJobTicketViews(
             /* The board's header shows the request's latest still behind the title. */
             [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
           )}
+          conversationSlot
           issueUrl={issueUrl}
           onBack={closeChat}
         />

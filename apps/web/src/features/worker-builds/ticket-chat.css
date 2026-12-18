@@ -19,6 +19,11 @@
   flex: none;
 }
 
+/* The board's conversation orb place in the Edit pane, which is that conversation: kept, with nothing shown. */
+.ticket-chat-header > .ticket-chat-orb-slot {
+  visibility: hidden;
+}
+
 /* TicketChat.dc.html lines 21-26: every header orb's svg is 18px. */
 .ticket-chat-header > .orb .icon,
 .ticket-chat-header > .orb .icon svg {
@@ -51,7 +56,7 @@
 .ticket-chat-title > div {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
 }
 
 .ticket-chat-title h2 {
@@ -66,10 +71,10 @@
   white-space: nowrap;
 }
 
+/* WorkflowProgress.dc.html line 33: the font shorthand, so no line height and no tabular figures. */
 .ticket-chat-title b {
   color: var(--ogm-role-working);
-  font: 700 18px/1 var(--display);
-  font-variant-numeric: tabular-nums;
+  font: 700 18px var(--display);
 }
 
 .ticket-chat-title .ogm-glass-progress {
@@ -129,6 +134,13 @@
 /* The board's pane has a plain rule edge on wide screens and no edge on phones. */
 .ogm-glass-sheet.ticket-chat::before {
   display: none;
+}
+
+/* WorkflowProgress.dc.html lines 30 and 82: `.chat-pane` has no shadow and no blur of its own. */
+.ogm-glass-sheet.ticket-chat {
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* The board's thread sits on the composer (`justify-content: flex-end`) and still scrolls back to the first message. */
@@ -209,6 +221,11 @@
   .ticket-conversation-dialog.ticket-chat > .canvas-glow-backdrop {
     position: absolute;
     display: block;
+  }
+
+  /* TicketChat.dc.html line 30: the phone thread ends 96px up, 26px above the composer (the pane board's is 24px). */
+  .ticket-conversation-dialog.ticket-chat .build-chat-messages {
+    margin-bottom: 26px;
   }
 }
 

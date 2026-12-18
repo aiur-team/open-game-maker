@@ -14,6 +14,7 @@ export function TicketChatHeader({
   percent,
   image,
   conversationUrl,
+  conversationSlot = false,
   issueUrl,
   onBack,
 }: {
@@ -22,6 +23,8 @@ export function TicketChatHeader({
   percent?: number;
   image?: string;
   conversationUrl?: string;
+  /** Keep the conversation orb's place with nothing in it: the Edit pane is that conversation. */
+  conversationSlot?: boolean;
   issueUrl?: string;
   onBack(): void;
 }) {
@@ -65,6 +68,9 @@ export function TicketChatHeader({
             <path d="M4 5h16v11H9l-5 4V5z" />
           </svg>
         </a>
+      )}
+      {!conversationUrl && conversationSlot && (
+        <span className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm ticket-chat-orb-slot" aria-hidden="true" />
       )}
       {issue && (
         <a className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm" href={issue} aria-label="Open the issue">

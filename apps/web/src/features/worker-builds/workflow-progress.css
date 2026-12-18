@@ -202,10 +202,10 @@
   background: var(--night-3);
   color: var(--muted);
 }
-/* The board's 35% white edge; its dark purple base has no token, so the night-2 ground stands in. */
+/* The board's 35% white edge over its own dark purple base. */
 .ticket-workflow .stage-node.done {
   border-color: color-mix(in srgb, var(--access-art-36) 70%, transparent);
-  background: var(--gloss), color-mix(in srgb, var(--purple) 60%, var(--ogm-ground-night-2));
+  background: var(--gloss), color-mix(in srgb, var(--purple) 60%, var(--ticket-stage-done-base));
   color: var(--ink);
 }
 .ticket-workflow .stage-node.current {
