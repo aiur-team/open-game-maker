@@ -1,4 +1,4 @@
-/* SignIn.dc.html:14-26 on the board controls in components/glass/glass-board.css; the page keeps the safe-area insets
+/* SignIn.dc.html:14-26 on the board controls in components/glass/glass-board-controls.css; the page keeps the safe-area insets
    and scrolls when the card is taller than the screen. */
 .g.si {
   position: fixed;

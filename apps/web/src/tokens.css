@@ -277,7 +277,7 @@
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);
   --button-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 55%);
-  /* The SignIn board's rim (docs/design/ux-canvas/project/glass.css:234), for components/glass/glass-board.css. */
+  /* The SignIn board's rim (docs/design/ux-canvas/project/glass.css:234), for components/glass/glass-board-controls.css. */
   --board-rim: linear-gradient(180deg, #ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
   --rim-mask: linear-gradient(#000 0 0);
   /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */

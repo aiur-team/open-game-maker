@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef } from 'react';
 import './glass-board.css';
+import './glass-board-controls.css';
 
 /**
  * Board ports (skills/gm-core/references/design-port.md): a screen copied from its Claude Design board keeps the
