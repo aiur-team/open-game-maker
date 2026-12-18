@@ -7,8 +7,6 @@ import process from 'node:process';
 const quarantine = [
   ['desktop', 'admin.spec.ts', 'persists confirmed admin changes, retries failures, and refetches their views', 3076],
   ['desktop', 'asset-scope.spec.ts', 'artist cards still share a row above the compact breakpoint', 3077],
-  ['desktop', 'ui-library.spec.ts', 'opens a collection from its deep link for an admin', 3078],
-  ['desktop', 'ui-library.spec.ts', 'uses the shared rim on tinted cards as well as ordinary cards', 3079],
   [
     'desktop',
     'games-background.spec.ts',

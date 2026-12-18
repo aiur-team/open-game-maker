@@ -598,7 +598,7 @@ export function StudioMenu() {
       <BugSheet draft={bugDraft} close={() => setSheet((current) => (current === 'bug' ? undefined : current))} />
     );
   } else if (sheet === 'energy' && session) {
-    sheetContent = <EnergyDetail close={close} />;
+    sheetContent = <EnergyDetail close={close} gameSelect={libraryMenu} />;
   } else if (sheet === 'builds' && canCreate) {
     sheetContent = (
       <>
