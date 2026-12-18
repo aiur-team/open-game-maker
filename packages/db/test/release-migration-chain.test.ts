@@ -15,6 +15,7 @@ const remainingMigrations = [
   '20261215205306_game_conversation.sql',
   '20261216133619_fork_offer_source.sql',
   '20261218045650_report_archive.sql',
+  '20261218065036_agent_defaults.sql',
 ];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
@@ -119,6 +120,7 @@ it('upgrades from game imports without changing existing imports', () => {
       '20261215205306_game_conversation.sql',
       '20261216133619_fork_offer_source.sql',
       '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
     ]);
     expect(sqlite.prepare('SELECT id, revision FROM game_imports').all()).toEqual([{ id: 'import', revision: 0 }]);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get()).toBeTruthy();
@@ -185,6 +187,7 @@ it('preserves turns written by the earlier unmerged conversation migration', () 
       '20261215205306_game_conversation.sql',
       '20261216133619_fork_offer_source.sql',
       '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
     ]);
     expect(sqlite.prepare('SELECT message, reply FROM game_conversation_turns WHERE id = ?').get('turn')).toEqual({
       message: 'Hi',

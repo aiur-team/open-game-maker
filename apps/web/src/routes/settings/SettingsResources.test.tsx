@@ -27,9 +27,11 @@ const row = () =>
     </MemoryRouter>,
   );
 
-it('shows the tightest known reading and leaves an unknown one out', () => {
+it('shows the tightest known reading with its bar and leaves an unknown one out', () => {
   row();
   expect(screen.getByRole('link')).toHaveAttribute('href', '/settings/energy');
-  expect(screen.getByText('40% minerals')).toBeVisible();
-  expect(screen.queryByText(/gas/)).toBeNull();
+  // Kevin 12-16: every percentage carries a progress bar.
+  expect(screen.getByRole('progressbar', { name: 'Minerals left' })).toHaveAttribute('aria-valuenow', '40');
+  expect(screen.getByText('40%')).toBeVisible();
+  expect(screen.queryByRole('progressbar', { name: 'Gas left' })).toBeNull();
 });

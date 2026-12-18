@@ -16,6 +16,7 @@ vi.mock('../../lib/api/capability', () => ({
   useRealAccount: () => ({ data: account }),
 }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
+vi.mock('../../features/energy/AgentDefaults', () => ({ AgentDefaults: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 
