@@ -54,7 +54,7 @@ Record an asset you made with a provenance receipt (`ogm.asset-provenance/1`, wr
 (generated, derivative, composition, hand-built), producing tool or skill, `ai_generated` and model, prompt status with an
 opaque ref (never the prompt text), output path and SHA-256, and every input with its role (`contributing` or
 `reference`), card or lock id, pin and card member path. Set `lineage: unresolved` when a material input is unknown.
-Check it with `--dry-run`, then register; add `--vendored` for a small, freely redistributable file the game keeps in its
+See the [receipt examples](references/provenance-receipt.md). Check it with `--dry-run`, then register; add `--vendored` for a small, freely redistributable file the game keeps in its
 repo. Originals default to MIT and stay private; derivatives inherit their sources' licence and limits; an unresolved
 record is placeholder-only until its evidence is found. Run `gm assets inventory` after registering library-derived files.
 The older `--made-by-agent --from <id>` form still works for legacy derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.

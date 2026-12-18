@@ -7,14 +7,15 @@ import { creditForCard, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { loadIdIndex } from '@ogm/asset-cards/id-lookup';
 import type { AssetCredit } from '@ogm/contracts/credits';
 import type { LockEntry } from '@ogm/contracts/assets';
-import { assetPhaseSchema } from '@ogm/contracts/assets';
+import { AssetsLockSchema, assetPhaseSchema } from '@ogm/contracts/assets';
 
 import { putBlob } from '../../blobs.js';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
-import { derivedCredit } from '../../license-metadata.js';
+import { derivedCredit, derivedLicense } from '../../license-metadata.js';
 import { readLock, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
+import { MAX_FILE_BYTES } from '../build/assets/vendored.js';
 import { intersectLockRights } from '../../rules.js';
 import { MIME } from '../../packs/mime.js';
 import { checkOutput, projectReceipt, readReceipt, receiptDigest } from './register/receipt.js';
@@ -79,11 +80,6 @@ function idPath(path: string): string {
     .join('/');
 }
 
-function derivedLicense(sourceLicenses: string[]): string {
-  if (sourceLicenses.length === 0) return 'LicenseRef-made-by-agent';
-  return sourceLicenses.length === 1 ? sourceLicenses[0]! : 'LicenseRef-derived';
-}
-
 async function sourceProjection(ctx: GmContext, from: string[], gameName: string): Promise<SourceProjection> {
   const sourceIds = [...new Set(from)];
   const sourceRights: LockEntry['rights'][] = [];
@@ -124,15 +120,31 @@ type SourceProjection = Pick<LockEntry, 'license' | 'rights' | 'credit' | 'deriv
 /** How a receipt registration keeps its file and what it may skip; absent for the legacy `--from` path. */
 export type ReceiptOptions = { file: string; vendored: boolean; license?: string; dryRun: boolean };
 
-/** An identical receipt whose output already moved to the blob store is a no-op, not a missing file. */
-async function alreadyRegistered(ctx: GmContext, path: string, receipt: ReceiptOptions | undefined) {
+/**
+ * An identical receipt whose output already moved to the blob store is a no-op, not a missing file. The stored receipt
+ * is re-digested rather than trusting the recorded digest, and changed options are refused instead of being ignored.
+ */
+async function alreadyRegistered(ctx: GmContext, path: string, receipt: ReceiptOptions | undefined, phase: unknown) {
   if (receipt === undefined) return undefined;
   const lock = await readLock(ctx.cwd);
   const local = relative(resolve(ctx.cwd), resolve(ctx.cwd, path)).replaceAll(sep, '/');
   const entry = lock?.assets.find((candidate) => candidate.path === local);
-  if (entry?.provenance === undefined) return undefined;
+  if (entry?.provenance === undefined || entry.source !== 'blob') return undefined;
   const parsed = await readReceipt(ctx.cwd, receipt.file);
-  return entry.provenance.digest === receiptDigest(parsed) && entry.sha256 === parsed.output.sha256 ? entry : undefined;
+  if (receiptDigest(entry.provenance.receipt) !== receiptDigest(parsed) || entry.sha256 !== parsed.output.sha256) {
+    return undefined;
+  }
+  const changed =
+    receipt.vendored ||
+    (receipt.license !== undefined && receipt.license !== entry.license) ||
+    (phase !== undefined && phase !== entry.phase);
+  if (changed) {
+    throw new UsageError(
+      `${entry.id} is already registered and its bytes are in the blob store`,
+      'restore the file, then register it again with the new options',
+    );
+  }
+  return entry;
 }
 
 /** Record a game-repo file as a t3 lock entry and keep its bytes in the blob store or, with `vendored`, the repo. */
@@ -147,7 +159,7 @@ export async function registerFile(
   const parsedPhase = assetPhaseSchema.optional().safeParse(phase);
   if (!parsedPhase.success)
     throw new UsageError('invalid asset phase', 'gm assets register <path> --made-by-agent --phase lazy:<group>');
-  const done = await alreadyRegistered(ctx, path, receipt);
+  const done = await alreadyRegistered(ctx, path, receipt, phase);
   if (done !== undefined && !existsSync(resolve(ctx.cwd, path))) {
     ctx.out(`${done.id} is already registered from this receipt`);
     return done.id;
@@ -175,6 +187,7 @@ export async function registerFile(
     checkOutput(parsed, file.relative, sha256);
     projection = await projectReceipt(ctx, parsed, {
       game: gameName,
+      id,
       lock,
       ...(receipt.license === undefined ? {} : { license: receipt.license }),
     });
@@ -193,6 +206,15 @@ export async function registerFile(
     added:
       receipt !== undefined && previous?.sha256 === sha256 ? previous.added : new Date().toISOString().slice(0, 10),
   };
+  const next = upsertLock(lock, entry);
+  /* Refuse an entry the lock would reject (e.g. unresolved rights in a public game) before any write. */
+  const checked = AssetsLockSchema.safeParse(next);
+  if (!checked.success) {
+    throw new UsageError(
+      `assets.lock.json would be invalid: ${checked.error.issues[0]!.message}`,
+      `gm assets why ${id}`,
+    );
+  }
   if (receipt?.dryRun) {
     ctx.out(JSON.stringify(entry, null, 2));
     return id;
@@ -200,7 +222,7 @@ export async function registerFile(
   // D-ASSETS-REFERENCE: blob bytes live in the instance blob store; the repo keeps only the lock entry.
   if (!vendored)
     await putBlob(ctx, bytes, sha256, MIME[extname(file.relative).toLowerCase()] ?? 'application/octet-stream');
-  lock = upsertLock(lock, entry);
+  lock = next;
   /* The lock is the commit point, so it is written last: a failed credits write leaves nothing registered. */
   await writeGeneratedText(join(ctx.cwd, 'CREDITS.md'), renderGameCredits(ctx.cwd, lock));
   await writeLock(ctx.cwd, lock);
@@ -220,7 +242,7 @@ function checkVendored(projection: SourceProjection, bytes: number): void {
       'drop --vendored to keep the bytes in the blob store',
     );
   }
-  if (bytes > 25 * 1024 * 1024) {
+  if (bytes > MAX_FILE_BYTES) {
     throw new UsageError('vendored assets are limited to 25 MiB per file', 'drop --vendored to use the blob store');
   }
 }

@@ -1,58 +1,23 @@
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { AssetProvenanceReceipt, AssetsLock } from '@ogm/contracts';
-
-import { preparedLibrary, SYNTY, useOrc, WALL } from './assets-fixture.js';
-import { gm, tempDir } from './helpers.js';
-
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const TOKEN = 'art/ui/token.png';
-const TORCH_PIN = 'b296e3c8c0b10bc9f095e766fb8c9071b5468a17c909808707bef46f2e8210f6';
-const COLORMAP = 'Models/GLB format/Textures/colormap.png';
-const COLORMAP_PIN = 'bc492d755caf9e64924447f065681be0d5438a33cd0acddc72f3d00fd75893be';
-
-async function setup() {
-  const cwd = tempDir();
-  const root = preparedLibrary();
-  await useOrc(cwd, root);
-  const blobs = tempDir('gm-blobs-');
-  const env = { OGM_ASSETS_ROOT: root, OGM_BLOB_ROOT: blobs };
-  mkdirSync(join(cwd, 'art/ui'), { recursive: true });
-  writeFileSync(join(cwd, TOKEN), 'token-bytes');
-  return { cwd, env, blobs };
-}
-
-function receipt(overrides: Partial<AssetProvenanceReceipt> = {}): AssetProvenanceReceipt {
-  return {
-    schema: 'ogm.asset-provenance/1',
-    kind: 'generated',
-    producer: { type: 'skill', name: 'gm-image-mock' },
-    ai_generated: true,
-    prompt: { status: 'recorded', ref: 'mock-receipt:token-0001' },
-    output: { kind: 'ui', path: TOKEN, sha256: sha('token-bytes') },
-    inputs: [],
-    lineage: 'complete',
-    ...overrides,
-  };
-}
-
-function writeReceipt(value: AssetProvenanceReceipt): string {
-  const file = join(tempDir('gm-receipt-'), 'receipt.json');
-  writeFileSync(file, JSON.stringify(value));
-  return file;
-}
-
-const lockText = (cwd: string) => readFileSync(join(cwd, 'assets.lock.json'), 'utf8');
-const entry = (cwd: string, id = 't3:g1/art/ui/token') =>
-  (JSON.parse(lockText(cwd)) as AssetsLock).assets.find((asset) => asset.id === id);
-
-function register(cwd: string, env: Record<string, string>, file: string, ...extra: string[]) {
-  return gm(['assets', 'register', TOKEN, '--receipt', file, '--game', 'g1', ...extra], { cwd, env });
-}
+import { SYNTY, WALL } from './assets-fixture.js';
+import { gm } from './helpers.js';
+import {
+  COLORMAP,
+  COLORMAP_PIN,
+  entry,
+  lockText,
+  receipt,
+  register,
+  setup,
+  sha,
+  TOKEN,
+  TORCH_PIN,
+  writeReceipt,
+} from './receipt-fixture.js';
 
 describe('gm assets register --receipt records agent-made provenance (#3214)', () => {
   // Worked example: an approved model-generated original defaults to MIT and stays privately delivered.

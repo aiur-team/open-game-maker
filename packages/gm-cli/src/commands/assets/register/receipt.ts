@@ -16,7 +16,7 @@ import type { AssetMetadata, AssetsLock, LockEntry } from '@ogm/contracts/assets
 import type { AssetCredit } from '@ogm/contracts/credits';
 
 import { UsageError, type GmContext } from '../../../command.js';
-import { derivedCredit } from '../../../license-metadata.js';
+import { derivedCredit, derivedLicense } from '../../../license-metadata.js';
 import { intersectLockRights } from '../../../rules.js';
 
 const FIX = 'gm assets register <path> --receipt <receipt.json>';
@@ -64,6 +64,8 @@ export function checkOutput(receipt: AssetProvenanceReceipt, path: string, sha25
 }
 
 function pinMismatch(input: ProvenanceInput, expected: string | undefined): void {
+  /* An unpinned input with no named member is a gap (missing pin), not a false claim. */
+  if (input.pin === undefined && input.member === undefined) return;
   if (expected === undefined) {
     throw new UsageError(`${input.id} has no file ${input.member ?? '(primary)'}`, `gm assets why ${input.id}`);
   }
@@ -131,8 +133,18 @@ async function cardInputs(ctx: GmContext, inputs: ProvenanceInput[], gaps: strin
   return verified;
 }
 
-async function verifyInputs(ctx: GmContext, receipt: AssetProvenanceReceipt, lock: AssetsLock) {
+async function verifyInputs(ctx: GmContext, receipt: AssetProvenanceReceipt, lock: AssetsLock, output: string) {
+  if (receipt.inputs.some((input) => input.id === output)) {
+    throw new UsageError(
+      `${output} cannot be an input to itself`,
+      'register the revision under a new path, or list its previous version as a reference',
+    );
+  }
   const gaps = receipt.lineage === 'unresolved' ? ['the producer reported unrecorded material inputs'] : [];
+  const derived = receipt.kind === 'derivative' || receipt.kind === 'composition';
+  if (derived && !receipt.inputs.some((input) => input.role === 'contributing')) {
+    gaps.push(`a ${receipt.kind} receipt lists no contributing input`);
+  }
   const fromLock = receipt.inputs.filter((input) => input.id.startsWith('t3:'));
   const verified = [
     ...fromLock.flatMap((input) => lockInput(input, lock, gaps) ?? []),
@@ -176,10 +188,10 @@ function aiMeta(receipt: AssetProvenanceReceipt, sources: Verified[]): Pick<Lock
 export async function projectReceipt(
   ctx: GmContext,
   receipt: AssetProvenanceReceipt,
-  options: { game: string; lock: AssetsLock; license?: string },
+  options: { game: string; id: string; lock: AssetsLock; license?: string },
 ): Promise<ReceiptProjection> {
   const declared = declaredLicense(receipt, options.license);
-  const { gaps, contributing } = await verifyInputs(ctx, receipt, options.lock);
+  const { gaps, contributing } = await verifyInputs(ctx, receipt, options.lock, options.id);
   const sourceIds = [...new Set(contributing.map((source) => source.input.id))];
   const lineage = sourceIds.length > 0 ? { derived_from: sourceIds } : {};
   const sourceRights = intersectLockRights(contributing.map((source) => source.rights));
@@ -218,8 +230,7 @@ export async function projectReceipt(
   }
 
   if (contributing.length > 0) {
-    const licenses = [...new Set(contributing.map((source) => source.license))];
-    const inherited = licenses.length === 1 ? licenses[0]! : 'LicenseRef-derived';
+    const inherited = derivedLicense(contributing.map((source) => source.license));
     if (declared !== undefined && declared !== inherited) {
       throw new UsageError(`licence ${declared} conflicts with the inherited source licence ${inherited}`, FIX);
     }
