@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Prefix for a relayed note that repeats an earlier ask on the same ticket (gm-design-review, "A repeat ask or one family member becomes a check first"). */
+/** Prefix for a relayed note that repeats an earlier ask on the same ticket (gm-design-review, "A repeat ask or one set member becomes a check first"). */
 export const REPEAT_ASK_TAG = 'Repeat ask: make a check across every variant against the approved reference.';
 
 // The creator saying so himself ("ive asked ... like 10 times") marks a repeat with no earlier note to match.
