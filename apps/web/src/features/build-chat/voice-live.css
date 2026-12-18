@@ -1,5 +1,16 @@
 .voice-live {
   --voice-live-controls-bottom: max(env(safe-area-inset-bottom), min(56px, 6.65dvh));
+  --voice-live-transcript-top: min(392px, 46.45%);
+}
+
+/* Kevin 2026-12-18: "add drawer background". The captions and call controls sit on their own sheet. */
+.voice-live::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--voice-live-transcript-top) - 20px) 0 0;
+  border-top: 1px solid var(--ogm-component-voice-drawer-edge);
+  border-radius: 28px 28px 0 0;
+  background: var(--ogm-component-voice-drawer-fill);
 }
 
 .voice-live-orb {
@@ -20,7 +31,7 @@
 
 .voice-live-transcript {
   position: absolute;
-  top: min(392px, 46.45%);
+  top: var(--voice-live-transcript-top);
   left: max(16px, env(safe-area-inset-left));
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(var(--voice-live-controls-bottom) + 100px);
@@ -64,6 +75,13 @@
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
+  .voice-live::before {
+    inset: 0 0 0 calc(42.65% - 24px);
+    border-top: 0;
+    border-left: 1px solid var(--ogm-component-voice-drawer-edge);
+    border-radius: 28px 0 0 28px;
+  }
+
   .voice-live-orb {
     left: max(8.3%, env(safe-area-inset-left));
     top: 50%;
@@ -116,8 +134,16 @@
     width: min(300px, 34dvh);
   }
 
+  .voice-live {
+    --voice-live-transcript-top: min(478px, 53.11%);
+  }
+
+  .voice-live::before {
+    inset-inline: max(0px, calc((100% - 688px) / 2));
+  }
+
   .voice-live-transcript {
-    top: min(478px, 53.11%);
+    top: var(--voice-live-transcript-top);
     left: max(16px, env(safe-area-inset-left), calc((100% - 640px) / 2));
     right: max(16px, env(safe-area-inset-right), calc((100% - 640px) / 2));
     bottom: calc(var(--voice-live-controls-bottom) + 104px);

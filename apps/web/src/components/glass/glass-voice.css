@@ -149,8 +149,9 @@ body:has(> .ogm-voice-scrim)
   mask-image: var(--ogm-component-voice-transcript-mask);
 }
 
+/* Kevin 2026-12-18: "make sure transcript isn't transparent". */
 .ogm-voice-dialog .ogm-message-agent {
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-bubble-fill);
 }
 
 .ogm-voice-dialog .ogm-message-self {
