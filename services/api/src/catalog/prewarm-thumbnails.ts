@@ -2,7 +2,7 @@ import { ATLAS_COLLECTION_ID, ATLAS_PACK, ATLAS_VERSION, AtlasArrayReader, atlas
 import type { CatalogIndex } from '@ogm/asset-cards';
 
 import { tileSource } from './media.js';
-import { tileImage } from './tile-image.js';
+import { tileImage } from './browse-media.js';
 import { optimizedThumbnail, thumbnailCacheInventory } from './thumbnail-cache.js';
 
 /** How many virtual atlas rows the library holds; none when the atlas is not installed. */

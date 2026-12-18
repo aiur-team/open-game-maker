@@ -3,7 +3,7 @@ import { ATLAS_PACK, ATLAS_VERSION, type CatalogIndex } from '@ogm/asset-cards';
 import { resolveCatalogMediaFile, tileSource } from './media.js';
 import { atlasRowCount } from './prewarm-thumbnails.js';
 import { cachedThumbnailBytes } from './thumbnail-cache.js';
-import { tileImage } from './tile-image.js';
+import { tileImage } from './browse-media.js';
 
 const AUDIO = new Set(['music', 'sfx', 'voice']);
 

@@ -31,17 +31,31 @@ async function fixture() {
   cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
     recursive: true,
   });
-  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [] }));
+  const packs = ['kenney-tiny-dungeon', 'kenney-rpg-audio'];
+  for (const id of packs) writeFileSync(join(root, 'packs', id, 'pack.json'), JSON.stringify({ license: 'CC0-1.0' }));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: packs.map((id) => ({ id, title: id })) }));
   const catalogue = await loadCatalog(root, await buildIndex(root));
+  const url = (id: string, role: string) => `/api/catalog/assets/${encodeURIComponent(id)}/media/${role}`;
+  const grant = (id: string, previews: Record<string, string>, sourcePath: string) => {
+    const media = catalogue.recovered.get(id)!;
+    Object.assign(media, { previews, sourcePath, rights: { ...media.rights, uses: ['in-game'] } });
+    const asset = catalogue.assets.find((entry) => entry.id === id)!;
+    asset.rights = { ...asset.rights, uses: ['in-game'] };
+    asset.previews = {
+      source: url(id, 'source'),
+      ...Object.fromEntries(Object.keys(previews).map((r) => [r, url(id, r)])),
+    };
+  };
   // The sprite has no preview, only its in-game PNG source: the common case for 43k 2D cards on the host.
   const sourcePath = 'packs/kenney-tiny-dungeon/1.0/extracted/Tiles/tile_0097.png';
   mkdirSync(dirname(join(root, sourcePath)), { recursive: true });
   writeFileSync(join(root, sourcePath), await noise(1600, 1200));
-  const media = catalogue.recovered.get(SPRITE)!;
-  media.previews = {};
-  media.sourcePath = sourcePath;
-  const sprite = catalogue.assets.find((asset) => asset.id === SPRITE)!;
-  sprite.previews = { source: `/api/catalog/assets/${encodeURIComponent(SPRITE)}/media/source` };
+  grant(SPRITE, {}, sourcePath);
+  grant(
+    SFX,
+    { clip: 'previews/90/90f96c5be94642bf-clip.ogg' },
+    'packs/kenney-rpg-audio/1.0/extracted/Audio/bookOpen.ogg',
+  );
   const deps = makeDeps();
   installUsers(deps, [
     {
