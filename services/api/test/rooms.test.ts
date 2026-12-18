@@ -344,13 +344,20 @@ describe('room lifecycle service', () => {
       })
       .run();
     deps.db.update(schema.games).set({ publishedReleaseId: 'rel-1' }).where(eq(schema.games.id, 'g-1')).run();
-    const relay = vi.fn<typeof fetch>().mockResolvedValueOnce(createdRoomResponse('release-room'));
+    const relay = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(createdRoomResponse('release-room'))
+      .mockResolvedValueOnce(createdRoomResponse('main-room'));
     const play = { gameId: 'g-1', branchId: 'branch-1', initialPhase: 'playing' as const };
 
     await expect(createRoom(deps, owner, { ...play, buildId: 'released' }, nowMs, relay)).resolves.toMatchObject({
       roomId: 'release-room',
     });
-    await expect(createRoom(deps, owner, { ...play, buildId: 'draft' }, nowMs, relay)).rejects.toMatchObject({
+    // Main's tested build stays playable with the gate off; any other tested build of the game is still refused.
+    await expect(createRoom(deps, owner, { ...play, buildId: 'unreleased' }, nowMs, relay)).resolves.toMatchObject({
+      roomId: 'main-room',
+    });
+    await expect(createRoom(deps, owner, { ...play, buildId: 'other' }, nowMs, relay)).rejects.toMatchObject({
       status: 409,
       code: 'room_build_unavailable',
     });
