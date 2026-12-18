@@ -34,8 +34,7 @@ import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
-import { isImportedGame } from '../external-games/imported.js';
-import { assertGameListable } from './listing.js';
+import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
 import { readQaState } from '../qa/state.js';
@@ -331,7 +330,7 @@ const routes = new Hono<ApiBindings>()
             ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
         return directCardMedia(c, cardBuildIds.get(game.id), {
-          ...gameResponse(game),
+          ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
           canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
@@ -352,7 +351,6 @@ const routes = new Hono<ApiBindings>()
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
-          imported: isImportedGame(db, game),
         });
       }),
     );

@@ -5,6 +5,7 @@ import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
+import './game-imported-pill.css';
 import { gameGenres, genreIcon, isGameSetupIncomplete, tagArtwork, type GameSummary, type JobView } from './types';
 
 const playerTags = new Set(['solo', 'multiplayer', 'coop', 'co-op 2', 'versus', 'versus 2', 'online']);
