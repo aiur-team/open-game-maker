@@ -18,7 +18,7 @@ export function OnScreenControls({
   return (
     <>
       {children}
-      <GlassRow className="ogm-surface-card settings-row on-screen-controls-row">
+      <GlassRow className="settings-row on-screen-controls-row">
         <span>On-screen controls</span>
         <GlassSegmented
           label="On-screen controls"
@@ -32,7 +32,7 @@ export function OnScreenControls({
           onValueChange={(value) => onChange({ onScreenControls: value as 'auto' | 'show' | 'hide' })}
         />
       </GlassRow>
-      <GlassRow className="ogm-surface-card settings-row on-screen-controls-row">
+      <GlassRow className="settings-row on-screen-controls-row">
         <span>Touch buttons</span>
         <GlassSegmented
           label="Touch buttons side"
