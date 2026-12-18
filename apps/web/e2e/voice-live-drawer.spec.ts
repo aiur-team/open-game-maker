@@ -43,6 +43,7 @@ for (const viewport of [
   { name: 'portrait', width: 390, height: 844 },
   { name: 'landscape', width: 844, height: 390 },
   { name: 'portrait', width: 390, height: 844, theme: 'light' },
+  { name: 'portrait', width: 390, height: 844, theme: 'prism' },
 ]) {
   const name = `${viewport.name}${viewport.theme ? `-${viewport.theme}` : ''}`;
   test(`Live voice captions sit on an opaque drawer in ${name}`, async ({ page }, testInfo) => {
