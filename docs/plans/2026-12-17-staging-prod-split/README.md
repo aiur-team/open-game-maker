@@ -189,6 +189,53 @@ stage clock measures each row, so we can see which step regresses.
 - **Downtime.** A Railway service with a volume restarts in place on deploy, so expect a few seconds of downtime
   (provisional, measured in #3323).
 
+### Asset tiers: hot, warm, cold (#3443)
+
+Kevin, 2026-12-18: "many assets will go unused for months/years outside of catalogue screenshots while others in games
+will be used hourly ... let's make sure we don't have to load full assets from catalogue". The library splits into three
+tiers by how often a byte is read and who reads it.
+
+| Tier | What | Where | Cache | Size (2026-12-18 inventory) |
+|---|---|---|---|---|
+| **Hot** | files of shipped game versions | CDN by sha256 (#3307, #3009) | immutable, 1 year, device-cached | ~20 GB of live hashes (cost table) |
+| **Warm** | catalogue previews: ≤ 30 KB WebP tiles, ≤ 10 s audio clips, font specimens, model renders | R2 by sha256, behind a signed token check | private, immutable by digest | ~6 GB, ~2.0 M objects (below) |
+| **Cold** | originals: 1.27 M library files under `assets-local/packs` | the NUC only | none | the whole library |
+
+- **Hot.** Unchanged from decision F: promotion uploads a version's files by hash; devices keep them for a year.
+- **Warm.** The catalogue (prod and staging) reads only previews, so browsing never needs the NUC or an original.
+  - Previews are made at intake, not on first view (`gm-asset-intake`): `music_clips.py` cuts a clip for every music,
+    sfx and voice card; `warm-thumbnails.js` makes every tile, atlas rows included; models and fonts get a render or a
+    specimen. `preview-coverage-report.js` counts what each kind still lacks.
+  - Paid packs' previews are licensed for private use only, so the warm bucket is never public: a Worker checks a
+    signed, short-lived catalogue token (the same session the catalogue API already requires) before it serves a key.
+    Tiles already carry the private marker the commit service refuses (`PRIVATE_CATALOGUE_TILE_MARKER`).
+  - Keys are the preview's sha256, so staging and prod share one bucket and a re-cut preview is a new key.
+- **Cold.** Originals stay on the NUC, where agents work on them. An original reaches the CDN only as part of a game
+  version that ships it, through promotion (hot tier). The catalogue detail view's 3D viewer and full-track audio stay
+  studio-only until a shipped version carries the file; prod shows the tile and the clip.
+
+**Warm-tier size and cost** (counts from `index/catalog-search.sqlite`; tile size from 3,000 real tiles encoded by the
+#3453 encoder, mean 1.85 KB, p95 5.6 KB, max 28.7 KB; clip size from the 8,804 clips already cut):
+
+| Preview | Count | Mean size | Total |
+|---|---:|---:|---:|
+| Image tiles (sprites, tiles, UI, textures, maps, models with renders) | 454,086 | 1.85 KB | 0.84 GB |
+| Atlas row tiles (16×16 source) | ~1,400,000 | ~0.2 KB (est.) | ~0.3 GB |
+| Music clips (10 s) | 6,270 | 143 KB | 0.9 GB |
+| SFX clips | 41,208 | 22 KB | 0.9 GB |
+| Voice clips (lines are mostly under 10 s) | 99,574 | ~30 KB (est.) | ~3.0 GB |
+| Tiles for model renders and font specimens still to make (#3455) | ~33,000 | ~2 KB | ~0.07 GB |
+| **Total** | **~2.0 M objects** | | **~6 GB** |
+
+R2 at list price: storage $0.015/GB-month after 10 GB free, so $0 a month at ~6 GB; the one-time upload of ~2 M
+objects is ~1 M Class A writes over the free million (about $4.50, or $0 spread over two months); browsing reads fall
+under the 10 M free Class B reads a month at today's traffic. Egress is free.
+
+**Tickets.** #3454 backfills the existing library (tiles, atlas rows, sfx and voice clips; at ~130 ms a tile under
+today's host load, the 454k tiles take most of a day on the heavy slice). #3455 makes model and animation renders, font
+specimens and TGA/EXR texture previews. #3456 uploads the warm tier to R2 with the Worker token check. #3453 ships the
+30 KB tile ceiling, source tiles, clip-first browsing and the coverage report.
+
 ### Cost estimate (provisional; prices from railway.com/pricing and the 12-14 spike)
 
 | Item | Monthly |
@@ -313,5 +360,9 @@ The filed numbers are in "Filed tickets" below.
 | #3326 | Thumbs-up promotes | 3 | #3321, #3312 |
 | #3309 | Rooms on Railway (phase 2; phase 1 research runs now) | 4 | #3320, #3323 (text only, not native) |
 | #3308 | Capstone: cutover, Funnel off (rescoped) | 5 | #3315, #3322, #3323, #3324, #3326, #3305, #3309, #3009 |
+
+| #3454 | Backfill catalogue previews (tiles, atlas rows, sfx/voice clips) | any | #3453 |
+| #3455 | Previews for models, animations, fonts, TGA/EXR textures | any | none |
+| #3456 | Warm tier: catalogue previews on R2 behind a signed token | 2 | #3454, #3307, #3315 |
 
 Extended by comment: #3307, #3009, #3305, #3226, #2986.
