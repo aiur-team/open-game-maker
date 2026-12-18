@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer, type Server } from 'node:http';
@@ -63,10 +64,10 @@ test('the proxied public app reads /api and /auth on its origin and every asset 
   const log: string[] = [];
   try {
     let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
-    const engines: [BrowserType, string[]][] = [
-      [chromium, launchArgs()],
-      [webkit, []],
-    ];
+    const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
+    // CI installs only Chromium; WebKit runs wherever it is installed (the local proof), and its absence is reported.
+    if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
+    else testInfo.annotations.push({ type: 'skipped-engine', description: 'webkit is not installed' });
     for (const [engine, args] of engines) {
       const browser = await engine.launch({
         args,
