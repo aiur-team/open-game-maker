@@ -4,7 +4,7 @@ import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { authorizedPreview } from './authorized-preview.js';
-import { allowedArtifactRequest, allowedPassiveMedia } from './app-origin.js';
+import { mediaProtection, sessionHeaders } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
 import { currentArtifactSession } from './current-session.js';
@@ -35,7 +35,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const preview = PREVIEW_MEDIA_PATH.exec(path);
   const match = preview ?? MEDIA_PATH.exec(path);
   if (!match || path.split('/').some((part) => part === '.' || part === '..')) return c.notFound();
-  const protection = allowedPassiveMedia(c, 'image') ? 'same-site' : allowedArtifactRequest(c) ? 'same-origin' : null;
+  const protection = mediaProtection(c);
   if (!protection) return c.notFound();
   const gameId = match[1]!;
   const principal = c.get('principal');
@@ -66,7 +66,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     if (!segments.at(-1)!.includes('.')) return c.notFound();
     extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
     if (!Object.hasOwn(TYPES, extension)) return c.notFound();
-    if (protection === 'same-site' && !TYPES[extension]!.startsWith('image/')) return c.notFound();
+    if (protection !== 'same-origin' && !TYPES[extension]!.startsWith('image/')) return c.notFound();
     file = segments.map(encodeURIComponent).join('/');
   } catch {
     return c.notFound();
@@ -75,7 +75,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   if (loadingPreview && extension !== 'png') return c.notFound();
   const authorize = async () => {
     if (preview) return authorizedPreview(deps, principal, gameId, ticket, buildId);
-    if (await authorizedGrant(deps, principal, gameId, buildId, c.req.raw.headers)) return true;
+    if (await authorizedGrant(deps, principal, gameId, buildId, sessionHeaders(c))) return true;
     // A selected early-access card trailer is readable without access to the rest of its build.
     return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));
   };
