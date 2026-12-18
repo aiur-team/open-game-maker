@@ -27,6 +27,10 @@
   /* Fills the screen below the header so Sign out sits at the bottom, as on the board. */
   min-height: calc(100svh - var(--safe-t, 0px) - 80px - max(14px, var(--safe-b, 0px)));
 }
+/* The board's body inset is 14px at the bottom; the page's own bottom padding matches, so Account does not scroll. */
+.settings-glass:has(.account-body) {
+  padding-bottom: max(14px, var(--safe-b, 0px));
+}
 .account-profile {
   --ogm-component-rim: var(--access-pane-edge);
   display: flex;

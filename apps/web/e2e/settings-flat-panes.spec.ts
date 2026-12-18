@@ -111,14 +111,34 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
       const titleBox = (await title.boundingBox())!;
       expect(Math.abs(titleBox.x + titleBox.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
       /* What is drawn, not the box: the children's outer edges must sit evenly about the centre. */
-      const content = await page.locator('.settings-glass-content').evaluate((node) => {
-        const boxes = [...node.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
-        const x = Math.min(...boxes.map((box) => box.left));
-        const all = boxes.map((box) => `${box.left}-${box.right}`).join(' ');
-        return { x, width: Math.max(...boxes.map((box) => box.right)) - x, all };
-      });
-      expect(Math.abs(content.x + content.width / 2 - size.width / 2), `${path} ${content.all}`).toBeLessThanOrEqual(2);
-      if (path === '/settings/account') expect(content.width).toBeLessThanOrEqual(560);
+      const measure = () =>
+        page.locator('.settings-glass-content').evaluate((node) => {
+          const boxes = [...node.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
+          const x = Math.min(...boxes.map((box) => box.left));
+          const all = boxes.map((box) => `${box.left}-${box.right}`).join(' ');
+          return { x, width: Math.max(...boxes.map((box) => box.right)) - x, all };
+        });
+      /* Polled: a page still loading its data may draw a narrower placeholder first. */
+      await expect
+        .poll(async () => {
+          const box = await measure();
+          return Math.abs(box.x + box.width / 2 - size.width / 2) <= 2 ? 'centred' : `${path} ${box.all}`;
+        })
+        .toBe('centred');
+      const content = await measure();
+      if (path === '/settings/account') {
+        expect(content.width).toBeLessThanOrEqual(560);
+        /* The board's captions are body type, and Sign out sits 14 px off the bottom with nothing to scroll. */
+        const caption = page.locator('.account-sec > h2').first();
+        expect(await caption.evaluate((node) => getComputedStyle(node).fontFamily)).toMatch(/^"?Nunito/);
+        if (name !== '844x390') {
+          const signOut = (await page.getByRole('button', { name: 'Sign out', exact: true }).boundingBox())!;
+          expect(size.height - signOut.y - signOut.height).toBeCloseTo(14, 0);
+        }
+      }
+      /* Short pages have nothing to scroll: the space under the fixed header is the page's padding, not extra height. */
+      if (['/settings/account', '/settings/devices'].includes(path) && name !== '844x390')
+        expect(await page.evaluate(() => document.documentElement.scrollHeight), path).toBeLessThanOrEqual(size.height);
       const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
       expect(back.x).toBeLessThanOrEqual(16);

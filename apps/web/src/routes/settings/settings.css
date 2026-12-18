@@ -269,7 +269,9 @@
   position: fixed;
 }
 .settings-glass:has(> .studio-page-header) {
-  padding-top: 0;
+  /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. Padding, not the body's
+     margin: a margin would collapse through the page and push the whole app down, leaving 80 px to scroll. */
+  padding-top: calc(var(--safe-t) + 80px);
   padding-inline: 0;
 }
 /* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
@@ -287,8 +289,7 @@
 }
 .studio-page-header + .settings-glass-content {
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
-  /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. */
-  margin-top: calc(var(--safe-t) + 80px);
+  margin-top: 0;
 }
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {
