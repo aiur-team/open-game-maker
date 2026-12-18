@@ -388,8 +388,9 @@ export async function verifyLibraryHashes(
   hashes: ReadonlySet<string>,
   sizes?: ReadonlySet<number>,
   atlasEntries: readonly LockEntry[] = [],
+  packs?: ReadonlySet<string>,
 ): Promise<LibraryVerification> {
-  const matches = await libraryMatches(root, hashes, sizes, atlasEntries);
+  const matches = await libraryMatches(root, hashes, sizes, atlasEntries, packs);
   return issueLibraryVerification(hashes, sizes, atlasEntries, matches);
 }
 

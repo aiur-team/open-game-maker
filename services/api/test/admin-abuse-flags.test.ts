@@ -40,7 +40,7 @@ describe('admin game abuse flags', () => {
     ]);
   });
 
-  it("admits a maintainer and another family's platform admin but rejects an ordinary member", async () => {
+  it('admits a maintainer and another platform admin but rejects an ordinary member', async () => {
     const { deps, call } = await seededApp();
     installUsers(deps, [maintainer]);
 

@@ -146,7 +146,7 @@ showed broken game images, a blank game frame or a white page. Prod loads those 
 ## Limits of this table
 
 - "shipped-differs" is judged from code structure and the canvas's prod stills, not from a pixel review of each screen.
-- The prod side of the `kevin` side-by-sides was captured 2026-12-11 with the QA account (a player in Kevin's family,
+- The prod side of the `kevin` side-by-sides was captured 2026-12-11 with the QA account (a player with Play access to Kevin's games,
   not an owner or admin). Four of them do not show the shipped screen, and that is itself a prod finding:
   - Activity and BuildOrder: `/all/activity` shows "Some activity is unavailable".
   - Resources: `/settings/energy` shows only "Sign in again" while the rest of the app is signed in.

@@ -360,7 +360,7 @@ describe('branch routes', () => {
     });
   });
 
-  it('requires game.edit for mutations while allowing family reads', async () => {
+  it('requires game.edit for mutations while allowing player reads', async () => {
     const { app } = await setup();
     expect(
       (

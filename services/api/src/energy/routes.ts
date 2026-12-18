@@ -15,6 +15,8 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { listCurrentGameEditorGames } from '../games/authorize.js';
+import { adminResources, memberResources } from './contexts.js';
 import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
@@ -52,7 +54,7 @@ async function creatorView(c: Context<ApiBindings>, userId: string, preference: 
   };
 }
 
-// Energy limits are instance-wide, so only a platform admin (no family scope) may read costs or set them.
+// Energy limits are instance-wide, so only a platform admin may read costs or set them.
 function platformAdmin(c: Context<ApiBindings>) {
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   requireAuthorization(authorize(actor, 'admin.budget.set'));
@@ -63,6 +65,25 @@ const routes = new Hono<ApiBindings>()
   .get('/', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     return c.json(await creatorView(c, actor.userId, readPreference(c.get('deps').db, actor.userId)));
+  })
+  // Resources from game select and from admin (#3050): usage shares by game, player and asset use.
+  .get('/resources', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const now = new Date();
+    const readings = (await deps.registry.energyReadings?.read(now)) ?? [];
+    c.header('Cache-Control', 'private, no-store');
+    const viewer = { principal, headers: c.req.raw.headers };
+    return c.json(await memberResources(deps, viewer, readings, now, listCurrentGameEditorGames(deps, principal)));
+  })
+  .get('/resources/admin', async (c) => {
+    platformAdmin(c);
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const now = new Date();
+    const readings = (await deps.registry.energyReadings?.read(now)) ?? [];
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(await adminResources(deps, { principal, headers: c.req.raw.headers }, readings, now));
   })
   .put('/preference', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));

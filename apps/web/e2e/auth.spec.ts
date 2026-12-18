@@ -6,11 +6,11 @@ test.use({ serviceWorkers: 'block' });
 
 const primaryActionGlow = /rgb\(148, 215, 66\) 0px 12px 30px -10px$/;
 
-test('Start goes straight to the magic-link sent state', async ({ page }) => {
+test('Play goes straight to the magic-link sent state', async ({ page }) => {
   await installAuthRoutes(page);
   await page.goto('/');
 
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(start).toHaveCSS('box-shadow', primaryActionGlow);
   await start.click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
@@ -25,14 +25,14 @@ test('Start goes straight to the magic-link sent state', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 });
 
-test('Start leads to Google when it is configured', async ({ page }) => {
+test('Play leads to Google when it is configured', async ({ page }) => {
   await installAuthRoutes(page, { google: true });
   await page.route('https://accounts.google.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Google</title>' }),
   );
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
   const google = page.getByRole('button', { name: 'Continue with Google' });
   expect((await google.boundingBox())!.height).toBeGreaterThanOrEqual(64);
@@ -54,7 +54,7 @@ test('a signed-in creator lands on the games screen without a GitHub step', asyn
   await installAuthRoutes(page, { signedIn: true, github: 'octocat' });
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   // Creators never connect GitHub: the instance operator installed the App on the instance repository once.
   await expect(page).toHaveURL(/\/all$/);
   await expect(page).not.toHaveURL(/\/connect\/github/);

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import {
   CatalogueIcon,
+  GlassBoardButton,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -226,6 +227,22 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     EDIT_PENCIL_ENTRY,
+    {
+      id: 'glass-board-button',
+      name: 'GlassBoardButton',
+      status: 'use',
+      rule: 'Only in a screen copied from its Claude Design board, inside .ogm-board: a plain button styled by the board classes it carries (orb sm, row, rs-more). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
+      importLine: "import { GlassBoardButton } from '../components/glass';",
+      exports: ['GlassBoardButton'],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board ui-demo-row">
+          <GlassBoardButton className="orb sm" aria-label="Back">
+            <Icon name="arrowLeft" />
+          </GlassBoardButton>
+        </div>
+      ),
+    },
     {
       id: 'glass-option',
       name: 'GlassOption',

@@ -18,13 +18,13 @@ export class CommitUnavailable extends Error {
  */
 const RETRY_STATUSES = new Set([502, 503, 504]);
 /*
- * A release gate reads every file of the game through GitHub, and a design fold rewrites its design files: for Blobs
- * (3,100 files) both run past 30 s, and the fold committed after the API had given up (og#1641, 04:53Z). The upload
- * that waits on them allows 300 s.
+ * A design fold rewrites the game's design files: for Blobs (3,100 files) it ran past 30 s and committed after the API
+ * had given up (og#1641, 04:53Z). A release gate reads every file through GitHub and, for a game with no committed
+ * inventory, checks its vendored bytes against the host asset library, which takes about 10 min for Blobs (#3407,
+ * #3417). The publish CLI waits 300 s for the upload, then polls the job by request id for 20 min more.
  */
-const SLOW_OPERATIONS = new Set<CommitOp['kind']>(['release', 'fold_design']);
 const TIMEOUT_MS = 30_000;
-const SLOW_TIMEOUT_MS = 240_000;
+const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = { fold_design: 240_000, release: 20 * 60_000 };
 
 export class HttpCommitClient implements CommitClient {
   constructor(
@@ -43,7 +43,7 @@ export class HttpCommitClient implements CommitClient {
           method: 'POST',
           headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
           body: JSON.stringify(operation),
-          signal: AbortSignal.timeout(SLOW_OPERATIONS.has(operation.kind) ? SLOW_TIMEOUT_MS : TIMEOUT_MS),
+          signal: AbortSignal.timeout(SLOW_TIMEOUTS_MS[operation.kind] ?? TIMEOUT_MS),
         });
       } catch (error) {
         throw new CommitUnavailable((error as Error).message);

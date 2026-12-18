@@ -50,9 +50,9 @@ describe('local resource-policy source', () => {
     expect(snapshot.usage).toMatchObject({ day: 3_000_000, week: 5_000_000, month: 3_000_000 });
   });
 
-  it("places each family's spend by that family's own calendar", () => {
+  it("places each reservation's spend by its own reset calendar", () => {
     const deps = worked();
-    // Kiritimati is a day ahead: its family's reservation made now is keyed Nov 1, while Los Angeles is on Oct 31.
+    // Kiritimati is a day ahead: a reservation made now is keyed Nov 1, while Los Angeles is on Oct 31.
     deps.db
       .insert(schema.budgetSettings)
       .values({
@@ -170,7 +170,7 @@ describe('energy routes', () => {
 
   it('shows costs and sets limits for a platform admin only', async () => {
     const { app } = await makeApp(worked());
-    // A family owner is not an instance admin: the pool is shared by every family.
+    // A game owner is not an instance admin: the pool is shared by every account.
     expect((await app.request('/api/v1/energy/admin', { headers: asUser(ids.creator) })).status).toBe(403);
     const limits = { ...NONE, week: 6_000_000, images: 2_000_000 };
     const denied = await app.request('/api/v1/energy/admin/limits', { method: 'PUT', ...json(ids.creator, limits) });
@@ -203,7 +203,7 @@ describe('admission against Energy', () => {
 
   function run(limits: Partial<EnergyLimits>, overrides: Partial<CreateJobRequest> = {}, dailyMicroUsd = 1e9) {
     const deps = worked();
-    // Room in the member allowance and family cap by default, so only Energy can refuse.
+    // Room in the account allowance and cost cap by default, so only Energy can refuse.
     deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd }).run();
     writeLimits(deps.db, { ...NONE, ...limits }, NOW);
     return admit(
