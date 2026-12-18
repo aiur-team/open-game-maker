@@ -37,7 +37,20 @@ export function SettingsDevicesRow() {
       aria-describedby={paired ? `${label}-summary` : undefined}
     >
       <span className="settings-icon" aria-hidden="true">
-        <Icon name="link" />
+        {/* SettingsHierarchy.dc.html line 45: the board's phone, for what lives on a device. */}
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <rect x="6" y="3" width="12" height="18" rx="2" />
+          <path d="M11 18h2" />
+        </svg>
       </span>
       <span className="settings-grow">
         <span id={label}>Devices</span>

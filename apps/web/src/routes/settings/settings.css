@@ -267,7 +267,8 @@
 }
 .studio-page-header + .settings-glass-content {
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
-  margin-top: var(--ogm-space-5);
+  /* The boards start the body 80 px down (glass.css .body inset); the shared header ends 56 px down. */
+  margin-top: 24px;
 }
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {

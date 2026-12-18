@@ -159,6 +159,10 @@
   color: var(--ogm-role-danger-ink);
 }
 /* GitHub and its New games default sit last in Sign-in (SettingsHierarchy.dc.html line 79). */
+.account-sec > a.ogm-glass-row {
+  color: inherit;
+  text-decoration: none;
+}
 .settings-visibility-label {
   flex: 0 0 84px;
   font-size: calc(16px * var(--ogm-text-scale, 1));

@@ -1,7 +1,6 @@
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-import { Icon } from '../../components/Icon';
 import { GlassRow, GlassSegmented } from '../../components/glass';
 import { useRepoVisibilityPreference } from '../../features/settings/useRepoVisibilityPreference';
 import { getGitHubStatus, type GitHubStatus } from '../../lib/api/auth';
@@ -100,7 +99,18 @@ export function SettingsGitHub() {
           <div className="account-t">GitHub</div>
           {detail && <div className="account-s">{detail}</div>}
         </div>
-        <Icon name="caretRight" size={18} />
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M9 5l7 7-7 7" />
+        </svg>
       </Link>
       {connection?.connected && (
         <GlassRow className="settings-visibility" onKeyDown={keepEnter}>
