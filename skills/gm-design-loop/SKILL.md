@@ -73,7 +73,7 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
    Run the [approved-state check](../gm-design-review/references/approved-rounds.md#compare-with-the-approved-round).
 6. **Show how you answered** [Kevin's latest notes](../gm-design-review/references/approved-rounds.md). Carry unresolved requests forward.
    A `Repeat ask:` note, or a note about one member of a family, starts with a check across every member
-   (`gm-design-review`, "A repeat ask or one family member becomes a check first").
+   (`gm-design-review`, "A repeat ask or one variant becomes a check first").
 7. **Show the thing itself:** about ten options (at most three in a mock round), each with its own media and caption,
    one option set per screen (`gm-design-review`, "What a round shows").
 8. **Verify by looking** (`gm-verify`) before anything is sent: stills at 390x844, 844x390, 820x1180 and 1180x820, a
