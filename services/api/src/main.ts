@@ -32,7 +32,7 @@ import { readGitVersion } from './app/version.js';
 import { startAnalyticsRetention } from './analytics/retention.js';
 import { startEstimateRefinement } from './budget/estimate.js';
 import { createApplyUsage, startUsageReconciler } from './budget/aiur-usage.js';
-import { envFileValue, FAL_CAP_USD, providerReadings } from './energy/providers.js';
+import { hostProviderReadings } from './energy/usage-watch.js';
 import { readEnergySnapshot } from './energy/source.js';
 import { sendResourceThresholdMail } from './energy/threshold-mail.js';
 import { parseEmailList } from './auth/access.js';
@@ -184,11 +184,10 @@ warmStyleFamilies(deps.blobStore);
 deps.registry.chatJobs = createChatJobDirectory(db);
 const coreAiur = aiurEndpoint(aiurOn, env.AIUR_API_URL, env.AIUR_API_TOKEN);
 const pcAiur = aiurEndpoint(aiurOn, env.OGM_CORE_PC_AIUR_URL, env.OGM_CORE_PC_AIUR_TOKEN);
-deps.registry.energyReadings = providerReadings({
+deps.registry.energyReadings = hostProviderReadings({
   aiur: coreAiur,
-  elevenLabsKey: () => envFileValue(env.OGM_VOICE_ENV_FILE, 'ELEVENLABS_API_KEY'),
+  voiceEnvFile: env.OGM_VOICE_ENV_FILE,
   falLedger: env.OGM_FAL_LEDGER,
-  falCapUsd: FAL_CAP_USD,
 });
 deps.registry.energyNetlifyLog = env.OGM_NETLIFY_DEPLOY_LOG;
 deps.registry.aiurClientFor = async (slug) =>

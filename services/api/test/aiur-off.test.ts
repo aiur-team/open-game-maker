@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aiurEndpoint, aiurFleet, startAiurLoops } from '../src/app/aiur-loops.js';
 import { providerReadings } from '../src/energy/providers.js';
+import { hostProviderReadings } from '../src/energy/usage-watch.js';
 import { executorNotifyTick } from '../src/executor-thread/notify-loop.js';
 import { HttpError } from '../src/app/errors.js';
 import { recordReconcileHeartbeat } from '../src/review-rounds/heartbeat.js';
@@ -225,6 +226,23 @@ describe('aiur switched off: the Energy reader sends nothing to aiur', () => {
     expect(first.filter(({ basis }) => basis === 'unknown').map(({ provider }) => provider)).toEqual(
       expect.arrayContaining(['codex', 'claude']),
     );
+  });
+
+  // main.ts builds the meter through hostProviderReadings; with no usage-watch reading it falls back to the aiur path.
+  it('makes no aiur request through the host reader when the usage watch has no reading', async () => {
+    const fetcher = vi.fn(async () => Response.json({}));
+    const readings = hostProviderReadings({
+      aiur: aiurEndpoint(false, ...legacy),
+      voiceEnvFile: '/nonexistent/voice.env',
+      falLedger: '/nonexistent/fal-ledger.json',
+      usageWatch: '/nonexistent/usage-watch.state.json',
+      fetcher,
+    });
+    const now = new Date(AT);
+    await readings.read(now);
+    await readings.read(now, { fresh: true });
+    await readings.capacity?.(now);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('still reads aiur when on, so the switch is what stops it', async () => {
