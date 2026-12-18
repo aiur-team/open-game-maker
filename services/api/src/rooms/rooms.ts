@@ -7,7 +7,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { currentPublishedBuild, publishedBuilds } from '../artifacts/published.js';
+import { currentPublishedBuild, servesBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 import { getGameAccess, hasGameGrant, requireGameVisibility } from '../games/games.js';
@@ -83,14 +83,7 @@ export async function createRoom(
 
   const initialPhase = input.initialPhase ?? 'editing';
   const publishedBuild = initialPhase === 'playing' ? currentPublishedBuild(deps, game.id) : undefined;
-  /* The play shell frames the published release even while the release gate is off, when main's newest tested build
-   * can be another one (a publish that failed after its build step, #3422): accept either, as player grants do. */
-  if (
-    publishedBuild &&
-    input.buildId !== publishedBuild &&
-    !publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === input.buildId)
-  )
-    throw new HttpError(409, 'room_build_unavailable');
+  if (publishedBuild && !servesBuild(deps, game.id, input.buildId)) throw new HttpError(409, 'room_build_unavailable');
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
   const maxPlayers = Math.min(
     Math.max(Math.floor(input.maxPlayers ?? LIMITS.maxPlayersDefault), 1),
