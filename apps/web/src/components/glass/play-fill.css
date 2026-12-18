@@ -1,6 +1,6 @@
 /*
  * A filling Play pill (GlassPlayButton wide fill) takes the rest of its row. Where its label does not fit it keeps only
- * the filled triangle, as a circular Play does (Kevin 12-18, #3406).
+ * the filled triangle, as a circular Play does (Kevin 12-18, ticket 3406).
  */
 .ogm-glass-play.ogm-play-fill {
   flex: 1;
