@@ -36,3 +36,33 @@ it('starts every PCM block a lead ahead of the clock, so a late pump leaves a ga
   expect(player.metrics().underruns).toBe(1);
   player.dispose();
 });
+
+it('rechecks the clock after each PCM read, so a slow read cannot schedule a block behind the clock', async () => {
+  const context = new FakeAudioContext();
+  context.state = 'running';
+  const win = Object.assign(new FakeWindow(), { setInterval: vi.fn(), clearInterval: vi.fn() });
+  Object.assign(win.document, { visibilityState: 'visible' });
+  const bus = context.createGain();
+  const audio = { context, buses: { sfx: bus }, applySettings: vi.fn() } as unknown as Pick<
+    GmAudio,
+    'context' | 'buses' | 'applySettings'
+  >;
+  let reads = 0;
+  const read = (frames: number) => {
+    if (++reads === 2) context.currentTime += 0.05;
+    return [new Float32Array(frames)];
+  };
+  const player = createImportedAudio(
+    audio,
+    { kind: 'pcm', producer: { channels: 1, sampleRate: 48_000, read } },
+    {
+      win: win as unknown as Window,
+    },
+  );
+  await player.play();
+  for (const source of context.sources.slice(1)) {
+    expect(source.starts[0]![0]).toBeGreaterThanOrEqual(context.currentTime + 0.02 - 1e-9);
+  }
+  expect(player.metrics().underruns).toBe(1);
+  player.dispose();
+});

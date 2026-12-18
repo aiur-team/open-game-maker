@@ -148,13 +148,13 @@ export function createImportedAudio(
     const generation = schedulingGeneration;
     try {
       const time = context.currentTime;
-      if (scheduledAt + CLOCK_TOLERANCE < time + SCHEDULE_LEAD_SECONDS) {
-        underruns += 1;
-        scheduledAt = time + SCHEDULE_LEAD_SECONDS;
-      }
       while (scheduledAt + duration <= time + MAX_SCHEDULE_SECONDS + CLOCK_TOLERANCE) {
         const data = producer.read(frames);
         if (!producerActive || schedulingGeneration !== generation) return;
+        if (scheduledAt + CLOCK_TOLERANCE < context.currentTime + SCHEDULE_LEAD_SECONDS) {
+          underruns += 1; // a late pump or a slow read: this block would start after its time
+          scheduledAt = context.currentTime + SCHEDULE_LEAD_SECONDS;
+        }
         if (!data) underruns += 1;
         else {
           if (data.length !== producer.channels || data.some((channel) => channel.length !== frames)) {
