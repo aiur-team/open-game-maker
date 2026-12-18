@@ -9,6 +9,7 @@ export function sceneImageUrl(image: HTMLImageElement, url: string): string {
 }
 
 export function loadSceneModel(loader: GLTFLoader, url: string) {
-  if (apiResourceCredentials(url)) loader.setWithCredentials(true).setCrossOrigin('use-credentials');
+  if (apiResourceCredentials(url) === 'use-credentials')
+    loader.setWithCredentials(true).setCrossOrigin('use-credentials');
   return loader.loadAsync(apiResourceUrl(url));
 }
