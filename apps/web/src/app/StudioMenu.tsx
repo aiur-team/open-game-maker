@@ -35,7 +35,6 @@ import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
 import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
-import { isDirectRoomEntry } from '../features/room/RoomLayer';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { ownerAnswerScope } from '../features/worker-builds/useAnsweredReviews';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
@@ -67,7 +66,7 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { useCloseOnLobbyHandoff, useGameMenu, type GameMenuAction } from './GameMenu';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, missingReviewTargets } from '../features/worker-builds/BuildTracker';
@@ -288,15 +287,7 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
-  /*
-   * An invite from this menu (opened before the game's pause panel was up) hands the player to the room's lobby; the
-   * menu closes with that handoff or it covers the lobby's Ready button (#3393).
-   */
-  const lobbyHandoff =
-    isPlayView && isDirectRoomEntry(search.get('room') ?? undefined, location.state) ? location.key : undefined;
-  useEffect(() => {
-    if (lobbyHandoff) setOpen(false);
-  }, [lobbyHandoff, setOpen]);
+  useCloseOnLobbyHandoff(isPlayView, setOpen);
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
@@ -369,7 +360,6 @@ export function StudioMenu() {
       wasPaused.current = false;
     }
   }, [pausePanelVisible, setOpen]);
-
   useEffect(() => {
     if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);
