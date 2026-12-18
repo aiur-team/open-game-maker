@@ -43,11 +43,12 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const { file, extension } = media;
   const loadingPreview = c.req.query('loadingPreview') === '1';
   if (loadingPreview && extension !== 'png') return c.notFound();
-  const tag = preview || loadingPreview ? null : mediaTag(buildId, file);
+  let tag = preview || loadingPreview ? null : mediaTag(buildId, file);
   const authorize = async () => {
     if (preview) return authorizedPreview(deps, principal, gameId, ticket, buildId);
     if (await authorizedGrant(deps, principal, gameId, buildId, c.req.raw.headers)) return true;
-    // A selected early-access card trailer is readable without access to the rest of its build.
+    // A selected early-access card trailer is readable without access to the rest of its build, and is never kept.
+    tag = null;
     return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));
   };
   if (!(await authorize()) || !currentArtifactSession(c) || !stillAuthorized()) return c.notFound();
