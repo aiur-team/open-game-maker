@@ -43,6 +43,8 @@ async function open(page: Page, screen: (typeof screens)[keyof typeof screens], 
   );
   await page.setViewportSize(screen);
   await page.goto('/');
+  /* The web app's tokens.css sets border-box on everything. */
+  await page.addStyleTag({ content: '* { box-sizing: border-box; }' });
   await page.evaluate(() => {
     const meta = document.createElement('meta');
     meta.name = 'viewport';
