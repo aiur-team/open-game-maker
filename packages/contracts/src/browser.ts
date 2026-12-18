@@ -43,3 +43,4 @@ export { WASM_THREADS_PARAM, requestsIsolatedGameShell } from './game-headers.js
 export * from './wasm-runtime.js';
 export * from './imported-saves.js';
 export * from './tasks.js';
+export * from './agent-defaults.js';

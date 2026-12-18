@@ -1,7 +1,13 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 
-import { EnergyCapsUpdate, EnergyLimits, EnergyPreferenceUpdate, EnergyReminderRequest } from '@ogm/contracts';
+import {
+  AgentDefault,
+  EnergyCapsUpdate,
+  EnergyLimits,
+  EnergyPreferenceUpdate,
+  EnergyReminderRequest,
+} from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
@@ -9,6 +15,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
 import { readEnergySnapshot } from './source.js';
@@ -81,6 +88,23 @@ const routes = new Hono<ApiBindings>()
     const caps = await parseBody(c, EnergyCapsUpdate);
     writeCaps(c.get('deps').db, caps, new Date());
     return c.json(await admin(c, actor.userId));
+  })
+  // The model, class and effort a creator's new tickets run on (#2158), with what aiur's config offers.
+  .get('/agent-defaults', async (c) => {
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const { db, registry } = c.get('deps');
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ value: readAgentDefault(db, actor.userId), options: await agentOptions(registry.coreAiurClient) });
+  })
+  .put('/agent-defaults', async (c) => {
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const value = await parseBody(c, AgentDefault);
+    const { db, registry } = c.get('deps');
+    const options = await agentOptions(registry.coreAiurClient);
+    if (options === null) throw new HttpError(503, 'model_routes_unavailable');
+    if (!offered(options, value)) throw new HttpError(422, 'model_not_offered');
+    writeAgentDefault(db, actor.userId, value, new Date());
+    return c.json({ value, options });
   })
   // Remind me on the Limit reached sheet (#2255): one inbox and push notice at the reset the refusal named.
   .post('/reminders', async (c) => {

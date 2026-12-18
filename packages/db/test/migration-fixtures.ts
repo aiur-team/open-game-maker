@@ -87,4 +87,5 @@ export const expectedMigrations = [
   '20261215205306_game_conversation.sql',
   '20261216133619_fork_offer_source.sql',
   '20261218045650_report_archive.sql',
+  '20261218065036_agent_defaults.sql',
 ];

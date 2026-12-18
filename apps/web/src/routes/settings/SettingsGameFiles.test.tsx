@@ -30,6 +30,7 @@ vi.mock('../../lib/api/auth', async (importOriginal) => ({
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.account }) }));
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
+vi.mock('../../features/energy/AgentDefaults', () => ({ AgentDefaults: () => null }));
 vi.mock('./SettingsDevices', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./SettingsDevices')>()),
   SettingsDevicesRow: () => null,
