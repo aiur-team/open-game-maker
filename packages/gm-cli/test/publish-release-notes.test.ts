@@ -237,7 +237,7 @@ it('fetches a release tag created after a checkout was cloned', () => {
   expect(resolveReleaseSource(git, 'release', released, 'cellar/v1.0.0')).toBe(released);
 });
 
-it('requires operator-published PRs to be classified and accepts a note that covers a legacy PR', () => {
+it('ships an unclassified merged PR under its title until a note covers it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ogm-classify-notes-'));
   const run = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
   run('init', '-q');
@@ -256,7 +256,8 @@ it('requires operator-published PRs to be classified and accepts a note that cov
   };
   const collect = () =>
     collectReleaseNotes({ git, base, head: run('rev-parse', 'HEAD'), repoPath: '', requireClassified: true });
-  expect(collect).toThrow('Unclassified changes: pr:43');
+  // A merged change without a note must still publish (it would otherwise block every later fix to the game).
+  expect(collect()).toMatchObject([{ source: 'pr:43', impact: 'patch', text: 'Survival mode' }]);
   mkdirSync(join(dir, 'release-notes'));
   writeFileSync(
     join(dir, 'release-notes', '42.json'),
