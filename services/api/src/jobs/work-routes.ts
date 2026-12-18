@@ -1,0 +1,88 @@
+import { Hono } from 'hono';
+
+import { withJobDispatchLock } from '@ogm/builder';
+import { JOB_STAGE_WORDS, type WorkRef } from '@ogm/contracts';
+import { schema } from '@ogm/db';
+import { and, eq, isNull } from 'drizzle-orm';
+
+import { HttpError } from '../app/errors.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
+import { parseBody } from '../app/validate.js';
+import { budgetAudience, jobView } from '../budget/audience.js';
+import { active, loadAuthorized, messageBody } from './controls.js';
+import { findJobRow, type JobRow } from './repo.js';
+import { markTerminal } from './spend-cap.js';
+
+const CANCEL_REASON = 'The creator stopped this request from the app.';
+
+// The job's live tickets: every recorded ticket not yet closed, or the single filed issue of an older job.
+function liveTickets(deps: AppDeps, row: JobRow): WorkRef[] {
+  const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, row.id)).all();
+  if (!recorded.length) return [{ repo: row.aiurRepo!, issue: row.aiurIssueNumber! }];
+  return recorded.filter((t) => t.terminalState === null).map((t) => ({ repo: t.repo, issue: t.issueNumber }));
+}
+
+const filedAndLive = (row: JobRow) =>
+  ['filed', 'running', 'paused_budget'].includes(row.state) && row.aiurRepo !== null && row.aiurIssueNumber !== null;
+
+/**
+ * Cancel and message a filed job through the work runner (#3428) instead of its aiur daemon. Mounted ahead of the
+ * aiur controls; anything else (no runner, a job not yet filed or already finished) falls through to them.
+ */
+export function createWorkRoutes(): Hono<ApiBindings> {
+  return new Hono<ApiBindings>()
+    .post('/:id/cancel', async (c, next) => {
+      const deps = c.get('deps');
+      const runner = deps.registry.workRunner;
+      if (!runner) return next();
+      const { row } = loadAuthorized(c, 'job.cancel');
+      if (!filedAndLive(row)) return next();
+      return withJobDispatchLock(row.id, async () => {
+        const current = findJobRow(deps.db, row.id);
+        if (!filedAndLive(current)) throw new HttpError(409, 'job_not_active');
+        for (const ref of liveTickets(deps, current)) {
+          try {
+            await runner.cancel(ref, CANCEL_REASON);
+          } catch (error) {
+            deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, error: (error as Error).name });
+            throw new HttpError(503, 'cancel_unconfirmed');
+          }
+          deps.db
+            .update(schema.jobTickets)
+            .set({ terminalState: 'cancelled' })
+            .where(
+              and(
+                eq(schema.jobTickets.jobId, row.id),
+                eq(schema.jobTickets.issueNumber, ref.issue),
+                isNull(schema.jobTickets.terminalState),
+              ),
+            )
+            .run();
+        }
+        const lifecycle = {
+          db: deps.db,
+          sqlite: deps.sqlite,
+          events: deps.events,
+          defaults: {
+            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
+            defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
+            resetZone: deps.config.resetZoneDefault,
+          },
+        };
+        // No aiur usage will settle a deferred release, so the reservation is released now.
+        const job = markTerminal(lifecycle, row.id, 'cancelled');
+        return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
+      });
+    })
+    .post('/:id/message', async (c, next) => {
+      const deps = c.get('deps');
+      const runner = deps.registry.workRunner;
+      if (!runner) return next();
+      const { row } = loadAuthorized(c, 'job.edit');
+      active(row);
+      const body = await parseBody(c, messageBody);
+      if (row.aiurRepo === null || row.aiurIssueNumber === null) throw new HttpError(409, 'job_not_filed');
+      await runner.message({ repo: row.aiurRepo, issue: row.aiurIssueNumber }, body.text, body.messageId);
+      return c.json({ request_id: body.messageId }, 202);
+    });
+}

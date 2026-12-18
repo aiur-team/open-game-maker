@@ -54,6 +54,8 @@ export const apiEnvSpec = {
   OGM_INTAKE_GITHUB_TOKEN: { kind: 'secret' },
   OGM_INTAKE_BOT_LOGIN: { kind: 'string' },
   OGM_INTAKE_SWEEP_SECONDS: { kind: 'int', default: '60' },
+  // `github` (default): app-filed work is queued by GitHub labels for the NUC fleet tick (#3428); `aiur` dispatches.
+  OGM_WORK_RUNNER: { kind: 'string', default: 'github' },
   OGM_VAPID_KEY_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'ogm-api.vapid.json') },
   // The host-wide fal ledger that skills/gm-sprite-forge/scripts/fal3d.py books every call in (#1217).
   OGM_FAL_LEDGER: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'fal-ledger.json') },
@@ -129,6 +131,9 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   }
   if (env.OGM_VOICE_QUESTIONS_AT <= 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_VOICE_QUESTIONS_AT', reason: 'must be a positive integer' }]);
+  }
+  if (env.OGM_WORK_RUNNER !== 'github' && env.OGM_WORK_RUNNER !== 'aiur') {
+    throw new ConfigError('api', [], [{ name: 'OGM_WORK_RUNNER', reason: 'must be github or aiur' }]);
   }
   if (env.OGM_INTAKE_SWEEP_SECONDS <= 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_INTAKE_SWEEP_SECONDS', reason: 'must be a positive integer' }]);

@@ -114,8 +114,9 @@ export async function fileCreatorEdit(
   if (view?.still && !(await isReviewStill(deps.blobStore, view.still).catch(() => false)))
     view = { ...view, still: undefined };
   const repo = `${game.githubOwner}/${game.githubRepo}`;
+  let issue: { number: number; url: string };
   try {
-    const issue = await issues.create(repo, {
+    issue = await issues.create(repo, {
       title: title.slice(0, 200),
       body: issueBody(turn, view, origin),
       labels: [`game:${game.slug}`, ...LABELS],
@@ -134,7 +135,12 @@ export async function fileCreatorEdit(
       .where(eq(schema.appMeta.key, PREFIX + turn.id))
       .run();
     deps.log({ event: 'creator_edit_file_error', gameId: game.id, error: (error as Error).name });
+    return true;
   }
+  // Queue it for a worker (#3428). A failure leaves the filed ticket for the Executor rather than filing it twice.
+  await deps.registry.workRunner?.start({ repo, issue: issue.number }).catch((error: unknown) => {
+    deps.log({ event: 'creator_edit_start_error', gameId: game.id, error: (error as Error).name });
+  });
   return true;
 }
 
