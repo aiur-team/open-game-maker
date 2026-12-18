@@ -234,8 +234,7 @@ it('builds every tool from the UI library', async () => {
   expect(screen.getByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
   fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
   expect(screen.getByRole('button', { name: /^Fork this game/ })).toHaveClass('ogm-glass-button');
-  // The tree's fork rows are the board's own .ft-link (ForksTree.dc.html); no library control renders it.
-  expect(rawControls(container, ['.ft-link'])).toEqual([]);
+  expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   expect(await screen.findByRole('group', { name: 'Alexis access' })).toHaveClass('ogm-glass-segmented');

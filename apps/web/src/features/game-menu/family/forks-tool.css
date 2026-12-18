@@ -93,14 +93,12 @@
 .fork-screen .ogm-glass-orb {
   border: 1px solid var(--access-art-34);
   background: var(--access-art-1), var(--access-art-35);
-  box-shadow:
-    inset 0 1px 0 var(--access-art-36),
-    0 8px 22px var(--access-art-37);
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
 }
 .fork-screen .btn {
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--access-art-1), var(--ogm-glass-card-fill-hi);
-  box-shadow: var(--ogm-component-button-shadow);
+  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
 }
 .fork-screen .btn:is(.ogm-tone-go, .ogm-tone-create) {
   border-color: var(--ogm-component-action-edge);
@@ -188,25 +186,27 @@
   font: 700 16px/1 var(--display);
   color: var(--ink);
 }
-.ft-link {
+.fork-screen .ft-link {
   display: block;
+  min-height: 0;
   width: 100%;
   padding: 7px 12px;
   border-radius: var(--r-md);
   background: var(--card-gloss), var(--card-fill-strong);
   border: 1px solid var(--rule);
 }
-/* The board's link is an <a>; here it is a button (it opens the fork in place), so it drops the button defaults. */
+/* The board's link is an <a>; here it is the library's menu-item button (it opens the fork in place), so it drops the
+   button and row defaults. */
 .g .ft-link {
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.ft-link:hover {
+.fork-screen .ft-link:hover {
   background-color: var(--access-art-51);
 }
-.ft-link:focus-visible,
+.fork-screen .ft-link:focus-visible,
 .fd-feature summary:focus-visible {
   outline: 3px solid var(--aqua);
   outline-offset: 2px;

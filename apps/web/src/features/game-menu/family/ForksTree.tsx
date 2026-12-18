@@ -1,4 +1,4 @@
-import { GlassButton } from '../../../components/glass';
+import { GlassButton, GlassMenuItem } from '../../../components/glass';
 import { forkLine, STATUS, type ForkHistory, type ForkNode } from './forks-types';
 import './forks-tool.css';
 
@@ -144,8 +144,7 @@ export function ForksTree({
             </div>
           ) : (
             <div className="ft-row" role="listitem" key={row.fork.id}>
-              <button
-                type="button"
+              <GlassMenuItem
                 className="ft-link"
                 aria-label={`${row.fork.title} fork`}
                 onClick={() => onSelect(row.fork)}
@@ -155,7 +154,7 @@ export function ForksTree({
                   <span className={`ft-pill ${row.fork.status}`}>{STATUS[row.fork.status]}</span>
                 </span>
                 <span className="ft-sub">{forkLine(row.fork, version)}</span>
-              </button>
+              </GlassMenuItem>
             </div>
           ),
         )}
