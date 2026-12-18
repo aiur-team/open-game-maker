@@ -2,7 +2,7 @@ import type { WorkRunner } from '@ogm/contracts';
 
 import type { GitHubRequest, IssuesClient } from '../github/issues.js';
 import type { IntakeDeps } from '../intake/types.js';
-import { createOnce } from './github-reads.js';
+import { createOnce, record, split } from './github-reads.js';
 
 const TODO = 'agent:todo';
 
@@ -15,15 +15,36 @@ export function workRunnerIntake(
   runner: WorkRunner,
   issues: IssuesClient,
   request: GitHubRequest,
+  queueRepo: string,
 ): Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'> {
+  // The plan's order reaches the launcher only as GitHub dependencies: it holds a ticket with an open blocker.
+  async function linkBlockers(repo: string, issue: number): Promise<void> {
+    const read = async (number: number) =>
+      record(
+        (await request('GET /repos/{owner}/{repo}/issues/{issue_number}', { ...split({ repo }), issue_number: number }))
+          .data,
+      );
+    const body = String((await read(issue)).body ?? '');
+    for (const [, blocker] of body.matchAll(/^Blocked by #(\d+)$/gm)) {
+      // A blocker already closed is satisfied.
+      if ((await read(Number(blocker))).state !== 'open') continue;
+      if (!issues.blockBy) throw new Error('GitHub issue dependencies are unavailable');
+      await issues.blockBy(repo, issue, Number(blocker));
+    }
+  }
   async function addLabels(repo: string, issue: number, names: string[]): Promise<void> {
     const rest = names.filter((name) => name !== TODO);
     if (rest.length) await issues.addLabels(repo, issue, rest);
-    if (rest.length !== names.length) await runner.start({ repo, issue }, `intake-${issue}`);
+    if (rest.length === names.length) return;
+    await linkBlockers(repo, issue);
+    await runner.start({ repo, issue }, `intake-${issue}`);
   }
   return {
     fleet: {
       async ensureDaemon(key) {
+        // The launcher reads the label queue of the instance repository only; a game elsewhere would wait forever.
+        if (key.repo.toLowerCase() !== queueRepo.toLowerCase())
+          return { status: 'stopped', reasons: [`the work queue only launches tickets in ${queueRepo}`] };
         const daemon = {
           ...key,
           checkoutPath: '',

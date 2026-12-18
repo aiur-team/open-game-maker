@@ -53,7 +53,12 @@ export function createWorkDispatch(
   const runner = createGitHubWorkRunner({ issues: input.issues, request, events: createWorkEventLog(deps.db) });
   deps.registry.workRunner = runner;
   return {
-    intake: workRunnerIntake(runner, input.issues, request),
+    intake: workRunnerIntake(
+      runner,
+      input.issues,
+      request,
+      `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
+    ),
     start: () =>
       startWorkPoller({
         db: deps.db,

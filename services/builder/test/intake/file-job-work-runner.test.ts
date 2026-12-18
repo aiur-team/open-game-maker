@@ -11,7 +11,9 @@ import { fakeGitHub } from '../work/fake-github.js';
 const NOW = '2026-12-18T10:00:00.000Z';
 
 // With aiur stopped, an admitted job must still end up as one queued issue the fleet tick will launch (#3428).
-function seeded() {
+const T1 = { key: 'T1', skills: ['gm-core'], dependsOn: [] as string[], acceptanceCriteria: ['jumps higher'] };
+
+function seeded(tickets = [T1]) {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
   db.insert(schema.games)
@@ -43,7 +45,7 @@ function seeded() {
         title: 'Higher jump',
         summary: 'The creator wants a higher jump.',
         scope: { included: ['jump'], excluded: [] },
-        tickets: [{ key: 'T1', skills: ['gm-core'], dependsOn: [], acceptanceCriteria: ['jumps higher'] }],
+        tickets,
       }),
       reservation: JSON.stringify({ amountMicroUsd: 1_000_000, sizeClass: 'small', confidence: 'low' }),
       hardCapMicroUsd: 2_000_000,
@@ -52,16 +54,17 @@ function seeded() {
     })
     .run();
   const github = fakeGitHub();
-  const issues = { ...github.client, hasDesignLoopSkill: vi.fn(async () => true) };
+  const blockBy = vi.fn(async () => undefined);
+  const issues = { ...github.client, hasDesignLoopSkill: vi.fn(async () => true), blockBy };
   const runner = createGitHubWorkRunner({ issues, request: github.request });
   const intake = createIntake({
     db,
-    ...workRunnerIntake(runner, issues, github.request),
+    ...workRunnerIntake(runner, issues, github.request, 'owner/game'),
     skillPack: skillPack(),
     failJob: () => undefined,
     now: () => new Date(NOW),
   });
-  return { sqlite, db, github, runner, intake };
+  return { sqlite, db, github, runner, intake, blockBy };
 }
 
 it('files an admitted job as one issue queued for the fleet tick, with no daemon or aiur spend cap', async () => {
@@ -93,6 +96,20 @@ it('recovers a filing whose create acknowledgment was lost without a second issu
   expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
   expect(github.issues.size).toBe(1);
   expect(github.calls.filter((call) => call === 'POST /repos/{owner}/{repo}/issues')).toHaveLength(1);
+  intake.stop();
+  sqlite.close();
+});
+
+// The launcher holds a ticket only on a GitHub blocked-by link, so the plan's order must become one before queueing.
+it('links a dependent ticket to its blocker before queueing it', async () => {
+  const { sqlite, github, intake, blockBy } = seeded([
+    T1,
+    { key: 'T2', skills: ['gm-core'], dependsOn: ['T1'], acceptanceCriteria: ['lands softly'] },
+  ]);
+
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1, 2] });
+  expect(blockBy.mock.calls).toEqual([['owner/game', 2, 1]]);
+  expect(github.issues.get(2)!.labels).toEqual(expect.arrayContaining(['agent:todo', 'agent:queued']));
   intake.stop();
   sqlite.close();
 });
