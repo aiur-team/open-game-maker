@@ -101,12 +101,6 @@
   --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.55);
   --ogm-component-pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
-  --ogm-component-pane-edge: linear-gradient(
-    to bottom,
-    var(--access-art-32),
-    color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent) 45%,
-    var(--access-art-33)
-  );
   --ogm-component-card-attention-rim: linear-gradient(
     180deg,
     var(--ogm-role-needs-you),
@@ -466,12 +460,6 @@
   --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
   --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-edge: var(--ogm-component-rim);
-  --ogm-component-pane-edge: linear-gradient(
-    to bottom,
-    var(--access-art-32),
-    color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent) 45%,
-    var(--access-art-33)
-  );
   --ogm-component-card-attention-rim: linear-gradient(
     180deg,
     var(--ogm-role-needs-you),
@@ -686,12 +674,6 @@
   --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
   --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-edge: var(--ogm-component-rim);
-  --ogm-component-pane-edge: linear-gradient(
-    to bottom,
-    var(--access-art-32),
-    color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent) 45%,
-    var(--access-art-33)
-  );
   --ogm-component-card-attention-rim: linear-gradient(
     180deg,
     var(--ogm-role-needs-you),

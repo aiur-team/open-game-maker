@@ -48,7 +48,7 @@
   padding: calc(80px + var(--safe-t, 0px)) 14px calc(14px + var(--safe-b, 0px));
 }
 .account-profile {
-  --ogm-component-rim: var(--ogm-component-pane-edge);
+  --ogm-component-rim: var(--access-pane-edge);
   display: flex;
   align-items: center;
   gap: 14px;
