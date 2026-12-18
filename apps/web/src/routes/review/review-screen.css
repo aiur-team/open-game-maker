@@ -49,7 +49,7 @@
 }
 
 /* The board's header is the fill alone: no pinned-nav scrim over it. */
-.review-screen-list-head::before {
+.ogm-pinned-nav.review-screen-list-head::before {
   content: none;
 }
 
