@@ -140,7 +140,7 @@
 .settings-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 /* Rows are GlassRow (a button row GlassMenuItem, a link row the ogm-glass-row class); this only sets their type. */
 .settings-row {
@@ -148,13 +148,15 @@
   font: var(--ogm-component-row-title-font);
   text-decoration: none;
 }
+/* Card lists (board glass.css .rows): rows that follow each other are one card with divided rows. */
 .settings-group > :not(:first-child) {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 .settings-group > :not(:last-child) {
-  border-bottom-right-radius: 6px;
-  border-bottom-left-radius: 6px;
+  border-bottom-color: transparent;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 .settings-grow {
   display: grid;
@@ -211,6 +213,7 @@
   text-overflow: ellipsis;
 }
 .settings-device-list {
+  gap: 8px;
   width: 100%;
   max-width: 34rem;
   grid-column: 1 / -1;
@@ -269,9 +272,10 @@
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
   margin-top: var(--ogm-space-5);
 }
-/* Rows that are links keep the row's ink, not the kit's link colour. */
+/* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
+  font: var(--ogm-component-row-title-font);
 }
 .settings-glass .icon {
   display: block;

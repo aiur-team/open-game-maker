@@ -10,7 +10,6 @@ import { route } from './route';
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
-vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 
 const handheld: DeviceSummary = {
   deviceId: 'dev_01JF0000000000000000000000',

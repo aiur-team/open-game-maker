@@ -29,14 +29,23 @@ function packSummary(pack: OwnedDataPackListEntry) {
   return { packId: pack.packId, detail: pack.edition ? `${pack.edition} · ${displaySize}` : displaySize };
 }
 
-export function SettingsDeviceActions() {
+/** Game files sits on Devices (files kept on this device); Sign out on Settings. Both share the files dialog. */
+export function SettingsDeviceActions({ part }: { part: 'files' | 'sign-out' }) {
   const { data } = useSession();
   const userId = data?.user?.id;
   const sessionId = data?.session?.id;
-  return <DeviceActions key={JSON.stringify([userId, sessionId])} userId={userId} sessionId={sessionId} />;
+  return <DeviceActions key={JSON.stringify([userId, sessionId])} part={part} userId={userId} sessionId={sessionId} />;
 }
 
-function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: string }) {
+function DeviceActions({
+  part,
+  userId,
+  sessionId,
+}: {
+  part: 'files' | 'sign-out';
+  userId?: string;
+  sessionId?: string;
+}) {
   const session = useMemo(
     () => (userId && sessionId ? createOwnedDataSession(userId, sessionId) : undefined),
     [userId, sessionId],
@@ -110,18 +119,21 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
 
   return (
     <>
-      {session && (
+      {session && part === 'files' && (
         <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
+          <Icon name="folder" />
           <span className="settings-grow">Game files</span>
           <Icon name="caretRight" />
         </GlassMenuItem>
       )}
-      <GlassMenuItem className="settings-row" onClick={() => void requestSignOut()} disabled={busy}>
-        <span className="settings-icon settings-icon-signout">
-          <Icon name="signOut" />
-        </span>
-        <span className="settings-grow">Sign out</span>
-      </GlassMenuItem>
+      {part === 'sign-out' && (
+        <GlassMenuItem className="settings-row" onClick={() => void requestSignOut()} disabled={busy}>
+          <span className="settings-icon settings-icon-signout">
+            <Icon name="signOut" />
+          </span>
+          <span className="settings-grow">Sign out</span>
+        </GlassMenuItem>
+      )}
       {!panel && error && <p role="alert">{error}</p>}
       {session && panel && (
         <GlassDialog

@@ -33,6 +33,7 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true });
   await page.route('**/api/v1/me', (route) => json(route, maker));
+  await page.route('**/api/v1/me/devices', (route) => json(route, { devices: [] }));
 
   const sizes = [
     ['390x844', { width: 390, height: 844 }],
@@ -46,8 +47,11 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await page.goto('/settings');
     await expect(page.getByRole('group', { name: 'View as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    for (const row of ['Resources', 'Devices', 'Activity', 'Game files', 'Light mode', 'On-screen controls'])
+    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen controls', 'Touch buttons'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
+    /* Kevin approved the hierarchy board 12-18: Activity is in the menu orb, Game files moved to Devices. */
+    for (const row of ['Activity', 'Game files'])
+      await expect(page.locator('.settings-glass .settings-row', { hasText: row })).toHaveCount(0);
     const paints = await rowPaints(page);
     expect(paints.length).toBeGreaterThan(6);
     expect(paints.map((paint) => paint.image)).toEqual(paints.map(() => 'none'));
@@ -64,4 +68,14 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await page.waitForTimeout(300);
     await artifactShot(page, { path: testInfo.outputPath(`settings-${name}.png`) });
   }
+
+  await page.goto('/settings/devices');
+  const onDevice = page.getByRole('region', { name: 'On this device' });
+  await expect(onDevice.getByRole('button', { name: 'Game files' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+  await expect(page.getByText('No paired devices')).toBeVisible();
+  const devicePaints = await rowPaints(page);
+  expect(devicePaints.map((paint) => paint.image)).toEqual(devicePaints.map(() => 'none'));
+  expect(new Set(devicePaints.map((paint) => paint.color)).size).toBe(1);
+  await artifactShot(page, { path: testInfo.outputPath('devices.png') });
 });

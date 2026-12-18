@@ -11,7 +11,6 @@ import { isLightTheme, useTheme } from '../../features/settings/theme';
 
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
-import { SettingsActivity } from './SettingsActivity';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
@@ -30,7 +29,6 @@ export function SettingsScreen() {
         <SettingsAccount />
         <div className="settings-group">
           <TextSizeSlider value={settings.textScale} onChange={(textScale) => update({ textScale })} />
-          <OnScreenControls settings={settings} onChange={update} />
           <GlassRow className="settings-row">
             <span className="settings-icon settings-icon-theme">
               <Icon name="sun" />
@@ -45,14 +43,16 @@ export function SettingsScreen() {
             </GlassRow>
           )}
         </div>
+        <div className="settings-group">
+          <OnScreenControls settings={settings} onChange={update} />
+        </div>
       </div>
       <div className="settings-column">
         <div className="settings-group">
           <SettingsResources />
           <SettingsDevicesRow />
-          <SettingsActivity />
         </div>
-        <SettingsDeviceActions />
+        <SettingsDeviceActions part="sign-out" />
       </div>
     </SettingsPage>
   );

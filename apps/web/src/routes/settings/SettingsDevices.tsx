@@ -4,9 +4,11 @@ import { Link } from 'react-router';
 
 import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contracts/devices';
 
+import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassInput, GlassOrb, GlassRow } from '../../components/glass';
 import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
+import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsPage } from './SettingsPage';
 
 const KIND_LABELS: Record<DeviceKind, string> = { miyoo: 'Miyoo', steamdeck: 'Steam Deck', other: 'Other device' };
@@ -123,6 +125,7 @@ function DeviceRow({
 }
 
 export function SettingsDevices() {
+  const approvedDesktop = useApprovedDesktopLayout();
   const { devices, queryKey } = useDevices();
   const queryClient = useQueryClient();
   const [confirmation, setConfirmation] = useState<DeviceSummary | null>(null);
@@ -142,7 +145,7 @@ export function SettingsDevices() {
   }, [confirmation, remove.isSuccess]);
 
   return (
-    <SettingsPage title="Devices" back="/settings">
+    <SettingsPage title="Devices" back="/settings" alignWithMenu={!approvedDesktop}>
       <div
         className="settings-column settings-device-list"
         role="region"
@@ -150,6 +153,9 @@ export function SettingsDevices() {
         ref={listRef}
         tabIndex={-1}
       >
+        <h2 className="settings-cap" id="settings-paired">
+          Paired
+        </h2>
         {devices.isPending && <p role="status">Loading devices…</p>}
         {devices.isError && (
           <div className="settings-column">
@@ -157,7 +163,13 @@ export function SettingsDevices() {
             <GlassButton onClick={() => void devices.refetch()}>Try again</GlassButton>
           </div>
         )}
-        {devices.data?.devices.length === 0 && <p>No paired devices</p>}
+        {devices.data?.devices.length === 0 && (
+          <GlassRow className="settings-row">
+            <span className="settings-grow">
+              <small>No paired devices</small>
+            </span>
+          </GlassRow>
+        )}
         {devices.data && devices.data.devices.length > 0 && (
           <div className="settings-group">
             {devices.data.devices.map((device) => (
@@ -174,6 +186,12 @@ export function SettingsDevices() {
           </div>
         )}
       </div>
+      <section className="settings-column settings-device-list" aria-labelledby="settings-on-device">
+        <h2 className="settings-cap" id="settings-on-device">
+          On this device
+        </h2>
+        <SettingsDeviceActions part="files" />
+      </section>
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"
