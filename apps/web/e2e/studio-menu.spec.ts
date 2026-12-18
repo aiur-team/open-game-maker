@@ -85,6 +85,27 @@ const energyView = {
   ],
 };
 
+const gamesResources = {
+  period: {
+    startsAt: '2026-11-02T08:00:00.000Z',
+    resetsAt: '2026-11-09T08:00:00.000Z',
+    minerals: 'estimate',
+    gas: 'estimate',
+  },
+  games: [
+    {
+      id: 'g_blobs',
+      slug: 'blobs-vs-blocks',
+      title: 'Blobs VS Blocks',
+      imageUrl: null,
+      mineralsPercent: 30,
+      gasPercent: null,
+      active: [],
+      previous: [],
+    },
+  ],
+};
+
 test.use({ serviceWorkers: 'block' });
 
 test('shows review ages and restores a dismissed card', async ({ page }, testInfo) => {
@@ -530,7 +551,8 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-done');
 });
 
-test('rings Energy in the menu and opens its windows, then its settings', async ({ page }, testInfo) => {
+// From game select the windows open Resources for all games, not the editor's settings (#3050).
+test('rings Energy in the menu and opens its windows, then Resources for all games', async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000);
   await installAuthRoutes(page, { signedIn: true });
   await stubBrandArt(page);
@@ -544,10 +566,11 @@ test('rings Energy in the menu and opens its windows, then its settings', async 
   await capturePhone(page, testInfo, 'games-menu-energy');
 
   await detail.click();
-  await expect(page).toHaveURL(/\/settings\/energy$/);
+  await expect(page).toHaveURL(/\/settings\/energy\?from=games$/);
   await expect(page.getByRole('heading', { name: 'Resources' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Balanced' })).toHaveAttribute('aria-pressed', 'true');
-  await capturePhone(page, testInfo, 'settings-energy');
+  await expect(page.getByText('This period by game')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Blobs VS Blocks/ })).toBeVisible();
+  await capturePhone(page, testInfo, 'games-resources');
 });
 
 // The prototype header keeps sound and builds visible; menu actions open beneath them.
@@ -667,6 +690,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
     if (url.pathname === '/api/v1/me')
       return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (url.pathname === '/api/v1/energy') return json(route, energyView);
+    if (url.pathname === '/api/v1/energy/resources') return json(route, gamesResources);
     return json(route, { error: 'not_mocked', path: url.pathname }, 404);
   });
   return answered;

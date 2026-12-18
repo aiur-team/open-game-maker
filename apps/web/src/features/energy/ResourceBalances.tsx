@@ -11,7 +11,8 @@ export function ResourceBalances({ admin = false }: { admin?: boolean }) {
   const { data } = useEnergy();
   // Nothing until the readings arrive: a loading card must not read as an unknown balance.
   if (!data) return null;
-  const { sources } = data;
+  // Bundles written before #1217 carry no sources (EnergyWindows reads them the same way).
+  const sources = data.sources ?? [];
   return (
     <div className="rs-top">
       <Balance resource="minerals" sources={sources} />

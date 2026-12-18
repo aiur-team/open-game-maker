@@ -193,6 +193,14 @@ describe('Resources by context (#3050)', () => {
     expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
   });
 
+  it('still lists the games when the energy bundle predates sources (#1217), with the balances unknown', async () => {
+    const legacy: Partial<EnergyView> = { ...view };
+    delete legacy.sources;
+    open('games', legacy as EnergyView);
+    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('—');
+    expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toBeVisible();
+  });
+
   it('opens from admin with players, asset uses and sources, each with its drill-down', async () => {
     open('admin');
     expect(screen.getByText('Admin · all players')).toBeVisible();
