@@ -5,6 +5,10 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 
 const dirs: string[] = [];
+const pendingTickets = [
+  'a play-only guest can ready and start a published room from a shell invite',
+  'Summary groups wanted and unwanted choices on the dark canvas',
+];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 it('runs quarantine separately without masking failures in the blocking suite', () => {
@@ -24,7 +28,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3076, 3077, 3078, 3079, 3081, 3158, 3351, 3352]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3076, 3077, 3081, 3351, 3352, 3383]) expect(report).toContain(`#${issue}`);
+  for (const title of pendingTickets) expect(report).toContain(`- desktop: ${title} (flake ticket pending)`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
   expect(quarantineCall).toContain(
@@ -34,8 +39,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   const expected = [
     'desktop: admin.spec.ts: persists confirmed admin changes, retries failures, and refetches their views',
     'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
-    'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
-    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
     'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
@@ -84,6 +87,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
+    'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
+    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
   ])
     expect(blockingTests).toContain(entry);
   for (const entry of expected) {

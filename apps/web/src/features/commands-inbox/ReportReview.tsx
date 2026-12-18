@@ -10,12 +10,11 @@ import { answerCommand, creatorCommandsQueryKey, gameCommandsQueryKey } from './
 import { GlowBackdrop } from './GlowBackdrop';
 import './report-review.css';
 
-export type ReportVerdict = 'approve' | 'decline' | 'needs_info' | 'already_answered';
+export type ReportVerdict = 'approve' | 'archive' | 'already_answered';
 type Verdict = Exclude<ReportVerdict, 'already_answered'>;
 const actions: { id: Verdict; label: string; meaning: string }[] = [
   { id: 'approve', label: 'Approve', meaning: 'Start a fix' },
-  { id: 'decline', label: 'Decline', meaning: 'Do not start a fix' },
-  { id: 'needs_info', label: 'Needs info', meaning: 'Ask the player for details' },
+  { id: 'archive', label: 'Archive', meaning: 'Do not start a fix' },
 ];
 
 export function ReportReview({
@@ -110,23 +109,15 @@ export function ReportReview({
               {(saved ?? sent) === 'already_answered' ? (
                 'Already answered'
               ) : (
-                <GlassStatus tone="done">
-                  {(saved ?? sent) === 'needs_info'
-                    ? 'Needs info sent'
-                    : (saved ?? sent) === 'approve'
-                      ? 'Approved'
-                      : 'Declined'}
-                </GlassStatus>
+                <GlassStatus tone="done">{(saved ?? sent) === 'approve' ? 'Approved' : 'Archived'}</GlassStatus>
               )}
             </h2>
             <p>
               {(saved ?? sent) === 'already_answered'
                 ? 'This report has already been answered.'
-                : (saved ?? sent) === 'needs_info'
-                  ? 'The player was asked for more details.'
-                  : (saved ?? sent) === 'approve'
-                    ? 'A fix will start.'
-                    : 'No fix will start.'}
+                : (saved ?? sent) === 'approve'
+                  ? 'A fix will start.'
+                  : 'No fix will start.'}
             </p>
             {onNext && <GlassButton onClick={onNext}>Next decision</GlassButton>}
           </div>

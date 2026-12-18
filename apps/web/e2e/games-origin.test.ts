@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-  readApiOrigin,
   readAppAliasOrigins,
   readGamesOrigin,
   readInstanceAllAssets,
+  readProxyOrigins,
   readPublicAppOrigin,
 } from '../tools/games-origin.mjs';
 
@@ -128,47 +128,71 @@ describe('instance asset mode', () => {
   });
 });
 
-describe('deploy API origin', () => {
+// #3305: the 12-17 deploy failed this preflight because it still assumed a public API host. The public app now proxies
+// /api and /auth through Netlify and reads asset bytes from a separate origin that is never the app or Netlify.
+describe('deploy proxy and asset origins', () => {
   const games = 'VITE_GAMES_ORIGIN=https://games.example.test:10000\nOGM_PUBLIC_APP_ORIGIN=https://app.example.test\n';
-  const web = `${games}VITE_API_ORIGIN=https://api.example.test:8443\n`;
+  const web = `${games}OGM_API_PROXY_ORIGIN=https://api.example.test:8443\nVITE_ASSET_ORIGIN=https://api.example.test:8443\n`;
   const api = 'OGM_APP_ORIGIN=https://app.example.test\n';
-  const redirects = 'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n/*  /index.html  200\n';
+  const redirects =
+    'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n' +
+    '/api/v1/artifacts/bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/live-bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/preview-bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/media/*  /404  404!\n' +
+    '/api/v1/artifacts/blob/*  /404  404!\n' +
+    '/blobs/*  /404  404!\n' +
+    '/api/*  https://api.example.test:8443/api/:splat  200\n' +
+    '/auth/*  https://api.example.test:8443/auth/:splat  200\n' +
+    '/*  /index.html  200\n';
 
-  it('refuses a missing, unsafe, or non-dedicated VITE_API_ORIGIN', async () => {
+  it('refuses an asset origin on the app host, an alias or Netlify, and a direct API origin', async () => {
     for (const [contents, error] of [
-      [games, /VITE_API_ORIGIN is not set/],
-      [`${games}VITE_API_ORIGIN=http://api.example.test:8443\n`, /https origin/],
-      [`${games}VITE_API_ORIGIN=https://api.example.test:8443/api\n`, /https origin/],
-      [`${games}VITE_API_ORIGIN=https://app.example.test:8443\n`, /separate non-Netlify host/],
-      [`${games}VITE_API_ORIGIN=https://api.example.invalid.netlify.app\n`, /separate non-Netlify host/],
+      [games, /OGM_API_PROXY_ORIGIN is not set/],
+      [`${games}OGM_API_PROXY_ORIGIN=https://api.example.test:8443\n`, /VITE_ASSET_ORIGIN is not set/],
+      [`${web}VITE_API_ORIGIN=https://api.example.test:8443\n`, /VITE_API_ORIGIN must be empty/],
+      [`${web}VITE_ASSET_ORIGIN=http://api.example.test:8443\n`, /https origin/],
+      [`${web}VITE_ASSET_ORIGIN=https://app.example.test:8443\n`, /separate non-Netlify host/],
+      [`${web}VITE_ASSET_ORIGIN=https://ogm.netlify.app\n`, /separate non-Netlify host/],
+      [
+        `${web}OGM_APP_ALIAS_ORIGINS=https://bare.example.test\nVITE_ASSET_ORIGIN=https://bare.example.test\n`,
+        /separate non-Netlify host/,
+      ],
+      [`${web}OGM_API_PROXY_ORIGIN=https://app.example.test\n`, /must name the API host/],
     ] as const) {
       const dir = await envDir(contents);
-      expect(() => readApiOrigin(dir)).toThrow(error);
+      expect(() => readProxyOrigins(dir)).toThrow(error);
     }
   });
 
-  it('requires the local API config to opt in to the same direct origin', async () => {
-    expect(() => readApiOrigin('/nonexistent')).toThrow(/web\.env is missing/);
-    for (const settings of [api, `${api}OGM_PUBLIC_API_ORIGIN=https://old.example.test:8443\n`]) {
-      const stale = await envDir(web, undefined, settings);
-      expect(() => readApiOrigin(stale)).toThrow(/differs from OGM_PUBLIC_API_ORIGIN/);
+  it('requires the API to serve the same asset origin and to leave the direct API origin unset', async () => {
+    expect(() => readProxyOrigins('/nonexistent')).toThrow(/web\.env is missing/);
+    for (const [settings, error] of [
+      [api, /differs from OGM_PUBLIC_ASSET_ORIGIN/],
+      [`${api}OGM_PUBLIC_ASSET_ORIGIN=https://old.example.test:8443\n`, /differs from OGM_PUBLIC_ASSET_ORIGIN/],
+      [
+        `${api}OGM_PUBLIC_ASSET_ORIGIN=https://api.example.test:8443\nOGM_PUBLIC_API_ORIGIN=https://api.example.test:8443\n`,
+        /OGM_PUBLIC_API_ORIGIN in api\.env must be empty/,
+      ],
+    ] as const) {
+      const dir = await envDir(web, undefined, settings);
+      expect(() => readProxyOrigins(dir)).toThrow(error);
     }
-    const same = await envDir(
-      web,
-      undefined,
-      `${api}OGM_PUBLIC_API_ORIGIN=https://api.example.test:8443/\nOGM_PUBLIC_ORIGIN=https://socket.example.test\n`,
-    );
-    expect(readApiOrigin(same)).toBe('https://api.example.test:8443');
-    const cli = runCli(same, 'games-origin.mjs', ['--api-origin']);
+    const same = await envDir(web, undefined, `${api}OGM_PUBLIC_ASSET_ORIGIN=https://api.example.test:8443/\n`);
+    expect(readProxyOrigins(same)).toEqual({
+      apiProxy: 'https://api.example.test:8443',
+      asset: 'https://api.example.test:8443',
+    });
+    const cli = runCli(same, 'games-origin.mjs', ['--asset-origin']);
     expect([cli.status, cli.stdout, cli.stderr]).toEqual([0, 'https://api.example.test:8443\n', '']);
   });
 
-  it('renders the complete static redirects without a backend origin', async () => {
-    const run = runCli(await envDir(games), 'redirects.mjs');
+  it('renders only the /api and /auth proxies behind the byte-route guards', async () => {
+    const run = runCli(await envDir(web), 'redirects.mjs');
     expect([run.status, run.stdout, run.stderr]).toEqual([0, redirects, '']);
   });
 
-  it('validates and prints the static rules for a public dry run, while preview builds never require the API origin', async () => {
+  it('prints the proxy rules for a public dry run, while preview builds never require the proxy origins', async () => {
     const script = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
     const commands = await mkdtemp(join(tmpdir(), 'ogm-web-commands-'));
     await writeFile(join(commands, 'pnpm'), '#!/usr/bin/env bash\nexit 73\n', { mode: 0o755 });
@@ -180,7 +204,7 @@ describe('deploy API origin', () => {
         env: { PATH: `${commands}:${dirname(process.execPath)}:/usr/bin:/bin`, OGM_ENV_DIR: dir },
       });
 
-    expect(run(['--dry-run'], missing).stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/m);
+    expect(run(['--dry-run'], missing).stderr).toMatch(/^deploy: OGM_API_PROXY_ORIGIN is not set/m);
     const dryRun = run(['--dry-run'], configured);
     expect(dryRun.stdout).toBe(
       'games origin: https://games.example.test:10000 (OGM_APP_ORIGIN in games.env must list this app for frame-ancestors)\n' +
@@ -190,7 +214,7 @@ describe('deploy API origin', () => {
     const preview = run(['--stage', join(configured, 'stage')], missing);
     expect(preview.status).toBe(1);
     expect(preview.stderr).toMatch(/^deploy: required host-local directory is missing:/m);
-    expect(readFileSync(script, 'utf8')).toContain('VITE_API_ORIGIN="$API_ORIGIN"');
+    expect(readFileSync(script, 'utf8')).toContain(`VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN"`);
   });
 });
 
@@ -252,7 +276,7 @@ describe('app domains', () => {
   it('redirects every alias to the public app origin in the generated _redirects', async () => {
     const run = runCli(
       await envDir(
-        `${web}VITE_API_ORIGIN=https://api.example:8443\nOGM_APP_ALIAS_ORIGINS=https://bare.example\n`,
+        `${web}OGM_API_PROXY_ORIGIN=https://api.example:8443\nVITE_ASSET_ORIGIN=https://api.example:8443\nOGM_APP_ALIAS_ORIGINS=https://bare.example\n`,
         undefined,
         undefined,
         'OGM_APP_ORIGIN=https://app.example\n',

@@ -1,0 +1,24 @@
+# OGM staging preview tunnel (#3315): Cloudflare Tunnel to the preview and the staging games host only.
+# Installed by ops/bin/ogm-host-setup.sh (replaces @REPO@) but not enabled by it: after Kevin's Cloudflare setup, put the
+# token in ~/.config/ogm/cloudflare/tunnel.token and run `systemctl --user enable --now ogm-cloudflared`.
+# Logs: journalctl --user -u ogm-cloudflared -f
+[Unit]
+Description=OGM staging preview tunnel
+After=network-online.target ogm-web-preview.service ogm-games.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Slice=ogm-prod.slice
+CPUWeight=20
+Environment=OGM_REPO=@REPO@
+ExecStart=@REPO@/ops/bin/ogm-tunnel run
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

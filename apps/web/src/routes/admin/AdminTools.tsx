@@ -26,6 +26,10 @@ export function AdminTools({ activeAgents }: { activeAgents?: number }) {
         <span>Mail</span>
         {count && <span className={kit.cnt}>{count}</span>}
       </Link>
+      <Link className="ogm-glass-row" to="/admin/resources">
+        <Icon name="energy" />
+        <span>Resources</span>
+      </Link>
       <Link className="ogm-glass-row" to="/admin/import">
         <Icon name="download" />
         <span>Import a game</span>

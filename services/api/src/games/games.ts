@@ -124,8 +124,7 @@ export function reviewGames(db: Db, actor: Actor) {
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
 // test games are left out.
-export function listGames(db: Db, actor: Actor): GameRow[] {
-  const access = gameAccesses(db, actor.userId);
+export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.userId)): GameRow[] {
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()

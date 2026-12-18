@@ -9,6 +9,7 @@ import { OnScreenControls } from '../../features/settings/OnScreenControls';
 import { LightThemePicker, ThemeSwitch } from '../../features/settings/ThemeControls';
 import { isLightTheme, useTheme } from '../../features/settings/theme';
 
+import { AgentDefaults } from '../../features/energy/AgentDefaults';
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsActivity } from './SettingsActivity';
@@ -31,7 +32,7 @@ export function SettingsScreen() {
         <div className="settings-group">
           <TextSizeSlider value={settings.textScale} onChange={(textScale) => update({ textScale })} />
           <OnScreenControls settings={settings} onChange={update} />
-          <GlassRow className="ogm-surface-card settings-row">
+          <GlassRow className="settings-row">
             <span className="settings-icon settings-icon-theme">
               <Icon name="sun" />
             </span>
@@ -39,7 +40,7 @@ export function SettingsScreen() {
             <ThemeSwitch theme={theme} />
           </GlassRow>
           {isLightTheme(theme) && (
-            <GlassRow className="ogm-surface-card settings-row">
+            <GlassRow className="settings-row">
               <span className="settings-grow">Light palette</span>
               <LightThemePicker theme={theme} />
             </GlassRow>
@@ -52,7 +53,8 @@ export function SettingsScreen() {
           <SettingsDevicesRow />
           <SettingsActivity />
         </div>
-        <SettingsDeviceActions />
+        <AgentDefaults />
+        <SettingsDeviceActions part="files" />
       </div>
     </SettingsPage>
   );

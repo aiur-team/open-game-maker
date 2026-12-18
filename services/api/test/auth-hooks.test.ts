@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, followLink, requestMagicLink, SESSION_COOKIE, cookiePair, signIn } from './auth-helpers.js';
-import { createAuth, createAuthLogger, parsePreviewOrigins } from '../src/auth/auth.js';
-import { loadAuthEnv } from '../src/auth/env.js';
+import { createAuth, createAuthLogger } from '../src/auth/auth.js';
+import { loadAuthEnv, parsePreviewOrigins } from '../src/auth/env.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { hasAgentProof } from '../src/auth/agent-proof.js';
 
