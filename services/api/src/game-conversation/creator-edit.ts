@@ -138,9 +138,11 @@ export async function fileCreatorEdit(
     return true;
   }
   // Queue it for a worker (#3428). A failure leaves the filed ticket for the Executor rather than filing it twice.
-  await deps.registry.workRunner?.start({ repo, issue: issue.number }).catch((error: unknown) => {
-    deps.log({ event: 'creator_edit_start_error', gameId: game.id, error: (error as Error).name });
-  });
+  await deps.registry.workRunner
+    ?.start({ repo, issue: issue.number }, `creator-edit-${turn.id}`)
+    .catch((error: unknown) => {
+      deps.log({ event: 'creator_edit_start_error', gameId: game.id, error: (error as Error).name });
+    });
   return true;
 }
 

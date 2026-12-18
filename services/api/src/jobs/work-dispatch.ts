@@ -49,14 +49,11 @@ export function createWorkDispatch(
       start: () => () => undefined,
     };
   }
-  const runner = createGitHubWorkRunner({
-    issues: input.issues,
-    request: githubRequest(env.OGM_INTAKE_GITHUB_TOKEN),
-    events: createWorkEventLog(deps.db),
-  });
+  const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
+  const runner = createGitHubWorkRunner({ issues: input.issues, request, events: createWorkEventLog(deps.db) });
   deps.registry.workRunner = runner;
   return {
-    intake: workRunnerIntake(runner, input.issues),
+    intake: workRunnerIntake(runner, input.issues, request),
     start: () =>
       startWorkPoller({
         db: deps.db,

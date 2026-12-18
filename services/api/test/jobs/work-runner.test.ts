@@ -75,12 +75,16 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
 
   const facts = new Map<number, WorkFacts>();
   const set = (issue: number, value: Partial<WorkFacts>) =>
-    facts.set(issue, { state: 'open', held: false, blocked: false, updatedAt: at, ...value });
+    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
+  const receipt = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
   for (const issue of tickets) set(issue, {});
   const runner = {
     read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
-    cancel: vi.fn(async (ref: WorkRef) => void set(ref.issue, { state: 'closed', outcome: 'cancelled' })),
-    message: vi.fn(async () => undefined),
+    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
+      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
+      return receipt(ref, key);
+    }),
+    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receipt(ref, key)),
     start: vi.fn(),
     file: vi.fn(),
   } satisfies WorkRunner;
@@ -179,6 +183,8 @@ describe('work runner job controls', () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toMatchObject({ state: 'cancelled', stage: 'cancelled' });
     expect(runner.cancel.mock.calls.map(([ref]) => ref.issue)).toEqual([142, 143]);
+    // One stable key per job, so a retried request after a lost response cancels nothing twice.
+    expect(runner.cancel.mock.calls.map(([, , key]) => key)).toEqual(['cancel-j_1', 'cancel-j_1']);
     expect(job().releasedAt).not.toBeNull();
 
     expect((await post(instance, 'cancel')).status).toBe(200);

@@ -1,6 +1,6 @@
 import type { WorkFacts, WorkRef } from '@ogm/contracts';
 
-import type { GitHubRequest } from '../github/issues.js';
+import { OutcomeUnknownError, type GitHubRequest } from '../github/issues.js';
 import type { WorkEventLog } from './events.js';
 
 const MAX_PAGES = 10;
@@ -67,4 +67,36 @@ export function track(events: WorkEventLog | undefined, ref: WorkRef, facts: Wor
   const last = events.latest(ref, ['ticket.queued', 'ticket.started', 'ticket.closed']);
   if (kind && last !== kind)
     events.record(ref, kind, { ...(facts.outcome ? { outcome: facts.outcome } : {}), ...(facts.pr ?? {}) });
+}
+
+/** GitHub's reopen count plus one: a ticket that was never reopened is generation 1. */
+export async function generationOf(request: GitHubRequest, ref: WorkRef): Promise<number> {
+  let reopened = 0;
+  const route = 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline';
+  for await (const event of pages(request, route, { ...split(ref), issue_number: ref.issue }))
+    if (event.event === 'reopened') reopened += 1;
+  return reopened + 1;
+}
+
+/**
+ * Create an issue with exactly one POST. A refusal GitHub answered (4xx) is final; anything else (5xx, timeout, a
+ * reset) may have created the issue, so it throws `OutcomeUnknownError` and the caller recovers by marker instead of
+ * posting again: the retrying client once filed a second issue with the same marker after a lost acknowledgment.
+ */
+export async function createOnce(
+  request: GitHubRequest,
+  repo: string,
+  issue: { title: string; body: string; labels: string[] },
+  marker: { jobId: string; key: string },
+): Promise<{ number: number; url: string }> {
+  let data: Json;
+  try {
+    data = record((await request('POST /repos/{owner}/{repo}/issues', { ...split({ repo }), ...issue })).data);
+  } catch (error) {
+    const status = record(error).status;
+    if (typeof status === 'number' && status >= 400 && status < 500) throw error;
+    throw new OutcomeUnknownError(repo, marker.jobId, marker.key);
+  }
+  if (typeof data.number !== 'number') throw new OutcomeUnknownError(repo, marker.jobId, marker.key);
+  return { number: data.number, url: typeof data.html_url === 'string' ? data.html_url : '' };
 }

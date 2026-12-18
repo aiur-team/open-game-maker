@@ -8,13 +8,16 @@ export type WorkState = (typeof WORK_STATES)[number];
 export type WorkOutcome = 'delivered' | 'cancelled' | 'failed';
 
 /**
- * What the tracker says about one ticket. `held` and `blocked` are derived badges that can sit on any live state,
- * never states of their own; `outcome` is set only when `state` is `closed`.
+ * What the tracker says about one ticket. `held` and `blocked` are derived flags that can sit on any live state,
+ * never states of their own, with the labels or blockers behind them in `reasons`. `outcome` is set only when `state`
+ * is `closed`; `delivered` means the work's PR merged (or the ticket closed as completed). It is not proof that a
+ * playable build is being served: that needs the served-build proof (#3432/#3434).
  */
 export type WorkFacts = {
   state: WorkState;
   held: boolean;
   blocked: boolean;
+  reasons: string[];
   outcome?: WorkOutcome;
   pr?: { number: number; merged: boolean };
   updatedAt: string;
@@ -32,9 +35,18 @@ export const WORK_EVENT_KINDS = [
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 
 /**
+ * Proof that a keyed write happened (or had already happened): repeating the call with the same key returns the stored
+ * receipt and writes nothing. `generation` counts GitHub reopens (1 until the issue is first reopened), so a key from
+ * before a reopen never acts on the reopened ticket. `applied` is false when the ticket was in no state to take it
+ * (closed, already cancelled, or already taken by the launcher).
+ */
+export type WorkReceipt = { ref: WorkRef; key: string; generation: number; applied: boolean; at: string };
+
+/**
  * The one seam between OGM and whatever runs agent workers. The MVP implementation is the GitHub label queue that
  * the NUC fleet tick launches from; aiur V1 replaces it behind this same interface. Every write is idempotent: a
- * repeated call with the same `key` (or the same ref) creates nothing new.
+ * repeated call with the same `key` creates nothing new. Message text stays in OGM; GitHub only carries an opaque
+ * `ogm-msg:<key>` reference that an authorized reader resolves through OGM.
  *
  * V1 counterparts, for the later swap:
  * - `file`    → Ticket Handling: create the tracker ticket (BO-07 reads it back by immutable ID).
@@ -45,8 +57,8 @@ export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
  */
 export interface WorkRunner {
   file(input: { repo: string; title: string; body: string; labels: string[]; key: string }): Promise<WorkRef>;
-  start(ref: WorkRef): Promise<void>;
-  message(ref: WorkRef, text: string, key: string): Promise<void>;
-  cancel(ref: WorkRef, reason: string): Promise<void>;
+  start(ref: WorkRef, key: string): Promise<WorkReceipt>;
+  message(ref: WorkRef, text: string, key: string): Promise<WorkReceipt>;
+  cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
   read(ref: WorkRef): Promise<WorkFacts>;
 }

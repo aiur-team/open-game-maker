@@ -25,12 +25,21 @@ describe('label to V1 wire state', () => {
   });
 
   it('derives held and blocked as badges without changing the state', () => {
-    expect(workFacts(open(['agent:todo', 'hold:after-monday']))).toMatchObject({ state: 'open', held: true });
+    expect(workFacts(open(['agent:todo', 'hold:after-monday']))).toMatchObject({
+      state: 'open',
+      held: true,
+      reasons: ['hold:after-monday'],
+    });
     expect(workFacts(open(['agent:in-progress', 'agent:paused-decision']))).toMatchObject({
       state: 'in_progress',
       held: true,
     });
-    expect(workFacts(open(['agent:todo'], 1))).toMatchObject({ state: 'open', blocked: true, held: false });
+    expect(workFacts(open(['agent:todo'], 1))).toMatchObject({
+      state: 'open',
+      blocked: true,
+      held: false,
+      reasons: ['blocked-by:1'],
+    });
   });
 
   it('reads a closed ticket as delivered only when merged or completed, never when cancelled', () => {

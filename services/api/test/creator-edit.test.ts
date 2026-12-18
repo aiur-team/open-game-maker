@@ -289,7 +289,10 @@ it('queues the filed ticket for a worker, and keeps the one ticket when queueing
   deps.registry.workRunner = { start, file: vi.fn(), message: vi.fn(), cancel: vi.fn(), read: vi.fn() };
   const sent = await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
   expect((await sent.json()).ticket).toMatchObject({ state: 'working', number: 12 });
-  expect(start).toHaveBeenCalledExactlyOnceWith({ repo: 'example/games', issue: 12 });
+  expect(start).toHaveBeenCalledExactlyOnceWith(
+    { repo: 'example/games', issue: 12 },
+    expect.stringMatching(/^creator-edit-/),
+  );
   expect(create).toHaveBeenCalledOnce();
 });
 

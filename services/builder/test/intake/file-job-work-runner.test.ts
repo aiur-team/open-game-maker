@@ -11,7 +11,7 @@ import { fakeGitHub } from '../work/fake-github.js';
 const NOW = '2026-12-18T10:00:00.000Z';
 
 // With aiur stopped, an admitted job must still end up as one queued issue the fleet tick will launch (#3428).
-it('files an admitted job as one issue queued for the fleet tick, with no daemon or aiur spend cap', async () => {
+function seeded() {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
   db.insert(schema.games)
@@ -56,11 +56,16 @@ it('files an admitted job as one issue queued for the fleet tick, with no daemon
   const runner = createGitHubWorkRunner({ issues, request: github.request });
   const intake = createIntake({
     db,
-    ...workRunnerIntake(runner, issues),
+    ...workRunnerIntake(runner, issues, github.request),
     skillPack: skillPack(),
     failJob: () => undefined,
     now: () => new Date(NOW),
   });
+  return { sqlite, db, github, runner, intake };
+}
+
+it('files an admitted job as one issue queued for the fleet tick, with no daemon or aiur spend cap', async () => {
+  const { sqlite, db, github, runner, intake } = seeded();
 
   expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
   expect(await intake.fileJob('j_1')).toEqual({ skipped: 'state:filed' });
@@ -76,6 +81,18 @@ it('files an admitted job as one issue queued for the fleet tick, with no daemon
     aiurIssueNumber: 1,
   });
   expect(await runner.read({ repo: 'owner/game', issue: 1 })).toMatchObject({ state: 'open' });
+  intake.stop();
+  sqlite.close();
+});
+
+// OGM-PROBES: a create whose acknowledgment was lost must be recovered by marker, never posted a second time.
+it('recovers a filing whose create acknowledgment was lost without a second issue', async () => {
+  const { sqlite, github, intake } = seeded();
+  github.loseCreateAcks(1);
+
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.size).toBe(1);
+  expect(github.calls.filter((call) => call === 'POST /repos/{owner}/{repo}/issues')).toHaveLength(1);
   intake.stop();
   sqlite.close();
 });

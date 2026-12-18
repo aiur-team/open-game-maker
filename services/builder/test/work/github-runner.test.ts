@@ -20,7 +20,7 @@ function setup() {
       .from(schema.workEvents)
       .all()
       .map(({ issue, kind }) => `${issue} ${kind}`);
-  return { github, runner, history };
+  return { github, runner, history, events };
 }
 
 const filing = { repo, title: 'Make the jump higher', body: 'The creator asked for it.', labels: ['game:blobs'] };
@@ -41,46 +41,89 @@ describe('GitHub work runner idempotency', () => {
     expect(history()).toEqual(['1 ticket.filed', '2 ticket.filed']);
   });
 
-  it('queues once and leaves a ticket the launcher already took alone', async () => {
+  // OGM-PROBES: the create succeeded, its acknowledgment was lost, and the retry filed a second issue with the marker.
+  it('recovers a create whose acknowledgment was lost by marker instead of posting again', async () => {
+    const { github, runner } = setup();
+    github.loseCreateAcks(1);
+
+    expect(await runner.file({ ...filing, key: 'job-1' })).toEqual({ repo, issue: 1 });
+    expect(github.calls.filter((call) => call === 'POST /repos/{owner}/{repo}/issues')).toHaveLength(1);
+
+    github.edit(1, (issue) => {
+      issue.state = 'closed';
+    });
+    expect(await runner.file({ ...filing, key: 'job-1' })).toEqual({ repo, issue: 1 });
+    expect(github.issues.size).toBe(1);
+  });
+
+  it('queues once per key with a lookup receipt, and leaves a ticket the launcher already took alone', async () => {
     const { github, runner, history } = setup();
     const ref = await runner.file({ ...filing, key: 'job-1' });
 
-    await runner.start(ref);
-    await runner.start(ref);
+    const first = await runner.start(ref, 'start-1');
+    const writes = github.calls.length;
+    expect(await runner.start(ref, 'start-1')).toEqual(first);
+    expect(github.calls.length).toBe(writes);
+    expect(first).toMatchObject({ ref, key: 'start-1', generation: 1, applied: true });
     expect(github.issues.get(ref.issue)!.labels).toEqual(['game:blobs', 'source:app', 'agent:todo', 'agent:queued']);
 
     github.edit(ref.issue, (issue) => {
       issue.labels = ['game:blobs', 'source:app', 'agent:in-progress'];
     });
-    await runner.start(ref);
+    expect(await runner.start(ref, 'start-2')).toMatchObject({ applied: false });
     expect(github.issues.get(ref.issue)!.labels).toEqual(['game:blobs', 'source:app', 'agent:in-progress']);
     expect(history()).toEqual(['1 ticket.filed', '1 ticket.queued']);
   });
 
-  it('posts one comment per message key, marked for the launcher to find', async () => {
-    const { github, runner, history } = setup();
+  it('binds a start key to its generation: a reopened ticket needs a new key, and a closed one is never queued', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    await runner.start(ref, 'start-1');
+    github.edit(ref.issue, (issue) => {
+      issue.state = 'closed';
+      issue.labels = ['source:app'];
+    });
+    expect(await runner.start(ref, 'start-2')).toMatchObject({ applied: false, generation: 1 });
+
+    github.reopen(ref.issue);
+    expect(await runner.start(ref, 'start-1')).toMatchObject({ generation: 1 });
+    expect(github.issues.get(ref.issue)!.labels).toEqual(['source:app']);
+    expect(await runner.start(ref, 'start-3')).toMatchObject({ generation: 2, applied: true });
+    expect(github.issues.get(ref.issue)!.labels).toEqual(['source:app', 'agent:todo', 'agent:queued']);
+  });
+});
+
+describe('GitHub work runner messages and cancel', () => {
+  // OGM-PROBES: no raw private chat, voice or review text in GitHub; it stays in OGM behind an opaque key.
+  it('posts one opaque pointer per message key and keeps the text in OGM', async () => {
+    const { github, runner, events } = setup();
     const ref = await runner.file({ ...filing, key: 'job-1' });
 
     await runner.message(ref, 'Make it blue too.', 'turn-7');
     await runner.message(ref, 'Make it blue too.', 'turn-7');
     await runner.message(ref, 'And a little faster.', 'turn-8');
 
-    expect(github.issues.get(ref.issue)!.comments).toEqual([
-      'Make it blue too.\n\n<!-- ogm-msg:turn-7 -->',
-      'And a little faster.\n\n<!-- ogm-msg:turn-8 -->',
+    const comments = github.issues.get(ref.issue)!.comments;
+    expect(comments).toHaveLength(2);
+    expect(comments.join('\n')).not.toContain('blue');
+    expect(comments[0]).toContain('<!-- ogm-msg:turn-7 -->');
+    expect(events.list(ref, 'message.posted').map(({ detail }) => [detail.key, detail.text])).toEqual([
+      ['turn-7', 'Make it blue too.'],
+      ['turn-8', 'And a little faster.'],
     ]);
-    expect(history()).toEqual(['1 ticket.filed', '1 message.posted', '1 message.posted']);
   });
 
-  it('cancels by closing as not planned with agent:cancelled, once', async () => {
+  it('cancels by closing as not planned with agent:cancelled, once per key', async () => {
     const { github, runner } = setup();
     const ref = await runner.file({ ...filing, key: 'job-1' });
-    await runner.start(ref);
+    await runner.start(ref, 'start-1');
 
-    await runner.cancel(ref, 'The creator stopped this change.');
-    await runner.cancel(ref, 'The creator stopped this change.');
+    const first = await runner.cancel(ref, 'The creator stopped this change.', 'cancel-1');
+    expect(await runner.cancel(ref, 'The creator stopped this change.', 'cancel-1')).toEqual(first);
+    expect(await runner.cancel(ref, 'The creator stopped this change.', 'cancel-2')).toMatchObject({ applied: false });
 
     const issue = github.issues.get(ref.issue)!;
+    expect(first).toMatchObject({ applied: true, generation: 1 });
     expect(issue.state).toBe('closed');
     expect(issue.state_reason).toBe('not_planned');
     expect(issue.labels).toEqual(['game:blobs', 'source:app', 'agent:cancelled']);
@@ -98,7 +141,7 @@ describe('GitHub work runner read', () => {
   it('follows a ticket from queued through a worker to a merged PR, recording each transition once', async () => {
     const { github, runner, history } = setup();
     const ref = await runner.file({ ...filing, key: 'job-1' });
-    await runner.start(ref);
+    await runner.start(ref, 'start-1');
 
     expect(await runner.read(ref)).toMatchObject({ state: 'open', held: false, blocked: false });
 
@@ -157,7 +200,7 @@ describe('GitHub work runner read', () => {
 describe('work runner intake seam', () => {
   it('turns intake marking agent:todo into a full start and needs no aiur daemon', async () => {
     const { github, runner } = setup();
-    const seam = workRunnerIntake(runner, github.client);
+    const seam = workRunnerIntake(runner, github.client, github.request);
     const ref = await runner.file({ ...filing, key: 'job-1' });
 
     await seam.issues.addLabels(repo, ref.issue, ['slot:creator', 'agent:todo']);

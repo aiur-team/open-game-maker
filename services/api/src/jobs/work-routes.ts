@@ -42,7 +42,7 @@ export function createWorkRoutes(): Hono<ApiBindings> {
         if (!filedAndLive(current)) throw new HttpError(409, 'job_not_active');
         for (const ref of liveTickets(deps, current)) {
           try {
-            await runner.cancel(ref, CANCEL_REASON);
+            await runner.cancel(ref, CANCEL_REASON, `cancel-${row.id}`);
           } catch (error) {
             deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, error: (error as Error).name });
             throw new HttpError(503, 'cancel_unconfirmed');

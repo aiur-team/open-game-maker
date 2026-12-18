@@ -13,7 +13,7 @@ type Issue = {
   blockers: number;
 };
 
-type Store = { issues: Map<number, Issue>; clock: number };
+type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number };
 type Params = Record<string, unknown>;
 
 function touch(store: Store, issue: Issue) {
@@ -62,6 +62,10 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
       };
       touch(store, issue);
       store.issues.set(issue.number, issue);
+      if (store.loseCreateAcks > 0) {
+        store.loseCreateAcks -= 1;
+        throw Object.assign(new Error('Bad Gateway'), { status: 502 });
+      }
       return ok({ number: issue.number, html_url: `https://example.test/${issue.number}` });
     }
     case 'GET /repos/{owner}/{repo}/issues/{issue_number}': {
@@ -117,7 +121,7 @@ function sideRoutes(store: Store, route: string, parameters: Params) {
 
 /** One repository's issues held in memory behind the REST routes the issues client and work runner call. */
 export function fakeGitHub() {
-  const store: Store = { issues: new Map(), clock: 0 };
+  const store: Store = { issues: new Map(), clock: 0, loseCreateAcks: 0 };
   const { issues } = store;
   const calls: string[] = [];
   const request: GitHubRequest = async (route, parameters) => {
@@ -134,6 +138,17 @@ export function fakeGitHub() {
     edit(number: number, change: (issue: Issue) => void) {
       const issue = issues.get(number)!;
       change(issue);
+      touch(store, issue);
+    },
+    /** GitHub creates the next `count` issues but the response never arrives. */
+    loseCreateAcks(count: number) {
+      store.loseCreateAcks = count;
+    },
+    reopen(number: number) {
+      const issue = issues.get(number)!;
+      issue.state = 'open';
+      issue.state_reason = 'reopened';
+      issue.timeline.push({ event: 'reopened' });
       touch(store, issue);
     },
     linkPr(number: number, pr: number, merged: boolean, repo = 'owner/game') {
