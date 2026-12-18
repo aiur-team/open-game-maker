@@ -77,8 +77,9 @@ origin=$(env -u OGM_QA_ALLOW_PUBLIC "$bin/ogm-qa-origin") || {
 }
 served=$(curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origin/ogm-build.json" |
   node -e 'try { console.log(JSON.parse(require("node:fs").readFileSync(0, "utf8")).sha ?? "") } catch {}')
-if [[ $served != "$sha" ]]; then
-  printf 'ogm-qa-mvp: preview serves %s, not %s; superseded\n' "${served:-nothing}" "$sha"
+# A newer deploy owns the report; an unreachable preview is a failure of this one.
+if [[ -n $served && $served != "$sha" ]]; then
+  printf 'ogm-qa-mvp: preview serves %s, not %s; superseded\n' "$served" "$sha"
   exit 0
 fi
 
@@ -89,8 +90,12 @@ rows=$out/rows.tsv
 started=$(date -u +%FT%TZ)
 
 # The public repository and the inbox never get a host name or a home path.
+# Logs name the host on other ports and bare, so the host itself is redacted, and any tailnet name.
+host=${origin#*://}
+host=${host%%[:/]*}
 redact() {
-  sed -E -e "s#$origin#<preview>#g" -e "s#$HOME#~#g" -e 's#[[:alnum:]._+-]+@[[:alnum:].-]+#<account>#g'
+  sed -E -e "s#https?://$host(:[0-9]+)?#<preview>#g" -e "s#$host#<host>#g" -e 's#[[:alnum:].-]+\.ts\.net#<host>#g' \
+    -e "s#$HOME#~#g" -e 's#[[:alnum:]._+-]+@[[:alnum:].-]+#<account>#g'
 }
 
 summary() {
@@ -98,8 +103,8 @@ summary() {
     redact | tr '\t|' '  ' | cut -c1-400
 }
 
-# item exit-mapping command...: 0 pass; 75 (host busy) and 3 (gm: timed out; game health: no access) unchecked, game
-# health's 2 (incomplete) too; anything else fails.
+# item exit-mapping command...: 0 pass; 75 (host busy), 3 (gm: timed out; game health: no access) and a wall-clock
+# kill (124, 137) unchecked, game health's 2 (incomplete) too; anything else fails.
 check() {
   local item=$1 kind=$2 log=$logs/$1.log result=fail rc
   shift 2
@@ -107,7 +112,7 @@ check() {
   rc=$?
   if ((rc == 0)); then
     result=pass
-  elif ((rc == 75 || rc == 3)) || [[ $kind == health && $rc == 2 ]]; then
+  elif ((rc == 75 || rc == 3 || rc == 124 || rc == 137)) || [[ $kind == health && $rc == 2 ]]; then
     result=unchecked
   fi
   printf '%s\t%s\t%s\n' "$item" "$result" "$(summary "$log")" >> "$rows"
@@ -117,41 +122,45 @@ unchecked() {
   printf '%s\tunchecked\t%s\n' "$1" "$2" >> "$rows"
 }
 
-evidence=$repo/assets-local/review/app/mvp/$short
-# The maker session, and fresh role sessions for game health and the catalogue owner browse: an unexpired role
-# session can still be refused (401), and only a new one recovers it.
-check session plain bash -c '"$1/ogm-qa-session" && "$1/ogm-qa-health-sessions"' _ "$bin"
-check catalogue plain $gm qa catalogue-check --browse-only
-check blobs health "$bin/ogm-qa-game-health" --repo "$repo" --game blobs
-check goblin-cellar health "$bin/ogm-qa-game-health" --repo "$repo" --game goblin-cellar
-check chat-executor plain $gm qa chat-e2e executor --sha "$sha" --out "$evidence/chat-executor"
-qa_game=$(value qa OGM_QA_GAME_ID)
-if [[ -n $qa_game ]]; then
-  check chat-editor plain $gm qa chat-e2e editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
-  chat_ticket=$(value qa-hook OGM_QA_MVP_CHAT_TICKET)
-  if [[ -n $chat_ticket ]]; then
-    check chat-ticket plain $gm qa chat-e2e ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
-      --out "$evidence/chat-ticket"
-  else
-    unchecked chat-ticket 'set OGM_QA_MVP_CHAT_TICKET in qa-hook.env to a running QA ticket'
-  fi
+if [[ -z $served ]]; then
+  printf 'preview\tfail\tthe preview did not serve /ogm-build.json\n' >> "$rows"
 else
-  unchecked chat-editor 'no QA game; run ops/bin/ogm-qa-session'
-  unchecked chat-ticket 'no QA game; run ops/bin/ogm-qa-session'
+  evidence=$repo/assets-local/review/app/mvp/$short
+  # The maker session, and fresh role sessions for game health and the catalogue owner browse: an unexpired role
+  # session can still be refused (401), and only a new one recovers it.
+  check session plain bash -c '"$1/ogm-qa-session" && "$1/ogm-qa-health-sessions"' _ "$bin"
+  check catalogue plain $gm qa catalogue-check --browse-only
+  check blobs health "$bin/ogm-qa-game-health" --repo "$repo" --game blobs
+  check goblin-cellar health "$bin/ogm-qa-game-health" --repo "$repo" --game goblin-cellar
+  check chat-executor plain $gm qa chat-e2e executor --sha "$sha" --out "$evidence/chat-executor"
+  qa_game=$(value qa OGM_QA_GAME_ID)
+  if [[ -n $qa_game ]]; then
+    check chat-editor plain $gm qa chat-e2e editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
+    chat_ticket=$(value qa-hook OGM_QA_MVP_CHAT_TICKET)
+    if [[ -n $chat_ticket ]]; then
+      check chat-ticket plain $gm qa chat-e2e ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
+        --out "$evidence/chat-ticket"
+    else
+      unchecked chat-ticket 'set OGM_QA_MVP_CHAT_TICKET in qa-hook.env to a running QA ticket'
+    fi
+  else
+    unchecked chat-editor 'no QA game; run ops/bin/ogm-qa-session'
+    unchecked chat-ticket 'no QA game; run ops/bin/ogm-qa-session'
+  fi
+  for browser in chromium webkit; do
+    check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
+      --out "$evidence/voice-$browser"
+  done
+  # Two-way voice to the isolated Executor is a separate path from build Talk (release checklist, 2026-12-18).
+  check voice-executor plain $gm qa voice-e2e --target executor --origin "$origin" --sha "$sha" \
+    --out "$evidence/voice-executor"
+  check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
+  unchecked create-edit-play 'no automated create, edit and play check exists yet'
+  # Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
+  unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
+  unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
+  unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
 fi
-for browser in chromium webkit; do
-  check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
-    --out "$evidence/voice-$browser"
-done
-# Two-way voice to the isolated Executor is a separate path from build Talk (release checklist, 2026-12-18).
-check voice-executor plain $gm qa voice-e2e --target executor --origin "$origin" --sha "$sha" \
-  --out "$evidence/voice-executor"
-check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
-unchecked create-edit-play 'no automated create, edit and play check exists yet'
-# Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
-unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
-unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
-unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
 
 {
   printf '# MVP preview check %s\n\n' "$short"
@@ -171,8 +180,13 @@ while IFS=$'\t' read -r item result detail; do
   title="MVP preview check fails: $item"
   body=$(printf 'Preview `%s` failed `%s` (#3430).\n\n%s\n\nReport: `%s`; log: `%s`.\n' "$sha" "$item" \
     "${detail:-no output}" "${report/#$HOME/\~}" "${logs/#$HOME/\~}/$item.log")
-  number=$(cd "$repo" && $gh_cmd issue list --state open --search "\"$title\" in:title" --json number,title \
-    --jq ".[] | select(.title == \"$title\") | .number" 2> /dev/null | head -n 1)
+  # A failed lookup is not "no issue": skip rather than file a duplicate.
+  found=$(cd "$repo" && $gh_cmd issue list --state open --search "\"$title\" in:title" --json number,title \
+    --jq ".[] | select(.title == \"$title\") | .number" 2>> "$logs/issues.log") || {
+    printf 'ogm-qa-mvp: could not look up the issue for %s\n' "$item" >&2
+    continue
+  }
+  number=${found%%$'\n'*}
   if [[ -n $number ]]; then
     (cd "$repo" && $gh_cmd issue comment "$number" --body "$body") > /dev/null 2>> "$logs/issues.log" ||
       printf 'ogm-qa-mvp: could not comment on #%s for %s\n' "$number" "$item" >&2

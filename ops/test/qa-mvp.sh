@@ -28,7 +28,7 @@ fake "$OGM_QA_MVP_BIN/ogm-qa-game-health" '
 printf "health %s\n" "$*" >> "$OGM_TEST_CALLS"
 case $* in
   *blobs*) printf "blobs player/iphone: check incomplete\n"; exit 2 ;;
-  *goblin-cellar*) printf "P0 game health failed: goblin-cellar admin/iphone: HTTP 401 https://host.tailnet.test:8444/api/v1/me\n"; exit 1 ;;
+  *goblin-cellar*) printf "P0 game health failed: goblin-cellar admin/iphone: HTTP 401 https://host.tailnet.test:8444/api/v1/me; frame wss://host.tailnet.test:8443/x; dns node.tail0.ts.net\n"; exit 1 ;;
 esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
@@ -38,6 +38,7 @@ exit 0'
 fake "$scratch/gh" '
 printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ "$1 $2" == "issue list" && $* == *new-game* ]] && printf "77\n"
+[[ "$1 $2" == "issue list" && -n ${OGM_TEST_GH_DOWN:-} ]] && exit 1
 exit 0'
 fake "$scratch/path/curl" 'printf "{\"sha\":\"%s\"}\n" "$OGM_TEST_SERVED"'
 export PATH=$scratch/path:$PATH OGM_QA_GM=$scratch/gm OGM_QA_GH=$scratch/gh
@@ -72,10 +73,24 @@ assert_grep 'gh issue comment 77' "$OGM_TEST_CALLS"
 assert_not_grep 'gh issue create --title MVP preview check fails: new-game' "$OGM_TEST_CALLS"
 assert_eq 2 "$(grep -c '^gh issue list' "$OGM_TEST_CALLS")" 'only failures look for an issue'
 if grep '^gh issue' "$OGM_TEST_CALLS" | grep -q 'host.tailnet.test'; then fail 'the host name reached a public issue'; fi
-assert_grep '<preview>/api/v1/me' "$report"
+assert_grep '<preview>/api/v1/me;  frame wss://<host>:8443/x;  dns <host>' "$report"
 
 calls=$(wc -l < "$OGM_TEST_CALLS")
 "$mvp" "$sha" --repo "$repo" > "$scratch/again.out"
 assert_grep 'already reported' "$scratch/again.out"
 assert_eq "$calls" "$(wc -l < "$OGM_TEST_CALLS")" 'one report per SHA'
+# A preview that serves nothing is a failed deploy, reported and filed, not a superseded one.
+other=$(printf 'c%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+if OGM_TEST_SERVED= "$mvp" "$other" --repo "$repo" > "$scratch/down.out"; then fail 'an unreachable preview must fail'; fi
+assert_grep '- fail preview: the preview did not serve /ogm-build.json' "$OGM_QA_ROOT/mvp/${other:0:12}/report.md"
+assert_grep 'gh issue create --title MVP preview check fails: preview' "$OGM_TEST_CALLS"
+assert_not_grep 'session' "$OGM_TEST_CALLS"
+
+# A failed issue lookup files nothing rather than a duplicate.
+third=$(printf 'd%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$repo" > /dev/null 2> "$scratch/gh-down.err" || :
+assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
+assert_grep 'could not look up the issue for goblin-cellar' "$scratch/gh-down.err"
 printf 'qa-mvp: ok\n'
