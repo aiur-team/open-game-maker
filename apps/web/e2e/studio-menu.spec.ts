@@ -10,6 +10,7 @@ import {
 } from '../../../packages/gm-cli/src/qa-review-checks';
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
 import { capturePhone } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
@@ -71,41 +72,6 @@ const blobsDecisions = () => [
   decision(2, 'Jump feel', 'How should a jump feel?', ['Floaty', 'Snappy']),
   decision(3, 'Level length', 'How long should a level be?', ['One minute', 'Three minutes']),
 ];
-const energyView = {
-  level: 'limited',
-  preference: 'balanced',
-  windows: [
-    { window: 'day', usedPercent: 40, resetsAt: '2026-11-09T08:00:00.000Z' },
-    { window: 'week', usedPercent: 80, resetsAt: '2026-11-09T08:00:00.000Z' },
-    { window: 'month', usedPercent: null, resetsAt: '2026-12-01T08:00:00.000Z' },
-  ],
-  services: [
-    { service: 'voice', usedPercent: null },
-    { service: 'images', usedPercent: null },
-  ],
-};
-
-const gamesResources = {
-  period: {
-    startsAt: '2026-11-02T08:00:00.000Z',
-    resetsAt: '2026-11-09T08:00:00.000Z',
-    minerals: 'estimate',
-    gas: 'estimate',
-  },
-  games: [
-    {
-      id: 'g_blobs',
-      slug: 'blobs-vs-blocks',
-      title: 'Blobs VS Blocks',
-      imageUrl: null,
-      mineralsPercent: 30,
-      gasPercent: null,
-      active: [],
-      previous: [],
-    },
-  ],
-};
-
 test.use({ serviceWorkers: 'block' });
 
 test('shows review ages and restores a dismissed card', async ({ page }, testInfo) => {
@@ -551,7 +517,6 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-done');
 });
 
-// From game select the windows open Resources for all games, not the editor's settings (#3050).
 test('rings Energy in the menu and opens its windows, then Resources for all games', async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000);
   await installAuthRoutes(page, { signedIn: true });
