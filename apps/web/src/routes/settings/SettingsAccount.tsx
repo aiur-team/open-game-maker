@@ -17,7 +17,7 @@ export function SettingsAccount() {
   const canConnectGitHub = capability.data?.capability === 'creator' && capability.data.platformRole !== 'qa';
   return (
     <>
-      <GlassRow className="ogm-surface-card settings-row settings-account">
+      <GlassRow className="settings-row settings-account">
         <span className="settings-account-avatar" aria-hidden="true">
           {name.charAt(0).toUpperCase()}
         </span>
@@ -45,7 +45,7 @@ function AccountRole({ userId }: { userId: string }) {
         <h2 className="settings-cap" id="settings-role">
           Role
         </h2>
-        <GlassRow className="ogm-surface-card settings-row settings-tags">
+        <GlassRow className="settings-row settings-tags">
           {roles.map((role) => (
             <GlassTag key={role} className={`settings-role-${role}`}>
               {ROLE_LABELS[role]}
