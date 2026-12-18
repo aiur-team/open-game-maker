@@ -1,0 +1,10 @@
+# Cloudflare Tunnel ingress for the staging preview (#3315). `ops/bin/ogm-tunnel render` fills the @...@ values from
+# web.env and games.env; the tunnel token stays in ~/.config/ogm/cloudflare/tunnel.token. Only the preview (OGM sign-in
+# and per-game play access) and the staging games host (grants) go through the tunnel: never the prod API, a 40xx port
+# or an aiur dashboard.
+ingress:
+  - hostname: @PREVIEW_HOST@
+    service: http://127.0.0.1:@PREVIEW_PORT@
+  - hostname: @GAMES_STAGING_HOST@
+    service: http://127.0.0.1:@GAMES_PORT@
+  - service: http_status:404
