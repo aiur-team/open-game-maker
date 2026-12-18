@@ -12,6 +12,7 @@ import { createWorkRoutes } from '../../src/jobs/work-routes.js';
 import { asUser, installUsers, makeDeps, seedAccounts } from '../helpers.js';
 
 const at = '2026-12-18T10:00:00.000Z';
+const ticket = { key: 't0', skills: [], dependsOn: [], acceptanceCriteria: ['jumps higher'] };
 
 function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
   const deps = makeDeps();
@@ -42,7 +43,12 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142]) {
       state,
       start: 'now',
       slot: 'edit',
-      plan: JSON.stringify({ title: 'Jump', summary: 'Higher', scope: { included: [], excluded: [] }, tickets: [] }),
+      plan: JSON.stringify({
+        title: 'Jump',
+        summary: 'Higher',
+        scope: { included: [], excluded: [] },
+        tickets: [ticket],
+      }),
       reservation: '{"amountMicroUsd":1000000,"sizeClass":"small","confidence":"low"}',
       hardCapMicroUsd: 1_000_000,
       aiurRepo: 'owner/games',
