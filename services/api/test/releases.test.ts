@@ -116,7 +116,7 @@ describe('release routes', () => {
     });
     expect(draft.status).toBe(404);
   });
-  it('tells a family reader which commit its playable build came from, but not an unplayable build', async () => {
+  it('tells a player which commit its playable build came from, but not an unplayable build', async () => {
     /* `gm design parity --build` signs in as a QA account that plays the game without owning it (core #2110). */
     const { deps, source } = setup();
     insertBuild(deps, source);

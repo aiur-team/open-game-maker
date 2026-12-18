@@ -9,13 +9,30 @@ const PASSKEY_SIGN_IN_PATHS = new Set([
   '/passkey/authenticate',
 ]);
 
-/** The app's passkeys. HTTPS previews use them as related origins: the web deploy lists those in /.well-known/webauthn. */
-export function appPasskey(appOrigin: string, previewOrigins: string[]): ReturnType<typeof passkey> {
+/** Passkeys for the relying party at `rpOrigin`, also accepted from `relatedOrigins` (HTTPS only, via /.well-known/webauthn). */
+export function appPasskey(rpOrigin: string, relatedOrigins: string[]): ReturnType<typeof passkey> {
   return passkey({
-    rpID: new URL(appOrigin).hostname,
+    rpID: new URL(rpOrigin).hostname,
     rpName: 'Open Game Maker',
-    origin: [appOrigin, ...previewOrigins.filter((origin) => origin.startsWith('https:'))],
+    origin: [rpOrigin, ...relatedOrigins.filter((origin) => origin.startsWith('https:'))],
   });
+}
+
+/**
+ * A passkey is bound to one relying party, and Safari refuses another host's rpId, so each HTTPS preview signs in with
+ * passkeys of its own (#3400): passkey requests from a listed preview go to its own auth instance, the rest to none.
+ */
+export function previewPasskeyRouter<T>(previewOrigins: string[], make: (origin: string) => T) {
+  const previews = previewOrigins
+    .filter((origin) => origin.startsWith('https:'))
+    .map((origin) => ({ origin, host: new URL(origin).host, auth: make(origin) }));
+  return (request: Request): T | undefined => {
+    if (!new URL(request.url).pathname.startsWith('/auth/passkey/')) return undefined;
+    // A same-origin GET carries no Origin header; the preview proxy names its host in X-Forwarded-Host.
+    const origin = request.headers.get('origin');
+    const host = request.headers.get('x-forwarded-host');
+    return previews.find((preview) => (origin ? preview.origin === origin : preview.host === host))?.auth;
+  };
 }
 
 export async function guardPasskeyManagement(

@@ -81,7 +81,7 @@ describe('asset refusal rules', () => {
     const privateLock: AssetsLock = { ...LOCK, audience: 'private' };
     const publicLock: AssetsLock = { ...LOCK, audience: 'public' };
     expect(refusalsForUse(snivel, privateLock, { placeholder: false, visibility: 'private' })).toEqual([]);
-    /* The instance is family-only, so a lock that says nothing, or no lock yet, is a private game (#2193). */
+    /* The instance is invite-only, so a lock that says nothing, or no lock yet, is a private game (#2193). */
     expect(refusalsForUse(snivel, LOCK, { placeholder: false, visibility: 'private' })).toEqual([]);
     expect(refusalsForUse(snivel, null, { placeholder: false })).toEqual([]);
     /* A public repository or a lock that declares a public game keeps refusing it. */

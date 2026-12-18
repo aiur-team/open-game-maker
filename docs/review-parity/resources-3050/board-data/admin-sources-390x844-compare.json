@@ -1,0 +1,15 @@
+{
+  "pass": true,
+  "failing": 0,
+  "regions": [],
+  "frame": {
+    "ssim": 0.9999801217071249,
+    "meanColour": 0.08251559525256208
+  },
+  "limits": {
+    "pixels": 2,
+    "ssim": 0.99,
+    "meanColour": 3,
+    "tile": 32
+  }
+}

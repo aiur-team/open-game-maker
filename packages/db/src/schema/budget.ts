@@ -3,7 +3,7 @@ import { check, index, integer, primaryKey, real, sqliteTable, text } from 'driz
 
 import { jobs } from './jobs.js';
 
-// The instance's one budget settings row (id 'instance'); budgets are per account, with no family (core#2270).
+// The instance's one budget settings row (id 'instance'); budgets are per account (core#2270).
 export const budgetSettings = sqliteTable(
   'budget_settings',
   {

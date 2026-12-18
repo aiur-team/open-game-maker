@@ -76,7 +76,7 @@ const reply = {
 };
 
 describe('executor thread', () => {
-  // The Executor is the instance owner's operator: no other creator, even in the same family, reads or writes it.
+  // The Executor is the instance owner's operator: no other creator, even one with Edit access to the same games, reads or writes it.
   it('answers only the instance owner', async () => {
     const executorThreadMessages = vi.fn();
     const { app } = await setup({ executorThreadMessages });

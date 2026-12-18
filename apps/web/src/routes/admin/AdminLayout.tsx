@@ -26,7 +26,13 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const desktop = useApprovedDesktopLayout();
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  const tool = matchPath('/admin/mail/*', pathname) ? 'mail' : matchPath('/admin/import', pathname) ? 'import' : null;
+  const tool = matchPath('/admin/mail/*', pathname)
+    ? 'mail'
+    : matchPath('/admin/import', pathname)
+      ? 'import'
+      : matchPath('/admin/resources', pathname)
+        ? 'resources'
+        : null;
   const { data, error, isError, isPending, isRefetchError } = me;
   const authorized = requireAdmin(data ?? null) === 'ok';
   const transientRefetchError = isRefetchError && isTransientAdminError(error);

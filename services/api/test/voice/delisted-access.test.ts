@@ -5,7 +5,7 @@ import { voiceActor } from '../../src/voice/access.js';
 import { ids } from '../budget/fixture.js';
 import { worked } from './access-fixture.js';
 
-// core#2272: with no family scope, a delisted game is voice-editable only by its owner and an admin; an edit grant
+// core#2272: a delisted game is voice-editable only by its owner and an admin; an edit grant
 // another maker holds does not reach it until it is relisted.
 describe('voice access to a delisted game', () => {
   it('keeps the owner and an admin, and drops a maker who only has an edit grant', () => {
