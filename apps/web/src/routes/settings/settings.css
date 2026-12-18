@@ -215,6 +215,7 @@
   max-width: 34rem;
   grid-column: 1 / -1;
   justify-self: center;
+  align-self: center;
 }
 .settings-device-scrim {
   display: grid;
@@ -250,6 +251,7 @@
   .settings-glass-content:has(> .account-body) {
     display: flex;
     max-width: 560px;
+    align-items: stretch;
   }
 }
 /* The page is the ground itself: no app inset around it, so safe areas are kept here. */

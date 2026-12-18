@@ -93,6 +93,7 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
   await page.route('**/api/v1/energy', (route) => json(route, energyView));
   const sizes = [
     ['390x844', { width: 390, height: 844 }],
+    ['844x390', { width: 844, height: 390 }],
     ['820x1180', { width: 820, height: 1180 }],
     ['1180x820', { width: 1180, height: 820 }],
     ['1440x900', { width: 1440, height: 900 }],
@@ -109,8 +110,14 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
       await expect(menu).toBeVisible();
       const titleBox = (await title.boundingBox())!;
       expect(Math.abs(titleBox.x + titleBox.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
-      const content = (await page.locator('.settings-glass-content').boundingBox())!;
-      expect(Math.abs(content.x + content.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
+      /* What is drawn, not the box: the children's outer edges must sit evenly about the centre. */
+      const content = await page.locator('.settings-glass-content').evaluate((node) => {
+        const boxes = [...node.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
+        const x = Math.min(...boxes.map((box) => box.left));
+        const all = boxes.map((box) => `${box.left}-${box.right}`).join(' ');
+        return { x, width: Math.max(...boxes.map((box) => box.right)) - x, all };
+      });
+      expect(Math.abs(content.x + content.width / 2 - size.width / 2), `${path} ${content.all}`).toBeLessThanOrEqual(2);
       if (path === '/settings/account') expect(content.width).toBeLessThanOrEqual(560);
       const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
