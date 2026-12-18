@@ -47,7 +47,7 @@ function sameRights(left: LockRights, right: LockRights): boolean {
 }
 
 /**
- * The instance is family-only, so a game is private unless its lock says `audience: public` or its repository is
+ * The instance is invite-only (allow-listed sign-in), so a game is private unless its lock says `audience: public` or its repository is
  * public. A private game may build owned assets whose pack forbids redistribution (preference
  * owned-assets-private-use): nothing is handed out. The pack's own rights record stays as it is.
  */

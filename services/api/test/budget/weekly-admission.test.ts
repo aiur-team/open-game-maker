@@ -86,7 +86,7 @@ describe('weekly admission', () => {
     await expect(admit(admission, request, actor)).rejects.toMatchObject({ body: { error: 'allowance_exceeded' } });
   });
 
-  it('retains an explicitly configured family cost cap', async () => {
+  it('retains an explicitly configured cost cap', async () => {
     const deps = worked();
     deps.db
       .insert(schema.budgetSettings)

@@ -182,7 +182,7 @@ describe('ticket detail route', () => {
 });
 
 describe('ticket detail access and availability', () => {
-  it('refuses another game’s ticket and another family without asking aiur', async () => {
+  it('refuses another game’s ticket and another owner’s game without asking aiur', async () => {
     const { get, ticketDetail } = await setup(async (id) => detail(id));
     expect((await get('99')).status).toBe(404);
     expect((await get('404')).status).toBe(404);

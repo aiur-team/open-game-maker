@@ -303,7 +303,7 @@ describe('room lifecycle service', () => {
     expect(deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, 'shell-room')).get()?.endedAt).toBeNull();
   });
 
-  it('lets any family player host their own room, invite, and get an owner grant only for it', async () => {
+  it('lets any player host their own room, invite, and get an owner grant only for it', async () => {
     /* Kevin, 2026-12-09: "any player can host and any other player can join". */
     const deps = setup();
     const relay = vi
@@ -475,7 +475,7 @@ describe('room lifecycle service', () => {
     });
   });
 
-  it('enforces family, bound-email, and ended-room invitation constraints', async () => {
+  it('enforces bound-email and ended-room invitation constraints', async () => {
     const deps = setup();
     deps.db
       .insert(schema.rooms)
@@ -490,7 +490,7 @@ describe('room lifecycle service', () => {
       })
       .run();
 
-    // An open room link admits anyone who may play the game; there is no family or friends gate.
+    // An open room link admits anyone who may play the game; there is no other gate.
     const openInvite = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
     deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.userId, friend.userId)).run();
     await expect(joinRoom(deps, friend, openInvite.url.split('/').at(-1) ?? '', nowMs)).rejects.toMatchObject({

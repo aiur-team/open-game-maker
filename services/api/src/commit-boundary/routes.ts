@@ -95,7 +95,7 @@ const routes = new Hono<ApiBindings>()
       .get();
     if (game === undefined) throw new HttpError(404, 'game_not_found');
 
-    // With no families (core#2272) any account may touch any game's history. Read QA provenance with the profile.
+    // Accounts are not grouped (core#2272), so any account may touch any game's history. Read QA provenance with the profile.
     const normalizedEmail = sql`lower(trim(${schema.user.email}))`;
     const profiles = deps.db
       .select({

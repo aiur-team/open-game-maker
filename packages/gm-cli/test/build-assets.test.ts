@@ -733,7 +733,7 @@ describe('gm build assets', () => {
   });
 
   // Lossy WebP bleeds colours across sprite-frame edges; a pixel-art game needs every source pixel back.
-  it('encodes images losslessly for a pixel-art family game', async () => {
+  it('encodes images losslessly for a pixel-art style game', async () => {
     const cwd = tempDir('gm-build-pixel-');
     const source = await png(16, 8, true);
     writeAsset(cwd, 'assets/image/sheet.png', source);

@@ -44,7 +44,7 @@ describe('admin setting: paid APIs during gameplay', () => {
 
     const patched = await call(X.admin, 'PATCH', '/gameplay', { paidApisDuringGameplay: true });
     expect(patched.status).toBe(200);
-    // Instance-wide, not per family: another family's instance admin sees the same value.
+    // Instance-wide: every instance admin sees the same value.
     expect(await (await call(Y.admin, 'GET', '/gameplay')).json()).toEqual({ paidApisDuringGameplay: true });
   });
 

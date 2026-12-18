@@ -89,7 +89,7 @@ export async function reportsApp(input: { ownerDaily?: number } = {}) {
     },
   ];
   installUsers(deps, users);
-  // The repair owner and the reporters are signed-up accounts on the allow list (core#2272: no family rows).
+  // The repair owner and the reporters are signed-up accounts on the allow list (core#2272).
   seedAccounts(deps, users);
   const { app } = await makeApp(deps);
   const post = (body: unknown, user: string = ids.player) =>
