@@ -9,12 +9,12 @@ const PASSKEY_SIGN_IN_PATHS = new Set([
   '/passkey/authenticate',
 ]);
 
-/** The app's passkeys. HTTPS previews use them as related origins: the web deploy lists those in /.well-known/webauthn. */
-export function appPasskey(appOrigin: string, previewOrigins: string[]): ReturnType<typeof passkey> {
+/** Passkeys for the relying party at `rpOrigin`, also accepted from `relatedOrigins` (HTTPS only, via /.well-known/webauthn). */
+export function appPasskey(rpOrigin: string, relatedOrigins: string[]): ReturnType<typeof passkey> {
   return passkey({
-    rpID: new URL(appOrigin).hostname,
+    rpID: new URL(rpOrigin).hostname,
     rpName: 'Open Game Maker',
-    origin: [appOrigin, ...previewOrigins.filter((origin) => origin.startsWith('https:'))],
+    origin: [rpOrigin, ...relatedOrigins.filter((origin) => origin.startsWith('https:'))],
   });
 }
 

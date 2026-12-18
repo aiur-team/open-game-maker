@@ -87,14 +87,30 @@ export function createAuth(deps: AuthDeps): Auth {
     codeTry: createRateLimiter(10),
   };
   const proxy = createAuthInstance(deps, limits);
+  // A passkey is bound to one relying party, and Safari refuses another host's rpId, so each HTTPS preview signs in
+  // with passkeys of its own (#3400). The rest of auth is the same on every instance.
+  const previews = parsePreviewOrigins(deps.env.OGM_PREVIEW_ORIGINS)
+    .filter((origin) => origin.startsWith('https:'))
+    .map((origin) => ({
+      origin,
+      host: new URL(origin).host,
+      auth: createAuthInstance(deps, limits, undefined, origin),
+    }));
+  // A same-origin GET carries no Origin header; the preview proxy names its host in X-Forwarded-Host.
+  const previewFor = (request: Request) => {
+    if (!new URL(request.url).pathname.startsWith('/auth/passkey/')) return undefined;
+    const origin = request.headers.get('origin');
+    const host = request.headers.get('x-forwarded-host');
+    return previews.find((preview) => (origin ? preview.origin === origin : preview.host === host))?.auth;
+  };
   const publicApi = deps.env.publicApi;
-  if (!publicApi) return proxy;
-  const direct = createAuthInstance(deps, limits, publicApi);
-  const publicHost = new URL(publicApi.origin).host;
+  const direct = publicApi && createAuthInstance(deps, limits, publicApi);
+  const publicHost = publicApi && new URL(publicApi.origin).host;
   return {
     ...proxy,
     // The public reverse proxy preserves Host; the preview proxy uses the loopback API host.
-    handler: (request) => (new URL(request.url).host === publicHost ? direct : proxy).handler(request),
+    handler: (request) =>
+      (direct && new URL(request.url).host === publicHost ? direct : (previewFor(request) ?? proxy)).handler(request),
   };
 }
 
@@ -102,6 +118,7 @@ function createAuthInstance(
   deps: AuthDeps,
   { magicLinkPerIp, magicLinkPerEmail, codeTry }: AuthLimits,
   publicApi?: NonNullable<AuthEnv['publicApi']>,
+  passkeyOrigin?: string,
 ): Auth {
   const { db, env, mail, isAllowed, log } = deps;
   const appOrigin = new URL(env.OGM_APP_ORIGIN).origin;
@@ -135,7 +152,7 @@ function createAuthInstance(
     socialProviders: google,
     plugins: [
       ...emailSignInPlugins({ db, mail, previewOrigins: publicApi ? [] : previewOrigins, log, codeTry }),
-      appPasskey(appOrigin, previewOrigins),
+      passkeyOrigin ? appPasskey(passkeyOrigin, []) : appPasskey(appOrigin, previewOrigins),
       bearer(),
     ],
     hooks: {
