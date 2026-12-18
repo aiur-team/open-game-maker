@@ -8,7 +8,7 @@ body {
   padding-inline: 16px;
 }
 
-/* Menu tiles keep their label on one line; at larger text sizes the grid drops to one column first. */
+/* Menu tiles keep their label on one line; the grid drops to one column before a label outgrows its tile padding (chrome.css). */
 .studio-library-places .ogm-glass-menu-item {
   white-space: nowrap;
 }

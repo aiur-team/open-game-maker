@@ -459,7 +459,7 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-library-places {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(calc(150px * var(--ogm-text-scale, 1)), 34%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(calc(46px + 100px * var(--ogm-text-scale, 1)), 34%), 1fr));
   gap: 8px;
 }
 
