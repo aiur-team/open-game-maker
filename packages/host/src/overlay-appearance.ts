@@ -1,5 +1,7 @@
 import * as style from './overlay-style.js';
 
+export { diamondPlaces, placeInDiamond } from './overlay-diamond.js';
+
 export function observeRaisedRow(
   row: HTMLElement[],
   mid: HTMLElement | undefined,
