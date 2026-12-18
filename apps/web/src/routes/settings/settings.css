@@ -411,7 +411,7 @@
   vertical-align: middle;
   font: var(--ogm-component-segment-font);
 }
-/* Settings > Resources row (#2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
+/* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
 .settings-glass .settings-resources {
   align-items: flex-start;
 }
