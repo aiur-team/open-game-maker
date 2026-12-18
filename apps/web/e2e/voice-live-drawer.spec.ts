@@ -12,10 +12,8 @@ async function drawerUnderCaptions(voice: Locator) {
     const drawer = getComputedStyle(dialog, '::before');
     const box = dialog.getBoundingClientRect();
     const log = dialog.querySelector('[role="log"]')!.getBoundingClientRect();
-    const alpha = (selector: string) => {
-      const color = getComputedStyle(dialog.querySelector(selector)!).backgroundColor;
-      return color.startsWith('rgba') ? Number(color.split(',')[3]!.replace(')', '')) : 1;
-    };
+    const opacity = (color: string) => (color.startsWith('rgba') ? Number(color.split(',')[3]!.replace(')', '')) : 1);
+    const alpha = (selector: string) => opacity(getComputedStyle(dialog.querySelector(selector)!).backgroundColor);
     const rgb = (color: string) =>
       color
         .match(/[\d.]+/g)!
@@ -32,7 +30,7 @@ async function drawerUnderCaptions(voice: Locator) {
     const top = box.top + parseFloat(drawer.top);
     const left = box.left + parseFloat(drawer.left);
     return {
-      painted: drawer.content !== 'none' && drawer.backgroundImage.includes('gradient'),
+      painted: drawer.content !== 'none' && opacity(drawer.backgroundColor) === 1,
       coversCaptions: top <= log.top && left <= log.left && parseFloat(drawer.bottom) === 0,
       agentAlpha: alpha('[data-speaker="assistant"]'),
       selfAlpha: alpha('[data-speaker="user"]'),

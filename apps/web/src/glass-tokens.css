@@ -184,9 +184,6 @@
   --ogm-component-voice-muted-core-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 16px 40px -14px rgba(0, 0, 0, 0.6);
   --ogm-component-voice-transcript-mask: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
   --ogm-component-voice-card-fill: rgba(14, 13, 20, 0.58);
-  --ogm-component-voice-drawer-fill: linear-gradient(180deg, #24212f, #17151f 60%);
-  --ogm-component-voice-drawer-edge: rgba(255, 255, 255, 0.14);
-  --ogm-component-voice-bubble-fill: #34303f;
   --ogm-component-voice-end-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 14px 34px -10px var(--ogm-role-danger);
   --ogm-component-button-font-sm: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-button-font-lg: 600 calc(24px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
@@ -491,9 +488,6 @@
   --ogm-component-status-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-label-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  --ogm-component-voice-drawer-fill: linear-gradient(180deg, #fff7f1, #fbeae0 60%);
-  --ogm-component-voice-drawer-edge: rgba(43, 31, 51, 0.14);
-  --ogm-component-voice-bubble-fill: #ffffff;
   --ogm-component-voice-core-fill: radial-gradient(
     circle at 38% 30%,
     #f3d9fa,
@@ -708,9 +702,6 @@
   --ogm-component-status-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-label-font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  --ogm-component-voice-drawer-fill: linear-gradient(180deg, #fff7f1, #fbeae0 60%);
-  --ogm-component-voice-drawer-edge: rgba(43, 31, 51, 0.14);
-  --ogm-component-voice-bubble-fill: #ffffff;
   --ogm-component-voice-core-fill: radial-gradient(
     circle at 38% 30%,
     #f3d9fa,

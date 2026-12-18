@@ -8,9 +8,9 @@
   content: '';
   position: absolute;
   inset: calc(var(--voice-live-transcript-top) - 20px) 0 0;
-  border-top: 1px solid var(--ogm-component-voice-drawer-edge);
+  border-top: 1px solid var(--ogm-ink-rule);
   border-radius: 28px 28px 0 0;
-  background: var(--ogm-component-voice-drawer-fill);
+  background: color-mix(in srgb, var(--ogm-ground-night) 88%, var(--ogm-ink-ink));
 }
 
 .voice-live-orb {
@@ -78,7 +78,7 @@
   .voice-live::before {
     inset: 0 0 0 calc(42.65% - 24px);
     border-top: 0;
-    border-left: 1px solid var(--ogm-component-voice-drawer-edge);
+    border-left: 1px solid var(--ogm-ink-rule);
     border-radius: 28px 0 0 28px;
   }
 
