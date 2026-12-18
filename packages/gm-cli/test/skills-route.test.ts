@@ -117,6 +117,8 @@ describe('gm skills route', () => {
       expect.arrayContaining(['role:ui', 'role:controls']),
     );
     expect(labelsFor('Let players rebind the gamepad buttons')).toEqual(['role:controls']);
+    expect(labelsFor('Add control remapping and keybindings to settings')).toEqual(['role:controls']);
+    expect(labelsFor('Tighten the controls')).toEqual(['role:controls']);
     expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gamedev-craft-controls');
   });
 

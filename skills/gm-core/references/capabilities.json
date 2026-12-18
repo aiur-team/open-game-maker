@@ -173,7 +173,17 @@
     {
       "kind": "controls",
       "labels": ["role:controls"],
-      "match": ["controls", "controller", "gamepad", "remap", "rebind", "key binding"]
+      "match": [
+        "controls",
+        "controller",
+        "gamepad",
+        "remap",
+        "remapping",
+        "rebind",
+        "rebinding",
+        "key binding",
+        "keybinding"
+      ]
     },
     {
       "kind": "progression",
