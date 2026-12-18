@@ -54,7 +54,7 @@ async function creatorView(c: Context<ApiBindings>, userId: string, preference: 
   };
 }
 
-// Energy limits are instance-wide, so only a platform admin (no family scope) may read costs or set them.
+// Energy limits are instance-wide, so only a platform admin may read costs or set them.
 function platformAdmin(c: Context<ApiBindings>) {
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   requireAuthorization(authorize(actor, 'admin.budget.set'));

@@ -101,7 +101,7 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
-  // Families are gone (core#2272): no Members screen, and Admin > Invites lists play and room invitations to revoke.
+  // Accounts come from the allow list (core#2272): no Members screen; Admin > Invites lists play and room invites.
   await page.goto('/admin/invites?test');
   await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
@@ -161,7 +161,7 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
 });
 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
-// and the family name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
+// and a group name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
 // that it has the progress bar"); nothing fixed in the header (logo, menu, its count) may cover the page title.
 test('keeps the menu orb clear of the admin title on a phone', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });

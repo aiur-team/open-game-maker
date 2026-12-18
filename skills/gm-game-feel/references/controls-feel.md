@@ -42,7 +42,7 @@ attacks go where the player pointed.
 
 Feel in a context room with real gaps and ceilings, never in empty space (Swink). Tune in this order and keep or
 revert each change before the next: time to apex and height, fall multiplier, ground acceleration and stop, turn,
-air control, then forgiveness windows. A precise game may tighten windows; a family game keeps the forgiving end.
+air control, then forgiveness windows. A precise game may tighten windows; a casual all-ages game keeps the forgiving end.
 
 ## Sources
 

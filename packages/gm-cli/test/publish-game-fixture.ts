@@ -31,7 +31,7 @@ export function git(cwd: string, ...args: string[]): string {
 }
 
 export function writePublishRightsFixtures(repo: string, blobRoot: string) {
-  const bytes = 'synthetic family-only audio';
+  const bytes = 'synthetic private audio';
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const blobs = join(blobRoot, 'blobs', 'sha256');
   mkdirSync(blobs, { recursive: true });
