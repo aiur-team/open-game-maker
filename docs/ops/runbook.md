@@ -673,7 +673,7 @@ Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<a
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
-are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+are stored already archived. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
 change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)

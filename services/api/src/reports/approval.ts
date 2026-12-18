@@ -148,14 +148,19 @@ function isVerdict(id: string): id is Verdict {
   return Object.hasOwn(VERDICTS, id);
 }
 
+// The web ships separately from the API, so a bundle from before #3386 still sends Decline or Needs info: both archive.
+const RETIRED = new Set(['decline', 'needs_info']);
+const current = (id: string) => (RETIRED.has(id) ? 'archive' : id);
+
 // The deck sends its likes as the answer; a deck with nothing liked falls back to an option id the owner never chose,
 // so it is read as "archive", which keeps the report away from agents.
 function verdictOf(body: CommandAnswerBody): Verdict {
   if (!body.review) {
-    if (isVerdict(body.option_id)) return body.option_id;
+    const id = current(body.option_id);
+    if (isVerdict(id)) return id;
     throw new HttpError(400, 'command_option_invalid');
   }
-  const liked = body.review.likes.filter(isVerdict);
+  const liked = body.review.likes.map(current).filter(isVerdict);
   if (liked.length > 1) throw new HttpError(400, 'command_review_invalid', 'pick one');
   return liked[0] ?? 'archive';
 }

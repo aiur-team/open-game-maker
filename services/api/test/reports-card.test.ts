@@ -104,14 +104,26 @@ it('identifies the reporter and distinguishes latest, older and unknown builds',
 it('archives a report off the owner list without telling the reporter or starting a repair', async () => {
   const { fileWithBundle, cards, answer, app, jobs } = await setup();
   const reportId = await fileWithBundle();
-  for (const retired of ['decline', 'needs_info'])
-    expect((await answer(`report:${reportId}`, { option_id: retired })).status).toBe(400);
   expect((await answer(`report:${reportId}`, { option_id: 'archive' })).status).toBe(200);
   expect((await answer(`report:${reportId}`, { option_id: 'archive' })).status).toBe(409);
   expect(await cards()).toEqual([]);
   const response = await app.request('/api/v1/notifications?unread=1', { headers: asUser(ids.player) });
   expect(await response.json()).toEqual([]);
   expect(jobs()).toHaveLength(0);
+});
+
+// The web deploys separately from the API: an older bundle still answers Decline or Needs info, and must not get stuck.
+it.each(['decline', 'needs_info'])('archives an answer of %s from an older web bundle without a notice', async (id) => {
+  const { deps, fileWithBundle, cards, answer, app } = await setup();
+  const reportId = await fileWithBundle();
+  const response = await answer(`report:${reportId}`, { option_id: id, review: { likes: [id], dislikes: [] } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ option_id: 'archive' });
+  expect(deps.db.select().from(schema.reports).where(eq(schema.reports.id, reportId)).get()!.approval).toBe('archived');
+  expect(await cards()).toEqual([]);
+  expect(await (await app.request('/api/v1/notifications?unread=1', { headers: asUser(ids.player) })).json()).toEqual(
+    [],
+  );
 });
 
 it('does not disclose an email-valued name', async () => {
