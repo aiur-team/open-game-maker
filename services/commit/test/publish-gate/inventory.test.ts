@@ -204,3 +204,53 @@ it('accepts a checked inventory with nonempty packed hashes at the release bound
   });
   expect(verdict.reasons).toContainEqual(expect.objectContaining({ code: 'secret' }));
 });
+
+it('checks a release without a committed inventory against the host, scoped to the packs the game ships', async () => {
+  // core #3407: no game commits a snapshot, so requiring one refused every release.
+  const root = mkdtempSync(join(tmpdir(), 'release-host-check-'));
+  const stale = join(root, 'packs', 'unrelated');
+  mkdirSync(join(stale, '1', 'extracted'), { recursive: true });
+  writeFileSync(
+    join(root, 'catalog.json'),
+    JSON.stringify({ packs: [{ id: 'unrelated', version: '1', files: 2 }], inspiration: [] }),
+  );
+  writeFileSync(
+    join(stale, 'pack.json'),
+    JSON.stringify({ id: 'unrelated', current: '1', versions: { '1': { extracted_files: 2 } } }),
+  );
+  writeFileSync(join(stale, '1', 'extracted', 'library.txt'), 'a library file');
+  const lockFor = (contents: string): AssetsLock => ({
+    version: 1,
+    family: 'any',
+    pov: 'iso',
+    assets: [
+      {
+        id: 't3:game/art/asset',
+        path: 'art/asset.txt',
+        sha256: createHash('sha256').update(contents).digest('hex'),
+        source: 'vendored',
+        license: 'CC0-1.0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+        added: '2026-12-18',
+      },
+    ],
+  });
+  const release = {
+    kind: 'release' as const,
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' as const },
+    sha: 'release-sha',
+  };
+  const gateFor = (contents: string) =>
+    new RealBoundaryGate({
+      app: contextWith(treeRequest(lockFor(contents), { 'art/asset.txt': contents })).app,
+      api: { activeRepositories: async () => [], piiTerms: async () => [] },
+      blocklist: { load: async () => new Set<string>() },
+      assetsRoot: root,
+    });
+
+  const own = await gateFor('independent art').evaluate(release);
+  expect(own.allowed, JSON.stringify(own.reasons)).toBe(true);
+  const copied = await gateFor('a library file').evaluate(release);
+  expect(copied.allowed).toBe(false);
+});

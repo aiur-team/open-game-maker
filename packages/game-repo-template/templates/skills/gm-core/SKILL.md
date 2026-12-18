@@ -15,7 +15,7 @@ Use Aiur's Run/intake workflow for filed work; OGM does not schedule work itself
 4. For image sizing, follow the no-stretch rule in `gm-ui-hud`.
 
 <!-- game-owned-assets:start -->
-Keep library pack files on the host and reference them from the lock. Small game-owned generated or upstream files with free redistribution may be vendored in the game repo: record their paths, sha256, rights and provenance in `assets.lock.json`, with `derived_from` for derivatives. The limit is 25 MiB per file and 64 MiB per game. Run `gm assets inventory` on the host and commit `assets.inventory.json` with the game; refresh it when the library or source rights change. Offline builds use the committed inventory, and publishing verifies it against the complete host library.
+Keep library pack files on the host and reference them from the lock. Small game-owned generated or upstream files with free redistribution may be vendored in the game repo: record their paths, sha256, rights and provenance in `assets.lock.json`, with `derived_from` for derivatives. The limit is 25 MiB per file and 64 MiB per game. On the host, builds and publishes check vendored files against the whole library and source rights against current cards, requiring complete extractions only for the packs the game ships. For offline builds, `gm assets inventory` writes an optional `assets.inventory.json`; once committed, it must match the host and be refreshed when the library or source rights change.
 <!-- game-owned-assets:end -->
 
 <!-- preferences:start -->
