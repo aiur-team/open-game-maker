@@ -1,9 +1,13 @@
 import type { AiurClient } from '@ogm/aiur-client';
+import { startFeedConsumers, type FeedFleet } from '@ogm/builder';
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aiurEndpoint, aiurFleet, startAiurLoops } from '../src/app/aiur-loops.js';
 import { providerReadings } from '../src/energy/providers.js';
+import { executorNotifyTick } from '../src/executor-thread/notify-loop.js';
+import { HttpError } from '../src/app/errors.js';
+import { recordReconcileHeartbeat } from '../src/review-rounds/heartbeat.js';
 import type { ChatJobDirectory } from '../src/app/registry.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
@@ -235,5 +239,73 @@ describe('aiur switched off: the Energy reader sends nothing to aiur', () => {
     expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual(
       expect.arrayContaining([`${legacy[0]}/api/v1/capacity`]),
     );
+  });
+});
+
+// Even if a loop were wired outside startAiurLoops, the off fleet and the absent core client leave it nothing to call.
+describe('aiur switched off: a loop that runs anyway reaches no daemon', () => {
+  const liveFleet = () => ({
+    daemonFor: vi.fn(async () => ({ client: unreachable })),
+    listDaemons: vi.fn(async () => [{ slug: 'blobs', status: 'running', unit: 'ogm-aiur@blobs.service' }]),
+    refreshManagedHooks: vi.fn(async () => undefined),
+  });
+
+  it('feed consumers and the builder pollers (reconcile, progress, issue, decisions) find no daemon', async () => {
+    const live = liveFleet();
+    const lines: Record<string, unknown>[] = [];
+    const feed = startFeedConsumers({
+      fleet: aiurFleet(false, live) as unknown as FeedFleet,
+      db: makeDeps().db,
+      activeJobs: () => [],
+      apply: { record: vi.fn(), issue: vi.fn(), progress: vi.fn() },
+      log: (line) => lines.push(line),
+      intervals: { reconcileMs: 60_000, progressMs: 60_000, issueMs: 60_000, decisionsMs: 60_000 },
+    });
+    await feed.tick();
+    await feed.stop();
+    expect(live.daemonFor).not.toHaveBeenCalled();
+    expect(live.listDaemons).not.toHaveBeenCalled();
+    expect(lines).toEqual([]);
+  });
+
+  it('the Executor notify pass reads nothing without a core client', async () => {
+    const deps = offDeps();
+    deps.registry.coreAiurClient = null;
+    const deliver = vi.fn(async () => undefined);
+    executorNotifyTick(deps, deliver)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(deliver).not.toHaveBeenCalled();
+    expect(deps.lines.filter(({ event }) => event === 'executor_notify_error')).toEqual([]);
+  });
+});
+
+describe('aiur switched off: health and stored Commands', () => {
+  // The review reconciler runs inside the decision-wait loop, which off never starts: its startup heartbeat ages, and
+  // /healthz and the ops watchdog would report a stalled reconciler on a healthy instance.
+  it('/healthz keeps review_rounds ok though the heartbeat is old', async () => {
+    const read = async (enabled: false | 'on') => {
+      const deps = offDeps(enabled);
+      recordReconcileHeartbeat(deps.db, Date.now() - 60 * 60_000);
+      const { app } = await makeApp(deps);
+      return (await (await app.request('/healthz')).json()).details.review_rounds.ok;
+    };
+    expect(await read(false)).toBe(true);
+    expect(await read('on')).toBe(false);
+  });
+
+  it("a game's stored Commands page says off, and answering one is refused as aiur_off", async () => {
+    const deps = offDeps();
+    // What the off fleet does: no game has a reachable daemon.
+    deps.aiurClientForGame = vi.fn(async () => {
+      throw new HttpError(503, 'daemon_credentials_unavailable');
+    });
+    const { app } = await makeApp(deps);
+    const page = await app.request(`/api/v1/games/${ids.game}/commands`, { headers: asUser(ids.owner) });
+    expect(await page.json()).toMatchObject({ source: 'off' });
+    const answer = await app.request(
+      `/api/v1/games/${ids.game}/commands/d_1/answer`,
+      json(ids.owner, 'POST', { option_id: 'a', version: 1 }),
+    );
+    expect([answer.status, await answer.json()]).toEqual([409, { error: 'aiur_off' }]);
   });
 });

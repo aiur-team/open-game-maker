@@ -108,16 +108,8 @@ function validated(decision: Decision): GameCommand {
 
 export default new Hono<ApiBindings>()
   .get('/me/core-commands', async (c) => {
-    requireCommandOwner(c);
-    const user = requirePrincipal(c, ['user']);
-    const principal = user.userId;
+    instanceOwner(c);
     const deps = c.get('deps');
-    if (
-      !deps.config.instanceOwnerId ||
-      principal !== deps.config.instanceOwnerId ||
-      (!isReviewAdmin(deps, user) && user.capability !== 'creator')
-    )
-      throw new HttpError(403, 'forbidden');
     if (aiurOff(deps)) return c.json({ commands: [], targets: [], targetsUnavailable: false, ...AIUR_OFF });
     const entries = deps.registry.coreAiurClients.length
       ? deps.registry.coreAiurClients

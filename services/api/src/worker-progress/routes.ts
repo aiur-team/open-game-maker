@@ -269,7 +269,10 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
   if (!repo) return c.json({ tickets: [], stale: false });
   if (!game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_history_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
-  const snapshot = await deps.registry.trackerTickets(repo, 'closed').catch(() => null);
+  const snapshot = await deps.registry.trackerTickets(repo, 'closed').catch((error: unknown) => {
+    logIncomplete(deps.log, game.id, { tracker: sourceError(error) });
+    return null;
+  });
   if (!snapshot) return c.json({ tickets: [], stale: true });
   const tickets = snapshot.tickets
     .filter(
