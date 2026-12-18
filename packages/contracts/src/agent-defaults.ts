@@ -11,7 +11,8 @@ export const AgentName = z
   .string()
   .min(1)
   .max(40)
-  .regex(/^[a-z0-9][a-z0-9._-]*$/u);
+  // aiur's label grammar takes [A-Za-z0-9.-] after `model:`; a name it cannot read back is never offered or saved.
+  .regex(/^[a-z0-9][a-z0-9.-]*$/u);
 
 export const AgentDefault = z
   .object({

@@ -60,6 +60,12 @@ describe('account-wide agent defaults (#2158)', () => {
     expect(badEffort.status).toBe(400);
     const kept = await (await api.request('/api/v1/energy/agent-defaults', { headers: asUser(ids.creator) })).json();
     expect(kept.value).toEqual(value);
+
+    // Changing it later replaces the stored row, including back to aiur's own choice of class and effort.
+    const later = { backend: 'claude', model: null, effort: null };
+    expect((await api.request('/api/v1/energy/agent-defaults', put(ids.creator, later))).status).toBe(200);
+    const changed = await (await api.request('/api/v1/energy/agent-defaults', { headers: asUser(ids.creator) })).json();
+    expect(changed.value).toEqual(later);
   });
 
   it('offers nothing and saves nothing while aiur cannot answer', async () => {
