@@ -119,12 +119,12 @@ describe('NewGameScreen', () => {
     expect(container.querySelector('.new-game-head > .new-head-back')).toContainElement(
       screen.getByRole('button', { name: 'Back' }),
     );
-    expect(button('Back')).toHaveClass('ogm-glass-orb');
-    expect(button('Skip')).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
-    expect(button('Next')).toHaveClass('ogm-glass-button', 'ogm-tone-info');
+    expect(button('Back')).toHaveClass('gb', 'round');
+    expect(button('Skip')).toHaveClass('gb');
+    expect(button('Next')).toHaveClass('gb', 'acc');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
+    expect(container.querySelector('.new-game-head > .dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));

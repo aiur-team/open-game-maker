@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import {
   CatalogueIcon,
+  GlassBoardButton,
+  GlassBoardDots,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -228,6 +230,27 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     EDIT_PENCIL_ENTRY,
+    {
+      id: 'glass-board-shell',
+      name: 'GlassBoardButton + GlassBoardDots',
+      status: 'use',
+      rule: 'The New Game step shell copied from the Ng* boards: .gb buttons (round Back, acc Next) and .dots, inside a .cat scope.',
+      importLine: "import { GlassBoardButton, GlassBoardDots } from '../components/glass';",
+      exports: ['GlassBoardButton', 'GlassBoardDots'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-row cat">
+          <GlassBoardButton variant="round" aria-label="Back">
+            <CatalogueIcon name="back" size={20} />
+          </GlassBoardButton>
+          <GlassBoardDots step={3} total={11} />
+          <GlassBoardButton>Skip</GlassBoardButton>
+          <GlassBoardButton variant="acc" aria-label="Next">
+            <CatalogueIcon name="forward" size={24} />
+          </GlassBoardButton>
+        </div>
+      ),
+    },
     {
       id: 'glass-option',
       name: 'GlassOption',

@@ -22,9 +22,6 @@
   margin: 0 0 10px;
   font: 700 clamp(25px, 4vw, 38px) var(--display);
 }
-.new-back {
-  grid-column: 1;
-}
 
 .new-game-body {
   align-self: start;

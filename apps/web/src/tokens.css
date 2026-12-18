@@ -100,7 +100,6 @@
   --access-art-52: rgba(116, 200, 237, 0.26);
 
   --catalogue-on-blue: #0f1a22;
-  --catalogue-white: #fff;
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
@@ -277,13 +276,13 @@
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);
   --button-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 55%);
-  /* Raised-glass rim: light top and bottom, dark sides, blended round the corners. */
-  --glass-rim: linear-gradient(
-    to bottom,
-    color-mix(in srgb, white 46%, transparent),
-    color-mix(in srgb, black 38%, transparent),
-    color-mix(in srgb, white 46%, transparent)
-  );
+  /* Board .gb rim (catalogue.css 118-123), --rim 50% baked in; same value as #3292. */
+  --board-rim-pill: linear-gradient(#ffffff4d, #0000006b 50%, #0000006b 50%, #ffffff4d);
+  --board-rim-grad: linear-gradient(#ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
+  --board-glow-1: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  --board-glow-2: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  --board-glow-3: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  --board-glow-4: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
   --rim-mask: linear-gradient(#000 0 0);
   /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */
   --gloss: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.04) 50%, transparent 51%);

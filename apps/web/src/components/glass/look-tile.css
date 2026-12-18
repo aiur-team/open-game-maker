@@ -1,8 +1,7 @@
 /* New Game Look tiles (LookTile), copied from the NgLook board: rules from docs/design/ux-canvas/project/catalogue.css
    53-54 (.ngames) and 79-86 (.look), with the board's tokens (glass.css:5-14, catalogue.css:4). Colour literals live
    only in the token files here, so each board value is written as the app token that holds the same value, or as
-   color-mix() of black/white for the board's translucent edges. The board's blended .ngames rim (catalogue.css:118, 121-123)
-   is a gradient, which app CSS may not draw outside the tokens, so the badge keeps line 54's split edge colours. */
+   color-mix() of black/white for the board's translucent edges. */
 .cat {
   --ink: var(--ogm-ink-ink);
   --muted: var(--ogm-ink-muted);
@@ -30,6 +29,26 @@
   color: var(--acc);
   font: 800 12px/1 var(--body);
   font-variant-numeric: tabular-nums;
+}
+/* catalogue.css 118, 121-123: the badge's blended rim (--rim 50%, the --board-rim-pill token). */
+.cat .ngames {
+  border-color: transparent;
+}
+.cat .ngames::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--board-rim-pill);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
 }
 .cat .look {
   display: flex;

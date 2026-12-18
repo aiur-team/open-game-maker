@@ -6,12 +6,11 @@ import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
 import { AssetBrowser, type SoundRatings } from '../../components/asset-browser/AssetBrowser';
-import { Icon } from '../../components/Icon';
 import {
   CatalogueIcon,
   CatalogueSearch,
+  GlassBoardButton,
   GlassButton,
-  GlassOrb,
   GlassPickCapacity,
   GlassTag,
   type AssetBrowserItem,
@@ -27,7 +26,7 @@ import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
 import { adjustStyleChoices, initialVisualPath, styleChoices, useCatalog } from './catalog';
-import { NewGameFrame } from './NewGameFrame';
+import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
@@ -350,43 +349,26 @@ export function NewGameScreen({
         ) : soundStep ? (
           !previewId && (
             <footer className="new-game-foot">
-              <GlassButton className="new-sound-skip" material="catalogue" size="lg" onClick={next}>
-                Skip
-              </GlassButton>
-              <GlassButton
-                className="new-sound-next"
-                tone="info"
-                size="lg"
-                shape="compact-orb"
-                aria-label="Next"
-                onClick={next}
-              >
-                <Icon name="arrowRight" />
-              </GlassButton>
+              <NewGameActions
+                onSkip={next}
+                onNext={next}
+                skipClassName="new-sound-skip"
+                nextClassName="new-sound-next"
+              />
             </footer>
           )
         ) : step !== 'talk' && !assetStep ? (
           <footer className="new-game-foot">
             {step === 'summary' && (
-              <GlassOrb className="new-adjust-action" size="lg" aria-label="Adjust" onClick={editAdjust}>
+              <GlassBoardButton variant="round" className="new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
                 <CatalogueIcon name="adjust" size={24} />
-              </GlassOrb>
+              </GlassBoardButton>
             )}
-            {showSkip && (
-              <GlassButton className="new-skip" size="lg" onClick={skip}>
-                Skip
-              </GlassButton>
-            )}
-            <GlassButton
-              className="new-next"
-              tone="info"
-              size="lg"
-              aria-label="Next"
-              disabled={step === 'summary' && !summaryReady}
-              onClick={next}
-            >
-              <CatalogueIcon name="forward" size={24} />
-            </GlassButton>
+            <NewGameActions
+              onSkip={showSkip ? skip : undefined}
+              onNext={next}
+              nextDisabled={step === 'summary' && !summaryReady}
+            />
           </footer>
         ) : undefined
       }
