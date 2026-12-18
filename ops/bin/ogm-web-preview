@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Internal app preview (#1660): a built apps/web on a tailnet-only URL, against this host's API and games host.
 #   ogm-web-preview build [<checkout>]  stage <checkout> (default $OGM_REPO) and point `current` at it
-#   ogm-web-preview ensure <checkout> <sha>  publish a configured preview if its build SHA differs
+#   ogm-web-preview ensure <checkout> <sha>  publish a configured preview if its build SHA differs, then queue
+#                                            the MVP check (ops/bin/ogm-qa-mvp) on it
 #   ogm-web-preview queue <checkout> <sha>   enqueue ensure without holding up the host updater
 #   ogm-web-preview serve               serve `current` on 127.0.0.1:$OGM_WEB_PREVIEW_PORT (the ogm-web-preview unit)
 # web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN (the tailnet URL ogm-ingress.sh serves it on), and optionally
@@ -125,6 +126,7 @@ case "$1" in
     if [[ $1 == ensure ]] && has_build "$sha"; then exit 0; fi
     find "$state" -mindepth 1 -maxdepth 1 -type d -name '.pending.*' -exec rm -rf -- {} +
     if [[ $1 == ensure ]]; then
+      live=$checkout
       # Pin the build and all its generated outputs independently of the next service rollout.
       prepare_checkout "$checkout" "$state/checkout" "$sha"
       checkout=$state/checkout
@@ -153,6 +155,14 @@ case "$1" in
       sort -rn | tail -n +3 | cut -d' ' -f2- |
       while IFS= read -r old; do rm -rf -- "$state/$old"; done
     printf 'preview: current is %s\n' "$sha"
+    # Every automatic preview deploy gets the MVP check (#3430), capped at 4 GB beside the games.
+    if [[ $1 == ensure && -x $live/ops/bin/ogm-qa-mvp ]]; then
+      systemd-run --user --quiet --collect --unit="ogm-qa-mvp-${sha:0:12}" --slice=ogm-games.slice \
+        -p MemoryHigh=3G -p MemoryMax=4G -p MemorySwapMax=512M -p CPUWeight=20 \
+        --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
+        "$live/ops/bin/ogm-qa-mvp" "$sha" --repo "$live" ||
+        printf 'ogm-web-preview: could not queue the MVP check for %s\n' "$sha" >&2
+    fi
     ;;
   serve)
     port=$(value web OGM_WEB_PREVIEW_PORT)
