@@ -150,11 +150,11 @@ body:has(> .ogm-voice-scrim)
 }
 
 .ogm-voice-dialog .ogm-message-agent {
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ogm-component-voice-card-fill);
 }
 
 .ogm-voice-dialog .ogm-message-self {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 
 .ogm-voice-interim {

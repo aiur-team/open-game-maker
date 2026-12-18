@@ -368,9 +368,7 @@
   min-width: 0;
   padding: 8px 6px 6px;
   overflow: hidden;
-  background:
-    var(--card-gloss, var(--ogm-component-card-gloss-fallback)),
-    var(--card-fill, var(--ogm-component-card-fill-fallback));
+  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
 }
 .glass-asset-browser .asset-browser-album::before {
   background: var(--ogm-component-rim);
