@@ -6,7 +6,7 @@ import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
 
 it('upgrades populated review data without losing it and keeps retirement history unique', () => {
-  const migration = '20261216204304_review_task_lifecycle.sql';
+  const migration = '20261218063440_review_task_lifecycle.sql';
   const dir = mkdtempSync(join(tmpdir(), 'ogm-task-migration-'));
   for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith('.sql') && name < migration))
     copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));

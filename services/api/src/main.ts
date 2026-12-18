@@ -372,7 +372,7 @@ const feed = startFeedConsumers({
 deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
 deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);
 const app = createApp(deps);
-for (const { prefix, file } of (await scanRoutes(app, { deps })).mounted) log({ event: 'mounted', prefix, file });
+(await scanRoutes(app, { deps, role: env.OGM_API_ROLE })).mounted.forEach((m) => log({ event: 'mounted', ...m }));
 const qaReportDelivery = startQaReportDelivery(deps);
 let resourceMailPending: Promise<void> | null = null;
 const resourceMailTick = () => {

@@ -253,8 +253,8 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (headers) =>
-    fetchAsset(PLAN_PATH, 'GET', headers, controller.signal, false),
+  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
+    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
   );
   let active = 0;
   let admitted = 0;
@@ -322,7 +322,7 @@ export function serveAssetPort(
           }
           const found =
             hashStore && request.method === 'GET'
-              ? await Promise.race([hashStore(request, headers, requestController.signal), aborted])
+              ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
               : {};
           claim = found.claim;
           const response =

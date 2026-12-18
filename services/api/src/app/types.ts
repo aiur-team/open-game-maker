@@ -26,6 +26,8 @@ export interface AppDeps {
     appOrigin: string;
     previewOrigins?: readonly string[];
     publicApiOrigin?: string;
+    /** Separate origin the public app reads game bytes, media and blobs from with signed tokens (#3305). */
+    assetOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -101,6 +103,10 @@ export type ApiBindings = {
     principal: Principal;
     requestId: string;
     agentAuthenticated: boolean;
+    /** The principal came from an asset-origin token, not a cookie. */
+    assetAuthenticated?: boolean;
+    /** Bearer headers for the asset token's session, for checks that re-read the session. */
+    assetSessionHeaders?: Headers;
     sessionId?: string;
     keepSessionExpiry?: boolean;
   };

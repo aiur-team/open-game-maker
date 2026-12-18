@@ -70,11 +70,11 @@ export async function uploadAndVerify(
 ): Promise<{ uploaded: string[]; present: string[] }> {
   const uploaded: string[] = [];
   const present: string[] = [];
-  for (const object of objects) {
+  await eachLimited(objects, async (object) => {
     // A stored copy with the wrong size or hash is overwritten, so one bad write cannot block every later publish.
     if (matches(await headOf(target, object.key), object)) {
       present.push(object.key);
-      continue;
+      return;
     }
     const bytes = await firstReadable(object.files);
     if (!bytes) throw new CdnPublishError('object_file_missing', object.key);
@@ -88,13 +88,36 @@ export async function uploadAndVerify(
       throw new CdnPublishError('upload_failed', object.key);
     }
     uploaded.push(object.key);
-  }
-  for (const object of objects) {
+  });
+  await eachLimited(objects, async (object) => {
     const head = await headOf(target, object.key);
     if (!head) throw new CdnPublishError('head_missing', object.key);
     if (!matches(head, object)) throw new CdnPublishError('head_mismatch', object.key);
-  }
-  return { uploaded, present };
+  });
+  return { uploaded: uploaded.sort(), present: present.sort() };
+}
+
+/** Requests in flight at once: publish holds the artifact lock while it talks to the store, so keep that short. */
+const CONCURRENCY = 8;
+
+/** Runs `task` over `items`, `CONCURRENCY` at a time; the first failure stops new work and is thrown. */
+async function eachLimited<T>(items: readonly T[], task: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const item = items[next++]!;
+      try {
+        await task(item);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  const results = await Promise.allSettled(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  const rejected = results.find((result) => result.status === 'rejected');
+  if (rejected) throw rejected.reason;
 }
 
 async function headOf(target: CdnTarget, key: string): Promise<ObjectHead | null> {

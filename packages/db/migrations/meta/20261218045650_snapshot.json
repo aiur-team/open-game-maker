@@ -1,8 +1,8 @@
 {
+  "id": "260cbc82-708f-4c50-a846-7a6e2cbca3dc",
+  "prevId": "aac9d8a1-b74f-4b54-bd95-3fb842db5edc",
   "version": "6",
   "dialect": "sqlite",
-  "id": "feca6f24-bd76-4598-86cb-692f5807e33b",
-  "prevId": "aac9d8a1-b74f-4b54-bd95-3fb842db5edc",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -78,11 +78,11 @@
         "game_access_game_id_games_id_fk": {
           "name": "game_access_game_id_games_id_fk",
           "tableFrom": "game_access",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -157,11 +157,11 @@
         "game_access_audit_game_id_games_id_fk": {
           "name": "game_access_audit_game_id_games_id_fk",
           "tableFrom": "game_access_audit",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -191,11 +191,11 @@
         "game_early_access_game_id_games_id_fk": {
           "name": "game_early_access_game_id_games_id_fk",
           "tableFrom": "game_early_access",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -243,20 +243,20 @@
         "game_grants_game_id_games_id_fk": {
           "name": "game_grants_game_id_games_id_fk",
           "tableFrom": "game_grants",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "game_grants_source_invite_id_invitations_id_fk": {
           "name": "game_grants_source_invite_id_invitations_id_fk",
           "tableFrom": "game_grants",
-          "tableTo": "invitations",
           "columnsFrom": ["source_invite_id"],
+          "tableTo": "invitations",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -304,11 +304,11 @@
         "game_slugs_game_id_games_id_fk": {
           "name": "game_slugs_game_id_games_id_fk",
           "tableFrom": "game_slugs",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -663,11 +663,11 @@
         "invitations_game_id_games_id_fk": {
           "name": "invitations_game_id_games_id_fk",
           "tableFrom": "invitations",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1295,11 +1295,11 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
-          "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "tableTo": "user",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1462,11 +1462,11 @@
         "passkey_user_id_user_id_fk": {
           "name": "passkey_user_id_user_id_fk",
           "tableFrom": "passkey",
-          "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "tableTo": "user",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1549,11 +1549,11 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
-          "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "tableTo": "user",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2189,11 +2189,11 @@
         "branches_game_id_games_id_fk": {
           "name": "branches_game_id_games_id_fk",
           "tableFrom": "branches",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2331,20 +2331,20 @@
         "design_transactions_game_id_games_id_fk": {
           "name": "design_transactions_game_id_games_id_fk",
           "tableFrom": "design_transactions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "design_transactions_branch_id_branches_id_fk": {
           "name": "design_transactions_branch_id_branches_id_fk",
           "tableFrom": "design_transactions",
-          "tableTo": "branches",
           "columnsFrom": ["branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2419,20 +2419,20 @@
         "edit_leases_game_id_games_id_fk": {
           "name": "edit_leases_game_id_games_id_fk",
           "tableFrom": "edit_leases",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "edit_leases_branch_id_branches_id_fk": {
           "name": "edit_leases_branch_id_branches_id_fk",
           "tableFrom": "edit_leases",
-          "tableTo": "branches",
           "columnsFrom": ["branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2662,11 +2662,11 @@
         "jobs_game_id_games_id_fk": {
           "name": "jobs_game_id_games_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2819,11 +2819,11 @@
         "budget_ledger_job_id_jobs_id_fk": {
           "name": "budget_ledger_job_id_jobs_id_fk",
           "tableFrom": "budget_ledger",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3392,11 +3392,11 @@
         "job_tickets_job_id_jobs_id_fk": {
           "name": "job_tickets_job_id_jobs_id_fk",
           "tableFrom": "job_tickets",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3563,11 +3563,11 @@
         "report_signatures_game_id_games_id_fk": {
           "name": "report_signatures_game_id_games_id_fk",
           "tableFrom": "report_signatures",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3795,11 +3795,11 @@
         "reports_game_id_games_id_fk": {
           "name": "reports_game_id_games_id_fk",
           "tableFrom": "reports",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3873,20 +3873,20 @@
         "room_members_room_id_rooms_id_fk": {
           "name": "room_members_room_id_rooms_id_fk",
           "tableFrom": "room_members",
-          "tableTo": "rooms",
           "columnsFrom": ["room_id"],
+          "tableTo": "rooms",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "room_members_invitation_id_invitations_id_fk": {
           "name": "room_members_invitation_id_invitations_id_fk",
           "tableFrom": "room_members",
-          "tableTo": "invitations",
           "columnsFrom": ["invitation_id"],
+          "tableTo": "invitations",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3990,11 +3990,11 @@
         "rooms_game_id_games_id_fk": {
           "name": "rooms_game_id_games_id_fk",
           "tableFrom": "rooms",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4066,11 +4066,11 @@
         "usage_samples_job_id_jobs_id_fk": {
           "name": "usage_samples_job_id_jobs_id_fk",
           "tableFrom": "usage_samples",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4138,20 +4138,20 @@
         "reapply_reports_game_id_games_id_fk": {
           "name": "reapply_reports_game_id_games_id_fk",
           "tableFrom": "reapply_reports",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "reapply_reports_branch_id_branches_id_fk": {
           "name": "reapply_reports_branch_id_branches_id_fk",
           "tableFrom": "reapply_reports",
-          "tableTo": "branches",
           "columnsFrom": ["branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4221,11 +4221,11 @@
         "achievement_audit_game_id_games_id_fk": {
           "name": "achievement_audit_game_id_games_id_fk",
           "tableFrom": "achievement_audit",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4288,11 +4288,11 @@
         "achievement_awards_game_id_games_id_fk": {
           "name": "achievement_awards_game_id_games_id_fk",
           "tableFrom": "achievement_awards",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4346,11 +4346,11 @@
         "achievement_catalogs_game_id_games_id_fk": {
           "name": "achievement_catalogs_game_id_games_id_fk",
           "tableFrom": "achievement_catalogs",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4434,11 +4434,11 @@
         "achievement_defs_game_id_games_id_fk": {
           "name": "achievement_defs_game_id_games_id_fk",
           "tableFrom": "achievement_defs",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4496,11 +4496,11 @@
         "achievement_progress_game_id_games_id_fk": {
           "name": "achievement_progress_game_id_games_id_fk",
           "tableFrom": "achievement_progress",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4558,11 +4558,11 @@
         "analytics_salts_game_id_games_id_fk": {
           "name": "analytics_salts_game_id_games_id_fk",
           "tableFrom": "analytics_salts",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4638,11 +4638,11 @@
         "creator_analytics_daily_game_id_games_id_fk": {
           "name": "creator_analytics_daily_game_id_games_id_fk",
           "tableFrom": "creator_analytics_daily",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4780,11 +4780,11 @@
         "creator_analytics_events_game_id_games_id_fk": {
           "name": "creator_analytics_events_game_id_games_id_fk",
           "tableFrom": "creator_analytics_events",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4858,11 +4858,11 @@
         "play_leases_game_id_games_id_fk": {
           "name": "play_leases_game_id_games_id_fk",
           "tableFrom": "play_leases",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4999,20 +4999,20 @@
         "save_revisions_game_id_games_id_fk": {
           "name": "save_revisions_game_id_games_id_fk",
           "tableFrom": "save_revisions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "save_revisions_user_id_game_id_slot_id_save_slots_user_id_game_id_slot_id_fk": {
           "name": "save_revisions_user_id_game_id_slot_id_save_slots_user_id_game_id_slot_id_fk",
           "tableFrom": "save_revisions",
-          "tableTo": "save_slots",
           "columnsFrom": ["user_id", "game_id", "slot_id"],
+          "tableTo": "save_slots",
           "columnsTo": ["user_id", "game_id", "slot_id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5099,11 +5099,11 @@
         "save_slots_game_id_games_id_fk": {
           "name": "save_slots_game_id_games_id_fk",
           "tableFrom": "save_slots",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5225,47 +5225,47 @@
         "merge_plans_game_id_games_id_fk": {
           "name": "merge_plans_game_id_games_id_fk",
           "tableFrom": "merge_plans",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "merge_plans_source_branch_id_branches_id_fk": {
           "name": "merge_plans_source_branch_id_branches_id_fk",
           "tableFrom": "merge_plans",
-          "tableTo": "branches",
           "columnsFrom": ["source_branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "merge_plans_target_branch_id_branches_id_fk": {
           "name": "merge_plans_target_branch_id_branches_id_fk",
           "tableFrom": "merge_plans",
-          "tableTo": "branches",
           "columnsFrom": ["target_branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "merge_plans_landed_tx_id_design_transactions_id_fk": {
           "name": "merge_plans_landed_tx_id_design_transactions_id_fk",
           "tableFrom": "merge_plans",
-          "tableTo": "design_transactions",
           "columnsFrom": ["landed_tx_id"],
+          "tableTo": "design_transactions",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "merge_plans_rolled_back_tx_id_design_transactions_id_fk": {
           "name": "merge_plans_rolled_back_tx_id_design_transactions_id_fk",
           "tableFrom": "merge_plans",
-          "tableTo": "design_transactions",
           "columnsFrom": ["rolled_back_tx_id"],
+          "tableTo": "design_transactions",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -5339,11 +5339,11 @@
         "scope_session_revisions_session_id_scope_sessions_id_fk": {
           "name": "scope_session_revisions_session_id_scope_sessions_id_fk",
           "tableFrom": "scope_session_revisions",
-          "tableTo": "scope_sessions",
           "columnsFrom": ["session_id"],
+          "tableTo": "scope_sessions",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5458,8 +5458,8 @@
         "scope_sessions_game_active_unique": {
           "name": "scope_sessions_game_active_unique",
           "columns": ["game_id"],
-          "isUnique": true,
-          "where": "\"scope_sessions\".\"status\" IN ('open', 'revising')"
+          "where": "\"scope_sessions\".\"status\" IN ('open', 'revising')",
+          "isUnique": true
         },
         "scope_sessions_game_created": {
           "name": "scope_sessions_game_created",
@@ -5471,20 +5471,20 @@
         "scope_sessions_game_id_games_id_fk": {
           "name": "scope_sessions_game_id_games_id_fk",
           "tableFrom": "scope_sessions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "scope_sessions_job_id_jobs_id_fk": {
           "name": "scope_sessions_job_id_jobs_id_fk",
           "tableFrom": "scope_sessions",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -5563,11 +5563,11 @@
         "game_abuse_flags_game_id_games_id_fk": {
           "name": "game_abuse_flags_game_id_games_id_fk",
           "tableFrom": "game_abuse_flags",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -5700,20 +5700,20 @@
         "builds_game_id_games_id_fk": {
           "name": "builds_game_id_games_id_fk",
           "tableFrom": "builds",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "builds_branch_id_branches_id_fk": {
           "name": "builds_branch_id_branches_id_fk",
           "tableFrom": "builds",
-          "tableTo": "branches",
           "columnsFrom": ["branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -5833,20 +5833,20 @@
         "change_notes_game_id_games_id_fk": {
           "name": "change_notes_game_id_games_id_fk",
           "tableFrom": "change_notes",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "change_notes_release_id_releases_id_fk": {
           "name": "change_notes_release_id_releases_id_fk",
           "tableFrom": "change_notes",
-          "tableTo": "releases",
           "columnsFrom": ["release_id"],
+          "tableTo": "releases",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5948,29 +5948,29 @@
         "override_snapshots_game_id_games_id_fk": {
           "name": "override_snapshots_game_id_games_id_fk",
           "tableFrom": "override_snapshots",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "override_snapshots_branch_id_branches_id_fk": {
           "name": "override_snapshots_branch_id_branches_id_fk",
           "tableFrom": "override_snapshots",
-          "tableTo": "branches",
           "columnsFrom": ["branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "override_snapshots_build_id_builds_id_fk": {
           "name": "override_snapshots_build_id_builds_id_fk",
           "tableFrom": "override_snapshots",
-          "tableTo": "builds",
           "columnsFrom": ["build_id"],
+          "tableTo": "builds",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6005,11 +6005,11 @@
         "release_changelog_backfills_release_id_releases_id_fk": {
           "name": "release_changelog_backfills_release_id_releases_id_fk",
           "tableFrom": "release_changelog_backfills",
-          "tableTo": "releases",
           "columnsFrom": ["release_id"],
+          "tableTo": "releases",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6139,29 +6139,29 @@
         "releases_game_id_games_id_fk": {
           "name": "releases_game_id_games_id_fk",
           "tableFrom": "releases",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "releases_build_id_builds_id_fk": {
           "name": "releases_build_id_builds_id_fk",
           "tableFrom": "releases",
-          "tableTo": "builds",
           "columnsFrom": ["build_id"],
+          "tableTo": "builds",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "releases_snapshot_id_override_snapshots_id_fk": {
           "name": "releases_snapshot_id_override_snapshots_id_fk",
           "tableFrom": "releases",
-          "tableTo": "override_snapshots",
           "columnsFrom": ["snapshot_id"],
+          "tableTo": "override_snapshots",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6242,11 +6242,11 @@
         "qa_users_email_allowed_users_email_fk": {
           "name": "qa_users_email_allowed_users_email_fk",
           "tableFrom": "qa_users",
-          "tableTo": "allowed_users",
           "columnsFrom": ["email"],
+          "tableTo": "allowed_users",
           "columnsTo": ["email"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -6283,11 +6283,11 @@
         "weekly_job_budgets_email_allowed_users_email_fk": {
           "name": "weekly_job_budgets_email_allowed_users_email_fk",
           "tableFrom": "weekly_job_budgets",
-          "tableTo": "allowed_users",
           "columnsFrom": ["email"],
+          "tableTo": "allowed_users",
           "columnsTo": ["email"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -6420,20 +6420,20 @@
         "design_decisions_game_id_games_id_fk": {
           "name": "design_decisions_game_id_games_id_fk",
           "tableFrom": "design_decisions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "design_decisions_job_id_jobs_id_fk": {
           "name": "design_decisions_job_id_jobs_id_fk",
           "tableFrom": "design_decisions",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -6573,20 +6573,20 @@
         "command_reviews_game_id_games_id_fk": {
           "name": "command_reviews_game_id_games_id_fk",
           "tableFrom": "command_reviews",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "command_reviews_job_id_jobs_id_fk": {
           "name": "command_reviews_job_id_jobs_id_fk",
           "tableFrom": "command_reviews",
-          "tableTo": "jobs",
           "columnsFrom": ["job_id"],
+          "tableTo": "jobs",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -6645,11 +6645,11 @@
         "game_reviews_game_id_games_id_fk": {
           "name": "game_reviews_game_id_games_id_fk",
           "tableFrom": "game_reviews",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -6973,11 +6973,11 @@
         "review_drafts_game_id_games_id_fk": {
           "name": "review_drafts_game_id_games_id_fk",
           "tableFrom": "review_drafts",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -7215,11 +7215,11 @@
         "review_rounds_game_id_games_id_fk": {
           "name": "review_rounds_game_id_games_id_fk",
           "tableFrom": "review_rounds",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7281,11 +7281,11 @@
         "review_dismissals_round_id_review_rounds_id_fk": {
           "name": "review_dismissals_round_id_review_rounds_id_fk",
           "tableFrom": "review_dismissals",
-          "tableTo": "review_rounds",
           "columnsFrom": ["round_id"],
+          "tableTo": "review_rounds",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7336,11 +7336,11 @@
         "preview_dismissals_game_id_games_id_fk": {
           "name": "preview_dismissals_game_id_games_id_fk",
           "tableFrom": "preview_dismissals",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7398,11 +7398,11 @@
         "older_review_feedback_round_id_review_rounds_id_fk": {
           "name": "older_review_feedback_round_id_review_rounds_id_fk",
           "tableFrom": "older_review_feedback",
-          "tableTo": "review_rounds",
           "columnsFrom": ["round_id"],
+          "tableTo": "review_rounds",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7453,11 +7453,11 @@
         "review_dispatch_intents_round_id_review_rounds_id_fk": {
           "name": "review_dispatch_intents_round_id_review_rounds_id_fk",
           "tableFrom": "review_dispatch_intents",
-          "tableTo": "review_rounds",
           "columnsFrom": ["round_id"],
+          "tableTo": "review_rounds",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7514,20 +7514,20 @@
         "review_phase_owners_game_id_games_id_fk": {
           "name": "review_phase_owners_game_id_games_id_fk",
           "tableFrom": "review_phase_owners",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "review_phase_owners_source_round_id_review_rounds_id_fk": {
           "name": "review_phase_owners_source_round_id_review_rounds_id_fk",
           "tableFrom": "review_phase_owners",
-          "tableTo": "review_rounds",
           "columnsFrom": ["source_round_id"],
+          "tableTo": "review_rounds",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7582,11 +7582,11 @@
         "game_play_sessions_game_id_games_id_fk": {
           "name": "game_play_sessions_game_id_games_id_fk",
           "tableFrom": "game_play_sessions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -7622,11 +7622,11 @@
         "game_play_totals_game_id_games_id_fk": {
           "name": "game_play_totals_game_id_games_id_fk",
           "tableFrom": "game_play_totals",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -7663,11 +7663,11 @@
         "game_plays_game_id_games_id_fk": {
           "name": "game_plays_game_id_games_id_fk",
           "tableFrom": "game_plays",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -7835,11 +7835,11 @@
         "game_drafts_game_id_games_id_fk": {
           "name": "game_drafts_game_id_games_id_fk",
           "tableFrom": "game_drafts",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -7963,11 +7963,11 @@
         "scene_heads_game_id_games_id_fk": {
           "name": "scene_heads_game_id_games_id_fk",
           "tableFrom": "scene_heads",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -8021,11 +8021,11 @@
         "scene_revisions_game_id_games_id_fk": {
           "name": "scene_revisions_game_id_games_id_fk",
           "tableFrom": "scene_revisions",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -8345,11 +8345,11 @@
         "publish_checks_game_id_games_id_fk": {
           "name": "publish_checks_game_id_games_id_fk",
           "tableFrom": "publish_checks",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -8397,11 +8397,11 @@
         "release_tag_reservations_game_id_games_id_fk": {
           "name": "release_tag_reservations_game_id_games_id_fk",
           "tableFrom": "release_tag_reservations",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -8661,65 +8661,65 @@
         "fork_offers_source_game_id_games_id_fk": {
           "name": "fork_offers_source_game_id_games_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "games",
           "columnsFrom": ["source_game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "fork_offers_source_branch_id_branches_id_fk": {
           "name": "fork_offers_source_branch_id_branches_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "branches",
           "columnsFrom": ["source_branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "fork_offers_source_base_build_id_builds_id_fk": {
           "name": "fork_offers_source_base_build_id_builds_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "builds",
           "columnsFrom": ["source_base_build_id"],
+          "tableTo": "builds",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "fork_offers_source_build_id_builds_id_fk": {
           "name": "fork_offers_source_build_id_builds_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "builds",
           "columnsFrom": ["source_build_id"],
+          "tableTo": "builds",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "fork_offers_target_game_id_games_id_fk": {
           "name": "fork_offers_target_game_id_games_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "games",
           "columnsFrom": ["target_game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "fork_offers_target_branch_id_branches_id_fk": {
           "name": "fork_offers_target_branch_id_branches_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "branches",
           "columnsFrom": ["target_branch_id"],
+          "tableTo": "branches",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "fork_offers_merge_plan_id_merge_plans_id_fk": {
           "name": "fork_offers_merge_plan_id_merge_plans_id_fk",
           "tableFrom": "fork_offers",
-          "tableTo": "merge_plans",
           "columnsFrom": ["merge_plan_id"],
+          "tableTo": "merge_plans",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -8839,11 +8839,11 @@
         "play_snapshots_game_id_games_id_fk": {
           "name": "play_snapshots_game_id_games_id_fk",
           "tableFrom": "play_snapshots",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "tableTo": "games",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -8945,11 +8945,11 @@
         "device_pairings_user_id_user_id_fk": {
           "name": "device_pairings_user_id_user_id_fk",
           "tableFrom": "device_pairings",
-          "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "tableTo": "user",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -9078,20 +9078,20 @@
         "devices_user_id_user_id_fk": {
           "name": "devices_user_id_user_id_fk",
           "tableFrom": "devices",
-          "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "tableTo": "user",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "devices_pairing_id_device_pairings_id_fk": {
           "name": "devices_pairing_id_device_pairings_id_fk",
           "tableFrom": "devices",
-          "tableTo": "device_pairings",
           "columnsFrom": ["pairing_id"],
+          "tableTo": "device_pairings",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -9221,11 +9221,11 @@
         "game_conversation_changes_turn_id_game_conversation_turns_id_fk": {
           "name": "game_conversation_changes_turn_id_game_conversation_turns_id_fk",
           "tableFrom": "game_conversation_changes",
-          "tableTo": "game_conversation_turns",
           "columnsFrom": ["turn_id"],
+          "tableTo": "game_conversation_turns",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -9348,214 +9348,11 @@
         "game_conversation_turns_game_id_games_id_fk": {
           "name": "game_conversation_turns_game_id_games_id_fk",
           "tableFrom": "game_conversation_turns",
-          "tableTo": "games",
           "columnsFrom": ["game_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "review_task_links": {
-      "name": "review_task_links",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "game_id": {
-          "name": "game_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "repo": {
-          "name": "repo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ticket": {
-          "name": "ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "daemon": {
-          "name": "daemon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "command_id": {
-          "name": "command_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "command_version": {
-          "name": "command_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "linked_at": {
-          "name": "linked_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "review_task_links_identity": {
-          "name": "review_task_links_identity",
-          "columns": ["game_id", "kind", "item_id", "repo", "ticket", "daemon", "command_id"],
-          "isUnique": true
-        },
-        "review_task_links_ticket": {
-          "name": "review_task_links_ticket",
-          "columns": ["repo", "ticket"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "review_task_links_game_id_games_id_fk": {
-          "name": "review_task_links_game_id_games_id_fk",
-          "tableFrom": "review_task_links",
           "tableTo": "games",
-          "columnsFrom": ["game_id"],
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "review_task_retirements": {
-      "name": "review_task_retirements",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "game_id": {
-          "name": "game_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "repo": {
-          "name": "repo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ticket": {
-          "name": "ticket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "restored_at": {
-          "name": "restored_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "review_task_retirements_active": {
-          "name": "review_task_retirements_active",
-          "columns": ["game_id", "kind", "item_id"],
-          "isUnique": true,
-          "where": "\"review_task_retirements\".\"restored_at\" IS NULL"
-        },
-        "review_task_retirements_ticket": {
-          "name": "review_task_retirements_ticket",
-          "columns": ["repo", "ticket"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "review_task_retirements_game_id_games_id_fk": {
-          "name": "review_task_retirements_game_id_games_id_fk",
-          "tableFrom": "review_task_retirements",
-          "tableTo": "games",
-          "columnsFrom": ["game_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -9566,9 +9363,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {}
