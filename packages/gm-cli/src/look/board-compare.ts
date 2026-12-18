@@ -5,7 +5,16 @@ import { image, type Image, type Rect } from './score.js';
 /** Side of the square tiles that cover the whole screen; a difference cannot average away over a matching background. */
 export const TILE = 32;
 
-export type TileResult = Rect & { ssim: number; meanColour: number };
+/**
+ * What a failing tile shows. A tile has content when enough of its pixels sit on a luminance edge (text, icons,
+ * borders, images); a smooth glow or gradient has none. `missing`: the board has content the build lacks (a pane
+ * or control not built); `extra`: the build has content the board lacks; `changed`: both have content that differs;
+ * `background`: neither has content, so only the backdrop differs. Without this split a drifting background glow
+ * fails every tile and the only region reported is "whole screen", which hid a missing pane (Kevin 12-17).
+ */
+export type TileKind = 'missing' | 'extra' | 'changed' | 'background';
+export type TileResult = Rect & { ssim: number; meanColour: number; kind: TileKind };
+export type Region = Rect & { where: string; tiles: number; kind: TileKind };
 export type CompareReport = {
   version: 1;
   width: number;
@@ -13,8 +22,10 @@ export type CompareReport = {
   limits: typeof PARITY_LIMITS & { tile: number };
   tiles: number;
   failing: TileResult[];
-  /** Failing tiles merged into connected boxes, in CSS pixels, with a rough screen position. */
-  regions: (Rect & { where: string; tiles: number })[];
+  /** Failing tiles of one kind merged into connected boxes, in CSS pixels, with a rough screen position. */
+  regions: Region[];
+  /** Failing tiles counted by kind. */
+  kinds: Record<TileKind, number>;
   frame: { ssim: number; meanColour: number };
   differences: string[];
   errors: string[];
@@ -43,11 +54,39 @@ function where(box: Rect, width: number, height: number): string {
   return box.w >= width * 0.9 && box.h >= height * 0.9 ? 'whole screen' : `${row} ${col}`;
 }
 
-/** Merge failing tiles that touch (8-neighbour) into boxes. */
+/** Share of a tile's pixels on a luminance edge above which it holds content rather than a smooth backdrop. */
+export const CONTENT_EDGES = 0.02;
+
+/** Share of the tile's pixels whose luminance step to the right or below exceeds 24 (the edge test in `metrics`). */
+export function edgeShare(im: Image, box: Rect): number {
+  const lum = (x: number, y: number) => {
+    const i = (y * im.width + x) * 3;
+    return 0.299 * im.pixels[i]! + 0.587 * im.pixels[i + 1]! + 0.114 * im.pixels[i + 2]!;
+  };
+  let edges = 0;
+  for (let y = box.y; y < box.y + box.h; y++)
+    for (let x = box.x; x < box.x + box.w; x++) {
+      const v = lum(x, y);
+      const right = x + 1 < im.width ? Math.abs(v - lum(x + 1, y)) : 0;
+      const below = y + 1 < im.height ? Math.abs(v - lum(x, y + 1)) : 0;
+      if (right + below > 24) edges++;
+    }
+  return edges / (box.w * box.h);
+}
+
+function tileKind(design: Image, build: Image, box: Rect): TileKind {
+  const a = edgeShare(design, box) > CONTENT_EDGES,
+    b = edgeShare(build, box) > CONTENT_EDGES;
+  return a && b ? 'changed' : a ? 'missing' : b ? 'extra' : 'background';
+}
+
+const ORDER: TileKind[] = ['missing', 'extra', 'changed', 'background'];
+
+/** Merge failing tiles of the same kind that touch (8-neighbour) into boxes; structural kinds first, then by size. */
 function merge(failing: TileResult[], width: number, height: number) {
   const key = (t: Rect) => `${t.x},${t.y}`;
   const left = new Map(failing.map((t) => [key(t), t]));
-  const regions: (Rect & { where: string; tiles: number })[] = [];
+  const regions: Region[] = [];
   for (const start of failing) {
     if (!left.has(key(start))) continue;
     left.delete(key(start));
@@ -67,16 +106,16 @@ function merge(failing: TileResult[], width: number, height: number) {
       for (const dx of [-TILE, 0, TILE])
         for (const dy of [-TILE, 0, TILE]) {
           const next = left.get(`${t.x + dx},${t.y + dy}`);
-          if (next) {
+          if (next && next.kind === start.kind) {
             left.delete(key(next));
             stack.push(next);
           }
         }
     }
     const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    regions.push({ ...box, where: where(box, width, height), tiles });
+    regions.push({ ...box, where: where(box, width, height), tiles, kind: start.kind });
   }
-  return regions.sort((a, b) => b.tiles - a.tiles);
+  return regions.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.tiles - a.tiles);
 }
 
 /** A difference list says "none" when it is empty or only says none. */
@@ -100,6 +139,7 @@ export function compareBoard(design: Image, build: Image, differences: string[] 
       tiles: 0,
       failing: [],
       regions: [],
+      kinds: { missing: 0, extra: 0, changed: 0, background: 0 },
       frame: { ssim: 0, meanColour: 255 },
       differences: differences ?? [],
       errors,
@@ -114,7 +154,8 @@ export function compareBoard(design: Image, build: Image, differences: string[] 
       const box = { x, y, w: Math.min(TILE, width - x), h: Math.min(TILE, height - y) };
       const score = parityImage(design, build, box);
       tiles++;
-      if (!score.pass) failing.push({ ...box, ssim: score.ssim, meanColour: score.meanColour });
+      if (!score.pass)
+        failing.push({ ...box, ssim: score.ssim, meanColour: score.meanColour, kind: tileKind(design, build, box) });
     }
   const whole = parityImage(design, build, { x: 0, y: 0, w: width, h: height });
   const visualPass = failing.length === 0 && whole.pass;
@@ -129,6 +170,10 @@ export function compareBoard(design: Image, build: Image, differences: string[] 
     tiles,
     failing,
     regions: merge(failing, width, height),
+    kinds: Object.fromEntries(ORDER.map((k) => [k, failing.filter((t) => t.kind === k).length])) as Record<
+      TileKind,
+      number
+    >,
     frame: { ssim: whole.ssim, meanColour: whole.meanColour },
     differences: differences ?? [],
     errors,
@@ -136,7 +181,15 @@ export function compareBoard(design: Image, build: Image, differences: string[] 
   };
 }
 
-/** `board | build | diff heat map`, failing regions outlined on all three. */
+const OUTLINE: Record<TileKind, string> = {
+  missing: '#ff2bd6',
+  extra: '#2be3ff',
+  changed: '#ffd42b',
+  background: '#7a7a7a',
+};
+
+/** `board | build | diff heat map`, failing regions outlined on all three: magenta missing in the build, cyan extra,
+ * yellow changed, grey background only. */
 export async function compareSheet(design: Image, build: Image, report: CompareReport, gutter = 20) {
   const { width, height } = design;
   const raw = { width, height, channels: 3 as const };
@@ -145,11 +198,14 @@ export async function compareSheet(design: Image, build: Image, report: CompareR
     const d = Math.max(...[0, 1, 2].map((c) => Math.abs(design.pixels[i + c]! - build.pixels[i + c]!)));
     heat[i] = Math.min(255, d * 4);
   }
-  const boxes = report.regions
-    .map((r) => `<rect x="${r.x + 1}" y="${r.y + 1}" width="${r.w - 2}" height="${r.h - 2}"/>`)
+  const boxes = [...report.regions]
+    .reverse()
+    .map(
+      (r) => `<rect x="${r.x + 1}" y="${r.y + 1}" width="${r.w - 2}" height="${r.h - 2}" stroke="${OUTLINE[r.kind]}"/>`,
+    )
     .join('');
   const outline = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><g fill="none" stroke="#ff2bd6" stroke-width="2">${boxes}</g></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><g fill="none" stroke-width="2">${boxes}</g></svg>`,
   );
   const panels = await Promise.all(
     [design.pixels, build.pixels, heat].map((pixels) =>
