@@ -4,6 +4,13 @@ import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js
 import { compareBoard, compareSheet, sheetPanels } from '../../look/board-compare.js';
 import { image } from '../../look/score.js';
 
+const LABEL = {
+  missing: 'missing in build',
+  extra: 'extra in build',
+  changed: 'differs',
+  background: 'background only',
+} as const;
+
 export const command: GmCommand = {
   name: 'design compare',
   summary:
@@ -52,8 +59,13 @@ export const command: GmCommand = {
     else {
       const head = `design compare: ${report.pass ? 'pass' : 'FAIL'} ${report.width}x${report.height}, ${report.failing.length}/${report.tiles} tiles differ (frame ssim ${report.frame.ssim.toFixed(3)}, colour ${report.frame.meanColour.toFixed(1)})`;
       (report.pass ? ctx.out : ctx.err)(head);
+      const k = report.kinds;
+      if (report.failing.length)
+        ctx.err(
+          `  tiles: ${k.missing} missing in build, ${k.extra} extra in build, ${k.changed} changed, ${k.background} background only`,
+        );
       for (const r of report.regions.slice(0, 12))
-        ctx.err(`  differs: ${r.where} x${r.x} y${r.y} w${r.w} h${r.h} (${r.tiles} tiles)`);
+        ctx.err(`  ${LABEL[r.kind]}: ${r.where} x${r.x} y${r.y} w${r.w} h${r.h} (${r.tiles} tiles)`);
       for (const e of report.errors) ctx.err(`  ${e}`);
     }
     return report.pass ? EXIT.ok : EXIT.failed;

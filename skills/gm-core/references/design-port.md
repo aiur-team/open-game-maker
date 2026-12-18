@@ -31,6 +31,10 @@ draw a screen from a screenshot or a description.
 For every board state and viewport, render the board and capture the build at the same size and state, then run
 `gm design compare --board <board.png> --build <build.png> --differences <list.txt> --out <dir>`. It scores every
 32 px tile of the full screen against the parity limits, so a matching background cannot hide a differing control.
+It also sorts every failing tile by what it holds: **missing in build** (the board has content there, the build has
+none: an unbuilt pane or control), **extra in build**, **differs** (both have content), or **background only** (a
+glow or gradient that drifted). Read the missing and extra regions first: they are the structural gaps (magenta and
+cyan on the sheet; yellow differs, grey background).
 Write `list.txt` after looking at the heat map: one visible difference per line. "none" is accepted only when the
 gate passes. A failing compare is not a match whatever any other score says; fix it or report it as a failure.
 
