@@ -26,7 +26,7 @@ const fork = {
   mergedIntoReleaseId: null,
 };
 const data = {
-  gameTitle: 'Midnight Crumbs',
+  gameTitle: 'Blobs VS Blocks',
   publicLiveReleaseId: 'r10',
   forkedFrom: null,
   forkReleaseId: 'r10',
@@ -85,11 +85,29 @@ const normal = {
 };
 type State = 'tree' | 'detail' | 'detail-open' | 'over-budget' | 'unavailable' | 'player' | 'empty' | 'merging';
 
+// The board's Fredoka and Nunito, served from the repo's offline copies so captures match the board render.
+const fonts = new URL('../design-parity/fonts/', import.meta.url);
+async function localFonts(page: Page) {
+  await page.route('https://fonts.googleapis.com/**', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()!;
+    return file.endsWith('.ttf')
+      ? route.fulfill({ contentType: 'font/ttf', body: readFileSync(new URL(file, fonts)) })
+      : route.fulfill({
+          contentType: 'text/css',
+          body: readFileSync(new URL('fonts.css', fonts), 'utf8').replaceAll(
+            "url('./",
+            "url('https://fonts.googleapis.com/local/",
+          ),
+        });
+  });
+}
+
 async function openForks(page: Page, state: State) {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || url.hostname === 'localhost' ? route.fallback() : route.abort();
   });
+  await localFonts(page);
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
@@ -167,10 +185,9 @@ const captures: Array<{ state: State; width: number; height: number }> = [
   { state: 'merging', width: 390, height: 844 },
   { state: 'detail', width: 1280, height: 800 },
   { state: 'detail-open', width: 390, height: 844 },
-  { state: 'tree', width: 1440, height: 900 },
-  { state: 'detail', width: 1440, height: 900 },
-  { state: 'detail-open', width: 1440, height: 900 },
-  { state: 'empty', width: 1440, height: 900 },
+  { state: 'tree', width: 1280, height: 800 },
+  { state: 'detail-open', width: 1280, height: 800 },
+  { state: 'empty', width: 1280, height: 800 },
   { state: 'tree', width: 844, height: 390 },
   { state: 'detail', width: 820, height: 1180 },
   { state: 'detail', width: 1180, height: 820 },

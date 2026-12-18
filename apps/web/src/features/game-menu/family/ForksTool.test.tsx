@@ -315,7 +315,8 @@ it('places an unmerged fork above the release it has caught up to, as on the boa
     (row) => row.textContent?.match(/v\d+|Night Mode|Chain sounds/)?.[0],
   );
   expect(rows).toEqual(['v10', 'Night Mode', 'v9', 'v8', 'v7', 'Chain sounds', 'v6']);
-  expect(screen.getByText('Merged')).toHaveClass('ogm-status-soon');
+  expect(screen.getByText('Merged')).toHaveClass('ft-pill', 'merged');
+  expect(screen.getByRole('button', { name: 'Chain sounds fork' })).toHaveTextContent(/· merged into v7$/);
 });
 
 it('opens What’s new rows as the board’s accordion', async () => {
