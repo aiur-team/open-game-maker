@@ -70,6 +70,18 @@ it('links through the normal Settings route and renders both active devices with
   expect(fetch).toHaveBeenCalledWith('/api/v1/me/devices', expect.objectContaining({ credentials: 'include' }));
 });
 
+/* Kevin 12-18 (#3359 hierarchy board): Devices lists what is paired under its own caption, even when nothing is. */
+it('shows an empty Paired section as a row under its caption', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ devices: [] })),
+  );
+  open();
+  const list = screen.getByRole('region', { name: 'Paired devices' });
+  expect(within(list).getByRole('heading', { name: 'Paired' })).toBeVisible();
+  expect((await within(list).findByText('No paired devices')).closest('.settings-row')).not.toBeNull();
+});
+
 it('renames a device inline through its owner endpoint', async () => {
   const fetch = vi.fn(async (_url: string, init: RequestInit) =>
     init.method === 'PATCH' ? json({ ...handheld, name: 'Travel Miyoo' }) : json({ devices: [handheld, deck] }),

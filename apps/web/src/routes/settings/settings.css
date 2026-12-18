@@ -181,9 +181,6 @@
 .settings-icon-resources {
   color: var(--ogm-role-create);
 }
-.settings-icon-activity {
-  color: var(--ogm-role-agents);
-}
 .settings-icon-theme {
   color: var(--ogm-role-create);
 }

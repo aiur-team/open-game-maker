@@ -7,6 +7,7 @@ import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contrac
 import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassInput, GlassOrb, GlassRow } from '../../components/glass';
+import { useSession } from '../../lib/api/session';
 import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsPage } from './SettingsPage';
@@ -126,6 +127,8 @@ function DeviceRow({
 
 export function SettingsDevices() {
   const approvedDesktop = useApprovedDesktopLayout();
+  /* Game files needs a signed-in session to find this device's files; without one the section stays out. */
+  const { data: session } = useSession();
   const { devices, queryKey } = useDevices();
   const queryClient = useQueryClient();
   const [confirmation, setConfirmation] = useState<DeviceSummary | null>(null);
@@ -186,12 +189,14 @@ export function SettingsDevices() {
           </div>
         )}
       </div>
-      <section className="settings-column settings-device-list" aria-labelledby="settings-on-device">
-        <h2 className="settings-cap" id="settings-on-device">
-          On this device
-        </h2>
-        <SettingsDeviceActions part="files" />
-      </section>
+      {session?.session?.id && (
+        <section className="settings-column settings-device-list" aria-labelledby="settings-on-device">
+          <h2 className="settings-cap" id="settings-on-device">
+            On this device
+          </h2>
+          <SettingsDeviceActions part="files" />
+        </section>
+      )}
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"
