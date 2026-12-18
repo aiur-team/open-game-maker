@@ -110,6 +110,16 @@ describe('gm skills route', () => {
     expect(labelsFor('Goblin Cellar: roguelike randomized levels (research spike)')).toEqual(['role:setting']);
   });
 
+  /* #3436: controller and remapping asks load gamedev-craft-controls (focus loss, one confirm consumed once) through
+     role:controls; core #3423 is a real controller-menu title. */
+  it('routes controller and remapping asks to role:controls', () => {
+    expect(labelsFor('On-screen controller menu mode: move focus between choices, ✓ forward and ✗ back')).toEqual(
+      expect.arrayContaining(['role:ui', 'role:controls']),
+    );
+    expect(labelsFor('Let players rebind the gamepad buttons')).toEqual(['role:controls']);
+    expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gamedev-craft-controls');
+  });
+
   it('matches whole words and plurals only', () => {
     const kinds = [{ kind: 'ui', labels: ['role:ui'], match: ['hud', 'menu'] }];
     expect(routeAsk('Hudson menus', kinds)).toEqual([{ kind: 'ui', labels: ['role:ui'], hits: ['menu'] }]);
