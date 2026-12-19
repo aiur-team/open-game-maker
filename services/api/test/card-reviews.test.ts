@@ -81,7 +81,8 @@ function runnerFor(deps: ReturnType<typeof makeDeps>, readFails = false) {
 }
 
 async function setup(readFails = false) {
-  vi.stubEnv('OGM_REVIEW_CARDS_DIR', await fixture());
+  const dir = await fixture();
+  vi.stubEnv('OGM_REVIEW_CARDS_DIR', dir);
   cardMediaTiming.inboxWaitMs = 120_000;
   const deps = makeDeps();
   deps.config.aiurEnabled = false;
@@ -94,7 +95,7 @@ async function setup(readFails = false) {
   deps.registry.coreAiurClients = [];
   const { message } = runnerFor(deps, readFails);
   const { app } = await makeApp(deps);
-  return { app, message };
+  return { app, message, dir, deps };
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -207,6 +208,40 @@ describe("a card ticket's conversation without aiur", () => {
     });
     // A ticket with no card is not this context's to answer: it keeps aiur's refusal.
     expect((await conversation(ids.owner, '77')).status).toBe(409);
+  });
+});
+
+describe("a card ticket's conversation when it cannot be sure or cannot send", () => {
+  const send = (app: Awaited<ReturnType<typeof setup>>['app'], ticket: string, id: string, text: string) =>
+    app.request(`/api/v1/core/tickets/${ticket}/conversation`, {
+      method: 'POST',
+      headers: { ...asUser(ids.owner), 'content-type': 'application/json' },
+      body: JSON.stringify({ id, text }),
+    });
+  const read = (app: Awaited<ReturnType<typeof setup>>['app'], ticket: string) =>
+    app.request(`/api/v1/core/tickets/${ticket}/conversation`, { headers: asUser(ids.owner) });
+
+  it('never reaches a repo this instance does not own, nor guesses between two of its own', async () => {
+    const { app, message, dir, deps } = await setup();
+    // Ticket 12's only card names someone else's repo.
+    expect([(await read(app, '12')).status, (await send(app, '12', 'm-1', 'hi')).status]).toEqual([409, 409]);
+    // The browser sends only the number: with cards on 3441 in two known repos, the words could land on either issue.
+    deps.config.instanceRepo = { owner: 'instance', name: 'games' };
+    card(dir, 'og-same-number', { title: 'Same number', repo: 'instance/games', ticket: 3441 });
+    expect([(await read(app, '3441')).status, (await send(app, '3441', 'm-2', 'hi')).status]).toEqual([409, 409]);
+    expect(message).not.toHaveBeenCalled();
+  });
+
+  it('refuses other words under a used message id, and keeps nothing when delivery fails', async () => {
+    const { app, message } = await setup();
+    message.mockRejectedValueOnce(new Error('GitHub is down'));
+    expect((await send(app, '3441', 'm-1', 'Feet slide')).status).toBe(503);
+    expect(await (await read(app, '3441')).json()).toEqual({ messages: [], workerUnavailable: true });
+    expect((await send(app, '3441', 'm-1', 'Feet slide')).status).toBe(200);
+    // The runner keeps the first text for a key: a different message under the same id would vanish as "sent".
+    const reused = await send(app, '3441', 'm-1', 'Something else');
+    expect([reused.status, ((await reused.json()) as { error: string }).error]).toEqual([409, 'message_id_conflict']);
+    expect(message).toHaveBeenCalledTimes(2);
   });
 });
 

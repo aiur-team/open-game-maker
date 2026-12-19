@@ -33,7 +33,7 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     if (!aiurOff(deps) || !['GET', 'POST'].includes(c.req.method)) return next();
     instanceOwner(c);
-    const ref = await cardTicket(deps, c.req.param('ticket'), c.req.query('daemon'));
+    const ref = await cardTicket(deps, c.req.param('ticket'));
     if (!ref) return next();
     return c.req.method === 'GET' ? c.json(cardConversation(deps, ref)) : postCardMessage(c, ref);
   });
