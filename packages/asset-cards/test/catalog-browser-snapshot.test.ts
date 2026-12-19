@@ -149,3 +149,58 @@ it('matches legacy browser scans for both rights scopes and preserves their fall
     JSON.parse(JSON.stringify(await legacy.search(filtered, 48))),
   );
 });
+
+it('never answers a filter the saved summary does not represent from that summary', async () => {
+  // A saved summary counts every in-game asset per path; any narrower filter must fall back to the row scan.
+  const { root, cards, catalogue, model } = await fixture();
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const fast = openPublishedCatalog(root)!.snapshot;
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  db.close();
+  const legacy = openPublishedCatalog(root)!.snapshot;
+  const visual = await legacy.search({ browse: { path: ['visual'], mode: 'categories' } }, 48);
+  const second = visual.browser?.categories[0]?.id;
+  expect(second).toBeDefined();
+  const queries: CatalogQuery[] = [
+    { browse: { path: ['audio'], mode: 'categories' }, kinds: ['music'] },
+    { browse: { path: ['visual'], mode: 'categories' }, kinds: ['model'] },
+    { browse: { path: [], mode: 'categories' }, use: 'style-reference' },
+    { browse: { path: ['visual', second!], mode: 'categories' } },
+    { browse: { path: ['visual'], mode: 'categories', view: 'top-down' } },
+    { browse: { path: [], mode: 'categories' }, packs: [model.pack.id], use: 'in-game' },
+  ];
+  for (const query of queries) {
+    expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(
+      JSON.parse(JSON.stringify(await legacy.search(query, 48))),
+    );
+  }
+});
+
+it('narrows allowlists in SQLite exactly as the shared filter does', async () => {
+  // Allowlists above 30,000 entries skip the SQLite narrowing, so padding with unknown ids gives the unnarrowed result.
+  const { root, cards, catalogue, model } = await fixture();
+  const other = catalogue.assets.find((asset) => asset.pack.id !== model.pack.id && asset.cardType !== 'collection')!;
+  expect(other).toBeDefined();
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const snapshot = openPublishedCatalog(root)!.snapshot;
+  const padding = Array.from({ length: 30_001 }, (_, i) => `missing-${i}`);
+  const allowlists: CatalogQuery[] = [
+    { allowedPacks: [model.pack.id] },
+    { allowedIds: [other.id], allowedPacks: [model.pack.id] },
+    { allowedPacks: [model.pack.id], excludedIds: [model.id] },
+    { allowedIds: [model.id, other.id], excludedIds: [other.id] },
+  ];
+  for (const allowlist of allowlists) {
+    for (const browse of [
+      { path: [], mode: 'categories' },
+      { path: ['visual'], mode: 'results' },
+    ] as const) {
+      const query: CatalogQuery = { ...allowlist, browse: { ...browse, path: [...browse.path] } };
+      const unnarrowed: CatalogQuery = { ...query, allowedIds: [...(query.allowedIds ?? []), ...padding] };
+      expect(JSON.parse(JSON.stringify(await snapshot.search(query, 48)))).toEqual(
+        JSON.parse(JSON.stringify(await snapshot.search(unnarrowed, 48))),
+      );
+    }
+  }
+});
