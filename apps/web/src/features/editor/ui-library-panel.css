@@ -63,7 +63,7 @@
 .library-loading p,
 .library-error p {
   margin: 0;
-  font: 600 15px/1.35 var(--ogm-font-body); /* the board's .g text (glass.css line 18) */
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body); /* the board's .g text (glass.css line 18) */
   color: var(--ogm-ink-ink-2);
 }
 .library-loading .line,
@@ -98,7 +98,7 @@
   box-sizing: border-box;
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--ogm-glass-card-fill-hi);
-  font: 600 16px/1.35 var(--ogm-font-body);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
 }
 .library-error .ogm-glass-button::after {
   content: none;
