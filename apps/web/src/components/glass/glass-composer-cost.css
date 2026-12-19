@@ -16,7 +16,7 @@
   padding: 0 10px 0 6px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
-  font: 800 13px/1 var(--ogm-font-body);
+  font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
   color: var(--ogm-ink-ink-2);
   white-space: nowrap;

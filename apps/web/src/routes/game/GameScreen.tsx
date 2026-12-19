@@ -48,7 +48,7 @@ import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
-import { loadSettings } from '../../features/editor/hud/settings';
+import { loadGameSettings } from '../../features/settings/useGameSettings';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
 import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
@@ -1261,7 +1261,7 @@ export function GameScreen({
   ) => {
     if (mode === 'edit') {
       frameMountedInEditor.current = controller;
-      controller.setEditorMusicMuted?.(true, loadSettings());
+      controller.setEditorMusicMuted?.(true, loadGameSettings(gameId));
     }
     frameRef.current = controller;
     frameReleaseId.current = framePreview || linkedSnapshot ? undefined : releaseIdAtLaunch(snapshot.buildId);

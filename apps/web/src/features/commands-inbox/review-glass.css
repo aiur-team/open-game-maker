@@ -145,7 +145,7 @@
   padding: 0 10px;
   border-radius: 999px;
   background: var(--glass-fill);
-  font: 700 20px/1 var(--display);
+  font: 700 calc(20px * var(--ogm-text-scale, 1))/1 var(--display);
   pointer-events: none;
 }
 
@@ -218,7 +218,7 @@
 
 .review-row-title {
   overflow: hidden;
-  font: 700 17px/1.2 var(--display);
+  font: 700 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

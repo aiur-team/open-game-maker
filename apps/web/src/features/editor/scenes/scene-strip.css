@@ -95,7 +95,7 @@
 }
 
 .scene-chip-letter {
-  font: 700 28px var(--display);
+  font: 700 calc(28px * var(--ogm-text-scale, 1)) var(--display);
   color: var(--ink-2);
 }
 
@@ -136,7 +136,7 @@
   display: block;
   padding-top: 4px;
   overflow: hidden;
-  font: 700 12px var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
