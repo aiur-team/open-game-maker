@@ -22,7 +22,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  font: 600 15px var(--m-display);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) var(--m-display);
 }
 .mf-changelog section + section {
   margin-top: 12px;
@@ -30,19 +30,19 @@
 .mf-changelog h3 {
   margin: 0 0 4px;
   color: var(--m-ink-2);
-  font: 600 14px var(--m-display);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) var(--m-display);
 }
 .mf-changelog ul {
   margin: 0;
   padding-left: 19px;
-  font: 700 14px / 1.45 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.45 var(--body);
 }
 .mf-changelog li + li {
   margin-top: 3px;
 }
 .mf-changelog p {
   margin: 0;
-  font: 700 14px / 1.45 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.45 var(--body);
 }
 .mf-changelog ul {
   list-style-type: disc;

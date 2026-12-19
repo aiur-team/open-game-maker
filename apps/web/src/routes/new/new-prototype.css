@@ -26,7 +26,7 @@
 .new-game-head > h1 {
   grid-column: 2;
   margin: 0;
-  font-size: clamp(30px, 5vw, 46px);
+  font-size: calc(clamp(30px, 5vw, 46px) * var(--ogm-text-scale, 1));
   text-align: center;
   transform: translateX(
     calc(
@@ -74,7 +74,7 @@
 
 .new-asset-head h1 {
   margin: 0 0 8px;
-  font: 700 24px/1.1 var(--ogm-font-display);
+  font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
 }
 
 .new-asset-head .new-dots {
@@ -251,7 +251,7 @@
 .new-game-screen .new-option {
   min-height: 150px;
   padding: 14px 10px;
-  font: 600 18px var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .new-game-foot {
@@ -305,7 +305,7 @@
 }
 
 .new-game-head.new-canvas-head > h1 {
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
   line-height: 1.1;
 }
 
@@ -377,7 +377,7 @@
   .new-game-head > h1 {
     grid-column: 2;
     max-width: calc(100cqi - 2 * (80px + 12px));
-    font-size: clamp(25px, 9vw, 38px);
+    font-size: calc(clamp(25px, 9vw, 38px) * var(--ogm-text-scale, 1));
     text-wrap: balance;
   }
 
@@ -397,7 +397,7 @@
   }
 
   .new-option > span:last-child {
-    font-size: 14px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
   }
 
   .new-suggested-badge {
@@ -439,7 +439,7 @@
 
   .new-style-stop span {
     padding-top: 2px;
-    font-size: 11px;
+    font-size: calc(11px * var(--ogm-text-scale, 1));
   }
 }
 
@@ -475,7 +475,7 @@
   grid-row: 1;
   max-width: none;
   overflow: hidden;
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -536,7 +536,7 @@
 }
 .new-game-screen[data-frame='canvas'] .new-game-foot .new-skip {
   padding-inline: 22px;
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 
 .new-game-screen[data-frame='canvas'] .new-game-body:is([data-step='summary'], [data-step='talk']) {
@@ -561,7 +561,7 @@
     padding-top: 20px;
   }
   .new-game-screen[data-frame='canvas'][data-step='fonts'] .new-game-head h1 {
-    font-size: 30px;
+    font-size: calc(30px * var(--ogm-text-scale, 1));
     transform: none;
   }
   .new-game-screen[data-frame='canvas'][data-step='fonts'] .new-game-body {
@@ -595,7 +595,7 @@
     padding-top: 12px;
   }
   .new-game-screen[data-frame='canvas'][data-step='fonts'] .new-game-head h1 {
-    font-size: 22px;
+    font-size: calc(22px * var(--ogm-text-scale, 1));
     line-height: 1;
     text-align: start;
     transform: none;

@@ -28,7 +28,7 @@
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   backdrop-filter: blur(16px) saturate(1.3);
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
@@ -162,7 +162,7 @@
 }
 .cat .new-game-foot .gb.acc {
   flex: 1;
-  font: 600 20px var(--ogm-font-display);
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 .cat .new-game-foot .gb.round {
   width: 56px;

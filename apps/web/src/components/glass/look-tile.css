@@ -27,7 +27,7 @@
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
   background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
   color: var(--acc);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   font-variant-numeric: tabular-nums;
 }
 /* catalogue.css 118, 121-123: the badge's blended rim (--rim 50%, the --board-rim-pill token). */
@@ -94,7 +94,7 @@
   background: var(--card-fill);
 }
 .cat .look .nm {
-  font: 600 17px/1.1 var(--display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.1 var(--display);
   padding: 0 4px;
 }
 .cat .look.on .im {
