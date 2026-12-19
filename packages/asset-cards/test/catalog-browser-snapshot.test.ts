@@ -77,10 +77,14 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   const { root } = await fixture();
   await searchCatalogue(root, { words: 'orc' }, 1);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
-  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
   // A summary written before second-level paths were saved (#3437) must be rebuilt as well.
-  db.prepare("DELETE FROM meta WHERE key = 'browserPathDepth'").run();
+  const shallow = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  shallow.prepare("DELETE FROM meta WHERE key = 'browserPathDepth'").run();
+  shallow.close();
   expect(isCatalogSnapshotPublished(root)).toBe(false);
+  await refreshCatalogSnapshot(root, 0);
+  expect(isCatalogSnapshotPublished(root)).toBe(true);
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
   db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
   db.close();
   expect(openPublishedCatalog(root)).toBeDefined();
