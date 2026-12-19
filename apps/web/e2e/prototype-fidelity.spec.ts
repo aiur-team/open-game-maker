@@ -128,6 +128,7 @@ for (const scenario of scenarios) {
       try {
         await page.setViewportSize(viewport);
         await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
+        await page.route('**/api/v1/me/tasks', (route) => route.fulfill({ json: { tasks: [], incomplete: false } }));
         await page.route('**/api/v1/me/core-commands', (route) =>
           route.fulfill({ json: { commands: [], targets: [] } }),
         );
@@ -253,7 +254,7 @@ async function prepareTitle(app: Page, reference: Page): Promise<Masks> {
   });
   await expect(app.locator('.title-town')).toHaveClass(/\blive\b/, { timeout: 10000 });
   await Promise.all([
-    expect(app.getByRole('button', { name: 'Start', exact: true })).toBeVisible(),
+    expect(app.getByRole('button', { name: 'Play', exact: true })).toBeVisible(),
     expect(reference.locator('#t-start')).toBeVisible(),
   ]);
   await reference.locator('#s-title .t-scene').evaluate((scene) => {
@@ -314,6 +315,7 @@ async function prepareEditor(app: Page, reference: Page): Promise<Masks> {
   await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
   await installAuthRoutes(app, { signedIn: true });
   await installGameApi(app);
+  await app.route('**/api/v1/me/tasks', (route) => route.fulfill({ json: { tasks: [], incomplete: false } }));
   await app.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
   await app.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
   await app.route('**/api/v1/me', (route) =>

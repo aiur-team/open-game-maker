@@ -32,7 +32,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - **Verification and review** use `gm check`, `gm test`, `gm run`, `gm shot`, `gm look`, `gm verify`, `gm qa`,
   `gm perf`, `gm trailer`, `gm live-build` and `gm review post`.
 - **Skill scripts** live under `skills/<skill>/scripts/`. The references under `vendor/` include `threejs`, `phaser`,
-  `gamedev`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
+  `gamedev`, `gamedev-craft`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
 - **Host-only work** includes PC studio renders, local CI, publishing and blob registration. Add an `Executor:`
   entry to the workpad and list the staged files.
 
@@ -445,7 +445,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01
 
-## Agent skills & agent tooling (51)
+## Agent skills & agent tooling (52)
 
 - [agent-sprite-forge (Sprite Forge)](https://github.com/0x0funky/agent-sprite-forge) — Five 2D sprite/map/video/code-art generation skills with scripts · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic skills incl. frontend-design · Apache-2.0 · **in-use** · 2026-10-21 · used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud, skills/vendor/frontend-design
@@ -456,6 +456,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - Compound Engineering skills (ce-brainstorm, ce-plan) — Brainstorm and plan agent skills · ? · **in-use** · 2026-11-19
 - [compound-engineering design-iterator](https://github.com/EveryInc/compound-engineering-plugin) — Design-iterator agent made a skill (capture and compare loop) · MIT · **in-use** · 2026-12-05 · used by ce-design-iterator
 - develop-web-game skill — Web game dev/test skill that gm-verify builds on · ? · **in-use** · 2026-10-21 · used by gm-verify
+- [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · used by skills/vendor/gamedev-craft, role:controls, role:ui, role:qa, role:multiplayer, role:vfx, role:audio (#3436)
 - [its-everdred/skills (research-spike, build-order)](https://github.com/its-everdred/skills) — Kevin's general planning skills research-spike and build-order · MIT · **in-use** · 2026-12-08 · used by gm-research
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) — Design-workflow skill: critique, audit, adapt · Apache-2.0 · **in-use** · 2026-10-21 · used by skills/vendor/impeccable, role:visual
 - [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, skills/vendor/phaser

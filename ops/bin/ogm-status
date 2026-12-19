@@ -2,7 +2,7 @@
 # OGM host status: units, placeholders, listeners, disk, sizes, backup, ingress. Names and sizes only.
 # usage: ogm-status [--json] [--check]
 # exit 0 always; with --check, 1 when a unit failed, a listener is STRAY, a service's built entry is missing or its unit
-# still idles on the placeholder, or the last backup is over 48 h old.
+# still idles on the placeholder, the last backup is over 48 h old, or the running staging tunnel drifts from its template.
 
 set -uo pipefail
 
@@ -117,6 +117,14 @@ if command -v tailscale > /dev/null; then
   out[ingress]=$(tailscale serve status 2>/dev/null | head -n 5) || out[ingress]='not operator'
 else
   out[ingress]='tailscale not found'
+fi
+# The staging tunnel (#3315) must serve exactly ops/cloudflared/config.yml.tmpl; a dashboard override is drift.
+if systemctl --user is-active --quiet ogm-cloudflared.service 2> /dev/null; then
+  tunnel=$("$bin_dir/ogm-tunnel" audit 2>&1) || problems+=("tunnel ingress: ${tunnel%%$'\n'*}")
+  out[ingress]+=$'\n'"$tunnel"
+elif systemctl --user is-enabled --quiet ogm-cloudflared.service 2> /dev/null; then
+  out[ingress]+=$'\n'"tunnel: enabled but not running"
+  problems+=('tunnel enabled but not running: ogm-cloudflared')
 fi
 
 out[problems]=$(printf '%s\n' "${problems[@]}")

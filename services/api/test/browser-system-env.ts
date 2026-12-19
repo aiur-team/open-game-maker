@@ -1,4 +1,5 @@
-export type DirectApiFixture = { origin: string; cookieDomain: string; previewOrigin?: string };
+// `assetOrigin` alone is the proxied public app (#3305): /api and /auth through the app host, bytes on their own origin.
+export type DirectApiFixture = { origin?: string; cookieDomain?: string; previewOrigin?: string; assetOrigin?: string };
 
 export function setBrowserSystemEnv(scratch: string, appOrigin: string, directApi?: DirectApiFixture): () => void {
   const overrides: Record<string, string> = {
@@ -15,6 +16,7 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
     OGM_PUBLIC_API_ORIGIN: directApi?.origin ?? '',
     OGM_AUTH_COOKIE_DOMAIN: directApi?.cookieDomain ?? '',
     OGM_PREVIEW_ORIGINS: directApi?.previewOrigin ?? '',
+    OGM_PUBLIC_ASSET_ORIGIN: directApi?.assetOrigin ?? '',
   };
   // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
   const testEnvironment = process.env;

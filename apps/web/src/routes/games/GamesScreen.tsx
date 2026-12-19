@@ -20,7 +20,7 @@ import {
   type CoverRect,
   type TileRects,
 } from './flip';
-import { GameDetail, gameAccent } from './GameDetail';
+import { GameDetail } from './GameDetail';
 import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
@@ -429,7 +429,6 @@ export function GamesScreen({
                     playTrailer={!autoSpotlight}
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
-                    accent={game.id === selected?.id ? gameAccent(game) : undefined}
                     tile={
                       <>
                         <Tile

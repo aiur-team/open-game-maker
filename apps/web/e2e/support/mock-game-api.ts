@@ -25,6 +25,7 @@ export async function installGameApi(
   page: Page,
   initialDesign?: DesignDoc,
   title = 'Goblin Cellar',
+  gameId = 'game',
 ): Promise<GameApiFixture> {
   let rev = 4;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
@@ -39,13 +40,13 @@ export async function installGameApi(
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.slice('/api/v1'.length);
+    const path = url.pathname.slice('/api/v1'.length).replace(`/games/${gameId}`, '/games/game');
     if (path === '/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (path === '/notifications/stream') return eventStream(route);
     if (path === '/notifications' && request.method() === 'GET') return json(route, []);
     if (path === '/games/game' && request.method() === 'GET') {
       return json(route, {
-        id: 'game',
+        id: gameId,
         ownerId: 'u1',
         title,
         canEdit: true,

@@ -1,0 +1,31 @@
+/* Settings > New tickets (ticket 2158), from SettingsModels2158.dc.html `.sm-pick`, `.lbl`, `.sm-sum` and `.sm-src`. */
+.settings-glass .agent-defaults {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.agent-defaults-label {
+  color: var(--ogm-ink-muted);
+  font: 800 11px/1 var(--ogm-font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.agent-defaults .ogm-glass-segmented {
+  flex-wrap: wrap;
+}
+.agent-defaults > p {
+  margin: 0;
+}
+.agent-defaults-summary {
+  color: var(--ogm-ink-ink-2);
+  font: 700 13px/1.35 var(--ogm-font-body);
+}
+.agent-defaults-summary b {
+  color: var(--ogm-ink-ink);
+}
+.agent-defaults-source {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--ogm-ink-muted);
+  font: 700 11px/1.35 var(--ogm-font-body);
+}

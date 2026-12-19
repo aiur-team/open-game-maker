@@ -326,15 +326,8 @@ export function ActivityScreen() {
       <GlassPinnedNav className="activity-header">
         <GlassOrb
           aria-label="Back"
-          onClick={() =>
-            navigate(
-              location.state?.fromAdmin === true
-                ? '/admin'
-                : location.state?.activityBack === 'games'
-                  ? '/all'
-                  : '/settings',
-            )
-          }
+          /* Activity opens from the menu orb or the Games tracker, not Settings (#3359 hierarchy). */
+          onClick={() => navigate(location.state?.fromAdmin === true ? '/admin' : '/all')}
         >
           <Icon name="caretLeft" />
         </GlassOrb>

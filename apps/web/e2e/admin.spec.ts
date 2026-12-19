@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { artifactShot } from './support/artifact-shot';
+import { taskCommandId, taskItem } from './support/task-fixtures';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -101,7 +102,7 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
-  // Families are gone (core#2272): no Members screen, and Admin > Invites lists play and room invitations to revoke.
+  // Accounts come from the allow list (core#2272): no Members screen; Admin > Invites lists play and room invites.
   await page.goto('/admin/invites?test');
   await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
@@ -161,37 +162,32 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
 });
 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
-// and the family name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
+// and a group name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
 // that it has the progress bar"); nothing fixed in the header (logo, menu, its count) may cover the page title.
 test('keeps the menu orb clear of the admin title on a phone', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
-  await page.route('**/api/v1/me/commands', (route) =>
-    json(route, {
-      commands: [
-        {
-          game_id: ids.game,
-          game_title: game.title,
-          job_id: null,
-          ticket: '86',
-          title: 'Door colour',
-          summary: 'Door colour',
-          command_id: 'd_door_1',
-          decision_id: 'd_door_1',
-          version: 1,
-          question: 'Which colour should the door be?',
-          options: [
-            { id: 'o1', label: 'Gold' },
-            { id: 'o2', label: 'Silver' },
-          ],
-          blocking: false,
-          opened_at: '2026-11-08T01:00:00.000Z',
-          review_number: 1,
-        },
-      ],
-      sessions: [],
-    }),
-  );
+  const command = {
+    game_id: ids.game,
+    game_title: game.title,
+    job_id: null,
+    ticket: '86',
+    title: 'Door colour',
+    summary: 'Door colour',
+    command_id: taskCommandId(500),
+    decision_id: taskCommandId(500),
+    version: 1,
+    question: 'Which colour should the door be?',
+    options: [
+      { id: 'o1', label: 'Gold' },
+      { id: 'o2', label: 'Silver' },
+    ],
+    blocking: false,
+    opened_at: '2026-11-08T01:00:00.000Z',
+    review_number: 1,
+  };
+  await page.route('**/api/v1/me/commands', (route) => json(route, { commands: [command], sessions: [] }));
+  await page.route('**/api/v1/me/tasks', (route) => json(route, { tasks: [taskItem(command)], incomplete: false }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin?test');
   const title = page.getByRole('heading', { level: 1, name: 'Admin' });
@@ -226,7 +222,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await page.goto('/settings');
   expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.locator('.studio-logo')).toBeVisible();
+  await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
 test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => {
@@ -262,16 +258,16 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await page.goto('/settings');
 
   await expectAlignedHeader(page, 'Settings');
-  const displayName = page.getByRole('textbox', { name: 'Name' });
-  await expect(displayName).toHaveValue(ownerName);
-  await expectFlatInput(displayName);
   const left = page.getByRole('group', { name: 'Touch buttons side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: new RegExp(ownerName) }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(ownerName);
   const viewAs = page.getByRole('group', { name: 'View as' });
   await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(viewAs.getByRole('button', { name: 'Maker' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await expectAlignedHeader(page, 'Settings');
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
   await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);

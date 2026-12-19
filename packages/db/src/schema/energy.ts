@@ -74,3 +74,21 @@ export const energyReminders = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.dueAt] }), index('energy_reminders_due').on(table.dueAt)],
 );
+
+// The model, class and effort a creator's new tickets run on (#2158); a null column leaves that choice to aiur.
+export const agentDefaults = sqliteTable(
+  'agent_defaults',
+  {
+    userId: text('user_id').primaryKey(),
+    backend: text('backend').notNull(),
+    model: text('model'),
+    effort: text('effort', { enum: ['low', 'medium', 'high', 'xhigh', 'max'] }),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    check(
+      'agent_defaults_effort',
+      sql`${table.effort} IS NULL OR ${table.effort} IN ('low', 'medium', 'high', 'xhigh', 'max')`,
+    ),
+  ],
+);

@@ -53,7 +53,7 @@ describe('operator game registration', () => {
           .status,
       ).toBe(201);
       const third = { ...body, ownerId: undefined, slug: 'third', repo: { ...body.repo, path: 'games/third' } };
-      // Two owners in the repository and no instance owner: registration never guesses (core#2272: no family owner).
+      // Two owners in the repository and no instance owner: registration never guesses (core#2272).
       expect((await send(third)).status).toBe(409);
       deps.config.instanceOwnerId = X.owner.userId;
       const response = await send(third);

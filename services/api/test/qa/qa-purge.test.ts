@@ -106,7 +106,7 @@ describe('ogm-qa-accounts-purge', () => {
     expect(readdirSync(dir).filter((name) => name.includes('before-qa-purge'))).toEqual([]);
   });
 
-  it('backs up, deletes all but the fixed accounts, their games and sessions, and declines their reports', () => {
+  it('backs up, deletes all but the fixed accounts, their games and sessions, and archives their reports', () => {
     const { dir, run, state, invitations } = seededHost();
     run('--apply');
     expect(invitations()).toEqual(['i_from_qa']);
@@ -114,7 +114,7 @@ describe('ogm-qa-accounts-purge', () => {
       users: ['u_maker', 'u_owner'],
       games: ['g_real'],
       sessions: ['u_owner'],
-      reports: ['declined'],
+      reports: ['archived'],
     });
     expect(readdirSync(dir).filter((name) => name.includes('before-qa-purge'))).not.toEqual([]);
   });

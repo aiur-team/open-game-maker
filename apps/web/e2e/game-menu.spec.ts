@@ -7,7 +7,7 @@ import type { Report } from '../src/features/bug-report/send';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 import { artifactShot } from './support/artifact-shot';
-import { installMenuData } from './support/game-menu-data';
+import { installMenuData, reviewGameId } from './support/game-menu-data';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { messages: Array<{ t: string }>; send(type: string, payload: object): void };
@@ -30,8 +30,8 @@ const viewports = [
   { name: 'landscape', width: 844, height: 390 },
 ];
 
-async function openGame(page: Page, query: string) {
-  await page.goto(`/g/game?${query}`, { waitUntil: 'domcontentloaded' });
+async function openGame(page: Page, query: string, gameId = 'game') {
+  await page.goto(`/g/${gameId}?${query}`, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 60_000 }).toBe('ready');
   await fixtureFrame(page).evaluate(() =>
     (window as Window & { __fixture: FixtureHook }).__fixture.send('load.frame', {}),
@@ -92,10 +92,10 @@ for (const viewport of viewports) {
     test.setTimeout(900_000);
     await page.setViewportSize(viewport);
     await installAuthRoutes(page, { signedIn: true });
-    await installGameApi(page);
-    await installMenuData(page);
+    await installGameApi(page, undefined, 'Goblin Cellar', reviewGameId);
+    await installMenuData(page, reviewGameId);
     await installFrameAssetApi(page);
-    await openGame(page, 'mode=edit&test');
+    await openGame(page, 'mode=edit&test', reviewGameId);
 
     const menu = page.getByRole('button', { name: 'Menu' });
     await expect(menu.locator('.studio-menu-badge')).toBeVisible();

@@ -3,13 +3,16 @@ import { schema } from '@ogm/db';
 import { expect, it, vi } from 'vitest';
 import routes from '../../src/review-rounds/routes.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
+import { deliverySourceMatches } from '../../src/review-rounds/delivery-source.js';
 import { recordOlderFeedback } from '../../src/review-rounds/older-feedback.js';
 import { getRound, postRound } from '../../src/review-rounds/store.js';
 import { ids, world } from '../builds/fixtures.js';
 import { asUser } from '../helpers.js';
+import { configured } from '../commands/review-delivery-fixtures.js';
 
 it('delivers feedback on an older round without advancing or hiding the newer round', async () => {
   const { deps, app } = world();
+  configured(deps, ids.game);
   deps.config.instanceOwnerId = ids.user;
   app.route('/api/v1', routes);
   const base = {
@@ -49,6 +52,7 @@ it('delivers feedback on an older round without advancing or hiding the newer ro
     db: deps.db,
     issues,
     clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: (source, repo, daemon) => deliverySourceMatches(deps, source, repo, daemon),
     log: () => {},
   });
   await sync();

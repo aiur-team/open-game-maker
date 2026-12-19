@@ -1,21 +1,21 @@
 # App and API sign-in origins
 
-The public app serves static files on the app origin. The browser calls the API and auth routes on a separate origin
-on the same HTTPS site. The [public API origin runbook](api-own-origin.md) covers DNS, TLS and deployment settings.
+The public app serves static files on the app origin and proxies `/api/*` and `/auth/*` through Netlify to the API,
+same-site. Asset bytes come from a separate asset origin; the [public app origins runbook](api-own-origin.md) covers
+the settings.
 
 ## Values to copy
 
 | Where | Value |
 | --- | --- |
 | `api.env` | `OGM_APP_ORIGIN=https://<app-host>` for the trusted public app |
-| `api.env` | `OGM_PUBLIC_API_ORIGIN=https://<api-host>` for public API and auth |
-| `api.env` | `OGM_AUTH_COOKIE_DOMAIN=.<site-domain>` for public sessions |
+| `api.env` | `OGM_PUBLIC_ASSET_ORIGIN=https://<tailnet-host>:8443` for game bytes, media and blobs |
 | Better Auth base path | `/auth` |
 | Passkey RP ID | `<app-host>` (host of `OGM_APP_ORIGIN`) |
 | `/.well-known/webauthn` | generated on the app from `OGM_WEB_PREVIEW_ORIGIN` so preview can use the app's passkeys |
 | Google authorized JavaScript origin | `https://<app-host>` |
-| Google authorized redirect URI | `https://<api-host>/auth/callback/google` |
-| Magic link | `https://<api-host>/auth/magic-link/verify?token=…` (15 min, one use) |
+| Google authorized redirect URI | `https://<app-host>/auth/callback/google` |
+| Magic link | `https://<app-host>/auth/magic-link/verify?token=…` (15 min, one use) |
 | Sign-in code | Six digits from the same email (15 min, one use, three tries) |
 
 Google is available when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. With Google disabled, players can
@@ -33,15 +33,15 @@ printed in a log.
    allow-list at `/admin/users` still decides on top of that.
 4. **Data access**: keep the default `openid`, `email` and `profile` scopes; add nothing else.
 5. **Clients → Create client → Web application**. Add the app origin as an authorized JavaScript origin and the
-   API callback URL as an authorized redirect URI.
+   app's `/auth/callback/google` URL as an authorized redirect URI.
 6. On the API host, edit `~/.config/ogm/env/api.env` (mode `0600`) and set `GOOGLE_CLIENT_ID` and
    `GOOGLE_CLIENT_SECRET` from the client's download. Nothing goes in `web.env` or Netlify: the web app asks the API
    (`GET /auth/providers`) whether Google is on.
 7. `systemctl --user restart ogm-api`, then check `journalctl --user -u ogm-api -n 50` shows `auth-ready` with
-   `"google":true` and `curl -s https://<api-host>/auth/providers` lists `google`.
+   `"google":true` and `curl -s https://<app-host>/auth/providers` lists `google`.
 
-The app starts the Google flow on the API origin. Google returns to that API, which sets the session and redirects
-to the app. An address outside the allowlist is sent back to Sign-in with an error and gets no account or session.
+The app starts the Google flow through its `/auth` proxy. Google returns there, and the API sets the session and
+redirects to the app. An address outside the allowlist is sent back to Sign-in with an error and gets no account or session.
 
 ## Signing in from a home-screen app, and the preview
 
@@ -55,9 +55,8 @@ listed origin can ask for the app's passkeys, so list only origins this host ser
 
 ## Cookies
 
-Public sessions use a seven-day `Secure`, `HttpOnly`, `SameSite=Lax` cookie renewed daily and scoped to
-`OGM_AUTH_COOKIE_DOMAIN`. Existing app host-only sessions may need to sign in again after the change. Tailnet preview
-sessions remain host-only.
+Public sessions use a seven-day `Secure`, `HttpOnly`, `SameSite=Lax` cookie renewed daily. It is host-only on the app
+host, which the `/auth` proxy makes first-party. Tailnet preview sessions remain host-only on the preview.
 
 ## Sockets
 
@@ -91,8 +90,8 @@ data. After the API is live, deploy the web app and confirm Start opens email si
 ## iPhone check (after OGM-006 and OGM-070 are live)
 
 1. Open the app in Safari, press Start, and sign in with a magic link or **Continue with Google** using an allowed
-   address. Open Games and play a published game. Confirm the browser fetched game bytes from the API origin.
-2. Register a passkey, sign out, then sign in with the passkey. Check that the API sets the secure, same-site cookie
-   with the configured domain.
+   address. Open Games and play a published game. Confirm the browser fetched game bytes from the asset origin and
+   nothing under `/api/v1/artifacts/*bytes*`, `/api/v1/artifacts/media` or `/blobs` from the app host.
+2. Register a passkey, sign out, then sign in with the passkey. Reload and check that the session persists.
 3. On the tailnet, repeat sign-in on the preview with the emailed code and passkey. Confirm the requests and session
    cookie stay on the preview origin.

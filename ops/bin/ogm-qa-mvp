@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# MVP post-deploy check (#3430): after each tailnet preview deploy, play the MVP path on the preview and report one line
+# per item. `ogm-web-preview ensure` queues it in ogm-games.slice (4 GB cap) once a new preview build is live.
+#
+# usage: ogm-qa-mvp <sha> [--repo <checkout>] [--attention <file>]
+#
+#   <sha>        the 40-character SHA the preview serves (its /ogm-build.json)
+#   --repo       the checkout whose gm CLI and ops scripts run the checks (default: this script's repository)
+#   --attention  the Executor inbox; gets one summary line (default: $OGM_QA_ATTENTION, else the hook's attention-path)
+#
+# Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
+# iPhone WebKit and Android Chromium), chat replies on the Executor, editor and ticket surfaces, dictation and Talk in
+# Chromium and WebKit, two-way voice to the isolated Executor, New Game preflight, and the release checklist cases that
+# have no check yet (create-edit-play, a delayed chat reply, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
+# $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
+# files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
+# One report per SHA; a run whose SHA the preview no longer serves stops without one.
+#
+# exit 0 every item passed (or nothing to do); 1 an item failed or was unchecked; 64 bad usage.
+
+set -uo pipefail
+
+usage() {
+  printf 'usage: ogm-qa-mvp <sha> [--repo <checkout>] [--attention <file>]\n' >&2
+  exit 64
+}
+
+ops_bin=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$ops_bin/../.." && pwd)
+attention=${OGM_QA_ATTENTION:-}
+sha=
+while (($#)); do
+  case $1 in
+    --repo | --attention)
+      [[ $# -ge 2 ]] || usage
+      declare "${1#--}=$2"
+      shift 2
+      ;;
+    -*) usage ;;
+    *)
+      [[ -z $sha ]] || usage
+      sha=$1
+      shift
+      ;;
+  esac
+done
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+repo=$(cd -- "$repo" 2> /dev/null && pwd) || usage
+
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+[[ -n $attention || ! -f $qa_root/attention-path ]] || IFS= read -r attention < "$qa_root/attention-path" || :
+short=${sha:0:12}
+out=$qa_root/mvp/$short
+report=$out/report.md
+bin=${OGM_QA_MVP_BIN:-$repo/ops/bin}
+gm=${OGM_QA_GM:-node $repo/packages/gm-cli/dist/index.js}
+gh_cmd=${OGM_QA_GH:-gh}
+limit=${OGM_QA_TIMEOUT_SEC:-1800}
+
+# Read one value by name; the env files hold secrets, so never source them.
+value() {
+  grep -E "^$2=" "$env_dir/$1.env" 2> /dev/null | tail -n 1 | cut -d= -f2- | tr -d "\"'" | xargs || true
+}
+
+mkdir -p "$qa_root/mvp" || exit 64
+# One run at a time; a queued run for an older deploy waits here and then finds itself superseded.
+exec 9> "$qa_root/mvp/.lock"
+flock 9
+if [[ -s $report ]]; then
+  printf 'ogm-qa-mvp: %s already reported: %s\n' "$short" "$report"
+  exit 0
+fi
+origin=$(env -u OGM_QA_ALLOW_PUBLIC "$bin/ogm-qa-origin") || {
+  printf 'ogm-qa-mvp: no tailnet preview origin configured\n' >&2
+  exit 1
+}
+served=$(curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origin/ogm-build.json" |
+  node -e 'try { console.log(JSON.parse(require("node:fs").readFileSync(0, "utf8")).sha ?? "") } catch {}')
+# A newer deploy owns the report; an unreachable preview is a failure of this one.
+if [[ -n $served && $served != "$sha" ]]; then
+  printf 'ogm-qa-mvp: preview serves %s, not %s; superseded\n' "$served" "$sha"
+  exit 0
+fi
+
+logs=$out/logs
+mkdir -p "$logs" || exit 64
+rows=$out/rows.tsv
+: > "$rows"
+started=$(date -u +%FT%TZ)
+
+# The public repository and the inbox never get a host name or a home path.
+# Logs name the host on other ports and bare, so the host itself is redacted, and any tailnet name.
+host=${origin#*://}
+host=${host%%[:/]*}
+redact() {
+  sed -E -e "s#https?://$host(:[0-9]+)?#<preview>#g" -e "s#$host#<host>#g" -e 's#[[:alnum:].-]+\.ts\.net#<host>#g' \
+    -e "s#$HOME#~#g" -e 's#[[:alnum:]._+-]+@[[:alnum:].-]+#<account>#g'
+}
+
+summary() {
+  grep -vE '^(exit=[0-9]+ |\(node|\(Use `node|$)' "$1" 2> /dev/null | tail -n 6 | paste -sd ';' | sed 's/;/; /g' |
+    redact | tr '\t|' '  ' | cut -c1-400
+}
+
+# item exit-mapping command...: 0 pass; 75 (host busy), 3 (gm: timed out; game health: no access) and a wall-clock
+# kill (124, 137) unchecked, game health's 2 (incomplete) too; anything else fails.
+check() {
+  local item=$1 kind=$2 log=$logs/$1.log result=fail rc
+  shift 2
+  (cd "$repo" && timeout --kill-after=30 "$limit" "$@") > "$log" 2>&1
+  rc=$?
+  if ((rc == 0)); then
+    result=pass
+  elif ((rc == 75 || rc == 3 || rc == 124 || rc == 137)) || [[ $kind == health && $rc == 2 ]]; then
+    result=unchecked
+  fi
+  printf '%s\t%s\t%s\n' "$item" "$result" "$(summary "$log")" >> "$rows"
+}
+
+unchecked() {
+  printf '%s\tunchecked\t%s\n' "$1" "$2" >> "$rows"
+}
+
+if [[ -z $served ]]; then
+  printf 'preview\tfail\tthe preview did not serve /ogm-build.json\n' >> "$rows"
+else
+  evidence=$repo/assets-local/review/app/mvp/$short
+  # The maker session, and fresh role sessions for game health and the catalogue owner browse: an unexpired role
+  # session can still be refused (401), and only a new one recovers it.
+  check session plain bash -c '"$1/ogm-qa-session" && "$1/ogm-qa-health-sessions"' _ "$bin"
+  check catalogue plain $gm qa catalogue-check --browse-only
+  check blobs health "$bin/ogm-qa-game-health" --repo "$repo" --game blobs
+  check goblin-cellar health "$bin/ogm-qa-game-health" --repo "$repo" --game goblin-cellar
+  check chat-executor plain $gm qa chat-e2e executor --sha "$sha" --out "$evidence/chat-executor"
+  qa_game=$(value qa OGM_QA_GAME_ID)
+  if [[ -n $qa_game ]]; then
+    check chat-editor plain $gm qa chat-e2e editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
+    chat_ticket=$(value qa-hook OGM_QA_MVP_CHAT_TICKET)
+    if [[ -n $chat_ticket ]]; then
+      check chat-ticket plain $gm qa chat-e2e ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
+        --out "$evidence/chat-ticket"
+    else
+      unchecked chat-ticket 'set OGM_QA_MVP_CHAT_TICKET in qa-hook.env to a running QA ticket'
+    fi
+  else
+    unchecked chat-editor 'no QA game; run ops/bin/ogm-qa-session'
+    unchecked chat-ticket 'no QA game; run ops/bin/ogm-qa-session'
+  fi
+  for browser in chromium webkit; do
+    check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
+      --out "$evidence/voice-$browser"
+  done
+  # Two-way voice to the isolated Executor is a separate path from build Talk (release checklist, 2026-12-18).
+  check voice-executor plain $gm qa voice-e2e --target executor --origin "$origin" --sha "$sha" \
+    --out "$evidence/voice-executor"
+  check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
+  unchecked create-edit-play 'no automated create, edit and play check exists yet'
+  # Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
+  unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
+  unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
+  unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
+fi
+
+{
+  printf '# MVP preview check %s\n\n' "$short"
+  printf 'Preview `%s`, checks from `%s`, started %s, finished %s. Logs: `%s`.\n\n' "$sha" \
+    "$(git -C "$repo" rev-parse --short=12 HEAD 2> /dev/null)" "$started" "$(date -u +%FT%TZ)" "$logs"
+  awk -F'\t' '{ printf "- %s %s: %s\n", $2, $1, ($3 == "" ? "-" : $3) }' "$rows"
+} | sed "s#$HOME#~#g" > "$report"
+cat "$report"
+
+line=$(awk -F'\t' '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $1, $2 }' "$rows")
+[[ -z $attention ]] || printf '%s MVP preview %s: %s; report %s\n' "$(date -u +%FT%TZ)" "$short" "$line" \
+  "${report/#$HOME/\~}" >> "$attention"
+
+# File or update one issue per failing item, in the checkout's repository.
+while IFS=$'\t' read -r item result detail; do
+  [[ $result == fail ]] || continue
+  title="MVP preview check fails: $item"
+  body=$(printf 'Preview `%s` failed `%s` (#3430).\n\n%s\n\nReport: `%s`; log: `%s`.\n' "$sha" "$item" \
+    "${detail:-no output}" "${report/#$HOME/\~}" "${logs/#$HOME/\~}/$item.log")
+  # A failed lookup is not "no issue": skip rather than file a duplicate.
+  found=$(cd "$repo" && $gh_cmd issue list --state open --search "\"$title\" in:title" --json number,title \
+    --jq ".[] | select(.title == \"$title\") | .number" 2>> "$logs/issues.log") || {
+    printf 'ogm-qa-mvp: could not look up the issue for %s\n' "$item" >&2
+    continue
+  }
+  number=${found%%$'\n'*}
+  if [[ -n $number ]]; then
+    (cd "$repo" && $gh_cmd issue comment "$number" --body "$body") > /dev/null 2>> "$logs/issues.log" ||
+      printf 'ogm-qa-mvp: could not comment on #%s for %s\n' "$number" "$item" >&2
+  else
+    (cd "$repo" && $gh_cmd issue create --title "$title" --label needs-triage --label agent:parked --body "$body") \
+      > /dev/null 2>> "$logs/issues.log" || printf 'ogm-qa-mvp: could not file an issue for %s\n' "$item" >&2
+  fi
+done < "$rows"
+
+! awk -F'\t' '$2 != "pass" { bad = 1 } END { exit !bad }' "$rows"

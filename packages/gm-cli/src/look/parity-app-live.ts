@@ -171,6 +171,7 @@ export async function captureApp(
           '/api/v1/games': { games: [] },
           '/api/v1/me/commands': { commands: [], question_sessions: [] },
           '/api/v1/me/core-commands': { commands: [], targets: [] },
+          '/api/v1/me/tasks': { tasks: [], incomplete: false },
           '/api/v1/me/executor/thread': {},
           '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
           '/api/v1/notifications': [],
@@ -235,8 +236,7 @@ export async function captureApp(
         );
       }
     });
-    // Fix Date while leaving timers and animation frames running for React's scheduler.
-    await context.clock.setFixedTime(time);
+    await context.clock.setFixedTime(time); // Keep timers and animation frames running for React's scheduler.
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (!response?.ok()) throw new Error(`app navigation failed (${response?.status() ?? 'no response'})`);

@@ -5,19 +5,9 @@ import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { renderRedirects } from '../../tools/redirects.mjs';
-
 const publicFile = (name: string) => readFileSync(resolve(process.cwd(), 'public', name), 'utf8');
 
 describe('Netlify static configuration', () => {
-  it('serves app routes through the SPA fallback with only host-alias redirects', () => {
-    expect(renderRedirects('https://app.example.test', ['https://alias.example.test'])).toBe(
-      'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n' +
-        'https://alias.example.test/*  https://app.example.test/:splat  301!\n' +
-        '/*  /index.html  200\n',
-    );
-  });
-
   it('publishes the app domain, not the marketing site at the bare domain, as the canonical and Open Graph URL', () => {
     const index = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 
