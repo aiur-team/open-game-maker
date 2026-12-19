@@ -123,6 +123,21 @@ export function healthFrameReady(
 }
 
 /** Recognize read-only probes that legitimately fail for this session and game. */
+/** Agent routes a maker or admin health session, which has no agent proof, reads and is refused fresh_sign_in_required. */
+export function healthFreshSignInPath(pathname: string, gameId: string): boolean {
+  return (
+    [
+      '/api/v1/me/core-commands',
+      '/api/v1/me/executor/thread',
+      '/api/v1/jobs',
+      '/api/v1/energy',
+      `/api/v1/games/${gameId}/commands`,
+    ].includes(pathname) ||
+    /* The notification feed polls every visible game's rounds and previews (#3486). */
+    /^\/api\/v1\/games\/[^/]+\/(?:review-rounds|previews)$/u.test(pathname)
+  );
+}
+
 export function expectedHealthHttpError(
   role: string,
   method: string,
@@ -143,13 +158,7 @@ export function expectedHealthHttpError(
         method === 'GET' &&
         status === 401 &&
         errorCode === 'fresh_sign_in_required' &&
-        [
-          '/api/v1/me/core-commands',
-          '/api/v1/me/executor/thread',
-          '/api/v1/jobs',
-          '/api/v1/energy',
-          `/api/v1/games/${gameId}/commands`,
-        ].includes(url.pathname)) ||
+        healthFreshSignInPath(url.pathname, gameId)) ||
         (method === 'POST' &&
           status === 403 &&
           actualRole === 'qa' &&
@@ -164,6 +173,22 @@ export function expectedHealthHttpError(
   } catch {
     return false;
   }
+}
+
+export const USER_AGENTS = {
+  iphone:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  android:
+    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+} as const;
+
+/**
+ * Chromium's gl-egl backend falls back to SwiftShader on the host's Intel GPU, where a three.js game such as Goblin
+ * Cellar draws about one frame a second and every canvas capture times out. ANGLE on Vulkan reaches the GPU (#3486);
+ * without a usable GPU it falls back to SwiftShader as before. Software GL keeps SwiftShader on purpose.
+ */
+export function healthChromiumArgs(software: boolean, extra: readonly string[] = []): string[] {
+  return [...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']), ...extra];
 }
 
 export function redactHealthText(value: string): string {
