@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import type { AiurClient } from '@ogm/aiur-client';
 import { makeDeps } from '../helpers.js';
+import { configured } from './review-delivery-fixtures.js';
 import {
   coreReviewHistory,
   deliverReview,
@@ -9,7 +10,7 @@ import {
 } from '../../src/commands/review-delivery.js';
 
 it('recovers unambiguous core choices from the stored review and scopes them to the ticket', async () => {
-  const deps = makeDeps();
+  const deps = configured(makeDeps());
   deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
   deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:in-progress']);
   const core: ReviewDelivery = {
