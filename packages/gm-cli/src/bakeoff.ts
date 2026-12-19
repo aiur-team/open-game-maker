@@ -247,25 +247,30 @@ const MEDIA: Record<string, string> = {
  * the arm's folder), labelled with its metrics row, and the table with the spend line as its notes.
  */
 export function reviewCard(bakeoff: Bakeoff) {
-  const media = bakeoff.arms.flatMap((arm) =>
-    !('outputs' in arm)
-      ? []
-      : arm.outputs
-          .filter((output) => output.card && MEDIA[extname(output.path).toLowerCase()])
-          .map((output) => ({
-            file: resolve(bakeoff.dir, arm.arm, output.path),
-            kind: MEDIA[extname(output.path).toLowerCase()]!,
-            label: `${arm.arm} · ${metricsRow(arm)}`,
-          })),
-  );
+  const problems: string[] = [];
+  const ran = bakeoff.arms.flatMap((arm) => ('outputs' in arm ? [arm] : []));
+  const media = ran.flatMap((arm) => {
+    const items = arm.outputs
+      .filter((output) => output.card && MEDIA[extname(output.path).toLowerCase()])
+      .map((output) => ({
+        file: resolve(bakeoff.dir, arm.arm, output.path),
+        kind: MEDIA[extname(output.path).toLowerCase()]!,
+        label: `${arm.arm} · ${metricsRow(arm)}`,
+      }));
+    /* An ok arm without media on the card would be an option the reviewer cannot see. */
+    if (arm.status === 'ok' && items.length === 0) problems.push(`${arm.arm}: no "card": true image or video output`);
+    for (const item of items) if (!existsSync(item.file)) problems.push(`${arm.arm}: ${item.file} does not exist`);
+    return items;
+  });
+  if (problems.length > 0) throw new BakeoffError(problems.join('\n'));
   return {
     title: bakeoff.spec.title,
     kind: 'mock',
     phase: 'mock',
     round: 'bake-off',
-    options: bakeoff.arms.filter((arm) => arm.status === 'ok').map((arm) => arm.arm),
+    options: ran.filter((arm) => arm.status === 'ok').map((arm) => arm.arm),
     notes: markdownTable(bakeoff),
     media,
-    ai_generated: bakeoff.arms.some((arm) => arm.tools.some((tool) => tool.labels.ai_generated)),
+    ai_generated: ran.some((arm) => arm.tools.some((tool) => tool.labels.ai_generated)),
   };
 }

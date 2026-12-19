@@ -150,8 +150,16 @@ it('refuses a table whose real spend passed the bake-off budget', async () => {
   expect(result.error).toContain('passed the bake-off budget 0 USD');
 });
 
+function withMedia(dir: string, ...arms: string[]) {
+  for (const arm of arms) {
+    mkdirSync(join(dir, arm, 'out'), { recursive: true });
+    writeFileSync(join(dir, arm, 'out/boss.png'), 'png');
+  }
+  return dir;
+}
+
 it('writes one card with each arm’s media labelled by its metrics row', async () => {
-  const dir = bakeoff([trellis, codex, tripo]);
+  const dir = withMedia(bakeoff([trellis, codex, tripo]), 'trellis', 'codex-code');
   const result = await table(dir, { card: 'card.json' });
   expect(result.error).toBe('');
   const card = JSON.parse(readFileSync(join(dir, 'card.json'), 'utf8')) as {
@@ -168,4 +176,26 @@ it('writes one card with each arm’s media labelled by its metrics row', async 
   expect(card.options).toEqual(['codex-code', 'trellis']);
   expect(card.notes).toContain('Spend: $0.02 of $2.00 budget');
   expect(card.ai_generated).toBe(true);
+});
+
+it('refuses a card on which an ok arm would show no media', async () => {
+  const dir = withMedia(
+    bakeoff([trellis, { ...codex, outputs: [{ path: 'out/boss.glb', format: 'glb', access: 'editable' }] }]),
+    'trellis',
+  );
+  const missing = await table(bakeoff([trellis]), { card: 'card.json' });
+  const noMedia = await table(dir, { card: 'card.json' });
+  expect(missing.error).toMatch(/trellis: .*out\/boss\.png does not exist/u);
+  expect(noMedia.error).toContain('codex-code: no "card": true image or video output');
+});
+
+it('refuses a bake-off without bakeoff.json, with no arms, or with an arm filed under another name', async () => {
+  const noSpec = tempDir('gm-bakeoff-');
+  mkdirSync(join(noSpec, 'trellis'));
+  expect((await table(noSpec)).error).toContain('bakeoff.json is missing');
+  expect((await table(bakeoff([]))).error).toContain('has no arm folders');
+  const renamed = bakeoff([trellis]);
+  mkdirSync(join(renamed, 'other'));
+  writeFileSync(join(renamed, 'other', 'arm.json'), JSON.stringify(codex));
+  expect((await table(renamed)).error).toContain('other: arm is "codex-code"');
 });

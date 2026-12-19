@@ -54,5 +54,6 @@ A domain record such as gpu-bakeoff's `recipe.json` is a superset: it carries th
 | `outputs[]` | `path` (relative to the arm folder), `format`, `access`: `editable` (a mesh or code we own and can change), `locked` or `hosted-only`. `card: true` puts a png, jpg, webp, gif, mp4 or webm on the card. |
 | `tradeoffs` | One or two lines a reviewer weighs: "fastest, primitives only, no UV texture". Add the domain score here. |
 
-`skipped` and `needs-kevin` arms carry `model`, `tools`, `cost_usd` and `reason` only. Real spend on the card counts
+`skipped` and `needs-kevin` arms carry `arm`, `status`, `reason`, `model`, `tools`, `cost_usd` and an optional
+`tradeoffs` only, for example `"cost_usd": { "usd": 0.3, "basis": "quote", "source": "fal pricing page" }`. Real spend on the card counts
 `api` arms that ran; it must stay within `budget_usd` in `bakeoff.json`.

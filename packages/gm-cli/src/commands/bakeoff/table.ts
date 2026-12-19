@@ -14,20 +14,21 @@ export const command: GmCommand = {
   async run(ctx, args, flags) {
     if (args.length !== 1) throw new UsageError('provide the bake-off directory', 'gm help bakeoff table');
     let bakeoff;
+    let card;
     try {
       bakeoff = readBakeoff(resolve(ctx.cwd, args[0]!));
+      const total = spend(bakeoff);
+      if (total.real_usd > total.budget_usd)
+        throw new BakeoffError(`real spend ${total.real_usd} USD passed the bake-off budget ${total.budget_usd} USD`);
+      if (typeof flags.card === 'string') card = reviewCard(bakeoff);
     } catch (error) {
       if (error instanceof BakeoffError) throw new CommandError(error.message);
       throw error;
     }
-    const total = spend(bakeoff);
-    if (total.real_usd > total.budget_usd)
-      throw new CommandError(`real spend ${total.real_usd} USD passed the bake-off budget ${total.budget_usd} USD`);
-    if (typeof flags.card === 'string')
-      writeFileSync(resolve(ctx.cwd, flags.card), `${JSON.stringify(reviewCard(bakeoff), null, 1)}\n`);
+    if (card) writeFileSync(resolve(ctx.cwd, flags.card as string), `${JSON.stringify(card, null, 1)}\n`);
     ctx.out(
       ctx.json
-        ? JSON.stringify({ title: bakeoff.spec.title, arms: bakeoff.arms, spend: total })
+        ? JSON.stringify({ title: bakeoff.spec.title, arms: bakeoff.arms, spend: spend(bakeoff) })
         : markdownTable(bakeoff),
     );
     return EXIT.ok;
