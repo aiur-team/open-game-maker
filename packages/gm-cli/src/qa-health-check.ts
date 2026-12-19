@@ -122,7 +122,6 @@ export function healthFrameReady(
   );
 }
 
-/** Recognize read-only probes that legitimately fail for this session and game. */
 /** Agent routes a maker or admin health session, which has no agent proof, reads and is refused fresh_sign_in_required. */
 export function healthFreshSignInPath(pathname: string, gameId: string): boolean {
   return (
@@ -138,6 +137,7 @@ export function healthFreshSignInPath(pathname: string, gameId: string): boolean
   );
 }
 
+/** Recognize read-only probes that legitimately fail for this session and game. */
 export function expectedHealthHttpError(
   role: string,
   method: string,
