@@ -1,3 +1,5 @@
+import { qaNetworkReason } from './qa-deployment.js';
+
 const THREAD_PATH = '/api/v1/me/executor/thread';
 
 /** A check that could not run here: `gm` exits 3 and ogm-qa-mvp reports the row unchecked, never failed. */
@@ -12,6 +14,8 @@ export async function requireExecutorThread(origin: string, qa: Record<string, s
     headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
+  }).catch((error: unknown) => {
+    throw new Error(`could not reach the Executor thread (${qaNetworkReason(error)})`, { cause: error });
   });
   if (response.status === 403)
     throw new CheckUnavailable('unchecked: the QA session does not own this instance (Executor thread 403)');

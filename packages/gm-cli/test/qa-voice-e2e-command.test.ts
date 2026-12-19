@@ -5,7 +5,11 @@ import { command } from '../src/commands/qa/voice-e2e.js';
 import { parseFlags } from '../src/flags.js';
 import { tempDir } from './helpers.js';
 
-const { voiceE2e, release } = vi.hoisted(() => ({ voiceE2e: vi.fn(), release: vi.fn() }));
+const { voiceE2e, executorVoiceE2e, release } = vi.hoisted(() => ({
+  voiceE2e: vi.fn(),
+  executorVoiceE2e: vi.fn(),
+  release: vi.fn(),
+}));
 
 vi.mock('@ogm/gm-verify', async (original) => ({
   ...(await original<typeof import('@ogm/gm-verify')>()),
@@ -22,6 +26,10 @@ vi.mock('../src/qa.js', async (original) => {
 vi.mock('../src/qa-voice-e2e.js', async (original) => ({
   ...(await original<typeof import('../src/qa-voice-e2e.js')>()),
   voiceE2e,
+}));
+vi.mock('../src/qa-executor-voice.js', async (original) => ({
+  ...(await original<typeof import('../src/qa-executor-voice.js')>()),
+  executorVoiceE2e,
 }));
 
 const preview = 'https://preview.example.test';
@@ -188,4 +196,46 @@ it('fails the Executor target when its thread is unavailable for another reason'
 
   expect(code).toBe(1);
   expect(err.join('\n')).toContain('Executor thread returned 503');
+});
+
+it('runs the Executor browser check once the thread opens for the QA session', async () => {
+  const fetcher = vi.fn(async () => Response.json({ sha }));
+  vi.stubGlobal('fetch', fetcher);
+  executorVoiceE2e.mockResolvedValue({
+    steps: ['executor-text', 'executor-dictation', 'executor-two-way'].map((name) => ({ name, ok: true })),
+    cost: voiceResult.cost,
+    stills: [],
+  });
+
+  const { code } = await voiceCommand('--target', 'executor');
+
+  expect(code).toBe(0);
+  expect(fetcher).toHaveBeenCalledWith(`${preview}/api/v1/me/executor/thread`, expect.anything());
+  expect(executorVoiceE2e).toHaveBeenCalledOnce();
+});
+
+it('never probes the Executor thread for the build target', async () => {
+  const fetcher = vi.fn(async () => Response.json({ sha }));
+  vi.stubGlobal('fetch', fetcher);
+
+  await voiceCommand();
+
+  expect(fetcher).not.toHaveBeenCalledWith(`${preview}/api/v1/me/executor/thread`, expect.anything());
+});
+
+it('fails the Executor target when its thread cannot be reached', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.endsWith('/api/v1/me/executor/thread'))
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+      return Response.json({ sha });
+    }),
+  );
+
+  const { code, err } = await voiceCommand('--target', 'executor');
+
+  expect(code).toBe(1);
+  expect(err.join('\n')).toContain('could not reach the Executor thread (ECONNRESET)');
+  expect(executorVoiceE2e).not.toHaveBeenCalled();
 });
