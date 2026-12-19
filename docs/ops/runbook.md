@@ -141,6 +141,9 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
 hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
 hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
+The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
+plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
+starting a New Game draft returns 503 `draft_scope_unavailable`.
 
 While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
 each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same

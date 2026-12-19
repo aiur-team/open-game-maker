@@ -1,0 +1,99 @@
+import { createHash } from 'node:crypto';
+
+import { ScopeChoices } from '@ogm/contracts';
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
+
+import type { AppDeps } from '../app/types.js';
+import { getChatRuntime } from '../build-chat/routes.js';
+import { insertChatRow, listSince, markMirror, type ChatRow } from '../build-chat/store.js';
+import { APOLOGY } from '../game-conversation/headless.js';
+import type { DraftTurn } from './draft-conversation.js';
+import { gameDrafts } from './drafts.js';
+
+// Same deadline as a game chat turn (#3429): the backend fallback and the parse retry fit inside it.
+const TURN_TIMEOUT_MS = 60_000;
+// A turn is at most two capped CLI calls (an answer and one parse retry), $0.05 each.
+export const DRAFT_TURN_MAX_MICRO_USD = 100_000;
+export const DRAFT_LIMIT_TEXT = "That's as far as this chat can go. Start a new game to keep talking.";
+const ROW_LIMIT = 200;
+
+// A hyphenated id: shownInChat hides the unhyphenated ids of the old aiur transcript copies.
+function replyId(source: string): string {
+  const hex = createHash('sha256').update(`draft-reply\0${source}`).digest('hex').slice(0, 32);
+  return `m_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const chains = new WeakMap<AppDeps, Map<string, Promise<void>>>();
+
+/** Queues the draft's next assistant turn; turns of one draft run one at a time, in order. */
+export function scheduleDraftTurn(deps: AppDeps, draftId: string): Promise<void> {
+  let byDraft = chains.get(deps);
+  if (!byDraft) chains.set(deps, (byDraft = new Map()));
+  const next = (byDraft.get(draftId) ?? Promise.resolve())
+    .then(() => answerDraft(deps, draftId))
+    .catch((error: unknown) => deps.log({ event: 'draft-scope-turn-failed', draftId, error: (error as Error).name }));
+  byDraft.set(draftId, next);
+  void next.then(() => {
+    if (byDraft.get(draftId) === next) byDraft.delete(draftId);
+  });
+  return next;
+}
+
+/**
+ * The chat mirror's hand-off for a ticketless draft: the creator's row is stored and accepted here, then answered
+ * by the next queued turn. False when the row is not a draft message this API can answer.
+ */
+export function acceptDraftMessage(deps: AppDeps, row: ChatRow): boolean {
+  if (!deps.draftConversation || !row.jobId.startsWith('draft:')) return false;
+  markMirror(deps.sqlite, row.id, 'sent');
+  void scheduleDraftTurn(deps, row.jobId.slice('draft:'.length));
+  return true;
+}
+
+function conversation(rows: ChatRow[]): DraftTurn[] {
+  return rows.flatMap((row): DraftTurn[] => {
+    if (row.kind !== 'text' || !row.text) return [];
+    if (row.actor === 'creator' && row.mirrorState === 'sent') return [{ who: 'creator', text: row.text }];
+    return row.actor === 'agent' ? [{ who: 'assistant', text: row.text }] : [];
+  });
+}
+
+async function answerDraft(deps: AppDeps, draftId: string): Promise<void> {
+  const draft = gameDrafts.get(deps.db, draftId);
+  const answerer = deps.draftConversation;
+  if (!draft || draft.status !== 'open' || !answerer) return;
+  const jobId = `draft:${draftId}`;
+  const rows = listSince(deps.sqlite, jobId, 0, ROW_LIMIT);
+  const lastCreator = rows.filter((row) => row.actor === 'creator' && row.mirrorState === 'sent').at(-1);
+  const id = replyId(lastCreator?.id ?? draftId);
+  if (rows.some((row) => row.id === id)) return;
+  const say = (text: string) => {
+    const { inserted } = insertChatRow(deps.sqlite, { id, jobId, actor: 'agent', kind: 'text', text });
+    if (inserted) getChatRuntime(deps).hub.publish(jobId);
+  };
+  const budget = deps.db.select().from(schema.draftBudget).where(eq(schema.draftBudget.draftId, draftId)).get();
+  const answered = rows.filter((row) => row.actor === 'agent').length;
+  if (!budget || budget.settledAt !== null) return;
+  if ((answered + 1) * DRAFT_TURN_MAX_MICRO_USD > budget.capMicroUsd) return say(DRAFT_LIMIT_TEXT);
+  let reply;
+  try {
+    reply = await answerer.answer({
+      choices: ScopeChoices.parse(JSON.parse(draft.choices)),
+      turns: conversation(rows),
+      signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+      charge: (microUsd) => deps.log({ event: 'draft-scope-turn-charged', draftId, microUsd: Math.round(microUsd) }),
+    });
+  } catch (error) {
+    deps.log({ event: 'draft-scope-turn-failed', draftId, error: (error as Error).name });
+    reply = { reply: APOLOGY };
+  }
+  // The creator may have left while the model answered.
+  const latest = gameDrafts.get(deps.db, draftId);
+  if (!latest || latest.status !== 'open') return;
+  if (reply.scope) {
+    // agree keeps its own checks: this draft's session, the next revision, and a draft that is still open.
+    gameDrafts.agree(deps.db, draftId, { ...reply.scope, session_id: draftId, revision: latest.revision + 1 });
+  }
+  say(reply.reply);
+}

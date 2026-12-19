@@ -52,22 +52,22 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
     async get(jobId) {
       const row = db.select(selection).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
       if (row) return toChatJob(withDaemon(row));
+      if (!jobId.startsWith('draft:')) return null;
       const draft = db
         .select()
         .from(schema.gameDrafts)
-        .where(eq(schema.gameDrafts.id, jobId.replace(/^draft:/u, '')))
+        .where(eq(schema.gameDrafts.id, jobId.slice('draft:'.length)))
         .get();
-      if (!draft || !draft.ticketRepo || draft.ticketNumber === null || draft.status === 'abandoned') return null;
+      if (!draft || draft.status === 'abandoned') return null;
+      // A draft has no ticket since #3435 (the API answers it); only an older draft still talks to its aiur ticket.
+      const daemon = draft.ticketRepo && draft.ticketNumber !== null ? daemonRowForRepo(db, draft.ticketRepo) : null;
       return {
         jobId,
         gameId: draft.id,
         ownerId: draft.creatorId,
         kind: 'scope',
         state: 'running',
-        aiur:
-          draft.ticketRepo && daemonRowForRepo(db, draft.ticketRepo)
-            ? { daemonSlug: daemonRowForRepo(db, draft.ticketRepo)!.slug, ticket: String(draft.ticketNumber) }
-            : null,
+        aiur: daemon ? { daemonSlug: daemon.slug, ticket: String(draft.ticketNumber) } : null,
       };
     },
     async active() {

@@ -4,6 +4,7 @@ import { loadRoleEnv } from '../app/role-env.js';
 import type { AppDeps } from '../app/types.js';
 import { gameFacts } from './facts.js';
 import { createExecutorConversation } from '../executor-thread/answer.js';
+import { createHeadlessDraftConversation } from '../new-game/draft-conversation.js';
 import { createHeadlessConversation } from './headless.js';
 import { chargeTurn } from './store.js';
 import { loginIdentity, parseBackends, transportFor, type Backend } from './transports.js';
@@ -15,7 +16,7 @@ export const conversationEnvSpec = {
   OGM_GAME_CONVERSATION_DAILY_TURNS: { kind: 'int', default: '200' },
 } as const;
 
-/** Turns the game chats and the Executor thread's answers on from the environment, through the headless CLIs. */
+/** Turns the game chats, the Executor thread and the New Game talk step on from the environment, through the headless CLIs. */
 export function configureGameConversation(deps: AppDeps, source?: Record<string, string | undefined>): void {
   const env = loadRoleEnv(conversationEnvSpec, source);
   const mode = env.OGM_GAME_CONVERSATION ?? 'off';
@@ -45,4 +46,5 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   });
   // The owner's Executor thread answers on the same backends while aiur is off (#3431).
   deps.executorConversation = createExecutorConversation({ transports, log: deps.log, identity });
+  deps.draftConversation = createHeadlessDraftConversation({ transports, log: deps.log, identity });
 }

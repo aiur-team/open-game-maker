@@ -36,6 +36,7 @@ import {
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
+import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { guardExternalChat } from '../external-games/admission.js';
@@ -73,6 +74,7 @@ export function setup(deps: AppDeps): void {
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
+    local: (row) => acceptDraftMessage(deps, row),
   });
   runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 

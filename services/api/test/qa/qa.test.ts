@@ -463,8 +463,8 @@ describe('QA Energy budget probe', () => {
     const { app, deps, internal } = await qaApp();
     const { body: qa } = await session(internal);
     deps.config.instanceOwnerId = qa.userId;
-    const assistantCreate = vi.fn().mockResolvedValue({ repo: 'qa/test', ticket: '1' });
-    deps.registry.draftScopeAssistant = { create: assistantCreate, close: vi.fn(), transcript: vi.fn() };
+    const assistantCreate = vi.fn().mockResolvedValue({ reply: 'Tell me about the game.' });
+    deps.draftConversation = { answer: assistantCreate };
     deps.db.insert(schema.weeklyJobBudgets).values({ email: QA_EMAIL, newGames: 3, edits: 4 }).run();
     expect((await app.request('/internal/qa/energy-budget/begin', { method: 'POST' })).status).toBe(401);
     const begun = await internal('/internal/qa/energy-budget/begin', { method: 'POST' });

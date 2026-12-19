@@ -28,17 +28,8 @@ export type RepoProvisioner = {
     repository?: { owner: string; name: string };
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
+// A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
 export type DraftScopeAssistant = {
-  create(input: {
-    draftId: string;
-    choices: import('@ogm/contracts').ScopeChoices;
-    hardCapMicroUsd: number;
-    offerQuickReplies?: boolean;
-    beforeDispatch?: () => void;
-  }): Promise<{
-    repo: string;
-    ticket: string;
-  }>;
   close(input: { repo: string; ticket?: string; draftId: string }): Promise<void>;
   usageAvailable?(input: { repo: string; ticket: string }): Promise<boolean>;
   transcript(input: {

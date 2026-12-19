@@ -102,6 +102,8 @@ export interface AppDeps {
   gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
   /** The aiur-off Executor thread's answers, on the same transports as `gameConversation`. */
   executorConversation?: import('../executor-thread/answer.js').ExecutorConversation;
+  /** The New Game talk step's ticketless answers; set with `gameConversation` from the same backends. */
+  draftConversation?: import('../new-game/draft-conversation.js').DraftConversation;
   version: string;
   startedAtMs: number;
   log: (line: LogLine) => void;

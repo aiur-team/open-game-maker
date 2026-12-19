@@ -95,11 +95,7 @@ async function deliverScope(
   if (target.kind === 'scope') {
     const draftSession = gameDrafts.get(deps.db, target.session_id);
     if (draftSession?.id === target.game_id) {
-      if (
-        draftSession.creatorId !== target.creator_id ||
-        !['open', 'agreed'].includes(draftSession.status) ||
-        draftSession.ticketNumber === null
-      ) {
+      if (draftSession.creatorId !== target.creator_id || !['open', 'agreed'].includes(draftSession.status)) {
         throw new Error('voice scope target is unavailable');
       }
       const id = `m_${stableUuid(`${targetKey(target)}:${request.idempotency_key}`)}`;
@@ -114,7 +110,7 @@ async function deliverScope(
               actor: 'creator',
               kind: 'text',
               text: draft.text,
-              aiur: { ticket: String(draftSession.ticketNumber) },
+              ...(draftSession.ticketNumber === null ? {} : { aiur: { ticket: String(draftSession.ticketNumber) } }),
               mirrorState: 'pending',
             })
           : { inserted: false };

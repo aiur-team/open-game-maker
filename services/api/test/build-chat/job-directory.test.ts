@@ -128,6 +128,27 @@ describe('build chat job directory', () => {
     expect(await directory.active()).toEqual([await directory.get('j_running')]);
   });
 
+  it('resolves a ticketless draft chat with no aiur target and refuses an unprefixed draft id', async () => {
+    const deps = makeDeps();
+    const draft = gameDrafts.create(deps.db, {
+      creatorId: 'u_1',
+      choices: { genre: 'platformer', vibe: 'cozy', family: 'pixel', world: 'island', players: 'single', pov: 'iso' },
+      at: new Date(NOW),
+    });
+    const directory = createChatJobDirectory(deps.db);
+    expect(await directory.get(`draft:${draft.id}`)).toEqual({
+      jobId: `draft:${draft.id}`,
+      gameId: draft.id,
+      ownerId: 'u_1',
+      kind: 'scope',
+      state: 'running',
+      aiur: null,
+    });
+    expect(await directory.get(draft.id)).toBeNull();
+    // The progress poller only reads aiur tickets, so a ticketless draft is not an active aiur job.
+    expect(await directory.active()).toEqual([]);
+  });
+
   it('resolves draft scope chats through the shared daemon without a game row', async () => {
     const deps = makeDeps();
     const draft = gameDrafts.create(deps.db, {
@@ -211,30 +232,21 @@ describe('build chat job directory', () => {
       })
       .run();
     const ticketTranscript = vi.fn(async () => ({ events: [] }));
-    const enqueueTodo = vi.fn(async () => undefined);
-    const setSpendCap = vi.fn(async () => ({ state: 'active', cap_amount: '1.000000' }));
     const cancel = vi.fn(async () => ({ process: { status: 'exited' } }));
     const state = vi.fn().mockResolvedValue({ running: [] });
     const usage = vi
       .fn()
       .mockResolvedValue({ state: 'ok', totals: { api_equivalent: { coverage: { status: 'known' } } } });
     const clientForSlug = vi.fn(async (slug: string) =>
-      slug === 'instance-daemon'
-        ? ({ enqueueTodo, setSpendCap, cancel, ticketTranscript, state, usage } as unknown as AiurClient)
-        : null,
+      slug === 'instance-daemon' ? ({ cancel, ticketTranscript, state, usage } as unknown as AiurClient) : null,
     );
     const issues = {
-      ensureLabel: vi.fn(async () => undefined),
       findByMarkers: vi.fn(async () => ({ number: 143, url: 'https://example.test/143', labels: [] })),
-      create: vi.fn(),
       close: vi.fn(),
       setStateLabel: vi.fn(),
       labels: vi.fn(async () => ['agent:cancelled']),
     };
     const assistant = createDraftScopeAssistant({ db: deps.db, repo: 'owner/instance', issues, clientForSlug });
-    await assistant.create({ draftId: draft.id, choices: JSON.parse(draft.choices), hardCapMicroUsd: 1_000_000 });
-    expect(clientForSlug).toHaveBeenCalledWith('instance-daemon');
-    expect(enqueueTodo).toHaveBeenCalledWith(['143'], expect.any(AbortSignal));
     expect(await assistant.usageAvailable!({ repo: 'owner/instance', ticket: '143' })).toBe(true);
     expect(usage).not.toHaveBeenCalled();
     state.mockResolvedValue({ running: [{ issue_identifier: '143' }] });
@@ -244,7 +256,6 @@ describe('build chat job directory', () => {
       totals: { api_equivalent: { coverage: { status: 'unknown' } } },
     });
     expect(await assistant.usageAvailable!({ repo: 'owner/instance', ticket: '143' })).toBe(false);
-    expect(issues.findByMarkers).toHaveBeenCalledWith('owner/instance', draft.id, 'scope');
     await assistant.close({ repo: 'owner/instance', ticket: '143', draftId: draft.id });
     expect(cancel).toHaveBeenCalledWith('143');
     expect(issues.close.mock.invocationCallOrder[0]).toBeLessThan(cancel.mock.invocationCallOrder[0]!);
@@ -288,9 +299,7 @@ describe('build chat job directory', () => {
       .where(eq(schema.gameDaemons.slug, 'other-daemon'))
       .run();
     expect(await directory.get(`draft:${draft.id}`)).toMatchObject({ aiur: null });
-    await expect(
-      assistant.create({ draftId: draft.id, choices: JSON.parse(draft.choices), hardCapMicroUsd: 1_000_000 }),
-    ).rejects.toThrow('shared_aiur_unavailable');
+    expect(await assistant.transcript({ repo: 'owner/instance', ticket: '143' })).toEqual([]);
     deps.db.update(schema.gameDaemons).set({ repo: 'owner/other' }).run();
     expect(await directory.get(`draft:${draft.id}`)).toMatchObject({ aiur: null });
     expect(await directory.active()).toMatchObject([{ aiur: null }]);
