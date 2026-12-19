@@ -14,6 +14,31 @@ import { asUser, installUsers, makeDeps, seedAccounts } from '../helpers.js';
 const at = '2026-12-18T10:00:00.000Z';
 const receiptFor = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
 const ticket = { key: 't0', skills: [], dependsOn: [], acceptanceCriteria: ['jumps higher'] };
+const MERGED_AT = '2026-12-18T11:00:00Z';
+
+// og-publish's record: the game's served release. Its build and snapshot rows are not what the poller reads.
+function publish(deps: ReturnType<typeof makeDeps>, publishedAt: string, kind: 'publish' | 'rollback' = 'publish') {
+  const id = `r_${publishedAt}`;
+  deps.sqlite.pragma('foreign_keys = OFF');
+  deps.db
+    .insert(schema.releases)
+    .values({
+      id,
+      gameId: 'g_1',
+      seq: Date.parse(publishedAt),
+      version: '1.0.0',
+      buildId: 'b',
+      snapshotId: 's',
+      gitTag: `qa-game/${id}`,
+      kind,
+      changelogJson: '{}',
+      publishedBy: 'u_1',
+      publishedAt,
+    })
+    .run();
+  deps.sqlite.pragma('foreign_keys = ON');
+  deps.db.update(schema.games).set({ publishedReleaseId: id }).where(eq(schema.games.id, 'g_1')).run();
+}
 
 function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
   const deps = makeDeps();
@@ -81,8 +106,15 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
   seedAccounts(deps, [user]);
 
   const facts = new Map<number, WorkFacts>();
-  const set = (issue: number, value: Partial<WorkFacts>) =>
+  const set = (issue: number, value: Partial<WorkFacts>) => {
     facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
+    // As the GitHub runner's read does: a close is recorded once, with its PR.
+    if (value.state === 'closed')
+      deps.db
+        .insert(schema.workEvents)
+        .values({ repo: 'owner/games', issue, kind: 'ticket.closed', at, detail: JSON.stringify(value.pr ?? {}) })
+        .run();
+  };
   for (const issue of tickets) set(issue, {});
   const runner = {
     read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
@@ -118,8 +150,8 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
 
 // `GET /api/v1/jobs/:id` must follow the worker without aiur: filed → running when it starts → done when it merges.
 describe('work poller', () => {
-  it('moves a filed job to running when its worker starts and to done when its PR merges', async () => {
-    const { set, poll, job } = setup('filed');
+  it('moves a filed job to running when its worker starts and to done once its merge is served', async () => {
+    const { deps, set, poll, job } = setup('filed');
 
     await poll();
     expect(job().state).toBe('filed');
@@ -128,11 +160,48 @@ describe('work poller', () => {
     await poll();
     expect(job().state).toBe('running');
 
-    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true } });
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true, mergedAt: MERGED_AT } });
+    await poll();
+    // Merged is not playable: the job waits for og-publish to serve a build containing the merge (#3432).
+    expect(job().state).toBe('running');
+
+    publish(deps, '2026-12-18T11:05:00.000Z');
     await poll();
     expect(job()).toMatchObject({ state: 'done' });
     // Nothing from aiur will settle a deferred release, so the creator's job slot frees at once.
     expect(job().releasedAt).not.toBeNull();
+  });
+
+  it('keeps a merged job live while the served release predates the merge or is a rollback', async () => {
+    const { deps, set, poll, job } = setup('running');
+    publish(deps, '2026-12-18T10:30:00.000Z');
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true, mergedAt: MERGED_AT } });
+    await poll();
+    expect(job().state).toBe('running');
+
+    publish(deps, '2026-12-18T11:10:00.000Z', 'rollback');
+    await poll();
+    expect(job().state).toBe('running');
+  });
+
+  it('uses the merge time the runner recorded at close when the ticket is no longer read', async () => {
+    const { deps, set, poll, job } = setup('running', [142, 143]);
+    deps.db
+      .insert(schema.workEvents)
+      .values({
+        repo: 'owner/games',
+        issue: 142,
+        kind: 'ticket.closed',
+        at,
+        detail: JSON.stringify({ mergedAt: MERGED_AT }),
+      })
+      .run();
+    set(142, { state: 'closed', outcome: 'delivered' });
+    await poll();
+    set(143, { state: 'closed', outcome: 'delivered' });
+    publish(deps, '2026-12-18T10:59:00.000Z');
+    await poll();
+    expect(job().state).toBe('running');
   });
 
   it('keeps a multi-ticket job running until every ticket closes, and fails it on a failed ticket', async () => {

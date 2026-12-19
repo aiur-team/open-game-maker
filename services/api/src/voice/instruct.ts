@@ -9,6 +9,7 @@ import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
+import { workTarget } from '../jobs/work-target.js';
 import {
   clearVoiceWaitingOn,
   editAdmissionKey,
@@ -67,9 +68,16 @@ async function deliverBuild(deps: AppDeps, request: InstructRequest): Promise<'d
   const chatId = `m_${stableUuid(`${targetKey(target)}:${request.idempotency_key}`)}`;
   if (getChatRow(deps.sqlite, chatId)) return 'delivered';
 
-  const aiur = await deps.aiurClientForGame(row.gameId);
   if (!voiceActor(deps.db, target)) throw new Error('voice access revoked');
-  await aiur.message(target.ticket, request.text, request.idempotency_key);
+  const work = workTarget(deps, row.aiurRepo, row.aiurIssueNumber);
+  if (work) await work.runner.message(work.ref, request.text, chatId);
+  else {
+    const receipt = await (
+      await deps.aiurClientForGame(row.gameId)
+    ).message(target.ticket, request.text, request.idempotency_key);
+    // An unknown outcome is not a delivery: the instruction fails and is retried, never shown as sent (#3432).
+    if (receipt.warning) throw new Error('voice build instruction unconfirmed');
+  }
   const { inserted } = insertChatRow(deps.sqlite, {
     id: chatId,
     jobId: row.id,

@@ -90,6 +90,32 @@ describe('build chat job directory', () => {
     expect(await directory.active()).toEqual([await directory.get('j_running')]);
   });
 
+  // With aiur stopped a game has no daemon row, so its chat must find the ticket the work runner filed (#3432).
+  it('names the work runner ticket of an app-filed job, and none for an aiur one', async () => {
+    const deps = makeDeps();
+    deps.db
+      .insert(schema.games)
+      .values({
+        id: 'g_1',
+        ownerId: 'u_1',
+        title: 'Game',
+        visibility: 'private',
+        repoVisibility: 'private',
+        createdAt: NOW,
+      })
+      .run();
+    insertJob(deps, 'j_work', 'running', 142);
+    insertJob(deps, 'j_aiur', 'running', 143);
+    deps.db
+      .insert(schema.workEvents)
+      .values({ repo: 'owner/game', issue: 142, kind: 'ticket.queued', at: NOW, detail: '{}' })
+      .run();
+
+    const directory = createChatJobDirectory(deps.db);
+    expect(await directory.get('j_work')).toMatchObject({ aiur: null, work: { repo: 'owner/game', issue: 142 } });
+    expect(await directory.get('j_aiur')).not.toHaveProperty('work');
+  });
+
   // #1270: Dusk Helm shares the open-games daemon (`blobs`) and has no row of its own. Its worker's replies arrive on
   // `blobs`, so the chat must address that daemon, or they never reach Dusk Helm's edit chat.
   it('addresses a game’s chat to the registered daemon its repository shares', async () => {

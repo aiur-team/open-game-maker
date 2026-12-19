@@ -45,8 +45,8 @@ export async function hasComment(request: GitHubRequest, ref: WorkRef, marker: s
 export async function linkedPr(
   request: GitHubRequest,
   ref: WorkRef,
-): Promise<{ number: number; merged: boolean } | undefined> {
-  let found: { number: number; merged: boolean } | undefined;
+): Promise<{ number: number; merged: boolean; mergedAt?: string } | undefined> {
+  let found: { number: number; merged: boolean; mergedAt?: string } | undefined;
   const route = 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline';
   for await (const event of pages(request, route, { ...split(ref), issue_number: ref.issue })) {
     const source = record(record(event.source).issue);
@@ -55,7 +55,8 @@ export async function linkedPr(
     if (event.event !== 'cross-referenced' || typeof source.number !== 'number' || !source.pull_request) continue;
     if (typeof home === 'string' && home.toLowerCase() !== ref.repo.toLowerCase()) continue;
     const merged = typeof pull.merged_at === 'string';
-    if (!found?.merged || merged) found = { number: source.number, merged };
+    if (!found?.merged || merged)
+      found = { number: source.number, merged, ...(merged ? { mergedAt: pull.merged_at as string } : {}) };
   }
   return found;
 }
