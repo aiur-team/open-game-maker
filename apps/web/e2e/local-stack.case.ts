@@ -493,7 +493,7 @@ test('review choice and note reach the worker and open its conversation', async 
     const sent: string[] = [];
     const answer: unknown[] = [];
     const decision = {
-      decision_id: 'd_review',
+      decision_id: 'dec_0000000000000042',
       version: 1,
       ticket: { identifier: '42' },
       kind: 'command',
@@ -547,22 +547,19 @@ test('review choice and note reach the worker and open its conversation', async 
     const deps = api.deps;
     deps.config.coreRepo = { owner: 'instance', name: 'core' };
     deps.registry.coreAiurClient = client as unknown as NonNullable<typeof deps.registry.coreAiurClient>;
+    const ticket = {
+      ticket: '42',
+      title: 'Choose design',
+      labels: ['agent:human-review'],
+      closedAt: null,
+      updatedAt: '2026-11-04T12:00:00Z',
+      outcome: 'Open',
+      url: 'https://example.test/42',
+    };
+    deps.registry.trackerTicket = async (_repo, id) => (id === ticket.ticket ? ticket : null);
     deps.registry.trackerTickets = async (_repo, state) => ({
       stale: false,
-      tickets:
-        state === 'open'
-          ? [
-              {
-                ticket: '42',
-                title: 'Choose design',
-                labels: ['agent:human-review'],
-                closedAt: null,
-                updatedAt: '2026-11-04T12:00:00Z',
-                outcome: 'Open',
-                url: 'https://example.test/42',
-              },
-            ]
-          : [],
+      tickets: state === 'open' ? [ticket] : [],
     });
     deps.registry.reviewLabels = async () => ['agent:human-review'];
     deps.registry.reviewHold = async () => false;

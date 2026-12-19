@@ -208,7 +208,7 @@ it('restores a saved Command answer and resends its still-live Command', async (
       <ReviewInbox reviews={[]} commands={[command]} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: /Picked Blue.*Disliked Red: Too dark.*Keep the trim/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Blue.*Disliked Red: Too dark.*Keep the trim/ }));
   expect(screen.getByRole('button', { name: 'Pick A: Red' })).toBeVisible();
   expect(screen.getByLabelText('Note (optional)')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: Red' }));

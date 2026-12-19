@@ -1,20 +1,19 @@
-import { Icon } from '../../../components/Icon';
-import { GlassOrb } from '../../../components/glass';
+import { GlassEditButton } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const EDIT_PENCIL_ENTRY: Entry = {
   id: 'edit-icon',
-  name: 'Edit pencil',
+  name: 'GlassEditButton',
   status: 'preferred',
-  rule: 'Use <Icon name="edit" /> for the pencil. Label icon-only Edit actions with aria-label="Edit".',
-  importLine: "import { Icon } from '../components/Icon';",
-  exports: [],
+  rule: 'Every Edit action: the yellow create-tone circle with the edit pencil and the accessible name Edit. Never colour an Edit control on a screen.',
+  importLine: "import { GlassEditButton } from '../components/glass';",
+  exports: ['GlassEditButton'],
   material: 'glass',
   demo: () => (
     <div className="ui-demo-row">
-      <GlassOrb aria-label="Edit">
-        <Icon name="edit" />
-      </GlassOrb>
+      <GlassEditButton />
+      <GlassEditButton size="sm" />
+      <GlassEditButton disabled />
     </div>
   ),
 };

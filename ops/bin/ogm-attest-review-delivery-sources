@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Inspect and explicitly attest blocked review outbox sources without sending anything."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import stat
+import sys
+from pathlib import Path
+
+REPO = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?/(?!\.{1,2}$)[a-z0-9._-]{1,100}$')
+DAEMON = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+TICKET = re.compile(r'^[1-9]\d{0,18}$')
+PREVIEW = re.compile(r'^preview-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+QA_TICKETS = {'qa-review', '86102'}
+REVIEW_PREFIX = 'command:review-delivery:'
+SOURCE_PREFIX = 'command:review-source:'
+INBOX_PREFIX = 'review:inbox-dismissal:'
+KINDS = {'review_delivery', 'inbox_dismissal', 'round_dismissal', 'older_feedback', 'preview_dismissal'}
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+
+def digest(value):
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
+
+def ticket_ok(value):
+    return isinstance(value, str) and (TICKET.fullmatch(value) is not None or value in QA_TICKETS)
+
+def fail(message):
+    raise ValueError(message)
+
+def load_attestations(path):
+    if not path:
+        return {}, {}, None
+    raw = Path(path).read_text(encoding='utf-8')
+    data = json.loads(raw)
+    if not isinstance(data, dict) or not isinstance(data.get('attestations'), list):
+        fail('attestations must be an object containing an attestations array')
+    core = data.get('core_bindings', {})
+    if not isinstance(core, dict) or any(k not in ('core', 'pc') or not isinstance(v, str) or not REPO.fullmatch(v.lower()) for k, v in core.items()):
+        fail('invalid core_bindings')
+    core = {k: v.lower() for k, v in core.items()}
+    result = {}
+    for item in data['attestations']:
+        if not isinstance(item, dict) or item.get('kind') not in KINDS or not isinstance(item.get('id'), str) or not item['id']:
+            fail('invalid attestation identity')
+        source, repo, daemon, tickets = (item.get(k) for k in ('source', 'repo', 'daemon', 'tickets'))
+        if not isinstance(source, str) or not (source.startswith('game:') and len(source) > 5 or source in ('core:core', 'core:pc')):
+            fail('invalid attestation source')
+        if not isinstance(repo, str) or not REPO.fullmatch(repo.lower()) or not isinstance(daemon, str) or not DAEMON.fullmatch(daemon):
+            fail('invalid attestation repo or daemon')
+        if not isinstance(tickets, list) or not tickets or any(not ticket_ok(t) for t in tickets) or len(set(tickets)) != len(tickets):
+            fail('invalid attestation tickets')
+        identity = (item['kind'], item['id'])
+        if identity in result:
+            fail('duplicate attestation')
+        normalized = {'kind': item['kind'], 'id': item['id'], 'source': source, 'repo': repo.lower(), 'daemon': daemon, 'tickets': sorted(tickets)}
+        if item['kind'] == 'inbox_dismissal':
+            commands = item.get('commands')
+            if not isinstance(commands, list) or not commands:
+                fail('inbox attestation requires exact commands')
+            normalized['commands'] = commands
+        result[identity] = normalized
+    return result, core, digest(raw)
+
+def value(db, key):
+    row = db.execute('SELECT value FROM app_meta WHERE key = ?', (key,)).fetchone()
+    return None if row is None else row['value']
+
+def qa_game(db):
+    raw = value(db, 'qa:review')
+    if raw is None:
+        return None
+    data = json.loads(raw)
+    if not isinstance(data, dict) or not isinstance(data.get('gameId'), str):
+        fail('invalid QA state')
+    return data['gameId']
+
+def bound_daemon(db, game_id, repo):
+    game = db.execute('SELECT slug, github_owner, github_repo FROM games WHERE id = ?', (game_id,)).fetchone()
+    if not game or not game['github_owner'] or not game['github_repo'] or f"{game['github_owner']}/{game['github_repo']}".lower() != repo:
+        return None
+    def matching(slug):
+        row = db.execute('SELECT slug, repo FROM game_daemons WHERE slug = ?', (slug,)).fetchone()
+        return row['slug'] if row and row['repo'].lower() == repo else None
+    current = matching(game['slug']) if game['slug'] else None
+    if current:
+        return current
+    for row in db.execute('SELECT slug FROM game_slugs WHERE game_id = ?', (game_id,)):
+        previous = matching(row['slug'])
+        if previous:
+            return previous
+    # Shared repositories with multiple daemon rows remain unverified, even if only one is registered.
+    rows = db.execute('SELECT slug FROM game_daemons WHERE lower(repo) = ? ORDER BY slug', (repo,)).fetchall()
+    return rows[0]['slug'] if len(rows) == 1 else None
+
+def bound(db, source, repo, daemon, core):
+    if source.startswith('game:'):
+        return bound_daemon(db, source[5:], repo) == daemon
+    name = source[5:]
+    return name == daemon and core.get(name) == repo
+
+def task_key(game, kind, item):
+    return f'review:task-source:{game}:{kind}:{item}'
+
+def links(db, game, kind, item):
+    return [dict(row) for row in db.execute(
+        'SELECT repo, ticket, daemon, command_id FROM review_task_links WHERE game_id = ? AND kind = ? AND item_id = ?',
+        (game, kind, item))]
+
+def task_evidence(db, game, kind, item, ticket):
+    key = task_key(game, kind, item)
+    raw = value(db, key)
+    saved = None
+    if raw is not None:
+        try:
+            saved = json.loads(raw)
+        except (ValueError, TypeError):
+            return key, None, [], 'invalid_saved_source'
+        if not isinstance(saved, dict) or not isinstance(saved.get('repo'), str) or not isinstance(saved.get('ticket'), str) or saved['ticket'] != ticket:
+            return key, saved, [], 'invalid_saved_source'
+        if 'daemon' in saved and (not isinstance(saved['daemon'], str) or not saved['daemon']):
+            return key, saved, [], 'invalid_saved_source'
+    found = links(db, game, kind, item)
+    if any(not isinstance(row['repo'], str) or not REPO.fullmatch(row['repo'].lower()) or
+           not isinstance(row['daemon'], str) or not DAEMON.fullmatch(row['daemon']) or
+           not isinstance(row['command_id'], str) or not re.fullmatch(r'dec_[a-f0-9]{16}', row['command_id']) or
+           row['ticket'] != ticket for row in found):
+        return key, saved, found, 'conflicting_links'
+    return key, saved, found, None
+
+def source_of(saved, found):
+    repos = {row['repo'].lower() for row in found}
+    daemons = {row['daemon'] for row in found}
+    if saved:
+        repos.add(saved['repo'].lower())
+        if saved.get('daemon'):
+            daemons.add(saved['daemon'])
+    if len(repos) > 1 or len(daemons) > 1:
+        return None, 'conflicting_sources'
+    if len(repos) != 1 or len(daemons) != 1:
+        return None, 'missing_source'
+    return {'repo': next(iter(repos)), 'daemon': next(iter(daemons))}, None
+
+def commands_of(record):
+    commands = record.get('commands')
+    if not isinstance(commands, list) or not commands:
+        return None
+    if any(not isinstance(c, dict) or not isinstance(c.get('id'), str) or not c['id'] or
+           not isinstance(c.get('version'), int) or isinstance(c['version'], bool) or c['version'] < 1 or
+           not ticket_ok(c.get('ticket')) for c in commands):
+        return None
+    return sorted([{'id': c['id'], 'version': c['version'], 'ticket': c['ticket']} for c in commands], key=encoded)
+
+def inbox_link_source(db, source, commands):
+    if not source.startswith('game:'):
+        return None, False, None
+    game = source[5:]
+    origins = set()
+    complete = True
+    for command in commands:
+        found = db.execute('SELECT kind, item_id FROM review_task_links WHERE game_id = ? AND command_id = ? AND ticket = ?',
+                           (game, command['id'], command['ticket'])).fetchall()
+        if not found:
+            complete = False
+            continue
+        for link in found:
+            _, saved, entries, error = task_evidence(db, game, link['kind'], link['item_id'], command['ticket'])
+            origin, reason = source_of(saved, entries) if not error else (None, error)
+            if reason:
+                return None, False, reason if reason != 'missing_source' else 'conflicting_sources'
+            origins.add(encoded(origin))
+    if len(origins) > 1:
+        return None, False, 'conflicting_sources'
+    return (json.loads(next(iter(origins))) if origins else None), complete, None
+
+def round_tickets(data):
+    canonical = data['ticket']
+    if not ticket_ok(canonical):
+        raise ValueError('invalid round ticket')
+    if data['track'] != 'prototype-publish':
+        return [canonical]
+    tickets = json.loads(data['source_tickets'])
+    if not isinstance(tickets, list) or any(not ticket_ok(ticket) for ticket in tickets) or len(set(tickets)) != len(tickets):
+        raise ValueError('invalid source tickets')
+    return sorted(tickets) if tickets else [canonical]
+
+def records(db, qa):
+    result = []
+    for row in db.execute('SELECT key, value FROM app_meta WHERE key LIKE ?', (REVIEW_PREFIX + '%',)):
+        rid, raw = row['key'][len(REVIEW_PREFIX):], row['value']
+        try:
+            data = json.loads(raw)
+            source = f"{data['source']['kind']}:{data['source']['id']}"
+            repo = f"{data['repo']['owner']}/{data['repo']['name']}".lower()
+            ticket = data['ticket']
+            if (not isinstance(data['source']['id'], str) or not isinstance(data['repo']['owner'], str) or
+                not isinstance(data['repo']['name'], str) or not isinstance(data.get('decisionId'), str) or
+                not isinstance(data.get('principal'), str) or not isinstance(data.get('text'), str) or
+                not isinstance(data.get('version'), int) or isinstance(data['version'], bool) or data['version'] < 1 or
+                not re.fullmatch(r'[a-f0-9]{64}', rid) or digest(raw) != rid or not REPO.fullmatch(repo) or not ticket_ok(ticket)):
+                raise ValueError('invalid review delivery')
+            if not (source.startswith('game:') and len(source) > 5 or source in ('core:core', 'core:pc')):
+                raise ValueError('invalid source')
+            refs = []
+            if 'reviewRoundId' in data:
+                if not isinstance(data['reviewRoundId'], str) or not data['reviewRoundId'] or len(data['reviewRoundId']) > 200:
+                    raise ValueError('invalid round reference')
+                refs.append({'kind': 'round', 'id': data['reviewRoundId']})
+            if 'idempotencyKey' in data and not isinstance(data['idempotencyKey'], str):
+                raise ValueError('invalid idempotency key')
+            if data.get('idempotencyKey', '').startswith('preview:'):
+                preview = data['idempotencyKey'][len('preview:'):]
+                if not PREVIEW.fullmatch(preview):
+                    raise ValueError('invalid preview reference')
+                refs.append({'kind': 'preview', 'id': preview})
+            if refs and not source.startswith('game:'):
+                raise ValueError('review item requires a game source')
+            result.append({'kind': 'review_delivery', 'id': rid, 'source': source, 'tickets': [ticket], 'repo': repo,
+                           'state_hash': digest(raw), 'target': SOURCE_PREFIX + rid, 'saved': value(db, SOURCE_PREFIX + rid),
+                           'item_refs': refs})
+        except (ValueError, TypeError, KeyError):
+            result.append({'kind': 'review_delivery', 'id': rid, 'status': 'invalid_record', 'state_hash': digest(raw)})
+    for row in db.execute('SELECT key, value FROM app_meta WHERE key LIKE ?', (INBOX_PREFIX + '%',)):
+        rid, raw = row['key'][len(INBOX_PREFIX):], row['value']
+        try:
+            data = json.loads(raw)
+            commands = commands_of(data)
+            if data.get('id') != rid or not isinstance(data.get('source'), str) or commands is None:
+                raise ValueError('invalid inbox')
+            if data.get('deliveredAt'):
+                continue
+            source = data['source']
+            if not (source.startswith('game:') and len(source) > 5 or source in ('core:core', 'core:pc')):
+                raise ValueError('invalid source')
+            origin = data.get('origin')
+            if 'origin' in data and (not isinstance(origin, dict) or not isinstance(origin.get('repo'), str) or not isinstance(origin.get('daemon'), str)):
+                raise ValueError('invalid origin')
+            baseline = {k: v for k, v in data.items() if k != 'origin'}
+            result.append({'kind': 'inbox_dismissal', 'id': rid, 'source': source,
+                           'tickets': sorted({c['ticket'] for c in commands}), 'commands': commands,
+                           'state_hash': digest(encoded(baseline)), 'target': row['key'], 'saved': origin, 'data': data})
+        except (ValueError, TypeError, KeyError):
+            result.append({'kind': 'inbox_dismissal', 'id': rid, 'status': 'invalid_record', 'state_hash': digest(raw)})
+    for kind, table, column in [('round_dismissal', 'review_dismissals', 'round_id'), ('older_feedback', 'older_review_feedback', 'round_id')]:
+        sql = f'SELECT o.*, r.game_id, r.ticket, r.track, r.source_tickets FROM {table} o LEFT JOIN review_rounds r ON r.id = o.{column} WHERE o.delivered_at IS NULL'
+        for row in db.execute(sql):
+            data = dict(row)
+            record = {'kind': kind, 'id': data[column], 'source': f"game:{data['game_id']}",
+                      'canonical_ticket': data['ticket'], 'state_hash': digest(encoded(data)),
+                      'game': data['game_id'], 'item_kind': 'round'}
+            try:
+                record['tickets'] = round_tickets(data)
+            except (ValueError, TypeError):
+                record['status'] = 'invalid_record'
+            result.append(record)
+    for row in db.execute('SELECT * FROM preview_dismissals WHERE delivered_at IS NULL'):
+        data = dict(row)
+        result.append({'kind': 'preview_dismissal', 'id': data['build_id'], 'source': f"game:{data['game_id']}", 'canonical_ticket': data['ticket'],
+                       'tickets': [data['ticket']], 'state_hash': digest(encoded(data)), 'game': data['game_id'], 'item_kind': 'preview'})
+    return result
+
+def reference_evidence(db, record):
+    evidence = []
+    for ref in record.get('item_refs', []):
+        _, saved, found, error = task_evidence(db, record['source'][5:], ref['kind'], ref['id'], record['tickets'][0])
+        evidence.append({'kind': ref['kind'], 'id': ref['id'], 'saved': saved, 'links': sorted(found, key=encoded), 'error': error})
+    return evidence
+
+def reference_conflicts(evidence, att):
+    for item in evidence:
+        saved = item['saved']
+        if item['error']:
+            return True
+        if saved and (saved['repo'].lower() != att['repo'] or saved['ticket'] != att['tickets'][0] or
+                      (saved.get('daemon') and saved['daemon'] != att['daemon'])):
+            return True
+        if any(link['repo'].lower() != att['repo'] or link['ticket'] != att['tickets'][0] or link['daemon'] != att['daemon'] for link in item['links']):
+            return True
+    return False
+
+def inspect(db, records, attestations, core, qa):
+    entries = []
+    matched = set()
+    for record in records:
+        identity = (record['kind'], record['id'])
+        att = attestations.get(identity)
+        if att:
+            matched.add(identity)
+        public = {k: v for k, v in record.items() if k in ('kind', 'id', 'source', 'tickets', 'canonical_ticket', 'commands', 'state_hash')}
+        if record.get('repo'):
+            public['recorded_repo'] = record['repo']
+        if record.get('status'):
+            public['status'] = record['status']
+            entries.append(public)
+            continue
+        if any(not ticket_ok(t) for t in record['tickets']):
+            public['status'] = 'invalid_record'
+            entries.append(public)
+            continue
+        is_qa = qa is not None and record['source'] == f'game:{qa}' and all(t in QA_TICKETS for t in record['tickets'])
+        if is_qa and record['kind'] != 'review_delivery':
+            if att:
+                public['status'] = 'qa_delivery_needs_no_attestation'
+                entries.append(public)
+            continue
+        saved, found, error = None, [], None
+        if record['kind'] in ('round_dismissal', 'older_feedback', 'preview_dismissal'):
+            record['target'], saved, found, error = task_evidence(db, record['game'], record['item_kind'], record['id'], record['canonical_ticket'])
+            origin, reason = source_of(saved, found) if not error else (None, error)
+        elif record['kind'] == 'inbox_dismissal':
+            saved = record['saved']
+            linked, complete, error = inbox_link_source(db, record['source'], record['commands'])
+            if saved and linked and (saved['repo'].lower() != linked['repo'] or saved['daemon'] != linked['daemon']):
+                error = 'conflicting_sources'
+            origin = saved or linked
+            reason = error or (None if saved or (linked and complete) else 'missing_source')
+        else:
+            marker = record['saved']
+            origin = None
+            reason = 'missing_source' if not marker else 'existing_source'
+            evidence = reference_evidence(db, record)
+            if evidence:
+                public['item_refs'] = record['item_refs']
+                public['item_evidence_hash'] = digest(encoded(evidence))
+        if not att:
+            if record['kind'] in ('round_dismissal', 'older_feedback', 'preview_dismissal'):
+                if saved:
+                    public['recorded_source'] = {k: saved[k] for k in ('repo', 'ticket', 'daemon') if k in saved}
+                if found:
+                    public['recorded_links'] = sorted(found, key=encoded)
+            elif record['kind'] == 'inbox_dismissal' and origin:
+                public['recorded_source'] = origin
+            if record['kind'] == 'review_delivery' and record['saved']:
+                if is_qa and record['saved'] == f"qa:{qa}":
+                    continue
+                marker = record['saved'].split(':', 1)
+                if len(marker) == 2 and marker[0] == record['source'].split(':', 1)[0] and bound(db, record['source'], record['repo'], marker[1], core):
+                    continue
+                public['status'] = 'source_binding_unverified'
+                entries.append(public)
+                continue
+            if origin and not reason and bound(db, record['source'], origin['repo'].lower(), origin['daemon'], core):
+                continue
+            public['status'] = reason or 'source_unverified'
+            entries.append(public)
+            continue
+        if att['source'] != record['source'] or att['tickets'] != record['tickets'] or (record.get('repo') and att['repo'] != record['repo']):
+            public['status'] = 'attestation_mismatch'
+        elif record['kind'] == 'inbox_dismissal' and sorted(att['commands'], key=encoded) != record['commands']:
+            public['status'] = 'attestation_mismatch'
+        elif is_qa and (att['daemon'] != 'qa' or record['kind'] != 'review_delivery'):
+            public['status'] = 'qa_attestation_mismatch'
+        elif not is_qa and not bound(db, att['source'], att['repo'], att['daemon'], core):
+            public['status'] = 'binding_unverified'
+        elif error or reason == 'conflicting_sources':
+            public['status'] = error or reason
+        elif origin and record['kind'] == 'inbox_dismissal' and (origin['repo'].lower() != att['repo'] or origin['daemon'] != att['daemon']):
+            public['status'] = 'conflicting_sources'
+        elif record['kind'] == 'review_delivery' and record['saved'] not in (None, '', f"qa:{qa}" if is_qa else f"{att['source'].split(':')[0]}:{att['daemon']}"):
+            public['status'] = 'conflicting_sources'
+        elif record['kind'] == 'review_delivery' and reference_conflicts(evidence, att):
+            public['status'] = 'conflicting_sources'
+        elif saved and record['kind'] in ('round_dismissal', 'older_feedback', 'preview_dismissal') and (saved['repo'].lower() != att['repo'] or saved['ticket'] != record['canonical_ticket'] or (saved.get('daemon') and saved['daemon'] != att['daemon'])):
+            public['status'] = 'conflicting_sources'
+        elif any(row['repo'].lower() != att['repo'] or row['ticket'] != record['canonical_ticket'] or row['daemon'] != att['daemon'] for row in found):
+            public['status'] = 'conflicting_sources'
+        else:
+            public.update({'status': 'ensure_source', 'repo': att['repo'], 'daemon': att['daemon'], 'metadata_key': record['target']})
+            if record['kind'] in ('round_dismissal', 'older_feedback', 'preview_dismissal'):
+                # Normalize the intended source so a repeated apply is an idempotent no-op.
+                base = dict(saved or {'repo': att['repo'], 'ticket': record['canonical_ticket']})
+                base.pop('daemon', None)
+                public['source_base_hash'] = digest(encoded(base))
+                public['link_hash'] = digest(encoded(sorted(found, key=encoded)))
+        entries.append(public)
+    for kind, rid in sorted(set(attestations) - matched):
+        entries.append({'kind': kind, 'id': rid, 'status': 'record_not_pending'})
+    groups = {}
+    for entry in entries:
+        if entry['kind'] in ('round_dismissal', 'older_feedback', 'preview_dismissal'):
+            record = next(r for r in records if r['kind'] == entry['kind'] and r['id'] == entry['id'])
+            target = record.get('target')
+            if target:
+                groups.setdefault(target, []).append(entry)
+    for group in groups.values():
+        ready = [e for e in group if e['status'] == 'ensure_source']
+        if ready and (len(ready) != len(group) or len({(e['repo'], e['daemon']) for e in ready}) != 1):
+            for entry in ready:
+                entry['status'] = 'shared_record_unattested_or_conflicting'
+                entry.pop('metadata_key', None)
+    return sorted(entries, key=lambda item: (item['kind'], item['id']))
+
+def main():
+    parser = argparse.ArgumentParser(description='Inspect provenance-blocked review outboxes; attach only explicitly attested source metadata. This tool sends no messages. Applying metadata can allow the running API to deliver pending messages on its next retry.', epilog='Shared-repository fallback requires one daemon row; multiple rows remain unverified even when the API resolves a single registered daemon.')
+    parser.add_argument('--db', required=True, help='local SQLite database; must be operator-owned and inaccessible to group/other users')
+    parser.add_argument('--attestations', help='JSON file: {"core_bindings":{"core":"owner/repo"},"attestations":[{"kind":"review_delivery|inbox_dismissal|round_dismissal|older_feedback|preview_dismissal","id":"record id","source":"game:<id>|core:core|core:pc","repo":"owner/repo","daemon":"slug","tickets":["12"],"commands":[{"id":"decision","version":1,"ticket":"12"}]}]}; commands are required for inbox dismissals. QA review deliveries use daemon qa.')
+    parser.add_argument('--apply', action='store_true', help='write reviewed source metadata only')
+    parser.add_argument('--expect', help='exact fingerprint from dry run')
+    args = parser.parse_args()
+    if args.apply != bool(args.expect) or (args.apply and not args.attestations):
+        fail('--apply requires --attestations and --expect; omit --expect on dry run')
+    if args.expect and not re.fullmatch(r'[a-f0-9]{64}', args.expect):
+        fail('invalid fingerprint')
+    path = Path(args.db).absolute()
+    mode = path.lstat()
+    if not stat.S_ISREG(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o077:
+        fail('database must be a regular file owned by this operator and inaccessible to group/other users')
+    attestations, core, attestation_hash = load_attestations(args.attestations)
+    db = sqlite3.connect(path.as_uri() + ('?mode=rw' if args.apply else '?mode=ro'), uri=True, timeout=10)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute('BEGIN IMMEDIATE' if args.apply else 'BEGIN')
+        qa = qa_game(db)
+        current = records(db, qa)
+        plan = {'version': 1, 'database': str(path), 'attestations_hash': attestation_hash,
+                'entries': inspect(db, current, attestations, core, qa)}
+        fingerprint = digest(encoded(plan))
+        if args.apply and args.expect != fingerprint:
+            fail('plan changed; run a new dry run')
+        changed = 0
+        if args.apply:
+            for entry in plan['entries']:
+                if entry['status'] != 'ensure_source':
+                    continue
+                record = next(r for r in current if r['kind'] == entry['kind'] and r['id'] == entry['id'])
+                key = entry['metadata_key']
+                if entry['kind'] == 'review_delivery':
+                    synthetic_qa = qa is not None and record['source'] == f'game:{qa}' and all(t in QA_TICKETS for t in record['tickets'])
+                    desired = f"qa:{record['source'][5:]}" if synthetic_qa else f"{record['source'].split(':')[0]}:{entry['daemon']}"
+                elif entry['kind'] == 'inbox_dismissal':
+                    desired = encoded({**record['data'], 'origin': {'repo': entry['repo'], 'daemon': entry['daemon']}})
+                else:
+                    old = value(db, key)
+                    data = json.loads(old) if old else {'repo': entry['repo'], 'ticket': record['canonical_ticket']}
+                    desired = encoded({**data, 'daemon': entry['daemon']})
+                existing = value(db, key)
+                if existing != desired:
+                    db.execute('INSERT INTO app_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (key, desired))
+                    changed += 1
+            db.commit()
+        else:
+            db.rollback()
+        for entry in plan['entries']:
+            print(encoded(entry))
+        if args.apply:
+            print(f'applied: {changed} source metadata change(s)')
+        else:
+            print(f"dry run: {sum(e['status'] == 'ensure_source' for e in plan['entries'])} source metadata record(s) to ensure")
+        print(f'fingerprint: {fingerprint}')
+    finally:
+        db.close()
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+        print(f'ogm-attest-review-delivery-sources: {error}', file=sys.stderr)
+        sys.exit(1)

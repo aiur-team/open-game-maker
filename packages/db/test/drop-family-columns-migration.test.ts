@@ -82,6 +82,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       '20261218045650_report_archive.sql',
       '20261218065036_agent_defaults.sql',
       '20261218195219_game_conversation_turn_answer.sql',
+      '20261218221916_review_task_lifecycle.sql',
     ]);
 
     for (const table of TABLES) {

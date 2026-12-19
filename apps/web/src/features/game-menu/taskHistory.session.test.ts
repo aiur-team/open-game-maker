@@ -73,10 +73,10 @@ it('retains an older round even when a later decision uses its ID', () => {
     media: [],
     postedAt: '2026-01-01T00:00:00Z',
   };
-  expect(taskHistory(context, [round], [], [], [otherGame])).toMatchObject([{ choice: 'Looks right' }]);
+  expect(taskHistory(context, [round], [], [], [otherGame])).toMatchObject([{ choice: 'Approved' }]);
   expect(taskHistory(context, [round], [], [], [newer]).map(({ choice }) => choice)).toEqual([
     'Picked Red',
-    'Looks right',
+    'Approved',
   ]);
   expect(taskHistory(context, [round], ledger, [], [newer]).some(({ id }) => id === 'round:round')).toBe(true);
 });

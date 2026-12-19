@@ -204,8 +204,7 @@ export async function captureApp(
         );
       }
     });
-    // Fix Date while leaving timers and animation frames running for React's scheduler.
-    await context.clock.setFixedTime(time);
+    await context.clock.setFixedTime(time); // Keep timers and animation frames running for React's scheduler.
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (!response?.ok()) throw new Error(`app navigation failed (${response?.status() ?? 'no response'})`);

@@ -62,7 +62,7 @@ describe('UI library catalogue', () => {
     expect(document.querySelectorAll('.ui-specimen')).toHaveLength(demos.length);
   });
 
-  it('demos Play as an icon-only action in enabled and disabled states', () => {
+  it('demos Play as a triangle-only circle and a ▶ Play pill', () => {
     render(
       <MemoryRouter>
         <UiLibrary />
@@ -74,8 +74,8 @@ describe('UI library catalogue', () => {
     const [enabled, disabled] = controls.filter((control) => control.classList.contains('ogm-glass-orb'));
     expect(enabled).toBeEnabled();
     expect(disabled).toBeDisabled();
-    expect(controls.find((control) => control.classList.contains('ogm-glass-button'))).toBeEnabled();
-    expect(screen.queryByText('Play', { selector: 'button, a, button *, a *' })).not.toBeInTheDocument();
+    const pill = controls.find((control) => control.classList.contains('ogm-glass-button'))!;
+    expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([true, '', 'Play']); /* #3406 */
   });
 
   it('switches every specimen to the chosen backdrop and width', () => {
@@ -96,7 +96,7 @@ describe('UI library catalogue', () => {
         <UiLibrary />
       </MemoryRouter>,
     );
-    const edit = within(screen.getByTestId('specimen-edit-icon')).getByRole('button', { name: 'Edit' });
+    const [edit] = within(screen.getByTestId('specimen-edit-icon')).getAllByRole('button', { name: 'Edit' });
     const rpg = within(screen.getByTestId('specimen-glass-option')).getByRole('button', { name: 'RPG' });
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil);

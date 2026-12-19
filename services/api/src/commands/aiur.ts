@@ -12,6 +12,7 @@ import type { AppDeps } from '../app/types.js';
 import type { MediaSigner } from '../build-chat/store.js';
 import { isForCreator, isTextOnly } from '../job-commands/correlate.js';
 import { optionMediaFromAiur, type ResolvedOptionMedia } from './aiur-media.js';
+import { blockedForMissingPlay, isDisplayable, isOpen, needsPublishedPlay } from './open-decision.js';
 import { gameTicketFilter, hasOpenGameTickets } from './scope.js';
 import type { GameRow } from '../games/games.js';
 import { isQaGame } from '../qa/state.js';
@@ -24,17 +25,10 @@ import { join } from 'node:path';
 // takes, and the embeddable `<aiur-commands>` component renders it exactly as it renders a job's.
 //
 // A decision aiur has answered, dismissed or called moot is not an open Command and is left out, as the job
-// Commands leave it out. An open or deferred decision is still waiting on the creator. A Command whose options
+// Commands leave it out. An open, pending or deferred decision is still waiting on the creator. A Command whose options
 // fall outside the inbox contract (fewer than two, more than five, or an option id aiur would not accept) is dropped
 // rather than failing the whole inbox. A decision not marked for the creator (an engineering or operations question) is
 // the Executor's and is never listed here (#595).
-const OPEN = new Set(['open', 'deferred']);
-
-function isOpen(decision: Decision): boolean {
-  if (decision.answer !== null && decision.answer !== undefined) return false;
-  return OPEN.has(decision.decision_status);
-}
-
 function clip(text: string): string {
   return text.length > 200 ? `${text.slice(0, 199)}…` : text;
 }
@@ -48,23 +42,6 @@ export function summaryOf(decision: Decision): string | undefined {
 function recommendOf(decision: Decision): string | undefined {
   const id = decision.recommendation?.option_id;
   return typeof id === 'string' && id !== '' ? id : undefined;
-}
-
-// `media` is each option's resolved media by option id (see `aiur-media.ts`); without it the options are text only. An
-// option the context's playable marker names (`gm command request --playable`, #639) is a slice of the game to play.
-function needsPublishedPlay(decision: Decision): boolean {
-  const context = decision.context?.long_context_markdown ?? '';
-  return (
-    /\x3c!-- gm-choice-kind:(?:gameplay|rules|feel|controls) -->/i.test(context) ||
-    /^(?:gameplay|rules|feel|controls)$/i.test(decision.kind ?? '')
-  );
-}
-
-function blockedForMissingPlay(decision: Decision): boolean {
-  const context = decision.context?.long_context_markdown ?? '';
-  return (
-    needsPublishedPlay(decision) && !publishedPlayLink(context.match(/<!-- gm-play-link:([^\s<>]+) -->/)?.[1] ?? '')
-  );
 }
 
 export function toGameCommand(
@@ -179,7 +156,7 @@ export async function gameCommandsFromAiur(
     linkedTicket(decision) && linkedDecisions.get(decision.decision_id)?.version === decision.version;
   const candidates = decisions.filter(
     (decision) =>
-      (isOpen(decision) || (decision.decision_status === 'pending' && !decision.answer && !decision.active_answer)) &&
+      isOpen(decision) &&
       (isForCreator(decision) || linkedTicket(decision)) &&
       (toGameCommand(decision) !== null || (linkedTicket(decision) && blockedForMissingPlay(decision))),
   );
@@ -214,7 +191,7 @@ export async function gameCommandsFromAiur(
   const open = scoped.filter(
     (decision) =>
       (!jobTickets.has(decision.ticket.identifier) || linked(decision)) &&
-      isOpen(decision) &&
+      isDisplayable(decision) &&
       (isForCreator(decision) || linked(decision)) &&
       toGameCommand(decision) !== null,
   );

@@ -14,13 +14,21 @@ export function AnsweredReviewCard({
   return onClick ? (
     <GlassMenuItem className="worker-review-answered" onClick={onClick}>
       <strong>{title}</strong>
-      {choice && <GlassStatus tone="done">{choice}</GlassStatus>}
+      {choice && (
+        <GlassStatus tone="done" title={choice}>
+          {choice}
+        </GlassStatus>
+      )}
       {summary && summary !== choice && <span>{summary}</span>}
     </GlassMenuItem>
   ) : (
     <GlassRow className="worker-review-answered">
       <strong>{title}</strong>
-      {choice && <GlassStatus tone="done">{choice}</GlassStatus>}
+      {choice && (
+        <GlassStatus tone="done" title={choice}>
+          {choice}
+        </GlassStatus>
+      )}
       {summary && summary !== choice && <span>{summary}</span>}
     </GlassRow>
   );

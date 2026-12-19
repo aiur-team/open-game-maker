@@ -9,6 +9,7 @@ import { schema } from '@ogm/db';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import {
@@ -32,7 +33,14 @@ import { rememberLiveBinding } from './live-bindings.js';
 import { captureRoundTrack } from '../review-rounds/capture-track.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from '../review-rounds/older-feedback.js';
-import { latestPublishedPrototypeRound, latestRoundForTicket, roundForBuild } from '../review-rounds/store.js';
+import { isTaskRetired } from '../review-rounds/task-links.js';
+import {
+  getRound,
+  latestPublishedPrototypeRound,
+  latestRoundForTicket,
+  roundForBuild,
+} from '../review-rounds/store.js';
+import { listTasks } from '../tasks/list.js';
 import {
   beginReviewAnswer,
   bindReviewEpisode,
@@ -167,6 +175,7 @@ export default new Hono<ApiBindings>()
     const candidates = [...currentPreviews, ...(await listPreviewHistory(deps, game.id, buildIds))];
     const previews = candidates.filter((preview, index) => {
       if (preview.answered || candidates.findIndex((item) => item.buildId === preview.buildId) !== index) return false;
+      if (isTaskRetired(deps.db, game.id, 'preview', preview.buildId)) return false;
       if (
         deps.db
           .select()
@@ -203,6 +212,47 @@ export default new Hono<ApiBindings>()
       }),
     );
     return c.json({ previews: named });
+  })
+  .get('/games/:gameId/previews/:ticket/:buildId/task', async (c) => {
+    const user = requireCommandOwner(c);
+    const game = authorizedCreatorReviewGame(c);
+    const deps = c.get('deps');
+    const ticket = c.req.param('ticket');
+    const buildId = c.req.param('buildId');
+    const commandId = c.req.query('commandId');
+    if (!/^[1-9]\d{0,15}$/u.test(ticket) || !/^preview-[0-9a-f-]{36}$/u.test(buildId) || !commandId)
+      throw new HttpError(404, 'preview_not_found');
+    const page = await listTasks(deps, user, resourceOrigin(deps.config, c.req.raw));
+    const task = page.tasks.find(
+      ({ identity }) =>
+        identity.source === 'game' &&
+        identity.game_id === game.id &&
+        identity.ticket === ticket &&
+        identity.command_id === commandId,
+    );
+    const roundId = task?.command.review_round_id;
+    const round = roundId ? getRound(deps.db, game.id, roundId) : undefined;
+    let matches = false;
+    try {
+      matches = Boolean(
+        round &&
+        round.ticket === ticket &&
+        (JSON.parse(round.media) as { kind: string; ref: string }[]).some(
+          (item) => item.kind === 'build' && item.ref === buildId,
+        ),
+      );
+    } catch {
+      /* An invalid round cannot grant preview access. */
+    }
+    if (!matches) throw new HttpError(404, 'preview_not_found');
+    const previews = [
+      ...(await listEditorPreviews(deps, game.id)),
+      ...(await listPreviewHistory(deps, game.id, [buildId])),
+    ];
+    const preview = previews.find((item) => item.ticket === ticket && item.buildId === buildId);
+    const bound = preview ? bindPreviews(c, game, [preview])[0] : undefined;
+    if (!bound) throw new HttpError(404, 'preview_not_found');
+    return c.json({ preview: bound });
   })
   .get('/games/:gameId/previews/:ticket/design', async (c) => {
     const game = authorizedPreviewGame(c);

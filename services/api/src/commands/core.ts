@@ -10,19 +10,20 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { reviewMediaUrl } from '../blobs/review-url.js';
 import { isForCreator } from '../job-commands/correlate.js';
 import { requireCommandOwner } from './owner.js';
 import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
 import { getChatRow, insertChatRow, listSince, markMirror } from '../build-chat/store.js';
-import { optionMediaFromAiur } from './aiur-media.js';
 import { toGameCommand } from './aiur.js';
+import { coreEntries, listCoreCommands, openCoreDecision } from '../tasks/core-commands.js';
 import { coreTicketFilter } from './core-scope.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
-import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance, withPhases } from './advance.js';
-import { dismissInbox, inboxDismissals, inboxHidden, undoInbox } from './dismissals.js';
+import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance } from './advance.js';
+import { dismissInbox, inboxHidden, undoInbox } from './dismissals.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
+import { ticketOpenForDelivery } from '../review-rounds/task-retirement.js';
+import { decisionMatchesTask, expectedMediaTask } from './task-media-identity.js';
 import {
   queueReviewDelivery,
   discardReviewDelivery,
@@ -85,16 +86,8 @@ async function coreCall<T>(operation: () => Promise<T>): Promise<T> {
     throw new HttpError(502, 'core_daemon_unavailable');
   }
 }
-function open(decision: Decision): boolean {
-  return (
-    isForCreator(decision) &&
-    ['open', 'pending', 'deferred'].includes(decision.decision_status) &&
-    !decision.answer &&
-    !decision.active_answer
-  );
-}
 function validated(decision: Decision): GameCommand {
-  const command = open(decision) ? toGameCommand(decision) : null;
+  const command = openCoreDecision(decision) ? toGameCommand(decision) : null;
   if (!command || !command.ticket) throw new HttpError(404, 'command_not_found');
   return command;
 }
@@ -111,71 +104,12 @@ export default new Hono<ApiBindings>()
       (!isReviewAdmin(deps, user) && user.capability !== 'creator')
     )
       throw new HttpError(403, 'forbidden');
-    const entries = deps.registry.coreAiurClients.length
-      ? deps.registry.coreAiurClients
-      : deps.registry.coreAiurClient
-        ? [{ id: 'core' as const, client: deps.registry.coreAiurClient, repo: deps.config.coreRepo }]
-        : [];
-    if (!entries.length || !entries.some(({ id }) => id === 'core'))
-      throw new HttpError(503, 'core_daemon_unavailable');
-    let daemonUnavailable = false;
-    const commands = (
-      await Promise.all(
-        entries.map(async ({ id, client, repo }) => {
-          let decisions: Decision[];
-          let isCoreTicket: (ticket: string) => boolean;
-          try {
-            isCoreTicket = await coreTicketFilter(deps, repo);
-          } catch {
-            daemonUnavailable = true;
-            return [];
-          }
-          try {
-            decisions = await client.decisions({}, AbortSignal.timeout(5000));
-          } catch {
-            if (id === 'core') throw new HttpError(502, 'core_daemon_unavailable');
-            daemonUnavailable = true;
-            return [];
-          }
-          const listed = await Promise.all(
-            decisions
-              .filter(
-                (decision) => open(decision) && decision.ticket?.identifier && isCoreTicket(decision.ticket.identifier),
-              )
-              .map(async (decision) => {
-                const command = toGameCommand(
-                  decision,
-                  await optionMediaFromAiur(
-                    deps,
-                    client,
-                    decision,
-                    (hash) => reviewMediaUrl(deps, 'core', hash, resourceOrigin(deps.config, c.req.raw)),
-                    repo ? { ...repo, ticket: decision.ticket.identifier } : undefined,
-                  ),
-                );
-                return command ? { ...command, source: 'core' as const, daemon: id } : null;
-              }),
-          );
-          return withPhases(
-            deps,
-            repo,
-            listed.filter((command) => command !== null),
-          );
-        }),
-      )
-    )
-      .flat()
-      .filter((command) => command !== null);
-    const hidden = new Set(
-      inboxDismissals(deps.db).flatMap((item) =>
-        item.commands.map((command) => JSON.stringify([item.source, command.id, command.version])),
-      ),
-    );
-    const visible = commands.filter(
-      (command) =>
-        command !== null &&
-        !hidden.has(JSON.stringify([`core:${command.daemon}`, command.decision_id, command.version])),
-    );
+    const entries = coreEntries(deps);
+    const {
+      commands: visible,
+      allCommands,
+      unavailable: daemonUnavailable,
+    } = await listCoreCommands(deps, entries, resourceOrigin(deps.config, c.req.raw));
     await logReviewFeedRefresh(
       'core_commands',
       'core',
@@ -194,7 +128,7 @@ export default new Hono<ApiBindings>()
         .filter(
           (worker) =>
             worker.state === 'human-review' &&
-            !commands.some((command) => command.daemon === id && command.ticket === worker.ticket),
+            !allCommands.some((command) => command.daemon === id && command.ticket === worker.ticket),
         )
         .map((worker) => ({ source: 'core' as const, daemon: id, ticket: worker.ticket, title: worker.title })),
     );
@@ -212,9 +146,12 @@ export default new Hono<ApiBindings>()
     if (command.version !== version) throw new HttpError(409, 'command_changed');
     if (!command.ticket || !(await coreTicketFilter(deps, repo, true))(command.ticket))
       throw new HttpError(404, 'command_not_found');
-    const record = dismissInbox(deps.db, `core:${daemon}`, [
-      { id: command.decision_id, version: command.version, ticket: command.ticket },
-    ]);
+    const record = dismissInbox(
+      deps.db,
+      `core:${daemon}`,
+      [{ id: command.decision_id, version: command.version, ticket: command.ticket }],
+      repo ? { repo: `${repo.owner}/${repo.name}`.toLowerCase(), daemon } : undefined,
+    );
     if (!record) throw new HttpError(409, 'command_dismissed');
     return c.json({ id: record.id, remainingMs: Math.max(0, dismissalDeadline(record.dismissedAt) - Date.now()) });
   })
@@ -440,7 +377,9 @@ export default new Hono<ApiBindings>()
       throw new HttpError(404, 'review_ticket_not_found');
     const decisions = await coreCall(() => client.decisions({ ticket }, AbortSignal.timeout(5000)));
     if (
-      decisions.some((decision) => decision.ticket.identifier === ticket && open(decision) && toGameCommand(decision))
+      decisions.some(
+        (decision) => decision.ticket.identifier === ticket && openCoreDecision(decision) && toGameCommand(decision),
+      )
     )
       throw new HttpError(409, 'review_present');
     const receipt = await coreCall(() =>
@@ -455,12 +394,27 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'asked' });
   })
   .post('/core/commands/:id/missing-media', async (c) => {
-    const { client, repo } = owner(c);
+    const { client, repo, daemon } = owner(c);
+    const expected = expectedMediaTask(c.req.query());
     const decision = await coreCall(() => client.decision(c.req.param('id')));
     const command = validated(decision);
     if (!(await coreTicketFilter(c.get('deps'), repo, true))(command.ticket!))
       throw new HttpError(404, 'command_not_found');
     if (!hasMissingDeclaredMedia(decision, command)) throw new HttpError(409, 'media_present');
+    if (expected) {
+      if (
+        expected.daemon !== daemon ||
+        expected.command_id !== c.req.param('id') ||
+        !repo ||
+        `${repo.owner}/${repo.name}`.toLowerCase() !== expected.repo ||
+        !decisionMatchesTask(decision, expected) ||
+        !(await ticketOpenForDelivery(c.get('deps'), `core:${daemon}`, expected.ticket))
+      )
+        throw new HttpError(409, 'task_changed');
+      const current = coreDaemon(c.get('deps'), daemon)?.repo;
+      if (!current || `${current.owner}/${current.name}`.toLowerCase() !== expected.repo)
+        throw new HttpError(409, 'task_changed');
+    }
     const receipt = await coreCall(() =>
       client.message(
         command.ticket!,
