@@ -936,7 +936,8 @@ starts a call with Voice and Talk live, delivers a spoken turn to the Executor t
 speech synthesis completes the matching journal reply. It ends the call with Close voice.
 Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
 instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
-standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+standard QA-role session is limited to build fixtures: when the API refuses that session the Executor thread (403), the
+command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
 On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.

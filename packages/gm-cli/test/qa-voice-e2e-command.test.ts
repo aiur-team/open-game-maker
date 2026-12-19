@@ -153,3 +153,39 @@ it('fails a successful build workflow when its clip is missing', async () => {
   expect(err.join('\n')).toContain('missing the run clip');
   expect(writeDeploymentVerdict).toHaveBeenCalledWith(true);
 });
+
+// The shared preview's owner is not the QA account (#3458): a refused Executor thread is a check that could not run
+// (exit 3, unchecked in ogm-qa-mvp), not a 20 s click timeout filed as a product failure.
+it('reports the Executor target unchecked when the API refuses the QA session the owner-only thread', async () => {
+  const fetcher = vi.fn(async (url: string) =>
+    url.endsWith('/api/v1/me/executor/thread')
+      ? Response.json({ error: 'forbidden' }, { status: 403 })
+      : Response.json({ sha }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+
+  const { code, out, err } = await voiceCommand('--target', 'executor');
+
+  expect(code).toBe(3);
+  expect(out.at(-1)).toBe('exit=3 qa-voice-e2e');
+  expect(err.join('\n')).toContain('unchecked: the QA session does not own this instance');
+  expect(fetcher).toHaveBeenCalledWith(
+    `${preview}/api/v1/me/executor/thread`,
+    expect.objectContaining({ headers: { cookie: 's=v' } }),
+  );
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('fails the Executor target when its thread is unavailable for another reason', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.endsWith('/api/v1/me/executor/thread') ? new Response(null, { status: 503 }) : Response.json({ sha }),
+    ),
+  );
+
+  const { code, err } = await voiceCommand('--target', 'executor');
+
+  expect(code).toBe(1);
+  expect(err.join('\n')).toContain('Executor thread returned 503');
+});
