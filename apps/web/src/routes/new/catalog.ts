@@ -62,6 +62,11 @@ export function useCatalog() {
   });
 }
 
+/** The board always shows an asset still: the chosen look's, else the first look that has one. */
+export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
+  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+}
+
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
   return families.filter((family) => family.creationChoice).flatMap(lookChoices);
 }

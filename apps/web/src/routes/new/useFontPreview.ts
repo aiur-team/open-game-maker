@@ -1,15 +1,20 @@
 import { useEffect, useId, useState } from 'react';
 import { catalogueMediaUrl } from '../catalogue/api';
 
-/** Load an owned catalogue font for a preview without registering it after the preview has gone away. */
-export function useFontPreview(source: string | undefined, weight = '400', style = 'normal'): string | undefined {
+/** Return the loaded family, undefined while loading, or null when the preview is unavailable. */
+export function useFontPreview(
+  source: string | undefined,
+  weight = '400',
+  style = 'normal',
+): string | null | undefined {
   const safeSource = catalogueMediaUrl(source);
   const id = useId().replaceAll(/[^a-zA-Z0-9]/g, '');
   const family = `ogm-preview-${id}`;
-  const [loadedSource, setLoadedSource] = useState<string>();
+  const [result, setResult] = useState<{ source: string; weight: string; style: string; loaded: boolean }>();
 
   useEffect(() => {
     if (!safeSource || typeof FontFace === 'undefined' || !document.fonts) return;
+    setResult(undefined);
     const controller = new AbortController();
     let active = true;
     let installed: FontFace | undefined;
@@ -22,9 +27,9 @@ export function useFontPreview(source: string | undefined, weight = '400', style
       if (!active) return;
       document.fonts.add(face);
       installed = face;
-      setLoadedSource(safeSource);
+      setResult({ source: safeSource, weight, style, loaded: true });
     })().catch(() => {
-      // The browser's fallback face remains visible if a font cannot be loaded.
+      if (active) setResult({ source: safeSource, weight, style, loaded: false });
     });
     return () => {
       active = false;
@@ -33,5 +38,9 @@ export function useFontPreview(source: string | undefined, weight = '400', style
     };
   }, [family, safeSource, weight, style]);
 
-  return safeSource && safeSource === loadedSource ? family : undefined;
+  if (source && (!safeSource || typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts))
+    return null;
+  if (!safeSource || result?.source !== safeSource || result.weight !== weight || result.style !== style)
+    return undefined;
+  return result.loaded ? family : null;
 }

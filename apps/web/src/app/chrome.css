@@ -9,19 +9,17 @@
   background: var(--surface-page);
 }
 
-/* Keep iOS Home Screen scroll-edge chrome out of both the app and bare live players. */
+/* Keep iOS scroll-edge chrome (Safari tabs and Home Screen apps) out of both the app and bare live players. */
 @supports (-webkit-touch-callout: none) {
-  @media (display-mode: standalone) {
-    html:has(.is-game-playing) {
-      overflow: hidden;
-    }
+  html:has(.is-game-playing) {
+    overflow: hidden;
+  }
 
-    body:has(.is-game-playing) {
-      position: fixed;
-      inset: 0;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
+  body:has(.is-game-playing) {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 

@@ -41,6 +41,15 @@ export { GlassWorkCard } from './GlassWorkCard';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
+export {
+  FontsBoardPreview,
+  FontsBoardScreen,
+  FontsBoardSearch,
+  FontsBoardSection,
+  FontsBoardStyles,
+  FontsBoardTabs,
+  FontsBoardTile,
+} from './GlassFontsBoard';
 export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
