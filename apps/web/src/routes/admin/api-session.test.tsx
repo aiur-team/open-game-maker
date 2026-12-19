@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
-import { useAdminMe } from './api';
+import { useAdminBudget, useAdminMe, useAllowedUsers } from './api';
 
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'u' }, session: { id: 'new-session' } } }),
@@ -64,4 +64,45 @@ it('retries and reports an account request that never settles', async () => {
   client.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it.each<[string, () => { data: unknown }]>([
+  ['budget', () => useAdminBudget()],
+  ['allowed users', () => useAllowedUsers()],
+])('recovers the %s when its first request spends the deadline', async (_name, useAdminQuery) => {
+  vi.useFakeTimers();
+  const fetchMock = vi
+    .fn<() => Promise<Response>>()
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockImplementation(async () => Response.json({ users: [] }));
+  vi.stubGlobal('fetch', fetchMock);
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(useAdminQuery, { wrapper });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(12_000);
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(result.current.data).toEqual({ users: [] });
+  unmount();
+  client.clear();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('reports a refused budget request without retrying it', async () => {
+  const fetchMock = vi.fn(async () => Response.json({ error: 'forbidden' }, { status: 403 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useAdminBudget(), { wrapper });
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  unmount();
+  client.clear();
+  vi.unstubAllGlobals();
 });
