@@ -7,9 +7,9 @@ import { emptyAdjustSelection, toggleAdjustChoice } from './adjust-selection';
 const inventory = vi.hoisted(() => ({ atlasOverride: false }));
 vi.mock('./adjust-inventory', () => ({
   loadAdjustInventory: async () => [
-    { id: 'sprite', title: 'Hero', kind: 'sprite', packId: 'p', setIds: ['set'] },
+    { id: 'sprite', title: 'Hero', kind: 'sprite', packId: 'p', setIds: ['set'], thumbnail: '/hero.png' },
     { id: 'sheet', title: 'Sheet', kind: 'sheet', packId: 'p', setIds: ['set'] },
-    { id: 'map', title: 'Map', kind: 'map', packId: 'p', setIds: ['set'] },
+    { id: 'map', title: 'Map', kind: 'map', packId: 'p', setIds: ['set'], thumbnail: '/map.png' },
     { id: 'music', title: 'Song', kind: 'music', packId: 'p', setIds: ['set'] },
     { id: 'sfx', title: 'Sound', kind: 'sfx', packId: 'p', setIds: ['set'] },
     ...(inventory.atlasOverride
@@ -94,4 +94,43 @@ it('counts an admitted atlas without downloading its sprites', async () => {
   );
   expect(await screen.findByLabelText('Sprites: 1399999')).toBeInTheDocument();
   inventory.atlasOverride = false;
+});
+
+it('shows only pixel art unsmoothed, for sets, packs and single assets', async () => {
+  let selection = emptyAdjustSelection();
+  for (const id of ['pixel', 'smooth']) {
+    selection = toggleAdjustChoice(selection, 'set', id, 'want');
+    selection = toggleAdjustChoice(selection, 'pack', `${id}-pack`, 'want');
+  }
+  for (const id of ['sprite', 'map']) selection = toggleAdjustChoice(selection, 'asset', id, 'want');
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AdjustSummary
+        styles={['pixel', 'smooth'].map((id) => ({
+          id,
+          label: `${id} set`,
+          familyId: id === 'pixel' ? 'pixel-art' : 'isometric-2d',
+          views: [],
+          packs: [{ id: `${id}-pack`, name: `${id} pack`, thumbnailUrl: `/${id}.png`, aiGenerated: false }],
+        }))}
+        selection={selection}
+        allowAiGenerated
+        onEdit={() => {}}
+        onReady={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Hero');
+  const rows = [...container.querySelectorAll('.srow')].map((row) => [
+    row.querySelector('.t')!.textContent,
+    row.querySelector('img')!.className,
+  ]);
+  expect(rows).toEqual([
+    ['pixel set', 'px'],
+    ['smooth set', ''],
+    ['pixel pack', 'px'],
+    ['smooth pack', ''],
+    ['Hero', 'px'],
+    ['Map', ''],
+  ]);
 });
