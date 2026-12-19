@@ -40,6 +40,16 @@ function relevantFiles(git: ReleaseGit, sha: string, subject: string, repoPath: 
   );
 }
 
+function validAtHead(git: ReleaseGit, head: string, file: string): boolean {
+  const content = git(['show', `${head}:${file}`]);
+  if (!content.ok) return false;
+  try {
+    return ReleaseNoteFileSchema.safeParse(JSON.parse(content.out)).success;
+  } catch {
+    return false;
+  }
+}
+
 function fromTitle(title: string, sha: string): ChangeNote | undefined {
   const number = /\s*\(#(\d+)\)\s*$/u.exec(title)?.[1];
   const raw = title.replace(/\s*\(#\d+\)\s*$/u, '').trim();
@@ -114,6 +124,8 @@ export function collectReleaseNotes(input: {
       try {
         parsed = ReleaseNoteFileSchema.parse(JSON.parse(content.out));
       } catch {
+        /* A later commit in this range that corrects the note supplies its revision; only a note still invalid at head stops the release. */
+        if (validAtHead(git, head, file)) continue;
         throw new CommandError(`Invalid release note: ${file}`);
       }
       if (!content.ok) throw new CommandError(`Cannot read release note: ${file}`);
