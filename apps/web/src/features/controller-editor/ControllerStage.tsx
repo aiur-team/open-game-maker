@@ -1,6 +1,6 @@
 import { TouchOverlay } from '@gm/host';
 import type { GameManifest } from '@ogm/contracts/browser';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { applyAdjust, controlAt, controlElements, DEFAULT_ADJUST, type Adjust, type ControlId } from './layout';
 import type { ControlSet } from './presets';
@@ -34,6 +34,7 @@ function floatZones(set: ControlSet | undefined, buttonsFloat: boolean): Zone[] 
 export function ControllerStage({
   inputs,
   frame,
+  backdrop,
   adjust,
   selected,
   buttonsFloat,
@@ -42,6 +43,8 @@ export function ControllerStage({
 }: {
   inputs: GameManifest['inputs'];
   frame: { width: number; height: number };
+  /** A still of the game behind the controls. */
+  backdrop?: string;
   adjust: Readonly<Record<string, Adjust>>;
   selected?: ControlId;
   buttonsFloat: boolean;
@@ -54,7 +57,8 @@ export function ControllerStage({
   const [scale, setScale] = useState(1);
   const [ring, setRing] = useState<Box>();
 
-  useEffect(() => {
+  /* A layout effect declared first, so a new set is drawn before the editor's moves and sizes are applied to it. */
+  useLayoutEffect(() => {
     if (!layer.current) return;
     const overlay = new TouchOverlay({
       layer: layer.current,
@@ -71,7 +75,7 @@ export function ControllerStage({
   useLayoutEffect(() => {
     const box = outer.current;
     if (!box) return;
-    const fit = () => setScale(box.clientWidth / frame.width);
+    const fit = () => box.clientWidth && setScale(box.clientWidth / frame.width);
     fit();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(fit);
@@ -98,6 +102,7 @@ export function ControllerStage({
 
   const controls = () => (layer.current ? controlElements(layer.current) : new Map<ControlId, HTMLElement>());
   const down = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current || !event.isPrimary) return;
     const id = controlAt(controls(), event.clientX, event.clientY);
     onSelect(id);
     if (!id) return;
@@ -128,6 +133,7 @@ export function ControllerStage({
       style={{
         aspectRatio: `${frame.width} / ${frame.height}`,
         width: `min(100%, calc(56svh * ${frame.width / frame.height}))`,
+        backgroundImage: backdrop ? `url(${JSON.stringify(backdrop)})` : undefined,
       }}
       data-orientation={frame.width > frame.height ? 'landscape' : 'portrait'}
     >

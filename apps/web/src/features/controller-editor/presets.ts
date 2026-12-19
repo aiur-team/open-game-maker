@@ -30,15 +30,17 @@ export function presetSet(inputs: Inputs, preset: PresetId): ControlSet | undefi
   const buttons = buttonsOf(inputs);
   if (!move) return undefined;
   if (preset === 'aim') {
-    const [tap, ...rest] = buttons;
+    /* Keep the game's own tap (Goblin Cellar swings), else the first button moves onto the aim stick. */
+    const declared = inputs.controls?.gameplay?.secondStickTap;
+    const tap = declared && inputs.actions[declared] === 'button' ? declared : buttons[0]?.action;
     if (!aim || !tap) return undefined;
     return {
       layout: 'two-stick',
       stick: move,
       secondStick: aim,
       secondStickMode: 'floating',
-      secondStickTap: tap.action,
-      buttons: rest.slice(0, 4),
+      secondStickTap: tap,
+      buttons: buttons.filter((button) => button.action !== tap).slice(0, 4),
     };
   }
   const four = buttons.slice(0, 4);

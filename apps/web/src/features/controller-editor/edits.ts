@@ -55,3 +55,9 @@ export function setTap(set: ControlSet, action: string | undefined): ControlSet 
   if (!action) delete next.secondStickTap;
   return next;
 }
+
+/** Carry a control's move and size over when it is remapped, since its id follows its action. */
+export function rekey<T>(adjust: Readonly<Record<string, T>>, from: string, to: string): Record<string, T> {
+  const { [from]: moved, ...rest } = adjust;
+  return moved === undefined ? rest : { ...rest, [to]: moved };
+}

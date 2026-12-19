@@ -39,19 +39,24 @@ const GOBLIN_CELLAR: GameManifest['inputs'] = {
   },
 };
 
-/* The editor previews the phone the player holds: landscape on a landscape phone, portrait everywhere else. */
+/* The host places some controls by the screen's orientation, so the preview phone turns with the screen. */
 const phoneFrame = () =>
-  window.innerWidth > window.innerHeight && window.innerHeight < 600
-    ? { width: 844, height: 390 }
-    : { width: 390, height: 844 };
+  window.innerWidth > window.innerHeight ? { width: 844, height: 390 } : { width: 390, height: 844 };
 
 export const CONTROLLER_ENTRY: Entry = {
   id: 'controller-editor',
   name: 'Controller editor',
   status: 'use',
-  rule: 'The one editor for on-screen controls, in the game editor and the in-game Controls page. The host draws the controls; the editor only changes the config.',
+  rule: 'Mock for review: the one editor for on-screen controls, planned for the game editor and the in-game Controls page. The host draws the controls; the editor only changes the config.',
   importLine: "import { ControllerEditor } from '../features/controller-editor/ControllerEditor';",
   exports: [],
   material: 'glass',
-  demo: () => <ControllerEditor inputs={GOBLIN_CELLAR} frame={phoneFrame()} initialSelected="stick:aim" />,
+  demo: () => (
+    <ControllerEditor
+      inputs={GOBLIN_CELLAR}
+      frame={phoneFrame()}
+      backdrop="/proto/art/goblin-play.webp"
+      initialSelected="stick:aim"
+    />
+  ),
 };

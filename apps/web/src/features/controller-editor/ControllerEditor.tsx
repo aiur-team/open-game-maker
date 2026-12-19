@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { GlassButton, GlassSegmented } from '../../components/glass';
 import { ControlInspector } from './ControlInspector';
 import { ControllerStage } from './ControllerStage';
-import { setControls } from './edits';
+import { rekey, setControls } from './edits';
 import { DEFAULT_ADJUST, type Adjust, type ControlId } from './layout';
 import { PresetGlyph } from './preset-icons';
 import { PRESETS, presetSet, withGameplay, type PresetId } from './presets';
@@ -25,11 +25,13 @@ const PRESET_NAMES: Record<PresetId, string> = {
 export function ControllerEditor({
   inputs,
   frame,
+  backdrop,
   initialPreset = 'game',
   initialSelected,
 }: {
   inputs: GameManifest['inputs'];
   frame: { width: number; height: number };
+  backdrop?: string;
   initialPreset?: PresetId;
   initialSelected?: ControlId;
 }) {
@@ -55,6 +57,7 @@ export function ControllerEditor({
       <ControllerStage
         inputs={staged}
         frame={frame}
+        backdrop={backdrop}
         adjust={adjust}
         selected={entry?.id}
         buttonsFloat={buttonsFloat}
@@ -85,7 +88,7 @@ export function ControllerEditor({
           onSet={(next, id) => {
             setSet(next);
             if (!id) return;
-            setAdjust(({ [entry.id]: moved, ...rest }) => (moved ? { ...rest, [id]: moved } : rest));
+            setAdjust((current) => rekey(current, entry.id, id));
             setSelected(id);
           }}
           onSize={(size) => change(entry.id, { size })}

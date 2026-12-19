@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { isFloating, remap, setControls, setFloating, setIcon, setTap } from './edits';
+import { isFloating, rekey, remap, setControls, setFloating, setIcon, setTap } from './edits';
 import type { ControlSet } from './presets';
 
+const DEFAULT = { size: 100, offset: { x: 0, y: 0 } };
 const set: ControlSet = {
   layout: 'two-stick',
   stick: 'move',
@@ -38,5 +39,14 @@ describe('controller edits', () => {
     expect(setIcon(set, 'block', 'roll').buttons[0]?.icon).toBe('roll');
     expect(setTap(set, undefined)).not.toHaveProperty('secondStickTap');
     expect(setTap(set, 'block').secondStickTap).toBe('block');
+  });
+
+  it('keeps a control’s move and size when it is remapped to another action', () => {
+    const moved = { size: 140, offset: { x: 4, y: 0 } };
+    expect(rekey({ 'button:block': moved, 'stick:move': DEFAULT }, 'button:block', 'button:use')).toEqual({
+      'stick:move': DEFAULT,
+      'button:use': moved,
+    });
+    expect(rekey({ 'stick:move': DEFAULT }, 'button:block', 'button:use')).toEqual({ 'stick:move': DEFAULT });
   });
 });

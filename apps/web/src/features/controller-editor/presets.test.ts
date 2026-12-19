@@ -73,4 +73,20 @@ describe('controller presets', () => {
     const set = presetSet(goblin, 'stick')!;
     expect(withGameplay(goblin, set).controls).toEqual({ ...goblin.controls, gameplay: set });
   });
+
+  it('keeps the game’s own aim tap even when it has no button of its own (Goblin Cellar swings)', () => {
+    const tapOnly: GameManifest['inputs'] = {
+      actions: { move: 'stick', aim: 'stick', attack: 'button', block: 'button' },
+      controls: {
+        gameplay: {
+          layout: 'two-stick',
+          stick: 'move',
+          secondStick: 'aim',
+          secondStickTap: 'attack',
+          buttons: [{ action: 'block', icon: 'block', label: 'Block', behavior: 'hold' }],
+        },
+      },
+    };
+    expect(presetSet(tapOnly, 'aim')).toMatchObject({ secondStickTap: 'attack', buttons: [{ action: 'block' }] });
+  });
 });

@@ -10,8 +10,8 @@
   overflow: hidden;
   border-radius: var(--ogm-radius-lg);
   border: 1px solid var(--ogm-glass-edge);
-  /* Top-anchored and oversized, so the still's own hint strip along its bottom edge stays out of frame. */
-  background: center top / auto 112% no-repeat url('/proto/art/goblin-play.webp') var(--ogm-ground-night);
+  /* Top-anchored and oversized, so a still's own hint strip along its bottom edge stays out of frame. */
+  background: center top / auto 112% no-repeat var(--ogm-ground-night);
 }
 
 .ogm-controller-frame {
