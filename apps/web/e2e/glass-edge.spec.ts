@@ -45,6 +45,8 @@ test('light buttons keep their approved contrast across themes', async ({ page, 
     await page.goto('/admin/ui');
     const specimen = page.getByTestId('specimen-glass-button');
     const specimenPasskey = specimen.getByRole('button', { name: 'Use a passkey' });
+    // The whole component catalogue can take over 5 s to render on a slow CI runner.
+    await expect(specimenPasskey).toBeVisible({ timeout: 20_000 });
     await expectLightButton(specimenPasskey);
     if (theme === 'light') {
       await specimenPasskey.evaluate((element) => element.style.setProperty('--access-art-9', 'initial'));
