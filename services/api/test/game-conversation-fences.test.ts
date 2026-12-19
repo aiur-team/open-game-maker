@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -99,7 +99,7 @@ it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backe
   // Codex gets its own home with only a link to the shared login: the shared ~/.codex state made it start in ~105 s.
   const codexHome = join(home, '.local/state/ogm/conversation-codex');
   expect(await readdir(codexHome)).toEqual(['auth.json']);
-  expect(await readlink(join(codexHome, 'auth.json'))).toBe(await realpath(join(home, '.codex/auth.json')));
+  expect(await readlink(join(codexHome, 'auth.json'))).toBe(join(home, '.codex/auth.json'));
 
   expect(() => configureGameConversation(makeDeps(), { ...env, OGM_GAME_CONVERSATION: 'yes' })).toThrow();
   const gpt = { ...env, OGM_GAME_CONVERSATION: 'on', OGM_GAME_CONVERSATION_BACKENDS: 'gpt' };

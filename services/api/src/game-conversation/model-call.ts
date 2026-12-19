@@ -20,7 +20,7 @@ export function createModelCall(options: { transports: Transport[]; log: (line: 
         charge(costUsd === undefined ? estimateMicroUsd(prompt.length + text.length) : costUsd * 1_000_000);
         return text;
       } catch (error) {
-        // The message is the transport's own code or a spawn error, never the CLI's output.
+        // The message is the transport's own code, a CLI exit code or refusal subtype, or a spawn error: never model text.
         options.log({
           event: 'conversation_backend_failed',
           backend: transport.name,
