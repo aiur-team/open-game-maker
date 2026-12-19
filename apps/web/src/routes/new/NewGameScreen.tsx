@@ -512,7 +512,6 @@ export function NewGameScreen({
                       pressed={pressed}
                       atLimit={!genre && !pressed && count >= current.max && current.max > 1}
                       tall={step === 'players'}
-                      glossy={genre}
                       disabled={item.disabled || (genreFull && !pressed)}
                       limitFeedback={limitFeedback}
                       onToggle={() => toggle(current.key, item.id, current.max)}
@@ -528,7 +527,6 @@ export function NewGameScreen({
                     full={current.max > 1 && count >= current.max}
                     atLimit={step !== 'genre' && current.max > 1 && count >= current.max}
                     tall={step === 'players'}
-                    glossy={genre}
                     disabled={genreFull && !selected?.other}
                     limitFeedback={limitFeedback}
                     onFull={rejectLimit}

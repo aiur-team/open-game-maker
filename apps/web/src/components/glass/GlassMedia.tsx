@@ -13,8 +13,6 @@ type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pres
   selected?: boolean;
   accent: Accent;
   material?: 'catalogue' | 'device';
-  catalogueSize?: 'tall';
-  glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
 };
@@ -25,8 +23,6 @@ export function GlassOption({
   selected,
   accent,
   material,
-  catalogueSize,
-  glossy,
   badge,
   className,
   type = 'button',
@@ -38,15 +34,8 @@ export function GlassOption({
       {...props}
       type={type}
       aria-pressed={selected}
-      data-catalogue-size={catalogueSize}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes(
-        'ogm-glass-option',
-        `ogm-tone-${accent}`,
-        material && `ogm-option-${material}`,
-        glossy && 'ogm-option-glossy',
-        className,
-      )}
+      className={classes('ogm-glass-option', `ogm-tone-${accent}`, material && `ogm-option-${material}`, className)}
     >
       <span className="ogm-option-icon" aria-hidden>
         {icon}

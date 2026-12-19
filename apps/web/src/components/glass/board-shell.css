@@ -167,3 +167,13 @@
 .cat .new-game-foot .gb.round {
   width: 56px;
 }
+
+/* App-only: the step body scrolls, so it would clip the tiles' shadows and the picked circles' glow, which the boards
+   draw in full. Reach over the 14px page inset and into the 18px gap above the footer. */
+.new-game-screen[data-frame='canvas']:not(:has(.new-style-detail))
+  .new-game-body:is([data-step='vibe'], [data-step='family'], [data-step='world'], [data-step='players']) {
+  margin-inline: -14px;
+  margin-bottom: -14px;
+  padding-inline: 14px;
+  padding-bottom: 14px;
+}

@@ -5,6 +5,7 @@ import {
   CatalogueIcon,
   GlassBoardButton,
   GlassBoardDots,
+  GlassBoardOption,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -51,7 +52,6 @@ function OptionDemo() {
         label="Solo"
         icon={<Icon name="ng-single" />}
         material="catalogue"
-        catalogueSize="tall"
         accent="info"
         selected={picked === 'solo'}
         onClick={() => setPicked('solo')}
@@ -259,9 +259,9 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-board-dots',
       name: 'GlassBoardDots',
       status: 'use',
-      rule: 'The New Game step shell copied from the Ng* boards: .dots, beside GlassBoardButton carrying gb, gb round (Back) or gb acc (Next), inside a .cat scope.',
-      importLine: "import { GlassBoardButton, GlassBoardDots } from '../components/glass';",
-      exports: ['GlassBoardDots'],
+      rule: 'The New Game step shell copied from the Ng* boards: .dots, beside GlassBoardButton carrying gb, gb round (Back) or gb acc (Next), and the option tiles (.qt), inside a .cat scope.',
+      importLine: "import { GlassBoardButton, GlassBoardDots, GlassBoardOption } from '../components/glass';",
+      exports: ['GlassBoardDots', 'GlassBoardOption'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-row cat">
@@ -273,6 +273,8 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassBoardButton className="gb acc" aria-label="Next">
             <CatalogueIcon name="forward" size={24} />
           </GlassBoardButton>
+          <GlassBoardOption label="Castle" icon="ng-castle" selected />
+          <GlassBoardOption label="Forest" icon="ng-forest" />
         </div>
       ),
     },

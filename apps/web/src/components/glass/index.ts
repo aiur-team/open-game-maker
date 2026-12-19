@@ -76,7 +76,7 @@ export {
   GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
-export { GlassBoardDots } from './GlassBoardShell';
+export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
 export { GlassLogoFontChip, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
   GlassDevAction,

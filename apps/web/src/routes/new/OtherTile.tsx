@@ -4,9 +4,9 @@ import { BrowserDictation, type DictationTranscript } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
 import {
+  GlassBoardOption,
   GlassButton,
   GlassEditButton,
-  GlassOption,
   GlassOrb,
   GlassPane,
   GlassTextarea,
@@ -29,7 +29,6 @@ export function OtherTile({
   tall = false,
   look = false,
   disabled = false,
-  glossy = false,
   limitFeedback = 0,
   onChange,
   onFull,
@@ -43,7 +42,6 @@ export function OtherTile({
   tall?: boolean;
   look?: boolean;
   disabled?: boolean;
-  glossy?: boolean;
   limitFeedback?: number;
   onChange(value?: string): void;
   onFull?(): void;
@@ -174,17 +172,11 @@ export function OtherTile({
       />
     );
   return (
-    <GlassOption
-      className="new-glass-option"
-      aria-label="Other"
+    <GlassBoardOption
       label="Other"
-      icon={<Icon name="ng-other" />}
-      selected={false}
-      accent="info"
-      material="catalogue"
-      catalogueSize={tall ? 'tall' : undefined}
+      icon="ng-other"
+      tall={tall}
       aria-disabled={atLimit || undefined}
-      glossy={glossy}
       disabled={disabled}
       onClick={pick}
     />
