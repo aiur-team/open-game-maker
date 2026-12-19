@@ -248,6 +248,14 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
     await page.setViewportSize(viewport);
     await expect(scope).toBeVisible();
   }
+  // Wide board (AppTaskScopes 27): Back and Menu sit at the list column's edges, not in the window's far corners.
+  const edges = await list.evaluate((el) => {
+    const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+    const [back, menu, content] = [box('.top > .orb:first-child'), box('.top > .orb:last-child'), box('.task-content')];
+    return [back.left - content.left, content.right - menu.right].map((gap) => Math.abs(gap) <= 2);
+  });
+  // The board pads the bar 16 px on the left and the list 14 px, so Back sits 2 px inside the list's edge.
+  expect(edges).toEqual([true, true]);
 });
 
 test('shows the pending and answered states when a task decision is made', async ({ page }) => {

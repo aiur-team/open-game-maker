@@ -5,6 +5,10 @@
   height: calc(var(--safe-t) + 80px);
 }
 
+.studio-scroll-edge[data-heading-overlap] {
+  visibility: hidden;
+}
+
 .app-chrome.is-game-playing > .studio-scroll-edge,
 .app-chrome:has(.game-screen.is-editing) > .studio-scroll-edge,
 .app-chrome:has(

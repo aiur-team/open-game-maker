@@ -87,7 +87,8 @@ Admins and maintainers use the game cog's Settings for release, early access and
 for a game marked Delisted in their Games library.
 
 **2026-12-14 (#2974).** Top navigation floats in place while lists scroll underneath. Use the shared pinned navigation
-and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat.
+and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat. The
+studio-wide edge clears while a heading or Back control crosses it; `GlassPinnedNav` retains its own glass edge.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 

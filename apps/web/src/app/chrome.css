@@ -68,7 +68,7 @@
 
 .app-chrome.is-game-playing .studio-logo,
 .app-chrome:has(.game-screen.is-editing) .studio-logo,
-.app-chrome:has(.studio-page-header) .studio-logo {
+.app-chrome:has(:is(.studio-page-header, .external-head)) .studio-logo {
   display: none;
 }
 

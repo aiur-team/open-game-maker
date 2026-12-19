@@ -1,0 +1,249 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { mockGamesRoutes } from './fixtures/games-routes';
+import { installNewRoutes } from './fixtures/new-routes';
+
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+
+for (const { name, path, header } of [
+  { name: 'New Game Look', path: '/new?test&step=family', header: '.new-game-head' },
+  { name: 'Fonts', path: '/new?test&step=fonts', header: '.new-game-head' },
+  { name: 'external game', path: '/all/game/g1/source', header: '.external-head' },
+]) {
+  test(`${name} keeps the title and Back above the studio blur`, async ({ page }) => {
+    await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+    await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+    await installNewRoutes(page);
+    await page.route('**/api/v1/jobs?*', (route) => authenticatedJson(route, { jobs: [] }));
+    await page.route('**/api/v1/games/g1/external-source', (route) =>
+      authenticatedJson(route, {
+        imported: true,
+        title: 'Imported game',
+        fork: 'owner/game',
+        upstream: 'upstream/game',
+        importedRevision: '1'.repeat(40),
+        verified: true,
+      }),
+    );
+    await page.route('**/api/v1/games/g1/upstream-update', (route) =>
+      authenticatedJson(route, {
+        status: 'available',
+        currentRevision: '1'.repeat(40),
+        upstreamRevision: '2'.repeat(40),
+      }),
+    );
+    if (name === 'New Game Look') {
+      const families = JSON.parse(readFileSync(new URL('./fixtures/style-families.json', import.meta.url), 'utf8'));
+      const additional = Array.from({ length: 8 }, (_, index) => {
+        const family = structuredClone(families[1]);
+        family.id = `fixture-${index}`;
+        family.label = `Look ${index}`;
+        family.sets[0].id = `fixture-set-${index}`;
+        return family;
+      });
+      await page.route('**/api/catalog/style-families', (route) =>
+        route.fulfill({ json: [...families, ...additional] }),
+      );
+    }
+    if (name === 'Fonts') {
+      await page.route('**/api/catalog/assets?kind=font&*', (route) =>
+        route.fulfill({
+          json: {
+            assets: Array.from({ length: 30 }, (_, index) => ({
+              id: `font-${index}`,
+              title: `Font ${index}`,
+              pack: { id: 'fixture', title: 'Fonts' },
+              rights: { uses: ['in-game'] },
+              font: { family: `Font ${index}`, style: 'Regular', weight: 400, categories: ['display'] },
+              previews: { source: `/api/catalog/assets/font-${index}/media/source` },
+            })),
+            nextCursor: null,
+          },
+        }),
+      );
+      await page.route('**/api/catalog/assets/*/media/source', (route) => route.fulfill({ status: 404 }));
+    }
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      const nav = page.locator(header);
+      const title = nav.getByRole('heading', { level: 1 });
+      const back = nav.getByRole('button', { name: 'Back', exact: true });
+      await expect(title).toBeVisible();
+      await expect(back).toBeVisible();
+      if (name === 'external game') {
+        await expect(page.getByText('Update available', { exact: true })).toBeVisible();
+        // The board has no studio logo here; on a phone it sat over Back and the title (#3274).
+        await expect(page.locator('.studio-logo')).toBeHidden();
+        await page.evaluate(() => window.scrollTo(0, 18));
+      } else {
+        const scroll = page.locator(name === 'Fonts' ? '.new-font-sections' : '.new-game-body');
+        await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+        await scroll.evaluate((el) => (el.scrollTop = 200));
+        await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      }
+      for (const safeTop of ['0px', '44px']) {
+        await page.evaluate((value) => document.documentElement.style.setProperty('--safe-t', value), safeTop);
+        await expectAboveStudioEdge(page, title);
+        await expectAboveStudioEdge(page, back);
+      }
+      if (name === 'external game') {
+        await page.evaluate(() => {
+          document.querySelector<HTMLElement>('.external-game')!.style.paddingBottom = '500px';
+          window.scrollTo(0, 180);
+        });
+        await expect(nav).not.toBeInViewport();
+        await expect(page.locator('.studio-scroll-edge')).toBeVisible();
+      }
+    }
+
+    if (name === 'New Game Look') await expectGamesSpotlightEdge(page);
+  });
+}
+
+test('keeps a scrolled title clear after navigation without ResizeObserver', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'ResizeObserver', { value: undefined }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({
+      json: { games: Array.from({ length: 8 }, (_, index) => ({ ...fixture.games[index % 3], id: `g_${index + 1}` })) },
+    }),
+  );
+  await page.goto('/settings');
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('.game-tile')).toHaveCount(8);
+  await page.locator('.game-tile').first().click();
+  const title = page.locator('.games-spotlight h1');
+  await expect(title).toBeVisible();
+  await title.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 25));
+  await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+  await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+  await expectAboveStudioEdge(page, title);
+});
+
+async function expectGamesSpotlightEdge(page: Page) {
+  await mockGamesRoutes(page);
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({ json: { games: fixture.games.map((game) => ({ ...game, canManageAccess: true })) } }),
+  );
+  await page.route('**/api/v1/games/*/access', (route) =>
+    route.fulfill({
+      json: {
+        users: Array.from({ length: 40 }, (_, index) => ({
+          userId: `u${index + 10}`,
+          name: `User ${index}`,
+          email: `user${index}@example.test`,
+          role: 'maker',
+          access: 'play',
+        })),
+      },
+    }),
+  );
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/all?test&spotlight=g_1');
+    const title = page.locator('.games-spotlight h1');
+    const edge = page.locator('.studio-scroll-edge');
+    await expect(title).toBeVisible();
+    await expect(edge).toBeVisible();
+    if (viewport.width === 390) {
+      await page.evaluate(() => {
+        const button = document.createElement('button');
+        button.setAttribute('aria-label', 'Background music');
+        button.style.cssText = 'position: fixed; top: 20px; left: 120px; width: 40px; height: 40px';
+        document.querySelector('.games-screen')!.append(button);
+      });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(edge).toBeVisible();
+      await page.getByRole('button', { name: 'Background music' }).evaluate((el) => el.remove());
+      await title.evaluate((el) => ((el as HTMLElement).style.visibility = 'hidden'));
+      await title.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 25));
+      await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+      await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await title.evaluate((el) => ((el as HTMLElement).style.visibility = 'visible'));
+      await expectAboveStudioEdge(page, title);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(edge).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
+    await page
+      .locator('.mf-tool')
+      .getByRole('button', { name: /^Access/ })
+      .click();
+    const back = page.locator('.mf-tool-head').getByRole('button', { name: 'Back', exact: true });
+    await expect(back).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(edge).toBeVisible();
+    await back.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 30));
+    if (viewport.width === 390) {
+      await expect.poll(() => back.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+      await expect.poll(() => back.evaluate((el) => el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+    }
+    await expectAboveStudioEdge(page, back);
+    if (viewport.width === 1440) {
+      await expect(page.getByText('User 39', { exact: true })).toHaveCount(1);
+      const copy = page.locator('.games-spotlight-copy');
+      await copy.evaluate((el) => {
+        el.scrollTop += el.querySelector('h1')!.getBoundingClientRect().top - 25;
+      });
+      await expect
+        .poll(async () => {
+          const [titleBox, copyBox] = await Promise.all([title.boundingBox(), copy.boundingBox()]);
+          return titleBox!.y + titleBox!.height - copyBox!.y;
+        })
+        .toBeLessThan(0);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(edge).toBeVisible();
+    }
+  }
+}
+
+async function expectAboveStudioEdge(page: Page, target: Locator) {
+  const covered = () =>
+    target.evaluate((element) => {
+      const edge = document.querySelector<HTMLElement>('.studio-scroll-edge');
+      if (!edge || getComputedStyle(edge).display === 'none' || getComputedStyle(edge).visibility === 'hidden')
+        return false;
+      const rect = element.getBoundingClientRect();
+      const edgeRect = edge.getBoundingClientRect();
+      const left = Math.max(rect.left, edgeRect.left);
+      const top = Math.max(rect.top, edgeRect.top);
+      const right = Math.min(rect.right, edgeRect.right);
+      const bottom = Math.min(rect.bottom, edgeRect.bottom);
+      if (left >= right || top >= bottom) return false;
+
+      const target = element as HTMLElement;
+      const previous = [edge.style.pointerEvents, target.style.pointerEvents];
+      edge.style.pointerEvents = 'auto';
+      target.style.pointerEvents = 'auto';
+      const stack = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+      edge.style.pointerEvents = previous[0]!;
+      target.style.pointerEvents = previous[1]!;
+      const edgeIndex = stack.indexOf(edge);
+      const targetIndex = stack.indexOf(element);
+      return edgeIndex !== -1 && (targetIndex === -1 || edgeIndex < targetIndex);
+    });
+  await expect.poll(covered, { message: 'Studio scroll blur must not cover the title or Back control' }).toBe(false);
+  await expect(page.locator('.studio-scroll-edge')).toHaveCSS('pointer-events', 'none');
+}
