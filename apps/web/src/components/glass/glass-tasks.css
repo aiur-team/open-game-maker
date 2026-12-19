@@ -313,3 +313,17 @@
   -webkit-mask-image: var(--ogm-pinned-nav-fade);
   mask-image: var(--ogm-pinned-nav-fade);
 }
+
+/* The board's .wide frame: AppTaskScopes 25 and glass.css 34. */
+@media (min-width: 1024px) and (min-height: 541px) {
+  .task-screen .top {
+    left: 50%;
+    right: auto;
+    width: 760px;
+    transform: translateX(-50%);
+  }
+  .task-screen .glows i {
+    width: 900px;
+    height: 900px;
+  }
+}

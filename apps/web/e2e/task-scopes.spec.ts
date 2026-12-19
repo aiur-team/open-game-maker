@@ -248,6 +248,9 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
     await page.setViewportSize(viewport);
     await expect(scope).toBeVisible();
   }
+  // AppTaskScopes board, Desktop frame: the header sits in a centred 760px column and the glows are 900px.
+  expect(await list.locator('.top').boundingBox()).toMatchObject({ x: 260, width: 760 });
+  await expect(list.locator('.glows i').first()).toHaveCSS('width', '900px');
 });
 
 test('shows the pending and answered states when a task decision is made', async ({ page }) => {
