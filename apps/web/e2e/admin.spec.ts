@@ -101,7 +101,7 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
-  // Families are gone (core#2272): no Members screen, and Admin > Invites lists play and room invitations to revoke.
+  // Accounts come from the allow list (core#2272): no Members screen; Admin > Invites lists play and room invites.
   await page.goto('/admin/invites?test');
   await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
@@ -161,7 +161,7 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
 });
 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
-// and the family name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
+// and a group name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
 // that it has the progress bar"); nothing fixed in the header (logo, menu, its count) may cover the page title.
 test('keeps the menu orb clear of the admin title on a phone', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
@@ -262,16 +262,16 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await page.goto('/settings');
 
   await expectAlignedHeader(page, 'Settings');
-  const displayName = page.getByRole('textbox', { name: 'Name' });
-  await expect(displayName).toHaveValue(ownerName);
-  await expectFlatInput(displayName);
   const left = page.getByRole('group', { name: 'Touch buttons side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: new RegExp(ownerName) }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(ownerName);
   const viewAs = page.getByRole('group', { name: 'View as' });
   await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(viewAs.getByRole('button', { name: 'Maker' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await expectAlignedHeader(page, 'Settings');
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
   await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);

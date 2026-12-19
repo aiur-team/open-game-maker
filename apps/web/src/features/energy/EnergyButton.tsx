@@ -7,6 +7,8 @@ import { displayEnergyLevel, energyLeftPercent, interimJobLeftPercent, useEnergy
 import { EnergyWindows, LEVEL_LABELS } from './EnergyWindows';
 import './energy.css';
 
+export const GAMES_RESOURCES_PATH = '/settings/energy?from=games';
+
 // The studio menu's Energy control: a ring of what's left in the tightest window.
 export function EnergyButton({ open, onToggle }: { open: boolean; onToggle(): void }) {
   const energy = useEnergy();
@@ -28,8 +30,8 @@ export function EnergyButton({ open, onToggle }: { open: boolean; onToggle(): vo
   );
 }
 
-// The day/week/month detail; it opens the Minerals and Gas settings, where the breakdown and preference live.
-export function EnergyDetail({ close }: { close(): void }) {
+// The day/week/month detail; it opens the Minerals and Gas settings, or from game select Resources for all games (#3050).
+export function EnergyDetail({ close, gameSelect = false }: { close(): void; gameSelect?: boolean }) {
   const energy = useEnergy();
   if (!energy.data) return null;
   return (
@@ -37,7 +39,7 @@ export function EnergyDetail({ close }: { close(): void }) {
       id="energy-detail"
       className="energy-detail"
       aria-label="Minerals and Gas settings"
-      to="/settings/energy"
+      to={gameSelect ? GAMES_RESOURCES_PATH : '/settings/energy'}
       onClick={close}
     >
       <EnergyWindows view={energy.data} />

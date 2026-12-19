@@ -5,7 +5,7 @@ import { currentPublishedBuild } from '../src/artifacts/published.js';
 import { ids, insertBuild, setup } from './release-fixtures.js';
 
 // No game on prod has a release until #1505 ships private releases and their backfill. With the gate off, a private
-// family game's tested main build must stay playable for its members, or every game stops loading (2026-11-28).
+// game's tested main build must stay playable for its players, or every game stops loading (2026-11-28).
 describe('artifact release gate', () => {
   function gated(on: boolean) {
     const { deps, source } = setup();

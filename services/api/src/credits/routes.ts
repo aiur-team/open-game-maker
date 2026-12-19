@@ -42,7 +42,7 @@ export function creditsRoutes(assetsRoot?: string) {
     const principal = requirePrincipal(c, ['user']);
     const query = parseQuery(c, querySchema);
     const db = c.get('deps').db;
-    // Credits cover the games the caller can see (core#2272: no family scope).
+    // Credits cover the games the caller can see (core#2272).
     const visible = listGames(db, actorFromPrincipal(principal)).map((game) => game.id);
     const common = db
       .select({ artifactPath: schema.builds.artifactPath })

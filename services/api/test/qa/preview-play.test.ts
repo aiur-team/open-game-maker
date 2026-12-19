@@ -110,14 +110,15 @@ async function prepareInvitedPreview(deps: ReturnType<typeof makeDeps>) {
   return { buildId, playerCookie: `${cookie.name}=${cookie.value}` };
 }
 
-it('opens the exact pinned preview as a freshly signed-in QA admin while an invited player stays outside the draft', async () => {
+it('opens the exact pinned preview as a freshly signed-in QA admin and as an invited player', async () => {
   const { app, deps, internal, run, as } = await setup();
   const { buildId, playerCookie } = await prepareInvitedPreview(deps);
   const path = reviewPath(buildId);
   const target = new URL(path, deps.config.appOrigin).href;
   const designPath = `${listPath}/${TICKET}/design?buildId=${buildId}`;
   expect((await as(`/api/v1/games/${ids.game}`, playerCookie)).status).toBe(200);
-  expect((await as(designPath, playerCookie)).status).toBe(403);
+  /* Kevin 2026-12-17: whoever may play the game plays its previews, so the invited player opens the design. */
+  expect((await as(designPath, playerCookie)).status).toBe(200);
   expect((await run(target, { cookie: playerCookie })).status).toBe(401);
 
   const health = await internal('health-session', { email: fixedAdminEmail, role: 'admin' }, internalHeaders);

@@ -29,7 +29,12 @@ it('preserves existing offers and records both pinned builds without cascading o
         target_game_id, title, offered_by, status, created_at)
         VALUES ('offer', 'copy', 'copy-main', 1, 2, 'original', 'Change', 'maker', 'offered', 't');
     `);
-    expect(migrate({ sqlite }).applied).toEqual([migration]);
+    expect(migrate({ sqlite }).applied).toEqual([
+      migration,
+      '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
+    ]);
     expect(sqlite.prepare('SELECT title, source_build_id, source_base_build_id FROM fork_offers').get()).toEqual({
       title: 'Change',
       source_build_id: null,

@@ -17,4 +17,17 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'maximum new games per tester per local day (default 1)',
   },
+  { name: 'OGM_GAME_CONVERSATION', unit: 'api', kind: 'string', doc: 'game chats answer when on (default off)' },
+  {
+    name: 'OGM_GAME_CONVERSATION_BACKENDS',
+    unit: 'api',
+    kind: 'string',
+    doc: 'chat answer CLIs in order, kind[:login home] (default claude,codex)',
+  },
+  {
+    name: 'OGM_GAME_CONVERSATION_DAILY_TURNS',
+    unit: 'api',
+    kind: 'int',
+    doc: 'answered chat turns per user per 24 hours (default 200)',
+  },
 ];

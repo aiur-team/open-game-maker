@@ -385,7 +385,7 @@ describe('rights rule', () => {
     };
     const files = [file('assets.lock.json')];
     const family = { ...lock([snivel]), audience: 'private' as const };
-    /* A lock that names no audience is a private game too: the instance is family-only (#2193). */
+    /* A lock that names no audience is a private game too: the instance is invite-only (#2193). */
     for (const lockfile of [family, lock([snivel])]) {
       expect(evaluateTree(input({ draft: false, files, lockfile }))).toEqual({ allowed: true, reasons: [] });
     }

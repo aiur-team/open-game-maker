@@ -136,6 +136,11 @@ reset zone; it defaults to 1. A provisioning retry uses its existing game record
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_GAME_CONVERSATION=on` lets the editor, game and player chats answer (studio API only; off by default). Each
+message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
+`claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
+hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
+hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
 
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
@@ -179,7 +184,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -369,6 +374,31 @@ the restored `data` and `blobs` to the paths in the env files, start the units. 
 recreate the ones the manifest lists with `ogm-env-init`.
 
 `bash ops/test/backup-restore.sh` runs the same drill against a `local:` target in temp directories (CI runs it).
+
+## Prod database: snapshot, replica and cutover
+
+`ops/bin/ogm-db` works on `$OGM_DATA_DIR/ogm.sqlite3` (`OGM_DATA_DIR` from the environment or `api.env`):
+
+```
+ogm-db snapshot --out <file>                 # online backup, integrity_check, foreign_key_check, <file>.manifest.json
+ogm-db restore <file> --data-dir <empty dir> # checks the manifest sha256, copies, runs the migrations
+ogm-db maintenance on|off|status             # API writes answer 503 while on; reads are served
+ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
+ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
+ogm-db replica-restore --data-dir <empty dir>
+ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+```
+
+The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
+`s3://<bucket>/<path>?endpoint=<host>` for an S3-compatible store), `LITESTREAM_ACCESS_KEY_ID` and
+`LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
+refuses a file whose counts differ.
+
+`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
+stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
+snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
+volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
+drills (CI runs both).
 
 ## Core bump
 
@@ -648,7 +678,7 @@ Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<a
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
-are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+are stored already archived. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
 change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
@@ -662,9 +692,26 @@ session carries agent proof for preview listing and design reads. See [Review Pl
 
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
 `--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
-games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+games, and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
+
+## MVP check after each preview deploy
+
+Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
+`ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
+session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
+Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
+online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+for the ticket chat item.
+
+It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
+take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
+`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
 ## Check New Game on the tailnet preview
 
@@ -803,7 +850,8 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 
    Changes to the games host, games/build API or games route also run `gm qa games-cache --game blobs --json` after a
    fresh QA session; its log is `~/.local/state/ogm/qa/games-cache/<sha>.log`, and a failed cache check appends an
-   attention line. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
+   attention line. Add `--browser webkit` to run the same check in WebKit (the iPhone engine) with an on-disk profile;
+   app API JSON such as `/api/v1/games` is reported beside the second-load budget, not counted in it. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 

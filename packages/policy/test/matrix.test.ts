@@ -32,7 +32,7 @@ const own = [
 const maintainerActions = ACTIONS.filter((action) => action !== 'admin.game_import.manage');
 
 // Kevin 2026-12-09: a player plays and never edits, a maker creates and edits their own games, an admin does everything.
-// A listed game is playable by every account; there is no family scope.
+// A listed game is playable by every account; other access is set per game.
 const otherAllowed = {
   maintainer: maintainerActions,
   admin: ACTIONS,

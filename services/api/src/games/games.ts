@@ -83,7 +83,7 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
 const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
 // The game as the caller may reach it: every account reaches a listed game; a private one needs ownership, admin or
-// per-game access; a delisted one only its owner and admin. There is no family scope (core#2270). A game the caller
+// per-game access; a delisted one only its owner and admin. Access is per game (core#2270). A game the caller
 // cannot reach answers 404; a listed coming soon card is reachable and play stays gated by policy.
 export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
@@ -124,8 +124,7 @@ export function reviewGames(db: Db, actor: Actor) {
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
 // were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
 // test games are left out.
-export function listGames(db: Db, actor: Actor): GameRow[] {
-  const access = gameAccesses(db, actor.userId);
+export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.userId)): GameRow[] {
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()

@@ -6,17 +6,13 @@ type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 const origin = 'http://app.example.test';
 const game = 'qa-game';
 const requests: Record<AppRoute, string[]> = {
-  activity: [
-    `/api/v1/jobs?gameId=${game}`,
-    `/api/v1/games/${game}/workers?activity=1`,
-    `/api/v1/games/${game}/tickets/completed`,
-    `/api/v1/games/${game}/review-rounds?activity=1`,
-  ],
+  // The aiur tracker reads (workers, completed tickets) are absent: the screen must pass while aiur is off.
+  activity: [`/api/v1/jobs?gameId=${game}`, `/api/v1/games/${game}/review-rounds?activity=1`],
   energy: ['/api/v1/energy'],
   review: [`/api/v1/games/${game}/previews`, `/api/v1/games/${game}/review-rounds`, `/api/v1/games/${game}/commands`],
 };
 const content: Record<AppRoute, string> = {
-  activity: '<main class="activity-content"><p class="activity-card">Nothing running</p></main>',
+  activity: '<main class="activity-content"><div class="ogm-glass-empty-state">Nothing running</div></main>',
   energy:
     '<main><div role="region" aria-label="Minerals">Minerals</div><div role="region" aria-label="Gas">Gas</div></main>',
   review: '<main class="review-screen-body"><p class="review-screen-state" role="status">No reviews</p></main>',
