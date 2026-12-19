@@ -107,7 +107,7 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await page.getByRole('button', { name: 'Open conversation' }).click();
   const conversation = page.getByRole('dialog', { name: first.title });
   await expect(conversation.getByText('The dusk pass is ready.')).toBeVisible();
-  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
+  await conversation.getByRole('button', { name: /^(Back|Close)$/ }).click();
 
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('heading', { name: second.question })).toBeVisible();
