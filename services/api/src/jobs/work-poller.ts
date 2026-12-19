@@ -1,0 +1,91 @@
+import type { WorkFacts, WorkRunner } from '@ogm/contracts';
+import { schema, type Db } from '@ogm/db';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+
+import { isWorkBacked } from './repo.js';
+import { recordedTicketAggregate, recordTerminalSnapshot } from './ticket-lifecycle.js';
+
+type Terminal = 'done' | 'failed' | 'cancelled';
+
+export type WorkPollerDeps = {
+  db: Db;
+  runner: Pick<WorkRunner, 'read'>;
+  markRunning: (jobId: string) => void;
+  markTerminal: (jobId: string, state: Terminal) => void;
+  log: (entry: Record<string, unknown>) => void;
+};
+
+const LIVE = ['filed', 'running', 'paused_budget'] as const;
+
+/**
+ * Moves each filed job along from what the work runner reads back (#3428): a started ticket makes the job running,
+ * and once every ticket is closed the job is done, cancelled or failed. Unchanged issues cost one conditional read.
+ */
+export async function pollWork(deps: WorkPollerDeps): Promise<void> {
+  const jobs = deps.db
+    .select({
+      id: schema.jobs.id,
+      state: schema.jobs.state,
+      repo: schema.jobs.aiurRepo,
+      issue: schema.jobs.aiurIssueNumber,
+    })
+    .from(schema.jobs)
+    .where(and(inArray(schema.jobs.state, [...LIVE]), isNotNull(schema.jobs.aiurIssueNumber)))
+    .all();
+  for (const job of jobs) {
+    // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
+    if (!isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
+    try {
+      await pollJob(deps, job);
+    } catch (error) {
+      deps.log({ event: 'work_poll_failed', jobId: job.id, error: (error as Error).name });
+    }
+  }
+}
+
+async function pollJob(
+  deps: WorkPollerDeps,
+  job: { id: string; state: string; repo: string | null; issue: number | null },
+): Promise<void> {
+  const linked = deps.db
+    .select({ repo: schema.jobTickets.repo, issue: schema.jobTickets.issueNumber })
+    .from(schema.jobTickets)
+    .where(and(eq(schema.jobTickets.jobId, job.id), isNull(schema.jobTickets.terminalState)))
+    .all();
+  const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, job.id)).all().length;
+  const refs = recorded ? linked : [{ repo: job.repo!, issue: job.issue! }];
+  let started = job.state !== 'filed';
+  let failed = false;
+  let legacy: Terminal | undefined;
+  for (const ref of refs) {
+    const facts: WorkFacts = await deps.runner.read(ref);
+    if (facts.state === 'open') continue;
+    if (!started && (facts.state === 'in_progress' || facts.outcome === 'delivered')) {
+      deps.markRunning(job.id);
+      started = true;
+    }
+    if (facts.state !== 'closed') continue;
+    if (facts.outcome === 'failed') failed = true;
+    else if (recorded)
+      recordTerminalSnapshot(deps.db, job.id, ref.issue, facts.outcome === 'delivered' ? 'done' : 'cancelled');
+    else legacy = facts.outcome === 'delivered' ? 'done' : 'cancelled';
+  }
+  if (failed) return deps.markTerminal(job.id, 'failed');
+  const aggregate = recorded ? recordedTicketAggregate(deps.db, job.id) : legacy;
+  if (aggregate === 'done' || aggregate === 'cancelled') deps.markTerminal(job.id, aggregate);
+}
+
+export function startWorkPoller(deps: WorkPollerDeps, intervalMs = 60_000): () => void {
+  let running = false;
+  const tick = () => {
+    if (running) return;
+    running = true;
+    void pollWork(deps).finally(() => {
+      running = false;
+    });
+  };
+  tick();
+  const timer = setInterval(tick, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}

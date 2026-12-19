@@ -21,7 +21,11 @@ export type FontGroup = {
 };
 
 /** Load all usable font faces from the same rights-filtered catalogue as the asset picker. */
-export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = true): Promise<FontAsset[]> {
+export async function fetchFontAssets(
+  signal?: AbortSignal,
+  allowAiGenerated = true,
+  onPage?: (assets: FontAsset[]) => void,
+): Promise<FontAsset[]> {
   const assets: FontAsset[] = [];
   const seenCursors = new Set<string>();
   const seenAssets = new Set<string>();
@@ -33,6 +37,7 @@ export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = t
     const response = await fetch(apiUrl(`/api/catalog/assets?${query}`), { credentials: 'include', signal });
     if (!response.ok) throw new Error('Font catalogue unavailable');
     const page = (await response.json()) as { assets: FontAsset[]; nextCursor: string | null };
+    const previousCount = assets.length;
     for (const asset of page.assets) {
       if (
         !asset.font ||
@@ -44,6 +49,7 @@ export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = t
       assets.push(asset);
       seenAssets.add(asset.id);
     }
+    if (assets.length > previousCount && !signal?.aborted) onPage?.([...assets]);
     cursor = page.nextCursor ?? undefined;
     if (cursor && seenCursors.has(cursor)) throw new Error('Font catalogue cursor repeated');
     if (cursor) seenCursors.add(cursor);
@@ -71,10 +77,11 @@ export function groupFontAssets(assets: readonly FontAsset[]): FontGroup[] {
   const groups = new Map<string, FontGroup>();
   for (const asset of assets) {
     if (!asset.pack?.id || !asset.font?.family) continue;
-    const key = JSON.stringify([asset.pack.id, asset.font.family]);
+    const family = asset.font.family.replace(/^\{(.+)\}$/u, '$1');
+    const key = JSON.stringify([asset.pack.id, family]);
     let group = groups.get(key);
     if (!group) {
-      group = { key, family: asset.font.family, pack: asset.pack, faces: [], categories: [] };
+      group = { key, family, pack: asset.pack, faces: [], categories: [] };
       groups.set(key, group);
     }
     group.faces.push(asset);
@@ -87,14 +94,50 @@ export function groupFontAssets(assets: readonly FontAsset[]): FontGroup[] {
   );
 }
 
-export function filterFontGroups(groups: readonly FontGroup[], query: string, category?: string): FontGroup[] {
+/** Each picker's order on the NgFonts boards (NgFonts, NgFontsSearch, NgFontsFilter); other families follow alphabetically. */
+export const boardFontOrder = {
+  title: [
+    'Cinzel',
+    'Pirata One',
+    'MedievalSharp',
+    'Uncial Antiqua',
+    'Press Start 2P',
+    'Grenze Gotisch',
+    'UnifrakturMaguntia',
+    'Almendra',
+  ],
+  gameText: ['Alegreya', 'Spectral', 'IM Fell English', 'VT323', 'Patrick Hand', 'Nunito', 'Almendra'],
+} as const;
+
+/** NgFontsSearch ranks title results in its own order, which differs from the unsearched board's. */
+const boardSearchOrder: Partial<Record<keyof typeof boardFontOrder, readonly string[]>> = {
+  title: ['MedievalSharp', 'UnifrakturMaguntia', 'Grenze Gotisch', 'Pirata One', 'Almendra', 'Uncial Antiqua'],
+};
+
+export function filterFontGroups(
+  groups: readonly FontGroup[],
+  query: string,
+  category?: string,
+  slot?: keyof typeof boardFontOrder,
+): FontGroup[] {
   const words = query.trim().toLocaleLowerCase();
-  return groups.filter((group) => {
-    if (category && !group.categories.some((value) => value === category)) return false;
+  const order: readonly string[] = (slot && ((words && boardSearchOrder[slot]) || boardFontOrder[slot])) || [];
+  const rank = (group: FontGroup) => {
+    const curated = order.indexOf(group.family);
+    /* Name matches first in search, then the board's order; the rest keep groupFontAssets' alphabetical order. */
     return (
-      !words || [group.family, group.pack.title, ...group.categories].join(' ').toLocaleLowerCase().includes(words)
+      (words && !group.family.toLocaleLowerCase().includes(words) ? order.length + 1 : 0) +
+      (curated < 0 ? order.length : curated)
     );
-  });
+  };
+  return groups
+    .filter((group) => {
+      if (category && !group.categories.some((value) => value === category)) return false;
+      return (
+        !words || [group.family, group.pack.title, ...group.categories].join(' ').toLocaleLowerCase().includes(words)
+      );
+    })
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 export type FontSelection = { assetId: string; bold: boolean; italic: boolean };
@@ -111,6 +154,21 @@ export function selectFontGroup(group: FontGroup): FontSelection | undefined {
     if (face) return { assetId: face.id, bold, italic };
   }
   return undefined;
+}
+
+const defaultFamilies = { title: ['Cinzel', 'display'], gameText: ['Alegreya', 'serif'] } as const;
+
+/** The board's default pick for a slot (NgFonts.dc.html); other fonts only once the whole catalogue has loaded. */
+export function defaultFontSelection(
+  groups: readonly FontGroup[],
+  slot: keyof typeof defaultFamilies,
+  complete: boolean,
+): FontSelection | undefined {
+  const [family, category] = defaultFamilies[slot];
+  const group =
+    groups.find((item) => item.family === family) ??
+    (complete ? (groups.find((item) => item.categories.includes(category)) ?? groups[0]) : undefined);
+  return group && selectFontGroup(group);
 }
 
 /** Style toggles only select a face that exists in the same pack and family. */

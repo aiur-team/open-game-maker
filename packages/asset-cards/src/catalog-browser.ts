@@ -84,8 +84,8 @@ function audioPath(asset: CatalogAsset, pack: BrowserNode): BrowserNode[] {
 }
 
 /** A card's ancestry comes from the resolved intake card and the curated compatibility sets. */
-export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): BrowserNode[] {
-  const prior = cache.get(asset);
+export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string, cachePath = true): BrowserNode[] {
+  const prior = cachePath ? cache.get(asset) : undefined;
   if (prior) return prior;
   const pack = node(asset.pack.id, asset.pack.title);
   let path: BrowserNode[];
@@ -105,7 +105,7 @@ export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): 
       path = [animation, look, family, category];
     } else path = [visual, look, family, visualCategory(asset)];
   }
-  cache.set(asset, path);
+  if (cachePath) cache.set(asset, path);
   return path;
 }
 
