@@ -147,7 +147,7 @@ describe('job projection directory', () => {
     expect(findJob(deps.db, 'j_now').position).toBe(2);
     expect(acceptedFor(deps.db, findJobRow(deps.db, 'j_now'), new Date('1999-01-01T00:00:00.000Z')).position).toBe(1);
   });
-  it('counts ready jobs across the creator’s families and slots', () => {
+  it('counts ready jobs across the creator’s games and slots', () => {
     const deps = setup();
     insertJob(deps, 'j_first', 1, 'queued');
     insertJob(deps, 'j_second', 2, 'queued');

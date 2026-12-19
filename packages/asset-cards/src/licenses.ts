@@ -102,7 +102,7 @@ export const LICENSES: LicenseRow[] = [
     ceiling: { uses: ALL_USES, audience: 'private', redistribution: 'none', attribution: null },
     processing: 'local-only',
     ref: 'License.txt',
-    note: 'Free tier for non-commercial games. Approved for private family use with no redistribution.',
+    note: 'Free tier for non-commercial games. Approved for private use in invite-only games, with no redistribution.',
   },
   {
     id: 'LicenseRef-caseportman-royalty-free',
@@ -183,7 +183,7 @@ export const LICENSES: LicenseRow[] = [
     ceiling: { uses: ALL_USES, audience: 'private', redistribution: 'none', attribution: null },
     processing: 'local-only',
     ref: 'Pixel Frog Tiny Swords product page, license section',
-    note: 'Owned Enemy Pack: standing family-only use; standalone redistribution is prohibited.',
+    note: 'Owned Enemy Pack: standing private use in invite-only games; standalone redistribution is prohibited.',
     confirmed: { by: 'kevin', on: '2026-10-30' },
   },
   {
@@ -201,7 +201,7 @@ export const LICENSES: LicenseRow[] = [
     ceiling: { uses: ALL_USES, audience: 'private', redistribution: 'none', attribution: null },
     processing: 'local-only',
     ref: 'Pixel Frog Tiny Swords: Warfare product page, license section',
-    note: 'Owned Warfare expansion: standing family-only use; standalone redistribution is prohibited.',
+    note: 'Owned Warfare expansion: standing private use in invite-only games; standalone redistribution is prohibited.',
     confirmed: { by: 'kevin', on: '2026-10-30' },
   },
   {

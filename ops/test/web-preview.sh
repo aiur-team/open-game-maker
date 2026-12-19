@@ -88,14 +88,24 @@ if "$preview" ensure "$checkout" "$first"; then
 fi
 assert_eq "$first" "$(cat "$PREVIEW_TEST_LOG")" 'the wrong SHA should not start a build'
 
+# Each new automatic preview build queues the MVP check (#3430) on itself; a failed one does not.
+mkdir -p "$checkout/ops/bin"
+printf '#!/usr/bin/env bash\n' > "$checkout/ops/bin/ogm-qa-mvp"
+chmod +x "$checkout/ops/bin/ogm-qa-mvp"
 if PREVIEW_TEST_FAIL=1 "$preview" ensure "$checkout" "$second"; then
   fail 'a failing stage should fail the build'
 fi
+if grep -q -- '--unit=ogm-qa-mvp' "$PREVIEW_QUEUE_LOG"; then fail 'a failed preview build should not be checked'; fi
 assert_eq "$first_stage" "$(readlink "$OGM_WEB_PREVIEW_DIR/current")"
 assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 
 "$preview" ensure "$checkout" "$second"
 assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+assert_grep "--unit=ogm-qa-mvp-${second:0:12}" "$PREVIEW_QUEUE_LOG"
+assert_grep '--slice=ogm-games.slice' "$PREVIEW_QUEUE_LOG"
+assert_grep 'MemoryMax=4G' "$PREVIEW_QUEUE_LOG"
+assert_eq "$(printf '%s\n%s\n--repo\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$second" "$checkout")" "$(tail -n 4 "$PREVIEW_QUEUE_LOG")" \
+  'the MVP check runs from the live checkout on the published SHA'
 assert_grep 'host asset' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/input.txt"
 [[ ! -e $OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/removed.txt ]] || fail 'a removed host input should not be staged'
 assert_grep 'restored bake' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/bake.txt"
