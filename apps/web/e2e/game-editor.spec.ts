@@ -127,11 +127,14 @@ test('toggles a live-edit game between Play and Edit in the same frame without a
   await page.addInitScript(() => Object.assign(window, { __fixtureLiveEdit: true }));
   await page.goto('/g/game?mode=edit&test');
   await page.getByLabel('Game editor').click();
-  await expect.poll(() => fixtureState(page).then((state) => state?.mode)).toBe('play');
+  /* The editor opens with Edit pressed, as on the board (Kevin 2026-12-17, replacing Play-on-open). */
+  await expect.poll(() => fixtureState(page).then((state) => state?.liveMode)).toBe('edit');
   const { instance } = (await fixtureState(page))!;
   const mode = page.getByRole('group', { name: 'Mode' });
-  await expect(mode.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(mode.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true');
 
+  await mode.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => fixtureState(page).then((state) => state?.liveMode)).toBe('play');
   await mode.getByRole('button', { name: 'Edit' }).click();
   await expect.poll(() => fixtureState(page).then((state) => state?.liveMode)).toBe('edit');
   await expect(page.getByRole('dialog')).toHaveCount(0);

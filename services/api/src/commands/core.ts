@@ -21,6 +21,7 @@ import { coreTicketFilter } from './core-scope.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance } from './advance.js';
 import { dismissInbox, inboxHidden, undoInbox } from './dismissals.js';
+import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { ticketOpenForDelivery } from '../review-rounds/task-retirement.js';
 import { decisionMatchesTask, expectedMediaTask } from './task-media-identity.js';
@@ -55,18 +56,24 @@ export function owner(c: import('hono').Context<ApiBindings>): {
   daemon: 'core' | 'pc';
   repo?: { owner: string; name: string };
 } {
-  requireCommandOwner(c);
+  const principal = instanceOwner(c);
   const deps = c.get('deps');
-  const user = requirePrincipal(c, ['user']);
-  const principal = user.userId;
-  const ownerId = deps.config.instanceOwnerId;
-  if (!ownerId || principal !== ownerId || (!isReviewAdmin(deps, user) && user.capability !== 'creator'))
-    throw new HttpError(403, 'forbidden');
+  refuseAiurOff(deps);
   const daemon = c.req.query('daemon') ?? 'core';
   if (daemon !== 'core' && daemon !== 'pc') throw new HttpError(400, 'invalid_daemon');
   const found = coreDaemon(deps, daemon);
   if (!found) throw new HttpError(503, 'core_daemon_unavailable');
   return { ...found, principal, daemon };
+}
+// The instance owner's own account, checked without reaching a daemon.
+export function instanceOwner(c: import('hono').Context<ApiBindings>): string {
+  requireCommandOwner(c);
+  const deps = c.get('deps');
+  const user = requirePrincipal(c, ['user']);
+  const ownerId = deps.config.instanceOwnerId;
+  if (!ownerId || user.userId !== ownerId || (!isReviewAdmin(deps, user) && user.capability !== 'creator'))
+    throw new HttpError(403, 'forbidden');
+  return user.userId;
 }
 export function coreDaemon(
   deps: AppDeps,
@@ -94,16 +101,9 @@ function validated(decision: Decision): GameCommand {
 
 export default new Hono<ApiBindings>()
   .get('/me/core-commands', async (c) => {
-    requireCommandOwner(c);
-    const user = requirePrincipal(c, ['user']);
-    const principal = user.userId;
+    instanceOwner(c);
     const deps = c.get('deps');
-    if (
-      !deps.config.instanceOwnerId ||
-      principal !== deps.config.instanceOwnerId ||
-      (!isReviewAdmin(deps, user) && user.capability !== 'creator')
-    )
-      throw new HttpError(403, 'forbidden');
+    if (aiurOff(deps)) return c.json({ commands: [], targets: [], targetsUnavailable: false, ...AIUR_OFF });
     const entries = coreEntries(deps);
     const {
       commands: visible,

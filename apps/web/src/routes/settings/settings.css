@@ -356,12 +356,6 @@
   width: var(--ogm-pill-sm);
   height: var(--ogm-pill-sm);
 }
-.app-chrome:has(.settings-admin-tool)
-  > .studio-menu-control
-  > .studio-menu-button
-  .menu-circle-ring:has(circle:only-child) {
-  display: none;
-}
 @media (min-width: 900px) {
   .app-chrome:has(.settings-admin-tool) {
     --admin-tool-top: 38px;
@@ -403,7 +397,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ogm-ink-ink-2);
-  font: 700 13px/1 var(--ogm-font-display);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   font-variant-numeric: tabular-nums;
 }
 .settings-resource-bar > img {

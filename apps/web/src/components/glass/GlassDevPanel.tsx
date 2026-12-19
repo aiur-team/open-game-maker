@@ -41,16 +41,18 @@ export function GlassDevPanelActions({
   );
 }
 
-type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled'> & {
-  title: string;
-  changed: number;
-  children: ReactNode | ((expanded: boolean) => ReactNode);
-  saving?: boolean;
-  error?: string;
-  headerControls?: ReactNode;
-  className?: string;
-  onCollapse?(): void;
-};
+/** A panel without onSave/onRevert (such as the read-only UI library) has no action footer. */
+type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled' | 'onRevert' | 'onSave'> &
+  Partial<Pick<DevPanelActionsProps, 'onRevert' | 'onSave'>> & {
+    title: string;
+    changed: number;
+    children: ReactNode | ((expanded: boolean) => ReactNode);
+    saving?: boolean;
+    error?: string;
+    headerControls?: ReactNode;
+    className?: string;
+    onCollapse?(): void;
+  };
 
 export function GlassDevPanel({
   title,
@@ -62,6 +64,8 @@ export function GlassDevPanel({
   className,
   saveDisabled,
   onCollapse,
+  onRevert,
+  onSave,
   ...actions
 }: DevPanelProps) {
   const [expanded, setExpanded] = useState(true);
@@ -74,7 +78,7 @@ export function GlassDevPanel({
       className={['ogm-dev-panel', className].filter(Boolean).join(' ')}
       aria-label={title}
     >
-      <header className="ogm-dev-panel-header">
+      <header className="ogm-dev-panel-header dp-hd">
         <h2>{title}</h2>
         {changed > 0 && (
           <span className="ogm-dev-panel-count" aria-label={`${changed} changed`}>
@@ -96,11 +100,19 @@ export function GlassDevPanel({
         </GlassOrb>
       </header>
       <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
-        <div className="ogm-dev-panel-body">
+        <div className="ogm-dev-panel-body dp-body">
           {error && <p role="alert">{error}</p>}
           {typeof children === 'function' ? children(expanded) : children}
         </div>
-        <GlassDevPanelActions {...actions} revertDisabled={inactive} saveDisabled={inactive || saveDisabled} />
+        {onRevert && onSave ? (
+          <GlassDevPanelActions
+            {...actions}
+            onRevert={onRevert}
+            onSave={onSave}
+            revertDisabled={inactive}
+            saveDisabled={inactive || saveDisabled}
+          />
+        ) : null}
       </div>
     </GlassPane>
   );
@@ -236,7 +248,7 @@ export function GlassEditorPicks({
   );
 }
 
-const pickLabels: Record<EditorPickId, string> = {
+export const pickLabels: Record<EditorPickId, string> = {
   map: 'Map',
   arena: 'Arena',
   visuals: 'Visuals',
@@ -244,6 +256,7 @@ const pickLabels: Record<EditorPickId, string> = {
   tuning: 'Tuning',
   audio: 'Audio',
   chat: 'Chat',
+  ui: 'UI',
 };
 
 export function GlassEditorPick({

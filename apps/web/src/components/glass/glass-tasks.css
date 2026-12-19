@@ -40,7 +40,7 @@
   overflow: hidden;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
 .task-screen.g button,
 .task-screen.g input,
@@ -91,41 +91,41 @@
 .task-screen .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: var(--access-art-2);
+  background: var(--access-art-43);
 }
 .task-screen .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: var(--access-art-3);
+  background: var(--access-art-44);
 }
 .task-screen .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: var(--access-art-4);
+  background: var(--access-art-45);
 }
 .task-screen .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: var(--access-art-5);
+  background: var(--access-art-46);
 }
 
 /* glass.css 38-41 */
 .task-screen .h2 {
-  font: 600 24px/1.15 var(--display);
+  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--display);
   margin: 0;
 }
 .task-screen .h3 {
-  font: 600 18px/1.2 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
   margin: 0;
 }
 .task-screen .cap {
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .task-screen .sub {
-  font: 600 14px/1.35 var(--body);
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
   color: var(--muted);
 }
 
@@ -193,7 +193,7 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   background: var(--orange);
   color: var(--dark);
   box-shadow: 0 0 0 2px var(--ogm-ground-night-2);
@@ -217,7 +217,7 @@
   min-height: 52px;
   padding: 0 22px;
   border-radius: var(--r-pill);
-  font: 600 18px/1 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--card-fill-hi);
@@ -226,7 +226,7 @@
 }
 .task-screen .btn.sm {
   min-height: 44px;
-  font-size: 16px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
   padding: 0 16px;
 }
 
@@ -238,7 +238,7 @@
   height: 24px;
   padding: 0 10px;
   border-radius: 12px;
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
   color: var(--dark);
 }
@@ -254,7 +254,7 @@
   border-radius: 10px;
   background: var(--access-art-38);
   color: var(--ink);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
 }
 
@@ -274,7 +274,7 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
-  font: 700 15px var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .task-screen .seg button[aria-pressed='true'] {
   background: var(--gloss), var(--ink);

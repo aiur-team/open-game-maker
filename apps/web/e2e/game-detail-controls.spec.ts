@@ -168,7 +168,7 @@ for (const size of sizes) {
         ),
       ].map((button) => {
         const box = button.getBoundingClientRect();
-        const glyph = button.querySelector('.icon')!;
+        const glyph = button.querySelector('.icon, svg:not(.ring)')!;
         const inner = glyph.getBoundingClientRect();
         return {
           name: button.getAttribute('aria-label'),

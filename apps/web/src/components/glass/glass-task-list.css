@@ -64,12 +64,12 @@
   gap: 2px;
 }
 .task-screen .task-list[data-scope='all'] .task-question {
-  font-size: 15px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
   line-height: 1.2;
 }
 .task-screen .task-list[data-scope='all'] .task-meta {
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
 }
 .task-screen .task-list[data-scope='all'] .task-age {
   height: 18px;
@@ -80,7 +80,7 @@
 .task-screen .scope.seg button {
   min-width: 0;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
 }
 .task-screen .task-section {
   display: flex;
@@ -146,7 +146,7 @@
   border-radius: 14px;
   background: var(--night-2);
   color: var(--muted);
-  font: 700 11px var(--body);
+  font: 700 calc(11px * var(--ogm-text-scale, 1)) var(--body);
 }
 .task-screen .task-copy {
   display: flex;
@@ -156,7 +156,7 @@
   padding-top: 1px;
 }
 .task-screen .task-question {
-  font: 600 16px/1.25 var(--display);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.25 var(--display);
   text-wrap: pretty;
 }
 .task-screen .task-meta {
@@ -164,7 +164,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font: 700 13px/1 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
   color: var(--muted);
 }
 .task-screen .task-meta [data-game-name] {
@@ -178,7 +178,7 @@
   padding: 0 9px;
   border-radius: 12px;
   background: var(--card-fill-strong);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   color: var(--ink);
 }
 .task-screen .past {
@@ -205,7 +205,7 @@
   min-width: 0;
 }
 .task-screen .past-copy b {
-  font: 600 15px/1.2 var(--display);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 .task-screen .past-meta {
   display: flex;
@@ -213,7 +213,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--muted);
-  font: 700 12px/1 var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 .task-screen .task-message {
   padding: 20px;
@@ -280,7 +280,7 @@
   background: transparent;
   color: var(--orange);
   padding: 10px 16px;
-  font: 600 17px var(--display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 /* Beyond the board: the build's media, swipe-to-dismiss and stacked rounds of one ticket. */

@@ -108,7 +108,7 @@
   border-radius: 999px;
   background: var(--gloss), var(--glass-fill);
   color: var(--ink);
-  font: 700 22px/1 var(--display);
+  font: 700 calc(22px * var(--ogm-text-scale, 1))/1 var(--display);
   letter-spacing: 0.005em;
   white-space: nowrap;
   text-shadow: 0 1px 2px var(--shadow-color);
