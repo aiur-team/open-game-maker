@@ -78,6 +78,9 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   await searchCatalogue(root, { words: 'orc' }, 1);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
   const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  // A summary written before second-level paths were saved (#3437) must be rebuilt as well.
+  db.prepare("DELETE FROM meta WHERE key = 'browserPathDepth'").run();
+  expect(isCatalogSnapshotPublished(root)).toBe(false);
   db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
   db.close();
   expect(openPublishedCatalog(root)).toBeDefined();
@@ -96,16 +99,20 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   expect(isCatalogSnapshotPublished(root)).toBe(true);
 });
 
-it('serves root and first-level categories without rereading every snapshot row', async () => {
+it('serves root, first- and second-level categories without rereading every snapshot row', async () => {
   const { root, cards, catalogue, model } = await fixture();
   for (let i = 0; i < 64; i++) {
     catalogue.assets.push({ ...model, id: `scan-only-${i}`, title: `Extra ${i}`, previews: {} });
   }
   await writeCatalogSnapshot(root, catalogue, cards, Date.now());
   const snapshot = openPublishedCatalog(root)!.snapshot;
+  // The phone catalogue's style page (Visual / Low poly) timed out at 60 s while it scanned every row (#3437).
+  const style = (await snapshot.search({ browse: { path: ['visual'], mode: 'categories' } }, 48)).browser!.categories;
+  expect(style.length).toBeGreaterThan(0);
   const queries: CatalogQuery[] = [
     { browse: { path: [], mode: 'categories' } },
     { browse: { path: ['visual'], mode: 'categories' }, use: 'in-game' },
+    ...style.map(({ id }): CatalogQuery => ({ browse: { path: ['visual', id], mode: 'categories' } })),
     { browse: { path: [], mode: 'categories' }, allowedIds: [], allowedPacks: [] },
     { browse: { path: [], mode: 'categories' }, allowedIds: [model.id], allowedPacks: [] },
   ];
@@ -128,14 +135,23 @@ it('matches legacy browser scans for both rights scopes and preserves their fall
   db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
   db.close();
   const legacy = openPublishedCatalog(root)!.snapshot;
+  let secondLevel = 0;
   for (const use of [undefined, 'in-game'] as const) {
     for (const path of [[], ['visual'], ['audio'], ['animation'], ['tools'], ['constructor']]) {
       const query: CatalogQuery = { browse: { path, mode: 'categories' }, use };
-      expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(
-        JSON.parse(JSON.stringify(await legacy.search(query, 48))),
-      );
+      const expected = await legacy.search(query, 48);
+      expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(JSON.parse(JSON.stringify(expected)));
+      if (path.length !== 1) continue;
+      for (const { id } of expected.browser?.categories ?? []) {
+        const child: CatalogQuery = { browse: { path: [...path, id], mode: 'categories' }, use };
+        secondLevel++;
+        expect(JSON.parse(JSON.stringify(await fast.search(child, 48)))).toEqual(
+          JSON.parse(JSON.stringify(await legacy.search(child, 48))),
+        );
+      }
     }
   }
+  expect(secondLevel).toBeGreaterThan(4);
   const audio: CatalogQuery = {
     browse: { path: ['audio'], mode: 'categories', sort: 'az' },
     use: 'in-game',
@@ -162,11 +178,15 @@ it('never answers a filter the saved summary does not represent from that summar
   const visual = await legacy.search({ browse: { path: ['visual'], mode: 'categories' } }, 48);
   const second = visual.browser?.categories[0]?.id;
   expect(second).toBeDefined();
+  const third = (await legacy.search({ browse: { path: ['visual', second!], mode: 'categories' } }, 48)).browser
+    ?.categories[0]?.id;
+  expect(third).toBeDefined();
   const queries: CatalogQuery[] = [
     { browse: { path: ['audio'], mode: 'categories' }, kinds: ['music'] },
     { browse: { path: ['visual'], mode: 'categories' }, kinds: ['model'] },
     { browse: { path: [], mode: 'categories' }, use: 'style-reference' },
-    { browse: { path: ['visual', second!], mode: 'categories' } },
+    { browse: { path: ['visual', second!, third!], mode: 'categories' } },
+    { browse: { path: ['visual', second!], mode: 'categories' }, kinds: ['model'] },
     { browse: { path: ['visual'], mode: 'categories', view: 'top-down' } },
     { browse: { path: [], mode: 'categories' }, packs: [model.pack.id], use: 'in-game' },
   ];
