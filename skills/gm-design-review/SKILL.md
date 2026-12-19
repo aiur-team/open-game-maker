@@ -123,7 +123,7 @@ what OGM puts in it.
   the same turn with `gm decisions answer <id> [<label>] --quote "<his words>" --source <link>`, verbatim, so no later
   worker asks it again (gm-core `references/decision-inventory.md`).
 - Carry every earlier note forward; never close one while it is unmet.
-- **A repeat ask or one family member becomes a check first** (Kevin, 2026-12-17: "ive asked for these walls to use the
+- **A repeat ask or one set member becomes a check first** (Kevin, 2026-12-17: "ive asked for these walls to use the
   same height and thickness as cut stone like 10 times ... this is clearly a deeper problem"). When a note restates an
   earlier ask (review-page picks arrive tagged `Repeat ask:`; compare notes from chat and comments with the ticket's
   earlier notes yourself) or names one member of a family (wall sets, tiles, buttons,

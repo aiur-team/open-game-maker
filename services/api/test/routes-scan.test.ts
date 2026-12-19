@@ -60,12 +60,10 @@ export default new Hono().get('/seen', (c) => c.text(seen));
     expect(await (await app.request('/internal/x/seen')).text()).toBe('test-version');
     expect((await app.request('/api/v1/x/seen')).status).toBe(404);
   });
-
   it('fails boot naming the file when the default export is not a Hono app', async () => {
     const root = tempRoot({ broken: { 'routes.ts': 'export default { fetch() {} };\n' } });
     await expect(scan(root)).rejects.toThrow(/broken\/routes\.ts: default export must be a Hono app/);
   });
-
   it('lets directory-scanned contexts share a prefix when their routes are distinct', async () => {
     const a = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/a', c => c.text('a'));\n`;
     const b = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/b', c => c.text('b'));\n`;
@@ -152,6 +150,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1',
       '/api/v1',
       '/api/v1/supported-games',
+      '/api/v1',
       '/api/v1/telemetry',
       '/api/v1/admin/users',
       '/',
@@ -159,5 +158,6 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1',
     ]);
     expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'external-games/routes.ts' });
+    expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'tasks/routes.ts' });
   });
 });

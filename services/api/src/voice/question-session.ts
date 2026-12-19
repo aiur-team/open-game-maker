@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { findCommand } from '../build-chat/store.js';
 import { answerCommand } from '../job-commands/answer.js';
+import { answerVoiceRoundChoice } from './round-choice.js';
 import { listProductQuestions } from '../commands/list.js';
 import { listDesignDecisions } from '../design-decisions/store.js';
 import { selectedOption } from './select-option.js';
@@ -82,6 +83,7 @@ export async function answerProductQuestion(
         optionId: option.id,
         source: 'player',
         channel: 'voice',
+        roundPrincipalId: target.creator_id,
       });
       if (outcome.kind === 'conflict') return { status: 'stale' };
       return outcome.kind === 'answered' || outcome.kind === 'superseded'
@@ -89,6 +91,18 @@ export async function answerProductQuestion(
         : { status: 'failed' };
     }
     const client = await deps.aiurClientForGame(game.id);
+    if (
+      await answerVoiceRoundChoice(deps, client, {
+        gameId: game.id,
+        ticket: question.ticket,
+        decisionId: question.decision_id,
+        version: question.version,
+        option: option.id,
+        principal: target.creator_id,
+        key: request.idempotency_key,
+      })
+    )
+      return { status: 'answered' };
     await client.answerAsCreator(question.decision_id, {
       ticket: question.ticket,
       principal: target.creator_id,

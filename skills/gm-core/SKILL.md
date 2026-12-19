@@ -114,7 +114,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
 | gm-pack-adapter | Changing shared pack code or proposing a promotion. |
-| vendor/phaser, vendor/threejs, vendor/gamedev | Engine or game-development reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
+| vendor/phaser, vendor/threejs, vendor/gamedev, vendor/gamedev-craft | Engine or game-development reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
 
 ## Standing preferences
 Run `gm prefs list --scope <your game, role or lane>` before deciding anything a player sees. Read the [creator preferences](references/creator-preferences.md) for the exact active rules. They win over every skill line. Cite a preference by id (`preserve-functional-controls`), never restate it. On a conflict the newest wins, or raise both quotes and dates (`preference-conflicts`). A new standing preference goes in `preferences/` (its README: exact words, date, source, a check or why it needs review), never only in a skill or memory.

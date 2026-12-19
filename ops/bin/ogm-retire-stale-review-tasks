@@ -1,0 +1,346 @@
+#!/usr/bin/env node
+// Mark only explicitly closed tickets from a recent operator-supplied GitHub issue snapshot.
+// No round, preview, report, dismissal or delivery is changed; rollback removes this tool's batch markers only.
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const usage = `usage:
+  ogm-retire-stale-review-tasks --db FILE --snapshot FILE --batch ID [--preview-dir DIR] [--apply --expect SHA256]
+  ogm-retire-stale-review-tasks --db FILE --batch ID --rollback [--apply --expect SHA256]
+
+Snapshot: {"source":"github","captured_at":"ISO-UTC","repositories":[{"repo":"owner/name","issues":[{"number":42,"state":"closed","closed_at":"ISO-UTC"}]}],"provenance":[{"game_id":"g_dusk","kind":"round","item_id":"round-id","ticket":"42","repo":"owner/name"}]}
+The operator supplies and attests the authoritative GitHub snapshot and capture time; this tool makes no network calls. The capture must be at most five minutes old. For items without an unambiguous creation-time source or recorded Command link, provenance explicitly attests the original repository of each item. --preview-dir points to the games .previews directory. Omit it to inspect rounds only. Dry run prints every change and a fingerprint. Pass that fingerprint to --apply; changed inputs invalidate it. Historical preview files are not scanned.`;
+
+function argsOf(argv) {
+  const result = {};
+  const values = new Set(['--db', '--snapshot', '--batch', '--preview-dir', '--expect']);
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' && argv.length === 1) return { help: true };
+    if (arg === '--apply' || arg === '--rollback') {
+      if (result[arg]) throw new Error(`duplicate ${arg}`);
+      result[arg] = true;
+    } else if (values.has(arg) && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      if (result[arg]) throw new Error(`duplicate ${arg}`);
+      result[arg] = argv[++i];
+    } else throw new Error(`invalid argument ${arg}`);
+  }
+  if (!result['--db'] || !/^[A-Za-z0-9_-]{1,64}$/u.test(result['--batch'] ?? ''))
+    throw new Error('db and batch are required');
+  if (!result['--rollback'] && !result['--snapshot']) throw new Error('snapshot is required');
+  if (result['--rollback'] && (result['--snapshot'] || result['--preview-dir']))
+    throw new Error('rollback takes no snapshot or preview directory');
+  if (Boolean(result['--apply']) !== Boolean(result['--expect']))
+    throw new Error('apply requires --expect; dry runs take neither');
+  if (result['--expect'] && !/^[a-f0-9]{64}$/u.test(result['--expect'])) throw new Error('invalid fingerprint');
+  return result;
+}
+
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+const validRepo = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/u;
+// Match games-host's legacy and stable ID shapes before using the ID as a path segment.
+const validGame = /^(?:[a-z0-9][a-z0-9_-]{0,63}|(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25})$/u;
+const validBuild = /^preview-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const validTicket = /^[1-9]\d{0,15}$/u;
+const utc = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/u.test(value)) return false;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 19) === value.slice(0, 19);
+};
+
+function readSnapshot(path) {
+  const raw = readFileSync(path, 'utf8');
+  const data = JSON.parse(raw);
+  if (data.source !== 'github' || !utc(data.captured_at) || !Array.isArray(data.repositories))
+    throw new Error('invalid snapshot');
+  const captured = Date.parse(data.captured_at);
+  if (captured > Date.now() + 5000 || Date.now() - captured > 300000) throw new Error('snapshot is not fresh');
+  const closed = new Map();
+  for (const entry of data.repositories) {
+    const repo = typeof entry.repo === 'string' ? entry.repo.toLowerCase() : '';
+    if (!validRepo.test(repo) || closed.has(repo) || !Array.isArray(entry.issues))
+      throw new Error('invalid repository snapshot');
+    const tickets = new Set();
+    const seen = new Set();
+    for (const issue of entry.issues) {
+      const ticket = String(issue.number ?? '');
+      if (
+        (typeof issue.number === 'number' && !Number.isSafeInteger(issue.number)) ||
+        !validTicket.test(ticket) ||
+        !['open', 'closed'].includes(issue.state) ||
+        issue.pull_request ||
+        issue.is_pull_request
+      )
+        throw new Error(`invalid issue in ${repo}`);
+      if (seen.has(ticket)) throw new Error(`duplicate issue in ${repo}`);
+      seen.add(ticket);
+      if (issue.state === 'closed') {
+        if (!utc(issue.closed_at) || Date.parse(issue.closed_at) > captured)
+          throw new Error(`invalid close time in ${repo}`);
+        tickets.add(ticket);
+      }
+    }
+    closed.set(repo, tickets);
+  }
+  const provenance = new Map();
+  if (data.provenance !== undefined && !Array.isArray(data.provenance)) throw new Error('invalid provenance');
+  for (const item of data.provenance ?? []) {
+    const repo = typeof item.repo === 'string' ? item.repo.toLowerCase() : '';
+    if (
+      typeof item.game_id !== 'string' ||
+      !validGame.test(item.game_id) ||
+      !['round', 'preview'].includes(item.kind) ||
+      typeof item.item_id !== 'string' ||
+      !item.item_id.length ||
+      item.item_id.length > 200 ||
+      (item.kind === 'preview' && !validBuild.test(item.item_id)) ||
+      typeof item.ticket !== 'string' ||
+      !validTicket.test(item.ticket) ||
+      !validRepo.test(repo)
+    )
+      throw new Error('invalid item provenance');
+    const key = JSON.stringify([item.game_id, item.kind, item.item_id]);
+    if (provenance.has(key)) throw new Error('duplicate item provenance');
+    provenance.set(key, { ticket: item.ticket, repo });
+  }
+  return { closed, provenance, captured, fingerprint: hash(raw) };
+}
+
+function regularDirectory(path) {
+  const stat = lstatSync(path);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error(`not a real directory: ${path}`);
+}
+
+function optionalStat(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function recordedLinks(db) {
+  const links = new Map();
+  for (const row of db
+    .prepare('SELECT game_id, kind, item_id, ticket, repo, command_id FROM review_task_links')
+    .all()) {
+    const key = JSON.stringify([row.game_id, row.kind, row.item_id]);
+    const entries = links.get(key) ?? [];
+    entries.push(row);
+    links.set(key, entries);
+  }
+  return links;
+}
+
+function recordedSources(db) {
+  const sources = new Map();
+  for (const row of db.prepare("SELECT key, value FROM app_meta WHERE key LIKE 'review:task-source:%'").all()) {
+    const match = /^review:task-source:([^:]+):(round|preview):(.+)$/u.exec(row.key);
+    if (!match) continue;
+    const key = JSON.stringify([match[1], match[2], match[3]]);
+    try {
+      const value = JSON.parse(row.value);
+      const repo = typeof value?.repo === 'string' ? value.repo.toLowerCase() : '';
+      sources.set(key, {
+        repo,
+        ticket: value?.ticket,
+        valid: validRepo.test(repo) && typeof value?.ticket === 'string' && validTicket.test(value.ticket),
+      });
+    } catch {
+      sources.set(key, { valid: false });
+    }
+  }
+  return sources;
+}
+
+function originalRepo(item, snapshot, links, sources, unresolved) {
+  const key = JSON.stringify([item.gameId, item.kind, item.itemId]);
+  const recorded = links.get(key) ?? [];
+  const source = sources.get(key);
+  const attested = snapshot.provenance.get(key);
+  const invalid =
+    recorded.some(
+      (link) =>
+        link.ticket !== item.ticket ||
+        typeof link.repo !== 'string' ||
+        !validRepo.test(link.repo.toLowerCase()) ||
+        typeof link.command_id !== 'string' ||
+        !/^dec_[a-f0-9]{16}$/u.test(link.command_id),
+    ) ||
+    (attested && attested.ticket !== item.ticket) ||
+    (source && (!source.valid || source.ticket !== item.ticket));
+  const repos = new Set(
+    recorded.filter((link) => typeof link.repo === 'string').map((link) => link.repo.toLowerCase()),
+  );
+  if (attested) repos.add(attested.repo);
+  if (source?.valid) repos.add(source.repo);
+  if (invalid || repos.size !== 1) {
+    unresolved.push({ ...item, reason: invalid || repos.size > 1 ? 'conflicting_provenance' : 'missing_provenance' });
+    return undefined;
+  }
+  const repo = [...repos][0];
+  return snapshot.closed.get(repo)?.has(item.ticket) ? repo : undefined;
+}
+
+function previewCandidates(db, root, snapshot, active, links, sources, unresolved) {
+  if (!root) return [];
+  root = resolve(root);
+  regularDirectory(root);
+  const dismissed = new Set(
+    db
+      .prepare('SELECT build_id FROM preview_dismissals')
+      .all()
+      .map((row) => row.build_id),
+  );
+  const games = db.prepare('SELECT id FROM games').all();
+  const rows = [];
+  for (const game of games) {
+    if (typeof game.id !== 'string' || !validGame.test(game.id))
+      throw new Error(`invalid game id ${JSON.stringify(game.id)}`);
+    const directory = join(root, game.id);
+    if (!optionalStat(directory)) continue;
+    regularDirectory(directory);
+    for (const name of readdirSync(directory)) {
+      const ticket = /^([1-9]\d{0,15})\.json$/u.exec(name)?.[1];
+      if (!ticket) continue;
+      const file = join(directory, name);
+      const stat = optionalStat(file);
+      if (!stat) continue;
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1_048_576)
+        throw new Error(`not a regular preview file: ${file}`);
+      const preview = JSON.parse(readFileSync(file, 'utf8'));
+      if (
+        preview.gameId !== game.id ||
+        preview.ticket !== ticket ||
+        !validBuild.test(preview.buildId) ||
+        typeof preview.answered !== 'boolean'
+      )
+        throw new Error(`invalid preview identity: ${file}`);
+      if (
+        preview.answered ||
+        dismissed.has(preview.buildId) ||
+        active.has(JSON.stringify([game.id, 'preview', preview.buildId]))
+      )
+        continue;
+      const item = { kind: 'preview', gameId: game.id, itemId: preview.buildId, ticket };
+      const repo = originalRepo(item, snapshot, links, sources, unresolved);
+      if (repo) rows.push({ ...item, repo });
+    }
+  }
+  return rows;
+}
+
+function retirementCandidates(db, options, snapshot) {
+  const links = recordedLinks(db);
+  const sources = recordedSources(db);
+  const unresolved = [];
+  const active = new Set(
+    db
+      .prepare('SELECT game_id, kind, item_id FROM review_task_retirements WHERE restored_at IS NULL')
+      .all()
+      .map((row) => JSON.stringify([row.game_id, row.kind, row.item_id])),
+  );
+  const rounds = db
+    .prepare(
+      `SELECT r.id, r.game_id, r.ticket
+    FROM review_rounds r JOIN games g ON g.id = r.game_id WHERE r.verdict IS NULL
+    AND NOT EXISTS (SELECT 1 FROM review_dismissals d WHERE d.round_id = r.id)
+    AND NOT EXISTS (SELECT 1 FROM older_review_feedback f WHERE f.round_id = r.id)`,
+    )
+    .all();
+  const rows = rounds.flatMap((row) => {
+    if (active.has(JSON.stringify([row.game_id, 'round', row.id]))) return [];
+    const item = { kind: 'round', gameId: row.game_id, itemId: row.id, ticket: row.ticket };
+    const repo = originalRepo(item, snapshot, links, sources, unresolved);
+    return repo ? [{ ...item, repo }] : [];
+  });
+  rows.push(...previewCandidates(db, options['--preview-dir'], snapshot, active, links, sources, unresolved));
+  rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  unresolved.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return { rows, unresolved };
+}
+
+function rollbackCandidates(db, batch) {
+  const prefix = `cleanup:${batch}:`;
+  return db
+    .prepare(
+      `SELECT id, game_id AS gameId, kind, item_id AS itemId, repo, ticket, reason, restored_at AS restoredAt
+    FROM review_task_retirements WHERE batch_id = ? AND substr(id, 1, ?) = ? ORDER BY id`,
+    )
+    .all(batch, prefix.length, prefix);
+}
+
+function plan(db, options, snapshot) {
+  const batch = options['--batch'];
+  const rollback = Boolean(options['--rollback']);
+  const candidates = rollback
+    ? { rows: rollbackCandidates(db, batch), unresolved: [] }
+    : retirementCandidates(db, options, snapshot);
+  const rows = rollback
+    ? candidates.rows
+    : candidates.rows.map((row) => ({
+        ...row,
+        id: `cleanup:${batch}:${hash(JSON.stringify(row))}`,
+      }));
+  return {
+    batch,
+    mode: rollback ? 'rollback' : 'retire',
+    snapshot: snapshot?.fingerprint ?? null,
+    rows,
+    unresolved: candidates.unresolved,
+  };
+}
+
+function apply(db, options, snapshot) {
+  return db
+    .transaction(() => {
+      const result = plan(db, options, snapshot);
+      const fingerprint = hash(JSON.stringify(result));
+      if (fingerprint !== options['--expect']) throw new Error('plan changed; run a new dry run');
+      if (snapshot && Date.now() - snapshot.captured > 300000) throw new Error('snapshot is not fresh');
+      if (options['--rollback']) {
+        const remove = db.prepare('DELETE FROM review_task_retirements WHERE id = ? AND batch_id = ?');
+        for (const row of result.rows) remove.run(row.id, result.batch);
+      } else {
+        const insert = db.prepare(`INSERT INTO review_task_retirements
+        (id, game_id, kind, item_id, repo, ticket, reason, retired_at, batch_id)
+        VALUES (?, ?, ?, ?, ?, ?, 'ticket_closed', ?, ?)`);
+        const at = new Date().toISOString();
+        for (const row of result.rows) {
+          insert.run(row.id, row.gameId, row.kind, row.itemId, row.repo, row.ticket, at, result.batch);
+        }
+      }
+      return result;
+    })
+    .immediate();
+}
+
+try {
+  const options = argsOf(process.argv.slice(2));
+  if (options.help) {
+    console.log(usage);
+    process.exit(0);
+  }
+  const snapshot = options['--rollback'] ? null : readSnapshot(options['--snapshot']);
+  const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  const Database = createRequire(join(repo, 'packages/db/package.json'))('better-sqlite3');
+  const db = new Database(options['--db'], { fileMustExist: true, readonly: !options['--apply'] });
+  db.pragma('busy_timeout = 10000');
+  const result = options['--apply'] ? apply(db, options, snapshot) : plan(db, options, snapshot);
+  for (const row of result.rows) console.log(JSON.stringify(row));
+  if (result.unresolved.length) {
+    console.log(`warning: ${result.unresolved.length} item(s) lacked unambiguous repository provenance`);
+    for (const row of result.unresolved) console.log(`unresolved: ${JSON.stringify(row)}`);
+  }
+  console.log(`${options['--apply'] ? 'applied' : 'dry run'}: ${result.rows.length} ${result.mode} marker(s)`);
+  console.log(`fingerprint: ${hash(JSON.stringify(result))}`);
+  if (!options['--rollback'] && !options['--preview-dir']) console.log('preview files were not inspected');
+  db.close();
+} catch (error) {
+  console.error(`ogm-retire-stale-review-tasks: ${error.message}`);
+  process.exitCode = 1;
+}

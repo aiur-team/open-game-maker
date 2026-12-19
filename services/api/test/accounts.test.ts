@@ -79,7 +79,7 @@ describe('accounts routes', () => {
     });
   });
 
-  // #1782: the menu skips Command reads for everyone else, so family members never poll /me/commands into a 403.
+  // #1782: the menu skips Command reads for everyone else, so players never poll /me/commands into a 403.
   it('tells only the configured instance owner that they may read Commands', async () => {
     const deps = makeDeps();
     const member: TestUser = { ...owner, userId: 'u-member', email: 'member@example.com', platformRole: 'none' };

@@ -11,7 +11,7 @@ import { answerCommand } from './commands';
 import { beginDeckSend, finishDeckSend, saveDraft, useDeckDraft, useReviewDraft, useServerDrafts } from './drafts';
 import { answerOf, clipLength, deckCards, deckFinished, letterOf, mediaKindOf, withoutLinks } from './review';
 import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
-import { commandChoice } from '../worker-builds/decision-choice';
+import { choiceLabel, commandChoice } from '../worker-builds/decision-choice';
 import { rememberScopedAnswer } from '../worker-builds/useAnsweredReviews';
 import { prefersReducedMotion, soundOf, useDeckSound } from './review-deck-sound';
 import { PlayableCard } from './playable';
@@ -180,7 +180,7 @@ export function ReviewDeck({
           }
         }}
       >
-        {visibleChoice && <GlassStatus tone="done">{visibleChoice}</GlassStatus>}
+        {visibleChoice && <GlassStatus tone="done">{choiceLabel(visibleChoice)}</GlassStatus>}
         {sound.element}
         {command.play_url ? <CheckedPlayLink gameId={gameId} url={command.play_url} /> : null}
         <div className="review-deck-stage">

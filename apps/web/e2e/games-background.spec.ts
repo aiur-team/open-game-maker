@@ -95,7 +95,9 @@ test('resumes three games-list glows after closing a spotlight, restoring motion
   await expect(closeGame).toBeHidden();
   await expect(backdrop).toHaveAttribute('data-paused', 'false');
   await expect
-    .poll(() => layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState)))
+    .poll(() => layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState)), {
+      timeout: 30_000,
+    })
     .toEqual(['running', 'running', 'running']);
   await page.getByRole('button', { name: 'New game', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);

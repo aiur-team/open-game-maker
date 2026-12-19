@@ -48,3 +48,4 @@ export * from './play-snapshots.js';
 export * from './devices.js';
 export * from './game-imports.js';
 export * from './game-conversation.js';
+export * from './review-task-lifecycle.js';

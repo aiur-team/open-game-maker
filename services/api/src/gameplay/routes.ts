@@ -9,7 +9,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { paidApisDuringGameplay, setPaidApisDuringGameplay } from './policy.js';
 
-// The instance-wide gameplay setting. Only an instance admin reads or changes it; it is not scoped to a family.
+// The instance-wide gameplay setting. Only an instance admin reads or changes it.
 export const prefix = '/api/v1/admin/gameplay';
 
 const PatchBody = z.object({ paidApisDuringGameplay: z.boolean() }).strict();
