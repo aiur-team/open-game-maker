@@ -325,15 +325,28 @@ it('reads planned shared blobs from the CDN without cookies, verifies and stores
 
 it('falls back to the NUC when the CDN refuses, misses or sends bytes that are not the planned hash', async () => {
   const store = memoryCaches();
-  const [refused, missing, wrong] = ['refused', 'missing', 'wrong'].map((text) => `a/${sha(text)}.png`);
-  const files = { [refused!]: 'refused', [missing!]: 'missing', [wrong!]: 'wrong' };
+  const [refused, missing, wrong, after] = ['refused', 'missing', 'wrong', 'after'].map((text) => `a/${sha(text)}.png`);
+  const files = { [refused!]: 'refused', [missing!]: 'missing', [wrong!]: 'wrong', [after!]: 'after' };
   const fetched = serveBuilds({ v1: files });
-  const cdn = serveCdn({ [refused!.slice(2)]: 403, [wrong!.slice(2)]: 'tampered' });
+  const cdn = serveCdn({ [refused!.slice(2)]: 403, [wrong!.slice(2)]: 'tampered', [after!.slice(2)]: 'after' });
 
-  expect(await load('v1', Object.keys(files), { cdnRoot: CDN })).toEqual(files);
+  // Each failure in its own frame, so every kind reaches the CDN once.
+  for (const path of [refused!, missing!, wrong!])
+    expect(await load('v1', [path], { cdnRoot: CDN })).toEqual({ [path]: files[path] });
   expect(cdn).toHaveLength(3);
-  expect(fetched).toEqual(['v1/assets/cache-plan.json', ...Object.keys(files).map((path) => `v1/${path}`)]);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json', `v1/${refused}`, `v1/${missing}`, `v1/${wrong}`]);
   expect([...store.keys()].filter((key) => !key.includes('/plan/'))).toHaveLength(3);
+});
+
+// A CDN that stalls costs 8 s per file; one failure sends the rest of the frame straight to the NUC.
+it('stops asking the CDN for the rest of a frame after one failure', async () => {
+  memoryCaches();
+  const [first, second] = ['first', 'second'].map((text) => `a/${sha(text)}.png`);
+  const fetched = serveBuilds({ v1: { [first!]: 'first', [second!]: 'second' } });
+  const cdn = serveCdn({ [first!.slice(2)]: 503, [second!.slice(2)]: 'second' });
+  expect(await load('v1', [first!, second!], { cdnRoot: CDN })).toEqual({ [first!]: 'first', [second!]: 'second' });
+  expect(cdn).toEqual([`${first!.slice(2)} omit`]);
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', `v1/${first}`, `v1/${second}`]);
 });
 
 it('refuses a CDN root that is not an https directory', () => {

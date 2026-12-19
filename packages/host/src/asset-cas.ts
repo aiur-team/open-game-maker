@@ -114,6 +114,8 @@ export function frameHashStore(
   // Review previews and live builds change in place; only immutable builds use the hash store.
   if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
   let plan: Promise<LoadedPlan | null> | undefined;
+  // One CDN failure sends the rest of this frame to the NUC: a stalled CDN must not cost 8 s per file.
+  let cdnFailed = false;
   return async (
     { path, range, limit }: { path: string; range?: string; limit: number },
     headers: Headers,
@@ -153,7 +155,7 @@ export function frameHashStore(
       },
       release: () => saving || release(),
     };
-    const key = scope.cdnRoot ? cdnKey(path) : undefined;
+    const key = scope.cdnRoot && !cdnFailed ? cdnKey(path) : undefined;
     if (key) {
       const blob = await readCdnBlob(scope.cdnRoot + key, { hash, maxBytes: limit, size }, signal, progress);
       if (blob) {
@@ -165,6 +167,7 @@ export function frameHashStore(
         claim.release();
         return {};
       }
+      cdnFailed = true;
     }
     if (!range) return { claim };
     try {
