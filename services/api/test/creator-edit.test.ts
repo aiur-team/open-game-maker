@@ -282,6 +282,20 @@ it('files the ticket on a retry after the tracker refused it', async () => {
   expect(create).toHaveBeenCalledTimes(2);
 });
 
+// With aiur off, a filed change request must also be queued, or no worker ever picks it up (#3428).
+it('queues the filed ticket for a worker, and keeps the one ticket when queueing fails', async () => {
+  const { deps, post, create } = await setup();
+  const start = vi.fn().mockRejectedValueOnce(new Error('labels down'));
+  deps.registry.workRunner = { start, file: vi.fn(), message: vi.fn(), cancel: vi.fn(), read: vi.fn() };
+  const sent = await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  expect((await sent.json()).ticket).toMatchObject({ state: 'working', number: 12 });
+  expect(start).toHaveBeenCalledExactlyOnceWith(
+    { repo: 'example/games', issue: 12 },
+    expect.stringMatching(/^creator-edit-/),
+  );
+  expect(create).toHaveBeenCalledOnce();
+});
+
 it('raises the card without a still when the capture fails, and none after approval', async () => {
   const { app, deps, post, generate, capture, notify } = await setup();
   capture.mockRejectedValueOnce(new Error('capture timed out'));

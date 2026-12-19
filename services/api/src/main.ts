@@ -1,5 +1,6 @@
 import { warmStyleFamilies } from './catalog/routes.js';
 import { createPlannerTerminals } from './jobs/planner-terminals.js';
+import { createWorkDispatch } from './jobs/work-dispatch.js';
 import { startPreviewRelay } from './previews/relay.js';
 import { currentLiveVersion } from './previews/live.js';
 import { reviewPlayGate } from './review-rounds/play-gate.js';
@@ -247,15 +248,10 @@ const projectionDeps = {
   },
 };
 
+const workDispatch = createWorkDispatch(deps, env, { issues, fleet, lifecycle: lifecycleDeps, log });
 const intake = createIntake({
   db,
-  fleet,
-  issues,
-  async aiurForGame(daemonSlug) {
-    const running = await fleet.daemonFor(daemonSlug);
-    if (!running) throw new Error(`Aiur daemon ${daemonSlug} is unavailable`);
-    return running.client;
-  },
+  ...workDispatch.intake,
   skillPack: skillPack(),
   plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
   coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
@@ -285,6 +281,7 @@ const stopAnalyticsRetention = startAnalyticsRetention({
   log,
 });
 await plannerTerminals.reconcile();
+const stopWork = workDispatch.start(intake, aiurOn);
 const stopDraftCleanup = startDraftCleanup(deps);
 const stopScheduler = startScheduler({ ...lifecycleDeps, log });
 const stopPlannerTerminals = plannerTerminals.start();
@@ -425,7 +422,6 @@ energyReminderTimer.unref();
 // Give the first scheduled pass one interval to start before the independent monitor checks it.
 recordReconcileHeartbeat(db, Date.now());
 const aiur = startAiurLoops(aiurOn, {
-  intake: () => (intake.start(), intake),
   feed: startFeed,
   usageReconciler: startUsage,
   reviewDelivery: () => ({ stop: startReviewDeliveryTimer(deps, env.OGM_COMMAND_POLL_MS) }),
@@ -465,7 +461,7 @@ process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
       clearInterval(resourceMailTimer);
-      aiur.intake?.stop();
+      stopWork();
       stopDraftCleanup();
       stopAnalyticsRetention();
       stopScheduler();
