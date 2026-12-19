@@ -4,7 +4,7 @@
   /* clip, not the board's hidden: the page scrolls and the header stays sticky. */
   overflow: clip;
 }
-.ogm-catalogue-detail > .glows {
+.cat.ogm-catalogue-detail > .glows {
   position: fixed;
 }
 .cat .top.ogm-catalogue-detail-header {
@@ -22,15 +22,15 @@
   flex: 1;
   min-width: 0;
 }
-.ogm-catalogue-detail-header .h1 {
-  font-size: 24px;
+.cat .ogm-catalogue-detail-header .h1 {
+  font-size: calc(24px * var(--ogm-text-scale, 1));
   line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ogm-catalogue-detail-header .sub {
-  font-size: 13px;
+.cat .ogm-catalogue-detail-header .sub {
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   margin-top: -2px;
 }
 .ogm-catalogue-detail-content {

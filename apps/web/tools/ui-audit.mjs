@@ -28,6 +28,7 @@ export const LIBRARY = {
   button: [
     'GlassButton',
     'GlassOrb',
+    'GlassBoardButton',
     'GlassPlayButton',
     'GlassMenuItem',
     'GlassChoice',
@@ -36,6 +37,7 @@ export const LIBRARY = {
     'GlassDevAction',
     'GlassEditorPick',
     'SoundReviewButton',
+    'GlassBoardButton',
   ],
   'card / panel': [
     'GlassPane',
@@ -52,7 +54,15 @@ export const LIBRARY = {
     'SoundAlbum',
   ],
   'modal / sheet': ['GlassDialog', 'GlassSheet', 'GlassSaveSheet'],
-  input: ['GlassInput', 'GlassTextarea', 'GlassField', 'GlassComposerChrome', 'GlassDevControl', 'GlassDevSwatches'],
+  input: [
+    'GlassInput',
+    'GlassBoardInput',
+    'GlassTextarea',
+    'GlassField',
+    'GlassComposerChrome',
+    'GlassDevControl',
+    'GlassDevSwatches',
+  ],
   select: ['GlassSelect'],
   checkbox: ['GlassCheckbox'],
   toggle: ['GlassSwitch'],

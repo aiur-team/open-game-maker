@@ -16,7 +16,8 @@ import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { MenuActions } from './family/MenuActions';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
-import { decisionSub, type ReviewCard } from './model';
+import type { ReviewCard } from './model';
+import { EditMenuTaskRows } from './EditMenuTaskRows';
 import './game-menu.css';
 
 /** Links take the library's look: a full-width button, or a list row. */
@@ -210,32 +211,7 @@ export function EditMenu({
                 <h3 className="game-menu-sh">
                   Needs you<span className="game-menu-cnt">{reviewCount}</span>
                 </h3>
-                {cards.map((card) => (
-                  <GlassMenuItem key={card.key} className="game-menu-rev" onClick={() => setReview(card)}>
-                    {card.image ? <img src={card.image} alt="" /> : <span className="game-menu-rev-blank" />}
-                    <span className="game-menu-rev-text">
-                      <span className="game-menu-rev-title">{card.title}</span>
-                      <span className="game-menu-rev-sub">{card.sub}</span>
-                    </span>
-                    <span className="game-menu-rev-go ogm-glass-button ogm-tone-warn ogm-size-sm">Review</span>
-                  </GlassMenuItem>
-                ))}
-                {decisions.map((command) => (
-                  <GlassMenuItem
-                    key={`decision:${command.decision_id}`}
-                    className="game-menu-rev"
-                    onClick={() => onDecision(command)}
-                  >
-                    <span className="game-menu-rev-blank">
-                      <Icon name="chat" />
-                    </span>
-                    <span className="game-menu-rev-text">
-                      <span className="game-menu-rev-title">{command.summary || command.title}</span>
-                      <span className="game-menu-rev-sub">{decisionSub(command)}</span>
-                    </span>
-                    <span className="game-menu-rev-go ogm-glass-button ogm-tone-warn ogm-size-sm">Review</span>
-                  </GlassMenuItem>
-                ))}
+                <EditMenuTaskRows cards={cards} decisions={decisions} onReview={setReview} onDecision={onDecision} />
                 {sessions.map((session) => (
                   <GlassMenuItem
                     key={`questions:${session.game_id}`}

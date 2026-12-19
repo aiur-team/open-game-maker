@@ -25,6 +25,7 @@ import '../../../routes/game/versions/versioning.css';
 import { AGENT_EDITS_REQUIRE_MAIN } from '../../build-chat/edit';
 import { getGame } from '../../editor/api';
 import { Fold } from './Fold';
+import { PreviewsFold } from './PreviewsFold';
 import { changelogReleases } from './release-history';
 import { ReleaseChangelog } from './ReleaseChangelog';
 import './versions-tool.css';
@@ -190,6 +191,12 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         ))}
       </GlassUserList>
       <div className="mf-rows">
+        <PreviewsFold
+          gameId={gameId}
+          open={open === 'previews'}
+          onToggle={toggle('previews')}
+          onNavigate={onNavigate}
+        />
         <Fold
           open={open === 'other'}
           onToggle={toggle('other')}

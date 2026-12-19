@@ -5,7 +5,7 @@
   width: 100%;
   min-height: 600px;
   touch-action: none;
-  background: var(--cat-map-ground);
+  background: var(--catalogue-art-4);
 }
 .ogm-map-image {
   position: absolute;
@@ -58,8 +58,8 @@
   flex-direction: column;
   gap: 6px;
 }
-.ogm-map-text .sub {
-  font-size: 13px;
+.cat .ogm-map-text .sub {
+  font-size: calc(13px * var(--ogm-text-scale, 1));
 }
 .cat .ogm-map-text .lic {
   position: static;

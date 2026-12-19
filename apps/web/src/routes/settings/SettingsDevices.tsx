@@ -6,7 +6,9 @@ import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contrac
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassInput, GlassOrb, GlassRow } from '../../components/glass';
+import { useSession } from '../../lib/api/session';
 import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
+import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsPage } from './SettingsPage';
 
 const KIND_LABELS: Record<DeviceKind, string> = { miyoo: 'Miyoo', steamdeck: 'Steam Deck', other: 'Other device' };
@@ -34,7 +36,20 @@ export function SettingsDevicesRow() {
       aria-describedby={paired ? `${label}-summary` : undefined}
     >
       <span className="settings-icon" aria-hidden="true">
-        <Icon name="link" />
+        {/* SettingsHierarchy.dc.html line 45: the board's phone, for what lives on a device. */}
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <rect x="6" y="3" width="12" height="18" rx="2" />
+          <path d="M11 18h2" />
+        </svg>
       </span>
       <span className="settings-grow">
         <span id={label}>Devices</span>
@@ -123,6 +138,8 @@ function DeviceRow({
 }
 
 export function SettingsDevices() {
+  /* Game files needs a signed-in session to find this device's files; without one the section stays out. */
+  const { data: session } = useSession();
   const { devices, queryKey } = useDevices();
   const queryClient = useQueryClient();
   const [confirmation, setConfirmation] = useState<DeviceSummary | null>(null);
@@ -142,7 +159,7 @@ export function SettingsDevices() {
   }, [confirmation, remove.isSuccess]);
 
   return (
-    <SettingsPage title="Devices" back="/settings">
+    <SettingsPage title="Devices" back="/settings" alignWithMenu>
       <div
         className="settings-column settings-device-list"
         role="region"
@@ -150,6 +167,9 @@ export function SettingsDevices() {
         ref={listRef}
         tabIndex={-1}
       >
+        <h2 className="settings-cap" id="settings-paired">
+          Paired
+        </h2>
         {devices.isPending && <p role="status">Loading devices…</p>}
         {devices.isError && (
           <div className="settings-column">
@@ -157,7 +177,13 @@ export function SettingsDevices() {
             <GlassButton onClick={() => void devices.refetch()}>Try again</GlassButton>
           </div>
         )}
-        {devices.data?.devices.length === 0 && <p>No paired devices</p>}
+        {devices.data?.devices.length === 0 && (
+          <GlassRow className="settings-row">
+            <span className="settings-grow">
+              <small>No paired devices</small>
+            </span>
+          </GlassRow>
+        )}
         {devices.data && devices.data.devices.length > 0 && (
           <div className="settings-group">
             {devices.data.devices.map((device) => (
@@ -174,6 +200,14 @@ export function SettingsDevices() {
           </div>
         )}
       </div>
+      {session?.session?.id && (
+        <section className="settings-column settings-device-list" aria-labelledby="settings-on-device">
+          <h2 className="settings-cap" id="settings-on-device">
+            On this device
+          </h2>
+          <SettingsDeviceActions part="files" />
+        </section>
+      )}
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"

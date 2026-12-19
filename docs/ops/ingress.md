@@ -1,31 +1,36 @@
 # Ingress
 
 Tailscale provides TLS for the games, sockets and tailnet preview listeners. Every OGM service binds `127.0.0.1`.
-The [public API origin](api-own-origin.md) uses a separate custom-domain TLS ingress.
+The public app proxies `/api` and `/auth` to the `:8443` mount and reads asset bytes from it directly ([public app origins](api-own-origin.md)).
 
 ## Origin map
 
 ```
 https://<marketing-host>/                   Netlify marketing site (apps/site)
 https://<app-host>/                         Netlify static app
-https://<api-host>/{api,auth,blobs}/*        Browser API through custom-domain TLS -> 127.0.0.1:$OGM_PUBLIC_API_PORT
+https://<app-host>/{api,auth}/*             Netlify same-site proxy -> https://<tailnet-host>:8443 (no asset bytes)
 wss://<tailnet-host>:8443/ws/rooms/*   rooms (OGM-051), token auth, no cookies      -> 127.0.0.1:$OGM_ROOMS_PORT
 wss://<tailnet-host>:8443/ws/voice/*   voice host (OGM-085), token auth              -> 127.0.0.1:$OGM_VOICE_PORT
-https://<tailnet-host>:8443/*          everything else: API, /blobs/*, /ws/chat SSE  -> 127.0.0.1:$OGM_PUBLIC_API_PORT
+https://<tailnet-host>:8443/*          everything else: API, asset origin, /ws/chat SSE -> 127.0.0.1:$OGM_PUBLIC_API_PORT
 https://<tailnet-host>:10000/g/<gameId>/<buildId>/   games origin (OGM-007)         -> 127.0.0.1:$OGM_GAMES_PORT
 https://<tailnet-host>/ (443) and :80  untouched (pre-existing tailnet-only serves)
 ```
 
-The app and API use the same site for cookie-based requests. Sockets connect to the 8443 ingress with short-lived
-tokens (OGM-011, OGM-052).
+Cookie-based requests stay on the app host through its proxy; the asset origin authorizes with signed tokens.
+Sockets connect to the 8443 ingress with short-lived tokens (OGM-011, OGM-052).
 
 ## Netlify routes
 
-`apps/web/tools/deploy.sh` generates the public `_redirects` from the app origin and aliases in `web.env`. Alias
-requests get a 301 to the canonical app origin. All other app routes use the static SPA fallback.
+`apps/web/tools/deploy.sh` generates the public `_redirects` from the app origin, aliases and `OGM_API_PROXY_ORIGIN`
+in `web.env`. Alias requests get a 301 to the canonical app origin, byte routes are refused, `/api` and `/auth` are
+proxied, and all other app routes use the static SPA fallback.
 
 ```
 <alias-origin>/*  <app-origin>/:splat  301!
+/api/v1/artifacts/bytes/*  /404  404!      (also live-bytes, preview-bytes, media, blob)
+/blobs/*  /404  404!
+/api/*  <api-proxy-origin>/api/:splat  200
+/auth/*  <api-proxy-origin>/auth/:splat  200
 /*  /index.html  200
 ```
 
@@ -190,6 +195,58 @@ copy with `cp -a --reflink=auto` the directories gitignored with a trailing slas
 To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.env`, run
 `tailscale serve --yes --https=8444 off`, and disable the preview service with
 `systemctl --user disable --now ogm-web-preview.service`.
+
+## Staging preview through Cloudflare Tunnel
+
+The preview can also be reached from outside the tailnet through Cloudflare Tunnel (#3315), on `makeopen.games`
+subdomains. Only two hostnames go through the tunnel. The prod API, 40xx ports and aiur dashboards never do:
+
+```
+https://preview.<domain>/          OGM sign-in, then per-game play access   -> 127.0.0.1:$OGM_WEB_PREVIEW_PORT
+https://games-staging.<domain>/    the games host's grants                  -> 127.0.0.1:$OGM_GAMES_PORT
+anything else                      404
+```
+
+There is no Cloudflare Access people list (Kevin 12-17): who may open the preview and its games is decided only by OGM's
+own sign-in and each game's play access. Sign in on the tunnel with the emailed link or code. Passkeys keep the prod
+RP ID (`makeopen.games`). `preview.makeopen.games` is a subdomain of it, so a prod passkey also signs in there, as on
+the tailnet preview; the tunnel origin is not added to `/.well-known/webauthn`.
+
+On the games hostname the grant check is the only gate. `ogm-tunnel` refuses to start unless
+`OGM_ENFORCE_FRAME_ASSET_AUTH=true` is set in both `games.env` and `api.env`, so public, legacy and header-grant URLs
+without a grant are refused. `apps/web/e2e/tunnel-preview.spec.ts` proves sign-in and a sandboxed game frame on the
+staging subdomain in Chromium and WebKit (`pnpm --dir apps/web exec playwright test --config playwright.tunnel.config.ts`).
+
+The preview build still frames games from `VITE_GAMES_ORIGIN` (today the Funnel `:10000` origin), because the API
+serving both the app and the preview mints game URLs for one games origin. Moving the preview's frames to
+`games-staging.<domain>` belongs to the Funnel cutover (#3308); until then the tunnel preview needs Funnel on.
+
+| File | Line |
+|---|---|
+| `web.env` | `OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.<domain>` |
+| `games.env` | `OGM_GAMES_STAGING_ORIGIN=https://games-staging.<domain>`, `OGM_ENFORCE_FRAME_ASSET_AUTH=true`; add the tunnel preview origin to `OGM_APP_ORIGIN` |
+| `api.env` | `OGM_ENFORCE_FRAME_ASSET_AUTH=true`; add the tunnel preview origin to `OGM_PREVIEW_ORIGINS` (sign-in, CORS, links and codes asked for there) |
+| `~/.config/ogm/cloudflare/tunnel.token` | the tunnel token, mode `0600` |
+
+- `ops/cloudflared/config.yml.tmpl` is the ingress. `ops/bin/ogm-tunnel render` prints it filled in from the env files;
+  it refuses a 40xx port and any hostname that is not `preview.` or `games-staging.`.
+- `ogm-cloudflared.service` (in `ogm-prod.slice`, rendered by `ops/bin/ogm-host-setup.sh`, not enabled by it) runs
+  `ogm-tunnel run`: cloudflared with that config, the token file and metrics on `127.0.0.1:20241`.
+- `ops/bin/ogm-tunnel audit` compares the running tunnel's ingress (cloudflared's `/config` on the metrics port) with
+  the template. `ops/bin/ogm-status` runs it while the unit is active, reports drift, and reports an enabled tunnel that
+  is not running.
+
+### Turn it on
+
+1. Kevin, in the Cloudflare dashboard: add `makeopen.games`, create a locally managed tunnel (its ingress comes from
+   this config, so a dashboard route shows up as drift), and route `preview.<domain>` and `games-staging.<domain>` to it.
+   Copy the tunnel token to the host.
+2. Executor, on the NUC: set the env lines above, restart the API and games host, then `ops/bin/ogm-host-setup.sh` and
+   `systemctl --user enable --now ogm-cloudflared`.
+3. Check: `ops/bin/ogm-tunnel audit` matches; from a phone off the tailnet, `https://preview.<domain>` shows OGM's
+   sign-in, and a signed-in account sees only the games it may play.
+
+To turn it off: `systemctl --user disable --now ogm-cloudflared` and remove the tunnel origins from the env files.
 
 ## Later, with a domain
 

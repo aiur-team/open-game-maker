@@ -1,7 +1,10 @@
 import { publicApiNames } from './public-api-names.js';
+import { OGM_API_ENV_NAMES } from './names-api.js';
+import { OGM_AIUR_ENV_NAMES } from './names-aiur.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
+import { OGM_WEB_ORIGIN_ENV_NAMES } from './names-web-origins.js';
 export const OGM_ENV_UNITS = [
   'api',
   'rooms',
@@ -27,15 +30,7 @@ export type EnvName = {
 };
 
 export const OGM_ENV_NAMES: readonly EnvName[] = [
-  { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
-  { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
-  { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
-  {
-    name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
-    unit: 'api',
-    kind: 'int',
-    doc: 'maximum new games per tester per local day (default 1)',
-  },
+  ...OGM_API_ENV_NAMES,
   {
     name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT',
     unit: 'api',
@@ -105,30 +100,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   ...publicApiNames,
   { name: 'OGM_GAMES_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:10000' },
   { name: 'OGM_APP_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://makeopen.games (frame-ancestors, CORS)' },
-  {
-    name: 'OGM_PUBLIC_APP_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'the one app origin; every OGM_APP_ORIGIN must list it',
-  },
-  {
-    name: 'OGM_APP_ALIAS_ORIGINS',
-    unit: 'web',
-    kind: 'string',
-    doc: 'other app domains (space-separated); deploy.sh 301s each to OGM_PUBLIC_APP_ORIGIN',
-  },
-  {
-    name: 'OGM_WEB_PREVIEW_PORT',
-    unit: 'web',
-    kind: 'int',
-    doc: 'local port of the internal app preview (optional; ops/bin/ogm-web-preview, mounted on 8444)',
-  },
-  {
-    name: 'OGM_WEB_PREVIEW_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'https://<tailnet-host>:8444, the internal app preview (optional)',
-  },
+  ...OGM_WEB_ORIGIN_ENV_NAMES,
   {
     name: 'OGM_INSTANCE_ALL_ASSETS',
     unit: 'web',
@@ -142,12 +114,9 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'games origin deploy.sh bakes into the app build (same as OGM_GAMES_ORIGIN)',
   },
-  {
-    name: 'VITE_API_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'direct API origin baked into the public app (same as OGM_PUBLIC_API_ORIGIN)',
-  },
+  { name: 'VITE_API_ORIGIN', unit: 'web', kind: 'url', doc: 'leave empty: the app reaches the API via its /api proxy' },
+  { name: 'OGM_API_PROXY_ORIGIN', unit: 'web', kind: 'url', doc: 'API origin the /api and /auth proxy forwards to' },
+  { name: 'VITE_ASSET_ORIGIN', unit: 'web', kind: 'url', doc: 'non-Netlify origin for game bytes, media and blobs' },
   {
     name: 'VITE_ICE_URLS',
     unit: 'web',
@@ -247,8 +216,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'admitted-job recovery sweep period (default 60)',
   },
-  { name: 'AIUR_API_URL', unit: 'api', kind: 'url', doc: 'http://127.0.0.1:4001 (platform) or the daemon in question' },
-  { name: 'AIUR_API_TOKEN', unit: 'api', kind: 'secret', doc: 'one write token per daemon; never in the sandbox' },
+  ...OGM_AIUR_ENV_NAMES,
   { name: 'OGM_CORE_PC_AIUR_URL', unit: 'api', kind: 'url', doc: 'loopback URL for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_AIUR_TOKEN', unit: 'api', kind: 'secret', doc: 'write token for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_REPO', unit: 'api', kind: 'string', doc: 'owner/repository for PC core review tickets' },

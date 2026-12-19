@@ -139,7 +139,8 @@ export class AnimationStage {
     const manager = new THREE.LoadingManager();
     manager.setURLModifier(resourceResolver(url, rigSource ?? fallbackRigSource, resources, rigResources));
     const loader = new GLTFLoader(manager);
-    if (apiResourceCredentials(url)) loader.setWithCredentials(true).setCrossOrigin('use-credentials');
+    if (apiResourceCredentials(url) === 'use-credentials')
+      loader.setWithCredentials(true).setCrossOrigin('use-credentials');
     const gltf = await loader.loadAsync(url);
     let target = gltf.scene;
     if (this.disposed || generation !== this.generation) {

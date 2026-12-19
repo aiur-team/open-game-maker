@@ -1,0 +1,17 @@
+{
+  "id": "TicketChatHistory.dc.html",
+  "order": [
+    "45568",
+    "529860660779023246442256916863837453389604078167090567343468"
+  ],
+  "board": {
+    "x": 2820,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Ticket chat: decision history",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

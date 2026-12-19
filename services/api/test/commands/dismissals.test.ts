@@ -1,8 +1,16 @@
 import { expect, it, vi } from 'vitest';
 import type { AiurClient } from '@ogm/aiur-client';
-import { dismissInbox, inboxHidden, inboxMessageKey, undoInbox } from '../../src/commands/dismissals.js';
+import {
+  dismissInbox,
+  gameInboxSource,
+  inboxHidden,
+  inboxMessageKey,
+  undoInbox,
+} from '../../src/commands/dismissals.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
+import { deliverySourceMatches } from '../../src/review-rounds/delivery-source.js';
 import { makeDeps } from '../helpers.js';
+import { configured } from './review-delivery-fixtures.js';
 
 it('hides only the dismissed command version and restores it during undo', () => {
   const { db } = makeDeps();
@@ -17,17 +25,18 @@ it('hides only the dismissed command version and restores it during undo', () =>
 });
 
 it('notifies each worker after undo expires and retries without changing the idempotency key', async () => {
-  const deps = makeDeps();
+  const deps = configured(makeDeps(), 'g');
   const items = [
     { id: 'a', version: 1, ticket: '42' },
     { id: 'b', version: 2, ticket: '43' },
   ];
-  const record = dismissInbox(deps.db, 'game:g', items)!;
+  const record = dismissInbox(deps.db, 'game:g', items, gameInboxSource(deps.db, 'g'))!;
   let now = Date.parse(record.dismissedAt) + 4999;
   const message = vi.fn().mockResolvedValueOnce({ warning: 'unconfirmed' }).mockResolvedValue({});
   const sync = createReviewSync({
     db: deps.db,
     clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: (source, repo, daemon) => deliverySourceMatches(deps, source, repo, daemon),
     issues: {
       held: vi.fn(),
       legacyStarted: vi.fn(),

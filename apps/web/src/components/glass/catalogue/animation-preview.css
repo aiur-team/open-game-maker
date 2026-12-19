@@ -104,7 +104,7 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  font: 700 15px/1.2 var(--ogm-font-body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
 }
 .ogm-animation-clip[aria-pressed='true'] {
   background: color-mix(in srgb, var(--ogm-role-working) 18%, transparent);
@@ -126,11 +126,11 @@
   border-radius: 999px;
   background: var(--ogm-role-working);
   color: var(--ogm-ground-night);
-  font: 800 12px/1 var(--ogm-font-body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
 }
 .ogm-animation-time {
   color: var(--ogm-ink-muted);
-  font: 700 13px/1 var(--ogm-font-body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -138,7 +138,7 @@
 .cat .clip .t small {
   display: block;
   color: var(--ogm-ink-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
 }
 /* Compact layout from CatEditorAnim.html: 130 px stage beside the clip list, one transport row. */
 .ogm-animation-preview.compact {

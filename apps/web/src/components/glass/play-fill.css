@@ -1,0 +1,17 @@
+/*
+ * A filling Play pill (GlassPlayButton wide fill) takes the rest of its row. Where its label does not fit it keeps only
+ * the filled triangle, as a circular Play does (Kevin 12-18, ticket 3406).
+ */
+/* Three classes outrank the lg pill's padding in glass.css whatever the import order. */
+.ogm-glass-button.ogm-glass-play.ogm-play-fill {
+  flex: 1;
+  min-width: 0;
+  padding: 0 16px;
+  container-type: inline-size;
+}
+/* The content box must hold the 28px triangle, the 10px gap and the word (2em in Fredoka). */
+@container (max-width: calc(38px + 2.1em)) {
+  .ogm-play-fill > .ogm-play-label {
+    display: none;
+  }
+}

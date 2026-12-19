@@ -23,15 +23,18 @@ everything else comes from env files ([runbook.md](runbook.md) "Per-unit values"
 
 `apps/web/tools/deploy.sh` reads its deployment values from `~/.config/ogm/env/web.env` (`ogm-env-init web`) and refuses
 to deploy without the required origins. `VITE_GAMES_ORIGIN` is baked into the web build for the games frame
-(`apps/web/src/routes/game/GameScreen.tsx` falls back to `http://127.0.0.1:10000`). `VITE_API_ORIGIN` is also baked in
-so the browser calls the API directly. The tailnet preview build uses its own same-origin proxy.
+(`apps/web/src/routes/game/GameScreen.tsx` falls back to `http://127.0.0.1:10000`). `VITE_ASSET_ORIGIN` is also baked in
+so game bytes, media and blobs never cross Netlify; `/api` and `/auth` go through the app's same-site proxy to
+`OGM_API_PROXY_ORIGIN`. The tailnet preview build uses its own same-origin proxy.
 
 ```
 OGM_PUBLIC_APP_ORIGIN=<app-origin>
 OGM_APP_ALIAS_ORIGINS=<other-app-domain>
 OGM_INSTANCE_ALL_ASSETS=1
 VITE_GAMES_ORIGIN=https://<tailnet-host>:10000
-VITE_API_ORIGIN=https://<api-host>
+VITE_API_ORIGIN=
+OGM_API_PROXY_ORIGIN=https://<tailnet-host>:8443
+VITE_ASSET_ORIGIN=https://<tailnet-host>:8443
 VITE_INSTANCE_LOGO_URL=/branding/logo.webp
 ```
 
@@ -61,8 +64,7 @@ The commit unit needs no edit: `ops/systemd/ogm-commit.service` uses `@REPO@` li
 
 ```
 OGM_PUBLIC_ORIGIN=https://<tailnet-host>:8443
-OGM_PUBLIC_API_ORIGIN=https://<api-host>
-OGM_AUTH_COOKIE_DOMAIN=.<site-domain>
+OGM_PUBLIC_ASSET_ORIGIN=https://<tailnet-host>:8443
 OGM_GAMES_ORIGIN=https://<tailnet-host>:10000
 OGM_APP_ORIGIN=<app-origin>
 OGM_VOICE_WS_URL=wss://<tailnet-host>:8443/ws/voice
@@ -88,4 +90,4 @@ Check: `loginctl show-user <user> --property=Linger` prints `Linger=yes`.
   in the tailnet policy.
 - `--tailnet-only` uses `tailscale serve`. Games and sockets on those ports are then reachable only from the tailnet.
 
-See [Public app API origin](api-own-origin.md) for the custom-domain TLS ingress and API cookie setup.
+See [Public app API and asset origins](api-own-origin.md) for the proxy and asset origin settings.

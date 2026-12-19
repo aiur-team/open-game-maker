@@ -1,0 +1,16 @@
+/* Text size in app Settings: text without its own size follows it too. */
+body {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+/* A centred full-width label keeps its look; the narrower inset lets it fit on one line at a large text size. */
+.ogm-glass-button.ogm-block:not(.ogm-shape-card),
+.g .btn.block,
+.g .btn.block.lg {
+  padding-inline: 16px;
+}
+
+/* Menu tiles keep their label on one line; the grid drops to one column before a label outgrows its tile padding (chrome.css). */
+.studio-library-places .ogm-glass-menu-item {
+  white-space: nowrap;
+}

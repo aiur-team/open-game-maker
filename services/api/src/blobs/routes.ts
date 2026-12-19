@@ -22,11 +22,13 @@ export function blobRoutes(catalog: typeof isPublicCatalogThumbnail = isPublicCa
     .use('/sha256/*', async (c, next) => {
       await next();
       c.header('Cache-Control', c.res.status === 200 ? 'private, max-age=31536000, immutable' : 'private, no-store');
-      if (c.res.status !== 200 || !isPublicApiRequest(c.get('deps').config, c.req.url)) return;
+      const asset = c.get('assetAuthenticated') === true;
+      if (c.res.status !== 200 || (!asset && !isPublicApiRequest(c.get('deps').config, c.req.url))) return;
       const type = c.res.headers.get('Content-Type')?.split('/', 1)[0];
       const embed = (type === 'image' || type === 'audio' || type === 'video') && allowedPassiveMedia(c, type);
       c.header('Vary', 'Referer, Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest', { append: true });
-      c.header('Cross-Origin-Resource-Policy', embed ? 'same-site' : 'same-origin');
+      // The cross-site asset origin's URL carries its pass, so the app (another site) may embed it.
+      c.header('Cross-Origin-Resource-Policy', embed ? (asset ? 'cross-origin' : 'same-site') : 'same-origin');
     })
     .get('/sha256/:hex', async (c) => {
       requireBlobSession(c);

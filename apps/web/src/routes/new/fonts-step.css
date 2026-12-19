@@ -49,7 +49,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font: 800 11px/1 var(--ogm-font-body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ogm-ink-muted);

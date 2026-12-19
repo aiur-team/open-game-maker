@@ -28,7 +28,7 @@
   min-height: 44px;
   justify-content: flex-start;
   padding-inline: 0;
-  font: 700 14px var(--ogm-font-body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
 }
 .executor-chat-bar-text > span {
   overflow: hidden;
@@ -56,7 +56,7 @@
   overflow: hidden;
   background: var(--ogm-role-chat);
   color: var(--ogm-ink-dark);
-  font: 800 12px var(--ogm-font-body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   border-radius: var(--ogm-radius-pill);
   padding: 4px 10px;
   text-overflow: ellipsis;

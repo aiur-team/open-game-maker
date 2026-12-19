@@ -1,0 +1,23 @@
+{
+  "id": "play-pill-yellow-edit",
+  "date": "2026-12-18",
+  "quote": "make edit buttons yellow across the app, make all play triangles angles filled in, and in game menu make play button take up the rest of the row and add 'triangle Play' whenever a play button has room for it, or just a triangle whenever it's a circle",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3406",
+  "scope": "role:ui",
+  "topic": "ui-library-only.play-button",
+  "value": "filled-triangle-play-pill-when-room",
+  "owner_ticket": 3406,
+  "compatible_with": [
+    "ui-library-only",
+    "canvas-library-parity",
+    "circle-button-icon-centring",
+    "approved-design-parity",
+    "edit-pencil"
+  ],
+  "check": {
+    "kind": "review-only",
+    "reason": "GameDetail and Glass unit tests and the games e2e specs hold the opened card (filled-triangle Play pill that drops its word when it cannot fit, yellow Edit circle). Review other launch surfaces and Edit buttons until ticket 3406 lands its shared rules."
+  },
+  "status": "active",
+  "supersedes": ["play-triangle"]
+}

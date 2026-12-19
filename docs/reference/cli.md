@@ -183,6 +183,15 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
+`gm qa edit-turnaround [--since 24h]` times creator edits on the API host from the ask to prod. It prints the p50, p90
+and worst ticket of each stage gap (asked, ticketed, dispatched, first_commit, live_ready, card_visible, verdict,
+next_live_ready, merged, cdn_verified, promoted). Each stage is timed from the latest earlier stage the ticket reached.
+It also checks the budgets: first preview within 5 minutes of the ask, each round within 3 minutes of its verdict and
+approval to prod within 8 minutes. Every span over budget prints as `OVER BUDGET`, and every span still open past
+its budget prints as `OVERDUE`; a killed round opens no span.
+`--ticket owner/repo#n` prints one ticket's stage times. first_commit has no source yet, and merged, cdn_verified and
+promoted fill in when the promotion work records them.
+
 `gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
 Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
@@ -269,7 +278,7 @@ manifest or `index.html` changes. Restricted artifacts use `no-store`, so repeat
 needs `OGM_GAMES_ORIGIN`, `OGM_API_PORT` and `OGM_INTERNAL_TOKEN` in the QA host's `api.env`.
 
 ```text
-gm qa games-cache [--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]
+gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browser webkit] [--after-publish <buildId>] [--json]
 ```
 
 ```text
@@ -1149,6 +1158,7 @@ gm assets unused [--json]
 gm assets used-in [<id>] [--games-dir <dir>] [--write] [--json]
 gm assets vendor <id...>
 gm assets register <path> --made-by-agent [--from <id>...] --game <id>
+gm assets register <path> --receipt <file> [--vendored] [--license <id>] [--dry-run] --game <id>
 ```
 
 `gm assets use` normally records library references in `assets.lock.json` without copying bytes into the game repo.
@@ -1198,16 +1208,29 @@ with the same id are rejected.
 Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
 and updates the lock source to `vendored`. [The asset policy](game-assets-in-repo.md) keeps library pack assets on the host;
 neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo files must permit free
-redistribution, be at most 25 MiB each and total at most 64 MiB per game. Run `gm assets inventory` on the host to
-write `assets.inventory.json`, then commit it with the game. It records the library inventory and source rights with a
-checksum so an offline build or vendor operation can check for copies and derivative rights. When a host library is
-available, the checks also compare it with the snapshot and report a mismatch. Refresh and commit the inventory after
-the library or source rights change. Publishing always checks against the complete host library and refuses a missing,
-invalid, or mismatched snapshot.
+redistribution, be at most 25 MiB each and total at most 64 MiB per game. On the host, a game without a snapshot is
+checked directly: vendored files against every library file, derivative rights against current cards, and complete
+extractions only for the packs the game ships. `gm assets inventory` writes an optional `assets.inventory.json` that
+records the library inventory and source rights with a checksum so an offline build or vendor operation can check for
+copies and derivative rights. Once committed, every check with a host library compares it with the snapshot and reports
+a mismatch, so refresh and commit it after the library or source rights change; publishing refuses an invalid or
+mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its
 licence sources and attribution remain in the generated credits.
+
+`--receipt` registers an output from its `ogm.asset-provenance/1` receipt (schema in
+`packages/contracts/schemas/asset-provenance.receipt.v1.json`): kind, producer, AI status, prompt receipt status and
+opaque reference, output path and SHA-256, and each input's role, card or lock id, pin and card member path. The output
+path and bytes must match the receipt and every pin must match its card or lock entry; any mismatch fails before
+anything is written. Contributing inputs set the licence (`inherited`), rights, `derived_from` and credits. An original
+with no inputs declares `MIT` (`default`) unless the receipt or `--license` names a supported licence (`explicit`), and
+its rights stay `private` until a trusted verifier grants more. A missing pin, an unknown material input or a receipt
+with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, private rights and `status: unresolved`:
+draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
+`provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
+and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
 
 ## Export and import asset libraries
 

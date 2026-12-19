@@ -21,6 +21,7 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
+import { browsePlayback, tileImage } from './browse-media.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -57,7 +58,6 @@ function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string 
 }
 
 function tileAsset(asset: CatalogAsset) {
-  const image = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
   return {
     id: asset.id,
     title: asset.title,
@@ -67,7 +67,7 @@ function tileAsset(asset: CatalogAsset) {
     license: asset.license,
     rights: { uses: asset.rights.uses, attribution: asset.rights.attribution },
     usedIn: asset.usedIn,
-    previews: image ? { thumb: tileThumbnail(asset) } : {},
+    previews: tileImage(asset) ? { thumb: tileThumbnail(asset) } : {},
   };
 }
 
@@ -153,7 +153,7 @@ export function catalogAssetRoutes(
       targetRigId: asset.targetRigId,
       previews: {
         ...(image ? { thumb: image } : {}),
-        ...(waveform?.source ? { source: waveform.source } : {}),
+        ...(audio ? browsePlayback(asset, waveform?.source) : {}),
       },
       ...(waveform ? { waveform } : {}),
     };

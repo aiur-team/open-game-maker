@@ -60,12 +60,14 @@ same API and games host as prod), never the public Netlify app (Kevin 2026-12-14
   from its real signed-in tile in iPhone WebKit with the owner's provisioned session
   (`~/.config/ogm/env/qa-health-owner.env`) and fails on HTTP errors, console errors or no ready frame. A failure
   across an API restart is `inconclusive-host` (exit 75), never a game failure: check again a minute later. Run
-  `--role player` or `family` too for a game they can open. A private game needs its play invite first.
+  `--role player` too for a game they can open. A private game needs Play access first.
 - `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the production app shell at phone
   portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
   never a game failure: play it again later.
+- `gm qa load-bar --game <slug> --role <role> --out <dir>` opens the game in the signed-in app in phone-size WebKit,
+  records every loading-bar value and a clip, and fails when a load over 2 s shows nothing between 0 and 100 %.
 
-Both are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
+All three are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
 unchecked until the creator or a device run confirms them.
 
 To play a local `dist` in the real signed-in app shell, run from the game directory:

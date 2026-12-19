@@ -10,7 +10,7 @@
   pointer-events: none;
   padding: 4px 6px;
   font:
-    12px ui-monospace,
+    calc(12px * var(--ogm-text-scale, 1)) ui-monospace,
     SFMono-Regular,
     Menlo,
     monospace;

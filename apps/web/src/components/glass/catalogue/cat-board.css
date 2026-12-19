@@ -1,114 +1,31 @@
-/* Copied from the CatMap, CatAnim and CatAnimCompare boards (ticket 3046), scoped to `.cat` so the board's generic class
-   names cannot leak into other screens; glass.css rules take `:where(.cat)` to keep the board's specificity. Sources in docs/design/ux-canvas/project/: glass.css 4-15 (tokens), 17-22
-   (.g), 28-33 (.glows), 37-41 (.h1 .h3 .sub), 90 (.cnt; CatAnimCompare colours it with the accent inline), 132-140
-   (.top); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17 (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num),
-   118-123 (rim); CatMap.dc.html 14 (.top[data-over]). `.phone` (the 390x844 artboard frame) is not copied: the app
-   fills the device. The board's colours and gradients are tokens in catalogue-tokens.css (`.g:where(.cat)`). */
-@import '../../../catalogue-tokens.css';
-.g:where(.cat) {
-  box-sizing: border-box;
-  position: relative;
-  overflow: hidden;
-  background: var(--night);
-  color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+/* CatMap, CatAnim and CatAnimCompare board ports (ticket 3046; skills/gm-core/references/design-port.md). The board root
+   is `.ogm-board.cat`: glass-board.css (via GlassBoard) carries the canvas's glass.css parts these boards share (.glows
+   .h1 .h3 .sub .top .cnt). This file adds what the boards use beyond them, from docs/design/ux-canvas/project/: glass.css
+   132-140 (.top fade), 90 (.cnt, accent-coloured in CatAnimCompare); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17
+   (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num), 118-123 (rim); CatMap.dc.html 14 (.top[data-over]).
+   Colours are app tokens or the board group's catalogue-art tokens (glass-board-tokens.css). `.phone` (the 390x844
+   artboard frame) is not copied: the app fills the device. */
+.ogm-board.cat {
+  --acc: var(--blue);
+  --acc-ink: var(--catalogue-on-blue);
+  --lt: var(--catalogue-border-light);
+  --dk: var(--catalogue-flag-border-dark);
+  --soft: var(--catalogue-art-9);
 }
-.g:where(.cat) * {
-  box-sizing: border-box;
-}
-.g:where(.cat) button,
-.g:where(.cat) input {
-  font: inherit;
-  color: inherit;
-}
-.g:where(.cat) button {
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.g:where(.cat) button:focus-visible,
-.g:where(.cat) a:focus-visible,
-.g:where(.cat) input:focus-visible {
-  outline: 3px solid var(--aqua);
-  outline-offset: 2px;
-}
-.g:where(.cat) svg {
-  display: block;
-  flex: none;
-}
-:where(.cat) .glows {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-:where(.cat) .glows i {
-  position: absolute;
-  width: 330px;
-  height: 330px;
-  border-radius: 50%;
-  translate: -50% -50%;
-  filter: blur(8px);
-}
-:where(.cat) .glows i:nth-child(1) {
-  top: 10%;
-  left: 10%;
-  background: var(--cat-glow-1);
-}
-:where(.cat) .glows i:nth-child(2) {
-  top: 16%;
-  left: 92%;
-  background: var(--cat-glow-2);
-}
-:where(.cat) .glows i:nth-child(3) {
-  top: 92%;
-  left: 30%;
-  background: var(--cat-glow-3);
-}
-:where(.cat) .glows i:nth-child(4) {
-  top: 86%;
-  left: 88%;
-  background: var(--cat-glow-4);
-}
-:where(.cat) .h1 {
-  font: 700 30px/1.1 var(--display);
-  margin: 0;
-  letter-spacing: 0.005em;
-}
-:where(.cat) .h3 {
-  font: 600 18px/1.2 var(--display);
-  margin: 0;
-}
-:where(.cat) .sub {
-  font: 600 14px/1.35 var(--body);
-  color: var(--muted);
-}
-:where(.cat) .top {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 76px;
-  padding: 14px 14px 0 16px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  z-index: 5;
-  isolation: isolate;
-}
-:where(.cat) .top::before {
+.ogm-board.cat .top::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--cat-top-fill);
+  background: var(--catalogue-art-1);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  -webkit-mask-image: var(--cat-top-mask);
-  mask-image: var(--cat-top-mask);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
 }
 .cat .top[data-over] {
-  background: var(--cat-top-over);
+  background: var(--catalogue-art-2);
   height: 96px;
 }
 .cat .gb {
@@ -123,12 +40,12 @@
   border-radius: 999px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: var(--cat-gb-fill);
+  background: var(--catalogue-control-fill);
   color: var(--ink);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   backdrop-filter: blur(16px) saturate(1.3);
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
   text-decoration: none;
 }
@@ -141,7 +58,7 @@
   border-radius: 24px;
   border: 1px solid;
   border-color: var(--lt) var(--dk) var(--lt) var(--dk);
-  background: var(--cat-gf-fill);
+  background: var(--catalogue-panel-fill);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(22px) saturate(1.3);
   backdrop-filter: blur(22px) saturate(1.3);
@@ -156,10 +73,10 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: var(--cat-fb-fill);
+  background: var(--access-art-51);
   color: var(--ink);
   box-shadow: none;
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
 }
 .cat .fb.ic {
@@ -169,7 +86,7 @@
 }
 .cat .fb.on {
   background: color-mix(in srgb, var(--acc) 24%, transparent);
-  color: var(--cat-white);
+  color: var(--catalogue-white);
 }
 .cat .fb.acc {
   background: var(--acc);
@@ -185,9 +102,9 @@
   height: 22px;
   padding: 0 7px;
   border-radius: 11px;
-  background: var(--cat-lic-fill);
+  background: var(--catalogue-dark-overlay);
   color: var(--ink);
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 .cat .lic svg {
   width: 12px;
@@ -197,7 +114,7 @@
   position: relative;
   border-radius: 24px;
   overflow: hidden;
-  background: var(--cat-stage);
+  background: var(--catalogue-art-3);
 }
 .cat .stage img {
   display: block;
@@ -228,10 +145,10 @@
 .cat .clip .t {
   flex: 1;
   min-width: 0;
-  font: 700 15px/1.2 var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--body);
 }
 .cat .clip .s {
-  font: 700 12px/1 var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -244,7 +161,7 @@
   flex: 1;
   height: 6px;
   border-radius: 3px;
-  background: var(--cat-rng-track);
+  background: var(--catalogue-art-5);
 }
 .cat .rng b {
   position: absolute;
@@ -261,25 +178,17 @@
   height: 20px;
   margin: -10px 0 0 -10px;
   border-radius: 50%;
-  background: var(--cat-white);
-  box-shadow: var(--cat-thumb-shadow);
+  background: var(--catalogue-white);
+  box-shadow: var(--catalogue-art-6);
 }
 .cat .t-num {
-  font: 700 13px/1 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-:where(.cat) .cnt {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
+.ogm-board.cat .cnt {
   background: var(--acc);
   color: var(--acc-ink);
-  font: 800 12px/1 var(--body);
-  letter-spacing: 0;
 }
 /* Raised-glass rim (catalogue.css lines 118-123). */
 .cat .gb,
@@ -294,15 +203,15 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--cat-rim-round);
+  background: var(--catalogue-art-7);
   -webkit-mask:
-    var(--cat-mask) content-box,
-    var(--cat-mask);
+    var(--rim-mask) content-box,
+    var(--rim-mask);
   -webkit-mask-composite: xor;
   mask:
-    var(--cat-mask) content-box exclude,
-    var(--cat-mask);
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
 }
 .cat .gf::before {
-  background: var(--cat-rim-card);
+  background: var(--catalogue-art-8);
 }

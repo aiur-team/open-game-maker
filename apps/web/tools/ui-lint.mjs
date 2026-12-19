@@ -35,8 +35,8 @@ export const SURFACES = [
 export const ALLOWED = [
   ...LIBRARY_DIRECTORIES,
   'apps/web/src/glass-tokens.css',
+  'apps/web/src/glass-board-tokens.css',
   'apps/web/src/tokens.css',
-  'apps/web/src/catalogue-tokens.css',
 ];
 
 const RULES = [
