@@ -47,7 +47,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font: 700 clamp(1.35rem, 4vw, 3.2rem) / 1.1 var(--display);
+  font: 700 calc(clamp(1.35rem, 4vw, 3.2rem) * var(--ogm-text-scale, 1)) / 1.1 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -97,7 +97,7 @@
   flex: none;
   margin: 12px 0 0;
   color: var(--muted);
-  font: 700 clamp(15px, 2vw, 17px) / 1.4 var(--display);
+  font: 700 calc(clamp(15px, 2vw, 17px) * var(--ogm-text-scale, 1)) / 1.4 var(--display);
 }
 
 .review-screen-question summary {

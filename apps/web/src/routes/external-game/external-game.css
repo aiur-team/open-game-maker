@@ -12,12 +12,12 @@
 }
 .external-head h1 {
   margin: 0;
-  font: 700 26px/1.1 var(--display);
+  font: 700 calc(26px * var(--ogm-text-scale, 1))/1.1 var(--display);
 }
 .external-head p {
   margin: 3px 0 0;
   color: var(--muted);
-  font: 700 13px/1.2 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
 }
 .external-content {
   position: relative;
@@ -36,7 +36,7 @@
   margin: 0;
   padding: 0 6px;
   color: var(--muted);
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -55,7 +55,7 @@
   color: var(--blue);
 }
 .external-update-head strong {
-  font: 700 19px/1.2 var(--display);
+  font: 700 calc(19px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 .external-actions {
   display: flex;
@@ -70,13 +70,13 @@
 .external-list .ogm-glass-row span:first-child {
   flex: 1;
   min-width: 0;
-  font: 600 15px/1.2 var(--display);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 .external-list .ogm-glass-row span:last-child {
   max-width: 48%;
   overflow: hidden;
   color: var(--muted);
-  font: 700 13px/1.25 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.25 var(--body);
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
