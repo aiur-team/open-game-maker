@@ -6,7 +6,7 @@ const AGENT_ROUTES = [
   /^\/api\/v1\/analytics\/(?:builds|rollups)(?:\/|$)/u,
   /^\/api\/v1\/admin\/(?:settings|allowances|budget|users|members|invites)(?:\/|$)/u,
   /^\/api\/v1\/admin\/games\/import$/u,
-  /^\/api\/v1\/me\/(?:executor\/thread|commands|core-commands)(?:\/|$)/u,
+  /^\/api\/v1\/me\/(?:executor\/thread|commands|core-commands|tasks)(?:\/|$)/u,
   /^\/api\/v1\/core\/(?:commands|tickets|inbox-dismissals)(?:\/|$)/u,
   /^\/api\/v1\/voice\/(?:token|dictation-token)$/u,
   /^\/api\/v1\/games\/[^/]+\/(?:commands|question-session|inbox-dismissals|reviews|review-drafts|review-rounds|review-play-check|workers|tickets|previews|live|build-order|build-activity)(?:\/|$)/u,

@@ -41,7 +41,7 @@ it('keeps a delayed ledger answer in this session and binds the request to the c
   answer.mockResolvedValue('ledger-pending');
   renderDeck();
   fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  await screen.findByText('Picked Voice one');
+  await screen.findByText('Voice one', { selector: '.ogm-status-done' });
   expect(answer).toHaveBeenCalledWith('g', command, 'v1', expect.any(Object), 'u1');
   expect(readSessionCommands(scopedAnswerKey('u1', 's1'))).toMatchObject([
     {
@@ -70,7 +70,7 @@ it('keeps one pending request across reopening and shows its accepted result', a
   await act(async () => finish('sent'));
   expect(first.onAnswered).not.toHaveBeenCalled();
   await waitFor(() => expect(second.onAnswered).toHaveBeenCalledWith('Picked Voice one'));
-  expect(screen.getByText('Picked Voice one')).toBeVisible();
+  expect(screen.getByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
   expect(answer).toHaveBeenCalledTimes(1);
   expect(renderHook(() => useIsSent(command)).result.current).toBe(true);
 });
@@ -142,7 +142,7 @@ it('keeps the submitted deck choice instead of an earlier skipped picture', asyn
   act(() => picture.result.current[1]('different-picture'));
   renderDeck();
   fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  await screen.findByText('Picked Voice one');
+  await screen.findByText('Voice one', { selector: '.ogm-status-done' });
   expect(renderHook(() => useSentChoice(command)).result.current).toBe('Picked Voice one');
 });
 

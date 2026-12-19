@@ -35,11 +35,11 @@
   min-width: 0;
 }
 .ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy b {
-  font: 600 16px/1.2 var(--ogm-font-display);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
 }
 .ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy small {
   color: var(--ogm-ink-muted);
-  font: 700 13px/1.3 var(--ogm-font-body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
 }
 .ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy :is(b, small) {
   overflow: hidden;

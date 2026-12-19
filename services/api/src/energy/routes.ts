@@ -15,6 +15,9 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { listCurrentGameEditorGames } from '../games/authorize.js';
+import { adminResources, memberResources } from './contexts.js';
+import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
@@ -52,7 +55,7 @@ async function creatorView(c: Context<ApiBindings>, userId: string, preference: 
   };
 }
 
-// Energy limits are instance-wide, so only a platform admin (no family scope) may read costs or set them.
+// Energy limits are instance-wide, so only a platform admin may read costs or set them.
 function platformAdmin(c: Context<ApiBindings>) {
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   requireAuthorization(authorize(actor, 'admin.budget.set'));
@@ -63,6 +66,25 @@ const routes = new Hono<ApiBindings>()
   .get('/', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     return c.json(await creatorView(c, actor.userId, readPreference(c.get('deps').db, actor.userId)));
+  })
+  // Resources from game select and from admin (#3050): usage shares by game, player and asset use.
+  .get('/resources', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const now = new Date();
+    const readings = (await deps.registry.energyReadings?.read(now)) ?? [];
+    c.header('Cache-Control', 'private, no-store');
+    const viewer = { principal, headers: c.req.raw.headers };
+    return c.json(await memberResources(deps, viewer, readings, now, listCurrentGameEditorGames(deps, principal)));
+  })
+  .get('/resources/admin', async (c) => {
+    platformAdmin(c);
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const now = new Date();
+    const readings = (await deps.registry.energyReadings?.read(now)) ?? [];
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(await adminResources(deps, { principal, headers: c.req.raw.headers }, readings, now));
   })
   .put('/preference', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
@@ -94,12 +116,16 @@ const routes = new Hono<ApiBindings>()
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     const { db, registry } = c.get('deps');
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ value: readAgentDefault(db, actor.userId), options: await agentOptions(registry.coreAiurClient) });
+    const value = readAgentDefault(db, actor.userId);
+    // With aiur off nothing lists the model routes, so the web hides the row.
+    if (aiurOff(c.get('deps'))) return c.json({ value, options: null, ...AIUR_OFF });
+    return c.json({ value, options: await agentOptions(registry.coreAiurClient) });
   })
   .put('/agent-defaults', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     const value = await parseBody(c, AgentDefault);
     const { db, registry } = c.get('deps');
+    refuseAiurOff(c.get('deps'));
     const options = await agentOptions(registry.coreAiurClient);
     if (options === null) throw new HttpError(503, 'model_routes_unavailable');
     if (!offered(options, value)) throw new HttpError(422, 'model_not_offered');

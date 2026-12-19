@@ -79,7 +79,7 @@
 .asset-library-count {
   position: absolute;
   right: 14px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -158,7 +158,7 @@
 
 .asset-library-label {
   overflow: hidden;
-  font-size: 12px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
   font-weight: 700;
   line-height: 18px;
   text-align: center;

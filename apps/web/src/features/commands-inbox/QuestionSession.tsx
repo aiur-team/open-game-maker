@@ -46,7 +46,10 @@ export function QuestionSession({
           autoStart
           onLive={setLive}
           onSpeaking={() => undefined}
-          onHeard={() => void queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey })}
+          onHeard={() => {
+            void queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey });
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+          }}
         />
       </div>
     </GlassDialog>

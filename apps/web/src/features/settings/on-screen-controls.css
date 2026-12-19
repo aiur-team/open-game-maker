@@ -3,7 +3,7 @@
   flex-wrap: wrap;
 }
 
-/* GameControls.dc.html:22 and SettingsControls.dc.html:18: .lbl{font:600 16px Fredoka;width:84px;flex:none},
+/* GameControls.dc.html:22 and SettingsControls.dc.html:18: the .lbl label is 600 16px Fredoka, 84px wide, flex none,
    scaled with the player's text size. */
 .on-screen-controls-label {
   flex: none;

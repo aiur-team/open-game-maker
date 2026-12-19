@@ -1,4 +1,4 @@
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassScrollParallax } from '../../components/glass';
 import { preloadDisplayImage } from './DisplayImage';
@@ -16,7 +16,6 @@ export function GameCell({
   playTrailer = true,
   openId = null,
   eager = false,
-  accent,
   tile,
   spotlight,
 }: {
@@ -26,8 +25,6 @@ export function GameCell({
   /** The game that is open now, if any: a panel fading out waits for that game's art. */
   openId?: string | null;
   eager?: boolean;
-  /** The opened game's ring colour, shared by its rail tab and its panel. */
-  accent?: string;
   tile: ReactNode;
   spotlight: ReactNode;
 }) {
@@ -144,13 +141,7 @@ export function GameCell({
     return () => window.clearTimeout(timer);
   }, [game.trailerUrl, trailerActive]);
   return (
-    <div
-      ref={cell}
-      role="gridcell"
-      data-game-id={game.id}
-      className={selected ? 'is-selected' : undefined}
-      style={accent ? ({ '--k': accent } as CSSProperties) : undefined}
-    >
+    <div ref={cell} role="gridcell" data-game-id={game.id} className={selected ? 'is-selected' : undefined}>
       <GlassScrollParallax
         // The shared cover must keep the geometry measured for its return glide.
         enabled={!selected && !closing && !coverReturning}

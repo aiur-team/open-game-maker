@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/Icon';
@@ -7,7 +7,7 @@ import { GlassButton, GlassRow } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities } from '../../lib/api/auth';
 import kit from '../glass-kit.module.css';
 
-export function SettingsSignIn({ email, userId }: { email: string; userId: string }) {
+export function SettingsSignIn({ email, userId, children }: { email: string; userId: string; children?: ReactNode }) {
   // The preview can use existing passkeys for sign-in. Enrollment stays on the app origin.
   const canEnroll = import.meta.env.VITE_WEB_PREVIEW !== '1' && 'PublicKeyCredential' in window;
   const methods = useQuery({ queryKey: ['auth-providers'], queryFn: getAuthCapabilities, enabled: canEnroll });
@@ -72,6 +72,7 @@ export function SettingsSignIn({ email, userId }: { email: string; userId: strin
           <div className="account-s">{email}</div>
         </div>
       </GlassRow>
+      {children}
       {error && <small role="alert">{error}</small>}
       {needsSignIn && (
         <small role="alert">

@@ -1,0 +1,37 @@
+/* Resources (ticket 3050): the board's artboard is the viewport. Everything else is the port in resources-board*.css. */
+.ogm-board.rs-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+.ogm-board.rs-screen .rs-body {
+  top: calc(76px + var(--safe-t));
+  bottom: calc(10px + var(--safe-b));
+}
+.ogm-board.rs-screen .top {
+  top: var(--safe-t);
+}
+.ogm-board.rs-screen.rs-desk .rs-body {
+  top: calc(96px + var(--safe-t));
+}
+
+/* The board's title has no shadow (the library's pinned nav adds one). */
+.ogm-board.rs-screen .top :is(h1, h2, h3) {
+  text-shadow: none;
+}
+
+/* The board's top bar has no GM logo or scroll-edge blur; its Menu orb (the app's) sits level with Back. */
+.app-chrome:has(.rs-screen) > :is(.studio-logo, .studio-scroll-edge) {
+  display: none;
+}
+.app-chrome:has(.rs-screen) {
+  --studio-orb-top: calc(var(--safe-t) + 14px);
+  --studio-orb-size: 44px;
+  /* The board's .top row (glass.css:132) insets the orb 14px, not the shell's 16px. */
+  --studio-orb-right: max(14px, var(--safe-r));
+}
+/* Desktop board: .rs-desk .top{padding:24px 40px 0} (resources.css:41). */
+.app-chrome:has(.rs-screen.rs-desk) {
+  --studio-orb-top: calc(var(--safe-t) + 24px);
+  --studio-orb-right: max(40px, var(--safe-r));
+}

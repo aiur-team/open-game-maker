@@ -23,7 +23,7 @@ export function EnergyScreen() {
   const view = energy.data;
 
   return (
-    <SettingsPage title="Resources" back="/settings">
+    <SettingsPage title="Resources" back="/settings" alignWithMenu>
       {energy.isPending ? (
         <p>Loading…</p>
       ) : energy.isError ? (

@@ -3,7 +3,7 @@ import type { ActionFrame, ControlsLayout, TouchIcon } from '@ogm/contracts/inpu
 import { actionIcon, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 export type ActionKinds = GameManifest['inputs']['actions'];
-export type MenuBindings = { stick?: string; confirm?: string; back?: string };
+export type MenuBindings = { stick?: string; confirm?: string; back?: string; left?: string; right?: string };
 type Listener = (frame: ActionFrame, kinds: ActionKinds, act: boolean, bindings?: MenuBindings) => void;
 
 // boot feeds every host input frame here; `act` is false while the game is paused under the host's own dialog.
@@ -55,11 +55,15 @@ export function setMenuControlLayout(layout: ControlsLayout): void {
     bindings = sets ? {} : undefined;
     return;
   }
-  const back = set.buttons.find((button) => button.icon === 'back')?.action;
+  const icon = (name: string) => set.buttons.find((button) => button.icon === name)?.action;
+  const back = icon('back');
+  const left = icon('left');
+  const right = icon('right');
+  const free = (action: string) => action !== back && action !== left && action !== right;
   const confirm =
-    set.buttons.find((button) => button.icon === 'confirm' && button.action !== back)?.action ??
-    set.buttons.find((button) => button.icon !== 'back' && button.action !== back)?.action;
-  bindings = { stick: set.stick, confirm, back };
+    set.buttons.find((button) => button.icon === 'confirm' && free(button.action))?.action ??
+    set.buttons.find((button) => button.icon !== 'back' && free(button.action))?.action;
+  bindings = { stick: set.stick, confirm, back, left, right };
 }
 
 export function deliverMenuFrame(frame: ActionFrame, act = true): void {

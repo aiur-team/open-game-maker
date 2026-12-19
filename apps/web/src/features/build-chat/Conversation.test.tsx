@@ -1,0 +1,34 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+
+import { Conversation } from './Conversation';
+
+function scrollable(log: HTMLElement, scrollTop: number) {
+  Object.defineProperties(log, {
+    scrollHeight: { configurable: true, value: 1000 },
+    clientHeight: { configurable: true, value: 400 },
+    scrollTop: { configurable: true, writable: true, value: scrollTop },
+  });
+}
+
+// Kevin (#2954 r3): scrolled above the latest message, a bottom-centred down arrow scrolls back to it.
+it('offers a scroll-to-latest arrow only while the latest message is out of view', () => {
+  render(
+    <Conversation>
+      <p>Message</p>
+    </Conversation>,
+  );
+  const log = screen.getByRole('log');
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+
+  scrollable(log, 100);
+  fireEvent.scroll(log);
+  const latest = screen.getByRole('button', { name: 'Scroll to latest message' });
+  log.scrollTo = vi.fn();
+  fireEvent.click(latest);
+  expect(log.scrollTo).toHaveBeenCalledWith({ top: 1000, behavior: 'smooth' });
+
+  scrollable(log, 600);
+  fireEvent.scroll(log);
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+});

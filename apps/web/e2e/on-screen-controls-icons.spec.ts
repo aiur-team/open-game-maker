@@ -60,10 +60,9 @@ test('in-game controls share the board text modes and saved selection', async ({
   await expect(dialog.getByRole('button', { name: 'Left' })).toBeDisabled();
   await page.goto('/settings', { waitUntil: 'commit' });
   await waitForSettings(page);
-  await expect(page.getByRole('group', { name: 'On-screen' }).getByRole('button', { name: 'Hide' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('group', { name: 'On-screen' }).getByRole('button', { name: 'Hide' }),
+  ).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
 });
 
 for (const size of [

@@ -6,7 +6,7 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
-import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
+import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
@@ -159,7 +159,7 @@ export function PlatformHud({
     return () => setPausePanelVisible?.(false);
   }, [setPausePanelVisible, visible]);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
-  const [settings, update] = usePlayerSettings();
+  const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);

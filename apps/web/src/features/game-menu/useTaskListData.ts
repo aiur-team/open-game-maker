@@ -6,15 +6,14 @@ import type { MemberJob } from '@ogm/contracts/browser';
 import { conversationJobQueryKey, useConversation } from '../build-chat/conversation';
 import { taskChatJob } from './taskChatJob';
 import { useDock } from '../build-chat/dock';
-import type { useCoreReviewCommands, useCreatorCommands, useCreatorReviewCommands } from '../commands-inbox/commands';
-import { missingReviewTargets, type WorkerBuild } from '../worker-builds/BuildTracker';
-import { oneCardPerRound } from '../worker-builds/one-card-per-round';
-import { commandSource, withoutGameCommands } from '../worker-builds/review-command';
+import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
 import { useTaskImages, type Ticket } from './useTaskImages';
 import { useTaskScopeData } from './useTaskScopeData';
+import { taskFeedRows } from './taskFeedRows';
+import type { useTasks } from './useTasks';
 
 type Input = {
   gameId?: string;
@@ -25,13 +24,9 @@ type Input = {
   ownedGames: readonly { id: string }[];
   linked: boolean;
   jobs: readonly MemberJob[];
-  reviews: readonly WorkerReview[];
   workers: WorkerBuild[];
-  gameReview: ReturnType<typeof useCreatorReviewCommands>;
-  coreReview: ReturnType<typeof useCoreReviewCommands>;
-  decisions: ReturnType<typeof useCreatorCommands>;
-  scopeReady: boolean;
-  sessionGames: ReadonlySet<string>;
+  reviews: readonly WorkerReview[];
+  taskFeed: ReturnType<typeof useTasks>;
   error: boolean;
   incomplete: boolean;
 };
@@ -49,18 +44,12 @@ export function useTaskListData(input: Input) {
   const permitted = new Set([
     ...input.games.map((game) => game.id),
     ...(input.editorGameId ? [input.editorGameId] : []),
-    ...input.gameReview.commands.map((command) => command.game_id),
+    ...input.taskFeed.tasks.flatMap((task) => (task.identity.source === 'game' ? [task.identity.game_id] : [])),
   ]);
   const context = selected && permitted.has(selected.gameId) ? selected : undefined;
   useEffect(() => {
     if (chosen && !permitted.has(chosen.gameId)) setChosen(undefined);
   }, [chosen, [...permitted].sort().join('\0')]);
-  const taskGames = [
-    ...input.games,
-    ...(input.editorGameId && !input.games.some((game) => game.id === input.editorGameId)
-      ? [{ id: input.editorGameId }]
-      : []),
-  ];
   const needsOther = Boolean(
     input.gameId &&
     listOpen &&
@@ -68,9 +57,15 @@ export function useTaskListData(input: Input) {
       (context && context.gameId !== input.gameId) ||
       (input.editorGameId && !input.games.some((game) => game.id === input.editorGameId))),
   );
-  const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId);
+  const taskGames = [
+    ...input.games,
+    ...(input.editorGameId && !input.games.some((game) => game.id === input.editorGameId)
+      ? [{ id: input.editorGameId }]
+      : []),
+  ];
+  const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId, input.taskFeed.tasks);
   const otherWorkers = useWorkers(needsOther ? input.ownedGames : [], undefined, input.creatorId);
-  const canReadLedger = Boolean(input.commandPrincipal && !input.decisions.denied);
+  const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
   const scope = useTaskScopeData(
     activeScope === 'chat'
       ? []
@@ -80,9 +75,9 @@ export function useTaskListData(input: Input) {
     listOpen,
     canReadLedger,
   );
-  const reviews = needsOther && !otherReviews.loading ? otherReviews.reviews : input.reviews;
   const workers = needsOther && !otherWorkers.loading ? otherWorkers.workers : input.workers;
-  const { carded, targets, decisions } = taskRows(input, reviews, workers);
+  const visibleReviews = needsOther && !otherReviews.loading ? otherReviews.reviews : input.reviews;
+  const { reviews, commands, decisions } = taskFeedRows(input.taskFeed.tasks, visibleReviews);
   const taskImages = useTaskImages(
     visibleTickets.filter((ticket) => permitted.has(ticket.gameId)),
     input.creatorId,
@@ -95,11 +90,11 @@ export function useTaskListData(input: Input) {
     },
     props: {
       workers,
-      reviews: carded.reviews,
-      commands: carded.commands,
-      targets,
+      reviews,
+      commands,
+      targets: [],
       decisions,
-      sessions: input.decisions.sessions,
+      sessions: [],
       entryGameId: input.gameId,
       scopeContext: context,
       sections: scope.sections,
@@ -114,42 +109,22 @@ export function useTaskListData(input: Input) {
       canReadLedger,
       onScopeChange: setActiveScope,
       onVisibleTicketsChange: setVisibleTickets,
-      error: input.error || scope.orderError || Boolean(needsOther && (otherReviews.error || otherWorkers.error)),
-      incomplete: input.incomplete || Boolean(needsOther && (otherReviews.loading || otherWorkers.loading)),
+      error: input.error || scope.orderError || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
         scope.retryOrders();
-        for (const key of ['game-review-rounds', 'game-previews', 'game-workers', 'creator-commands'])
+        for (const key of [
+          'tasks',
+          'game-workers',
+          'game-review-rounds',
+          'game-previews',
+          'task-review-history',
+          'task-review-preview',
+        ])
           void client.invalidateQueries({ queryKey: [key] });
       },
     },
   };
-}
-
-function taskRows(input: Input, reviews: readonly WorkerReview[], workers: WorkerBuild[]) {
-  const allCore =
-    input.gameReview.loading || input.gameReview.error
-      ? []
-      : withoutGameCommands(input.coreReview.commands, [
-          ...input.gameReview.commands,
-          ...(input.gameReview.decisionIds ?? []).map((decision_id) => ({ decision_id })),
-        ]);
-  const commands = [...input.gameReview.commands.filter(() => input.scopeReady), ...allCore];
-  const visibleCommands = commands.filter(
-    (command) =>
-      'source' in command ||
-      command.text_only !== true ||
-      command.decision_id.startsWith('report:') ||
-      !input.sessionGames.has(command.game_id),
-  );
-  const carded = oneCardPerRound(reviews, visibleCommands);
-  const targets = [...missingReviewTargets(workers, reviews, commands), ...input.coreReview.targets];
-  const decisions = input.decisions.commands.filter(
-    (command) =>
-      !commands.some(
-        (review) => commandSource(review) === commandSource(command) && review.decision_id === command.decision_id,
-      ),
-  );
-  return { carded, targets, decisions };
 }
 
 function useTaskChatContext(

@@ -4,6 +4,7 @@ import { streamSSE } from 'hono/streaming';
 import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { principalMiddleware, requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
@@ -81,7 +82,7 @@ export function setup(deps: AppDeps): void {
     });
   deps.events.on('job.changed', ({ jobId }) => void flush(jobId));
 
-  if (deps.config.chatPollMs !== undefined) {
+  if (deps.config.chatPollMs !== undefined && !aiurOff(deps)) {
     createProgressPoller({ sqlite: deps.sqlite, jobs, clientFor, publish, log: deps.log, flushPending: flush }).start(
       deps.config.chatPollMs,
     );

@@ -44,7 +44,7 @@ describe('QA read-only access', () => {
     }
   });
 
-  it('lists and opens another family’s game while refusing mutations', async () => {
+  it('lists and opens another owner’s game while refusing mutations', async () => {
     const deps = makeDeps();
     installUsers(deps, [qa, owner]);
     deps.db

@@ -18,7 +18,7 @@ describe('per-game access', () => {
     ).toBe(false);
   });
 
-  it('allows a creator with an edit grant to edit across families, but does not grant ownership', () => {
+  it('allows a creator with an edit grant to edit a game it does not own, but does not grant ownership', () => {
     const resource = { ...game, gameAccess: 'edit' as const };
     expect(authorize(editor, 'game.edit', resource)).toEqual({ ok: true });
     expect(authorize(editor, 'game.play', resource)).toEqual({ ok: true });

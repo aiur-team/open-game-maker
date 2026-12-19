@@ -79,7 +79,7 @@
     right: max(16px, calc(var(--safe-r) + 16px));
     left: auto;
     padding: 0;
-    font-size: 15px;
+    font-size: calc(15px * var(--ogm-text-scale, 1));
     transform: none;
   }
 }
