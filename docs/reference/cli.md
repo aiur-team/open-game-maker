@@ -361,8 +361,9 @@ Labels may omit imported or also-affects memberships, and a review note may arri
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
 open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
-`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took (app-filed, or any ticket in
+`agent:human-review`, which an in-app review card answers) has `<!-- ogm-msg:<key> -->` comments it has not delivered.
+It never queues a ticket the app did not file. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.

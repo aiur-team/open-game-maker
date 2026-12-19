@@ -1,0 +1,199 @@
+import { mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createWorkEventLog } from '@ogm/builder';
+import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { answerText, cardOptions, type CardFile } from '../src/review-cards/card.js';
+import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
+
+// Kevin reviews worker rounds in the Claude-app relay today; the in-app Reviews screen must show the same `card.json`
+// rounds and deliver his picks to the ticket's worker without aiur (#3441).
+const ids = {
+  owner: 'u_34410000-0000-4000-8000-000000000001',
+  other: 'u_34410000-0000-4000-8000-000000000002',
+};
+
+const png = (width: number, height: number) =>
+  sharp({ create: { width, height, channels: 3, background: '#336699' } })
+    .png()
+    .toBuffer();
+
+function card(dir: string, folder: string, value: unknown, ageDays = 0) {
+  mkdirSync(join(dir, folder), { recursive: true });
+  const path = join(dir, folder, 'card.json');
+  writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
+  const at = new Date(Date.now() - ageDays * 86_400_000);
+  utimesSync(path, at, at);
+}
+
+async function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'review-cards-'));
+  card(dir, 'core-3441-r1', {
+    title: 'Edit buttons in yellow',
+    repo: 'its-everdred/open-game-maker',
+    ticket: 3441,
+    media: [
+      { file: 'before.png', label: 'Before' },
+      { file: 'after.png', label: 'After' },
+      { file: 'leak.png', label: 'Leak' },
+    ],
+  });
+  writeFileSync(join(dir, 'core-3441-r1', 'before.png'), await png(390, 844));
+  writeFileSync(join(dir, 'core-3441-r1', 'after.png'), await png(844, 390));
+  // A symlink out of the card's folder is data from a worker, never permission to read the host.
+  const secret = mkdtempSync(join(tmpdir(), 'review-cards-secret-'));
+  writeFileSync(join(secret, 'secret.png'), await png(10, 10));
+  symlinkSync(join(secret, 'secret.png'), join(dir, 'core-3441-r1', 'leak.png'));
+  card(dir, 'og-closed', { title: 'Merged round', repo: 'o/games', ticket: 9, media: [] });
+  card(dir, 'og-old', { title: 'Two weeks ago', repo: 'o/games', ticket: 10 }, 30);
+  card(dir, 'broken', '{not json');
+  card(dir, 'escape', { title: 'Escape', repo: 'o/games', ticket: 11, media: [{ file: '../x.png' }] });
+  return dir;
+}
+
+function runnerFor(deps: ReturnType<typeof makeDeps>) {
+  const events = createWorkEventLog(deps.db);
+  const message = vi.fn(async (ref: WorkRef, text: string, key: string) => {
+    events.record(ref, 'message.posted', { key, text });
+    return { ref, key, generation: 1, applied: true, at: new Date().toISOString() };
+  });
+  const read = vi.fn(async (ref: WorkRef): Promise<WorkFacts> => ({
+    state: ref.issue === 9 ? 'closed' : 'in_progress',
+    held: false,
+    blocked: false,
+    reasons: [],
+    updatedAt: new Date().toISOString(),
+  }));
+  const runner: WorkRunner = { file: vi.fn(), start: vi.fn(), cancel: vi.fn(), message, read };
+  deps.registry.workRunner = runner;
+  return { message };
+}
+
+async function setup() {
+  vi.stubEnv('OGM_REVIEW_CARDS_DIR', await fixture());
+  const deps = makeDeps();
+  deps.config.aiurEnabled = false;
+  deps.config.instanceOwnerId = ids.owner;
+  installUsers(deps, [
+    { kind: 'user', userId: ids.owner, platformRole: 'none', capability: 'creator', email: 'o@example.test' },
+    { kind: 'user', userId: ids.other, platformRole: 'none', capability: 'creator', email: 'c@example.test' },
+  ]);
+  deps.registry.coreAiurClients = [];
+  const { message } = runnerFor(deps);
+  const { app } = await makeApp(deps);
+  return { app, message };
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+type Listed = { decision_id: string; ticket: string; options: { id: string; label: string; media?: unknown }[] };
+
+describe('relay review cards in the app without aiur', () => {
+  it('lists each open, recent round for the instance owner with its pictures, and nothing for anyone else', async () => {
+    const { app } = await setup();
+    expect((await app.request('/api/v1/me/core-commands', { headers: asUser(ids.other) })).status).toBe(403);
+    const page = (await (await app.request('/api/v1/me/core-commands', { headers: asUser(ids.owner) })).json()) as {
+      commands: Listed[];
+      targetsUnavailable: boolean;
+    };
+    // The closed ticket's round, the old one, the broken file and the path escape are not cards.
+    expect(page.commands.map((command) => command.ticket)).toEqual(['3441']);
+    const [round] = page.commands;
+    expect(round!.decision_id).toMatch(/^card-[0-9a-f]{24}$/u);
+    expect(round!.options.map(({ id, label }) => [id, label])).toEqual([
+      ['m1', 'Before'],
+      ['m2', 'After'],
+      ['m3', 'Leak'],
+    ]);
+    expect(round!.options[0]!.media).toMatchObject({ width: 390, height: 844, kind: 'image' });
+    expect(round!.options[1]!.media).toMatchObject({ width: 844, height: 390, kind: 'image' });
+    expect(round!.options[2]!.media).toBeUndefined();
+    expect(page.targetsUnavailable).toBe(false);
+
+    const tasks = (await (await app.request('/api/v1/me/tasks', { headers: asUser(ids.owner) })).json()) as {
+      tasks: { identity: Record<string, string> }[];
+    };
+    expect(tasks.tasks.map(({ identity }) => identity)).toEqual([
+      {
+        source: 'core',
+        daemon: 'core',
+        repo: 'its-everdred/open-game-maker',
+        ticket: '3441',
+        command_id: round!.decision_id,
+      },
+    ]);
+    const others = (await (await app.request('/api/v1/me/tasks', { headers: asUser(ids.other) })).json()) as {
+      tasks: unknown[];
+    };
+    expect(others.tasks).toEqual([]);
+  });
+
+  it('delivers picks, notes and Done to the ticket once, then the card leaves the inbox', async () => {
+    const { app, message } = await setup();
+    const list = async () =>
+      (
+        (await (await app.request('/api/v1/me/core-commands', { headers: asUser(ids.owner) })).json()) as {
+          commands: Listed[];
+        }
+      ).commands;
+    const [round] = await list();
+    const answer = (as: string, body: unknown) =>
+      app.request(`/api/v1/core/commands/${round!.decision_id}/answer`, {
+        method: 'POST',
+        headers: { ...asUser(as), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const body = {
+      option_id: 'm2',
+      version: 1,
+      review: { likes: ['m2'], dislikes: [{ option_id: 'm1', reason: 'make the edit buttons yellow' }] },
+    };
+    expect((await answer(ids.other, body)).status).toBe(403);
+    expect((await answer(ids.owner, { ...body, option_id: 'zz' })).status).toBe(400);
+    expect(message).not.toHaveBeenCalled();
+
+    expect((await answer(ids.owner, body)).status).toBe(200);
+    expect(message).toHaveBeenCalledTimes(1);
+    const [ref, text, key] = message.mock.calls[0]!;
+    expect(ref).toEqual({ repo: 'its-everdred/open-game-maker', issue: 3441 });
+    expect(key).toBe(`review-${round!.decision_id}`);
+    expect(text).toContain('- Liked: After');
+    expect(text).toContain('- Needs changes: Before: "make the edit buttons yellow"');
+    // Done with a partial pick is still final: the unjudged picture is named, not waited for.
+    expect(text).toContain('- Not judged: Leak');
+    expect(text).toContain('Done');
+
+    expect(await list()).toEqual([]);
+    expect((await answer(ids.owner, body)).status).toBe(404);
+    expect(message).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('card shapes', () => {
+  const base: CardFile = { title: 'T', repo: 'o/r', ticket: 1 };
+
+  it('a single-picture round asks Approve or Needs changes over that picture', () => {
+    expect(cardOptions({ ...base, media: [{ file: 'a.png' }] })).toEqual([
+      { id: 'approve', label: 'Approve', file: 'a.png' },
+      { id: 'needs_changes', label: 'Needs changes', file: 'a.png' },
+    ]);
+  });
+
+  it("a worker's question offers its own options, with pictures where it gave them", () => {
+    const question = {
+      ...base,
+      kind: 'question',
+      question: 'Which sword?',
+      options: ['Short', { label: 'Long', file: 'l.png' }],
+    };
+    expect(cardOptions(question)).toEqual([
+      { id: 'o1', label: 'Short' },
+      { id: 'o2', label: 'Long', file: 'l.png' },
+    ]);
+    const card = { id: 'card-1', folder: 'f', openedAt: '2026-12-19T00:00:00.000Z', file: question };
+    expect(answerText(card, 'o2')).toContain('Answer: Long');
+  });
+});

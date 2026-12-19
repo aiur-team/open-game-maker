@@ -28,10 +28,21 @@ const quote = (text: string) => `'${text.replaceAll("'", `'"'"'`)}'`;
 const note = (repo: string, issue: number, keys: string[]) =>
   `New messages from the app (${keys.join(', ')}): read them with gm work messages ${repo}#${issue}`;
 
+// App-filed work, plus tickets waiting on the creator's review: an answer from an in-app review card (#3441) is an app
+// message on a ticket the app did not file, and resumes its worker the same way.
 async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
   const jq = '.[] | {number, labels: [.labels[].name], updated_at, comments, pull: (.pull_request != null)}';
-  const url = `repos/${repo}/issues?labels=source:app&state=open&sort=created&direction=asc&per_page=100`;
-  return workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url]));
+  const seen = new Set<number>();
+  const issues: Issue[] = [];
+  for (const label of ['source:app', 'agent:human-review']) {
+    const url = `repos/${repo}/issues?labels=${label}&state=open&sort=created&direction=asc&per_page=100`;
+    for (const issue of workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url])))
+      if (!seen.has(issue.number)) {
+        seen.add(issue.number);
+        issues.push(issue);
+      }
+  }
+  return issues;
 }
 
 async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise<string[]> {
@@ -42,7 +53,8 @@ async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise
 
 /**
  * Launcher intake for app-filed work (#3428): prints one fleet queue line per open `source:app` + `agent:todo`
- * issue, oldest first, and a `--resume --note` line when a worker's ticket has new `ogm-msg` comments.
+ * issue, oldest first, and a `--resume --note` line when a worker's ticket (app-filed or in human review) has new
+ * `ogm-msg` comments.
  */
 export const command: GmCommand = {
   name: 'work ingest',
@@ -70,7 +82,8 @@ export const command: GmCommand = {
         const labels = issue.labels.map((label) => label.toLowerCase());
         const states = labels.filter((label) => label.startsWith('agent:')).map((label) => label.slice(6));
         if (labels.some((label) => label.startsWith('hold:')) || states.some((s) => s.startsWith('paused'))) continue;
-        const queued = states.includes('todo') && !states.some((s) => LIVE.has(s));
+        // Only app-filed work is queued from here; any other ticket is only ever resumed with its messages.
+        const queued = labels.includes('source:app') && states.includes('todo') && !states.some((s) => LIVE.has(s));
         const changed = !state.lastRun || issue.updated_at >= state.lastRun;
         const fresh =
           issue.comments > 0 && (queued || (changed && states.some((s) => LIVE.has(s))))
