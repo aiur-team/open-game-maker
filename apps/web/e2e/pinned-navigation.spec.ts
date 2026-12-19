@@ -366,14 +366,15 @@ test('the editor preview reaches behind its controls without blurring them', asy
 
   const play = mode.getByRole('button', { name: 'Play', exact: true });
   const edit = mode.getByRole('button', { name: 'Edit', exact: true });
-  await expect(play).toHaveAttribute('aria-pressed', 'true');
-  await expect(edit).toHaveAttribute('aria-pressed', 'false');
-  await edit.click();
+  // The editor opens with Edit pressed, as on board EditorUiLibrary.dc.html (#3329).
   await expect(edit).toHaveAttribute('aria-pressed', 'true');
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   await expect(edit).toHaveAttribute('aria-pressed', 'false');
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
 });
 
 async function expectClearNav(nav: Locator) {

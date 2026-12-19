@@ -12,7 +12,7 @@ g() { git -c user.name=t -c user.email=t@example.invalid "$@"; }
 
 repo=$tmp/repo root=$tmp/assets
 g init -q -b main "$repo"
-mkdir -p "$repo/scripts/assets" "$repo/packages/asset-cards/src" "$root/index" "$root/packs"
+mkdir -p "$repo/scripts/assets" "$repo/packages/asset-cards/src" "$repo/packages/asset-cards/data" "$root/index" "$root/packs"
 fixture_pack="$asset_cards/test/fixtures/library/packs/kenney-mini-dungeon"
 test_pack="$root/packs/kenney-mini-dungeon"
 mkdir -p "$test_pack/cards"
@@ -21,6 +21,9 @@ cp "$fixture_pack/cards/character-orc.card.json" "$test_pack/cards/"
 echo v1 >"$repo/scripts/assets/build_catalog.py"
 echo v1 >"$repo/packages/asset-cards/src/build.ts"
 echo v1 >"$repo/packages/asset-cards/src/maps.ts"
+echo v1 >"$repo/packages/asset-cards/src/catalog-browser.ts"
+echo v1 >"$repo/packages/asset-cards/src/catalog-kind.ts"
+echo v1 >"$repo/packages/asset-cards/data/style-families.json"
 g -C "$repo" add -A
 GIT_COMMITTER_DATE='2026-11-20T00:00:00Z' g -C "$repo" commit -qm builders
 ln -s "$asset_cards/dist" "$repo/packages/asset-cards/dist"
@@ -49,6 +52,19 @@ run() { "$script" "$@" --repo "$repo" --root "$root"; }
 rc=0; out=$(run check) || rc=$?
 assert_eq "0:" "$rc:$out" "indexes built after their builders are fresh"
 
+# Browser classification changes invalidate the saved category summaries, including registry-only changes.
+for input in packages/asset-cards/src/catalog-browser.ts packages/asset-cards/src/catalog-kind.ts packages/asset-cards/data/style-families.json; do
+  echo v2 >"$repo/$input"
+  GIT_COMMITTER_DATE='2026-11-26T09:00:00Z' g -C "$repo" commit -qam "browser $input"
+  touch -d '2026-11-24T00:00:00Z' "$root/index/cards.index.json" "$root/index/cards.ids.sqlite" "$root/index/catalog-search.sqlite"
+  rc=0; out=$(run check) || rc=$?
+  [[ $rc == 1 && $out == *"index/catalog-search.sqlite built 2026-11-24T00:00Z is older than its builder change"* ]] ||
+    fail "browser summary input $input must make the snapshot stale: $rc $out"
+  : >"$tmp/runs"
+  run rebuild >/dev/null
+  assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "browser changes rebuild cards"
+done
+
 # A map builder change merged into main after the last build (authored before it, as a branch would be).
 g -C "$repo" checkout -q -b fix
 echo v2 >"$repo/packages/asset-cards/src/maps.ts"
@@ -60,6 +76,7 @@ assert_eq 1 "$rc" "a stale map index fails the check"
 [[ $out == "index/maps.index.json built 2026-11-24T00:00Z is older than its builder change "*" 2026-11-26T10:26Z" ]] ||
   fail "check names the stale index and the merge that made it stale: $out"
 
+rm "$tmp/runs"
 out=$(run rebuild)
 assert_eq "node packages/gm-cli/dist/index.js maps index" "$(cat "$tmp/runs")" "only the stale map index is rebuilt"
 [[ $out == *"stale: index/maps.index.json"* && $out == *"exit=0 index-freshness" ]] || fail "rebuild log: $out"
@@ -77,7 +94,7 @@ pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "catal
 
 # An interrupted card publication must be repaired even when its JSON is newer than the builders.
 rm "$tmp/runs" "$root/index/cards.ids.sqlite"
-touch -d '2026-11-24T00:00:00Z' "$root/index/catalog-search.sqlite"
+touch -d '2026-11-28T00:00:00Z' "$root/index/catalog-search.sqlite"
 rc=0; out=$(run check) || rc=$?
 [[ $rc == 1 && $out == *"index/cards.ids.sqlite is missing"* && $out == *"index/catalog-search.sqlite predates index/cards.index.json"* ]] ||
   fail "incomplete SQLite publication: $rc $out"
@@ -105,6 +122,20 @@ run rebuild >/dev/null
 assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one build upgrades both snapshots"
 rc=0; out=$(run check) || rc=$?
 assert_eq '0:' "$rc:$out" "the repaired formats are fresh"
+
+# An older writer can publish a current-format file after the new builder was deployed.
+node --input-type=module - "$root/index/catalog-search.sqlite" <<'NODE'
+import { DatabaseSync } from 'node:sqlite';
+const db = new DatabaseSync(process.argv[2]);
+db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+db.close();
+NODE
+rc=0; out=$(run check) || rc=$?
+[[ $rc == 1 && $out == *"index/catalog-search.sqlite has an unsupported format"* ]] ||
+  fail "missing browser summary must be rebuilt even when the snapshot is newer: $rc $out"
+run rebuild >/dev/null
+rc=0; out=$(run check) || rc=$?
+assert_eq '0:' "$rc:$out" "the rebuilt browser summary is fresh"
 
 # A current-format sidecar may still belong to a previous JSON generation.
 cp -p "$root/index/cards.index.json" "$root/index/cards.next.json"

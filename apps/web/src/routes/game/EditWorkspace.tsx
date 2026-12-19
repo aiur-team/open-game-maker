@@ -31,6 +31,8 @@ type EditWorkspaceProps = {
   onPanelMapClose?(): void;
   /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
   lastReply?: number;
+  /** When the creator last sent (epoch ms); a send from the panel editor's composer opens the conversation. */
+  lastSent?: number;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -96,6 +98,7 @@ export function EditWorkspace({
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
+  lastSent = 0,
 }: EditWorkspaceProps) {
   const [open, setOpen] = useState(false);
   const chatOpen = open && !chatDisabledReason;
@@ -109,6 +112,11 @@ export function EditWorkspace({
     if (chatOpen) setSeen(lastReply);
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
+  useEffect(() => {
+    if (lastSent && panelChat) setOpen(true);
+  }, [lastSent, panelChat]);
+  /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
+  const composerOnly = editing && panelChat && !chatOpen && !chatDisabledReason;
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -131,9 +139,15 @@ export function EditWorkspace({
         </div>
         {editing && (
           <GlassSheet
-            className={ticketChat ? 'edit-workspace-chat ticket-chat' : 'edit-workspace-chat'}
+            className={
+              composerOnly
+                ? 'edit-workspace-chat library-composer'
+                : ticketChat
+                  ? 'edit-workspace-chat ticket-chat'
+                  : 'edit-workspace-chat'
+            }
             id="edit-chat"
-            hidden={!chatOpen}
+            hidden={!chatOpen && !composerOnly}
             placement="bottom"
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
@@ -173,7 +187,8 @@ export function EditWorkspace({
         )}
         {editing && editor != null && (
           <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">
+            {/* The panel editor (board EditorUiLibrary.dc.html) has no pencil orb; its rail and panels portal out. */}
+            <summary aria-label="Game editor" hidden={panelChat}>
               <Icon name="edit" />
             </summary>
             <div className="edit-workspace-editor-content">{editor}</div>
@@ -211,13 +226,15 @@ export function GameEditWorkspace({
    */
   const [openedAt] = useState(() => Date.now());
   const [lastReply, setLastReply] = useState(0);
+  const [lastSent, setLastSent] = useState(0);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
-      const newest = Math.max(
-        0,
-        ...messages.filter(({ actor }) => actor === 'agent').map(({ at }) => Date.parse(at) || 0),
-      );
-      if (newest >= openedAt) setLastReply((last) => Math.max(last, newest));
+      const newest = (actor: StreamedChatMessage['actor']) =>
+        Math.max(0, ...messages.filter((message) => message.actor === actor).map(({ at }) => Date.parse(at) || 0));
+      const reply = newest('agent');
+      const sent = newest('creator');
+      if (reply >= openedAt) setLastReply((last) => Math.max(last, reply));
+      if (sent >= openedAt) setLastSent((last) => Math.max(last, sent));
     },
     [openedAt],
   );
@@ -232,6 +249,7 @@ export function GameEditWorkspace({
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
+      lastSent={lastSent}
       chat={
         chatDisabledReason ? null : (
           <EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />
@@ -248,6 +266,8 @@ export function EditPlayBar({
   onEdit,
   onRetryArenaClose,
   saved,
+  onBack,
+  title,
 }: {
   disabled: boolean;
   playing: boolean;
@@ -255,10 +275,34 @@ export function EditPlayBar({
   onEdit(): void;
   onRetryArenaClose?(): void;
   saved: string;
+  /** The panel editor's top bar (board EditorUiLibrary.dc.html): Back to the games list left of the mode toggle. */
+  onBack?(): void;
+  title?: string;
 }) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
+      <FocusZone
+        id={EDITOR_FOCUS_ZONES.bar}
+        className={onBack ? 'editor-play-zone editor-top pinned-nav' : 'editor-play-zone'}
+      >
+        {onBack ? (
+          <GlassOrb aria-label="Games" onClick={onBack}>
+            {/* Board EditorUiLibrary.dc.html line 64. */}
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </GlassOrb>
+        ) : null}
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
@@ -272,12 +316,10 @@ export function EditPlayBar({
               if (next === 'play') onPlay();
               else if (playing) onEdit();
             }}
-            options={[
-              { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
-              { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
-            ]}
+            options={onBack ? boardModeOptions : modeOptions}
           />
         )}
+        {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}
@@ -285,6 +327,42 @@ export function EditPlayBar({
     </>
   );
 }
+
+const modeOptions = [
+  { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
+  { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
+] as const;
+/* Board EditorUiLibrary.dc.html line 65: the mode toggle's own icons. */
+const boardModeOptions = [
+  {
+    value: 'play',
+    ariaLabel: 'Play',
+    label: (
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    value: 'edit',
+    ariaLabel: 'Edit',
+    label: (
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+    ),
+  },
+] as const;
 
 function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
   const focus = useArenaButtonFocus(!disabled, true);

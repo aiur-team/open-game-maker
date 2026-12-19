@@ -454,7 +454,7 @@ function DevActionsDemo() {
   );
 }
 
-const picks = ['map', 'arena', 'visuals', 'characters', 'tuning', 'audio', 'chat'] as const;
+const picks = ['map', 'arena', 'ui', 'visuals', 'characters', 'tuning', 'audio', 'chat'] as const;
 
 function PicksDemo() {
   const [pick, setPick] = useState<(typeof picks)[number]>('map');
@@ -516,7 +516,7 @@ export const NEW_GAME_COLLECTION: Collection = {
       <GlassPickCapacity count={2} capacity={3} />
     )),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
-      <GlassStepDots step={6} total={9} />
+      <GlassStepDots step={6} total={11} />
     )),
     entry(
       'glass-summary-row',

@@ -116,6 +116,49 @@ test('the change chat keeps its top bar tappable after switching apps and after 
   await expect(body).toHaveCSS('position', editorPosition);
 });
 
+test('play in a Safari tab keeps its Menu tappable after switching apps and after a page restore', async ({
+  page,
+}, testInfo) => {
+  // Kevin 12-18: Blobs play in a Safari tab, not a Home Screen app, came back with the top HUD and Menu blurred.
+  await page.goto('/g/game?test');
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
+  await applyIOSTouchStyles(page);
+  await expectPlayScrollIsolation(page);
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const paused = page.getByRole('dialog', { name: 'Paused' });
+
+  for (const [name, persisted] of [
+    ['app switch', false],
+    ['persisted page events', true],
+  ] as const) {
+    await setHidden(page, true);
+    if (persisted) {
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    }
+    await setHidden(page, false);
+    if (persisted) {
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    }
+    // Leaving mid-game pauses it; Resume returns to play with only the host's orb at the top.
+    await expect(paused, `${name}: paused`).toBeVisible();
+    await paused.getByRole('button', { name: 'Resume' }).tap();
+    await expect(paused).toBeHidden();
+    await expectPlayScrollIsolation(page);
+    await expect.poll(() => topmostAt(menu), { message: `${name}: Menu` }).toBe('itself');
+    await artifactShot(page, { path: testInfo.outputPath(`play ${name}.png`) });
+    await menu.tap();
+    await expect(paused).toBeVisible();
+    await paused.getByRole('button', { name: 'Resume' }).tap();
+    await expect(paused).toBeHidden();
+  }
+});
+
+async function expectPlayScrollIsolation(page: Page) {
+  await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('body')).toHaveCSS('position', 'fixed');
+}
+
 async function expectChatScrollIsolation(page: Page) {
   await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');
