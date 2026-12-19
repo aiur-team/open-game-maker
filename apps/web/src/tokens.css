@@ -166,7 +166,7 @@
   --option-sports: hsl(71 72% 66%);
   --option-racing: hsl(94 72% 66%);
   --option-strategy: hsl(118 72% 66%);
-  --option-puzzle: hsl(141 72% 66%);
+  --option-puzzle: #7fe39a;
   --option-battle: hsl(165 72% 66%);
   --option-platformer: hsl(189 72% 66%);
   --option-sim: hsl(212 72% 66%);
@@ -286,7 +286,7 @@
   --orb-fill: rgb(55 51 64 / 0.5);
   --games-card-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.5);
   --games-unit-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
-  --games-tag-fill: rgb(57 54 67 / 0.45);
+  --games-tag-fill: var(--ogm-glass-card-fill-hi);
   --games-button-highlight: rgb(255 255 255 / 0.6);
   --games-row-fill: rgb(57 54 67 / 0.5);
   --games-row-edge: rgb(242 234 214 / 0.08);

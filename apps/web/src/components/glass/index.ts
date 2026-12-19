@@ -1,4 +1,5 @@
 export { GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassEditButton } from './GlassEditButton';
 export {
   GlassButton,
   GlassInput,
