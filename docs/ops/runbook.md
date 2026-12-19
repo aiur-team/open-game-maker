@@ -136,7 +136,8 @@ reset zone; it defaults to 1. A provisioning retry uses its existing game record
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
-`OGM_GAME_CONVERSATION=on` lets the editor, game and player chats answer (studio API only; off by default). Each
+`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
+admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
 hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24

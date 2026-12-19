@@ -103,6 +103,12 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
   return { deps, principal, game, scope, thread, adapter };
 }
 
+// Only the game's owner gets an agent reply in its editor or play chat (Kevin 12-18 MVP decision): admins and members
+// with an edit or play grant can still read their own thread, but never start a model call.
+function requireOwner({ game, principal }: ReturnType<typeof threadFor>) {
+  if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+}
+
 const present = (deps: AppDeps, turn: Turn) => presentTurn(turn, creatorEditStatus(deps.db, turn.id));
 
 // An owner's change request on their own game's main branch files its ticket at once (no confirm step), only where
@@ -160,6 +166,7 @@ export default new Hono<ApiBindings>()
   .post(path, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
     const ctx = threadFor(c, branch);
+    requireOwner(ctx);
     const { deps, principal, scope, thread, adapter } = ctx;
     const { requestId, message, view } = await parseBody(c, messageBody);
     if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
@@ -215,9 +222,11 @@ export default new Hono<ApiBindings>()
       }
       // The provider may take time. Check that the caller still has access to this exact thread.
       await refreshPrincipal(c, principal.userId);
-      if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
+      const current = threadFor(c, branch);
+      requireOwner(current);
+      if (current.thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
       const saved = saveAnswer(deps.db, thread, turn.id, answer);
-      return c.json(present(deps, await fileOwnerEdit(c, threadFor(c, branch), saved, view)));
+      return c.json(present(deps, await fileOwnerEdit(c, current, saved, view)));
     }
   })
   .post(`${path}/:turnId/confirm`, async (c) => {
