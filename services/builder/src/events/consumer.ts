@@ -69,28 +69,24 @@ export function createConsumers(deps: FeedDeps) {
 
   function start(daemon: RunningDaemon): void {
     const controller = new AbortController();
-    // After a failed apply nothing moves the cursor: later records are not applied (applying one would store its seq
-    // past the failed record) and heartbeats are ignored. The subscription ends, and the next reconcile resumes from
-    // the stored cursor, so the failed record and everything after it replay in order.
-    let applyFailed = false;
+    // After a failed apply the subscription is aborted and nothing moves the cursor (a later record would store its seq
+    // past the failed one), so the next reconcile resumes from the stored cursor and replays from the failed record.
     const done = subscribe(daemon.client, {
       after: readCursor(deps.db, daemon.slug),
       patterns: FEED_PATTERNS,
       signal: controller.signal,
-      // A failed write leaves the persisted cursor behind it, so the record replays after a restart.
       onRecord: (record) => {
-        if (applyFailed) return;
+        if (controller.signal.aborted) return;
         try {
           deps.apply.record(daemon.slug, record);
         } catch (error) {
-          applyFailed = true;
           log({ event: 'aiur-record-apply-failed', daemon: daemon.slug, seq: record.seq, error: String(error) });
           controller.abort();
         }
       },
       // Keeps a cursor on rarely matching topics near head, so a rejoin or restart replays seconds, not the journal.
       onPosition: (seq) => {
-        if (applyFailed) return;
+        if (controller.signal.aborted) return;
         try {
           advanceCursor(deps.db, daemon.slug, seq, now());
         } catch (error) {

@@ -220,7 +220,9 @@ describe('with aiur off, the menu reads the work runner', () => {
     const { body } = await get('/workers');
     expect([body.workers.map((row: { ticket: string }) => row.ticket), body.trackerStale]).toEqual([['3'], true]);
   });
+});
 
+describe('with aiur off, completed, detail and ticket chat read the work runner', () => {
   it('completed tickets read Done only when delivered, Stopped when closed unmerged or failed', async () => {
     const { get } = await setup({
       20: {

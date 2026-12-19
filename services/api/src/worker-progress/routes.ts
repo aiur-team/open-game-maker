@@ -93,20 +93,13 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   if (!snapshot.stale) retainReviewTickets(deps.db, game.id, new Set(reviewTickets(tickets, scope.slugs)));
   const runner = workReader(deps);
   if (runner) {
-    // A stale snapshot's labels may name another game by now: only this game's own job tickets are vouched for.
-    const live = snapshot.stale ? tickets.filter((ticket) => scope.owned.has(ticket.ticket)) : tickets;
-    const { workers, failed } = await workRows(runner, repo, live, scope, activity);
+    const { workers, failed } = await workRows(runner, repo, tickets, scope, { activity, stale: snapshot.stale });
     logIncomplete(deps.log, game.id, {
       ...(failed ? { work: failed } : {}),
       ...(snapshot.stale ? { tracker: 'stale' } : {}),
     });
-    return c.json({
-      workers,
-      daemonUnavailable: failed > 0,
-      trackerStale: snapshot.stale,
-      ...history,
-      aiur: AIUR_OFF.source,
-    });
+    const daemonUnavailable = failed > 0;
+    return c.json({ workers, daemonUnavailable, trackerStale: snapshot.stale, ...history, aiur: AIUR_OFF.source });
   }
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));

@@ -94,10 +94,13 @@ export async function workRows(
   repo: Repository,
   tickets: TrackerTicket[],
   scope: Scope,
-  activity: boolean,
+  { activity, stale }: { activity: boolean; stale: boolean },
 ): Promise<{ workers: WorkRow[]; failed: number }> {
   const listed = activity ? ACTIVITY : MENU;
-  const candidates = tickets.filter((ticket) => lanes(ticket.labels, scope.slugs).length > 0);
+  // A stale snapshot's labels may name another game by now: only this game's own job tickets are vouched for.
+  const candidates = tickets.filter(
+    (ticket) => (!stale || scope.owned.has(ticket.ticket)) && lanes(ticket.labels, scope.slugs).length > 0,
+  );
   const results = await settled(candidates, (ticket) => runner.read(workRef(repo, ticket.ticket)));
   const workers = candidates.flatMap((ticket, index) => {
     const result = results[index]!;
