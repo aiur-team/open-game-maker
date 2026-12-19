@@ -383,7 +383,9 @@ def card_for(r: dict, tags: dict, arm: str, model: str) -> dict:
         "previews": {"thumb": primary["preview"]},
         "image": {"width_px": primary["width_px"], "height_px": primary["height_px"],
                   "has_alpha": primary.get("opaque_share", 1.0) < 1.0},
-        "describe": {"description": t["description"][:300], "environments": envs[:4],
+        "describe": {"description": (t["description"] if len(t.get("description") or "") >= 10 else
+                                     f"{r['title']}: {t.get('map_type') or 'battle'} map, {len(r['variations'])} variations")[:300],
+                     "environments": envs[:4],
                      "settings": t.get("settings", [])[:3], "moods": t.get("moods", [])[:3],
                      "materials": t.get("materials", []), "roles": ["layout-reference"],
                      "objects": [o for o in t.get("structures", []) if re.fullmatch(r"[a-z][a-z0-9-]*", o)][:12],
