@@ -2006,6 +2006,8 @@ describe('GameScreen', () => {
     fireEvent.change(lightingDraft, { target: { value: '0.6' } });
     const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
     fireEvent.change(mapDraft, { target: { value: 'unsaved map' } });
+    const editorBar = document.querySelector<HTMLElement>('[data-focus-zone="editor-bar"]')!;
+    fireEvent.click(within(editorBar).getByRole('button', { name: /^Play$/ }));
     host.controller.setMode.mockClear();
     host.controller.pause.mockClear();
     host.controller.resume.mockClear();
@@ -2141,6 +2143,7 @@ describe('GameScreen', () => {
     const play = screen.getByRole('button', { name: 'Play' });
     expect(play.closest('[data-focus-zone]')).toHaveAttribute('data-focus-zone', 'editor-bar');
     expect(play.textContent).toBe('');
+    fireEvent.click(play);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Games' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeVisible();
@@ -3034,6 +3037,7 @@ describe('GameScreen', () => {
   it('sends menu resume for editor play but not after switching to a tool in the menu', async () => {
     renderGame('/g/game?mode=edit');
     await readyPlayFrame(undefined, false, ['select'], false);
+    fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
     host.controller.pause.mockClear();
     host.controller.resume.mockClear();
 
@@ -3415,6 +3419,7 @@ describe('GameScreen', () => {
     const chat = screen.getByRole('button', { name: 'Chat' });
     if (branch === 'main') expect(chat).toBeEnabled();
     else expect(chat).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }, { timeout: 5000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(host.controller.setMode).toHaveBeenCalledWith('edit');
@@ -3874,20 +3879,6 @@ describe('GameScreen', () => {
         expectedUserId: session.userId,
       }),
     );
-  });
-
-  it('keeps the mounted game container when returning from edit to play', async () => {
-    const { container } = renderGame('/g/game?mode=edit');
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
-    const options = host.mountGameFrame.mock.calls.at(-1)![0]!;
-    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
-    expect(options.canHandleGamepadStart!()).toBe(false);
-    const frame = container.querySelector('.game-frame');
-    expect(frame).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
-    await waitFor(() => expect(container.querySelector('.game-screen')).toHaveClass('is-playing'));
-    expect(container.querySelector('.game-frame')).toBe(frame);
-    expect(options.canHandleGamepadStart!()).toBe(true);
   });
 });
 

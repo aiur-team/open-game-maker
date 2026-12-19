@@ -20,7 +20,13 @@ vi.mock('./adjust-save', () => ({
   saveAdjustSelection: calls.save,
   emptyAdjustSaveState: () => ({ added: new Set(), removed: new Set() }),
 }));
-vi.mock('./FontsStep', () => ({ FontsStep: () => <div>Fonts</div> }));
+vi.mock('./FontsStep', () => ({
+  FontsStep: ({ onSkip }: { onSkip(): void }) => (
+    <button type="button" onClick={onSkip}>
+      Skip
+    </button>
+  ),
+}));
 vi.mock('../../components/asset-browser/AssetBrowser', () => ({
   AssetBrowser: ({
     initialPath,
@@ -64,6 +70,7 @@ vi.mock('../catalogue-detail/CatalogueDetailScreen', () => ({
 vi.mock('../../features/scope-chat/admit', () => ({ admissionRefusal: () => undefined, admitNewGame: calls.admit }));
 vi.mock('./catalog', () => ({
   useCatalog: () => ({ data: [] }),
+  lookThumbnail: () => undefined,
   styleChoices: () => [
     {
       id: 'set',

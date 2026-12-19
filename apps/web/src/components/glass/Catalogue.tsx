@@ -16,9 +16,9 @@ const descriptions: Record<LicenceKind, string> = {
   Restricted: 'Not available for use in games',
 };
 
-export function LicenceBadge({ kind }: { kind: LicenceKind }) {
+export function LicenceBadge({ kind, className = 'catalogue-licence' }: { kind: LicenceKind; className?: string }) {
   return (
-    <span className="catalogue-licence" aria-label={descriptions[kind]}>
+    <span className={className} aria-label={descriptions[kind]}>
       {kind !== 'CC0' && kind !== 'OFL' && <CatalogueIcon name={kind} size={12} />}
       {kind}
     </span>

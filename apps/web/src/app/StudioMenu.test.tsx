@@ -571,10 +571,10 @@ describe('StudioMenu', () => {
     fireEvent.click(volume);
     expect(sound.setMuted).toHaveBeenCalledWith(true);
   });
-
   it.each(['/all', '/all/', '/new', '/new/'])('offers the menu on %s', (path) => {
     renderMenu(path);
     const trigger = screen.getByRole('button', { name: 'Menu' });
+    expect(trigger.querySelector('.menu-circle-ring, .ring')).toBeNull(); // idle: the boards' plain orb, no ring
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -610,7 +610,7 @@ describe('StudioMenu', () => {
     const menu = screen.getByRole('button', { name: 'Menu' });
     expect(menu).toHaveClass('ogm-glass-orb');
     expect(menu.closest('.studio-menu-control')).toHaveAttribute('data-play-view');
-    expect(menu.querySelector('.menu-circle-ring')).toBeNull();
+    expect(menu.querySelector('.menu-circle-ring, .ring')).toBeNull();
     expect(menu).not.toHaveAccessibleDescription(/build progress/);
   });
   it('keeps the editor hamburger in a room without game ownership', () => {
@@ -1920,7 +1920,7 @@ function openMore() {
 }
 
 function ringOf(circle: HTMLElement) {
-  return circle.querySelector('.menu-circle-ring circle:nth-child(2)')?.getAttribute('stroke-dasharray');
+  return circle.querySelector(':is(.menu-circle-ring, .ring) circle:nth-child(2)')?.getAttribute('stroke-dasharray');
 }
 
 function menuAt(path: string) {

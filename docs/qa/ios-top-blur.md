@@ -13,6 +13,10 @@ and Kevin verified it on his iPhone. [#2838](https://github.com/its-everdred/ope
 same rule to live review play. Full-screen chat in a Safari tab falls outside both rules. This fix isolates root
 scrolling while that chat fills the viewport. The conversation retains its own scroll container.
 
+On 2026-12-18 Kevin saw the same blur over the score HUD and Menu during Blobs play in a Safari tab. The #1681 rule
+applied only to Home Screen play (`display-mode: standalone`), so play in a tab still scrolled the root. The rule now
+applies to iOS play in both a tab and a Home Screen app.
+
 `apps/web/e2e/app-switch-chat.spec.ts` exercises the 390×844 WebKit layout and sends hide/show and persisted
 `pagehide`/`pageshow` events. Native Safari compositing and a true back/forward cache restore require an iPhone.
 
@@ -20,5 +24,6 @@ On the updated private preview, open Goblin Cellar in Safari, enter Edit, and ch
 another app and return without reloading. Confirm Back, the title and Menu are sharp and that Menu opens. Close Menu,
 scroll a populated conversation, and type an unsent line with the native keyboard. Switch apps again with the composer
 focused and check that the draft is visible on return and after dismissing the keyboard. Navigate to another page in the
-same tab, use Safari Back, and check the bar and Menu again. If the blur returns, capture the full screen, including the
+same tab, use Safari Back, and check the bar and Menu again. Repeat the app switch during Blobs VS Blocks play in a Safari tab: the score HUD
+and Menu stay sharp and Menu opens. If the blur returns, capture the full screen, including the
 status bar, and record the iOS version and whether scrolling or rotating clears it.
