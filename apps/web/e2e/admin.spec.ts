@@ -222,7 +222,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await page.goto('/settings');
   expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.locator('.studio-logo')).toBeVisible();
+  await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
 test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => {
