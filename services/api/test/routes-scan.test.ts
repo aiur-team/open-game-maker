@@ -73,6 +73,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
     expect(await (await app.request('/same/a')).text()).toBe('a');
     expect(await (await app.request('/same/b')).text()).toBe('b');
   });
+
   it('fails boot when shared-prefix contexts register the same method and path', async () => {
     const route = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/ping', c => c.text('pong'));\n`;
     const root = tempRoot({ a: { 'routes.ts': route }, b: { 'routes.ts': route } });
