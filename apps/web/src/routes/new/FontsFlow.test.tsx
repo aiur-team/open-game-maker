@@ -8,6 +8,7 @@ import { NewGameScreen } from './NewGameScreen';
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('./catalog', () => ({
   useCatalog: () => ({ data: [] }),
+  lookThumbnail: () => undefined,
   styleChoices: () => [],
   adjustStyleChoices: () => [],
 }));

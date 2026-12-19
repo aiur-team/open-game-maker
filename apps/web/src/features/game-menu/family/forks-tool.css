@@ -66,22 +66,22 @@
 .fork-screen .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: var(--access-art-2);
+  background: var(--access-art-43);
 }
 .fork-screen .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: var(--access-art-3);
+  background: var(--access-art-44);
 }
 .fork-screen .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: var(--access-art-4);
+  background: var(--access-art-45);
 }
 .fork-screen .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: var(--access-art-5);
+  background: var(--access-art-46);
 }
 .fork-screen .h1 {
   font: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--display);
