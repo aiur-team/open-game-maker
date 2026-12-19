@@ -154,7 +154,7 @@ it('keeps a font choice within its owned pack and refuses unavailable styles', a
   expect(changeFontStyle(boldOnly, selectFontGroup(boldOnly)!, { bold: false })).toBeUndefined();
 });
 
-it('defaults to the board families, and to other families only once the catalogue is complete', () => {
+it('defaults to the board fonts, and to other fonts only once the catalogue is complete', () => {
   const face = (id: string, family: string, category: string) =>
     ({
       id,

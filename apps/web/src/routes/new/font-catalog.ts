@@ -158,7 +158,7 @@ export function selectFontGroup(group: FontGroup): FontSelection | undefined {
 
 const defaultFamilies = { title: ['Cinzel', 'display'], gameText: ['Alegreya', 'serif'] } as const;
 
-/** The board's default pick for a slot (NgFonts.dc.html); other families only once the whole catalogue has loaded. */
+/** The board's default pick for a slot (NgFonts.dc.html); other fonts only once the whole catalogue has loaded. */
 export function defaultFontSelection(
   groups: readonly FontGroup[],
   slot: keyof typeof defaultFamilies,
