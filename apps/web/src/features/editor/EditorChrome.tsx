@@ -14,6 +14,7 @@ import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
 import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
 import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
@@ -31,8 +32,7 @@ import './editor.css';
 
 type EditorChromeProps = {
   gameId: string;
-  gameName?: string;
-  gameImage?: string;
+  game?: EditorGame;
   manifest: GameManifest;
   session: EditorSessionState;
   agentEditDisabledReason?: string;
@@ -72,8 +72,7 @@ type EditorChromeProps = {
 
 export function EditorChrome({
   gameId,
-  gameName,
-  gameImage,
+  game,
   manifest,
   session,
   agentEditDisabledReason,
@@ -285,7 +284,7 @@ export function EditorChrome({
               <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
                 <AssetBrowser
                   surface="picks"
-                  game={{ id: gameId, name: gameName ?? 'Game', image: gameImage }}
+                  game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
                   use="in-game"
                   onAttach={
                     onAttachAssets && !agentEditDisabledReason
@@ -376,6 +375,7 @@ export function EditorChrome({
                 onSave={onPanelSave}
                 captureLook={captureLook}
                 compareRoot={compareRoot}
+                uiLibrary={uiLibraryGallery(game)}
               />
             </div>,
             document.body,

@@ -4,12 +4,12 @@ import { EDITOR_COLLECTION, NEW_GAME_COLLECTION } from './canvas-catalogue';
 import { ASSETS_COLLECTION } from './collections/assets';
 import { CARDS_COLLECTION } from './collections/cards';
 import { CHAT_COLLECTION } from './collections/chat';
+import { FONTS_BOARD_ENTRY } from './fonts-board-demo';
 import { FORMS_COLLECTION } from './collections/forms';
 import { MODALS_COLLECTION } from './collections/modals';
 import { NAVIGATION_COLLECTION } from './collections/navigation';
 import { PROGRESS_COLLECTION } from './collections/progress';
 import type { Collection } from './collections/shared';
-
 export type { Collection, Entry, Status } from './collections/shared';
 
 /*
@@ -41,6 +41,6 @@ export const COLLECTIONS: Collection[] = [
   NAVIGATION_COLLECTION,
   CHAT_COLLECTION,
   ASSETS_COLLECTION,
-  NEW_GAME_COLLECTION,
+  { ...NEW_GAME_COLLECTION, entries: [...NEW_GAME_COLLECTION.entries, FONTS_BOARD_ENTRY] },
   EDITOR_COLLECTION,
 ];
