@@ -40,7 +40,11 @@ function relevantFiles(git: ReleaseGit, sha: string, subject: string, repoPath: 
   );
 }
 
-function validAtHead(git: ReleaseGit, head: string, file: string): boolean {
+/** Whether head has corrected a note: it is valid there, or it was deleted. A git error reading head fails closed. */
+function correctedAtHead(git: ReleaseGit, head: string, file: string): boolean {
+  const listed = git(['ls-tree', '--name-only', head, '--', file]);
+  if (!listed.ok) return false;
+  if (!listed.out.trim()) return true;
   const content = git(['show', `${head}:${file}`]);
   if (!content.ok) return false;
   try {
@@ -124,8 +128,8 @@ export function collectReleaseNotes(input: {
       try {
         parsed = ReleaseNoteFileSchema.parse(JSON.parse(content.out));
       } catch {
-        /* A later commit in this range that corrects the note supplies its revision; only a note still invalid at head stops the release. */
-        if (validAtHead(git, head, file)) continue;
+        /* A later commit in this range that corrects or deletes the note supersedes this revision; only a note still invalid at head stops the release. */
+        if (correctedAtHead(git, head, file)) continue;
         throw new CommandError(`Invalid release note: ${file}`);
       }
       if (!content.ok) throw new CommandError(`Cannot read release note: ${file}`);
