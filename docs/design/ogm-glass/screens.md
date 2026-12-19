@@ -88,7 +88,9 @@ for a game marked Delisted in their Games library.
 
 **2026-12-14 (#2974).** Top navigation floats in place while lists scroll underneath. Use the shared pinned navigation
 and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat. The
-studio-wide edge clears while a heading or Back control crosses it; `GlassPinnedNav` retains its own glass edge.
+studio-wide edge appears only once something has scrolled and clears while a heading or Back control crosses it;
+`GlassPinnedNav` retains its own glass edge. On wide screens the Tasks bar shares the list's centred 760 px column
+(AppTaskScopes `.task-screen.wide .top`) unless a review is open.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 

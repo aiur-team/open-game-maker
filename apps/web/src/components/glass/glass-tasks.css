@@ -314,12 +314,13 @@
   mask-image: var(--ogm-pinned-nav-fade);
 }
 /* AppTaskScopes 27: on the wide artboard the bar shares the list's centred column, so Back and Menu sit beside it
-   rather than in the window's corners. With a review open the list moves left, so the bar spans the window again. */
+   rather than in the window's corners; centring already clears the side insets. With a review open the list moves left, so the bar spans the window again. */
 @media (min-width: 900px) and (orientation: landscape) {
   body:not(:has(.studio-review-detail)) .task-screen .top {
     left: 50%;
     right: auto;
     width: 760px;
+    padding-inline: 16px 14px;
     transform: translateX(-50%);
   }
 }

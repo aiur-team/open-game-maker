@@ -5,7 +5,7 @@
   height: calc(var(--safe-t) + 80px);
 }
 
-.studio-scroll-edge[data-heading-overlap] {
+.studio-scroll-edge:is([data-heading-overlap], [data-at-rest]) {
   visibility: hidden;
 }
 

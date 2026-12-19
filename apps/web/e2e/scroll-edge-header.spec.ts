@@ -123,7 +123,6 @@ test('keeps a scrolled title clear after navigation without ResizeObserver', asy
     }),
   );
   await page.goto('/settings');
-  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('.game-tile')).toHaveCount(8);
   await page.locator('.game-tile').first().click();
@@ -133,6 +132,33 @@ test('keeps a scrolled title clear after navigation without ResizeObserver', asy
   await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
   await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
   await expectAboveStudioEdge(page, title);
+  // Without ResizeObserver the edge still measures: once the title has scrolled past, the blur returns.
+  await title.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom + 10));
+  await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(0);
+  await expect(page.locator('.studio-scroll-edge')).toBeVisible();
+});
+
+test('the games list has no dark band at rest and blurs only once scrolled', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({
+      json: { games: Array.from({ length: 8 }, (_, index) => ({ ...fixture.games[index % 3], id: `g_${index + 1}` })) },
+    }),
+  );
+  await page.goto('/all');
+  await expect(page.locator('.game-tile')).toHaveCount(8);
+  const edge = page.locator('.studio-scroll-edge');
+  await expect(edge).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect(edge).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(edge).toBeHidden();
 });
 
 async function expectGamesSpotlightEdge(page: Page) {
@@ -165,7 +191,8 @@ async function expectGamesSpotlightEdge(page: Page) {
     const title = page.locator('.games-spotlight h1');
     const edge = page.locator('.studio-scroll-edge');
     await expect(title).toBeVisible();
-    await expect(edge).toBeVisible();
+    // Kevin 12-17: "find all pages with the blacked out nav bug and fix". Nothing has scrolled, so no edge.
+    await expect(edge).toBeHidden();
     if (viewport.width === 390) {
       await page.evaluate(() => {
         const button = document.createElement('button');
@@ -174,7 +201,8 @@ async function expectGamesSpotlightEdge(page: Page) {
         document.querySelector('.games-screen')!.append(button);
       });
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await expect(edge).toBeVisible();
+      // A control that is not a heading or Back never clears the edge.
+      await expect(edge).not.toHaveAttribute('data-heading-overlap');
       await page.getByRole('button', { name: 'Background music' }).evaluate((el) => el.remove());
       await title.evaluate((el) => ((el as HTMLElement).style.visibility = 'hidden'));
       await title.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 25));
@@ -184,7 +212,7 @@ async function expectGamesSpotlightEdge(page: Page) {
       await title.evaluate((el) => ((el as HTMLElement).style.visibility = 'visible'));
       await expectAboveStudioEdge(page, title);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(edge).toBeVisible();
+      await expect(edge).toBeHidden();
     }
     await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
     await page
@@ -194,7 +222,7 @@ async function expectGamesSpotlightEdge(page: Page) {
     const back = page.locator('.mf-tool-head').getByRole('button', { name: 'Back', exact: true });
     await expect(back).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(edge).toBeVisible();
+    await expect(edge).toHaveAttribute('data-at-rest');
     await back.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 30));
     if (viewport.width === 390) {
       await expect.poll(() => back.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);

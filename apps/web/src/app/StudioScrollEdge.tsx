@@ -31,6 +31,16 @@ function overlapsEdge(element: Element, boundary: DOMRect, content: Element): bo
   return true;
 }
 
+/** True while nothing has scrolled under the edge: it only blurs content passing beneath it, never the backdrop. */
+function atRest(scrolled: Set<Element>, content: Element, boundary: DOMRect): boolean {
+  if (window.scrollY > 0) return false;
+  for (const element of scrolled) {
+    if (!element.isConnected || !content.contains(element)) scrolled.delete(element);
+    else if (element.scrollTop > 0 && element.getBoundingClientRect().top < boundary.bottom) return false;
+  }
+  return true;
+}
+
 export function StudioScrollEdge() {
   const ref = useRef<HTMLElement>(null);
 
@@ -40,7 +50,7 @@ export function StudioScrollEdge() {
     if (!edge || !content) return;
 
     const protectedElements = new Set<Element>();
-    const canMeasure = typeof IntersectionObserver !== 'undefined' && typeof ResizeObserver !== 'undefined';
+    const scrolled = new Set<Element>();
     let observer: IntersectionObserver | undefined;
     let frame = 0;
     let geometry = '';
@@ -49,10 +59,14 @@ export function StudioScrollEdge() {
       const boundary = edge.getBoundingClientRect();
       const overlap = [...protectedElements].some((element) => overlapsEdge(element, boundary, content));
       edge.toggleAttribute('data-heading-overlap', overlap);
+      edge.toggleAttribute('data-at-rest', atRest(scrolled, content, boundary));
     };
     const schedule = () => {
-      if (!canMeasure) edge.toggleAttribute('data-heading-overlap', protectedElements.size > 0);
-      else if (!frame) frame = requestAnimationFrame(measure);
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element) scrolled.add(event.target);
+      schedule();
     };
     const add = (element: Element) => {
       if (protectedElements.has(element)) return;
@@ -77,7 +91,7 @@ export function StudioScrollEdge() {
       geometry = next;
       observer?.disconnect();
       observer = undefined;
-      if (height && canMeasure) {
+      if (height && typeof IntersectionObserver !== 'undefined') {
         observer = new IntersectionObserver(schedule, {
           rootMargin: `0px 0px -${Math.max(0, window.innerHeight - height)}px 0px`,
         });
@@ -107,18 +121,16 @@ export function StudioScrollEdge() {
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reset);
     resize?.observe(edge);
     window.addEventListener('resize', reset);
-    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     reset();
-    if (canMeasure) {
-      cancelAnimationFrame(frame);
-      measure();
-    }
+    cancelAnimationFrame(frame);
+    measure();
     return () => {
       mutations.disconnect();
       resize?.disconnect();
       observer?.disconnect();
       window.removeEventListener('resize', reset);
-      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('scroll', onScroll, true);
       cancelAnimationFrame(frame);
     };
   }, []);
