@@ -274,7 +274,7 @@ it('builds every control from the UI library', () => {
   expect(dialog.querySelector('[data-studio-menu-boundary]') ?? dialog).toHaveClass('ogm-glass-sheet');
   const play = screen.getByRole('button', { name: 'Play' });
   expect(play).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-  expect(play).not.toHaveTextContent(/\S/);
+  expect(play).toHaveTextContent(/^Play$/); /* #3406: the wide pill has room for the word */
   expect(screen.getByRole('button', { name: 'Close menu' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: /UI kit/ })).toHaveClass('ogm-glass-menu-item');
   fireEvent.click(screen.getByRole('button', { name: 'Sound' }));

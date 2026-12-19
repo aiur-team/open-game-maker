@@ -58,11 +58,11 @@
 }
 
 .executor-thread-pointed strong {
-  font: 800 14px var(--ogm-font-body);
+  font: 800 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
 }
 
 .executor-thread-pointed small {
-  font: 700 12px var(--ogm-font-body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   color: var(--ogm-ink-muted);
 }
 

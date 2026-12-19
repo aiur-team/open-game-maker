@@ -36,6 +36,8 @@ export const AgentDefaultsView = z
     value: AgentDefault.nullable(),
     // null: aiur's configured routes could not be read, so no choice can be offered.
     options: z.array(AgentOption).nullable(),
+    // 'off': aiur is switched off, so no new-ticket default applies and the row is hidden.
+    source: z.literal('off').optional(),
   })
   .strict();
 

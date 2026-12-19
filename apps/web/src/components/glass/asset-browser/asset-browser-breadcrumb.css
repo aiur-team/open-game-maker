@@ -28,7 +28,7 @@
   min-height: 36px;
   padding: 0 8px;
   color: var(--asset-browser-accent);
-  font: 800 14px/1 var(--ogm-font-body);
+  font: 800 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   white-space: nowrap;
 }
 .asset-browser-crumbs .asset-browser-crumb[aria-current='page'] {

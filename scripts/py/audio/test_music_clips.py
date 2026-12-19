@@ -73,6 +73,17 @@ class MusicClipTests(unittest.TestCase):
         self.assertEqual((updates, self.cuts), ([], []))
         self.assertEqual((summary["skipped"], summary["have_clip"]), (2, 1))
 
+    def test_sfx_and_voice_get_a_clip_when_asked_so_browsing_never_plays_the_original(self):
+        # #3443: the catalogue plays a card's clip while browsing; a sound without one streamed the full WAV.
+        self.add("hit", subkind="sfx/impact", audio={"duration_s": 1.5})
+        self.add("line", subkind="voice/bark", audio={"duration_s": 3.0})
+        self.add("ui", kind="ui-kit")
+        summary, updates = mc.clip_pack(self.pack, self.root, now="2026-12-18T00:00:00Z", measure=lambda p: [-20.0, -20.0],
+                                        cutter=lambda s, o, start, length: self.cuts.append((s.name, start, length)),
+                                        kinds=mc.AUDIO_KINDS)
+        self.assertEqual(sorted(self.cuts), [("hit.mp3", 0.0, 1.5), ("line.mp3", 0.0, 3.0)])
+        self.assertEqual((summary["clipped"], len(updates)), (2, 2))
+
     def test_a_source_that_changed_since_carding_gets_no_clip(self):
         # The card's measures describe the old file; a clip of a different recording would mislabel the song.
         path = self.add("song")

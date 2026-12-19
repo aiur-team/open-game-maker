@@ -11,6 +11,7 @@ import { jobFor } from './briefing-push.js';
 import { selectedOption } from './select-option.js';
 import { answerProductQuestion } from './question-session.js';
 import { voiceActor } from './access.js';
+import { answerVoiceRoundChoice } from './round-choice.js';
 
 export async function answerVoiceCommand(
   deps: AppDeps,
@@ -64,6 +65,7 @@ export async function answerVoiceCommand(
         optionId: option.id,
         source: 'player',
         channel: 'voice',
+        roundPrincipalId: target.creator_id,
       });
     } catch (error) {
       deps.log({ event: 'voice-command-answer-failed', jobId: job.id, error: (error as Error).name });
@@ -78,15 +80,27 @@ export async function answerVoiceCommand(
   try {
     const client = await deps.aiurClientForGame(job.gameId);
     if (!voiceActor(deps.db, target)) return { status: 'failed' };
-    await client.decide(command.decisionId, {
-      ...(option === null ? { response: request.choice } : { option: option.id }),
-      expected_version: command.version,
-      idempotency_key: request.idempotency_key,
-      rationale: 'Creator answered the Command in two-way voice',
-      confidence: 100,
-      alternatives_considered: [],
-      reversibility_belief: 'reversible',
-    });
+    const linked =
+      option &&
+      (await answerVoiceRoundChoice(deps, client, {
+        gameId: job.gameId,
+        ticket: String(job.aiurIssueNumber),
+        decisionId: command.decisionId,
+        version: command.version,
+        option: option.id,
+        principal: target.creator_id,
+        key: request.idempotency_key,
+      }));
+    if (!linked)
+      await client.decide(command.decisionId, {
+        ...(option === null ? { response: request.choice } : { option: option.id }),
+        expected_version: command.version,
+        idempotency_key: request.idempotency_key,
+        rationale: 'Creator answered the Command in two-way voice',
+        confidence: 100,
+        alternatives_considered: [],
+        reversibility_belief: 'reversible',
+      });
   } catch (error) {
     if (error instanceof AiurHttpError && error.status === 409) return { status: 'stale' };
     deps.log({ event: 'voice-command-answer-failed', jobId: job.id, error: (error as Error).name });

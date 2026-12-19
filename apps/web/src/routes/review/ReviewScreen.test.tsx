@@ -287,7 +287,7 @@ describe('the decision screen with voice', () => {
     renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
     expect(screen.getByRole('heading', { name: 'Saved' })).toBeVisible();
-    expect(screen.getByText('Picked Knight, Theme')).toHaveClass('ogm-status-done');
+    expect(screen.getByText('Knight, Theme', { selector: '.ogm-status-done' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Change' })).toBeVisible();
     // Both are UI library controls: the X an orb, Change a glass button.
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');

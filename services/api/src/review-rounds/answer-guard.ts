@@ -26,7 +26,8 @@ export function beginReviewAnswer(
   intent?: { input: RecordReviewInput; principal: string; option?: string; response?: string },
 ): string {
   const digest = intent ? `:${createHash('sha256').update(JSON.stringify(intent)).digest('hex')}` : '';
-  const id = key ? Buffer.from(`${key}${digest}`).toString('base64url') : randomUUID();
+  const attempt = intent && key?.startsWith('command:') ? `:${randomUUID()}` : '';
+  const id = key ? Buffer.from(`${key}${digest}${attempt}`).toString('base64url') : randomUUID();
   const value = `pending@${id}`;
   db.insert(schema.reviewAnswerGuards)
     .values({ source, ticket: `${ticket}/${value}`, episode: intent ? JSON.stringify(intent) : value })
@@ -117,7 +118,7 @@ export async function reconcilePendingCommands(
     } catch {
       continue;
     }
-    const match = /^command:([^:]+):[1-9]\d*(?::[a-f0-9]{64})?$/.exec(key);
+    const match = /^command:([^:]+):[1-9]\d*(?::[a-f0-9]{64})?(?::[0-9a-f-]{36})?$/.exec(key);
     if (!match) continue;
     const decision = await client.decision(match[1]).catch(() => null);
     const answer = decision?.active_answer ?? decision?.answer;

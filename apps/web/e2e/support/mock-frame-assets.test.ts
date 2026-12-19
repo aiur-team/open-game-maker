@@ -37,3 +37,25 @@ it('models frame registration and serves scoped fixture bytes without bearer URL
   const other = await call('https://app.example.test/api/v1/artifacts/unrelated');
   expect(other.fallback).toHaveBeenCalledOnce();
 });
+
+it.each(['Response has been disposed', 'Test ended.'])(
+  'drops an asset request whose test ended mid-fetch: %s',
+  async (message) => {
+    let handler!: (route: unknown) => Promise<unknown>;
+    const page = { route: async (_pattern: string, callback: typeof handler) => void (handler = callback) };
+    await installFrameAssetApi(page as unknown as Page);
+    const serve = (error: Error) => {
+      const abort = vi.fn(async () => undefined);
+      const request = () => ({
+        url: () => 'https://app.example.test/api/v1/artifacts/bytes/g/b/a.js',
+        method: () => 'GET',
+      });
+      const fetch = async () => ({ body: () => Promise.reject(error) });
+      return { abort, done: handler({ request, fetch, abort }) };
+    };
+    const ended = serve(new Error(message));
+    await ended.done;
+    expect(ended.abort).toHaveBeenCalledOnce();
+    await expect(serve(new Error('bridge failed')).done).rejects.toThrow('bridge failed');
+  },
+);

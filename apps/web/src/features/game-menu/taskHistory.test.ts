@@ -84,3 +84,37 @@ it('keeps notes and dislikes without claiming an automatically supplied option w
   expect(item?.choice).toBeUndefined();
   expect(item?.summary).toBe('Disliked Dark: Too dark · Try again');
 });
+
+it('gives a ledger answer the number of the round that asked it and shows that round once', () => {
+  const entry: CommandReviewEntry = {
+    id: 'a',
+    game_id: 'g',
+    ticket: '1',
+    job_id: null,
+    title: 'Bend',
+    question: 'Which way should the road bend?',
+    option_id: 'b',
+    decision_id: 'd',
+    command_id: 'c',
+    likes: [{ option_id: 'b', label: 'B' }],
+    dislikes: [],
+    notes: null,
+    at: '2026-01-02T00:00:00Z',
+  };
+  const asked = {
+    id: 'asked',
+    ticket: '1',
+    question: 'Bend',
+    round: 2,
+    superseded: true,
+    decisionIds: ['d'],
+    media: [],
+  };
+  const approved = { id: 'old', ticket: '1', question: 'Forest', round: 1, verdict: 'approved' as const, media: [] };
+  const history = taskHistory({ gameId: 'g', ticket: '1' }, [asked, approved], [entry], []);
+  expect(history.map(({ id, choice, summary }) => [id, choice, summary])).toEqual([
+    ['answer:a', 'Picked B', 'Round 2'],
+    ['round:old', 'Approved', 'Round 1'],
+  ]);
+  expect(taskHistory({ gameId: 'g', ticket: '1' }, [], [entry], [])[0]?.summary).toBe('');
+});

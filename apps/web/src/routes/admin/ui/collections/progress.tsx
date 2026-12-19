@@ -36,6 +36,7 @@ export const PROGRESS_COLLECTION: Collection = {
           <GlassProgress label="Building" value={62} />
           <GlassProgress label="Table progress" value={62} size="lg" />
           <GlassProgress label="Done" value={100} tone="done" />
+          <GlassProgress label="Waiting" value={0} tone="waiting" />
           <GlassProgress label="Needs you" value={35} tone="you" />
         </div>
       ),

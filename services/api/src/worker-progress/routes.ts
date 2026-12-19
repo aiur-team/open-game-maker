@@ -20,7 +20,8 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { requirePrincipal } from '../app/principal.js';
-import { listWorkers } from './list.js';
+import { daemonWorkers } from './daemon-workers.js';
+import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import { logIncomplete, sourceError } from './incomplete-log.js';
 import { recentCompletions } from './completions.js';
 import { belongsToGame, ticketScope } from './scope.js';
@@ -90,8 +91,10 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   // Fail closed if the tracker is unavailable: a shared daemon may contain another game's tickets.
   const snapshot = await deps.registry.trackerTickets(repo, 'open').catch((error: unknown) => {
     logIncomplete(deps.log, game.id, { tracker: sourceError(error) });
-    throw error;
+    return null;
   });
+  // No tracker read lists no worker (still fail closed), and answers stale rather than failing the whole page.
+  if (!snapshot) return c.json({ workers: [], daemonUnavailable: false, trackerStale: true, ...history });
   const tickets = snapshot.tickets.filter((ticket) => belongsToGame(ticket, scope));
   if (!snapshot.stale)
     retainReviewTickets(
@@ -110,26 +113,12 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
     );
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));
-  let daemonUnavailable = false;
-  let daemonError: string | undefined;
-  const workers = await deps
-    .aiurClientForGame(game.id)
-    .then((client) =>
-      listWorkers(client, {
-        workpad: deps.registry.workerWorkpad ? (ticket) => deps.registry.workerWorkpad!(ticket, repo) : undefined,
-      }),
-    )
-    .catch((error: unknown) => {
-      daemonError = sourceError(error);
-      daemonUnavailable = !(
-        error instanceof HttpError &&
-        error.code === 'daemon_not_found' &&
-        !snapshot.stale &&
-        tickets.length === 0 &&
-        !activeJob
-      );
-      return [];
-    });
+  const { workers, daemonUnavailable, daemonError } = await daemonWorkers(
+    deps,
+    game.id,
+    repo,
+    !snapshot.stale && tickets.length === 0 && !activeJob,
+  );
   const lookupIds = new Set([
     ...(snapshot.stale ? tickets.map((ticket) => ticket.ticket) : []),
     ...workers.filter((worker) => !observed.has(worker.ticket)).map((worker) => worker.ticket),
@@ -192,6 +181,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
     daemonUnavailable: daemonUnavailable || lookupUnavailable,
     trackerStale: snapshot.stale,
     ...history,
+    ...(aiurOff(deps) ? { aiur: AIUR_OFF.source } : {}),
   });
 });
 
@@ -279,7 +269,11 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
   if (!repo) return c.json({ tickets: [], stale: false });
   if (!game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_history_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
-  const snapshot = await deps.registry.trackerTickets(repo, 'closed');
+  const snapshot = await deps.registry.trackerTickets(repo, 'closed').catch((error: unknown) => {
+    logIncomplete(deps.log, game.id, { tracker: sourceError(error) });
+    return null;
+  });
+  if (!snapshot) return c.json({ tickets: [], stale: true });
   const tickets = snapshot.tickets
     .filter(
       (ticket) =>

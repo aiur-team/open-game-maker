@@ -95,12 +95,12 @@ describe('DecisionDeck', () => {
     const onClose = vi.fn();
     render(<DecisionDeck commands={commands} first={commands[1]!} onClose={onClose} />);
 
-    expect(screen.getByRole('dialog', { name: 'Topic d2' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Topic d2' })).not.toHaveTextContent('Command d2');
     expect(screen.queryByRole('button', { name: 'Next decision' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Option B' }));
     await screen.findByRole('button', { name: 'Next decision' });
-    expect(screen.getByText('Picked Option B')).toHaveClass('ogm-status-done');
+    expect(screen.getByText('Option B', { selector: '.ogm-status-done' })).toBeVisible();
     expect(answers.answerCommand).toHaveBeenCalledWith('g_castle', commands[1], 'b');
 
     fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
@@ -112,7 +112,7 @@ describe('DecisionDeck', () => {
     expect(screen.getByRole('dialog', { name: 'Topic d3' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
-    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(await screen.findByText('Option A', { selector: '.ogm-status-done' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
     expect(answers.answerCommand).toHaveBeenCalledTimes(3);
   });
@@ -168,7 +168,7 @@ describe('DecisionDeck', () => {
 
     // The refused decision is not walked back to; the final answer remains visible.
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
-    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(await screen.findByText('Option A', { selector: '.ogm-status-done' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -184,7 +184,7 @@ describe('DecisionDeck', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
 
-    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(await screen.findByText('Option A', { selector: '.ogm-status-done' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });
 

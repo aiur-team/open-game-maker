@@ -32,10 +32,10 @@
   --aiur-font-body: var(--ogm-font-body);
   --aiur-font-display: var(--ogm-font-display);
   --aiur-font-mono: var(--ogm-font-body);
-  --aiur-text-xs: 11px;
-  --aiur-text-sm: 13px;
-  --aiur-text-md: 16px;
-  --aiur-text-lg: 20px;
+  --aiur-text-xs: calc(11px * var(--ogm-text-scale, 1));
+  --aiur-text-sm: calc(13px * var(--ogm-text-scale, 1));
+  --aiur-text-md: calc(16px * var(--ogm-text-scale, 1));
+  --aiur-text-lg: calc(20px * var(--ogm-text-scale, 1));
   --aiur-motion-fast: var(--ogm-motion-ease-duration);
   --aiur-ease-standard: var(--ogm-motion-ease);
   min-width: 0;

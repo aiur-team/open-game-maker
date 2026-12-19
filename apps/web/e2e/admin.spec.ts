@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { artifactShot } from './support/artifact-shot';
+import { taskCommandId, taskItem } from './support/task-fixtures';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -166,32 +167,27 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
 test('keeps the menu orb clear of the admin title on a phone', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
-  await page.route('**/api/v1/me/commands', (route) =>
-    json(route, {
-      commands: [
-        {
-          game_id: ids.game,
-          game_title: game.title,
-          job_id: null,
-          ticket: '86',
-          title: 'Door colour',
-          summary: 'Door colour',
-          command_id: 'd_door_1',
-          decision_id: 'd_door_1',
-          version: 1,
-          question: 'Which colour should the door be?',
-          options: [
-            { id: 'o1', label: 'Gold' },
-            { id: 'o2', label: 'Silver' },
-          ],
-          blocking: false,
-          opened_at: '2026-11-08T01:00:00.000Z',
-          review_number: 1,
-        },
-      ],
-      sessions: [],
-    }),
-  );
+  const command = {
+    game_id: ids.game,
+    game_title: game.title,
+    job_id: null,
+    ticket: '86',
+    title: 'Door colour',
+    summary: 'Door colour',
+    command_id: taskCommandId(500),
+    decision_id: taskCommandId(500),
+    version: 1,
+    question: 'Which colour should the door be?',
+    options: [
+      { id: 'o1', label: 'Gold' },
+      { id: 'o2', label: 'Silver' },
+    ],
+    blocking: false,
+    opened_at: '2026-11-08T01:00:00.000Z',
+    review_number: 1,
+  };
+  await page.route('**/api/v1/me/commands', (route) => json(route, { commands: [command], sessions: [] }));
+  await page.route('**/api/v1/me/tasks', (route) => json(route, { tasks: [taskItem(command)], incomplete: false }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin?test');
   const title = page.getByRole('heading', { level: 1, name: 'Admin' });
@@ -226,7 +222,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await page.goto('/settings');
   expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.locator('.studio-logo')).toBeVisible();
+  await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
 test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => {

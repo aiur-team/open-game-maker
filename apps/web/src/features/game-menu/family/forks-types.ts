@@ -132,3 +132,17 @@ export function forkNodes(data: Forks): ForkNode[] {
   }
   return forks;
 }
+
+export const STATUS = { offered: 'Offered', merged: 'Merged', open: 'Open' } as const;
+
+/** "Sam · from v8 · 2 versions ahead", or "· merged into v7" once merged (ForksTree.dc.html). */
+export function forkLine(fork: ForkNode, version: ReadonlyMap<string, string>): string {
+  const merged = fork.mergedIntoReleaseId ? version.get(fork.mergedIntoReleaseId) : undefined;
+  const ahead =
+    fork.status === 'merged' && merged
+      ? ` · merged into v${merged}`
+      : fork.versionsAhead === null
+        ? ''
+        : ` · ${fork.versionsAhead} ${fork.versionsAhead === 1 ? 'version' : 'versions'} ahead`;
+  return `${fork.creatorName} · ${fork.baseVersion ? `from v${fork.baseVersion}` : 'base version unavailable'}${ahead}`;
+}

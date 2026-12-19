@@ -6,7 +6,7 @@ body .game-access {
   background: var(--access-art-6);
   color: var(--access-art-9);
   font:
-    600 15px/1.35 Nunito,
+    600 calc(15px * var(--ogm-text-scale, 1))/1.35 Nunito,
     sans-serif;
 }
 .game-access * {
@@ -56,7 +56,7 @@ body .game-access {
 .game-access-top h1 {
   margin: 0;
   font:
-    700 26px/40px Fredoka,
+    700 calc(26px * var(--ogm-text-scale, 1))/40px Fredoka,
     Nunito,
     sans-serif;
 }
@@ -108,7 +108,7 @@ body .game-access {
   display: grid;
   place-items: center;
   font:
-    700 17px Fredoka,
+    700 calc(17px * var(--ogm-text-scale, 1)) Fredoka,
     sans-serif;
   flex: none;
   background: var(--access-art-40), var(--access-art-52);
@@ -119,7 +119,7 @@ body .game-access {
 }
 .game-access-name div {
   font:
-    600 17px/1.2 Fredoka,
+    600 calc(17px * var(--ogm-text-scale, 1))/1.2 Fredoka,
     Nunito,
     sans-serif;
   white-space: nowrap;
@@ -129,14 +129,14 @@ body .game-access {
 .game-access-name small {
   display: block;
   font:
-    700 13px/1.3 Nunito,
+    700 calc(13px * var(--ogm-text-scale, 1))/1.3 Nunito,
     sans-serif;
   color: var(--access-art-11);
 }
 .game-access-caption {
   margin-bottom: 8px;
   font:
-    800 11px/1 Nunito,
+    800 calc(11px * var(--ogm-text-scale, 1))/1 Nunito,
     sans-serif;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -159,7 +159,7 @@ body .game-access {
   background: transparent;
   color: var(--access-art-11);
   font:
-    700 14px Nunito,
+    700 calc(14px * var(--ogm-text-scale, 1)) Nunito,
     sans-serif;
 }
 .game-access-segment button[aria-pressed='true'] {

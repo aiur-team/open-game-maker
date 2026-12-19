@@ -49,7 +49,7 @@
   --ogm-game-tag-forest: hsl(30 72% 66%);
   --ogm-game-tag-funny: hsl(270 72% 66%);
   --ogm-game-tag-ocean: hsl(120 72% 66%);
-  --ogm-game-tag-online: hsl(141 72% 66%);
+  --ogm-game-tag-online: #74c8ed;
   --ogm-game-tag-platformer: hsl(189 72% 66%);
   --ogm-game-tag-racing: hsl(94 72% 66%);
   --ogm-game-tag-retro: hsl(0 72% 66%);
@@ -60,7 +60,7 @@
   --ogm-game-tag-sports: hsl(71 72% 66%);
   --ogm-game-tag-strategy: hsl(118 72% 66%);
   --ogm-game-tag-toy3d: hsl(198 72% 66%);
-  --ogm-game-tag-versus: hsl(94 72% 66%);
+  --ogm-game-tag-versus: #b6e36b;
   --ogm-glass-fill: rgba(24, 22, 32, 0.55);
   --ogm-glass-fill-strong: rgba(30, 27, 40, 0.88);
   --ogm-glass-blur: blur(22px) saturate(1.4);
