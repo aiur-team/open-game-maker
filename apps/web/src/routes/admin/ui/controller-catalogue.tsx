@@ -1,0 +1,57 @@
+import type { GameManifest } from '@ogm/contracts/browser';
+
+import { ControllerEditor } from '../../../features/controller-editor/ControllerEditor';
+import type { Entry } from './catalogue';
+
+/* Goblin Cellar's controls as published (open-games games/goblin-cellar/gm.manifest.json): its aim stick floats and attacks on a tap. */
+const GOBLIN_CELLAR: GameManifest['inputs'] = {
+  actions: {
+    move: 'stick',
+    aim: 'stick',
+    attack: 'button',
+    block: 'button',
+    healthPotion: 'button',
+    firePotion: 'button',
+    use: 'button',
+  },
+  icons: { attack: 'attack', use: 'use', healthPotion: 'heart', firePotion: 'flame', block: 'block' },
+  controls: {
+    gameplay: {
+      layout: 'two-stick',
+      stick: 'move',
+      secondStick: 'aim',
+      secondStickMode: 'floating',
+      secondStickZone: { width: 0.5, height: 0.5 },
+      secondStickTap: 'attack',
+      buttons: [
+        {
+          action: 'block',
+          icon: 'block',
+          label: 'Block',
+          behavior: 'hold',
+          position: 'bottom-center',
+          dragStick: 'aim',
+        },
+        { action: 'healthPotion', icon: 'heart', label: 'Health potion', behavior: 'tap', position: 'mid-left' },
+        { action: 'firePotion', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
+      ],
+    },
+  },
+};
+
+/* The editor previews the phone the player holds: landscape on a landscape phone, portrait everywhere else. */
+const phoneFrame = () =>
+  window.innerWidth > window.innerHeight && window.innerHeight < 600
+    ? { width: 844, height: 390 }
+    : { width: 390, height: 844 };
+
+export const CONTROLLER_ENTRY: Entry = {
+  id: 'controller-editor',
+  name: 'Controller editor',
+  status: 'use',
+  rule: 'The one editor for on-screen controls, in the game editor and the in-game Controls page. The host draws the controls; the editor only changes the config.',
+  importLine: "import { ControllerEditor } from '../features/controller-editor/ControllerEditor';",
+  exports: [],
+  material: 'glass',
+  demo: () => <ControllerEditor inputs={GOBLIN_CELLAR} frame={phoneFrame()} initialSelected="stick:aim" />,
+};
