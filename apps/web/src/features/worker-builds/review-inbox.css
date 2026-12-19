@@ -22,7 +22,6 @@
 }
 /* Each answered review is a library row with its title above its answer. */
 .worker-review-answers > .worker-review-answered,
-.conversation-inline-reviews > .worker-review-answered,
 .ticket-conversation-dialog .worker-review-answered {
   display: grid;
   gap: 4px;

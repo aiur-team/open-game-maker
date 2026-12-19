@@ -46,7 +46,7 @@ export type WorkflowView = {
   stages: WorkflowStage[];
 };
 
-const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check' };
+const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check', ci: 'CI' };
 const STATUS: Record<StageStatus, string> = {
   pending: 'waiting to start',
   ready: 'ready to start',
@@ -74,6 +74,21 @@ export function workflowPercent(stages: WorkflowStage[]) {
   return counted.length
     ? Math.round((counted.filter((stage) => stage.status === 'completed').length * 100) / counted.length)
     : 0;
+}
+
+/** The request's own stages as the desktop ticket window's work phases. */
+export function workflowPhases(stages: WorkflowStage[]) {
+  const work = stages.filter((stage) => stage.kind === 'work' && stage.status !== 'skipped');
+  const lane = work.find((stage) => stage.lane === 'request')?.lane ?? work[0]?.lane;
+  const state = { done: 'done', current: 'cur', future: 'todo' } as const;
+  return work
+    .filter((stage) => stage.lane === lane)
+    .map((stage) => ({
+      id: stage.id,
+      name: name(stage.id),
+      state: state[NODE[stage.status]],
+      note: stage.status === 'running' ? 'now' : undefined,
+    }));
 }
 
 function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {

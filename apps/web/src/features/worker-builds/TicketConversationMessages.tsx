@@ -4,11 +4,12 @@ import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
-import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { DecisionRow } from './ConversationReviewRows';
 import { choiceLabel } from './decision-choice';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import { commandSource, type CoreReviewCommand, type ReviewCommand } from './review-command';
 import type { ConversationTarget } from './review-conversation-target';
+import { decisionImage } from './ticket-thread';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentReview } from './useAnsweredReviews';
 import { decisionIdentity, historySendScope, sameDecision, useHistorySending, withSending } from './useHistorySending';
 
@@ -19,6 +20,9 @@ export type TicketMessage = {
   id?: string;
   images?: { name: string; id: string }[];
   review?: { decisionId: string; version: number; selectedLabel?: string };
+  at?: string;
+  /** The decision this message repeats; its row replaces everything but the creator's own words. */
+  decision?: { id: string; notes?: string };
 };
 type CoreTicket = Extract<ConversationTarget, { source: 'core' }>;
 type MessageProps = {
@@ -27,20 +31,7 @@ type MessageProps = {
   onRetry(message: { text: string; id: string }): void;
 };
 
-export function TicketConversationMessages({
-  ticket,
-  creatorId,
-  onAnswered,
-  ...props
-}: MessageProps & { ticket: ConversationTarget; creatorId?: string; onAnswered(): void }) {
-  return 'source' in ticket ? (
-    <CoreMessages ticket={ticket} creatorId={creatorId} onAnswered={onAnswered} {...props} />
-  ) : (
-    props.messages.map((message, index) => <Message key={message.id ?? index} message={message} {...props} />)
-  );
-}
-
-function CoreMessages({
+export function CoreMessages({
   ticket,
   creatorId,
   onAnswered,
@@ -106,12 +97,14 @@ function CoreMessages({
                 message.review?.decisionId === command.decision_id && message.review.version === command.version,
             ),
         )
-        .map(({ command, review }) => (
-          <AnsweredReviewCard
+        .map(({ command, review, at }) => (
+          <DecisionRow
             key={`${command.decision_id}:${command.version}`}
             title={command.question}
             choice={review?.choice && choiceLabel(review.choice)}
-            summary={review?.notes ?? ''}
+            facts={['You', review?.notes]}
+            at={at}
+            image={decisionImage(command.decision_id, answers, undefined)}
           />
         ))}
       {pending.map((command) => (
@@ -141,7 +134,7 @@ function sameCommand(left: ReviewCommand, right: ReviewCommand): boolean {
   return commandSource(left) === commandSource(right) && sameDecision(left, right);
 }
 
-function Message({
+export function Message({
   message,
   choice,
   sending,

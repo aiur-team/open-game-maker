@@ -63,7 +63,7 @@ it('shows only this ticket’s reviews in chronological order', async () => {
   const list = await screen.findByLabelText('Reviews', {}, { timeout: 30000 });
   await screen.findByText('New review', {}, { timeout: 30000 });
   expect(within(list).queryByText('Other ticket')).toBeNull();
-  expect([...list.querySelectorAll('strong')].map((element) => element.textContent)).toEqual([
+  expect([...list.querySelectorAll('.past b')].map((element) => element.textContent)).toEqual([
     'Old review',
     'New review',
   ]);
@@ -113,5 +113,5 @@ it('shows a standalone preview completion returned by history after reload', asy
       <ConversationReviews gameId="game" ticket="12" creatorId="owner" />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Changed per notes', {}, { timeout: 30000 })).toBeTruthy();
+  expect(await screen.findByText(/^Changed per notes/, {}, { timeout: 30000 })).toBeTruthy();
 });

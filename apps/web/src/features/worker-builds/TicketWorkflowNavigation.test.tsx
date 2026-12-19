@@ -42,8 +42,20 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
             : path.includes('/commands')
               ? {
                   commands: [
-                    { ticket: '12', decision_id: 'dec_match', opened_at: '2026-01-01T00:00:00Z' },
-                    { ticket: '12', decision_id: 'dec_other', opened_at: '2026-01-02T00:00:00Z' },
+                    {
+                      ticket: '12',
+                      decision_id: 'dec_match',
+                      question: 'Which bend?',
+                      options: [],
+                      opened_at: '2026-01-01T00:00:00Z',
+                    },
+                    {
+                      ticket: '12',
+                      decision_id: 'dec_other',
+                      question: 'Which tree?',
+                      options: [],
+                      opened_at: '2026-01-02T00:00:00Z',
+                    },
                   ],
                 }
               : { rounds: [], reviews: [], previews: [] };

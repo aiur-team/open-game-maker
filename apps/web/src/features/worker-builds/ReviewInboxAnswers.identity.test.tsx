@@ -17,6 +17,6 @@ it('shows each ticket’s own choice when decision IDs and versions are reused',
       onShow={() => {}}
     />,
   );
-  expect(within(screen.getByRole('button', { name: /First ticket/ })).getByText('Picked First')).toBeVisible();
-  expect(within(screen.getByRole('button', { name: /Second ticket/ })).getByText('Picked Second')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: /First ticket/ })).getByText('First')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: /Second ticket/ })).getByText('Second')).toBeVisible();
 });

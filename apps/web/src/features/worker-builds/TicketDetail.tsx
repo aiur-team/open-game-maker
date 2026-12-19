@@ -30,7 +30,7 @@ export type TicketDetailView = {
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
 };
 
-const STATUS: Record<string, string> = {
+export const TICKET_STATUS: Record<string, string> = {
   queued: 'Queued',
   working: 'Working',
   ci_wait: 'Waiting for checks',
@@ -100,7 +100,7 @@ export function TicketDetail({
         {data && (
           <>
             <p className="ticket-detail-chips">
-              <GlassTag>{STATUS[data.status] ?? words(data.status)}</GlassTag>
+              <GlassTag>{TICKET_STATUS[data.status] ?? words(data.status)}</GlassTag>
               {data.phase && <GlassTag>{words(data.phase)}</GlassTag>}
               {data.pr && (
                 <a href={data.pr.url} target="_blank" rel="noreferrer">

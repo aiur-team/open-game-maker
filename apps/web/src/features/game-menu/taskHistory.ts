@@ -5,7 +5,14 @@ import { ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from '.
 import { commandSource } from '../worker-builds/review-command';
 import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 
-export type TaskHistoryItem = { id: string; title: string; summary: string; choice?: string; at: string };
+export type TaskHistoryItem = {
+  id: string;
+  title: string;
+  summary: string;
+  choice?: string;
+  at: string;
+  decisionId?: string;
+};
 export type PreviewChange = { id: string; postedAt: string; sha: string };
 
 function verdict(round: Round): string {
@@ -59,6 +66,7 @@ export function taskHistory(
       .filter((item) => item.review?.choice && !paired.has(item))
       .map(({ command, review, at }) => ({
         id: `session:${command.decision_id}:${command.version}`,
+        decisionId: command.decision_id,
         title: command.question || command.title,
         choice: review!.choice,
         summary: review!.notes ?? '',
@@ -66,6 +74,7 @@ export function taskHistory(
       })),
     ...answered.map((entry) => ({
       id: `answer:${entry.id}`,
+      decisionId: entry.decision_id,
       title: entry.question || entry.title,
       choice:
         matches.get(entry.id)?.review?.choice ??

@@ -56,7 +56,7 @@ export function ReviewInbox({
   incomplete = false,
   initialReview,
   initialCommand,
-  initialOptionId,
+  initialChoice,
   initialTarget,
   embedded = false,
   onBusyChange,
@@ -76,7 +76,7 @@ export function ReviewInbox({
   incomplete?: boolean;
   initialReview?: WorkerReview;
   initialCommand?: ReviewCommand;
-  initialOptionId?: string;
+  initialChoice?: ComponentProps<typeof CommandReviewCard>['initialChoice'];
   initialTarget?: ReviewTarget;
   embedded?: boolean;
   onBusyChange?(busy: boolean): void;
@@ -361,7 +361,7 @@ export function ReviewInbox({
             onLedgerPending={onHistoryAnswered ? undefined : (review) => rememberCommand(command, review, true)}
             key={commandLineageKey(command)}
             command={command}
-            initialOptionId={initialOptionId}
+            initialChoice={initialChoice}
             onSend={onCommandSend?.(command)}
             keepCurrent={Boolean(onHistoryAnswered)}
             creatorId={creatorId}

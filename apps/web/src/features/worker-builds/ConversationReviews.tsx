@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
@@ -24,6 +24,8 @@ import {
   type SessionAnsweredCommand,
 } from './useAnsweredReviews';
 import { useWorkerReviews, type WorkerReview } from './useWorkerReviews';
+import { askedByCommand, orderThread } from './ticket-thread';
+import type { TicketMessage } from './TicketConversationMessages';
 import { decisionIdentity, historySendScope, useHistorySending } from './useHistorySending';
 import './review-inbox.css';
 import '../commands-inbox/review-deck.css';
@@ -39,6 +41,8 @@ export function ConversationReviews({
   showEmpty = false,
   visible = true,
   recentAnswer,
+  messages = [],
+  renderMessage,
   onAnswered,
 }: {
   gameId: string;
@@ -49,6 +53,9 @@ export function ConversationReviews({
   showEmpty?: boolean;
   visible?: boolean;
   recentAnswer?: RecentTicketAnswer;
+  /** The ticket chat, shown between the decisions in time order. */
+  messages?: readonly TicketMessage[];
+  renderMessage?(message: TicketMessage): ReactNode;
   onAnswered?(): void;
 }) {
   const { data: session } = useSession();
@@ -158,19 +165,25 @@ export function ConversationReviews({
       : history.data?.previewChanges?.some((change) => change.id === recentReview?.id);
   const list = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const entries = [
-    ...commandHistoryEntries({
-      commands: commands.data?.commands ?? [],
-      sending,
-      answers: sessionAnswers,
-      snapshots: commandSnapshots.current,
-      ledger: answered,
-      gameId,
-      ticket,
-      jobId,
-      scope: scopeKey,
-    }),
+  const commandEntries = commandHistoryEntries({
+    commands: commands.data?.commands ?? [],
+    sending,
+    answers: sessionAnswers,
+    snapshots: commandSnapshots.current,
+    ledger: answered,
+    gameId,
+    ticket,
+    jobId,
+    scope: scopeKey,
+  });
+  const asked = [
+    ...commandEntries.map(({ item }) => item),
+    ...sessionAnswers.map(({ command, at }) => ({ ...command, answeredAt: at })),
+  ];
+  const entries = orderThread(messages, [
+    ...commandEntries,
     ...reviews.reviews
+      .filter((item) => !askedByCommand(item, asked))
       .filter((item) => (item.kind === 'standalone-preview' ? item.preview.ticket : item.round.ticket) === ticket)
       .filter((item) =>
         item.kind === 'standalone-preview'
@@ -216,16 +229,11 @@ export function ConversationReviews({
       item,
     })),
     ...(history.data?.rounds ?? [])
-      .filter(
-        (round) =>
-          round.verdict ||
-          (!reviews.loading &&
-            !reviews.error &&
-            !!creatorId &&
-            !reviews.reviews.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id)),
+      .filter((round) =>
+        showsRound(round, answered, !reviews.loading && !reviews.error && !!creatorId, reviews.reviews),
       )
-      .map((item) => ({ kind: 'answered-round' as const, at: item.postedAt ?? item.verdictAt ?? '', item })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
+      .map((item) => ({ kind: 'answered-round' as const, at: item.verdictAt ?? item.postedAt ?? '', item })),
+  ]);
   const entrySignature = entries.map((entry) => `${entry.kind}:${entry.at}`).join('|');
   useEffect(() => {
     if (visible && list.current && pinned.current) list.current.scrollTop = list.current.scrollHeight;
@@ -242,6 +250,10 @@ export function ConversationReviews({
     >
       <ConversationReviewRows
         entries={entries}
+        messages={messages}
+        renderMessage={renderMessage}
+        rounds={history.data?.rounds ?? []}
+        sessionAnswers={sessionAnswers}
         scopeKey={scopeKey}
         gameId={gameId}
         ticket={ticket}
@@ -291,4 +303,24 @@ function addRecentAnswer(
     )
   )
     answers.push(recent);
+}
+
+/** A round without its own verdict shows once: open, or as the ledger answer that answered it, or as superseded. */
+function showsRound(
+  round: Round,
+  answered: readonly CommandReviewEntry[],
+  reviewsKnown: boolean,
+  open: readonly WorkerReview[],
+) {
+  // The verdict's own ledger answer falls between the round and its verdict; another one reused the decision id.
+  const own = (entry: CommandReviewEntry) =>
+    !round.verdict ||
+    round.verdict === 'dismissed' ||
+    (Date.parse(entry.at) >= Date.parse(round.postedAt ?? '') &&
+      Date.parse(entry.at) <= Date.parse(round.verdictAt ?? ''));
+  if (answered.some((entry) => round.decisionIds?.includes(entry.decision_id) && own(entry))) return false;
+  return (
+    Boolean(round.verdict) ||
+    (reviewsKnown && !open.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id))
+  );
 }

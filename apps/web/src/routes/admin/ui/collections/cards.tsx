@@ -1,5 +1,8 @@
 import { Icon } from '../../../../components/Icon';
 import {
+  GlassDecision,
+  GlassTicketWindowHeader,
+  GlassTicketWindowSide,
   GlassActivityBanner,
   GlassCover,
   GlassMenuItem,
@@ -145,6 +148,51 @@ export const CARDS_COLLECTION: Collection = {
             onDismiss={() => {}}
           />
           <GlassTaskPast question="Which way should the road bend?" verdict="Picked B" when="Round 2 · 2d" />
+        </div>
+      ),
+    },
+    {
+      id: 'glass-ticket-parts',
+      name: 'Ticket decisions and window',
+      status: 'use',
+      rule: 'Only for the ticket chat (TicketChatHistory boards): the open decision in its thread, and the desktop window’s header and side column. Wrap them in .ogm-board.',
+      importLine: lib('GlassDecision', 'GlassTicketWindowHeader', 'GlassTicketWindowSide'),
+      exports: ['GlassDecision', 'GlassTicketWindowHeader', 'GlassTicketWindowSide'],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board ui-demo-row">
+          <div className="ogm-board task-screen history-part">
+            <GlassDecision
+              round="Round 3"
+              question="Which bend reads better?"
+              options={[
+                { id: 'a', label: 'Wide bend' },
+                { id: 'b', label: 'Tight bend' },
+              ]}
+              note={{}}
+              onChoose={() => {}}
+              onDictate={() => {}}
+            />
+          </div>
+          <GlassTicketWindowHeader
+            ticket="41"
+            title="Forest road"
+            status={{ tone: 'work', label: 'Working' }}
+            percent={55}
+            facts={['Wave 2', '~4 h']}
+            copied={false}
+            onCopy={() => {}}
+            onClose={() => {}}
+          />
+          <GlassTicketWindowSide
+            percent={55}
+            phases={[
+              { id: 'plan', name: 'Plan', state: 'done' },
+              { id: 'build', name: 'Build', state: 'cur', note: 'now' },
+              { id: 'check', name: 'Check', state: 'todo' },
+            ]}
+            links={[]}
+          />
         </div>
       ),
     },

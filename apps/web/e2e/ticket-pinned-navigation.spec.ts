@@ -45,18 +45,21 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Forest task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
-  const header = dialog.locator('.ticket-chat-header');
+  const desktop = info.project.name === 'desktop';
+  const header = dialog.locator(desktop ? '.tkm-h' : '.ticket-chat-header');
   const log = dialog.getByRole('log');
   await expect(dialog.getByText('Ticket message 19')).toBeVisible();
   await log.evaluate((el) => (el.scrollTop = 180));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   // PR 3149 board: the thread starts under the header and the Messages/Ticket switch, so nothing scrolls behind them.
-  await expectBelow(log, dialog.locator('.ticket-chat-tabs'));
-  await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
-  await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
-  await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+  await expectBelow(log, desktop ? header : dialog.locator('.ticket-chat-tabs'));
+  if (!desktop) {
+    await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
+    await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
+    await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+  }
   await expect(dialog.getByRole('button', { name: 'Reviews', exact: true })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await dialog.getByRole('button', { name: desktop ? 'Close' : 'Back', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
 

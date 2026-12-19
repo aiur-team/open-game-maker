@@ -34,7 +34,7 @@ type CommandReviewCardProps = {
   onSendingChange?(sending: boolean): void;
   readOnly?: boolean;
   creatorId?: string;
-  initialOptionId?: string;
+  initialChoice?: { optionId?: string; note?: string };
 };
 export function CommandReviewCard({
   command,
@@ -45,15 +45,15 @@ export function CommandReviewCard({
   onSendingChange,
   readOnly = false,
   creatorId,
-  initialOptionId,
+  initialChoice,
 }: CommandReviewCardProps) {
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(initialChoice?.note ?? '');
   const draftRef = useRef<ComposerElement | null>(null);
   const dictationTarget = useReviewDictationTarget(command, creatorId);
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [selectedOption, setSelectedOption] = useState(initialOptionId ?? command.options[0]?.id ?? '');
+  const [selectedOption, setSelectedOption] = useState(initialChoice?.optionId ?? command.options[0]?.id ?? '');
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [savedChoice, setSavedChoice] = useState<string>();
@@ -76,13 +76,13 @@ export function CommandReviewCard({
     setSaved(false);
     setSavedChoice(undefined);
     setReReview(false);
-    setSelectedOption(initialOptionId ?? command.options[0]?.id ?? '');
+    setSelectedOption(initialChoice?.optionId ?? command.options[0]?.id ?? '');
     setVotes({});
     setReasons({});
     setPicking(undefined);
     setError(undefined);
     setAdvanceFailed(false);
-  }, [command.version, initialOptionId]);
+  }, [command.version, initialChoice?.optionId]);
   const selected = command.options.find((option) => option.id === selectedOption) ?? command.options[0];
   useEffect(() => {
     onSendingChange?.(sending);

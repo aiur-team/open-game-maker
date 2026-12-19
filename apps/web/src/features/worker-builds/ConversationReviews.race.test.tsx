@@ -88,10 +88,11 @@ it('uses chat media rules and keeps the review dialog scoped to this ticket', as
     path.includes('/commands') ? { commands: [rich] } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
   );
   showReviews();
-  const video = await screen.findByRole('button', { name: 'First' });
+  const video = await screen.findByRole('button', { name: 'Choose A: First' });
   expect(screen.getByRole('article', { name: 'Choose' })).toBeVisible();
-  expect(video.querySelector('video')).not.toBeNull();
-  expect(screen.getByRole('button', { name: 'Option B' }).querySelector('video, img')).toBeNull();
+  expect(video.querySelector('img')).not.toBeNull();
+  expect(screen.getByRole('button', { name: 'Choose B: Option B' })).toHaveTextContent('Option BB');
+  expect(screen.getByRole('button', { name: 'Choose B: Option B' }).querySelector('video, img')).toBeNull();
   expect(screen.queryByText(/https:\/\/example\.test/)).toBeNull();
   fireEvent.click(video);
   expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
@@ -115,8 +116,8 @@ it('captures prior ledger rows before sending even if a refresh completes while 
           : { rounds: [] },
   );
   const client = showReviews();
-  await screen.findByText('First', { selector: '.ogm-status-done' });
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  await screen.findByText('First', { selector: '.pill.done' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
   );
@@ -132,13 +133,13 @@ it('captures prior ledger rows before sending even if a refresh completes while 
   ];
   await act(() => client.refetchQueries({ queryKey: ['game-review-ledger', 'owner', 'g'] }));
   await waitFor(() => expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull());
-  expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2);
+  expect(screen.getAllByText('First', { selector: '.pill.done' })).toHaveLength(2);
   await act(async () => finish({ status: 'answered' }));
   await waitFor(() =>
     expect(readSessionCommands(scopedAnswerKey('owner', 'session'))[0]?.previousLedgerIds).toEqual(['old']),
   );
   await waitFor(() => expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull());
-  expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2);
+  expect(screen.getAllByText('First', { selector: '.pill.done' })).toHaveLength(2);
 });
 
 it('keeps the draft open and sends the refreshed decision version', async () => {
@@ -151,7 +152,7 @@ it('keeps the draft open and sends the refreshed decision version', async () => 
         : { rounds: [] },
   );
   const client = showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep this note' } });
   commands = [{ ...command, version: 3 }];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
@@ -178,7 +179,7 @@ it('releases both send locks when a history review fails and can be retried', as
     return { rounds: [] };
   });
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
   expect(
@@ -188,7 +189,7 @@ it('releases both send locks when a history review fails and can be retried', as
   ).toBeVisible();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Send choice' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
   expect(attempts).toBe(2);
 });
 
@@ -208,15 +209,15 @@ it('records the submitted version when a newer version arrives during the send',
           : { rounds: [] },
   );
   const client = showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
   await waitFor(() => expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(true));
   commands = [{ ...command, version: 3 }];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
   await act(async () => finish({}));
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
-  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('command-open');
+  expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
+  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('rv');
   expect(readSessionCommands(scopedAnswerKey('owner', 'session'))).toMatchObject([{ command: { version: 2 } }]);
 });
 
@@ -239,7 +240,7 @@ it.each([
     return { rounds: [] };
   });
   showReviews('j');
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Approve → Prototype' }));
   expect(
@@ -255,7 +256,7 @@ it.each([
   await waitFor(() => expect(close).toBeEnabled(), { timeout: 10_000 });
   fireEvent.click(close);
   await waitFor(() => expect(lock.result.current.sending).toHaveLength(0));
-  expect(await screen.findByText('Approved → Prototype', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('Approved → Prototype', { selector: '.pill.done' })).toBeVisible();
 });
 
 it('releases the send lock if the review closes before a pending advance response', async () => {
@@ -275,7 +276,7 @@ it('releases the send lock if the review closes before a pending advance respons
           : { rounds: [] },
   );
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
   act(() => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve → Prototype' }));
@@ -284,7 +285,7 @@ it('releases the send lock if the review closes before a pending advance respons
   expect(screen.queryByRole('dialog', { name: 'Needs Review' })).toBeNull();
   await act(async () => finish({ advanced: false }));
   await waitFor(() => expect(lock.result.current.sending).toHaveLength(0));
-  expect(await screen.findByText('Approved → Prototype', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('Approved → Prototype', { selector: '.pill.done' })).toBeVisible();
 });
 
 it('preserves the history ledger snapshot and other ticket answers while the dialog ledger is slow', async () => {
@@ -300,8 +301,8 @@ it('preserves the history ledger snapshot and other ticket answers while the dia
     return { rounds: [] };
   });
   showReviews();
-  await screen.findByText('First', { selector: '.ogm-status-done' });
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  await screen.findByText('First', { selector: '.pill.done' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   await waitFor(() => expect(ledgerReads).toBeGreaterThan(1));
   rememberScopedAnswer(
     'owner',
@@ -335,7 +336,7 @@ it('removes an open round when the same history round already has a verdict', as
         : { reviews: [] },
   );
   showReviews();
-  expect(await screen.findByText('Looks right', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('Looks right', { selector: '.pill.done' })).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Review for ticket 12' })).toBeNull();
 });
 
@@ -358,10 +359,10 @@ it('keeps an older decided round when a later ledger answer reuses its decision 
         : { reviews: [later] },
   );
   showReviews();
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
-  expect(
-    (await screen.findByText('Looks right', { selector: '.ogm-status-done' })).closest('.worker-review-answered'),
-  ).toHaveTextContent('Earlier round');
+  expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
+  expect((await screen.findByText('Looks right', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+    'Earlier round',
+  );
 });
 
 it('keeps a game decision with missing media pending without answer controls', async () => {
@@ -376,8 +377,31 @@ it('keeps a game decision with missing media pending without answer controls', a
           : { rounds: [] },
   );
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
   expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Send choice' })).toBeNull();
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
+});
+
+it('shows one row for a round whose verdict came from its own ledger answer', async () => {
+  const round = {
+    id: 'r',
+    ticket: '12',
+    question: 'Same question',
+    media: [],
+    decisionIds: ['d'],
+    verdict: 'approved',
+    postedAt: '2025-12-31T00:00:00Z',
+    verdictAt: '2026-01-01T00:00:05Z',
+  };
+  api.mockImplementation((path: string) =>
+    path.includes('review-rounds')
+      ? { rounds: [round] }
+      : path.includes('/commands')
+        ? { commands: [] }
+        : { reviews: [oldAnswer] },
+  );
+  showReviews();
+  expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
+  expect(screen.queryByText('Same question')).toBeNull();
 });

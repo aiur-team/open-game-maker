@@ -64,7 +64,7 @@ export function ResourceValues({
 }
 
 // No still: a gradient from the work card palette, fixed per task (workcard.css .wk-ph g0..g11).
-function placeholder(id: string) {
+export function workPlaceholder(id: string) {
   let hash = 0;
   for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) % 997;
   return `wk-img wk-ph g${hash % 12}`;
@@ -76,7 +76,7 @@ export function TaskRow({ task }: { task: ResourceTask }) {
       {task.imageUrl ? (
         <img className="wk-img" src={task.imageUrl} alt="" />
       ) : (
-        <span className={placeholder(task.id)} aria-hidden="true" />
+        <span className={workPlaceholder(task.id)} aria-hidden="true" />
       )}
       <div className="grow wk-t">
         <div className="t">{task.title}</div>

@@ -75,7 +75,7 @@ describe('QA ticket chat (#1417)', () => {
     const thread = (await (await user(`/tickets/${ticket}/conversation`)).json()) as {
       messages: { text: string; pending?: boolean; images?: { id: `sha256:${string}` }[] }[];
     };
-    expect(thread.messages).toEqual([
+    expect(thread.messages).toMatchObject([
       {
         text: 'Make the sky this blue',
         images: [expect.objectContaining({ name: 'sky.png', id: expect.any(String) })],

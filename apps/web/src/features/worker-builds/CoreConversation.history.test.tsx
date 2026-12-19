@@ -69,7 +69,7 @@ function show() {
 
 async function openPick(question = 'Which?') {
   fireEvent.click(
-    within(await screen.findByRole('article', { name: question })).getByRole('button', { name: 'First' }),
+    within(await screen.findByRole('article', { name: question })).getByRole('button', { name: 'Choose A: First' }),
   );
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
@@ -95,9 +95,9 @@ it('renders persisted core choices and only this ticket and daemon’s open deci
     ],
   );
   const view = show();
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toHaveClass('ogm-status-done');
-  expect(screen.getByText('Second', { selector: '.ogm-status-done' })).toHaveClass('ogm-status-done');
-  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('command-open');
+  expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveClass('ogm-status-done');
+  expect(screen.getByText('Second', { selector: '.ogm-status-done, .pill.done' })).toHaveClass('ogm-status-done');
+  expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('rv');
   expect(screen.getAllByRole('article', { name: 'Which?' })).toHaveLength(1);
   principal.sessionId = 'new-session';
   view.rerender(
@@ -105,8 +105,8 @@ it('renders persisted core choices and only this ticket and daemon’s open deci
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  await screen.findByText('First', { selector: '.ogm-status-done' });
-  expect(screen.queryByText('Second', { selector: '.ogm-status-done' })).toBeNull();
+  await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' });
+  expect(screen.queryByText('Second', { selector: '.ogm-status-done, .pill.done' })).toBeNull();
 });
 
 it('keeps an answer in core ticket history when the open command disappears during refresh', async () => {
@@ -114,11 +114,15 @@ it('keeps an answer in core ticket history when the open command disappears duri
   const view = show();
   await openPick();
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  await waitFor(() => expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(2),
+  );
   expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull();
   view.unmount();
   show();
-  await waitFor(() => expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(2),
+  );
   expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull();
 });
 
@@ -140,10 +144,12 @@ it('retains an in-flight core answer when both feeds refresh before the response
   expect(screen.getByRole('article', { name: 'Which?' })).toBeVisible();
   messages.push({ ...message, review: { decisionId: 'd', version: 2, selectedLabel: 'First' } });
   await act(() => view.client.refetchQueries({ queryKey: ['ticket-conversation', 'owner', 'core:pc', '12'] }));
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
   expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull();
   await act(async () => finish());
-  await waitFor(() => expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(1),
+  );
   expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull();
 });
 
@@ -169,8 +175,8 @@ it('does not carry an in-flight answer into another session with the same decisi
   );
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
-  expect(screen.queryByText('First', { selector: '.ogm-status-done' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'First' })).toBeEnabled();
+  expect(screen.queryByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Choose A: First' })).toBeEnabled();
 });
 
 it('keeps a just-answered core choice in memory when session storage is unavailable', async () => {
@@ -183,11 +189,13 @@ it('keeps a just-answered core choice in memory when session storage is unavaila
   });
   await openPick();
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
   await waitFor(() => expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull());
   await openPick('Another choice?');
   fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  await waitFor(() => expect(screen.getAllByText('First', { selector: '.ogm-status-done' })).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(2),
+  );
 });
 
 it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopening the %s', async (destination) => {
@@ -215,12 +223,14 @@ it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopenin
         />
       </QueryClientProvider>,
     );
-  const button = destination === 'ticket' ? 'First' : 'Pick A: First';
+  const button = destination === 'ticket' ? 'Choose A: First' : 'Pick A: First';
   expect(await screen.findByRole('button', { name: button })).toBeDisabled();
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
   expect(
-    await screen.findByText(destination === 'ticket' ? 'First' : 'Picked First', { selector: '.ogm-status-done' }),
+    await screen.findByText(destination === 'ticket' ? 'First' : 'Picked First', {
+      selector: '.ogm-status-done, .pill.done',
+    }),
   ).toBeVisible();
   expect(screen.queryByRole('button', { name: button })).toBeNull();
 });
@@ -235,8 +245,8 @@ it('does not guess a picked choice for an ambiguous persisted core review', asyn
   );
   show();
   const ambiguous = await screen.findByText('Creator review: complex answer');
-  expect(within(ambiguous).queryByText('First', { selector: '.ogm-status-done' })).toBeNull();
-  expect(await screen.findByText('First', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(within(ambiguous).queryByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeNull();
+  expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
 });
 
 it('keeps missing and unsupported playable core decisions pending without answer controls', async () => {
@@ -258,10 +268,10 @@ it('keeps missing and unsupported playable core decisions pending without answer
   show();
   const missingCard = await screen.findByRole('article', { name: 'Missing media?' });
   const playableCard = screen.getByRole('article', { name: 'Playable?' });
-  fireEvent.click(within(playableCard).getByRole('button', { name: 'First' }));
+  fireEvent.click(within(playableCard).getByRole('button', { name: 'Choose A: First' }));
   expect(screen.getByText('The playable preview is unavailable.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Send choice' })).toBeNull();
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Close' }));
-  fireEvent.click(within(missingCard).getByRole('button', { name: 'First' }));
+  fireEvent.click(within(missingCard).getByRole('button', { name: 'Choose A: First' }));
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
 });

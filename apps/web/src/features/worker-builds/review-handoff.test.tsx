@@ -90,8 +90,8 @@ it('sends the selected option and note together and opens its ticket conversatio
       }),
     ),
   );
-  const picked = await screen.findByText('Blue', { selector: '.ogm-status-done' });
-  expect(picked.closest('.worker-review-answered')).toHaveTextContent('Which?');
+  const picked = await screen.findByText('Blue', { selector: '.pill.done' });
+  expect(picked.closest('.past')).toHaveTextContent('Which?');
   // The PR 3149 ticket chat shows progress in its header; it has no separate Working line.
   expect(screen.queryByText('Working')).toBeNull();
   expect(screen.getByText('I will adjust it.')).toBeVisible();

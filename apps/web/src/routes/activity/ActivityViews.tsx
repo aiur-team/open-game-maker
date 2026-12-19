@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   GlassButton,
   GlassPane,
@@ -16,6 +16,7 @@ import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/in
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount, relatedEntries } from './activity-order';
 
+export { useActivityDesktop } from '../../features/worker-builds/useActivityDesktop';
 export type ActivityEntry = {
   key: string;
   gameId: string;
@@ -42,18 +43,6 @@ export function statusTone(entry: ActivityEntry) {
   if (entry.status === 'Stopped' || entry.status === 'Failed') return 'fail';
   if (entry.bucket === 'closed') return entry.status === 'Done' ? 'done' : 'wait';
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
-}
-
-const wideViewport = '(min-width: 1000px)';
-const isActivityDesktop = () => window.matchMedia?.(wideViewport).matches ?? false;
-const watchDesktop = (onChange: () => void) => {
-  const media = window.matchMedia?.(wideViewport);
-  media?.addEventListener?.('change', onChange);
-  return () => media?.removeEventListener?.('change', onChange);
-};
-
-export function useActivityDesktop() {
-  return useSyncExternalStore(watchDesktop, isActivityDesktop, () => false);
 }
 
 function ActivityStatus({ entry }: { entry: ActivityEntry }) {

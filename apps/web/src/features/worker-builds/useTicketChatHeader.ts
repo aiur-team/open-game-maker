@@ -23,10 +23,15 @@ export function useTicketChatHeader(target: ConversationTarget, creatorId: strin
     ...options,
     queryKey: ['ticket-chat-detail', creatorId, base, activity],
     queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
+    refetchInterval: 30_000,
   });
   const stages = workflow.isFetchedAfterMount && workflow.isSuccess ? workflow.data.workflow?.stages : undefined;
+  const loaded = detail.isFetchedAfterMount && detail.isSuccess ? detail.data : undefined;
   return {
+    stages,
+    detail: loaded,
     percent: stages?.some((stage) => stage.status !== 'skipped') ? workflowPercent(stages) : undefined,
-    issueUrl: (detail.isFetchedAfterMount && detail.isSuccess && detail.data.issueUrl) || undefined,
+    image: loaded?.media?.find(({ kind }) => kind === 'image')?.blobId,
+    issueUrl: loaded?.issueUrl || undefined,
   };
 }

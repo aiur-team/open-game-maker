@@ -1,0 +1,366 @@
+/* Ticket decision history, copied from docs/design/ux-canvas/project/TicketChatHistory.dc.html (CSS lines 17-30) and
+   TicketChatHistoryDesktop.dc.html (CSS line 16), with Activity.dc.html lines 152-181 (.tk-scrim, .tkm*, .prl, .wph,
+   .minirow) and glass.css's .h2, .num, .pane.strong and .pill. Inside .ogm-board (glass-board.css). */
+
+/* A row or card in the app's thread: it takes the board's tokens and adds no box of its own. */
+.ogm-board.history-part {
+  display: contents;
+}
+.ogm-board .h2 {
+  margin: 0;
+  font: 600 24px/1.15 var(--display);
+}
+.ogm-board .num {
+  font: 700 20px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.ogm-board .pane.strong {
+  background: var(--glass-fill-strong);
+}
+.ogm-board .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: var(--dark);
+  font: 800 12px/1 var(--body);
+  white-space: nowrap;
+}
+.ogm-board .pill.work {
+  background: var(--blue);
+}
+.ogm-board .pill.you {
+  background: var(--orange);
+}
+.ogm-board .pill.done {
+  background: var(--green);
+}
+.ogm-board .pill.fail {
+  background: var(--red);
+}
+.ogm-board .pill.wait {
+  background: var(--ticket-art-1);
+  color: var(--ink);
+}
+
+/* TicketChatHistory.dc.html lines 17-25 and 30 */
+.history-part .past,
+.history-part .rv {
+  flex: none;
+  color: var(--ink);
+}
+.history-part .past .pill {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 24px;
+  text-overflow: ellipsis;
+}
+.history-part .rv {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 22px;
+  box-shadow: var(--ticket-art-2);
+}
+.history-part .rv-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.history-part .rv-hd b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 17px/1.25 var(--display);
+}
+/* The board's one 150px row, repeated when a decision has more than two choices. */
+.history-part .rv-ab {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 150px;
+  gap: 10px;
+}
+.history-part .choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--night-3);
+  color: var(--ink-2);
+}
+.history-part .choice[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--orange),
+    0 16px 40px -12px var(--orange);
+}
+.history-part .choice .k {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 18px var(--display);
+  color: var(--dark);
+  background: var(--gloss), var(--ink);
+}
+.history-part .choice[aria-pressed='true'] .k {
+  background: var(--gloss), var(--orange);
+}
+.history-part .choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* A choice with no picture shows its words, clear of the letter. */
+.history-part .choice-label {
+  max-height: 100%;
+  overflow: hidden;
+  padding: 52px 12px 12px;
+  overflow-wrap: anywhere;
+}
+.history-part .rv-ft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  min-height: 48px;
+  border-radius: 24px;
+  background: var(--ticket-art-3);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.history-part .rv-ft input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: 600 15px var(--body);
+  color: var(--ink);
+}
+.history-part .rv-ft input::placeholder {
+  color: var(--faint);
+}
+
+/* The phone board is `.g.phone.rim` (glass.css lines 235-244); the desktop window has no rim class. */
+.history-part:not(.tkm *) {
+  --gloss: var(--ogm-glass-gloss);
+}
+.history-part:not(.tkm *) .pane::before,
+.history-part:not(.tkm *) .orb::after {
+  background: var(--resources-art-5);
+}
+.history-part:not(.tkm *) .orb {
+  border-color: transparent;
+}
+.history-part:not(.tkm *) .orb::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask: var(--resources-art-2);
+  -webkit-mask-composite: xor;
+  mask: var(--resources-art-3);
+}
+
+/* The desktop window: TicketChatHistoryDesktop.dc.html over Activity.dc.html's ticket modal. */
+.ogm-glass-scrim.job-conversation-backdrop:has(> .tkm) {
+  display: block;
+  padding: 0;
+  background: color-mix(in srgb, color-mix(in srgb, var(--ogm-ground-night) 68%, black) 62%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ogm-board.tkm {
+  position: absolute;
+  inset: 50px 120px;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 30px;
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--ogm-component-pane-shadow);
+}
+.ogm-glass-sheet.ogm-board.tkm::before {
+  display: block;
+  background: var(--resources-art-1);
+}
+.tkm-h {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 14px 14px;
+  border-bottom: 1px solid var(--access-art-51);
+}
+.tkm-h .th {
+  display: block;
+  width: 104px;
+  height: 60px;
+  flex: none;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.tkm-h .tt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ogm-board .tkm-h .tt h2 {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.tkm-h .tt h2 span {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 18px;
+}
+.tkm-h .meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font: 700 13px var(--body);
+}
+.tkm-h .meta .num {
+  color: var(--blue);
+  font-size: 16px;
+}
+.tkm-h .tkm-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ogm-board a.prl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: var(--gloss), var(--ticket-art-4);
+  color: var(--green);
+  font: 800 14px var(--body);
+}
+.tkm-b {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+.tkm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  overflow: hidden auto;
+  border-right: 1px solid var(--access-art-51);
+}
+.tkm-side > * {
+  flex: none;
+}
+.tkm-side .wph {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wph li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+}
+.wph li .n {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px var(--body);
+}
+.wph li small {
+  color: var(--muted);
+  font: 700 12px var(--body);
+}
+.wph li.cur {
+  background: var(--ticket-art-5);
+}
+.wph li.todo .n {
+  color: var(--muted);
+}
+.wph .ic {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 11px;
+}
+.wph li.done .ic {
+  background: var(--ticket-art-6);
+  color: var(--green);
+}
+.wph li.cur .ic {
+  background: var(--blue);
+  box-shadow: 0 0 12px -2px var(--blue);
+}
+.wph li.todo .ic {
+  box-shadow: inset 0 0 0 2px var(--ticket-art-7);
+}
+.ogm-board .tkm-side .minirow {
+  gap: 10px;
+}
+.tkm-side .minirow .t {
+  font-size: 15px;
+}
+.tkm-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The app's thread and composer in the board's `.thread` and `.foot`. */
+.ogm-board.tkm .tkm-chat .build-chat-messages {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 16px 20px 8px;
+}
+.ogm-board.tkm .tkm-chat .ogm-glass-message {
+  max-width: 70%;
+}
+.tkm-chat .rv,
+.tkm-chat .past {
+  width: 100%;
+  max-width: 732px;
+}
+.ogm-board.tkm .tkm-chat .ogm-glass-composer {
+  margin: 0 16px 16px;
+}

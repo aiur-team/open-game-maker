@@ -72,23 +72,23 @@ test('keeps pending and picked decisions in the ticket conversation history', as
   await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   const pending = conversation.getByRole('article', { name: command.question });
-  await expect(pending).toHaveClass(/command-open/);
-  await expect(pending.getByRole('button', { name: 'Blue forest' })).toHaveClass(/ogm-choice-picture/);
+  await expect(pending).toHaveClass(/\brv\b/);
+  await expect(pending.getByRole('button', { name: 'Choose A: Blue forest' })).toHaveClass(/\bchoice\b/);
   await pending.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('pending.png'), scale: 'css' });
-  await pending.getByRole('button', { name: 'Blue forest' }).click();
+  await pending.getByRole('button', { name: 'Choose A: Blue forest' }).click();
   const review = page.getByRole('dialog', { name: 'Needs Review' });
   await review.getByRole('button', { name: 'Pick A: Blue forest' }).click();
   await page.getByRole('dialog', { name: 'Pick A: Blue forest' }).getByRole('button', { name: 'Send choice' }).click();
-  const choice = conversation.locator('.ogm-status-done').filter({ hasText: 'Blue forest' });
+  const choice = conversation.locator('.past .pill.done').filter({ hasText: 'Blue forest' });
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(choice).toHaveCSS('height', '24px');
   await expect(choice).toHaveCSS('padding', '0px 10px');
   await expect(choice).toHaveText('Blue forest');
-  await expect(choice.locator('xpath=ancestor::*[contains(@class, "worker-review-answered")]')).toContainText(
+  await expect(choice.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " past ")]')).toContainText(
     command.question,
   );
-  await expect(conversation.locator('.ogm-status-done').filter({ hasText: 'Golden forest' })).toBeVisible();
+  await expect(conversation.locator('.past .pill.done').filter({ hasText: 'Golden forest' })).toBeVisible();
   await choice.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('decided.png'), scale: 'css' });
 });

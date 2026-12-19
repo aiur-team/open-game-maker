@@ -56,6 +56,14 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await openChat(page, baseURL!, 'Forest backdrop');
     const dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
+    if (size.width >= 1000) {
+      // The desktop window (TicketChatHistoryDesktop.dc.html) keeps the work phases beside the chat, with no tabs.
+      await expect(dialog.getByRole('list', { name: 'Work phases' })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Ticket' })).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      continue;
+    }
     await dialog.getByRole('button', { name: 'Ticket' }).click();
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();

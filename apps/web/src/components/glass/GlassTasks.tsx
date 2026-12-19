@@ -245,22 +245,37 @@ export function GlassTaskCard({
 }
 
 /** AppTaskScopes 91: an earlier round. */
-export function GlassTaskPast({ question, verdict, when }: { question: ReactNode; verdict?: string; when?: string }) {
+export function GlassTaskPast({
+  question,
+  verdict,
+  when,
+  image,
+}: {
+  question: ReactNode;
+  verdict?: string;
+  when?: string;
+  /** The picked still (TicketChatHistory.dc.html lines 60 and 62) in place of the tick. */
+  image?: string;
+}) {
   return (
     <div className="past well">
       <span className="past-icon" aria-hidden="true">
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+        {image ? (
+          <img src={image} alt="" />
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        )}
       </span>
       <span className="past-copy">
         <b>{question}</b>

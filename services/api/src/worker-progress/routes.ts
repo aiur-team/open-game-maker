@@ -44,7 +44,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { listTicketReviews } from '../reviews/store.js';
-import { ticketReplies } from './ticket-replies.js';
+import { pickNotes, ticketReplies } from './ticket-replies.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -53,13 +53,8 @@ const MessageBody = z.object({
 });
 const ticketChatKey = (gameId: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:${gameId}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
-function orderConversation<T extends { at?: string }>(messages: T[]): Omit<T, 'at'>[] {
-  return messages
-    .sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
-    .map(({ at, ...message }) => {
-      void at;
-      return message;
-    });
+function orderConversation<T extends { at?: string }>(messages: T[]): T[] {
+  return messages.sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0));
 }
 
 export const prefix = '/api/v1';
@@ -355,6 +350,7 @@ routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
         .join('\n'),
       at: review.at,
       actor: 'creator' as const,
+      decision: { id: review.id, notes: pickNotes(review) },
     }))
     .filter((review) => review.text);
   const rounds = deps.db
@@ -383,6 +379,7 @@ routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
         .join('\n'),
       at: round.verdictAt!,
       actor: 'creator' as const,
+      decision: { id: round.id, notes: round.notes ?? '' },
     }));
   const sent = await sentMessages(deps, key, game.id, resourceOrigin(deps.config, c.req.raw));
   const previews = deps.db

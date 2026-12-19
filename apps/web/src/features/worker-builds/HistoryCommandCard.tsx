@@ -1,24 +1,27 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { CommandCard } from '../build-chat/command-card';
-import { mediaKindOf, withoutLinks } from '../commands-inbox/review';
+import { useEffect, useRef, useState } from 'react';
+import { GlassDecision } from '../../components/glass';
+import { withoutLinks } from '../commands-inbox/review';
 import { useSession } from '../../lib/api/session';
 import type { CommandReviewCard } from './CommandReviewCard';
 import { ReviewInbox } from './ReviewInbox';
 import { commandSource, type ReviewCommand } from './review-command';
+import { optionImage } from './ticket-thread';
 import type { SentReview } from './useAnsweredReviews';
 
 type ReviewProps = Parameters<typeof CommandReviewCard>[0];
 export function HistoryCommandCard({
   command,
+  round,
   creatorId,
   onSend,
   onAnswered,
 }: Omit<ReviewProps, 'onSend'> & {
+  round?: number;
   onSend(command: ReviewCommand): ReviewProps['onSend'];
 }) {
-  const id = useId();
   const { data: session } = useSession();
-  const [optionId, setOptionId] = useState<string>();
+  const [choice, setChoice] = useState<{ optionId?: string }>();
+  const [note, setNote] = useState('');
   const dialogOpen = useRef(false);
   const releaseWarning = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
@@ -43,52 +46,33 @@ export function HistoryCommandCard({
       },
     };
   };
-  const mediaById = (optionId: string) => {
-    const media = command.options.find((option) => option.id === optionId)?.media;
-    if (!media || mediaKindOf(media) === 'audio') return undefined;
-    const hash = media.url.match(/\/blobs\/sha256\/([0-9a-f]{64})(?:[?#]|$)/u)?.[1];
-    if (!hash) return undefined;
-    const poster = media.poster?.match(/\/blobs\/sha256\/([0-9a-f]{64})(?:[?#]|$)/u)?.[1];
-    return {
-      media: {
-        id: `sha256:${hash}`,
-        width: media.width,
-        height: media.height,
-        ...(mediaKindOf(media) === 'video' ? { duration_ms: media.duration_ms ?? 0 } : {}),
-        ...(poster ? { poster_id: `sha256:${poster}` } : {}),
-      },
-    };
+  const open = (optionId?: string) => {
+    dialogOpen.current = true;
+    setChoice({ optionId });
   };
   return (
     <>
-      <CommandCard
-        message={{
-          id,
-          command: {
-            decision_id: command.decision_id,
-            question: withoutLinks(command.question) || withoutLinks(command.summary ?? command.title) || 'Decision',
-            options: command.options.map((option, index) => ({
-              id: option.id,
-              label: withoutLinks(option.label) || `Option ${String.fromCharCode(65 + index)}`,
-              media_id: option.id,
-            })),
-            recommend: command.recommend,
-            blocking: command.blocking,
-            status: 'open',
-          },
-        }}
-        mediaById={mediaById}
-        onAnswer={(id) => {
-          dialogOpen.current = true;
-          setOptionId(id);
-        }}
-      />
-      {optionId && (
+      <div className="history-part task-screen ogm-board">
+        <GlassDecision
+          round={round ? `Round ${round}` : 'Needs you'}
+          question={withoutLinks(command.question) || withoutLinks(command.summary ?? command.title) || 'Decision'}
+          options={command.options.map((option, index) => ({
+            id: option.id,
+            label: withoutLinks(option.label) || `Option ${String.fromCharCode(65 + index)}`,
+            image: optionImage(option),
+          }))}
+          selected={choice?.optionId}
+          note={{ value: note, maxLength: 2000, onChange: (event) => setNote(event.target.value) }}
+          onChoose={open}
+          onDictate={() => open()}
+        />
+      </div>
+      {choice && (
         <ReviewInbox
           reviews={[]}
           commands={[command]}
           initialCommand={command}
-          initialOptionId={optionId}
+          initialChoice={{ ...choice, note }}
           creatorId={creatorId}
           answerScope={{
             scope: 'chat',
@@ -103,7 +87,7 @@ export function HistoryCommandCard({
             dialogOpen.current = false;
             releaseWarning.current?.();
             releaseWarning.current = undefined;
-            setOptionId(undefined);
+            setChoice(undefined);
           }}
           onHistoryAnswered={onAnswered}
         />
