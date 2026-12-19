@@ -43,6 +43,8 @@ export type GameFrameOptions = GameFrameSource & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;
+  /** The asset CDN root (`https://…/`) the authenticated broker reads hashed blobs from first (#3307). */
+  assetCdnRoot?: string;
   gameId: string;
   buildId: string;
   /** A scoped preview capability, served outside the published-build service worker scope. */

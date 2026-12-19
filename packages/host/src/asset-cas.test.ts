@@ -84,8 +84,8 @@ async function load(build: string, paths: string[], limits: Parameters<typeof se
   const stop = serveAssetPort(port as unknown as MessagePort, 'game', build, limits);
   const bodies: Record<string, string> = {};
   // Like the SDK loader, the game asks for its plan before its files.
-  for (const path of ['assets/cache-plan.json', ...paths]) {
-    const id = `${build}-${path}`;
+  for (const [index, path] of ['assets/cache-plan.json', ...paths].entries()) {
+    const id = `${build}-${index}`;
     port.receive({ id, path });
     await vi.waitFor(() =>
       expect(port.postMessage.mock.calls.some(([message]) => message.id === id && message.status)).toBe(true),
@@ -282,4 +282,63 @@ it('downloads a kept plan again once it is a year old', async () => {
   fetched.length = 0;
   expect(await load('v1', ['game.js'])).toEqual({ 'game.js': 'run()' });
   expect(fetched).toEqual(['v1/assets/cache-plan.json']);
+});
+
+const CDN = 'https://cdn.example.test/';
+
+/** Serves `objects` (key → body, or a status) at `CDN`, and every other URL from the build server mock. */
+function serveCdn(objects: Record<string, string | number>) {
+  const nuc = vi.mocked(fetch);
+  const cdn: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.startsWith(CDN)) return nuc(url, init);
+      cdn.push(`${url.slice(CDN.length)} ${init?.credentials}`);
+      const body = objects[url.slice(CDN.length)];
+      if (typeof body !== 'string') return new Response(null, { status: body ?? 404 });
+      return new Response(body, { headers: { 'content-type': 'image/png' } });
+    }),
+  );
+  return cdn;
+}
+
+// #3307: hashed blobs come from the CDN, so a second device puts no load on the NUC; the NUC still answers whatever the
+// CDN cannot, and the device cache (#3009) keeps the verified bytes either way.
+it('reads planned shared blobs from the CDN without cookies, verifies and stores them, and keeps text on the NUC', async () => {
+  memoryCaches();
+  const tex = `a/${sha('texture')}.png`;
+  const script = `a/${sha('run()')}.js`;
+  const files = { [tex]: 'texture', [script]: 'run()', 'assets/level.bin': 'level' };
+  const fetched = serveBuilds({ v1: files });
+  const cdn = serveCdn({ [tex.slice(2)]: 'texture', [script.slice(2)]: 'run()' });
+  const paths = [tex, script, 'assets/level.bin'];
+
+  expect(await load('v1', paths, { cdnRoot: CDN })).toEqual(files);
+  expect(cdn).toEqual([`${tex.slice(2)} omit`]);
+  expect(fetched.splice(0)).toEqual(['v1/assets/cache-plan.json', `v1/${script}`, 'v1/assets/level.bin']);
+
+  cdn.length = 0;
+  expect(await load('v1', paths, { cdnRoot: CDN })).toEqual(files);
+  expect([...cdn, ...fetched]).toEqual([]);
+});
+
+it('falls back to the NUC when the CDN refuses, misses or sends bytes that are not the planned hash', async () => {
+  const store = memoryCaches();
+  const [refused, missing, wrong] = ['refused', 'missing', 'wrong'].map((text) => `a/${sha(text)}.png`);
+  const files = { [refused!]: 'refused', [missing!]: 'missing', [wrong!]: 'wrong' };
+  const fetched = serveBuilds({ v1: files });
+  const cdn = serveCdn({ [refused!.slice(2)]: 403, [wrong!.slice(2)]: 'tampered' });
+
+  expect(await load('v1', Object.keys(files), { cdnRoot: CDN })).toEqual(files);
+  expect(cdn).toHaveLength(3);
+  expect(fetched).toEqual(['v1/assets/cache-plan.json', ...Object.keys(files).map((path) => `v1/${path}`)]);
+  expect([...store.keys()].filter((key) => !key.includes('/plan/'))).toHaveLength(3);
+});
+
+it('refuses a CDN root that is not an https directory', () => {
+  for (const cdnRoot of ['http://cdn.example.test/', 'https://cdn.example.test/x', 'https://cdn.example.test/?a=1'])
+    expect(() => serveAssetPort(new Port() as unknown as MessagePort, 'game', 'v1', { cdnRoot })).toThrow(
+      'invalid asset CDN root',
+    );
 });

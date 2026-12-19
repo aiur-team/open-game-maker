@@ -2,6 +2,8 @@
  * App-origin content-addressed store for game files (#3009): one Cache Storage keyed by sha256, shared by every game
  * and version, so a reload or a new version downloads only hashes the device does not hold yet.
  */
+import { cdnKey, readCdnBlob } from './asset-cdn-read.js';
+
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
 const HASH = /^[0-9a-f]{64}$/u;
@@ -97,7 +99,15 @@ async function fetchWhole(
  * from that copy.
  */
 export function frameHashStore(
-  scope: { gameId: string; buildId: string; maxBytes: number; previewTicket?: string; liveTicket?: string },
+  scope: {
+    gameId: string;
+    buildId: string;
+    maxBytes: number;
+    previewTicket?: string;
+    liveTicket?: string;
+    /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
+    cdnRoot?: string;
+  },
   fetchFile: FetchFile,
 ) {
   // Review previews and live builds change in place; only immutable builds use the hash store.
@@ -142,6 +152,14 @@ export function frameHashStore(
       },
       release: () => saving || release(),
     };
+    const key = scope.cdnRoot ? cdnKey(path) : undefined;
+    if (key) {
+      const blob = await readCdnBlob(scope.cdnRoot + key, { hash, maxBytes: limit, size }, signal, progress);
+      if (blob) {
+        claim.save(blob.body, blob.type);
+        return { response: blobResponse(blob, range) };
+      }
+    }
     if (!range) return { claim };
     try {
       const blob = await fetchWhole({ path, size: size! }, headers, signal, fetchFile, progress);

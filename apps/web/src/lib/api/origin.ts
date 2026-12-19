@@ -23,6 +23,18 @@ export const apiOrigin = configuredOrigin(import.meta.env?.VITE_API_ORIGIN);
 /** Game bytes, media and blobs come from here, never through the app host's /api proxy (#3305). */
 export const assetOrigin = configuredOrigin(import.meta.env?.VITE_ASSET_ORIGIN, 'VITE_ASSET_ORIGIN');
 
+/** Hashed game blobs are read here before the NUC (#3307). Must end in `/`; unset, every byte comes from the NUC. */
+export const assetCdnRoot = configuredRoot(import.meta.env?.VITE_ASSET_CDN_ROOT);
+
+function configuredRoot(raw: string | undefined): string | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.href !== value || !url.pathname.endsWith('/') || url.search || url.username)
+    throw new TypeError('VITE_ASSET_CDN_ROOT must be an https URL ending in /');
+  return url.href;
+}
+
 const framePath = /^\/api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes)\//u;
 const passPath = /^\/(?:blobs\/|api\/v1\/artifacts\/(?:media|blob)\/)/u;
 
