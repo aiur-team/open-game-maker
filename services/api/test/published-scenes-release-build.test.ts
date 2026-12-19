@@ -1,0 +1,104 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { inspectGrant } from '../src/artifacts/grants.js';
+import { ensureMainBranch } from '../src/design/store.js';
+import { ids } from './budget/fixture.js';
+import { asUser, makeApp } from './helpers.js';
+import { checkout, cleanupSceneRoots, setup } from './scenes-fixture.js';
+
+afterEach(cleanupSceneRoots);
+
+const now = '2026-11-01T00:00:00.000Z';
+
+/* A publish that fails after its build step leaves main pointing at a tested build nobody released, while the play
+ * shell keeps framing the release. With the release gate off, the scene routes compared the framed build against
+ * main's and refused every player with 404 (Blobs on iPhone, #3485). */
+function setupFailedPublish() {
+  const deps = setup(checkout().root);
+  deps.config.artifactReleaseGate = false;
+  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+  ensureMainBranch(deps.sqlite, ids.game, { id: 'branch-1', now: new Date(now) });
+  for (const id of ['released', 'unreleased', 'other']) {
+    deps.db
+      .insert(schema.builds)
+      .values({
+        id,
+        gameId: ids.game,
+        branchId: 'branch-1',
+        gitSha: 'a'.repeat(40),
+        sdkVersion: '1',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'b'.repeat(64),
+        status: 'tested',
+        artifact: 'present',
+        artifactPath: id,
+        createdAt: now,
+      })
+      .run();
+    const dist = join(deps.config.gamesRoot, ids.game, id);
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, '.complete'), 'complete');
+  }
+  deps.db.update(schema.branches).set({ latestBuildId: 'unreleased' }).run();
+  deps.db
+    .insert(schema.overrideSnapshots)
+    .values({
+      id: 'snap-1',
+      gameId: ids.game,
+      branchId: 'branch-1',
+      buildId: 'released',
+      headRev: 1,
+      sha256: 'c'.repeat(64),
+      entriesJson: '[]',
+      entityOpsJson: '[]',
+      createdAt: now,
+    })
+    .run();
+  deps.db
+    .insert(schema.releases)
+    .values({
+      id: 'rel-1',
+      gameId: ids.game,
+      seq: 1,
+      version: '1.0.0',
+      buildId: 'released',
+      snapshotId: 'snap-1',
+      gitTag: 'dusk-helm/v1.0.0',
+      kind: 'publish',
+      predecessorReleaseId: null,
+      changelogJson: '{}',
+      publishedBy: ids.creator,
+      publishedAt: now,
+    })
+    .run();
+  deps.db.update(schema.games).set({ publishedReleaseId: 'rel-1' }).where(eq(schema.games.id, ids.game)).run();
+  return deps;
+}
+
+describe('player scene routes after a failed publish', () => {
+  it('grant scene access to the released build, keep main, and refuse any other build', async () => {
+    const deps = setupFailedPublish();
+    const { app } = await makeApp(deps);
+    const player = asUser(ids.other);
+    const base = `/api/v1/games/${ids.game}`;
+
+    for (const build of ['released', 'unreleased']) {
+      const access = await app.request(`${base}/scene-access?build=${build}`, { headers: player });
+      expect(access.status).toBe(200);
+      const { grant } = (await access.json()) as { grant: string };
+      expect(await inspectGrant(deps, grant, ids.game, build)).toMatchObject({ allowed: true, kind: 'player' });
+
+      const scenes = await app.request(`${base}/scenes?build=${build}`, { headers: player });
+      expect(scenes.status).toBe(200);
+      expect(await scenes.json()).toMatchObject({ scenes: [], grant: expect.any(String) });
+    }
+
+    expect((await app.request(`${base}/scene-access?build=other`, { headers: player })).status).toBe(404);
+    expect((await app.request(`${base}/scenes?build=other`, { headers: player })).status).toBe(404);
+  });
+});
