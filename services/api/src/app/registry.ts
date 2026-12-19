@@ -56,6 +56,8 @@ export type ChatJob = {
   kind: JobKind;
   state: JobState;
   aiur: { daemonSlug: string; ticket: string } | null;
+  // Set when the work runner filed the job's ticket (#3432): its messages go there instead of to a daemon.
+  work?: import('@ogm/contracts').WorkRef;
 };
 export interface ChatJobDirectory {
   get(jobId: string): Promise<ChatJob | null>;

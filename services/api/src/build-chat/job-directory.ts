@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { ChatJob, ChatJobDirectory } from '../app/registry.js';
 import { daemonRowForGame, daemonRowForRepo } from '../jobs/daemons.js';
+import { isWorkBacked } from '../jobs/repo.js';
 
 const ACTIVE_CHAT_STATES: JobState[] = ['filed', 'running', 'paused_budget'];
 
@@ -15,6 +16,7 @@ type ChatJobRow = {
   state: JobState;
   daemonSlug: string | null;
   issueNumber: number | null;
+  repo: string | null;
 };
 
 function toChatJob(row: ChatJobRow): ChatJob {
@@ -41,6 +43,7 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
     kind: schema.jobs.kind,
     state: schema.jobs.state,
     issueNumber: schema.jobs.aiurIssueNumber,
+    repo: schema.jobs.aiurRepo,
   };
 
   const withDaemon = (row: Omit<ChatJobRow, 'daemonSlug'>): ChatJobRow => ({
@@ -51,7 +54,14 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
   return {
     async get(jobId) {
       const row = db.select(selection).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
-      if (row) return toChatJob(withDaemon(row));
+      if (row) {
+        const job = toChatJob(withDaemon(row));
+        return row.repo &&
+          row.issueNumber !== null &&
+          isWorkBacked(db, { aiurRepo: row.repo, aiurIssueNumber: row.issueNumber })
+          ? { ...job, work: { repo: row.repo, issue: row.issueNumber } }
+          : job;
+      }
       if (!jobId.startsWith('draft:')) return null;
       const draft = db
         .select()

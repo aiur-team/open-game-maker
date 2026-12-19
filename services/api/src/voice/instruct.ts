@@ -21,6 +21,7 @@ import { gameDrafts } from '../new-game/drafts.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { voiceActor } from './access.js';
 import { deliverTicketInstruction } from './ticket.js';
+import { sendBuildInstruction } from './build-delivery.js';
 
 type Delivery = { promise: Promise<InstructResponse>; expiresAt: number };
 
@@ -67,9 +68,8 @@ async function deliverBuild(deps: AppDeps, request: InstructRequest): Promise<'d
   const chatId = `m_${stableUuid(`${targetKey(target)}:${request.idempotency_key}`)}`;
   if (getChatRow(deps.sqlite, chatId)) return 'delivered';
 
-  const aiur = await deps.aiurClientForGame(row.gameId);
   if (!voiceActor(deps.db, target)) throw new Error('voice access revoked');
-  await aiur.message(target.ticket, request.text, request.idempotency_key);
+  await sendBuildInstruction(deps, row, request, chatId);
   const { inserted } = insertChatRow(deps.sqlite, {
     id: chatId,
     jobId: row.id,

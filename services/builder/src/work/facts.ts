@@ -19,7 +19,7 @@ function agentStates(labels: string[]): string[] {
 }
 
 /** Map one issue and its linked PR to V1's wire states: todo/queued are Open, a worker's states are Active. */
-export function workFacts(issue: IssueView, pr?: { number: number; merged: boolean }): WorkFacts {
+export function workFacts(issue: IssueView, pr?: WorkFacts['pr']): WorkFacts {
   const states = agentStates(issue.labels);
   const holds = issue.labels.filter((label) => {
     const lower = label.toLowerCase();
