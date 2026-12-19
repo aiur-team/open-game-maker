@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { APP_FIXTURES } from '../src/look/parity-app-fixtures.js';
+import { LOGO_FIXTURES } from '../src/look/parity-app-logo.js';
 
 it("reaches NgLogo's sample state: the opening request waits, the creator's message gets the board word marks", () => {
-  const fixture = APP_FIXTURES['new-game-logo']!;
+  const fixture = LOGO_FIXTURES['new-game-logo']!;
   const answer = fixture.post['/api/v1/new-game/logos'] as (body: unknown) => {
     id: string;
     status: string;
@@ -32,7 +32,7 @@ it("reaches NgLogo's sample state: the opening request waits, the creator's mess
         ),
         `${name}-${width}`,
       ).toBe(true);
-  expect(APP_FIXTURES['new-game-logo-typed']?.head).toBe(fixture.head);
+  expect(LOGO_FIXTURES['new-game-logo-typed']?.head).toBe(fixture.head);
   // Kevin, 2026-12-19 removed the fonts dialog, so no fixture opens it.
-  expect(APP_FIXTURES['new-game-logo-fonts']).toBeUndefined();
+  expect(LOGO_FIXTURES['new-game-logo-fonts']).toBeUndefined();
 });

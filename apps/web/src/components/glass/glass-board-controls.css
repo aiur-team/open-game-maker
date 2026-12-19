@@ -48,7 +48,7 @@
   overflow: hidden;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
 
 .g button,
@@ -112,7 +112,7 @@
   min-height: 52px;
   padding: 0 22px;
   border-radius: var(--r-pill);
-  font: 600 18px/1 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
   border: 1px solid transparent;
   background: var(--gloss), var(--card-fill-hi);
@@ -127,7 +127,7 @@
 
 .g .btn.lg {
   min-height: 68px;
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
   padding: 0 32px;
 }
 
@@ -153,7 +153,7 @@
 }
 
 .g .field label {
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -169,7 +169,7 @@
   box-shadow: var(--input-shadow);
   background: var(--field-fill);
   color: var(--ink);
-  font: 600 16px var(--body);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);
   outline: none;
   width: 100%;
 }

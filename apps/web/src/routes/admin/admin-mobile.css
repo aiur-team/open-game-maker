@@ -54,7 +54,7 @@
   .admin-table td::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--ogm-text-scale, 1));
     font-weight: 900;
     letter-spacing: 0.07em;
     text-align: left;

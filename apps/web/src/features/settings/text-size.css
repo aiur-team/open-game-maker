@@ -8,10 +8,10 @@
   border-radius: var(--ogm-component-row-radius);
   background: var(--ogm-component-row-fill);
   color: var(--ogm-ink-muted);
-  font: 700 14px/1 var(--ogm-font-display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
 }
 .text-size > span:last-child {
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 .text-size > .ogm-glass-slider {
   flex: 1;

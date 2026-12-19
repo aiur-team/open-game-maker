@@ -61,6 +61,14 @@ describe('ticket detail', () => {
     expect(read.timeline[0]?.at).toBeNull();
   });
 
+  it('selects the repository when reading a ticket from a shared daemon', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json(detail));
+    await createAiurClient(daemon, fetchImpl).ticketDetail('644', undefined, { project: 'fixture/shared' });
+    expect(fetchImpl.mock.calls[0]![0]).toBe(
+      'http://127.0.0.1:4000/api/v1/tickets/644/detail?project=fixture%2Fshared',
+    );
+  });
+
   it('fetches a listed media file from this ticket’s media route', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

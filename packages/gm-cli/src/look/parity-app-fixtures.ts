@@ -1,120 +1,144 @@
+import { LOGO_FIXTURES } from './parity-app-logo.js';
+
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
-type Mock = unknown | ((body: unknown) => unknown);
-type AppFixture = {
-  head: string;
-  /** POST and GET API mocks by path; a function answers from the request's JSON body. */
-  post: Record<string, Mock>;
-  get?: Record<string, unknown>;
-  arrive(page: Page): Promise<void>;
+
+/** GET responses (or `POST <path>`) every closed app fixture serves: a signed-in creator with nothing in flight. */
+const BASE_MOCKS: Record<string, unknown> = {
+  '/auth/get-session': {
+    user: { id: 'u1', name: 'Kim', email: 'kim@example.com' },
+    session: { id: 's1', userId: 'u1', expiresAt: '2099-01-01T00:00:00.000Z' },
+  },
+  '/auth/providers': { providers: ['magic-link', 'passkey'] },
+  '/api/v1/me': { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' },
+  '/api/v1/github/connection': { connected: true, login: 'kim' },
+  '/api/catalog/style-families': [],
+  '/api/catalog/audio-styles': { families: [] },
+  '/api/v1/games': { games: [] },
+  '/api/v1/me/commands': { commands: [], question_sessions: [] },
+  '/api/v1/me/core-commands': { commands: [], targets: [] },
+  '/api/v1/me/tasks': { tasks: [], incomplete: false },
+  '/api/v1/me/executor/thread': {},
+  '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
+  '/api/v1/notifications': [],
+  '/api/v1/budget/status': {
+    units: 1.2,
+    label: 'coins',
+    remainingPercent: 40,
+    unitLabel: 'coins',
+    resetsAt: '2026-12-03T09:00:00.000Z',
+    freeSlots: { new_game: 1, edit: 1 },
+    queued: [],
+  },
 };
 
-const font = (id: string, family: string) => ({
-  id,
-  title: family,
-  kind: 'font',
-  pack: { id: 'parity', title: 'Parity fonts' },
-  license: 'OFL',
-  aiGenerated: false,
-  rights: { uses: ['in-game'], attribution: null },
-  font: { family, weight: 400, italic: false, categories: [] },
-  previews: { source: `/fonts/${id}.ttf` },
-});
-
-/** NgLogo's sample state: the creator's message with liked and disliked font chips, then two word marks. */
-const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
-/**
- * The board draws its word marks as live text at each slot's size, so each slot gets its own image, rendered from the
- * board's `.lgo-t a` / `.lgo-t d` at that slot's content box (whole pixels, 1x) and shown unscaled.
- * ponytail: rendered for the 390 and 1440 boards only; other widths scale the nearer set.
- */
-const WORD_MARKS = '/apps/web/design-parity/new-game-logo';
-async function showBoardWordMarks(page: Page) {
-  const width = (page.viewportSize()?.width ?? 390) >= 1024 ? 1440 : 390;
-  await page.evaluate(
-    ({ dir, width }) => {
-      const preview = document.querySelectorAll<HTMLImageElement>("[data-part='logo-preview'] img");
-      const options = document.querySelectorAll<HTMLImageElement>('.ogm-logo-option img');
-      const slots = [
-        ...Array.from(preview, (img) => [img, 'a-preview'] as const),
-        ...Array.from(options, (img, index) => [img, `${'ad'[index]}-option`] as const),
-      ];
-      return Promise.all(
-        slots.map(([img, name]) => {
-          img.src = `${dir}/cozy-adventure-${name}-${width}.png`;
-          return img.decode();
-        }),
-      );
-    },
-    { dir: WORD_MARKS, width },
-  );
+export function appMocks(fixture: string): Record<string, unknown> {
+  if (fixture === 'new-game') return BASE_MOCKS;
+  const logo = Object.hasOwn(LOGO_FIXTURES, fixture) ? LOGO_FIXTURES[fixture]! : undefined;
+  if (logo) {
+    const posts = Object.entries(logo.post).map(([path, mock]) => [`POST ${path}`, mock]);
+    return { ...BASE_MOCKS, ...logo.get, ...Object.fromEntries(posts) };
+  }
+  if (fixture === 'ticket-chat') return { ...BASE_MOCKS, ...TICKET_CHAT_MOCKS };
+  throw new Error(`unknown app capture fixture: ${fixture}`);
 }
-const logoBoard: AppFixture = {
-  head: '.new-logo-head',
-  post: {
-    // The opening request stays pending (its progress line hides once the creator writes); the message gets the logos.
-    '/api/v1/new-game/logos': (body: unknown) =>
-      (body as { messages?: string[] } | null)?.messages?.length
-        ? {
-            id: 'ready',
-            status: 'ready',
-            options: ['a', 'd'].map((style, index) => ({
-              index,
-              url: `${WORD_MARKS}/cozy-adventure-${style}-option-390.png`,
-              meta: { aiGenerated: true, source: 'parity fixture' },
-            })),
-          }
-        : { id: 'first', status: 'pending', options: [] },
+
+/** The ticket chat board (TicketChat.dc.html): a running build's Messages tab, opened from Activity. */
+const game = 'g_parity';
+const at = '2026-12-01T11:00:00.000Z';
+const stage = (id: string, lane: string, kind: string, status: string, needs: string[] = []) => ({
+  id,
+  lane,
+  kind,
+  status,
+  needs,
+  round: status === 'pending' ? null : 1,
+});
+const messages = [
+  { actor: 'agent', text: 'Round 2 is up.' },
+  { actor: 'creator', text: 'Make the bend wider near the camp' },
+  { actor: 'agent', text: 'I’ll widen the bend and adjust the trees.' },
+];
+
+const TICKET_CHAT_MOCKS: Record<string, unknown> = {
+  '/api/v1/games': { games: [{ id: game, ownerId: 'u1', title: 'Forest', repo: null, createdAt: at }] },
+  [`/api/v1/games/${game}/workers`]: {
+    workers: [{ ticket: '12', title: 'Forest road', percent: 55, etaSeconds: null }],
   },
-  get: {
-    '/api/v1/new-game/logos/first': { id: 'first', status: 'pending', options: [] },
-    '/api/catalog/assets': {
-      assets: [font('lilita', 'Lilita One'), font('cinzel', 'Cinzel Decorative'), font('luckiest', 'Luckiest Guy')],
-      nextCursor: null,
+  [`/api/v1/games/${game}/build-order`]: { features: [] },
+  [`/api/v1/games/${game}/tickets/completed`]: { tickets: [] },
+  [`/api/v1/games/${game}/tickets/12/detail`]: {
+    ticket: '12',
+    title: 'Forest road',
+    status: 'working',
+    phase: 'work',
+    running: true,
+    activity: null,
+    summary: null,
+    issueUrl: null,
+    pr: null,
+    mediaPending: 0,
+    media: [],
+    timeline: [],
+  },
+  [`/api/v1/games/${game}/tickets/12/conversation`]: {
+    workerState: 'running',
+    workerUnavailable: false,
+    messages: messages.map((message, index) => ({ id: `${index}`, ...message })),
+  },
+  [`/api/v1/games/${game}/tickets/12/workflow`]: {
+    workflow: {
+      title: 'Forest road',
+      interpretation: null,
+      request: 'Make the road bend wider near the camp',
+      stages: [
+        stage('mock', 'request', 'work', 'completed'),
+        stage('implementation', 'request', 'work', 'running', ['mock']),
+        stage('implementation_review', 'request', 'gate', 'pending', ['implementation']),
+      ],
     },
   },
-  async arrive(page) {
-    await page.getByRole('group', { name: 'Fonts' }).getByRole('button', { name: 'Lilita One' }).click();
-    await page.getByRole('textbox', { name: 'Describe your logo' }).fill(LOGO_MESSAGE);
-    await page.getByRole('button', { name: 'Generate', exact: true }).click();
-    await page
-      .locator('button[aria-label="Logo option 1"][aria-pressed="true"]')
-      .waitFor({ state: 'visible', timeout: 10_000 });
-    await showBoardWordMarks(page);
-    await page.mouse.move(0, 0);
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  },
+  [`/api/v1/games/${game}/tickets/12/timeline`]: { timeline: [] },
+  [`/api/v1/games/${game}/tickets/12/commands`]: { commands: [] },
+  [`/api/v1/games/${game}/tickets/12/previews`]: { previews: [] },
+  [`/api/v1/games/${game}/tickets/12/review-rounds`]: { rounds: [] },
+  '/api/v1/jobs': { jobs: [] },
+  [`/api/v1/games/${game}/commands`]: { commands: [] },
+  [`/api/v1/games/${game}/previews`]: { previews: [] },
+  [`/api/v1/games/${game}/review-rounds`]: { rounds: [] },
+  [`/api/v1/games/${game}/reviews`]: { reviews: [] },
+  [`/api/v1/games/${game}/branches`]: { branches: [] },
+  [`/api/v1/games/${game}/editor/scenes`]: { scenes: [] },
+  '/api/v1/energy': { level: 'limited', preference: 'balanced', windows: [], services: [] },
+  // A probe only: the capture never starts a call, so the socket URL is never opened.
+  'POST /api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
 };
 
-/** Per fixture: the element that shows the route has rendered, API mocks, and the steps to the artboard's state. */
-export const APP_FIXTURES: Record<string, AppFixture> = {
-  'new-game': {
-    head: '.new-game-head',
-    post: {},
-    async arrive(page) {
-      for (const name of ['Adventure', 'RPG']) {
-        const button = page.getByRole('button', { name, exact: true });
-        await button.waitFor({ state: 'visible', timeout: 10_000 });
-        await button.evaluate((element) => (element as HTMLElement).click());
-        await page.waitForFunction(
-          (label) =>
-            Array.from(document.querySelectorAll('button')).some(
-              (element) => element.textContent?.trim() === label && element.getAttribute('aria-pressed') === 'true',
-            ),
-          name,
-          { timeout: 10_000 },
-        );
-      }
-    },
-  },
-  'new-game-logo': logoBoard,
-  /* NgLogo with a draft in the composer (board state "typed"). */
-  'new-game-logo-typed': {
-    ...logoBoard,
-    async arrive(page) {
-      await logoBoard.arrive(page);
-      await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Make it gold');
-      await page.getByRole('textbox', { name: 'Describe your logo' }).blur();
-    },
-  },
-};
+/** Menu, Activity, the running ticket, its Details, then Conversation: the path a creator takes. */
+export async function openTicketChat(page: Page): Promise<void> {
+  const timeout = { timeout: 30_000 };
+  await page.locator('button[aria-label="Menu"]').click(timeout);
+  await page.getByRole('button', { name: 'Activity', exact: true }).click(timeout);
+  const row = page.getByRole('region', { name: 'Activity' }).getByRole('button', { name: /^Forest road/u });
+  await row.click(timeout);
+  await row.locator('..').getByRole('button', { name: 'Details', exact: true }).click(timeout);
+  await page.getByRole('dialog', { name: 'Forest road' }).getByRole('button', { name: 'Conversation' }).click(timeout);
+  await page.getByText(messages[2]!.text).waitFor(timeout);
+}
+
+/** A POST mock may answer from the request's JSON body. */
+export function mockJson(mock: unknown, request: { postDataJSON(): unknown }): unknown {
+  return typeof mock === 'function' ? (mock as (body: unknown) => unknown)(request.postDataJSON()) : mock;
+}
+
+/** The element that shows the fixture's route has rendered. */
+export function fixtureHead(fixture: string): string {
+  if (Object.hasOwn(LOGO_FIXTURES, fixture)) return LOGO_FIXTURES[fixture]!.head;
+  return fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]';
+}
+
+/** The steps from the loaded route to the board's state. */
+export async function arriveAt(fixture: string, page: Page): Promise<void> {
+  if (fixture === 'ticket-chat') await openTicketChat(page);
+  if (Object.hasOwn(LOGO_FIXTURES, fixture)) await LOGO_FIXTURES[fixture]!.arrive(page);
+}

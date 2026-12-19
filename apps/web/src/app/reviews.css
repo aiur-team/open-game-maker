@@ -114,13 +114,13 @@
 }
 
 .studio-tasks-executor-text strong {
-  font: 600 18px/1.1 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.1 var(--display);
 }
 
 .studio-tasks-executor-text span {
   overflow: hidden;
   color: var(--text-muted);
-  font: 700 13px/1.3 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--body);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

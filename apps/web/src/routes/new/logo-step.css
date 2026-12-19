@@ -24,7 +24,7 @@
 
 .new-logo-heading h1 {
   margin: 0;
-  font: 700 24px / 1.1 var(--ogm-font-display);
+  font: 700 calc(24px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-display);
   /* NgLogo's .h1 (ux-canvas glass.css). */
   letter-spacing: 0.005em;
 }

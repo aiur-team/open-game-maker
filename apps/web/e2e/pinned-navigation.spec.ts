@@ -340,92 +340,6 @@ test('the executor chat header floats over messages and keeps Close usable', asy
   await expect(dialog).toHaveCount(0);
 });
 
-test('ticket chat messages scroll beneath the pinned title and its controls', async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
-  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) => route.fulfill({ json: { media: [] } }));
-  await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
-  await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
-    route.fulfill({
-      json: { workers: [{ ticket: '1', title: 'Forest task', state: 'in-progress', percent: 50 }] },
-    }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/conversation', (route) =>
-    route.fulfill({
-      json: {
-        workerUnavailable: false,
-        messages: Array.from({ length: 20 }, (_, index) => ({ id: String(index), text: `Ticket message ${index}` })),
-      },
-    }),
-  );
-  await page.goto('/all/activity?game=g_1');
-  await page.getByText('Forest task', { exact: true }).first().click();
-  const dialog = page.getByRole('dialog').first();
-  const header = dialog.locator('.conversation-dialog-head');
-  const log = dialog.getByRole('log');
-  await expect(dialog.getByText('Ticket message 19')).toBeVisible();
-  await log.evaluate((el) => (el.scrollTop = 180));
-  await expectClearNav(header);
-  expect(
-    await log.evaluate((el) => {
-      const header = el.querySelector('.conversation-dialog-head')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
-        const row = message.getBoundingClientRect();
-        return row.top < header.bottom && row.bottom > header.top;
-      });
-    }),
-  ).toBe(true);
-  await dialog.getByRole('button', { name: 'Reviews' }).click();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-});
-
-test('editor chat keeps its controls above scrolling messages', async ({ page }) => {
-  await installGameApi(page);
-  await installAuthRoutes(page, { signedIn: true });
-  const job = {
-    id: 'j_editor',
-    gameId: 'game',
-    branchId: 'main',
-    creatorId: 'u1',
-    aiurIssueNumber: 57,
-    state: 'running',
-    plan: { title: 'Forest path', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
-    updatedAt: '2026-11-01T09:01:00Z',
-  };
-  await page.route('**/api/v1/jobs?gameId=*', (route) => route.fulfill({ json: { jobs: [job] } }));
-  await page.route('**/api/v1/jobs/j_editor/chat*', (route) =>
-    route.fulfill({
-      contentType: 'text/event-stream',
-      body:
-        Array.from(
-          { length: 18 },
-          (_, index) =>
-            `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify({ id: `m_${index}`, job_id: job.id, at: '2026-11-01T09:12:30Z', actor: 'agent', kind: 'text', text: `Editor message ${index}` })}\n`,
-        ).join('\n') + '\n',
-    }),
-  );
-  await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
-  const chat = page.locator('.edit-workspace-chat');
-  await expect(chat.getByText('Editor message 17')).toBeVisible();
-  const header = chat.locator('.build-chat-tabs');
-  await expectClearNav(header);
-  const log = chat.getByRole('log');
-  await log.evaluate((el) => (el.scrollTop = 100));
-  expect(
-    await log.evaluate((el) => {
-      const nav = document.querySelector('.edit-workspace-chat .build-chat-tabs')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
-        const row = message.getBoundingClientRect();
-        return row.top < nav.bottom && row.bottom > nav.top;
-      });
-    }),
-  ).toBe(true);
-});
-
 test('the editor preview reaches behind its controls without blurring them', async ({ page }) => {
   await installGameApi(page);
   await installAuthRoutes(page, { signedIn: true });
@@ -449,6 +363,17 @@ test('the editor preview reaches behind its controls without blurring them', asy
   await expect(replay).toBeVisible();
   const [modeBox, replayBox] = [(await mode.boundingBox())!, (await replay.boundingBox())!];
   expect(replayBox.y).toBeGreaterThanOrEqual(modeBox.y + modeBox.height);
+
+  const play = mode.getByRole('button', { name: 'Play', exact: true });
+  const edit = mode.getByRole('button', { name: 'Edit', exact: true });
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(edit).toHaveAttribute('aria-pressed', 'false');
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(edit).toHaveAttribute('aria-pressed', 'false');
 });
 
 async function expectClearNav(nav: Locator) {

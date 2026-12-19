@@ -29,7 +29,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: 700 15px/1 var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 
 .conversation-tabs [role='tab'][aria-selected='true'] {
@@ -57,6 +57,18 @@
   gap: 10px;
 }
 
+/* Stays at the bottom centre of the message list while the reader is scrolled above the latest message. */
+.ogm-glass-orb.build-chat-latest {
+  position: sticky;
+  z-index: 2;
+  bottom: 8px;
+  flex: none;
+  align-self: center;
+}
+.build-chat-latest .icon {
+  transform: rotate(90deg);
+}
+
 .build-chat-row {
   margin: 0;
 }
@@ -73,7 +85,7 @@
 .build-chat-row.progress {
   align-self: center;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 
@@ -98,7 +110,7 @@
 .build-chat-row figcaption {
   padding-top: 5px;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
 }
 
 .build-chat-row.command {
@@ -133,7 +145,7 @@
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: var(--surface-raised);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
 }
 
 .build-chat-attachments span {

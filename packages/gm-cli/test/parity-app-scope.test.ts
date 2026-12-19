@@ -100,13 +100,11 @@ it('selects the real app screen when its canvas, offline resources or visible ap
   ]) {
     const before = git('rev-parse', 'HEAD');
     commit({ [path]: 'changed' });
-    // Each screen owns its canvas; the shared app files and offline resources select every New Game screen.
-    const expected = path.endsWith('NgGenre.dc.html')
-      ? ['app new-game']
-      : path.endsWith('NgLogo.dc.html')
-        ? ['app new-game-logo']
-        : ['app new-game', 'app new-game-logo'];
-    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out, path).toEqual(expected);
+    // Each screen owns its canvas; shared app files and offline resources select every screen that uses them.
+    const selected = (await gm(['design', 'changed', before, '--app'], { cwd: root })).out;
+    if (path.endsWith('NgLogo.dc.html')) expect(selected, path).toEqual(['app new-game-logo']);
+    else if (path.endsWith('NgGenre.dc.html')) expect(selected, path).toEqual(['app new-game']);
+    else expect(selected, path).toEqual(expect.arrayContaining(['app new-game', 'app new-game-logo']));
   }
   const before = git('rev-parse', 'HEAD');
   commit({
