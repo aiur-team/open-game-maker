@@ -6,7 +6,7 @@ import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { answerText, cardOptions, type CardFile } from '../src/review-cards/card.js';
+import { answerText, cardOptions, type CardFile } from '../src/card-reviews/card.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 // Kevin reviews worker rounds in the Claude-app relay today; the in-app Reviews screen must show the same `card.json`
@@ -102,7 +102,7 @@ describe('relay review cards in the app without aiur', () => {
     // The closed ticket's round, the old one, the broken file and the path escape are not cards.
     expect(page.commands.map((command) => command.ticket)).toEqual(['3441']);
     const [round] = page.commands;
-    expect(round!.decision_id).toMatch(/^card-[0-9a-f]{24}$/u);
+    expect(round!.decision_id).toMatch(/^dec_[0-9a-f]{16}$/u);
     expect(round!.options.map(({ id, label }) => [id, label])).toEqual([
       ['m1', 'Before'],
       ['m2', 'After'],
@@ -125,10 +125,7 @@ describe('relay review cards in the app without aiur', () => {
         command_id: round!.decision_id,
       },
     ]);
-    const others = (await (await app.request('/api/v1/me/tasks', { headers: asUser(ids.other) })).json()) as {
-      tasks: unknown[];
-    };
-    expect(others.tasks).toEqual([]);
+    expect((await app.request('/api/v1/me/tasks', { headers: asUser(ids.other) })).status).toBe(403);
   });
 
   it('delivers picks, notes and Done to the ticket once, then the card leaves the inbox', async () => {
@@ -167,7 +164,8 @@ describe('relay review cards in the app without aiur', () => {
     expect(text).toContain('Done');
 
     expect(await list()).toEqual([]);
-    expect((await answer(ids.owner, body)).status).toBe(404);
+    // An answered card is no longer a card: the id falls through to aiur's Command route, switched off here.
+    expect((await answer(ids.owner, body)).status).toBe(409);
     expect(message).toHaveBeenCalledTimes(1);
   });
 });

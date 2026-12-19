@@ -84,15 +84,18 @@ const Answer = CommandAnswerBody.extend({
  * `ogm-msg` key and `gm work ingest` resumes the ticket's worker with them. One answer per card: a repeat returns the
  * first delivery's receipt and posts nothing.
  */
-export async function answerCard(c: Context<ApiBindings>, id: string): Promise<Response> {
+export async function findOpenCard(deps: AppDeps, id: string): Promise<Card | undefined> {
+  const dir = cardsDir();
+  if (!dir || !deps.registry.workRunner) return undefined;
+  return (await openCards(deps, dir)).cards.find((item) => item.id === id);
+}
+
+export async function answerCard(c: Context<ApiBindings>, card: Card): Promise<Response> {
   const deps = c.get('deps');
+  const runner = deps.registry.workRunner!;
   const body = await parseBody(c, Answer);
   if (body.advance) throw new HttpError(400, 'command_advance_unsupported');
-  const dir = cardsDir();
-  const runner = deps.registry.workRunner;
-  if (!dir || !runner) throw new HttpError(404, 'command_not_found');
-  const card = (await openCards(deps, dir)).cards.find((item) => item.id === id);
-  if (!card || body.version !== 1) throw new HttpError(404, 'command_not_found');
+  if (body.version !== 1) throw new HttpError(404, 'command_not_found');
   const options = cardOptions(card.file);
   if (!options.some((option) => option.id === body.option_id)) throw new HttpError(400, 'command_option_invalid');
   if (body.review) {

@@ -42,7 +42,6 @@ import {
   retainReviewTickets,
   reviewAnswerPending,
 } from '../review-rounds/answer-guard.js';
-import { answerCard, listCardCommands } from '../review-cards/commands.js';
 export const prefix = '/api/v1';
 export const coreChatKey = (daemon: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:core:${daemon}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
@@ -104,10 +103,7 @@ export default new Hono<ApiBindings>()
   .get('/me/core-commands', async (c) => {
     instanceOwner(c);
     const deps = c.get('deps');
-    if (aiurOff(deps)) {
-      const cards = await listCardCommands(deps, resourceOrigin(deps.config, c.req.raw));
-      return c.json({ commands: cards.commands, targets: [], targetsUnavailable: cards.incomplete, ...AIUR_OFF });
-    }
+    if (aiurOff(deps)) return c.json({ commands: [], targets: [], targetsUnavailable: false, ...AIUR_OFF });
     const entries = coreEntries(deps);
     const {
       commands: visible,
@@ -240,11 +236,6 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'sent' });
   })
   .post('/core/commands/:id/answer', async (c) => {
-    // A relay review card (#3441) answers through the work runner, with or without aiur.
-    if (c.req.param('id').startsWith('card-')) {
-      instanceOwner(c);
-      return answerCard(c, c.req.param('id'));
-    }
     const { client, principal, daemon, repo } = owner(c);
     const body = await parseBody(c, Answer);
     const id = c.req.param('id');

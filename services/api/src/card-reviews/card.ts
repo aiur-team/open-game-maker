@@ -31,9 +31,10 @@ export type CardFile = z.infer<typeof CardFile>;
 export type Card = { id: string; folder: string; openedAt: string; file: CardFile };
 
 // Opaque and content-addressed: a worker that rewrites its card for a new round gets a new card, so an answer to the
-// old round never closes the new one.
+// old round never closes the new one. Shaped like an aiur decision id, which a Task identity requires; the answer
+// route tells a card from an aiur Command by finding it among the open cards.
 export function cardId(folder: string, bytes: Uint8Array): string {
-  return `card-${createHash('sha256').update(folder).update('\0').update(bytes).digest('hex').slice(0, 24)}`;
+  return `dec_${createHash('sha256').update('ogm-card\0').update(folder).update('\0').update(bytes).digest('hex').slice(0, 16)}`;
 }
 
 export const answerKey = (id: string) => `review-${id}`;
