@@ -23,6 +23,7 @@ import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { answerRound, getRound, latestRoundForTicket, roundForBuild, submitRound } from '../review-rounds/store.js';
 import { markReviewAnswered } from '../review-rounds/answer-guard.js';
+import { recordTaskSource, setLatestPreview } from '../review-rounds/task-provenance.js';
 import { queueReviewDelivery, deliverReview, type ReviewDelivery } from '../commands/review-delivery.js';
 
 export type Preview = {
@@ -210,12 +211,9 @@ export async function createPreview(
         await mkdir(history, { recursive: true });
         await writePreview(join(history, `${previous.buildId}.json`), { ...previous, ...access() });
       }
+      recordTaskSource(deps.db, gameId, 'preview', buildId, ticket, `${game.githubOwner}/${game.githubRepo}`);
       await writePreview(join(directory, `${ticket}.json`), preview);
-      deps.db
-        .insert(schema.appMeta)
-        .values({ key: `review:latest-preview:${gameId}:${ticket}`, value: buildId })
-        .onConflictDoUpdate({ target: schema.appMeta.key, set: { value: buildId } })
-        .run();
+      setLatestPreview(deps.db, gameId, ticket, buildId);
       return preview;
     } catch (error) {
       if (installed) await rm(target, { recursive: true, force: true });
