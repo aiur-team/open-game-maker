@@ -93,7 +93,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Asset count | `GlassAssetCount` | Summary tile pairing a type icon with the count of wanted assets. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |
 | Step dots | `GlassStepDots` | Current, complete and upcoming steps with a single accessible progress label. |
-| Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. In New Game Summary, consecutive choices form a dark, divided list with a visible keyboard focus ring. |
+| Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. New Game Start with copies the NgSummary board: `GlassSummaryRows` joins each choice's rows into one dark card under its thumb and count. Use inside a `.cat` scope. |
 | Font preview card | `GlassFontPreview` | The title and game text over cover art, using the selected faces. |
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |
 | Font style toggles | `GlassFontStyles` | Bold and italic controls beside a font-slot label. A face can disable a style it cannot supply. |

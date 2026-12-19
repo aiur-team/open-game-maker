@@ -1,0 +1,140 @@
+/* New Game "Start with" (GlassBoardSummary), copied from NgSummary.dc.html:18 (inline styles), glass.css 18, 22,
+   98-101, 107-108 (.g text, .row, .rows) and catalogue.css 48, 55, 88-99 (.lbl, .ngames.st, .srow, .cnt-t). Colour
+   literals live only in the token files, so each board value is the app token that holds it. */
+.cat .cnt-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(48px * var(--ogm-text-scale, 1));
+  padding: 0 12px;
+  border-radius: 16px;
+  /* The board's .6 of the same colour as the panel fill's .72. */
+  background: color-mix(in srgb, var(--catalogue-panel-fill) 83.333%, transparent);
+  border: 1px solid var(--ogm-component-row-edge);
+}
+.cat .cnt-t svg {
+  display: block;
+  flex: none;
+  color: var(--muted);
+}
+.cat .cnt-t b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 800 calc(17px * var(--ogm-text-scale, 1))/1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+/* Not on the board: light and prism themes use dark ink, so the tile keeps the themed fill. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .cat .cnt-t {
+  background: var(--ogm-glass-fill-strong);
+}
+
+.cat .rows {
+  --lgap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lgap);
+}
+.cat .rows > .lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 4px 2px;
+  color: var(--muted);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cat .rows + .rows > .lbl {
+  padding-top: 10px;
+}
+.cat .rows > .lbl svg {
+  display: block;
+  flex: none;
+}
+.cat .srow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--ogm-component-row-edge);
+  border-radius: 16px;
+  background: var(--card-fill);
+  color: var(--ink);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cat .rows > .srow:has(+ .srow) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+.cat .rows > .srow + .srow {
+  margin-top: calc(-1 * var(--lgap));
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+/* Not on the board: the rows scroll, so the focus ring sits inside the row instead of being clipped. */
+.cat .rows > .srow:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: -3px;
+}
+.cat .srow .th {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--ogm-ground-night-2);
+}
+.cat .srow .th img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cat .srow .th img.px {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.cat .srow .grow {
+  flex: 1;
+  min-width: 0;
+}
+.cat .srow .t {
+  display: block;
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.2 var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cat .srow .s {
+  color: var(--muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--body);
+  white-space: nowrap;
+}
+.cat .srow .ngames.st {
+  position: relative;
+  flex: none;
+}
+.cat .srow > svg {
+  display: block;
+  flex: none;
+  color: var(--acc);
+}
+.cat .srow.no > svg {
+  color: var(--muted);
+}
+.cat .srow.no .th {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.cat .srow.no .grow {
+  opacity: 0.6;
+}

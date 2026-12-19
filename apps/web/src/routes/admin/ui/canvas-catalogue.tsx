@@ -26,6 +26,7 @@ import {
   GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
+  GlassSummaryRows,
   GlassSwitch,
   GlassUserList,
   GlassUserRow,
@@ -170,26 +171,25 @@ function AdjustDemo() {
 function SummaryDemo() {
   const [edited, setEdited] = useState<string>();
   return (
-    <>
-      <div className="ui-demo-summary">
-        <GlassSummaryRow
-          title="SmallScaleInt isometric"
-          detail="13 packs"
-          image={sampleAssets.landscape}
-          usedInCount={2}
-          choice="want"
-          onEdit={() => setEdited('SmallScaleInt isometric')}
-        />
-        <GlassSummaryRow
-          title="Hivemind VFX"
-          detail="5 packs"
-          image={sampleAssets.pack}
-          choice="avoid"
-          onEdit={() => setEdited('Hivemind VFX')}
-        />
-      </div>
+    <div className="cat">
+      {(['want', 'avoid'] as const).map((choice) => {
+        const want = choice === 'want';
+        const title = want ? 'SmallScaleInt isometric' : 'Hivemind VFX';
+        return (
+          <GlassSummaryRows key={choice} choice={choice} count={1}>
+            <GlassSummaryRow
+              title={title}
+              detail={want ? '13 packs' : '5 packs'}
+              image={want ? sampleAssets.landscape : sampleAssets.pack}
+              usedInCount={want ? 2 : 0}
+              choice={choice}
+              onEdit={() => setEdited(title)}
+            />
+          </GlassSummaryRows>
+        );
+      })}
       {edited && <output>{edited}</output>}
-    </>
+    </div>
   );
 }
 
@@ -507,7 +507,7 @@ export const NEW_GAME_COLLECTION: Collection = {
       'Show the total wanted assets of one type on the Summary screen.',
       'flat',
       () => (
-        <div role="list" aria-label="Assets by type">
+        <div className="cat" role="list" aria-label="Assets by type">
           <GlassAssetCount label="Sprites" icon="sprite" count={412} />
         </div>
       ),
@@ -520,7 +520,7 @@ export const NEW_GAME_COLLECTION: Collection = {
     )),
     entry(
       'glass-summary-row',
-      ['GlassSummaryRow'],
+      ['GlassSummaryRow', 'GlassSummaryRows'],
       'Summarize one asset choice and reopen it for editing.',
       'glass',
       () => <SummaryDemo />,

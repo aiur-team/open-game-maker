@@ -66,14 +66,12 @@ export { GlassLoadingRows } from './GlassLoadingRows';
 export {
   GlassAdjustTile,
   GlassAdjustPackRow,
-  GlassAssetCount,
   GlassDrillTally,
   GlassFontPreview,
   GlassFontStyles,
   GlassFontTile,
   GlassPickCapacity,
   GlassStepDots,
-  GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
 export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
@@ -113,3 +111,4 @@ export {
   GlassTaskToast,
   type GlassTaskKind,
 } from './GlassTasks';
+export { GlassAssetCount, GlassSummaryRow, GlassSummaryRows } from './GlassBoardSummary';

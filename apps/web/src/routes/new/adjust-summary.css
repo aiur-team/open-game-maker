@@ -31,21 +31,7 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-.adjust-summary-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.adjust-summary-count {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  padding: 4px 4px 2px;
-  color: var(--ogm-ink-muted);
-  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  letter-spacing: 0.08em;
-}
-.adjust-summary-rows + .adjust-summary-rows .adjust-summary-count {
-  padding-top: 10px;
+/* NgSummary.dc.html:18: the rows end 14px above the footer. */
+.new-game-screen[data-frame='canvas'][data-step='summary'] .new-game-foot {
+  margin-top: 14px;
 }

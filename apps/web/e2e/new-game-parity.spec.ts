@@ -119,34 +119,39 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
 
   for (const name of ['Wanted', 'Not wanted']) {
-    const rows = page.getByRole('region', { name, exact: true }).locator('.ogm-summary-row');
+    const rows = page.getByRole('region', { name, exact: true }).locator('.srow');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveCSS('background-color', 'rgba(14, 13, 20, 0.3)');
     const surfaces = await rows.evaluateAll((elements) =>
       elements.map((element) => {
         const style = getComputedStyle(element);
-        return {
-          rim: getComputedStyle(element, '::after').content,
-          top: element.getBoundingClientRect().top,
-          bottom: element.getBoundingClientRect().bottom,
-          topLeft: style.borderTopLeftRadius,
-          topRight: style.borderTopRightRadius,
-          bottomLeft: style.borderBottomLeftRadius,
-          bottomRight: style.borderBottomRightRadius,
-        };
+        const { top, bottom, height } = element.getBoundingClientRect();
+        return { top, bottom, height, radius: style.borderRadius };
       }),
     );
-    expect(surfaces.map(({ rim }) => rim)).toEqual(['none', 'none']);
+    // NgSummary.dc.html: 62px rows (44px art, 8px padding, 1px edges) joined into one card; disliked sounds have no art.
+    const height = name === 'Wanted' ? 62 : 60;
+    expect(surfaces.map((surface) => surface.height)).toEqual([height, height]);
     expect(surfaces[1]!.top).toBeCloseTo(surfaces[0]!.bottom, 1);
-    expect([surfaces[0]!.bottomLeft, surfaces[0]!.bottomRight]).toEqual(['0px', '0px']);
-    expect([surfaces[1]!.topLeft, surfaces[1]!.topRight]).toEqual(['0px', '0px']);
-    expect([surfaces[0]!.topLeft, surfaces[1]!.bottomRight]).toEqual(['16px', '16px']);
+    expect(surfaces.map(({ radius }) => radius)).toEqual(['16px 16px 0px 0px', '0px 0px 16px 16px']);
     await page.keyboard.press('Tab');
     await rows.first().focus();
     await expect(rows.first()).toHaveCSS('outline-style', 'solid');
     await expect(rows.first()).toHaveCSS('z-index', '1');
     await expect(rows.first()).toHaveCSS('outline-offset', '-3px');
   }
+  // The board's tiles start at 100px in three columns; its first row card starts at 246px.
+  const tiles = await page.locator('.cnt-t').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, height } = element.getBoundingClientRect();
+      return [x, y, height].map(Math.round);
+    }),
+  );
+  expect(tiles.map(([, y, height]) => [y, height])).toEqual([
+    ...Array.from({ length: 3 }, () => [100, 48]),
+    ...Array.from({ length: 3 }, () => [156, 48]),
+  ]);
+  expect((await page.locator('.srow').first().boundingBox())!.y).toBeCloseTo(246, 0);
   await testInfo.attach('Summary: wanted and not wanted', { body: await page.screenshot(), contentType: 'image/png' });
 });
 

@@ -26,7 +26,7 @@ const NAMED = new Map([
   ['ogm-selection-dots', 'GlassSelectionDots'],
   ['qt', 'GlassBoardOption'],
   ['new-dots', 'GlassStepDots'],
-  ['ogm-summary-row', 'GlassSummaryRow'],
+  ['srow', 'GlassSummaryRow'],
   ['new-font-preview', 'GlassFontPreview'],
   ['new-font-tile', 'GlassFontTile'],
   ['ogm-dev-panel', 'GlassDevPanel'],

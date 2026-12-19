@@ -119,6 +119,10 @@
   -webkit-mask-image: var(--ogm-pinned-nav-fade);
   mask-image: var(--ogm-pinned-nav-fade);
 }
+/* glass.css 37 (.h1). */
+.new-game-screen.cat > .top > h1 {
+  letter-spacing: 0.005em;
+}
 /* The board centres Back on its own; spanning both grid rows, the 44px orb would stretch the title and dots apart. */
 .new-game-screen.cat > .top > .new-head-back {
   display: flex;

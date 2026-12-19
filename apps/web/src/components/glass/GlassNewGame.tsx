@@ -6,7 +6,6 @@ import { GlassButton, GlassRow } from './Glass';
 import { GlassOption } from './GlassMedia';
 import { GlassSelectionDots } from './GlassSelectionDots';
 import './new-game.css';
-import './summary-row.css';
 
 type WantChoice = 'want' | 'avoid';
 type Appearance = 'canvas' | 'new-game';
@@ -163,15 +162,6 @@ export function GlassAdjustPackRow({
   );
 }
 
-export function GlassAssetCount({ label, icon, count }: { label: string; icon: string; count: number }) {
-  return (
-    <div className="ogm-asset-count" role="listitem" aria-label={`${label}: ${count}`}>
-      <CatalogueIcon name={icon} size={18} />
-      <b>{count}</b>
-    </div>
-  );
-}
-
 export function GlassDrillTally({
   wanted,
   unwanted,
@@ -240,44 +230,6 @@ export function GlassPickCapacity({ count, capacity }: { count: number; capacity
       <span>Pick up to {capacity}</span>
       <GlassSelectionDots count={count} max={capacity} />
     </div>
-  );
-}
-
-export function GlassSummaryRow({
-  title,
-  detail,
-  image,
-  usedInCount,
-  choice,
-  onEdit,
-  appearance = 'canvas',
-}: {
-  title: string;
-  detail?: string;
-  image?: string;
-  usedInCount?: number;
-  choice: WantChoice;
-  onEdit(): void;
-  appearance?: Appearance;
-}) {
-  return (
-    <GlassButton className="ogm-summary-row" data-appearance={appearance} data-choice={choice} onClick={onEdit}>
-      {image && (
-        <span className="ogm-summary-thumb">
-          <img src={image} alt="" />
-        </span>
-      )}
-      <span className="ogm-summary-copy">
-        <b>{title}</b>
-        {detail && <small>{detail}</small>}
-      </span>
-      {usedInCount !== undefined && <UsedInBadge count={usedInCount} />}
-      {appearance === 'new-game' ? (
-        <Icon name={choice === 'want' ? 'thumbsUp' : 'thumbsDown'} />
-      ) : (
-        <CatalogueIcon name={choice === 'want' ? 'like' : 'dislike'} />
-      )}
-    </GlassButton>
   );
 }
 

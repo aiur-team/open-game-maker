@@ -36,7 +36,7 @@ describe('pointing at an element', () => {
     ['ogm-adjust-tile', 'GlassAdjustTile'],
     ['ogm-drill-tally', 'GlassDrillTally'],
     ['new-dots', 'GlassStepDots'],
-    ['ogm-glass-button ogm-summary-row', 'GlassSummaryRow'],
+    ['row srow', 'GlassSummaryRow'],
     ['new-font-preview', 'GlassFontPreview'],
     ['new-font-tile', 'GlassFontTile'],
     ['ogm-glass-pane ogm-dev-panel', 'GlassDevPanel'],

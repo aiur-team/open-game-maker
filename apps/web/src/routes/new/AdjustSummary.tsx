@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { CatalogueIcon, GlassAssetCount, GlassButton, GlassSummaryRow } from '../../components/glass';
+import { GlassAssetCount, GlassButton, GlassSummaryRow, GlassSummaryRows } from '../../components/glass';
 import type { StyleChoice } from './catalog';
 import { loadAdjustInventory } from './adjust-inventory';
 import { fetchAdjustPage, fetchAdjustUsage } from './adjust-catalog';
@@ -72,6 +72,9 @@ export function AdjustSummary({
   const atlasCount = atlasChoice === 'want' ? Math.max(0, (atlas.data?.facets?.kind?.sprite ?? 0) - atlasExcluded) : 0;
   const sets = new Map(styles.map((style) => [style.id, style]));
   const packs = new Map(styles.flatMap((style) => style.packs.map((pack) => [pack.id, pack] as const)));
+  const pixelPacks = new Set(
+    styles.filter(({ familyId }) => familyId === 'pixel-art').flatMap((style) => style.packs.map(({ id }) => id)),
+  );
   const assets = new Map(inventory.data.map((asset) => [asset.id, asset]));
   const packSizes = new Map<string, number>();
   for (const asset of inventory.data) packSizes.set(asset.packId, (packSizes.get(asset.packId) ?? 0) + 1);
@@ -90,6 +93,11 @@ export function AdjustSummary({
             ? undefined
             : `${packSize} ${packSize === 1 ? 'asset' : 'assets'}`,
         image: style?.packs.find((item) => item.thumbnailUrl)?.thumbnailUrl ?? pack?.thumbnailUrl ?? asset?.thumbnail,
+        pixel: style
+          ? style.familyId === 'pixel-art'
+          : pack
+            ? pixelPacks.has(id)
+            : ['sprite', 'sheet', 'tile'].includes(asset?.kind ?? ''),
         packIds: style ? style.packs.map((item) => item.id) : pack ? [pack.id] : [],
         usedInCount: asset?.usedInCount,
         choice,
@@ -111,17 +119,12 @@ export function AdjustSummary({
         {(['want', 'avoid'] as const).map((choice) => {
           const groupRows = rows.filter((row) => row.choice === choice);
           if (!groupRows.length) return null;
-          const label = choice === 'want' ? 'Wanted' : 'Not wanted';
           return (
-            <section key={choice} className="adjust-summary-rows" aria-label={label}>
-              <h2 className="adjust-summary-count" aria-label={`${groupRows.length} ${label.toLowerCase()}`}>
-                <CatalogueIcon name={choice === 'want' ? 'like' : 'dislike'} size={14} />
-                {groupRows.length}
-              </h2>
+            <GlassSummaryRows key={choice} choice={choice} count={groupRows.length}>
               {groupRows.map((row) => (
                 <SummaryRow key={row.key} row={row} allowAiGenerated={allowAiGenerated} onEdit={onEdit} />
               ))}
-            </section>
+            </GlassSummaryRows>
           );
         })}
       </div>
@@ -138,6 +141,7 @@ function SummaryRow({
     title: string;
     detail?: string;
     image?: string;
+    pixel: boolean;
     packIds: string[];
     usedInCount?: number;
     choice: 'want' | 'avoid';
@@ -157,6 +161,7 @@ function SummaryRow({
       title={row.title}
       detail={row.detail}
       image={row.image}
+      pixel={row.pixel}
       usedInCount={row.usedInCount ?? usage.data}
       choice={row.choice}
       onEdit={onEdit}

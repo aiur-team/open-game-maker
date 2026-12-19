@@ -373,7 +373,7 @@ export function NewGameScreen({
           <footer className="new-game-foot">
             {step === 'summary' && (
               <GlassBoardButton className="gb round new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
-                <CatalogueIcon name="adjust" size={24} />
+                <CatalogueIcon name="adjust" size={22} />
               </GlassBoardButton>
             )}
             <NewGameActions
