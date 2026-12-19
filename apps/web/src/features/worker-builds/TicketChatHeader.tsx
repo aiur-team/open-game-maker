@@ -84,7 +84,7 @@ export function TicketChatHeader({
 /** The board's full-width Messages/Ticket switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
 export function TicketChatTabs({ tab, onTab }: { tab: 'chat' | 'ticket'; onTab(tab: 'chat' | 'ticket'): void }) {
   return (
-    <div className="ticket-chat-tabs">
+    <div className="ticket-chat-tabs chat-switch">
       <GlassSegmented
         label="Conversation"
         value={tab}

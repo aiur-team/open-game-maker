@@ -46,6 +46,9 @@
 }
 
 /* TicketChatHistory.dc.html lines 17-25 and 30 */
+.history-thread > * {
+  flex: none;
+}
 .history-part .past,
 .history-part .rv {
   flex: none;
@@ -176,7 +179,7 @@
 }
 
 /* The desktop window: TicketChatHistoryDesktop.dc.html over Activity.dc.html's ticket modal. */
-.ogm-glass-scrim.job-conversation-backdrop:has(> .tkm) {
+.ogm-glass-scrim.history-desk.tk-scrim {
   display: block;
   padding: 0;
   background: color-mix(in srgb, color-mix(in srgb, var(--ogm-ground-night) 68%, black) 62%, transparent);
@@ -345,8 +348,8 @@
   flex-direction: column;
   min-height: 0;
 }
-/* The app's thread and composer in the board's `.thread` and `.foot`. */
-.ogm-board.tkm .tkm-chat .build-chat-messages {
+/* Activity.dc.html's `.tkm-chat .thread` and `.foot`, with TicketChatHistoryDesktop.dc.html line 16's scrolling. */
+.ogm-board.tkm .tkm-chat .history-thread {
   flex: 1;
   min-height: 0;
   max-height: none;

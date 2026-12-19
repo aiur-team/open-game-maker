@@ -6,7 +6,6 @@ import { Conversation } from '../build-chat/Conversation';
 import { ConversationReviews } from './ConversationReviews';
 import { CoreMessages, Message, type TicketMessage } from './TicketConversationMessages';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
-import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { TicketChatTabs } from './TicketChatHeader';
 import { TicketWorkflow } from './TicketWorkflow';
 import { TicketHeading, TicketWindowSide } from './TicketWindow';
@@ -128,11 +127,19 @@ export function TicketConversation({
     <GlassDialog
       title={ticket.title}
       className={`conversation-dialog ticket-conversation-dialog ticket-chat${desktop ? ' ogm-board tkm' : ''}`}
-      backdropClassName="job-conversation-backdrop"
+      backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
       onClose={onClose}
       renderHeading={(_heading, id) => (
         <>
-          <GlowBackdrop presentation="canvas" />
+          {/* TicketChatHistory.dc.html line 39; the desktop board has no glows. */}
+          <div className="ogm-board history-part">
+            <div className="glows" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
           <TicketHeading
             ticket={ticket}
             titleId={id}
@@ -152,7 +159,11 @@ export function TicketConversation({
               <TicketWindowSide gameId={ticket.gameId} ticket={ticket.ticket} creatorId={creatorId} header={header} />
             )}
             <div key="chat" className={desktop ? 'tkm-chat chat' : 'ticket-window-flat'}>
-              <Conversation composerVisible={tab === 'chat'} composer={composer}>
+              <Conversation
+                composerVisible={tab === 'chat'}
+                composer={composer}
+                logClassName="build-chat-messages thread history-thread"
+              >
                 {tab === 'chat' && chat && 'source' in ticket && (
                   <CoreMessages
                     messages={chat.messages}

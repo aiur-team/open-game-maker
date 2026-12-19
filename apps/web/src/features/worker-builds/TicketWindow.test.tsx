@@ -126,6 +126,8 @@ it('opens a game ticket in the board’s desktop window with its phases and neig
   show(true);
   const dialog = await screen.findByRole('dialog', { name: /Forest road/ });
   expect(dialog).toHaveClass('tkm');
+  expect(dialog.parentElement).toHaveClass('history-desk', 'tk-scrim');
+  expect(within(dialog).getByRole('log')).toHaveClass('thread', 'history-thread');
   await waitFor(() => expect(dialog.querySelector('.tkm-h img')).toHaveAttribute('src', expect.stringContaining(hash)));
   expect(await within(dialog).findByText('Working')).toHaveClass('pill', 'work');
   expect(await within(dialog).findByText('Wave 2')).toBeVisible();

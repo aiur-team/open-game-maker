@@ -73,6 +73,11 @@ test('keeps pending and picked decisions in the ticket conversation history', as
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   const pending = conversation.getByRole('article', { name: command.question });
   await expect(pending).toHaveClass(/\brv\b/);
+  /* The board's thread starts 14px in and clips its cards there; its glows sit behind it. */
+  const thread = conversation.locator('.thread.history-thread');
+  await expect(thread).toHaveCSS('padding', '0px');
+  expect((await thread.boundingBox())!.x).toBe(14);
+  await expect(conversation.locator('.glows > i')).toHaveCount(4);
   await expect(pending.getByRole('button', { name: 'Choose A: Blue forest' })).toHaveClass(/\bchoice\b/);
   await pending.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('pending.png'), scale: 'css' });

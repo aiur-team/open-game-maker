@@ -222,7 +222,8 @@
   overflow: hidden;
 }
 
-.ticket-conversation-dialog.ticket-chat > .canvas-glow-backdrop {
+.ticket-conversation-dialog.ticket-chat .glows {
+  z-index: -1;
   display: none;
 }
 
@@ -242,14 +243,15 @@
     background: var(--ogm-ground-night);
   }
 
-  .ticket-conversation-dialog.ticket-chat > .canvas-glow-backdrop {
-    position: absolute;
+  .ticket-conversation-dialog.ticket-chat .glows {
     display: block;
   }
 
-  /* TicketChat.dc.html line 30: the phone thread ends 96px up, 26px above the composer (the pane board's is 24px). */
-  .ticket-conversation-dialog.ticket-chat .build-chat-messages {
-    margin-bottom: 26px;
+  /* TicketChatHistory.dc.html line 49: the phone thread is 14px in from each side, where it clips its cards, and ends
+     96px up, 26px above the composer (the pane board's is 24px). */
+  .ticket-chat .history-thread {
+    margin: 0 14px 26px;
+    padding: 0;
   }
 }
 
