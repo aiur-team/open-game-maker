@@ -9,12 +9,15 @@ import {
   LIBRARY_INVENTORY_FILE,
   inventoryMatches,
   inventorySources,
+  libraryMatches,
+  packOf,
   parseLibraryInventory,
+  verifiedAssetSources,
   verifyLibraryInventory,
   type LibraryInventory,
 } from '@ogm/asset-cards';
 import type { LockEntry } from '@ogm/contracts';
-import { derivativeFailures } from '@ogm/game-repo-template';
+import { derivativeFailures, derivativeSourceIds, type DerivativeSource } from '@ogm/game-repo-template';
 
 import { readInventoryText } from './inventory-io.js';
 
@@ -149,17 +152,93 @@ export async function checkedGameInventory(
   return snapshot;
 }
 
-/** Publish checks its pinned snapshot freshly against the real host, even for a previously verified scan. */
-export async function checkedPublishInventory(cwd: string, root: string | null, assets: LockEntry[]) {
-  const vendored = assets.filter((entry) => (entry.source ?? 'vendored') === 'vendored');
-  const hasSnapshot = await lstat(join(cwd, LIBRARY_INVENTORY_FILE)).then(
+export function hasGameInventory(cwd: string): Promise<boolean> {
+  return lstat(join(cwd, LIBRARY_INVENTORY_FILE)).then(
     () => true,
     (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return false;
       throw error;
     },
   );
+}
+
+const isVendored = (entry: LockEntry) => (entry.source ?? 'vendored') === 'vendored';
+const lockedHashes = (entry: LockEntry) => [entry.sha256, ...(entry.files ?? []).map((file) => file.sha256)];
+
+/** What a check without a snapshot covered: the game's vendored files and the sources its assets derive from. */
+export function hostCheckDigest(assets: readonly LockEntry[]): string {
+  const hashes = [...new Set(assets.filter(isVendored).flatMap(lockedHashes))].sort();
+  const sources = [...new Set(assets.flatMap(derivativeSourceIds))].sort();
+  return createHash('sha256')
+    .update(JSON.stringify({ check: 'host', hashes, sources }))
+    .digest('hex');
+}
+
+type HostGameCheck = { sources: ReadonlyMap<string, DerivativeSource>; matches: Set<string> };
+
+/**
+ * A game without a committed snapshot is checked against the real host library. Rights come from the current cards of
+ * the sources it derives from; vendored files are compared with every file on the host; and pack completeness is
+ * required only for the packs the game ships, so a stale count in an unrelated pack never blocks it.
+ */
+export async function hostGameCheck(
+  root: string,
+  assets: readonly LockEntry[],
+  filesRoot: string,
+): Promise<HostGameCheck> {
+  const vendored = assets.filter(isVendored);
+  const sizes = new Set<number>();
+  for (const entry of vendored) {
+    for (const path of [entry.path, ...(entry.files ?? []).map((file) => file.path)]) {
+      const info = await lstat(resolve(filesRoot, path)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (!info) continue;
+      if (!info.isFile()) throw new Error(`${path} must be a regular file`);
+      sizes.add(info.size);
+    }
+  }
+  const sourceIds = assets.flatMap(derivativeSourceIds);
+  const packs = new Set(
+    [...assets.map((entry) => entry.id), ...sourceIds].flatMap((id) => {
+      const pack = packOf(id);
+      return pack ? [pack] : [];
+    }),
+  );
+  const sources = await verifiedAssetSources(root, sourceIds);
+  const matches = await libraryMatches(root, new Set(vendored.flatMap(lockedHashes)), sizes, vendored, packs);
+  return { sources, matches };
+}
+
+/** Without a snapshot, check the host; null when publish staging already checked these exact assets. */
+export async function hostGameAssets(
+  cwd: string,
+  root: string | null,
+  assets: readonly LockEntry[],
+  stagedRoot?: string,
+): Promise<HostGameCheck | null> {
+  if (!root) throw new Error(`${LIBRARY_INVENTORY_FILE} is missing or invalid: no asset library is available to check`);
+  if (await isStagedLibrary(root, stagedRoot, hostCheckDigest(assets))) return null;
+  return hostGameCheck(root, assets, cwd);
+}
+
+/**
+ * Publish checks its pinned snapshot freshly against the real host, even for a previously verified scan. A game
+ * without a snapshot is checked against the host directly (hostGameCheck), with its vendored files read from `filesRoot`.
+ */
+export async function checkedPublishInventory(cwd: string, root: string | null, assets: LockEntry[], filesRoot = cwd) {
+  const vendored = assets.filter(isVendored);
+  const hasSnapshot = await hasGameInventory(cwd);
   if (!vendored.length && !hasSnapshot) return undefined;
+  if (!hasSnapshot) {
+    if (!root) throw new Error('asset library is required for publishing');
+    const { sources, matches } = await hostGameCheck(root, assets, filesRoot);
+    const failures = derivativeFailures(assets, [], sources);
+    if (failures.length) throw new Error(failures[0]!.detail);
+    if (matches.size) throw new Error('vendored file matches a library asset');
+    return hostCheckDigest(assets);
+  }
   const { inventory, digest } = await checkedGameInventory(cwd, root, { fresh: true, requireHost: true, pinned: true });
   const failures = derivativeFailures(assets, [], inventorySources(inventory));
   if (failures.length) throw new Error(failures[0]!.detail);

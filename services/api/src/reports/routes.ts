@@ -391,16 +391,9 @@ const routes = new Hono<ApiBindings>()
       .from(schema.reports)
       .where(and(eq(schema.reports.id, c.req.param('id')), eq(schema.reports.reporterId, principal.userId)))
       .get();
-    if (c.req.query('context') === '1' && !own) throw new HttpError(404, 'not_found');
     if (!own) requireAuthorization(admin);
     const report = own ?? findReport(deps.db, c.req.param('id'));
-    if (!admin.ok || c.req.query('context') === '1') {
-      const game = playableReportGame(deps, report.gameId, principal);
-      if (c.req.query('context') === '1') {
-        c.header('Cache-Control', 'private, no-store');
-        return c.json({ gameId: game.id, gameTitle: game.title, gameSlug: game.slug });
-      }
-    }
+    if (!admin.ok) playableReportGame(deps, report.gameId, principal);
     c.header('Cache-Control', 'private, no-store');
     return c.json({
       reportId: report.id,

@@ -158,11 +158,11 @@ describe('the runtime seam', () => {
     expect(sent.filter(({ type }) => type === 'net.inputs').at(-1)?.payload).toEqual({
       epoch: 'epoch-1',
       seat: 1,
-      firstTick: 4,
+      firstTick: 7,
       frames: [
-        { seq: 3, tick: 4, axes: [freshMove ?? 0], buttons: 0 },
-        { seq: 2, tick: 3, axes: [0], buttons: 0 },
-        { seq: 1, tick: 2, axes: [1], buttons: 0 },
+        { seq: 3, tick: 7, axes: [freshMove ?? 0], buttons: 0 },
+        { seq: 2, tick: 6, axes: [0], buttons: 0 },
+        { seq: 1, tick: 5, axes: [1], buttons: 0 },
       ],
     });
   });

@@ -44,8 +44,8 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
   for (const [name, size] of testInfo.project.name === 'phone' ? sizes : sizes.slice(-1)) {
     await page.setViewportSize(size);
     await page.goto('/settings');
-    await expect(page.getByRole('group', { name: 'View as' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    /* Role, View as and Sign out live on Account (#3041); Settings keeps the account row that opens it. */
+    await expect(page.getByRole('link', { name: /Kim/ })).toBeVisible();
     for (const row of ['Resources', 'Devices', 'Activity', 'Game files', 'Light mode', 'On-screen controls'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
     const paints = await rowPaints(page);

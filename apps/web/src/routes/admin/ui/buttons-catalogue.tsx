@@ -176,7 +176,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
       exports: ['GlassPlayButton'],
       material: 'glass',
@@ -231,21 +231,37 @@ export const BUTTONS_COLLECTION: Collection = {
     },
     EDIT_PENCIL_ENTRY,
     {
-      id: 'glass-board-shell',
-      name: 'GlassBoardButton + GlassBoardDots',
+      id: 'glass-board-button',
+      name: 'GlassBoardButton',
       status: 'use',
-      rule: 'The New Game step shell copied from the Ng* boards: .gb buttons (round Back, acc Next) and .dots, inside a .cat scope.',
+      rule: 'Only in a screen copied from its Claude Design board, inside its board scope (.ogm-board, or .cat on New Game): a plain button styled by the board classes it carries (orb sm, row, rs-more, gb round). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
+      importLine: "import { GlassBoardButton } from '../components/glass';",
+      exports: ['GlassBoardButton'],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board ui-demo-row">
+          <GlassBoardButton className="orb sm" aria-label="Back">
+            <Icon name="arrowLeft" />
+          </GlassBoardButton>
+        </div>
+      ),
+    },
+    {
+      id: 'glass-board-dots',
+      name: 'GlassBoardDots',
+      status: 'use',
+      rule: 'The New Game step shell copied from the Ng* boards: .dots, beside GlassBoardButton carrying gb, gb round (Back) or gb acc (Next), inside a .cat scope.',
       importLine: "import { GlassBoardButton, GlassBoardDots } from '../components/glass';",
-      exports: ['GlassBoardButton', 'GlassBoardDots'],
+      exports: ['GlassBoardDots'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-row cat">
-          <GlassBoardButton variant="round" aria-label="Back">
+          <GlassBoardButton className="gb round" aria-label="Back">
             <CatalogueIcon name="back" size={20} />
           </GlassBoardButton>
           <GlassBoardDots step={3} total={11} />
-          <GlassBoardButton>Skip</GlassBoardButton>
-          <GlassBoardButton variant="acc" aria-label="Next">
+          <GlassBoardButton className="gb">Skip</GlassBoardButton>
+          <GlassBoardButton className="gb acc" aria-label="Next">
             <CatalogueIcon name="forward" size={24} />
           </GlassBoardButton>
         </div>

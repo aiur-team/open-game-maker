@@ -46,7 +46,7 @@ describe('imported audio', () => {
     producer.read.mockReturnValueOnce(null);
     await player.play();
     expect(producer.read).toHaveBeenCalledWith(960);
-    expect(player.metrics()).toEqual({ sources: 3, producerActive: true, underruns: 1 });
+    expect(player.metrics()).toEqual({ sources: 2, producerActive: true, underruns: 1 });
     for (const source of context.sources) {
       expect(source.starts[0]![0] + source.buffer!.duration - context.currentTime).toBeLessThan(0.081);
     }

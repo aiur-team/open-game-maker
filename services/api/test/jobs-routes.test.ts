@@ -254,7 +254,7 @@ describe('jobs routes', () => {
     expect((await createJob(app, { kind: 'scope' }, 'other')).status).toBe(403);
   }, 60_000);
 
-  it('only exposes development jobs to editors, and hides delisted games across families', async () => {
+  it('only exposes development jobs to editors, and hides delisted games from everyone else', async () => {
     const deps = setup();
     const guest = {
       kind: 'user' as const,

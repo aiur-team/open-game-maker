@@ -4,6 +4,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
 import { installVersioningRoutes } from './fixtures/versioning-routes';
 import { installGameApi } from './support/mock-game-api';
+import { taskCommandId, taskItem } from './support/task-fixtures';
 import { bridgeState } from './support/visibility';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -75,6 +76,8 @@ for (const screen of ['settings', 'activity'] as const) {
         }),
       );
     }
+    /* Settings fits a tall viewport since Sign-in moved to Account; a short one keeps it scrolling. */
+    if (screen === 'settings') await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
     await page.goto(screen === 'settings' ? '/settings' : '/all/activity?game=g_1');
     await page.evaluate(() => document.documentElement.style.setProperty('--safe-t', '44px'));
     const header = page.locator(screen === 'settings' ? '.studio-page-header' : '.activity-header');
@@ -268,13 +271,13 @@ test('tasks keep their back control and title over a scrolling list', async ({ p
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   const commands = Array.from({ length: 12 }, (_, index) => ({
-    game_id: 'g_1',
+    game_id: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
     game_title: 'Midnight Crumbs',
     job_id: null,
     ticket: String(400 + index),
     title: `Task ${index}`,
-    command_id: `m_${index}`,
-    decision_id: `d_${index}`,
+    command_id: taskCommandId(index + 1),
+    decision_id: taskCommandId(index + 1),
     version: 1,
     question: `Which direction for task ${index}?`,
     options: [
@@ -286,6 +289,9 @@ test('tasks keep their back control and title over a scrolling list', async ({ p
     opened_at: '2026-11-08T10:00:00.000Z',
   }));
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands, question_sessions: [] } }));
+  await page.route('**/api/v1/me/tasks', (route) =>
+    route.fulfill({ json: { tasks: commands.map(taskItem), incomplete: false } }),
+  );
   await page.goto('/all?test');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /Tasks,/ }).click();

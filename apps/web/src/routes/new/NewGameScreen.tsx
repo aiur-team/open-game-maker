@@ -360,7 +360,7 @@ export function NewGameScreen({
         ) : step !== 'talk' && !assetStep ? (
           <footer className="new-game-foot">
             {step === 'summary' && (
-              <GlassBoardButton variant="round" className="new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
+              <GlassBoardButton className="gb round new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
                 <CatalogueIcon name="adjust" size={24} />
               </GlassBoardButton>
             )}

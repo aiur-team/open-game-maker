@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
-import { GlassField } from '../../components/glass/GlassForms';
+import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
+import './signin-board.css';
 
 type Method = 'magic-link' | 'passkey' | 'google';
 
@@ -155,10 +155,9 @@ export function SignInScreen() {
   }
 
   const passkeyButton = passkeyAvailable && (
-    <GlassButton
-      tone="light"
-      size="lg"
-      block
+    <GlassBoardButton
+      className="btn lg block light"
+      type="button"
       disabled={pending !== null}
       onClick={() =>
         void run('passkey', async () => {
@@ -169,7 +168,15 @@ export function SignInScreen() {
       }
     >
       {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
-    </GlassButton>
+    </GlassBoardButton>
+  );
+  const passkeyChoice = passkeyButton && (
+    <>
+      <div className="si-or" aria-hidden="true">
+        or
+      </div>
+      {passkeyButton}
+    </>
   );
   const errorMessage = error || (googleFailed ? 'Could not sign in with Google.' : '');
   const errorAlert = errorMessage && (
@@ -178,19 +185,19 @@ export function SignInScreen() {
     </p>
   );
 
+  // SignIn.dc.html:27-40: the default theme is this board; Sunrise and Prism swap its tokens (signin-board.css).
   if (googleAvailable && !fromInvite && !reauth) {
     const errorCallback = new URL('/signin', window.location.origin);
     errorCallback.searchParams.set('next', next);
     return (
-      <main className="auth-screen signin-screen">
-        <GlassPane strong className="auth-card">
+      <main className="g rim si">
+        <div className="pane strong si-card">
           <h1>Sign in</h1>
-          <p>Access is by invitation. Request access.</p>
-          <div className="auth-methods">
-            <GlassButton
-              tone="go"
-              size="lg"
-              block
+          <p className="si-lead">Access is by invitation. Request access.</p>
+          <div className="si-stack">
+            <GlassBoardButton
+              className="btn go lg block"
+              type="button"
               disabled={pending !== null}
               onClick={() =>
                 void run('google', () =>
@@ -203,30 +210,24 @@ export function SignInScreen() {
               }
             >
               {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
-            </GlassButton>
+            </GlassBoardButton>
           </div>
-          {passkeyButton && (
-            <>
-              <div className="auth-divider" aria-hidden="true">
-                <span>or</span>
-              </div>
-              <div className="auth-methods">{passkeyButton}</div>
-            </>
-          )}
+          {passkeyChoice}
           {errorAlert}
-        </GlassPane>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="auth-screen signin-screen">
-      <GlassPane strong className="auth-card">
+    <main className="g rim si">
+      <form className="pane strong si-card" onSubmit={sendMagicLink}>
         <h1>Sign in</h1>
-        <p>Access is by invitation. Request access.</p>
-        <form className="signin-form" onSubmit={sendMagicLink}>
-          <GlassField id="signin-email" label="Email">
-            <GlassInput
+        <p className="si-lead">Access is by invitation. Request access.</p>
+        <div className="si-stack">
+          <div className="field">
+            <label htmlFor="signin-email">Email</label>
+            <GlassBoardInput
               id="signin-email"
               autoComplete={fromInvite ? 'email' : 'email webauthn'}
               required
@@ -234,21 +235,14 @@ export function SignInScreen() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
-          </GlassField>
-          <GlassButton tone="go" size="lg" block disabled={pending !== null} type="submit">
+          </div>
+          <GlassBoardButton className="btn go lg block" disabled={pending !== null} type="submit">
             {pending === 'magic-link' ? 'Sending…' : 'Send sign-in link'}
-          </GlassButton>
-        </form>
-        {passkeyButton && (
-          <>
-            <div className="auth-divider" aria-hidden="true">
-              <span>or</span>
-            </div>
-            <div className="auth-methods">{passkeyButton}</div>
-          </>
-        )}
+          </GlassBoardButton>
+        </div>
+        {passkeyChoice}
         {errorAlert}
-      </GlassPane>
+      </form>
     </main>
   );
 }

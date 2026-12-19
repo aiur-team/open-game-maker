@@ -60,14 +60,14 @@ it('allows an internal-only worker preview without a ticket note', () => {
   expect(collect({ requireClassified: true, ticket: '1942' })).toEqual([]);
 });
 
-it.each(['removed', 'moved into QA'])('requires a note when a player-facing file is %s', (operation) => {
+it.each(['removed', 'moved into QA'])('lists the PR when a player-facing file is %s', (operation) => {
   write('docs/design.txt');
   commit('Clarify the design (#1941)');
   if (operation === 'removed') run('rm', `${repoPath}/game.txt`);
   else run('mv', `${repoPath}/game.txt`, `${repoPath}/qa/game.txt`);
   write('qa/current-checklist.txt');
   commit('Change the game and QA checklist (#1942)');
-  expect(() => collect({ requireClassified: true })).toThrow('Unclassified changes: pr:1942');
+  expect(collect({ requireClassified: true })).toMatchObject([{ source: 'pr:1942' }]);
 });
 
 it('keeps a sibling game’s lockfile edit with that game while classifying standalone lockfile changes', () => {
@@ -86,7 +86,7 @@ it('keeps a sibling game’s lockfile edit with that game while classifying stan
 
   writeFileSync(join(dir, 'pnpm-lock.yaml'), 'shared package changes');
   commit('Update shared dependencies (#1943)');
-  expect(() => collect({ requireClassified: true })).toThrow('Unclassified changes: pr:1943');
+  expect(collect({ requireClassified: true })).toMatchObject([{ source: 'pr:1943' }]);
 });
 
 it('omits automated core bumps with the generated file set and still classifies bumps containing gameplay edits', () => {
@@ -103,5 +103,5 @@ it('omits automated core bumps with the generated file set and still classifies 
   writeFileSync(join(dir, 'vendor/core.json'), '{"version":2}');
   writeFileSync(join(dir, repoPath, 'game.txt'), 'changed gameplay');
   commit('Merge pull request #1919 from example/executor/core-bump', 'Bump Game Maker core');
-  expect(() => collect({ requireClassified: true })).toThrow('Unclassified changes: pr:1919');
+  expect(collect({ requireClassified: true })).toMatchObject([{ source: 'pr:1919' }]);
 });

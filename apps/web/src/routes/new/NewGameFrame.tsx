@@ -26,13 +26,12 @@ export function NewGameActions({
   return (
     <>
       {onSkip && (
-        <GlassBoardButton className={skipClassName} onClick={onSkip}>
+        <GlassBoardButton className={`gb ${skipClassName}`} onClick={onSkip}>
           Skip
         </GlassBoardButton>
       )}
       <GlassBoardButton
-        variant="acc"
-        className={nextClassName}
+        className={`gb acc ${nextClassName}`}
         aria-label="Next"
         disabled={nextDisabled}
         onClick={onNext}
@@ -127,7 +126,7 @@ export function NewGameFrame({
               <CatalogueIcon name="back" size={20} />
             </GlassOrb>
           ) : (
-            <GlassBoardButton variant="round" aria-label="Back" onClick={back} disabled={finishing}>
+            <GlassBoardButton className="gb round" aria-label="Back" onClick={back} disabled={finishing}>
               <svg
                 viewBox="0 0 24 24"
                 width="20"

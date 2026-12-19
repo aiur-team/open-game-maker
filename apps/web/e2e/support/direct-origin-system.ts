@@ -17,8 +17,11 @@ import { BYTE_ROUTES } from '../../tools/redirects.mjs';
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
 const apiHost = 'api.ogm.test';
-const previewHost = 'preview.other.test';
-const gamesHost = 'games.other.test';
+const tailnetHost = 'preview.other.test';
+const defaultGamesHost = 'games.other.test';
+// The Cloudflare Tunnel hostnames (#3315), subdomains of one domain: the preview and the staging games host.
+const tunnelHost = 'preview.tunnel.test';
+const stagingGamesHost = 'games-staging.tunnel.test';
 // The proxied public app's asset origin sits on another site, as the NUC's API does from the app domain (#3305).
 const assetHost = 'assets.other.test';
 // The edge refuses the same byte routes the generated _redirects does.
@@ -48,7 +51,7 @@ async function tlsOptions(directory: string) {
     '-subj',
     `/CN=${appHost}`,
     '-addext',
-    `subjectAltName=DNS:${appHost},DNS:${apiHost},DNS:${previewHost},DNS:${gamesHost},DNS:${assetHost}`,
+    `subjectAltName=${[appHost, apiHost, tailnetHost, defaultGamesHost, assetHost, tunnelHost, stagingGamesHost].map((host) => `DNS:${host}`).join(',')}`,
   ]);
   return { key: await readFile(key), cert: await readFile(cert) };
 }
@@ -127,8 +130,12 @@ function routeEdge(
   forward(input, output, target, host !== appHost);
 }
 
-/** `netlifyProxy`: the public app's Netlify rules, /api and /auth proxied and every byte route refused (#3305). */
-export async function startDirectOriginSystem(usePreviewProxy = false, netlifyProxy = false) {
+/** `netlifyProxy`: the public app's Netlify rules, /api and /auth proxied and every byte route refused (#3305).
+ * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
+ * hostname. No Cloudflare Access sits in front: OGM sign-in and per-game play access are the gate (#3315). */
+export async function startDirectOriginSystem(usePreviewProxy = false, netlifyProxy = false, tunnel = false) {
+  const previewHost = tunnel ? tunnelHost : tailnetHost;
+  const gamesHost = tunnel ? stagingGamesHost : defaultGamesHost;
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Server | undefined;
@@ -168,13 +175,19 @@ export async function startDirectOriginSystem(usePreviewProxy = false, netlifyPr
         'import.meta.env.VITE_WEB_PREVIEW': JSON.stringify(usePreviewProxy ? '1' : '0'),
       },
     });
+    // The API and games host list every preview origin, space-separated: the tailnet one and the tunnel one.
+    const previewOrigins = tunnel ? `https://${tailnetHost}:${port} ${previewOrigin}` : previewOrigin;
     system = await startBrowserSystem(
       publicAppOrigin,
       await buildFixture(directory),
       gamesOrigin,
       netlifyProxy
         ? { assetOrigin }
-        : { origin: apiOrigin, cookieDomain: '.ogm.test', ...(usePreviewProxy ? { previewOrigin } : {}) },
+        : {
+            origin: apiOrigin,
+            cookieDomain: '.ogm.test',
+            ...(usePreviewProxy ? { previewOrigin: previewOrigins } : {}),
+          },
     );
     staticApp = await startApp(outDir, system.origin, usePreviewProxy);
     upstreams.set(new URL(appOrigin).hostname, `http://127.0.0.1:${(staticApp.address() as AddressInfo).port}`);

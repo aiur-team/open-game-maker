@@ -9,6 +9,7 @@ import type { AppDeps } from '../app/types.js';
 import { tryRecordReview, type RecordReviewInput } from '../reviews/store.js';
 import { aiurReworkDelivery } from '../review-rounds/aiur-delivery.js';
 import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '../review-rounds/store.js';
+import { ticketOpenForDelivery } from '../review-rounds/task-retirement.js';
 
 type Repo = { owner: string; name: string };
 type PendingAdvance = {
@@ -24,6 +25,8 @@ type PendingAdvance = {
   response?: string;
   ledgerInput?: RecordReviewInput;
   reviewRoundId?: string;
+  version?: number;
+  linkedRoundAttemptId?: string;
 };
 const pendingPrefix = 'command:advance:';
 const donePrefix = 'command:advance-done:';
@@ -53,7 +56,17 @@ function completeAdvance(deps: AppDeps, id: string, input: PendingAdvance): void
   unconfirmedLogged.delete(id);
   deps.db.transaction((tx) => {
     tx.insert(schema.appMeta)
-      .values({ key: completionKey(input), value: 'done' })
+      .values({
+        key: completionKey(input),
+        value: input.reviewRoundId
+          ? JSON.stringify({
+              source: input.source,
+              reviewRoundId: input.reviewRoundId,
+              decisionId: input.decisionId,
+              version: input.version,
+            })
+          : 'done',
+      })
       .onConflictDoNothing()
       .run();
     tx.delete(schema.appMeta).where(eq(schema.appMeta.key, id)).run();
@@ -86,6 +99,8 @@ export async function deliverQueuedAdvance(
       return true;
     }
     if (!deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, id)).get()) return false;
+    if (!(await ticketOpenForDelivery(deps, `${input.source.kind}:${input.source.id}`, input.ticket)))
+      throw new Error('review_ticket_not_open');
     const delivered = await deliverAdvance(deps, { ...input, client });
     if (delivered) completeAdvance(deps, id, input);
     return delivered;

@@ -25,6 +25,7 @@ export {
   GlassTag,
   GlassToast,
 } from './GlassChrome';
+export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
@@ -65,7 +66,7 @@ export {
   GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
-export { GlassBoardButton, GlassBoardDots } from './GlassBoardShell';
+export { GlassBoardDots } from './GlassBoardShell';
 export { GlassLogoFontChip, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
   GlassDevAction,
@@ -90,3 +91,15 @@ export type {
   AssetBrowserWaveformLoader,
   GlassAssetBrowserProps,
 } from './asset-browser/types';
+export {
+  GlassTaskBack,
+  GlassTaskCard,
+  GlassTaskKindTile,
+  GlassTaskLoading,
+  GlassTaskMenu,
+  GlassTaskMessage,
+  GlassTaskPast,
+  GlassTaskScope,
+  GlassTaskToast,
+  type GlassTaskKind,
+} from './GlassTasks';

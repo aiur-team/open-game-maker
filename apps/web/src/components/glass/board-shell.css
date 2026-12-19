@@ -53,7 +53,7 @@
 /* glass.css 234-235, 244-245: boards with .rim (Genre, Vibe, World, Players, Sound) gloss the pill and brighten its
    rim; the .rim --gloss is the same value as --ogm-glass-gloss. */
 .cat.rim .gb::before {
-  background: var(--board-rim-grad);
+  background: var(--board-rim);
 }
 .cat.rim .gb {
   background-image: var(--ogm-glass-gloss);
