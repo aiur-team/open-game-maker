@@ -84,7 +84,7 @@ export function bindComposerVoiceControls(
     if (close.hidden === inVoice) close.hidden = !inVoice;
     if (wave.hidden === inVoice) wave.hidden = !inVoice;
     setAttribute(microphone, 'aria-label', micLabel);
-    setAttribute(voice, 'aria-label', voice.dataset.unavailableLabel ?? 'Talk live');
+    setAttribute(voice, 'aria-label', 'Talk live');
     setAttribute(send, 'aria-label', 'Send');
     if (inVoice) setAttribute(microphone, 'aria-pressed', String(muted));
     else microphone.removeAttribute('aria-pressed');

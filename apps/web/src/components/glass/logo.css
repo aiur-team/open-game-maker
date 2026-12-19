@@ -1,5 +1,7 @@
 .ogm-logo-preview,
 .ogm-logo-option.ogm-glass-button {
+  /* NgLogo's .lg-prev / .lg-opt checkerboard, a shade apart from the night ground tokens. */
+  --ogm-component-logo-checkerboard: repeating-conic-gradient(#2b2836 0 25%, #1f1d28 0 50%);
   position: relative;
   isolation: isolate;
   overflow: hidden;

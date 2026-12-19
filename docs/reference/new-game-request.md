@@ -78,8 +78,9 @@ which request ids exist.
 
 ## Logo generation
 
-The Logo chat starts a default generation for the game title and selected look. A creator can describe a new direction
-and optionally attach fonts they like and dislike from the catalogue. Each round offers two transparent generated PNGs.
+The Logo step starts a default generation for the game title and selected look. A creator can describe a new direction
+in its one field, optionally pick a catalogue font they like from the font pills, and Generate. The request still
+accepts a disliked font, which the step no longer offers. Each round offers two transparent generated PNGs.
 Skip chooses the first option and lets creation continue while it is generating. A cover without ready artwork keeps
 the game's title in its accessible name.
 

@@ -64,7 +64,7 @@ import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
 import { MenuAction } from './MenuAction';
-import { gameRootMode } from './screen';
+import { hidesChatBar } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -175,10 +175,7 @@ export function StudioMenu() {
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
   const isGameView = Boolean(game);
-  const noChatBar =
-    gameRootMode(location.pathname, location.search) === 'play' ||
-    search.get('step') === 'logo' ||
-    /^\/settings(\/|$)/.test(pathname);
+  const noChatBar = hidesChatBar(location.pathname, location.search);
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));

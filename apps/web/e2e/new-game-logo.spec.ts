@@ -42,17 +42,18 @@ for (const viewport of [
     await page.goto('/new?test&step=logo', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(/hourly logo limit/i)).toBeVisible({ timeout: 15_000 });
     const composer = page.locator('aiur-composer');
-    await expect(composer.getByRole('button', { name: 'Live voice unavailable for logo chat' })).toBeVisible();
-    await expect(composer.getByRole('button', { name: 'Live voice unavailable for logo chat' })).toBeDisabled();
-    await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
-    await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    // Kevin, 2026-12-19: a form, not a chat: + and the mic stay; two-way voice and the send arrow go.
+    await expect(composer.getByRole('button', { name: 'Add assets' })).toBeVisible();
+    await expect(composer.locator('[part="mic"]')).toBeVisible();
+    await expect(composer.locator('[part="voice"]')).toBeHidden();
+    await expect(composer.locator('[part="send"]')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toBe(2);
     await composer.getByRole('textbox', { name: 'Describe your logo' }).fill('Make it gold');
-    await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
-    await composer.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(composer.locator('[part="send"]')).toBeHidden();
+    await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await expect.poll(() => requests).toBe(3);
   });
 
@@ -63,13 +64,12 @@ for (const viewport of [
     await page.route('**/api/v1/new-game/logos/waiting', (route) => route.fulfill({ json: pending }));
     await page.goto('/new?test&step=logo', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(/up to 20 minutes.*skip and continue/i)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Live voice unavailable for logo chat' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();
   });
 
-  test(`keeps one Send control when an asset is tagged at ${viewport.width}x${viewport.height}`, async ({
+  test(`shows no send arrow when an asset is tagged at ${viewport.width}x${viewport.height}`, async ({
     page,
     context,
   }) => {
@@ -102,10 +102,10 @@ for (const viewport of [
     await drawer.getByRole('button', { name: 'Knight', exact: true }).click();
     await drawer.getByRole('button', { name: 'Attach to chat' }).click();
     const composer = page.locator('aiur-composer');
-    await expect(composer.getByRole('button', { name: 'Send tagged assets' })).toBeVisible();
+    await expect(composer.getByRole('button', { name: 'Remove Knight' })).toBeVisible();
+    await expect(composer.getByRole('button', { name: 'Send tagged assets' })).toBeHidden();
     await expect(composer.locator('[part="send"]')).toBeHidden();
     await composer.getByRole('textbox', { name: 'Describe your logo' }).fill('Make it gold');
-    await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
-    await expect(composer.getByRole('button', { name: 'Send tagged assets' })).toBeHidden();
+    await expect(composer.locator('[part="send"]')).toBeHidden();
   });
 }

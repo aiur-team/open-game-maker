@@ -138,13 +138,6 @@ const paths: Record<string, ReactNode> = {
       strokeWidth={2.2}
     />
   ),
-  // NgLogo's "Fonts from the catalogue" glyph.
-  logoFonts: (
-    <>
-      <path d="M3 19 8.5 5h1L15 19M5 14h7.5" />
-      <path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19" />
-    </>
-  ),
   fontTitle: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
   fontText: <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />,
   pack: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,

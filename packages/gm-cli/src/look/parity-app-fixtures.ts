@@ -74,13 +74,9 @@ const logoBoard: AppFixture = {
     },
   },
   async arrive(page) {
-    await page.getByRole('button', { name: 'Fonts from the catalogue' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox', { name: 'Like', exact: true }).selectOption({ label: 'Lilita One' });
-    await dialog.getByRole('combobox', { name: 'Dislike', exact: true }).selectOption({ label: 'Cinzel Decorative' });
-    await dialog.getByRole('button', { name: 'Add to chat' }).click();
+    await page.getByRole('group', { name: 'Fonts' }).getByRole('button', { name: 'Lilita One' }).click();
     await page.getByRole('textbox', { name: 'Describe your logo' }).fill(LOGO_MESSAGE);
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await page
       .locator('button[aria-label="Logo option 1"][aria-pressed="true"]')
       .waitFor({ state: 'visible', timeout: 10_000 });
@@ -119,16 +115,6 @@ export const APP_FIXTURES: Record<string, AppFixture> = {
       await logoBoard.arrive(page);
       await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Make it gold');
       await page.getByRole('textbox', { name: 'Describe your logo' }).blur();
-    },
-  },
-  /* NgLogo with its fonts dialog open on the attached fonts. */
-  'new-game-logo-fonts': {
-    ...logoBoard,
-    async arrive(page) {
-      await logoBoard.arrive(page);
-      await page.getByRole('button', { name: 'Fonts from the catalogue' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Add to chat' }).waitFor();
-      await page.mouse.move(0, 0);
     },
   },
 };

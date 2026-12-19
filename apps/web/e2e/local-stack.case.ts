@@ -213,10 +213,9 @@ for (const viewport of [
           const directed = nextLogoRequest();
           const direction = 'Frame the title with leafy branches and an owl.';
           await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
-          await tap('Send');
+          await tap('Generate');
           logoRequest = await directed;
           expect(logoRequest.status()).toBe(202);
-          await expect(page.getByRole('log', { name: 'Logo chat' }).getByText(direction)).toBeVisible();
         }
         const { title } = logoRequest.request().postDataJSON() as { title: string };
         const { id: logoRequestId } = (await logoRequest.json()) as { id: string };

@@ -33,5 +33,6 @@ it("reaches NgLogo's sample state: the opening request waits, the creator's mess
         `${name}-${width}`,
       ).toBe(true);
   expect(APP_FIXTURES['new-game-logo-typed']?.head).toBe(fixture.head);
-  expect(APP_FIXTURES['new-game-logo-fonts']?.head).toBe(fixture.head);
+  // Kevin, 2026-12-19 removed the fonts dialog, so no fixture opens it.
+  expect(APP_FIXTURES['new-game-logo-fonts']).toBeUndefined();
 });

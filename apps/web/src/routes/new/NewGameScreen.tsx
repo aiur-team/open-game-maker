@@ -273,7 +273,6 @@ export function NewGameScreen({
     return (
       <LogoStep
         model={logo}
-        visible={visible}
         step={stepIndex + 1}
         total={STEP_ORDER.length}
         onBack={back}

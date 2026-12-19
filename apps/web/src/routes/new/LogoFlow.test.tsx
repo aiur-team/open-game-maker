@@ -134,43 +134,34 @@ async function describeLogo(text: string) {
   });
 }
 
-it('sends logo descriptions and catalogue font feedback in their own chat and saves the selected generated image', async () => {
+it('generates from the description field and a liked font pill, newest options first, and saves the pick', async () => {
   const requests = visitLogo(
     (_path, request) => Response.json(batch(request?.messages ? 'described' : 'initial', 'ready')),
     '/new?step=sound',
   );
   fireEvent.click(button('Skip'));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
-  const baseline = await screen.findByRole('group', { name: 'Generated logos' });
-  expect(within(baseline).getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
-
-  const fontButton = button('Fonts from the catalogue');
-  fontButton.focus();
-  fireEvent.click(fontButton);
-  const chooser = screen.getByRole('dialog', { name: 'Fonts from the catalogue' });
-  await within(within(chooser).getByRole('combobox', { name: 'Like' })).findByRole('option', { name: 'Lilita One' });
-  fireEvent.change(within(chooser).getByRole('combobox', { name: 'Like' }), { target: { value: 'fonts:lilita' } });
-  expect(
-    within(within(chooser).getByRole('combobox', { name: 'Dislike' })).getByRole('option', { name: 'Lilita One' }),
-  ).toBeDisabled();
-  fireEvent.change(within(chooser).getByRole('combobox', { name: 'Dislike' }), { target: { value: 'fonts:cinzel' } });
-  fireEvent.click(within(chooser).getByRole('button', { name: 'Add to chat' }));
-  expect(fontButton).toHaveFocus();
+  const options = await screen.findByRole('group', { name: 'Generated logos' });
+  expect(within(options).getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
+  // Kevin, 2026-12-19: the fonts dialog is gone; fonts are pills in the form.
+  expect(screen.queryByRole('button', { name: 'Fonts from the catalogue' })).toBeNull();
+  const pills = await screen.findByRole('group', { name: 'Fonts' });
+  const lilita = within(pills).getByRole('button', { name: 'Lilita One' });
+  fireEvent.click(lilita);
+  expect(lilita).toHaveAttribute('aria-pressed', 'true');
 
   await describeLogo('Chunky storybook letters, warm orange and gold');
-  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Generated logos' })).toHaveLength(2));
-  const history = screen.getByRole('log', { name: 'Logo chat' });
-  expect(within(history).getByText('Chunky storybook letters, warm orange and gold')).toBeVisible();
-  expect(within(history).getByText('Lilita One')).toBeVisible();
-  expect(within(history).getByText('Cinzel Decorative')).toBeVisible();
-  const reply = within(history).getAllByRole('group', { name: 'Generated logos' })[1]!;
-  const choice = within(reply).getByRole('button', { name: 'Logo option 2' });
-  fireEvent.click(choice);
-  expect(choice).toHaveAttribute('aria-pressed', 'true');
-  expect(choice).not.toHaveAccessibleDescription();
+  // Not a chat: the description is not echoed back as a message, and every option sits in one grid.
+  await waitFor(() => expect(within(options).getAllByRole('button', { name: /^Logo option/ })).toHaveLength(4));
+  expect(screen.queryByRole('log')).toBeNull();
+  expect(screen.queryByText('Chunky storybook letters, warm orange and gold')).toBeNull();
+  const newest = within(options).getByRole('button', { name: 'Logo option 2' });
+  fireEvent.click(newest);
+  expect(newest).toHaveAttribute('aria-pressed', 'true');
+  expect(newest).not.toHaveAccessibleDescription();
   expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/described/1.png');
   fireEvent.click(button('Next'));
-  expect(screen.queryByRole('log', { name: 'Logo chat' })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Generated logos' })).toBeNull();
   expect(screen.getByLabelText('Scope choices')).toHaveTextContent('"title":"New game"');
   fireEvent.click(button('Back'));
   expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/described/1.png');
@@ -180,7 +171,7 @@ it('sends logo descriptions and catalogue font feedback in their own chat and sa
   expect(requests.find(({ body }) => body?.messages)?.body).toMatchObject({
     title: 'New game',
     messages: ['Chunky storybook letters, warm orange and gold'],
-    fonts: { like: 'fonts:lilita', dislike: 'fonts:cinzel' },
+    fonts: { like: 'fonts:lilita' },
   });
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'New game',
@@ -260,7 +251,11 @@ it('generates the agreed Talk title using the confirmed art direction', async ()
   );
   await screen.findByRole('group', { name: 'Generated logos' });
   await describeLogo('Use copper letters');
-  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Generated logos' })).toHaveLength(2));
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('group', { name: 'Generated logos' })).getAllByRole('button', { name: /^Logo option/ }),
+    ).toHaveLength(4),
+  );
   fireEvent.click(button('Next'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
@@ -273,19 +268,28 @@ it('generates the agreed Talk title using the confirmed art direction', async ()
   });
 });
 
-it('can send catalogue font feedback without a description', async () => {
+it('generates from a font pill alone with Generate', async () => {
   const requests = visitLogo((_path, body) => Response.json(batch(body?.fonts ? 'with-fonts' : 'initial', 'ready')));
   await screen.findByRole('group', { name: 'Generated logos' });
-  fireEvent.click(button('Fonts from the catalogue'));
-  const like = screen.getByRole('combobox', { name: 'Like' });
-  await within(like).findByRole('option', { name: 'Lilita One' });
-  fireEvent.change(like, { target: { value: 'fonts:lilita' } });
-  fireEvent.click(button('Add to chat'));
-  fireEvent.click(button('Send fonts'));
+  fireEvent.click(
+    await within(await screen.findByRole('group', { name: 'Fonts' })).findByRole('button', { name: 'Lilita One' }),
+  );
+  fireEvent.click(button('Generate'));
   await waitFor(() =>
     expect(requests.find(({ body }) => body?.fonts)?.body).toMatchObject({
       fonts: { like: 'fonts:lilita' },
     }),
   );
-  expect(within(screen.getByRole('log', { name: 'Logo chat' })).getByText('Lilita One')).toBeVisible();
+});
+
+it('generates the typed description with Generate', async () => {
+  const requests = visitLogo((_path, body) => Response.json(batch(body?.messages ? 'described' : 'initial', 'ready')));
+  await screen.findByRole('group', { name: 'Generated logos' });
+  const composer = document.querySelector<AiurComposer>('aiur-composer')!;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  composer.value = 'Copper letters';
+  fireEvent.click(button('Generate'));
+  await waitFor(() =>
+    expect(requests.find(({ body }) => body?.messages)?.body).toMatchObject({ messages: ['Copper letters'] }),
+  );
 });

@@ -5,7 +5,6 @@ import { GlassAssetChip, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
-import { showUnavailableVoice } from './composer-unavailable-voice';
 
 const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
@@ -40,8 +39,6 @@ export function ComposerAssetInput({
     defineComposer();
     const element = composer.current;
     if (!element?.shadowRoot || draftOnly) return;
-    const label = element.closest<HTMLElement>('[data-unavailable-voice-label]')?.dataset.unavailableVoiceLabel;
-    const disposeUnavailableVoice = label ? showUnavailableVoice(element, label) : undefined;
     const shadow = element.shadowRoot;
     // Project the host controls into the pinned upstream composer without forking its attachment implementation.
     const style = document.createElement('style');
@@ -74,7 +71,6 @@ export function ComposerAssetInput({
     };
     attach?.addEventListener('click', openDrawer, true);
     return () => {
-      disposeUnavailableVoice?.();
       observer?.disconnect();
       attach?.removeEventListener('click', openDrawer, true);
       attach?.removeAttribute('aria-haspopup');
