@@ -32,6 +32,9 @@ export type WorkerBuild = {
   phase?: string;
   /** One plain line on where the ticket stands (aiur's live activity or summary). */
   last?: string;
+  /** Derived from the ticket's blockers and hold labels; shown beside its state, never as a state of its own. */
+  blocked?: boolean;
+  held?: boolean;
 };
 
 export function combinedPercent(workers: readonly WorkerBuild[]): number | null {
@@ -156,10 +159,7 @@ export function BuildPanel({
             {expandedWorker === worker.ticket && !splitTicket(worker.ticket) && (
               <small>{worker.percent == null ? 'Progress unavailable' : `${worker.percent}% complete`}</small>
             )}
-            <ProgressBar
-              worker={worker}
-              label={waitingLabel(worker.state) ?? (worker.percent == null ? 'In progress' : `${worker.percent}%`)}
-            />
+            <ProgressBar worker={worker} label={rowLabel(worker)} />
             {expandedWorker === worker.ticket &&
               (worker.phase || worker.elapsedSeconds != null) &&
               !waitingLabel(worker.state) && (
@@ -281,8 +281,18 @@ export function missingReviewTargets(
 
 function waitingLabel(state?: string): string | undefined {
   return (
-    { 'human-review': 'Needs review', 'ci-wait': 'Waiting for checks', merging: 'Merging' } as Record<string, string>
+    {
+      queued: 'Queued',
+      'human-review': 'Needs review',
+      'ci-wait': 'Waiting for checks',
+      merging: 'Merging',
+    } as Record<string, string>
   )[state ?? ''];
+}
+
+function rowLabel(worker: WorkerBuild): string {
+  const state = waitingLabel(worker.state) ?? (worker.percent == null ? 'In progress' : `${worker.percent}%`);
+  return [state, worker.blocked && 'Blocked', worker.held && 'Held'].filter(Boolean).join(' · ');
 }
 
 function ProgressBar({ worker, label }: { worker?: WorkerBuild; label: string }) {

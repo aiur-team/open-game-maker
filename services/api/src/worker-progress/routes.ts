@@ -32,7 +32,7 @@ import { AiurHttpError } from '@ogm/aiur-client';
 import type { BlobHash } from '@ogm/blob-store';
 import { reviewMediaUrl } from '../blobs/review-url.js';
 import { ownsTicket, ticketDetailView } from './detail.js';
-import { getChatRow, insertChatRow, listSince, markMirror } from '../build-chat/store.js';
+import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import {
   attachmentType,
   claimAttachments,
@@ -46,6 +46,8 @@ import {
 import { readBoundedBody } from '../app/read-body.js';
 import { listTicketReviews } from '../reviews/store.js';
 import { ticketReplies } from './ticket-replies.js';
+import { orderConversation, sentMessages } from './creator-messages.js';
+import { completedOutcomes, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -54,14 +56,6 @@ const MessageBody = z.object({
 });
 const ticketChatKey = (gameId: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:${gameId}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
-function orderConversation<T extends { at?: string }>(messages: T[]): Omit<T, 'at'>[] {
-  return messages
-    .sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
-    .map(({ at, ...message }) => {
-      void at;
-      return message;
-    });
-}
 
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) => {
@@ -96,21 +90,24 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   // No tracker read lists no worker (still fail closed), and answers stale rather than failing the whole page.
   if (!snapshot) return c.json({ workers: [], daemonUnavailable: false, trackerStale: true, ...history });
   const tickets = snapshot.tickets.filter((ticket) => belongsToGame(ticket, scope));
-  if (!snapshot.stale)
-    retainReviewTickets(
-      deps.db,
-      game.id,
-      new Set(
-        tickets
-          .filter((ticket) =>
-            ticket.labels.some(
-              (label) =>
-                label === 'agent:human-review' || [...scope.slugs].some((slug) => label === `${slug}:human-review`),
-            ),
-          )
-          .map((ticket) => ticket.ticket),
-      ),
-    );
+  if (!snapshot.stale) retainReviewTickets(deps.db, game.id, new Set(reviewTickets(tickets, scope.slugs)));
+  const runner = workReader(deps);
+  if (runner) {
+    // A stale snapshot's labels may name another game by now: only this game's own job tickets are vouched for.
+    const live = snapshot.stale ? tickets.filter((ticket) => scope.owned.has(ticket.ticket)) : tickets;
+    const { workers, failed } = await workRows(runner, repo, live, scope, activity);
+    logIncomplete(deps.log, game.id, {
+      ...(failed ? { work: failed } : {}),
+      ...(snapshot.stale ? { tracker: 'stale' } : {}),
+    });
+    return c.json({
+      workers,
+      daemonUnavailable: failed > 0,
+      trackerStale: snapshot.stale,
+      ...history,
+      aiur: AIUR_OFF.source,
+    });
+  }
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));
   const { workers, daemonUnavailable, daemonError } = await daemonWorkers(
@@ -274,16 +271,17 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
     return null;
   });
   if (!snapshot) return c.json({ tickets: [], stale: true });
-  const tickets = snapshot.tickets
-    .filter(
-      (ticket) =>
-        ticket.closedAt && (!snapshot.stale || scope.owned.has(ticket.ticket)) && belongsToGame(ticket, scope),
-    )
+  const closed = snapshot.tickets.filter(
+    (ticket) => ticket.closedAt && (!snapshot.stale || scope.owned.has(ticket.ticket)) && belongsToGame(ticket, scope),
+  );
+  const runner = workReader(deps);
+  const outcomes = runner ? await completedOutcomes(runner, repo, closed) : null;
+  const tickets = closed
     .map((ticket) => ({
       ticket: ticket.ticket,
       title: ticket.title,
       closedAt: ticket.closedAt,
-      outcome: ticket.outcome,
+      outcome: outcomes?.get(ticket.ticket) ?? ticket.outcome,
       url: ticket.url,
       jobId: scope.owned.get(ticket.ticket) ?? null,
     }))
@@ -310,27 +308,6 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
   });
   if (!owned) throw new HttpError(404, 'ticket_not_found');
   return { ticket, key: ticketChatKey(game.id, repo, ticket), repo: { ...repo, scope, read } };
-}
-
-// The creator's own messages on a ticket, with content IDs for its images.
-async function sentMessages(deps: AppDeps, key: string, gameId: string, origin: string) {
-  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${gameId}`, hash, origin);
-  return Promise.all(
-    listSince(deps.sqlite, key, 0, 10000).map(async (row) => {
-      const images = await Promise.all(
-        messageAttachments(deps.sqlite, row.id).map(async (file) => {
-          const url = await sign(file.blobHash);
-          return { name: file.name, id: file.blobHash, url };
-        }),
-      );
-      return {
-        text: row.text ?? '',
-        at: row.at,
-        ...(images.length ? { images } : {}),
-        ...(row.mirrorState === 'pending' ? { pending: true, id: row.id } : {}),
-      };
-    }),
-  );
 }
 
 routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
@@ -401,6 +378,9 @@ routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
     });
   const { scope, read, ...repo } = real;
   const comments = await read(repo, ticketId, [...scope.slugs], scope.owned.has(ticketId));
+  const known = [...comments, ...sent, ...reviews, ...rounds, ...previews];
+  // With aiur off there is no worker feed to read: the ticket's own discussion is the whole conversation.
+  if (aiurOff(deps)) return c.json({ messages: orderConversation(known), workerUnavailable: false });
   try {
     const client = await deps.aiurClientForGame(game.id);
     const [progress, transcript, issue] = await Promise.allSettled([
@@ -416,15 +396,12 @@ routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
     });
     const replies = ticketReplies(transcript.status === 'fulfilled' ? transcript.value.events : []);
     return c.json({
-      messages: orderConversation([...comments, ...sent, ...reviews, ...rounds, ...previews, ...updates, ...replies]),
+      messages: orderConversation([...known, ...updates, ...replies]),
       workerUnavailable: progress.status === 'rejected' || transcript.status === 'rejected',
       ...(issue.status === 'fulfilled' ? { workerState: issue.value.status } : {}),
     });
   } catch {
-    return c.json({
-      messages: orderConversation([...comments, ...sent, ...reviews, ...rounds, ...previews]),
-      workerUnavailable: true,
-    });
+    return c.json({ messages: orderConversation(known), workerUnavailable: true });
   }
 });
 // An image the creator attaches to a ticket message (#1417): re-encoded and stored like a build chat upload, then
@@ -509,6 +486,13 @@ routes.post('/games/:gameId/tickets/:ticket/conversation', async (c) => {
       };
     }),
   );
+  const runner = workReader(deps);
+  // The work runner leaves only an opaque pointer on GitHub; the text stays in OGM under the message's key.
+  if (runner && repo) {
+    await runner.message(workRef(repo, ticket), message.text.trim() || 'See attached.', message.id);
+    markMirror(deps.sqlite, message.id, 'sent');
+    return c.json({ status: 'sent' });
+  }
   const client = await deps.aiurClientForGame(game.id);
   const receipt = await client.message(
     ticket,
@@ -534,6 +518,13 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
       throw new HttpError(503, 'ticket_scope_unavailable');
     });
     if (!owned) throw new HttpError(404, 'ticket_not_found');
+    const runner = workReader(deps);
+    if (runner)
+      return c.json(
+        await workDetail(deps, runner, repo, scope, ticket).catch(() => {
+          throw new HttpError(503, 'ticket_detail_unavailable');
+        }),
+      );
   }
   const client = await deps.aiurClientForGame(game.id);
   const read = await client.ticketDetail(ticket, AbortSignal.timeout(10_000)).catch((error: unknown) => {
