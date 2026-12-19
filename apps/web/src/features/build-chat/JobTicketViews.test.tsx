@@ -78,6 +78,29 @@ it('links the Edit pane header to the ticket’s issue, as the board does', asyn
   );
 });
 
+// #3329: the closed panel editor keeps the chat's composer on the page, so the ticket header must not come with it.
+it('keeps the thread, without the ticket header, while the editor chat is closed on the Ticket tab', () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ workflow: null })),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const show = (visible: boolean) => (
+    <QueryClientProvider client={client}>
+      <Example heading={false} visible={visible} />
+    </QueryClientProvider>
+  );
+  const view = render(show(true));
+  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  expect(screen.queryByText('Message thread')).toBeNull();
+  view.rerender(show(false));
+  expect(screen.getByText('Message thread')).toBeVisible();
+  expect(screen.queryByText('Add the moonlit door')).toBeNull();
+  view.rerender(show(true));
+  expect(screen.getByText('Add the moonlit door')).toBeVisible();
+  expect(screen.queryByText('Message thread')).toBeNull();
+});
+
 /** Workflow reads go to `read`; the header's issue-link detail read answers with no link. */
 const workflowReads = (read: () => Promise<Response>) =>
   vi.fn(async (url: RequestInfo | URL) => (String(url).includes('/detail') ? Response.json({}) : read()));

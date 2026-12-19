@@ -224,7 +224,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(preview).toHaveCSS('width', '330px');
   await expect(title.getByRole('button', { name: 'Alder' })).toBeInViewport({ ratio: 0.98 });
   const columns = await title
-    .locator('.new-font-grid')
+    .locator('.tiles')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(4);
 
@@ -242,7 +242,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(gameText.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
   await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(preview).toHaveCSS('height', '260px');
-  await expect(preview.locator('.new-font-preview-title')).toHaveCSS('font-size', '72px');
+  await expect(preview.locator('.ttl')).toHaveCSS('font-size', '72px');
   const [desktopTitle, desktopText] = await Promise.all([title.boundingBox(), gameText.boundingBox()]);
   expect(desktopTitle!.y).toBeCloseTo(desktopText!.y, 0);
   expect(desktopTitle!.x + desktopTitle!.width).toBeLessThan(desktopText!.x);

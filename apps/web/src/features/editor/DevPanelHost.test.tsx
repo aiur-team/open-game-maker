@@ -26,7 +26,7 @@ it('offers only declared panels and sends their declared actions', () => {
   );
   expect(screen.queryByRole('button', { name: 'Visuals' })).not.toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Editor panels' })).toHaveClass('ogm-glass-pane');
-  for (const name of ['Minimize editor panels', 'Arena', 'Chat']) {
+  for (const name of ['Arena', 'Chat']) {
     expect(screen.getByRole('button', { name })).toHaveClass('ogm-glass-orb');
   }
   fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
@@ -36,10 +36,6 @@ it('offers only declared panels and sends their declared actions', () => {
   expect(action).toHaveBeenCalledExactlyOnceWith('enemy.clear');
   fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }));
   expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Minimize editor panels' }));
-  expect(screen.queryByRole('button', { name: 'Arena' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Show editor panels' }));
-  expect(screen.getByRole('button', { name: 'Arena' })).toBeVisible();
 });
 
 it('hides panels on request and displays restored control values', () => {

@@ -1,0 +1,15 @@
+{
+  "id": "default-button-diamond",
+  "date": "2026-12-18",
+  "quote": "when unspecified, make OGM default button layout the standard top, left, right, bottom. let games override, keep all games as they are except loki, let it default but make attack bottom and bigger",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3401",
+  "scope": "all",
+  "topic": "default-touch-button-layout",
+  "value": "diamond",
+  "owner_ticket": 3401,
+  "check": {
+    "kind": "review-only",
+    "reason": "The host overlay tests pin the geometry; whether a game should declare its own layout is a design review call."
+  },
+  "status": "active"
+}

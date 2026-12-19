@@ -12,7 +12,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppEvents } from '../app/events.js';
 import type { LogLine } from '../app/types.js';
 import { isCapRaiseInProgress, markPaused, type LifecycleDeps } from '../jobs/spend-cap.js';
-import type { JobRow } from '../jobs/repo.js';
+import { isWorkBacked, type JobRow } from '../jobs/repo.js';
 import { getBudgetSettings, type BudgetDefaults } from './settings.js';
 import { recordUsage, releaseReservation } from './ledger.js';
 import { safeMicro, usdToMicro } from './micro.js';
@@ -81,14 +81,14 @@ export async function reconcileJob(
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
   if (!job) return { skipped: 'job_not_found' };
   if (job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'job_not_filed' };
+  if (isWorkBacked(deps.db, job)) return { skipped: 'work_runner' };
   const { aiurRepo, aiurIssueNumber } = job;
-  const ticketNumber = String(aiurIssueNumber);
   const client = await deps.daemonFor(job.gameId);
   if (client === null) return { skipped: 'daemon_unavailable' };
 
   let usage: TicketUsage;
   try {
-    usage = await client.usage(ticketNumber);
+    usage = await client.usage(String(aiurIssueNumber));
   } catch (error) {
     if (
       error instanceof AiurHttpError &&
@@ -102,7 +102,7 @@ export async function reconcileJob(
 
   const { owner, repository, identifier } = usage.ticket;
   // Aiur resolves the number in its configured repository, which can differ from the job's repository.
-  if (identifier !== ticketNumber || `${owner}/${repository}`.toLowerCase() !== aiurRepo.toLowerCase()) {
+  if (identifier !== String(aiurIssueNumber) || `${owner}/${repository}`.toLowerCase() !== aiurRepo.toLowerCase()) {
     deps.log?.({ event: 'usage-reconcile-ticket-mismatch', jobId });
     return { skipped: 'usage_ticket_mismatch' };
   }

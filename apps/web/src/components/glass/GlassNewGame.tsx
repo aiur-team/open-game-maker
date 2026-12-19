@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import { Icon } from '../Icon';
 import { AssetTile, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 import { CatalogueIcon } from './CatalogueIcon';
@@ -316,6 +316,7 @@ export function GlassFontPreview({
 }
 
 export function GlassFontTile({
+  ref,
   name,
   sample,
   detail,
@@ -324,9 +325,12 @@ export function GlassFontTile({
   openFontLicense = false,
   selected = false,
   onSelect,
+  onFocus,
+  restriction,
   appearance = 'canvas',
   'aria-label': ariaLabel = name,
 }: {
+  ref?: Ref<HTMLDivElement>;
   name: string;
   sample: string;
   detail: string;
@@ -335,6 +339,8 @@ export function GlassFontTile({
   openFontLicense?: boolean;
   selected?: boolean;
   onSelect(): void;
+  onFocus?(): void;
+  restriction?: string;
   appearance?: Appearance;
   'aria-label'?: string;
 }) {
@@ -345,7 +351,7 @@ export function GlassFontTile({
     </>
   );
   return (
-    <div className="new-font-tile" data-appearance={appearance}>
+    <div ref={ref} className="new-font-tile" data-appearance={appearance} onFocus={onFocus}>
       {appearance === 'new-game' ? (
         <>
           <GlassOption
@@ -356,6 +362,8 @@ export function GlassFontTile({
             selected={selected}
             onClick={onSelect}
             aria-label={ariaLabel}
+            aria-description={restriction}
+            title={restriction}
           />
           {badges}
           <small>{detail}</small>
@@ -366,8 +374,10 @@ export function GlassFontTile({
             type="button"
             className="catalogue-image"
             aria-label={ariaLabel}
+            aria-description={restriction}
             aria-pressed={selected}
             onClick={onSelect}
+            title={restriction}
           >
             <span className="ogm-font-sample" style={sampleStyle}>
               {sample}
