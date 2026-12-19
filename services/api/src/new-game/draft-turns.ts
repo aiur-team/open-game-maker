@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 
 import { ScopeChoices } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { getChatRuntime } from '../build-chat/routes.js';
-import { getChatRow, insertChatRow, listSince, markMirror, type ChatRow } from '../build-chat/store.js';
+import { getChatRow, insertChatRow, listSince, markMirror, pendingMirrors, type ChatRow } from '../build-chat/store.js';
 import { APOLOGY } from '../game-conversation/headless.js';
 import type { DraftTurn } from './draft-conversation.js';
 import { gameDrafts } from './drafts.js';
@@ -54,21 +54,25 @@ export function acceptDraftMessage(deps: AppDeps, messageId: string): boolean {
   return true;
 }
 
+const sentByCreator = (row: ChatRow) => row.actor === 'creator' && row.mirrorState === 'sent';
+
 function conversation(rows: ChatRow[]): DraftTurn[] {
   return rows.flatMap((row): DraftTurn[] => {
-    if (row.kind !== 'text' || !row.text) return [];
-    if (row.actor === 'creator' && row.mirrorState === 'sent') return [{ who: 'creator', text: row.text }];
-    return row.actor === 'agent' ? [{ who: 'assistant', text: row.text }] : [];
+    // An image or file the model cannot see still counts as the creator's turn, so it is answered, not re-greeted.
+    if (sentByCreator(row)) return [{ who: 'creator', text: row.text || '(sent an attachment you cannot see)' }];
+    return row.actor === 'agent' && row.kind === 'text' && row.text ? [{ who: 'assistant', text: row.text }] : [];
   });
 }
+
+const ANSWERED = ['open', 'agreed'];
 
 async function answerDraft(deps: AppDeps, draftId: string): Promise<void> {
   const draft = gameDrafts.get(deps.db, draftId);
   const answerer = deps.draftConversation;
-  if (!draft || draft.status !== 'open' || !answerer) return;
+  if (!draft || !ANSWERED.includes(draft.status) || draft.gameId !== null || !answerer) return;
   const jobId = `draft:${draftId}`;
   const rows = listSince(deps.sqlite, jobId, 0, ROW_LIMIT);
-  const lastCreator = rows.filter((row) => row.actor === 'creator' && row.mirrorState === 'sent').at(-1);
+  const lastCreator = rows.filter(sentByCreator).at(-1);
   const id = replyId(lastCreator?.id ?? draftId);
   if (rows.some((row) => row.id === id)) return;
   const say = (text: string) => {
@@ -83,7 +87,9 @@ async function answerDraft(deps: AppDeps, draftId: string): Promise<void> {
   try {
     reply = await answerer.answer({
       choices: ScopeChoices.parse(JSON.parse(draft.choices)),
-      turns: conversation(rows),
+      // The message being answered goes last, even when an earlier reply landed after it.
+      turns: conversation([...rows.filter((row) => row !== lastCreator), ...(lastCreator ? [lastCreator] : [])]),
+      agreed: draft.status === 'agreed',
       signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       charge: (microUsd) => deps.log({ event: 'draft-scope-turn-charged', draftId, microUsd: Math.round(microUsd) }),
     });
@@ -91,12 +97,38 @@ async function answerDraft(deps: AppDeps, draftId: string): Promise<void> {
     deps.log({ event: 'draft-scope-turn-failed', draftId, error: (error as Error).name });
     reply = { reply: APOLOGY };
   }
-  // The creator may have left while the model answered.
+  // The creator may have left, or finished, while the model answered.
   const latest = gameDrafts.get(deps.db, draftId);
-  if (!latest || latest.status !== 'open') return;
-  if (reply.scope) {
+  if (!latest || !ANSWERED.includes(latest.status) || latest.gameId !== null) return;
+  // Only the creator's own newest word agrees a plan: never the opening turn, and never a reply that a message sent
+  // during the model call has already overtaken (that message gets its own turn next).
+  const newest = listSince(deps.sqlite, jobId, lastCreator?.seq ?? 0, ROW_LIMIT).some(sentByCreator);
+  if (reply.scope && latest.status === 'open' && lastCreator && !newest) {
     // agree keeps its own checks: this draft's session, the next revision, and a draft that is still open.
     gameDrafts.agree(deps.db, draftId, { ...reply.scope, session_id: draftId, revision: latest.revision + 1 });
   }
   say(reply.reply);
+}
+
+/**
+ * Turns live in this process, so a restart drops any that were queued or running. Once at startup, accept creator
+ * rows a crash left pending and queue every unanswered ticketless draft; the reply ids make a repeat a no-op.
+ */
+export function resumeDraftTurns(deps: AppDeps): void {
+  if (!deps.draftConversation) return;
+  const drafts = deps.db
+    .select({ id: schema.gameDrafts.id })
+    .from(schema.gameDrafts)
+    .where(
+      and(
+        inArray(schema.gameDrafts.status, ['open', 'agreed']),
+        isNull(schema.gameDrafts.ticketRepo),
+        isNull(schema.gameDrafts.gameId),
+      ),
+    )
+    .all();
+  for (const { id } of drafts) {
+    for (const row of pendingMirrors(deps.sqlite, `draft:${id}`)) markMirror(deps.sqlite, row.id, 'sent');
+    void scheduleDraftTurn(deps, id);
+  }
 }

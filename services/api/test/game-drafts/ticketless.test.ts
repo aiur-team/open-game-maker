@@ -1,70 +1,13 @@
-import { readFileSync } from 'node:fs';
-
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
-import { createChatJobDirectory } from '../../src/build-chat/job-directory.js';
 import { listSince } from '../../src/build-chat/store.js';
-import type { DraftConversation, DraftReply } from '../../src/new-game/draft-conversation.js';
+import type { DraftReply } from '../../src/new-game/draft-conversation.js';
 import { DRAFT_LIMIT_TEXT } from '../../src/new-game/draft-turns.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
+import { agreedBody, choices, headers, setup } from './ticketless-setup.js';
 
 // The New Game talk step with aiur off (#3435): the draft is a conversation this API answers, never a ticket.
-const user = {
-  kind: 'user' as const,
-  userId: 'u_draft-owner',
-  platformRole: 'none' as const,
-  capability: 'creator' as const,
-  email: 'owner@example.test',
-};
-const choices = {
-  genre: 'platformer',
-  vibe: 'cozy',
-  family: 'chunky-low-poly',
-  world: 'floating islands',
-  players: 'single',
-  pov: 'isometric',
-};
-const agreedBody = JSON.parse(
-  readFileSync(new URL('../../../../packages/contracts/fixtures/scope/agreed.json', import.meta.url), 'utf8'),
-) as Record<string, unknown>;
-// The server owns the draft's id and revision; the model writes the rest.
-delete agreedBody.session_id;
-delete agreedBody.revision;
-const headers = asUser(user.userId);
-
-async function setup(replies: DraftReply[] = []) {
-  const deps = makeDeps();
-  installUsers(deps, [user]);
-  deps.registry.chatJobs = createChatJobDirectory(deps.db);
-  const answer = vi.fn<DraftConversation['answer']>(async () => replies.shift() ?? { reply: 'Tell me more.' });
-  deps.draftConversation = { answer };
-  const close = vi.fn().mockResolvedValue(undefined);
-  deps.registry.draftScopeAssistant = { close, transcript: vi.fn().mockResolvedValue([]) };
-  const { app } = await makeApp(deps);
-  const start = async () => {
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(response.status).toBe(201);
-    return (await response.json()) as { draftId: string; jobId: string };
-  };
-  const say = (jobId: string, text: string) =>
-    app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat`, {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
-  const agentTexts = (jobId: string) =>
-    listSince(deps.sqlite, jobId, 0)
-      .filter((row) => row.actor === 'agent')
-      .map((row) => row.text);
-  return { deps, app, answer, close, start, say, agentTexts };
-}
-
 describe('ticketless New Game drafts', () => {
   it('opens the talk step with a greeting and no ticket, games row or daemon', async () => {
     const { deps, answer, start, agentTexts } = await setup([{ reply: 'Hi! What game do you imagine?' }]);
@@ -118,19 +61,26 @@ describe('ticketless New Game drafts', () => {
     }
   });
 
-  it('keeps the agreed scope: a message after agreement starts no model turn', async () => {
+  it('agrees only on a creator turn, then keeps answering without changing the agreed plan', async () => {
+    const scope = agreedBody as DraftReply['scope'];
     const { deps, answer, start, say, agentTexts } = await setup([
-      { reply: 'Agreed.', scope: agreedBody as DraftReply['scope'] },
+      { reply: 'Hi! Shall I just build something?', scope },
+      { reply: 'Agreed.', scope },
+      { reply: 'It stays a bakery game.', scope: { ...scope!, title: 'Racing' } },
     ]);
     const { draftId, jobId } = await start();
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
+    // The opening turn has heard nothing from the creator, so its scope is never their agreement.
+    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
+
+    await say(jobId, 'Yes, go ahead.');
     await vi.waitFor(() => expect(gameDrafts.get(deps.db, draftId)?.status).toBe('agreed'));
-
     await say(jobId, 'Actually make it a racing game.');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(3));
 
-    expect(answer).toHaveBeenCalledTimes(1);
-    expect(agentTexts(jobId)).toEqual(['Agreed.']);
+    expect(answer).toHaveBeenLastCalledWith(expect.objectContaining({ agreed: true }));
     expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 1 });
+    expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.scope!)).toMatchObject({ title: agreedBody.title });
   });
 });
 

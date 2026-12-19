@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { IsoTime, ScopeChoices } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -207,6 +207,15 @@ const routes = new Hono<ApiBindings>()
     }
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {
       if (draft.gameId !== gameId) throw new HttpError(409, 'draft_not_ready');
+    }
+    // A ticketless draft's talk step ends at Finish, so its reservation is released here; an older ticketed draft's
+    // worker runs until expiry, which settles it.
+    if (draft.ticketRepo === null) {
+      deps.db
+        .update(schema.draftBudget)
+        .set({ settledAt: new Date().toISOString() })
+        .where(and(eq(schema.draftBudget.draftId, draft.id), isNull(schema.draftBudget.settledAt)))
+        .run();
     }
     return c.json({ draftId: draft.id, gameId });
   })

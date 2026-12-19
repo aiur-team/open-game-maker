@@ -25,6 +25,8 @@ export interface DraftConversation {
     choices: ScopeChoices;
     /** The whole conversation so far, oldest first; empty for the opening turn. */
     turns: DraftTurn[];
+    /** The plan is already agreed: answer questions, but no new scope is taken from this turn. */
+    agreed?: boolean;
     signal: AbortSignal;
     charge: (microUsd: number) => void;
   }): Promise<DraftReply>;
@@ -36,7 +38,7 @@ const SCOPE_SHAPE =
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
 // The conversation rules are gm-new-game's ("The conversation"), cut to what a tool-free turn can follow.
-export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): string {
+export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[], agreed = false): string {
   const last = turns.at(-1);
   const earlier = last?.who === 'creator' ? turns.slice(0, -1) : turns;
   return [
@@ -49,7 +51,14 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'You have no tools and cannot build anything yourself. Never mention email addresses, file paths or computers.',
     'When the player agrees with the plan, or asks you to go ahead, also return the agreed scope: one to twelve',
     'tickets for the first playable build, each with acceptance criteria a builder can check.',
-    `Answer with exactly one JSON object and nothing else: {"reply": "..."} or, once agreed, {"reply": "...", ${SCOPE_SHAPE}}.`,
+    ...(agreed
+      ? [
+          'The plan is already agreed and the player is finishing the game setup; it cannot change in this chat.',
+          'Answer with exactly one JSON object and nothing else: {"reply": "..."}.',
+        ]
+      : [
+          `Answer with exactly one JSON object and nothing else: {"reply": "..."} or, once agreed, {"reply": "...", ${SCOPE_SHAPE}}.`,
+        ]),
     '',
     'Choices the player already made:',
     JSON.stringify(choices),
@@ -86,7 +95,7 @@ export function createHeadlessDraftConversation(options: {
   return {
     async answer(input) {
       const ask = (prompt: string) => call(prompt, input.signal, input.charge);
-      const prompt = buildDraftPrompt(input.choices, input.turns);
+      const prompt = buildDraftPrompt(input.choices, input.turns, input.agreed);
       let reply = parseDraftReply(await ask(prompt));
       reply ??= parseDraftReply(
         await ask(`${prompt}\n\nYour last answer was not one valid JSON object of the shape above. Answer again.`),

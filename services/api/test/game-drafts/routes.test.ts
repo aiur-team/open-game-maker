@@ -10,7 +10,7 @@ import { insertChatRow } from '../../src/build-chat/store.js';
 import { sweepExpiredDrafts } from '../../src/game-drafts/cleanup.js';
 import { createGameRow } from '../../src/games/games.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
-import { markPendingDispatch, pendingDispatches } from '../../src/game-drafts/pending-dispatch.js';
+import { pendingDispatches } from '../../src/game-drafts/pending-dispatch.js';
 
 const user = {
   kind: 'user' as const,
@@ -77,7 +77,14 @@ describe('temporary game drafts', () => {
       })
       .run();
     gameDrafts.attachTicket(deps.db, draft.id, 'instance/games', null);
-    markPendingDispatch(deps.db, draft.id, 'instance/games');
+    // A dispatch the pre-#3435 create route recorded before it crashed.
+    deps.db
+      .insert(schema.appMeta)
+      .values({
+        key: `draft-dispatch:${draft.id}`,
+        value: JSON.stringify({ repo: 'instance/games', dispatching: false }),
+      })
+      .run();
     close.mockRejectedValueOnce(new Error('no matching issue'));
     await sweepExpiredDrafts(deps);
     expect(pendingDispatches(deps.db)).toEqual([]);
