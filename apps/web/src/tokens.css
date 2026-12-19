@@ -9,24 +9,10 @@
     radial-gradient(circle at 90% 90%, #e2a43b 0, transparent 30%), #1d1a24;
   --ui-specimen-dark: #1c1c1e;
   --ui-specimen-light: #d9d9de;
-  /* Reviews list artboard colours. */
-  --reviews-art-1: rgba(255, 255, 255, 0.38);
-  --reviews-art-2: rgba(55, 51, 64, 0.5);
-  --reviews-art-3: rgba(255, 255, 255, 0.5);
-  --reviews-art-4: rgba(57, 54, 67, 0.8);
-  --reviews-art-5: rgba(242, 234, 214, 0.08);
-  --reviews-art-6: rgba(57, 54, 67, 0.5);
-  --reviews-art-7: rgba(15, 14, 22, 0.7);
-  --reviews-art-8: rgba(57, 54, 67, 0.96);
-  --reviews-art-9: rgba(15, 14, 22, 0.6);
-  --reviews-art-10: rgba(255, 255, 255, 0.32);
-  --reviews-art-11: rgba(55, 51, 64, 0.55);
-  --reviews-art-12: rgba(15, 14, 22, 0.55);
 
   /* Catalogue detail artwork and player controls. */
   --catalogue-mannequin: #82796c;
   --catalogue-animation-background: #707780;
-  --catalogue-control-fill: rgba(242, 234, 214, 0.08);
   --catalogue-dark-overlay: rgba(15, 14, 22, 0.78);
   --catalogue-overlay-fade: linear-gradient(rgba(15, 14, 22, 0.78), transparent);
   --catalogue-model-background: radial-gradient(90% 70% at 50% 45%, #3b3747, #1b1922);
@@ -78,6 +64,7 @@
   --access-art-31: rgba(30, 27, 40, 0.88);
   --access-art-32: rgba(242, 234, 214, 0.05);
   --access-art-33: rgba(242, 234, 214, 0.42);
+  --access-pane-edge: linear-gradient(var(--access-art-32), rgb(242 234 214/0.16) 45%, var(--access-art-33));
   --access-art-34: rgba(255, 255, 255, 0.38);
   --access-art-35: rgba(55, 51, 64, 0.5);
   --access-art-36: rgba(255, 255, 255, 0.5);
@@ -97,6 +84,15 @@
   --access-art-50: rgba(36, 33, 46, 0.62);
   --access-art-51: rgba(242, 234, 214, 0.08);
   --access-art-52: rgba(116, 200, 237, 0.26);
+  /* Tasks screen (AppTaskScopes.dc.html); the rest of its colours reuse shared tokens. */
+  --task-art-1: rgba(57, 54, 67, 0.5);
+  --task-art-2: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  --task-art-3: linear-gradient(
+    to bottom,
+    rgba(242, 234, 214, 0.05),
+    rgba(242, 234, 214, 0.16) 45%,
+    rgba(242, 234, 214, 0.42)
+  );
 
   --catalogue-on-blue: #0f1a22;
   --catalogue-white: #fff;
@@ -169,7 +165,7 @@
   --option-sports: hsl(71 72% 66%);
   --option-racing: hsl(94 72% 66%);
   --option-strategy: hsl(118 72% 66%);
-  --option-puzzle: hsl(141 72% 66%);
+  --option-puzzle: #7fe39a;
   --option-battle: hsl(165 72% 66%);
   --option-platformer: hsl(189 72% 66%);
   --option-sim: hsl(212 72% 66%);
@@ -276,13 +272,8 @@
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);
   --button-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 55%);
-  /* Raised-glass rim: light top and bottom, dark sides, blended round the corners. */
-  --glass-rim: linear-gradient(
-    to bottom,
-    color-mix(in srgb, white 46%, transparent),
-    color-mix(in srgb, black 38%, transparent),
-    color-mix(in srgb, white 46%, transparent)
-  );
+  /* The SignIn board's rim (docs/design/ux-canvas/project/glass.css:234), for components/glass/glass-board-controls.css. */
+  --board-rim: linear-gradient(180deg, #ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
   --rim-mask: linear-gradient(#000 0 0);
   /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */
   --gloss: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.04) 50%, transparent 51%);
@@ -294,7 +285,7 @@
   --orb-fill: rgb(55 51 64 / 0.5);
   --games-card-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.5);
   --games-unit-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
-  --games-tag-fill: rgb(57 54 67 / 0.45);
+  --games-tag-fill: var(--ogm-glass-card-fill-hi);
   --games-button-highlight: rgb(255 255 255 / 0.6);
   --games-row-fill: rgb(57 54 67 / 0.5);
   --games-row-edge: rgb(242 234 214 / 0.08);
@@ -522,4 +513,8 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   height: 8px;
   border-radius: 4px;
   background: linear-gradient(90deg, var(--action-primary) var(--v, 50%), var(--m-track) var(--v, 50%));
+}
+
+.task-screen .ring {
+  background: conic-gradient(var(--access-art-22) var(--p), color-mix(in srgb, var(--access-art-22) 18%, #0000) 0);
 }

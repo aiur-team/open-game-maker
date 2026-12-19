@@ -1,0 +1,109 @@
+import type { Context } from 'hono';
+
+import type { ApiBindings } from './types.js';
+
+// Studio is the NUC: agents, builds, previews and every draft. Prod (Railway) serves only players (#3310).
+export const API_ROLES = ['studio', 'prod'] as const;
+export type ApiRole = (typeof API_ROLES)[number];
+
+const studio: readonly ApiRole[] = ['studio'];
+const both: readonly ApiRole[] = ['studio', 'prod'];
+
+// Every route context under src/ and the roles that mount it. scanRoutes never mounts a context missing here (a stale
+// dist directory, say); test/api-roles.test.ts fails CI when a context in src/ has no entry.
+export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
+  accounts: both,
+  achievements: both,
+  admin: studio,
+  analytics: studio,
+  artifacts: studio,
+  'asset-allowlist': studio,
+  'asset-scope': studio,
+  'asset-updates': studio,
+  auth: both,
+  'blob-proxy': studio,
+  blobs: studio,
+  branches: studio,
+  budget: studio,
+  'build-activity': studio,
+  'build-chat': studio,
+  'build-order': studio,
+  builds: studio,
+  catalog: studio,
+  commands: studio,
+  'commit-boundary': studio,
+  'creator-analytics': studio,
+  credits: both,
+  design: studio,
+  'design-decisions': studio,
+  'design-reset': studio,
+  devices: both,
+  'editor-library': studio,
+  energy: studio,
+  'executor-thread': studio,
+  'external-games': studio,
+  forks: studio,
+  'game-access': both,
+  'game-conversation': studio,
+  'game-drafts': studio,
+  gameplay: studio,
+  games: both,
+  github: studio,
+  health: both,
+  internal: studio,
+  invites: both,
+  'job-commands': studio,
+  jobs: studio,
+  narration: studio,
+  'new-game': studio,
+  'new-game-logos': studio,
+  notify: both,
+  operator: studio,
+  previews: studio,
+  qa: studio,
+  releases: both,
+  reports: studio,
+  'review-rounds': studio,
+  reviews: studio,
+  rooms: both,
+  saves: both,
+  scenery: studio,
+  scenes: studio,
+  snapshots: studio,
+  'supported-games': studio,
+  tasks: studio,
+  telemetry: studio,
+  users: studio,
+  voice: studio,
+  'web-shell': studio,
+  'worker-progress': studio,
+};
+
+// Contexts prod mounts read-only: their GET and HEAD routes plus these player writes (`METHOD /path` in the context).
+export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
+  games: ['POST /games/:id/play'],
+  releases: [],
+};
+
+export function mountsIn(context: string, role: ApiRole): boolean {
+  return contextRoles[context]?.includes(role) === true;
+}
+
+export function prodAllowsRoute(context: string, method: string, path: string): boolean {
+  const writes = prodReadOnly[context];
+  return writes === undefined || ['ALL', 'GET', 'HEAD'].includes(method) || writes.includes(`${method} ${path}`);
+}
+
+// Routes that answer with asset bytes. Prod never serves bytes: the CDN does (#3307).
+export const byteRoutes: readonly string[] = [
+  '/api/v1/artifacts/bytes/*',
+  '/api/v1/artifacts/preview-bytes/*',
+  '/api/v1/artifacts/live-bytes/*',
+  '/api/v1/artifacts/media/*',
+  '/blobs/*',
+  '/api/v1/blobs/*',
+  '/api/v1/games/:id/card-image/:token',
+  '/api/v1/games/:id/new-game-logo/:file',
+];
+
+export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);

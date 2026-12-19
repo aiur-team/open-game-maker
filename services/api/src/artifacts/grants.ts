@@ -57,6 +57,23 @@ export function canAccessDraft(
   );
 }
 
+/** Preview builds are open to whoever may play the game, plus editors and review admins (Kevin 2026-12-17). */
+export function canPlayPreview(
+  deps: AppDeps,
+  game: typeof schema.games.$inferSelect,
+  principal: Extract<Principal, { kind: 'user' }>,
+): boolean {
+  if (canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal)) return true;
+  if (principal.platformRole === 'qa' || game.delistedAt !== null) return false;
+  return authorize(actorFromPrincipal(principal), 'game.play', {
+    ownerId: game.ownerId,
+    visibility: game.visibility,
+    releaseState: game.releaseState,
+    granted: hasGameGrant(deps.db, game.id, principal.userId),
+    gameAccess: getGameAccess(deps.db, game.id, principal.userId),
+  }).ok;
+}
+
 function remove(entries: Map<string, Grant>, key: string): void {
   entries.delete(key);
   const scheduled = timers.get(entries);
@@ -305,6 +322,8 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
           granted: hasGameGrant(deps.db, game.id, principal.userId),
           gameAccess: getGameAccess(deps.db, game.id, principal.userId),
         }).ok
-      : (Boolean(grant.previewSource) && isReviewAdmin(deps, principal)) || canAccessDraft(deps, game, principal);
+      : grant.previewSource
+        ? canPlayPreview(deps, game, principal)
+        : canAccessDraft(deps, game, principal);
   return allowed === true;
 }

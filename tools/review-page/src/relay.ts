@@ -1,5 +1,7 @@
 import type { Card } from './cards.ts';
 
+export { relayNote } from './repeat-ask.ts';
+
 export interface Pick {
   key: string;
   at: number;

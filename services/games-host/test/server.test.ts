@@ -462,7 +462,7 @@ describe('games-host server', () => {
     expect((await host.request(previewUrl)).status).toBe(404);
   });
 
-  // No game has a release until #1505 backfills them, so the gate stays off and private family games keep loading.
+  // No game has a release until #1505 backfills them, so the gate stays off and private games keep loading.
   it('serves every complete build and blob as before #1473 while the release gate is off, still checking draft grants', async () => {
     const checked: object[] = [];
     const host = createApp({

@@ -31,6 +31,7 @@ export * from './vocabulary.js';
 export * from './scope.js';
 export * from './game-links.js';
 export * from './energy.js';
+export * from './resource-contexts.js';
 export * from './review-drafts.js';
 export * from './scene.js';
 export * from './editor-library.js';
@@ -43,3 +44,4 @@ export { WASM_THREADS_PARAM, requestsIsolatedGameShell } from './game-headers.js
 export * from './wasm-runtime.js';
 export * from './imported-saves.js';
 export * from './tasks.js';
+export * from './agent-defaults.js';

@@ -45,7 +45,7 @@ const ICONS: Record<string, string> = {
     '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="72" r="36"/><path d="M56 216v-32a72 72 0 0 1 144 0v32"/></g></svg>',
   pixel:
     '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M40 40h176v176H40Z" opacity="0.2"/><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><rect x="40" y="40" width="176" height="176" rx="12"/><path d="M84 40v176M128 40v176M172 40v176M40 84h176M40 128h176M40 172h176"/></g></svg>',
-  play: '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M88 56v144l112-72Z"/></g></svg>',
+  play: '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M88 56v144l112-72Z" fill="currentColor"/></g></svg>',
   pointer:
     '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M56 40 104 216l28-84 84-28Z"/></g></svg>',
   search:

@@ -25,6 +25,10 @@ const gameTagKeys = new Set([
   'versus',
 ]);
 
+// Puzzle shares the New Game genre colour, which the opened-game board also uses (GamesOpen.dc.html:152).
+const sharedTagColors: Record<string, string> = { puzzle: 'var(--option-puzzle)' };
+
 export function gameTagColor(key: string): string | undefined {
+  if (Object.hasOwn(sharedTagColors, key)) return sharedTagColors[key];
   return gameTagKeys.has(key) ? `var(--ogm-game-tag-${key})` : undefined;
 }

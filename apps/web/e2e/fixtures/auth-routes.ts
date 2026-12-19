@@ -11,6 +11,8 @@ type AuthFixture = {
   signedIn?: boolean;
   github?: string;
   google?: boolean;
+  passkeyAvailable?: boolean;
+  passkeys?: { id: string; name: string | null; userId: string }[];
   passkeyRegistration?: PasskeyRegistrationTracker;
 };
 
@@ -29,9 +31,10 @@ export async function installAuthRoutes(page: Page, fixture: AuthFixture = {}) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === '/auth/providers') {
-      return json(route, {
-        providers: fixture.google ? ['magic-link', 'passkey', 'google'] : ['magic-link', 'passkey'],
-      });
+      const providers = ['magic-link'];
+      if (fixture.passkeyAvailable !== false) providers.push('passkey');
+      if (fixture.google) providers.push('google');
+      return json(route, { providers });
     }
     if (path === '/auth/sign-in/social' && request.method() === 'POST' && fixture.google) {
       return json(route, { url: GOOGLE_CHOOSER, redirect: true });
@@ -63,9 +66,10 @@ export async function installAuthRoutes(page: Page, fixture: AuthFixture = {}) {
       if (tracker.rejectFirstVerify === true && tracker.verify === 1) {
         return json(route, { message: 'Password manager could not save the passkey.' }, 500);
       }
+      fixture.passkeys?.push({ id: 'pk1', name: 'This phone', userId: 'u1' });
       return json(route, { id: 'pk1', credentialID: 'virtual-credential', userId: 'u1' });
     }
-    if (path === '/auth/passkey/list-user-passkeys') return json(route, []);
+    if (path === '/auth/passkey/list-user-passkeys') return json(route, fixture.passkeys ?? []);
     return json(route, { code: 'NOT_MOCKED', path }, 404);
   });
   await page.route('**/api/v1/github/connection', (route) =>

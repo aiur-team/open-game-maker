@@ -24,7 +24,7 @@ import { commandMedia, encodeMedia, hashFile, MediaStager } from './media.ts';
 import { gateParityRounds } from './parity-round.ts';
 import { phaseFor, updatePhase } from './phase.ts';
 import { duplicateRounds, oneCardPerRound } from './rounds.ts';
-import { isComplete, readPicks, relayPicks, validatePick, type Pick } from './relay.ts';
+import { isComplete, readPicks, relayNote, relayPicks, validatePick, type Pick } from './relay.ts';
 import { collectCommands, collectReviewTickets, type Source } from './sources.ts';
 import { textMedia as makeTextMedia } from './text-media.ts';
 import { reviewFingerprint, updateUncarded } from './uncarded-audit.ts';
@@ -372,7 +372,6 @@ async function relay(config: Config, path: string): Promise<void> {
     Object.values(pending).map((entry) => entry.pick),
     delivered,
     async (pick) => {
-      const words = [pick.label, pick.note].filter(Boolean).join('. ');
       if (pick.ticket === 0) run(config.message, [JSON.stringify(pick)], process.cwd());
       else {
         const published = pending[`${pick.key}@${pick.at}`]!.card;
@@ -383,10 +382,8 @@ async function relay(config: Config, path: string): Promise<void> {
         const marker = `${pick.key}@${pick.at}`;
         if (!decided.has(marker)) {
           updatePhase(pick, source, run);
-          run(
-            config.decide,
-            [source.decideRepo, String(pick.ticket), `Review-page pick, ${pick.key}: ${words}`],
-            source.checkout,
+          relayNote(config.state, pick, (text) =>
+            run(config.decide, [source.decideRepo, String(pick.ticket), text], source.checkout),
           );
           appendFileSync(decisionLedger, `${marker}\n`, { mode: 0o600 });
           decided.add(marker);

@@ -97,8 +97,8 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   await installNewRoutes(page);
   await installSummaryChoices(page);
   await page.goto('/new?step=adjust');
-  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible();
-  await expect(page.locator('.studio-scroll-edge')).toBeAttached();
+  // The edge shows only until the Assets header mounts; that header replaces it (#3137, #3388).
+  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
@@ -115,6 +115,7 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   }
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
 
   for (const name of ['Wanted', 'Not wanted']) {

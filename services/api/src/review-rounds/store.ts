@@ -1,16 +1,13 @@
 import { and, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { ReviewSubmission } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
+import { insertRoundWithSource } from './task-provenance.js';
+export { postRound } from './task-provenance.js';
 
 export type ReviewRound = typeof schema.reviewRounds.$inferSelect;
 export type NewReviewRound = typeof schema.reviewRounds.$inferInsert;
 export type Verdict = NonNullable<ReviewRound['verdict']>;
 export type VerdictSource = NonNullable<ReviewRound['verdictSource']>;
-
-// Insertion is append-only: a phase/round identity cannot silently replace an earlier submission.
-export function postRound(db: Db, round: NewReviewRound): void {
-  db.insert(schema.reviewRounds).values(round).run();
-}
 
 export function getRound(db: Db, gameId: string, id: string): ReviewRound | undefined {
   return db
@@ -215,7 +212,7 @@ export function submitRound(
       clipStatus: submission.clipStatus ?? null,
       postedAt: new Date().toISOString(),
     };
-    tx.insert(schema.reviewRounds).values(row).run();
+    insertRoundWithSource(tx, row);
     return tx.select().from(schema.reviewRounds).where(eq(schema.reviewRounds.id, row.id)).get()!;
   });
 }

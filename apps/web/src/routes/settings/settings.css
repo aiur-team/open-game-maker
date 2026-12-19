@@ -140,7 +140,7 @@
 .settings-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 /* Rows are GlassRow (a button row GlassMenuItem, a link row the ogm-glass-row class); this only sets their type. */
 .settings-row {
@@ -148,13 +148,15 @@
   font: var(--ogm-component-row-title-font);
   text-decoration: none;
 }
+/* Card lists (board glass.css .rows): rows that follow each other are one card with divided rows. */
 .settings-group > :not(:first-child) {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 .settings-group > :not(:last-child) {
-  border-bottom-right-radius: 6px;
-  border-bottom-left-radius: 6px;
+  border-bottom-color: transparent;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 .settings-grow {
   display: grid;
@@ -179,20 +181,17 @@
 .settings-icon-resources {
   color: var(--ogm-role-create);
 }
-.settings-icon-activity {
-  color: var(--ogm-role-agents);
-}
 .settings-icon-theme {
   color: var(--ogm-role-create);
 }
-.settings-icon-signout {
-  color: var(--ogm-role-danger);
+.settings-account {
+  min-height: 68px;
 }
 .settings-account-avatar {
   display: grid;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-dark);
@@ -211,10 +210,12 @@
   text-overflow: ellipsis;
 }
 .settings-device-list {
+  gap: 8px;
   width: 100%;
   max-width: 34rem;
   grid-column: 1 / -1;
   justify-self: center;
+  align-self: center;
 }
 .settings-device-scrim {
   display: grid;
@@ -246,6 +247,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+  /* Account is one column under its centred title, as on its board. */
+  .settings-glass-content:has(> .account-body) {
+    display: flex;
+    max-width: 560px;
+    align-items: stretch;
+  }
 }
 /* The page is the ground itself: no app inset around it, so safe areas are kept here. */
 .app-chrome:has(.settings-glass) {
@@ -262,16 +269,32 @@
   position: fixed;
 }
 .settings-glass:has(> .studio-page-header) {
-  padding-top: 0;
+  /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. Padding, not the body's
+     margin: a margin would collapse through the page and push the whole app down, leaving 80 px to scroll. */
+  padding-top: calc(var(--safe-t) + 80px);
   padding-inline: 0;
+}
+/* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
+   dragged past its top or bottom. Fixed layers do not move with the overscroll; the page itself does not bounce. */
+:root:has(.settings-glass > .studio-page-header) {
+  background: var(--ogm-ground-night);
+  overscroll-behavior-y: none;
+}
+.settings-glass:has(> .studio-page-header) > [data-settings-glow] {
+  background: var(--ogm-ground-night);
+}
+.settings-glass > .studio-page-header.ogm-pinned-nav {
+  position: fixed;
+  inset: 0 0 auto;
 }
 .studio-page-header + .settings-glass-content {
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
-  margin-top: var(--ogm-space-5);
+  margin-top: 0;
 }
-/* Rows that are links keep the row's ink, not the kit's link colour. */
+/* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
+  font: var(--ogm-component-row-title-font);
 }
 .settings-glass .icon {
   display: block;
@@ -351,7 +374,7 @@
     height: 900px;
   }
 }
-/* Account: Role tags and "View the app as" (Account artboard). */
+/* Settings sections: a cap over rows (Settings artboard). */
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -365,49 +388,32 @@
   letter-spacing: var(--ogm-type-cap-spacing);
   text-transform: uppercase;
 }
-.settings-tags {
-  flex-wrap: wrap;
-  gap: 8px;
+/* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
+.settings-glass .settings-resources {
+  align-items: flex-start;
 }
-.settings-tags .ogm-glass-tag {
-  color: var(--ogm-ink-ink);
+.settings-resources .settings-grow {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
-.settings-tags .settings-role-player {
-  border-color: var(--ogm-role-go);
-}
-.settings-tags .settings-role-creator {
-  border-color: var(--ogm-role-create);
-}
-.settings-tags .settings-role-admin {
-  border-color: var(--ogm-role-agents);
-}
-
-.settings-github-link,
-.settings-visibility-label {
-  font-size: calc(16px * var(--ogm-text-scale, 1));
-}
-.settings-github-link > svg,
-.settings-github-link > .icon {
-  flex: none;
-}
-.settings-github-link .settings-grow {
-  overflow-wrap: anywhere;
-}
-.settings-visibility-label {
-  flex: 0 0 84px;
-}
-.settings-visibility {
-  flex-wrap: wrap;
-}
-.settings-visibility > .ogm-glass-segmented {
-  flex: 1 0 auto;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.settings-visibility-option {
-  display: inline-flex;
+.settings-resource-bar {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 40px;
   align-items: center;
-  gap: 6px;
-  vertical-align: middle;
-  font: var(--ogm-component-segment-font);
+  gap: 8px;
+  color: var(--ogm-ink-ink-2);
+  font: 700 13px/1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.settings-resource-bar > img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.settings-resource-bar > :last-child {
+  text-align: right;
+}
+.settings-resource-bar > .ogm-glass-progress {
+  height: 6px;
 }

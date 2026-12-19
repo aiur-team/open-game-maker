@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 
-import type { JobPlan, RepairTicket } from '@ogm/contracts';
+import { agentDefaultLabels, type JobPlan, type RepairTicket } from '@ogm/contracts';
+import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
+import { eq } from 'drizzle-orm';
 
 type PlanTicket = JobPlan['tickets'][number];
 
@@ -136,4 +138,17 @@ function validateStructuredFields(plan: JobPlan, ticket: PlanTicket): void {
       throw new Error('Issue fields must not contain an email address');
     }
   }
+}
+
+const EFFORT_LABEL = /^model:(?:low|medium|high|xhigh|max)$/u;
+
+// The creator's account-wide model, class and effort (#2158) as aiur's per-ticket override labels. A label the
+// workflow already set wins: a phase's effort (`model:low` on a mock) or a backend a repair carried over.
+export function creatorDefaultLabels(db: Db, job: { creatorId: string }, existing: readonly string[]): string[] {
+  const row = db.select().from(schema.agentDefaults).where(eq(schema.agentDefaults.userId, job.creatorId)).get();
+  if (!row) return [];
+  const labels = agentDefaultLabels(row);
+  const hasEffort = existing.some((label) => EFFORT_LABEL.test(label));
+  const hasBackend = existing.some((label) => label.startsWith('model:') && !EFFORT_LABEL.test(label));
+  return [...(hasBackend ? [] : [labels.model]), ...(hasEffort || labels.effort === null ? [] : [labels.effort])];
 }

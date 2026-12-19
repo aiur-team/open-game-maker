@@ -8,6 +8,7 @@ import { authorizeCardMedia } from './card-media.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { artifactBytes, liveBytes, previewBytes } from './artifact-bytes.js';
 import { createFrameBinding, renewFrameBinding } from './frame-bindings.js';
+import { issueAssetPass } from './asset-token.js';
 import { issueLegacyFrameGrant } from './legacy-frame.js';
 
 export const prefix = '/api/v1/artifacts';
@@ -55,6 +56,7 @@ export default new Hono<ApiBindings>()
     c.header('Cache-Control', 'no-store');
     await next();
   })
+  .get('/asset-pass', issueAssetPass)
   .post('/frame-bindings', createFrameBinding)
   .post('/frame-bindings/renew', renewFrameBinding)
   .on(['GET', 'HEAD'], '/media/*', mediaProxy)
