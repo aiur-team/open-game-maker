@@ -55,6 +55,29 @@ describe('build chat to the work runner', () => {
     expect(getChatRow(deps.sqlite, row.id)?.mirrorState).toBe('failed');
   });
 
+  // Review #5: a GitHub call that never answers must fail the attempt, not hold every later message behind it.
+  it('times out a hung runner post and retries it under the same key', async () => {
+    const hung = vi.fn((_ref: WorkRef, _text: string, _key: string) => new Promise<never>(() => undefined));
+    const { deps, post } = setup();
+    const mirror = createMirror({
+      sqlite: deps.sqlite,
+      jobs: () => deps.registry.chatJobs,
+      clientFor: () => deps.registry.aiurClientFor,
+      runner: () => ({ file: vi.fn(), start: vi.fn(), cancel: vi.fn(), read: vi.fn(), message: hung }),
+      blobStore: deps.blobStore,
+      publish: vi.fn(),
+      log: deps.log,
+      sleep: async () => {},
+      attempts: 2,
+      requestTimeoutMs: 10,
+    });
+    const row = post('make the door red');
+    await mirror.mirror(row.id);
+    expect(hung).toHaveBeenCalledTimes(2);
+    expect(hung.mock.calls.map((call) => call[2])).toEqual([row.id, row.id]);
+    expect(getChatRow(deps.sqlite, row.id)?.mirrorState).toBe('failed');
+  });
+
   it('keeps an aiur-dispatched job on its daemon even with a runner configured', async () => {
     const { mirror, runner, aiur, post } = setup(chatJob());
     aiur.message.mockResolvedValue({ request_id: 'r1' });

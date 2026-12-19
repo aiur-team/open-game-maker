@@ -8,13 +8,13 @@ import { updateCommand, type ChatRow, type StoredCommand } from '../build-chat/s
 // one message and the chat row records the answer that now stands beside aiur's. A later change compares against it.
 export async function correctAnswer(
   deps: AppDeps,
-  job: ChatJob & { aiur: NonNullable<ChatJob['aiur']> },
+  job: ChatJob,
   row: ChatRow,
   command: StoredCommand,
   optionId: string,
 ): Promise<boolean> {
   const runner = job.work ? deps.registry.workRunner : null;
-  const client = runner ? null : await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
+  const client = runner || !job.aiur ? null : await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
   if (!runner && !client) return false;
   const label = (id: string | undefined) => command.options.find((option) => option.id === id)?.label ?? id ?? '';
   const commandId = command.command_id ?? row.id;
@@ -25,8 +25,13 @@ export async function correctAnswer(
   const key = `ogm:correction:${commandId}:${command.version ?? 1}:${corrections}`;
   // App-filed work hears the change on its ticket through the work runner (#3432); aiur work through its daemon.
   if (runner && job.work) await runner.message(job.work, text, key);
-  else await client!.message(job.aiur.ticket, text, key);
+  else await client!.message(job.aiur!.ticket, text, key);
   updateCommand(deps.sqlite, row.id, { corrected_option_id: optionId, corrections, answer_origin: 'player' });
   getChatRuntime(deps).hub.publish(job.jobId);
   return true;
 }
+
+// Whether a Command's answer can reach the job's worker. With aiur off, app-filed work has no daemon, so only a changed
+// answer (which goes to the ticket through the work runner) is linked; a new answer needs aiur's Decision API (#3432).
+export const linkedFor = (job: ChatJob, command: StoredCommand) =>
+  job.aiur !== null || (job.work !== undefined && command.status === 'answered');

@@ -131,6 +131,7 @@ describe('opening turn of a voice edit call', () => {
       'Okay, so why is the sky green',
       'Could you tell me what the boss does?',
       'Is the bridge finished',
+      'Do I need the key?',
     ])
       expect(isSpokenQuestion(question), question).toBe(true);
     for (const request of [
@@ -138,6 +139,9 @@ describe('opening turn of a voice edit call', () => {
       'Can you make the jump higher?',
       'Please add a red door',
       'hey, add coins',
+      // Review #9: an opening "do" or "don't" is an instruction unless the turn asks with a question mark.
+      "Don't make the enemies so fast",
+      'Do add coins',
     ])
       expect(isSpokenQuestion(request), request).toBe(false);
   });

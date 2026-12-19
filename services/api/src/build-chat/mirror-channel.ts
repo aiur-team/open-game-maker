@@ -11,6 +11,12 @@ export type MirrorChannel = {
   send(message: string, key: string, signal: AbortSignal, images?: Image[]): Promise<void>;
 };
 
+const aborted = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+
 /**
  * Where a creator's chat row goes: the work runner's ticket for app-filed work (#3432), which keeps the text in OGM
  * and posts only a pointer, otherwise the job's aiur daemon. Null while the job has neither yet.
@@ -25,7 +31,10 @@ export async function mirrorChannel(
     return {
       ticket: String(ref.issue),
       images: false,
-      send: async (message, key) => void (await runner.message(ref, message, key)),
+      // The runner takes no signal, so the attempt's timeout is raced here: a hung GitHub call fails the attempt and the
+      // mirror retries it under the same key instead of holding the job's queue.
+      send: async (message, key, signal) =>
+        void (await Promise.race([runner.message(ref, message, key), aborted(signal)])),
     };
   }
   if (!job.aiur) return null;

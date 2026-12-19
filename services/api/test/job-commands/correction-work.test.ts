@@ -1,8 +1,8 @@
 import type { WorkRef, WorkRunner } from '@ogm/contracts';
 import { expect, it, vi } from 'vitest';
 
-import { insertChatRow, parseCommand } from '../../src/build-chat/store.js';
-import { correctAnswer } from '../../src/job-commands/correction.js';
+import { insertChatRow } from '../../src/build-chat/store.js';
+import { answerCommand } from '../../src/job-commands/answer.js';
 import { ids } from '../budget/fixture.js';
 import { worked } from '../voice/access-fixture.js';
 import { makeApp } from '../helpers.js';
@@ -52,11 +52,15 @@ it('tells an app-filed ticket about a changed answer through the runner', async 
     ownerId: ids.creator,
     kind: 'feature' as const,
     state: 'running' as const,
-    aiur: { daemonSlug: '', ticket: '7' },
+    // aiur is off: the game has no daemon, so the job knows only its runner ticket.
+    aiur: null,
     work: ref,
   };
 
-  expect(await correctAnswer(deps, job, row!, parseCommand(row!)!, 'ship')).toBe(true);
+  await expect(answerCommand({ deps, job, row: row!, optionId: 'ship', source: 'player' })).resolves.toMatchObject({
+    kind: 'superseded',
+    optionId: 'ship',
+  });
   expect(runner.message).toHaveBeenCalledExactlyOnceWith(
     ref,
     'The creator changed their answer to "Ship it?": "Ship it" now stands instead of "Wait". Follow the new answer.',
