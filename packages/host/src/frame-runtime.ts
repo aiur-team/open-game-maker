@@ -1,5 +1,6 @@
 import { createAssetClient } from './asset-client.js';
 import { prepareAssetDocument, type PreparedAssetScript } from './asset-document.js';
+import { documentEntry } from './document-entry.js';
 import { createAssetFetch } from './asset-fetch.js';
 import { createNativeModuleLoader } from './native-module-loader.js';
 import { createModuleHooks, verifyIntegrity } from './module-source.js';
@@ -88,14 +89,10 @@ export async function startFrameRuntime(options: {
   try {
     if (!options.nonce) throw new TypeError('missing trusted script nonce');
     const root = new URL(options.rootUrl);
-    const bootstrapQuery = new URLSearchParams(globalThis.location.search);
-    const documentQuery = new URLSearchParams();
-    if (bootstrapQuery.get('frameObserver') === '2') documentQuery.set('frameObserver', '2');
-    if (bootstrapQuery.get('entryAudio') === 'hold') documentQuery.set('entryAudio', 'hold');
-    const query = documentQuery.toString();
-    const bytes = await client.read(`index.html${query ? `?${query}` : ''}`, MAX_DOCUMENT_BYTES);
+    const entry = documentEntry(globalThis.location.search, root);
+    const bytes = await client.read(entry.path, MAX_DOCUMENT_BYTES);
     const html = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    const prepared = prepareAssetDocument(html, root.href);
+    const prepared = prepareAssetDocument(html, entry.base.href);
     if (prepared.resources.length > MAX_RESOURCES) throw new Error('too many document resources');
     if (prepared.resources.some((resource) => resource.kind === 'modulepreload' && resource.integrity !== undefined))
       throw new Error('preload integrity is not supported');
@@ -183,7 +180,7 @@ export async function startFrameRuntime(options: {
         const element = resourceElements.get(resource.marker);
         if (!element || resource.css === undefined || !resource.inlineTarget)
           throw new Error('invalid inline style marker');
-        const css = await rewriteCssAssets(new URL('__inline__.css', root).href, {
+        const css = await rewriteCssAssets(new URL('__inline__.css', entry.base).href, {
           scope: root.href,
           allowDynamicWithCsp: true,
           maxBytes: MAX_RESOURCE_BYTES - resourceBytes,
@@ -293,7 +290,7 @@ export async function startFrameRuntime(options: {
     dynamicStylesheets = installAssetStylesheets((url, integrity, signal) =>
       createDynamicStyle(url, undefined, integrity, signal),
     );
-    const inlineStyleUrl = new URL('__inline__.css', root).href;
+    const inlineStyleUrl = new URL('__inline__.css', entry.base).href;
     dynamicHtml = installAssetHtml(async (source, declarations) => {
       const key = `${declarations ? 'declarations' : 'stylesheet'}:${source}`;
       let entry = dynamicStyles.get(key);

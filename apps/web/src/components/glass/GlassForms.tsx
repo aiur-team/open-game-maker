@@ -15,6 +15,7 @@ import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
 import './glass-segmented-touch.css';
+import './glass-board-editor.css';
 
 type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
 export function GlassSegmented({
