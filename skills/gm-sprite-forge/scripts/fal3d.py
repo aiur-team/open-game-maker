@@ -4,7 +4,8 @@ The key is read in-process from ~/.config/ogm/env/fal.env (FAL_KEY=...); it is n
 command line. Every call is booked in the ledger at OGM_FAL_LEDGER (default ~/.local/share/ogm/fal-ledger.json, the
 path the API's Energy reads) before its result is fetched, and a call that would take the ledger total past
 OGM_FAL_STOP_USD (default 9.00, the creator's cap) is refused before anything is sent. Use one ledger for every fal call
-on the host, so the cap covers all of them.
+on the host, so the cap covers all of them. With OGM_BAKEOFF=<bake-off dir> set, a call is also refused before sending
+when it would take that bake-off's booked spend past the `budget_usd` in its bakeoff.json (default 0; gm-bake-off).
 
   fal3d.py price <endpoint>...                      listed unit price per endpoint
   fal3d.py run <endpoint> <out_dir> <usd> key=value...   value @path.png uploads that file; JSON values are parsed
@@ -123,10 +124,26 @@ def build_job():
     return job or None
 
 
+def bakeoff_budget():
+    """(bake-off id, budget USD) for OGM_BAKEOFF, or None outside a bake-off."""
+    path = os.environ.get('OGM_BAKEOFF')
+    if not path:
+        return None
+    spec = os.path.join(path, 'bakeoff.json')
+    if not os.path.exists(spec):
+        raise SystemExit(f'STOP: {spec} is missing; a bake-off declares its budget_usd first')
+    return os.path.realpath(path), float(json.load(open(spec)).get('budget_usd', 0))
+
+
 def run(ep, out, kvs, usd):
     lg = ledger()
     if total(lg) + usd > STOP_USD:
         raise SystemExit(f'STOP: {total(lg)} + {usd} would pass {STOP_USD} USD')
+    bake = bakeoff_budget()
+    if bake:
+        spent = round(sum(c['usd'] for c in lg['calls'] if c.get('bakeoff') == bake[0]), 4)
+        if spent + usd > bake[1]:
+            raise SystemExit(f'STOP: bake-off spend {spent} + {usd} would pass its budget {bake[1]} USD')
     body = body_from(kvs)
     t0 = time.time()
     sub = call(f'https://queue.fal.run/{ep}', body)
@@ -135,6 +152,8 @@ def run(ep, out, kvs, usd):
     job = build_job()
     if job:
         entry['job_id'] = job
+    if bake:
+        entry['bakeoff'] = bake[0]
     lg['stop_usd'] = STOP_USD  # the cap enforced here, which the Energy menu reads
     lg['calls'].append(entry)  # booked at submit: a failure after submit may still bill
     write(lg)

@@ -76,6 +76,48 @@ class Fal3dLedgerTests(unittest.TestCase):
                 os.environ['GM_JOB'] = gm_job
         self.assertNotIn('job_id', json.load(open(self.ledger))['calls'][0])
 
+    def test_refuses_a_call_that_would_pass_the_bake_off_budget_before_sending_anything(self):
+        # Kevin 2026-12-19: "open to spending $2 total across all options"; the budget holds across every arm's calls.
+        bake = os.path.join(self.tmp.name, 'bake')
+        os.makedirs(bake)
+        json.dump({'title': 'boss', 'budget_usd': 0.3}, open(os.path.join(bake, 'bakeoff.json'), 'w'))
+        json.dump({'calls': [{'usd': 0.25, 'bakeoff': os.path.realpath(bake)}, {'usd': 5.0}]}, open(self.ledger, 'w'))
+        os.environ['OGM_BAKEOFF'] = bake
+        try:
+            with self.assertRaises(SystemExit) as stop:
+                self.fal.run('fal-ai/trellis/multi', os.path.join(self.tmp.name, 'out'), [], 0.1)
+        finally:
+            os.environ.pop('OGM_BAKEOFF')
+        self.assertIn('would pass its budget 0.3', str(stop.exception))
+        self.assertEqual(self.sent, [])
+
+    def test_a_bake_off_without_a_declared_budget_spends_nothing(self):
+        bake = os.path.join(self.tmp.name, 'bake')
+        os.makedirs(bake)
+        json.dump({'title': 'boss'}, open(os.path.join(bake, 'bakeoff.json'), 'w'))
+        os.environ['OGM_BAKEOFF'] = bake
+        try:
+            with self.assertRaises(SystemExit) as stop:
+                self.fal.run('fal-ai/trellis/multi', os.path.join(self.tmp.name, 'out'), [], 0.02)
+        finally:
+            os.environ.pop('OGM_BAKEOFF')
+        self.assertIn('budget 0.0', str(stop.exception))
+        self.assertEqual(self.sent, [])
+
+    def test_books_a_bake_off_call_to_its_bake_off(self):
+        bake = os.path.join(self.tmp.name, 'bake')
+        os.makedirs(bake)
+        json.dump({'title': 'boss', 'budget_usd': 2}, open(os.path.join(bake, 'bakeoff.json'), 'w'))
+        replies = iter([{'request_id': 'r', 'status_url': 's', 'response_url': 'u'}, {'status': 'COMPLETED'}, {}])
+        self.fal.call = lambda url, data=None: next(replies)
+        self.fal.save = lambda res, out: []
+        os.environ['OGM_BAKEOFF'] = bake
+        try:
+            self.fal.run('fal-ai/trellis/multi', os.path.join(self.tmp.name, 'out'), [], 0.02)
+        finally:
+            os.environ.pop('OGM_BAKEOFF')
+        self.assertEqual(json.load(open(self.ledger))['calls'][0]['bakeoff'], os.path.realpath(bake))
+
     def test_counts_spend_already_booked_by_other_arms(self):
         json.dump({'calls': [{'usd': 3.04}, {'usd': 0.5}]}, open(self.ledger, 'w'))
         self.assertEqual(self.fal.total(self.fal.ledger()), 3.54)
