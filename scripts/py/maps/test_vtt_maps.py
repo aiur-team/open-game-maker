@@ -142,6 +142,17 @@ class CoerceTest(unittest.TestCase):
         A.apply_look(tags, ["flood"])
         self.assertEqual(tags["weather"], ["flood"])
 
+    def test_truncated_json_keeps_complete_fields(self) -> None:
+        """Qwen3-VL-2B looped on a structures list until the 600-token cap on 2 of 6 bake-off images; the fields
+        before the loop are still good tags and must not be thrown away."""
+        raw = A.salvage_json('{\n "map_type": "town",\n "settings": "fantasy, medieval",\n "structures": ["market", "street", "wa')
+        self.assertEqual(raw["map_type"], "town")
+        self.assertEqual(raw["structures"], ["market", "street"])
+        tags, _ = A.coerce(raw)
+        self.assertEqual(tags["settings"], ["fantasy", "medieval"])
+        self.assertEqual(A.salvage_json('noise {"a": 1} tail'), {"a": 1})
+        self.assertEqual(A.salvage_json("no json"), {})
+
 
 if __name__ == "__main__":
     unittest.main()

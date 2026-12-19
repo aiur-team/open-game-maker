@@ -88,7 +88,7 @@ def coerce(raw: dict) -> tuple[dict, list]:
             dropped.append(f"{k}:{v}")
     for k, n in MULTI.items():
         vals = raw.get(k) or []
-        vals = [vals] if isinstance(vals, str) else vals
+        vals = [x for x in vals.split(",")] if isinstance(vals, str) else vals  # small models write "a, b" strings
         keep = []
         for v in vals:
             v = norm(v, k)
@@ -101,6 +101,37 @@ def coerce(raw: dict) -> tuple[dict, list]:
             out[k] = None
     out["description"] = str(raw.get("description") or "")[:300]
     return out, dropped
+
+
+def salvage_json(text: str) -> dict:
+    """The model's JSON object, or as much of it as was complete: a small model can loop on a list until the token
+    cap cuts it off, so close the open brackets after the last complete value instead of losing every field."""
+    start = text.find("{")
+    if start < 0:
+        return {}
+    body = text[start:]
+    try:
+        return json.loads(body[:body.rindex("}") + 1])
+    except (ValueError, json.JSONDecodeError):
+        pass
+    cut = body
+    while cut:
+        cut = cut[:max(cut.rfind(","), 0)]
+        stack, in_str, esc = [], False, False
+        for ch in cut:
+            if in_str:
+                esc, in_str = (not esc and ch == "\\"), in_str and (esc or ch != '"')
+            elif ch == '"':
+                in_str = True
+            elif ch in "[{":
+                stack.append("]" if ch == "[" else "}")
+            elif ch in "]}":
+                stack.pop()
+        try:
+            return json.loads(cut + "".join(reversed(stack)))
+        except json.JSONDecodeError:
+            continue
+    return {}
 
 
 def apply_look(tags: dict, look_words) -> list:
@@ -281,15 +312,11 @@ def arm_qwen(items):
         inp = tok(text, return_tensors="pt")
         with torch.no_grad():
             ids = m.generate(**inp, pixel_values=px["pixel_values"].to(torch.bfloat16), image_grid_thw=px["image_grid_thw"],
-                             max_new_tokens=600, do_sample=False)
+                             max_new_tokens=600, do_sample=False, repetition_penalty=1.05)
         out = tok.batch_decode(ids[:, inp["input_ids"].shape[1]:], skip_special_tokens=True)[0]
         stats["tokens"] = {"input": int(inp["input_ids"].shape[1]), "output": int(ids.shape[1] - inp["input_ids"].shape[1])}
-        js = re.search(r"\{.*\}", out, re.S)
-        try:
-            raw = json.loads(js.group(0)) if js else {}
-        except json.JSONDecodeError:
-            raw = {}
-        yield raw, {"raw_text": out[:4000], "parsed": bool(raw)}
+        raw = salvage_json(out)
+        yield raw, {"raw_text": out[:8000], "parsed": bool(raw), "truncated": stats["tokens"]["output"] >= 600}
 
 
 ARMS = {
