@@ -150,11 +150,9 @@ export function collectReleaseNotes(input: {
   if (input.ticket && hasUnreleasedWorkerChanges && !positions.has(`${prefix}${input.ticket}.json`))
     throw new CommandError(`Ticket ${input.ticket} needs a classified release note before publishing.`);
   if (!input.ticket || !positions.has(`${prefix}${input.ticket}.json`)) notes.push(...direct);
-  const missing = unclassified.filter((note) => !note.source || !covered.has(note.source));
-  if (missing.length)
-    throw new CommandError(
-      `Unclassified changes: ${missing.map((note) => note.source).join(', ')}. Add release notes with gm-release-version before publishing.`,
-    );
+  // The merge gate (release-note-guard) asks for classified notes; a change that reached main without one still ships,
+  // described by its PR title, so one missing note can never hold back every later fix to the game.
+  notes.push(...unclassified.filter((note) => !note.source || !covered.has(note.source)));
   if (notes.length > 500) throw new CommandError('The release has more than 500 changelog entries.');
   return notes;
 }

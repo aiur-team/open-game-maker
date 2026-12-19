@@ -176,7 +176,7 @@ describe('invitation routes', () => {
     );
   });
 
-  // Members are gone with families (core#2272): an account comes from the allow list, never from an invitation.
+  // There are no members (core#2272): an account comes from the allow list, never from an invitation.
   it('refuses a member invitation, even from an admin', async () => {
     const { deps } = setup();
     const { app } = await makeApp(deps);

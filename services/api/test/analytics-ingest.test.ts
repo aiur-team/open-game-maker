@@ -134,7 +134,7 @@ describe('POST /api/v1/analytics/events', () => {
     expect(unresolved.status).toBe(403);
     expect(await unresolved.json()).toEqual({ error: 'game_unresolved' });
 
-    // Another person's private game: the user may not play it, so nothing is recorded (core#2272: no family pass).
+    // Another person's private game: the user may not play it, so nothing is recorded (core#2272).
     deps.registry.gameResolver = async () => ({ ownerId: 'u_someone-else', visibility: 'private' });
     deps.sqlite.prepare("UPDATE games SET owner_id = 'u_someone-else'").run();
     const notPlayable = await app.request('/api/v1/analytics/events', {
@@ -148,7 +148,7 @@ describe('POST /api/v1/analytics/events', () => {
   });
 
   /* 2026-12-09: the prod game-health player session got 403 game_unresolved on every Blobs and Goblin Cellar build,
-     because ingest only accepted users in the game's family; the play routes let invited and catalogue players in. */
+     because ingest only accepted users grouped with the game; the play routes let invited and catalogue players in. */
   it('records game events from a player who may play the game', async () => {
     const deps = makeDeps();
     const playerId = 'u_00000000-0000-4000-8000-0000000000ab';

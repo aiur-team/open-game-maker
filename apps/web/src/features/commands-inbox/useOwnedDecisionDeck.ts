@@ -7,6 +7,7 @@ type OpenDeck = {
   command: CreatorCommand;
   gameScope?: string;
   scopedKeys?: readonly string[];
+  taskFeed?: boolean;
 };
 
 // An open deck is private to the account and session that opened it.

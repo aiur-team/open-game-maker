@@ -51,6 +51,7 @@ export function taskDecisionDeck(
     creatorId,
     sessionId,
     command,
+    taskFeed: true,
     ...(gameId && !scopedKeys ? { gameScope: command.game_id } : {}),
     scopedKeys,
   };

@@ -152,7 +152,7 @@ describe('PlatformHud', () => {
     );
     expect(close).not.toHaveBeenCalled();
     const play = screen.getByRole('button', { name: 'Play' });
-    expect(play).not.toHaveTextContent(/\S/);
+    expect(play).toHaveTextContent(/^Play$/); /* #3406: the wide pill has room for the word */
     fireEvent.click(play);
     expect(close).toHaveBeenCalledWith(true);
     expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });

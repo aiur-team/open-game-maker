@@ -11,4 +11,10 @@ export const publicApiNames = [
     kind: 'string',
     doc: 'shared cookie domain for the HTTPS app and API (required with OGM_PUBLIC_API_ORIGIN)',
   },
+  {
+    name: 'OGM_PUBLIC_ASSET_ORIGIN',
+    unit: 'api',
+    kind: 'url',
+    doc: 'asset origin the proxied public app reads game bytes, media and blobs from (same as VITE_ASSET_ORIGIN)',
+  },
 ] as const;

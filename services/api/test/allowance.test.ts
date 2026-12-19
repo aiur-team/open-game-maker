@@ -47,7 +47,7 @@ function seed(dailyMicroUsd = 5_000_000) {
 const defaults = { dailyAllowanceMicroUsd: 5_000_000, resetZone: 'America/Los_Angeles' };
 
 describe('allowance arithmetic', () => {
-  it('subtracts only reservations from the family-local current day', () => {
+  it('subtracts only reservations from the current day in the reset zone', () => {
     const deps = seed();
     reserve({ db: deps.db, jobId: 'j_1', at: NOW, zone: defaults.resetZone });
     deps.db

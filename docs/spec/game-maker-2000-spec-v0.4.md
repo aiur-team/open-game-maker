@@ -1,5 +1,7 @@
 # Uncle Kevin's Game Maker 2000
 
+> **Superseded on accounts (2026-12-09, 2026-12-17):** OGM has no families. Accounts are player, maker or admin from the allow list, and access is set per game (Hide, Play, Edit); anyone with Play access plays a game's releases and previews. Family roles, family budgets and member invites below are history.
+
 Consolidated product specification, release plan, and Claude handoff — v0.4
 
 - Product owner: Kevin Weaver

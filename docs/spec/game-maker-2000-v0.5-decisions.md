@@ -1,5 +1,7 @@
 # Open Game Maker 2000: v0.5 decision log
 
+> **Superseded on accounts (2026-12-09, 2026-12-17):** OGM has no families. Accounts are player, maker or admin from the allow list, and access is set per game (Hide, Play, Edit); anyone with Play access plays a game's releases and previews. Family roles, family budgets and member invites below are history.
+
 This file is the input for spec v0.5. It records the owner's decisions since v0.4 (2026-10-21 → 2026-10-22), the research recommendations still waiting on him, and the open questions. It is not a full spec; the full spec is v0.4 plus these changes.
 
 What ships in each version (V1 = MVP, V2, V3) is in `release-plan.md`, derived from this log.

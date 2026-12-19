@@ -11,8 +11,8 @@ import { artifact, list, SNIVEL, writeLock } from './private-assets-fixture.js';
 import { ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 /*
- * #2141: Blobs is a private family game (Kevin, 2026-10-30: "only playable by myself and my family"), so its builds
- * may hold a sprite whose pack forbids redistribution. #2217: a listed game is still family-only (allow-listed sign-in,
+ * #2141: Blobs is a private game (Kevin, 2026-10-30), so its builds
+ * may hold a sprite whose pack forbids redistribution. #2217: a listed game is still invite-only (allow-listed sign-in,
  * builds behind scoped grants; Kevin 2026-12-09 on Goblin Cellar's victory music: "we aren't shipping the game
  * externally"), so what keeps such an asset in is the lock's private audience, not the catalogue listing.
  */
@@ -101,7 +101,7 @@ describe('assets whose pack forbids redistribution', () => {
     expect((await list(app)).status).toBe(200);
   });
 
-  it('allows listing a family game whose published lock keeps the asset private', async () => {
+  it('allows listing a game whose published lock keeps the asset private', async () => {
     const { deps, source } = setup();
     deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
@@ -111,7 +111,7 @@ describe('assets whose pack forbids redistribution', () => {
     expect((await list(app)).status).toBe(200);
   });
 
-  it('refuse a listed family game whose entry is recorded public-audience, naming it', async () => {
+  it('refuse a listed game whose entry is recorded public-audience, naming it', async () => {
     const { deps, source } = setup();
     deps.config.instanceAudience = 'private';
     insertBuild(deps, source);

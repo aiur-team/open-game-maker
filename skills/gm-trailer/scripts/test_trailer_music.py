@@ -39,10 +39,17 @@ class TrailerMusic(unittest.TestCase):
     def plan(self, music=None):
         return {"fps": 30, "size": [160, 90],
                 "music": music or [{"file": "score.wav", "bpm": 120, "beats": 8}],
+                # Kevin's arc in eight beats, with the phrase boundary after the key moment
                 "shots": [
-                    {"id": f"shot{i}", "src": f"take{i}.mp4", "beats": 4, "tags": {"kind": "action"}}
-                    for i in range(2)
-                ], "targets": {"min_shots": 2, "min_cuts_seen": 0}}
+                    {"id": "premise", "src": "take0.mp4", "beats": 2, "tags": {"kind": "story"},
+                     "overlay": "Long ago"},
+                    {"id": "key", "src": "take1.mp4", "beats": 2, "tags": {"kind": "key"}},
+                    {"id": "calm", "src": "take0.mp4", "beats": 1, "tags": {"kind": "action", "stage": 1},
+                     "overlay": "Power ups"},
+                    {"id": "hard", "src": "take1.mp4", "beats": 1, "tags": {"kind": "boss", "stage": 2}},
+                    {"id": "death", "src": "take0.mp4", "beats": 2, "tags": {"kind": "death"},
+                     "overlay": "How long will you survive?"},
+                ], "targets": {"min_shots": 5, "min_cuts_seen": 0, "min_action_share": 0}}
 
     def check(self, plan, out):
         cut = self.root / "cut.json"
@@ -63,12 +70,18 @@ class TrailerMusic(unittest.TestCase):
 
     def test_continuous_bed_and_ducking_survive_picture_cut(self):
         plan = self.plan()
-        plan["shots"][0]["cues"] = [{"t": 1.8, "file": "hit.wav", "gain": 2},
-                                   {"t": 1, "file": "unused-music.wav", "bus": "music"}]
+        plan["shots"][1]["cues"] = [{"t": 0.8, "file": "hit.wav", "gain": 2},
+                                   {"t": 0, "file": "unused-music.wav", "bus": "music"}]
         out = self.root / "continuous.mp4"
         assemble(plan, self.root, out)
         result = self.check(plan, out)
         self.assertEqual(result.returncode, 0, result.stderr)
+        # the frame record gm trailer --check reads: the premise is the intro, the drawn lines are recorded
+        scenes = json.loads(out.with_suffix(".frames.json").read_text())["scenes"]
+        self.assertEqual(scenes[0], {"scenario": "premise", "seconds": 1.0, "frames": 30, "inPlay": 0,
+                                     "kind": "story", "overlay": "Long ago"})
+        self.assertEqual([s["inPlay"] for s in scenes[1:]], [s["frames"] for s in scenes[1:]])
+        self.assertEqual(scenes[-1]["overlay"], "How long will you survive?")
         samples = self.samples(out)
         before = self.amplitude(samples, 441, 1.4, 1.6)
         duck = self.amplitude(samples, 523, 2.05, 2.25)

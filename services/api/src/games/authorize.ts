@@ -7,7 +7,8 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { Principal } from '@ogm/contracts';
-import { findGame, findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from './games.js';
+import { gameAccesses } from './access-batch.js';
+import { findGame, findVisibleGame, getGameAccess, hasGameGrant, listGames, type GameRow } from './games.js';
 import { isReviewAdmin } from './review-admin.js';
 
 // Edit rights as they stand now: the owner while still a maker, an admin, or a maker the owner set to Edit (capability
@@ -16,10 +17,22 @@ export function isCurrentGameEditor(
   deps: ApiBindings['Variables']['deps'],
   game: GameRow,
   principal: Extract<Principal, { kind: 'user' }>,
+  access?: ReturnType<typeof gameAccesses>,
 ): boolean {
   if (principal.capability !== 'creator') return false;
   if (principal.userId === game.ownerId || principal.platformRole === 'admin') return true;
-  return getGameAccess(deps.db, game.id, principal.userId) === 'edit';
+  return (access ? access.get(game.id) : getGameAccess(deps.db, game.id, principal.userId)) === 'edit';
+}
+
+// The games a viewer may edit now, read with one access query (Resources from game select, #3050).
+export function listCurrentGameEditorGames(
+  deps: ApiBindings['Variables']['deps'],
+  principal: Extract<Principal, { kind: 'user' }>,
+): GameRow[] {
+  if (principal.capability !== 'creator') return [];
+  const actor = actorFromPrincipal(principal);
+  const access = gameAccesses(deps.db, actor.userId);
+  return listGames(deps.db, actor, access).filter((game) => isCurrentGameEditor(deps, game, principal, access));
 }
 
 // Review reads are visible across every game to platform administrators, without granting game editing access.
@@ -35,6 +48,13 @@ export function authorizedReviewGame(c: Context<ApiBindings>): GameRow {
   const gameId = c.req.param('gameId');
   if (!gameId) throw new HttpError(400, 'invalid_request');
   return findGame(c.get('deps').db, gameId);
+}
+
+// Preview builds are listed to whoever may play the game (Kevin 2026-12-17); QA and review admins read as reviewers.
+export function authorizedPreviewGame(c: Context<ApiBindings>): GameRow {
+  const principal = requirePrincipal(c, ['user']);
+  if (principal.platformRole === 'qa' || isReviewAdmin(c.get('deps'), principal)) return authorizedReviewGame(c);
+  return authorizedGame(c, 'game.play');
 }
 
 // Cross-game activity is private to the owner and platform review administrators.

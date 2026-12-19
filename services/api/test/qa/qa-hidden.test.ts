@@ -69,7 +69,7 @@ describe('QA accounts in people lists', () => {
     const { deps, post, get } = await setup();
     const { reportId } = (await (await post(report, ids.player)).json()) as { reportId: string };
     const row = () => deps.db.select().from(schema.reports).where(eq(schema.reports.id, reportId)).get()!;
-    expect(row()).toMatchObject({ approval: 'declined', route: 'stored' });
+    expect(row()).toMatchObject({ approval: 'archived', route: 'stored' });
     const commands = () =>
       get<{ commands: unknown[] }>(`/api/v1/games/${ids.game}/commands`, ids.owner).then((body) => body.commands);
     expect(await commands()).toEqual([]);

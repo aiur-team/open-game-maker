@@ -14,9 +14,14 @@
   },
   "scripts": {
     "build": "tsc -b",
+    "pretypecheck": "pnpm --filter @ogm/config build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "pnpm --filter @ogm/config build",
     "test": "vitest run",
     "lint": "eslint src"
+  },
+  "dependencies": {
+    "@ogm/config": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

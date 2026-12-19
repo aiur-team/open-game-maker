@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Internal app preview (#1660): a built apps/web on a tailnet-only URL, against this host's API and games host.
 #   ogm-web-preview build [<checkout>]  stage <checkout> (default $OGM_REPO) and point `current` at it
-#   ogm-web-preview ensure <checkout> <sha>  publish a configured preview if its build SHA differs
+#   ogm-web-preview ensure <checkout> <sha>  publish a configured preview if its build SHA differs, then queue
+#                                            the MVP check (ops/bin/ogm-qa-mvp) on it
 #   ogm-web-preview queue <checkout> <sha>   enqueue ensure without holding up the host updater
 #   ogm-web-preview serve               serve `current` on 127.0.0.1:$OGM_WEB_PREVIEW_PORT (the ogm-web-preview unit)
-# web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN (the tailnet URL ogm-ingress.sh serves it on). That origin
+# web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN (the tailnet URL ogm-ingress.sh serves it on), and optionally
+# OGM_WEB_PREVIEW_TUNNEL_ORIGIN (https://preview.<domain>, the Cloudflare Tunnel URL, #3315). Each origin
 # must also be in api.env OGM_PREVIEW_ORIGINS (sign-in) and games.env OGM_APP_ORIGIN (frame-ancestors).
 set -euo pipefail
 
@@ -19,6 +21,17 @@ state=${OGM_WEB_PREVIEW_DIR:-$HOME/.local/share/ogm/web-preview}
 # Read one value by name; the env files also hold secrets, so never source them or print other lines.
 value() {
   grep -E "^$2=" "$env_dir/$1.env" 2> /dev/null | tail -n 1 | cut -d= -f2- | tr -d "\"'" | xargs || true
+}
+
+# The optional tunnel origin is a bare https://preview.<domain>: Cloudflare serves it on 443, never the tailnet port.
+tunnel_origin() {
+  local tunnel
+  tunnel=$(value web OGM_WEB_PREVIEW_TUNNEL_ORIGIN)
+  if [[ -n $tunnel && ! $tunnel =~ ^https://preview\.[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]; then
+    printf 'ogm-web-preview: set OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env to https://preview.<domain> or leave it empty\n' >&2
+    exit 1
+  fi
+  printf '%s' "$tunnel"
 }
 
 has_build() {
@@ -85,6 +98,7 @@ case "$1" in
         printf 'ogm-web-preview: set OGM_WEB_PREVIEW_PORT and the tailnet HTTPS origin on port 8444 in web.env\n' >&2
         exit 1
       fi
+      tunnel_origin > /dev/null
     fi
 
     checkout=$(realpath "${2:-${OGM_REPO:?OGM_REPO or a checkout must be given}}")
@@ -112,6 +126,7 @@ case "$1" in
     if [[ $1 == ensure ]] && has_build "$sha"; then exit 0; fi
     find "$state" -mindepth 1 -maxdepth 1 -type d -name '.pending.*' -exec rm -rf -- {} +
     if [[ $1 == ensure ]]; then
+      live=$checkout
       # Pin the build and all its generated outputs independently of the next service rollout.
       prepare_checkout "$checkout" "$state/checkout" "$sha"
       checkout=$state/checkout
@@ -140,6 +155,14 @@ case "$1" in
       sort -rn | tail -n +3 | cut -d' ' -f2- |
       while IFS= read -r old; do rm -rf -- "$state/$old"; done
     printf 'preview: current is %s\n' "$sha"
+    # Every automatic preview deploy gets the MVP check (#3430), capped at 4 GB beside the games.
+    if [[ $1 == ensure && -x $live/ops/bin/ogm-qa-mvp ]]; then
+      systemd-run --user --quiet --collect --unit="ogm-qa-mvp-${sha:0:12}" --slice=ogm-games.slice \
+        -p MemoryHigh=3G -p MemoryMax=4G -p MemorySwapMax=512M -p CPUWeight=20 \
+        --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
+        "$live/ops/bin/ogm-qa-mvp" "$sha" --repo "$live" ||
+        printf 'ogm-web-preview: could not queue the MVP check for %s\n' "$sha" >&2
+    fi
     ;;
   serve)
     port=$(value web OGM_WEB_PREVIEW_PORT)
@@ -153,9 +176,10 @@ case "$1" in
       printf 'ogm-web-preview: nothing staged yet; run ogm-web-preview build\n' >&2
       exit 1
     }
+    tunnel=$(tunnel_origin)
     repo=${OGM_REPO:-$(realpath "$(dirname -- "${BASH_SOURCE[0]}")/../..")}
     exec node "$repo/apps/web/tools/preview-server.mjs" --dir "$state/current/" --port "$port" \
-      --api "http://127.0.0.1:$api_port" --origin "$origin"
+      --api "http://127.0.0.1:$api_port" --origin "$origin" ${tunnel:+--origin "$tunnel"}
     ;;
   *) usage ;;
 esac
