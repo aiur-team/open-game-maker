@@ -1,13 +1,5 @@
-import {
-  browserCountOrder,
-  browserMatches,
-  browserPathForQuery,
-  browserViews,
-  isBrowserAudio,
-  type BrowserCategory,
-  type BrowserNode,
-  type BrowserQuery,
-} from './catalog-browser.js';
+import { browserMatches, browserPathForQuery, type BrowserQuery } from './catalog-browser.js';
+import { catalogBrowserAggregate, type BrowserAggregateState } from './catalog-browser-aggregate.js';
 import { cooperativeSort } from './cooperative-sort.js';
 import { prepareCatalogRanks } from './catalog-rank.js';
 import { matchesCatalogRights, type CatalogRightsFilter } from './catalog-rights.js';
@@ -858,6 +850,7 @@ function* searchCatalogPageSteps(
   orderedBrowse = false,
   cachedBrowse?: CatalogBrowseStats,
   project?: (asset: CatalogAsset) => CatalogAsset,
+  cachedBrowser?: BrowserAggregateState,
 ) {
   const words = (query.words ?? '').split(/\s+/).filter(Boolean);
   const normalized = searchTokens(query.words ?? '');
@@ -880,47 +873,7 @@ function* searchCatalogPageSteps(
   const alphabetical = collate
     ? (a: CatalogAsset, b: CatalogAsset) => (sort === 'za' ? -1 : 1) * collate(a.title, b.title)
     : undefined;
-  const categories = new Map<
-    string,
-    BrowserCategory & { packIds: Set<string>; representatives: Map<string, CatalogAsset> }
-  >();
-  const views = new Set<string>();
-  let trail: BrowserNode[] = [];
-  const hasArtwork = (asset: CatalogAsset) =>
-    asset.previews.thumb ||
-    asset.previews.specimen ||
-    asset.previews.diorama ||
-    asset.previews.sheet ||
-    isBrowserAudio(asset);
-  const root = browse?.path.length === 0;
-  const describe = (asset: CatalogAsset, amount: number, samples: readonly CatalogAsset[] = [asset]) => {
-    if (!browse || amount === 0) return;
-    const path = browserPathForQuery(asset, browse, generatedSets.get(asset));
-    const next = path[browse.path.length];
-    trail = path.slice(0, browse.path.length);
-    if (path[1]?.id === 'pixel' && browse.path.length >= 2) for (const view of browserViews(asset)) views.add(view);
-    if (!next) return;
-    let category = categories.get(next.id);
-    if (!category)
-      categories.set(
-        next.id,
-        (category = { ...next, count: 0, samples: [], packs: 0, packIds: new Set(), representatives: new Map() }),
-      );
-    category.count += amount;
-    category.packIds.add(asset.pack.id);
-    const limit = !root && isBrowserAudio(asset) ? 1 : 4;
-    for (const candidate of samples) {
-      if (!hasArtwork(candidate)) continue;
-      const child = root && path[1];
-      if (child && category.representatives.size < limit && !category.representatives.has(child.id))
-        category.representatives.set(child.id, candidate);
-      if (
-        category.samples.length < limit &&
-        (!root || !category.samples.some((sample) => sample.pack.id === candidate.pack.id))
-      )
-        category.samples.push(candidate);
-    }
-  };
+  const categories = browse && catalogBrowserAggregate(browse, cachedBrowser);
   const rank = (asset: CatalogAsset) => catalogRank(asset, rankDocuments.get(asset), words, normalized, searchTokens);
   const { stats, count } = catalogBrowseStats(cachedBrowse);
   const { facets } = stats;
@@ -939,7 +892,7 @@ function* searchCatalogPageSteps(
         includeFacets
           ? (asset) => {
               count(asset, 1);
-              if (browse) describe(asset, 1);
+              categories?.add(asset, 1);
             }
           : undefined,
         ordered ? ordinaryStart : undefined,
@@ -981,7 +934,7 @@ function* searchCatalogPageSteps(
       const atlasCategories =
         includeFacets &&
         browse?.mode === 'categories' &&
-        (categories.size > 0 || browse.path.length < browserPathForQuery(exemplar, browse).length);
+        (categories!.size > 0 || browse.path.length < browserPathForQuery(exemplar, browse).length);
       // Navigation only needs a few representatives. Alphabetical ordering applies to asset result pages.
       const atlasSort = atlasCategories || browse?.mode === 'facets' ? undefined : sort;
       const atlasRanked = normalized.length > 0 || !!atlasSort;
@@ -1015,34 +968,17 @@ function* searchCatalogPageSteps(
           : catalogRank(asset, prepareSearchRank(card, NO_RIGS), words, normalized, searchTokens);
         atlas.push({ asset, rank });
       }
-      if (includeFacets && browse)
-        describe(
+      if (includeFacets && categories)
+        categories.add(
           exemplar,
           result.total,
           atlas.map(({ asset }) => asset),
         );
     }
   }
-  const browser = browse
-    ? {
-        trail,
-        views: [...views],
-        categories: [...categories.values()]
-          .map(({ packIds, representatives, ...category }) => ({
-            ...category,
-            packs: packIds.size,
-            samples: root
-              ? [
-                  ...representatives.values(),
-                  ...category.samples.filter((sample) => ![...representatives.values()].includes(sample)),
-                ].slice(0, 4)
-              : category.samples,
-          }))
-          .sort(browserCountOrder),
-      }
-    : undefined;
+  const browser = categories?.result();
   // Navigation requests only need counts and small representative tiles.
-  if (browse?.mode === 'facets' || (browse?.mode === 'categories' && categories.size > 0))
+  if (browse?.mode === 'facets' || (browse?.mode === 'categories' && categories!.size > 0))
     return { assets: [], facets, browser, nextCursor: null, matches: facets.pack! };
 
   // One list: the head of each source competes on the same rank; ties keep indexed cards first.

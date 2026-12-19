@@ -454,7 +454,7 @@ test('wizard headers follow the viewport layout and clear Back', async ({ page }
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
-  const header = page.locator('.new-game-screen > header, .new-logo-step > header');
+  const header = page.locator('.new-game-screen > header, .new-logo-step > header, .ngf > .top');
   const title = header.getByRole('heading', { level: 1 });
   const back = header.getByRole('button', { name: 'Back', exact: true });
   for (const step of [

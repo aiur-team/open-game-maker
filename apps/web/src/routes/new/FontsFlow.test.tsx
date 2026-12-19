@@ -9,6 +9,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }))
 vi.mock('./catalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
+  lookThumbnail: () => undefined,
   styleChoices: () => [],
   adjustStyleChoices: () => [],
 }));

@@ -191,6 +191,10 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   list-style: none;
 }
 
+.edit-workspace-editor > summary[hidden] {
+  display: none;
+}
+
 .edit-workspace-editor > summary::-webkit-details-marker {
   display: none;
 }
@@ -263,4 +267,121 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   margin-top: 0;
   max-height: none;
   padding-top: 8px;
+}
+
+/* The panel editor's top bar, copied from board EditorUiLibrary.dc.html lines 28-33 (glass.css .top, .seg, .orb). */
+.editor-play-zone.editor-top {
+  top: calc(var(--safe-t) + 10px);
+  right: auto;
+  left: max(10px, var(--safe-l));
+  display: flex;
+  gap: 8px;
+  /* .editor-top: 64px tall with 10px padding, so the name centres in 44px. */
+  height: 44px;
+  align-items: flex-start;
+}
+.editor-play-zone.editor-top .ogm-segment-touch {
+  gap: 2px;
+  padding: 3px;
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button[aria-pressed='true'] {
+  background: var(--gloss), var(--yellow-b);
+}
+.editor-play-zone.editor-top .ogm-segment-touch > button svg {
+  width: 20px;
+  height: 20px;
+}
+.editor-game-name {
+  align-self: center;
+  margin: 0 8px;
+  color: var(--ogm-ink-ink);
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+  text-shadow: var(--ogm-component-cover-name-shadow);
+}
+@media (max-width: 819px) {
+  .editor-game-name {
+    display: none;
+  }
+}
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) {
+  --studio-orb-top: calc(var(--safe-t) + 10px);
+  --studio-orb-right: max(10px, var(--safe-r));
+  --studio-orb-size: 48px;
+}
+/* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle, not the app-wide glass rim. */
+.editor-play-zone.editor-top > .ogm-glass-orb,
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
+  border: 1px solid var(--ogm-component-orb-edge);
+  background: var(--gloss), var(--ogm-component-orb-fill);
+  color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
+}
+.editor-play-zone.editor-top > .ogm-glass-orb::after,
+body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,
+.editor-play-zone.editor-top .ogm-segment-touch::after {
+  content: none;
+}
+.editor-play-zone.editor-top .ogm-segment-touch {
+  border: 1px solid var(--ogm-ink-rule);
+  background: var(--ogm-component-segment-fill);
+}
+/* The board's Menu orb has no idle ring; the agents' progress arc still shows while work runs. */
+body:has(.editor-play-zone.editor-top) .studio-menu-button .menu-circle-ring circle:first-child {
+  display: none;
+}
+/* Board EditorUiLibrary.dc.html line 68: the Menu orb's own 22px glyph, drawn as a mask over the shared menu icon. */
+body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E")
+    center / 22px 22px no-repeat;
+}
+body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
+  visibility: hidden;
+}
+
+/* Board EditorUiLibrary.dc.html line 51 (.library-composer): with the chat closed, the panel editor keeps its composer.
+   The chat's element is a glass sheet; here only the composer draws. */
+.ogm-glass-sheet.edit-workspace-chat.library-composer::before {
+  content: none;
+}
+.ogm-glass-sheet.edit-workspace-chat.library-composer {
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-b) + 14px);
+  max-width: 720px;
+  width: auto;
+  height: auto;
+  margin: auto;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+.library-composer .build-chat-chat {
+  background: none;
+}
+/* chat.css .cbox.pane: the board composer's fill is glass.css --glass-fill. */
+.library-composer aiur-composer {
+  --aiur-composer-bg: var(--glass-fill);
+}
+/* chat.css line 27 (.crow .in::placeholder): the board's dark composer placeholder is 0.55, not the token's 0.5. */
+[data-ogm-theme='dark'] .library-composer aiur-composer {
+  --aiur-composer-muted: color-mix(in srgb, var(--ogm-ink-ink) 55%, transparent);
+}
+.library-composer
+  :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {
+  display: none;
+}
+/* The board shows the composer only while no panel is open (showComposer: !showPanel). */
+body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-workspace-chat.library-composer {
+  display: none;
 }

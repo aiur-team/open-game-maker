@@ -144,6 +144,8 @@ export interface Registry {
     | null;
   plannerBaseVerifier: import('../previews/planner-base.js').PlannerBaseVerifier | null;
   issueStateWriter: IssueStateWriter | null;
+  // The GitHub label queue that replaces aiur dispatch until V1 (#3428); null when `OGM_WORK_RUNNER=aiur`.
+  workRunner: import('@ogm/contracts').WorkRunner | null;
   // Swaps a ticket's `phase:`/`model:` labels when the creator approves its rung from a review card (#1124).
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -177,6 +179,7 @@ export function createRegistry(): Registry {
     ticketConversation: null,
     plannerBaseVerifier: null,
     issueStateWriter: null,
+    workRunner: null,
     fidelityWriter: null,
     reviewHold: null,
     reviewLabels: null,

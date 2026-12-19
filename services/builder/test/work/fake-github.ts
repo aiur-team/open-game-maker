@@ -1,0 +1,173 @@
+import { createIssuesClient, type GitHubRequest } from '../../src/github/issues.js';
+
+type Issue = {
+  number: number;
+  title: string;
+  body: string;
+  state: 'open' | 'closed';
+  state_reason: string | null;
+  labels: string[];
+  updated_at: string;
+  comments: string[];
+  timeline: Record<string, unknown>[];
+  blockers: number;
+};
+
+type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number; failCreates: number[] };
+type Params = Record<string, unknown>;
+
+function touch(store: Store, issue: Issue) {
+  store.clock += 1;
+  issue.updated_at = new Date(Date.UTC(2026, 11, 18, 0, 0, store.clock)).toISOString();
+}
+
+const view = (issue: Issue) => ({
+  number: issue.number,
+  title: issue.title,
+  body: issue.body,
+  state: issue.state,
+  state_reason: issue.state_reason,
+  labels: issue.labels.map((name) => ({ name })),
+  updated_at: issue.updated_at,
+  issue_dependencies_summary: { blocked_by: issue.blockers },
+});
+const ok = (data: unknown, headers: Record<string, string> = {}) => ({ status: 200, data, headers });
+
+function get(store: Store, parameters: Params) {
+  const issue = store.issues.get(Number(parameters.issue_number));
+  if (!issue) throw Object.assign(new Error('Not Found'), { status: 404 });
+  return issue;
+}
+
+function issueRoutes(store: Store, route: string, parameters: Params) {
+  const page = Number(parameters.page ?? 1);
+  switch (route) {
+    case 'GET /repos/{owner}/{repo}/issues': {
+      const label = String(parameters.labels);
+      const found = [...store.issues.values()].filter((issue) => issue.labels.includes(label)).reverse();
+      return ok(page === 1 ? found.map(view) : []);
+    }
+    case 'POST /repos/{owner}/{repo}/issues': {
+      const failed = store.failCreates.shift();
+      if (failed !== undefined) throw Object.assign(new Error('Create failed'), { status: failed });
+      const issue: Issue = {
+        number: store.issues.size + 1,
+        title: String(parameters.title),
+        body: String(parameters.body),
+        state: 'open',
+        state_reason: null,
+        labels: [...(parameters.labels as string[])],
+        updated_at: '',
+        comments: [],
+        timeline: [],
+        blockers: 0,
+      };
+      touch(store, issue);
+      store.issues.set(issue.number, issue);
+      if (store.loseCreateAcks > 0) {
+        store.loseCreateAcks -= 1;
+        throw Object.assign(new Error('Bad Gateway'), { status: 502 });
+      }
+      return ok({ number: issue.number, html_url: `https://example.test/${issue.number}` });
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}': {
+      const issue = get(store, parameters);
+      const etag = `"${issue.updated_at}"`;
+      const headers = parameters.headers as Record<string, string> | undefined;
+      if (headers?.['if-none-match'] === etag) throw Object.assign(new Error('Not Modified'), { status: 304 });
+      return ok(view(issue), { etag });
+    }
+    case 'PATCH /repos/{owner}/{repo}/issues/{issue_number}': {
+      const issue = get(store, parameters);
+      issue.state = parameters.state as 'open' | 'closed';
+      issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+      touch(store, issue);
+      return ok(view(issue));
+    }
+    default:
+      return undefined;
+  }
+}
+
+function sideRoutes(store: Store, route: string, parameters: Params) {
+  const page = Number(parameters.page ?? 1);
+  switch (route) {
+    case 'POST /repos/{owner}/{repo}/labels':
+      return ok({});
+    case 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels': {
+      const issue = get(store, parameters);
+      for (const name of parameters.labels as string[]) if (!issue.labels.includes(name)) issue.labels.push(name);
+      touch(store, issue);
+      return ok([]);
+    }
+    case 'DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}': {
+      const issue = get(store, parameters);
+      issue.labels = issue.labels.filter((name) => name !== parameters.name);
+      touch(store, issue);
+      return ok([]);
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}/comments':
+      return ok(page === 1 ? get(store, parameters).comments.map((body) => ({ body })) : []);
+    case 'POST /repos/{owner}/{repo}/issues/{issue_number}/comments': {
+      const issue = get(store, parameters);
+      issue.comments.push(String(parameters.body));
+      touch(store, issue);
+      return ok({});
+    }
+    case 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline':
+      return ok(page === 1 ? get(store, parameters).timeline : []);
+    default:
+      throw new Error(`unexpected route ${route}`);
+  }
+}
+
+/** One repository's issues held in memory behind the REST routes the issues client and work runner call. */
+export function fakeGitHub() {
+  const store: Store = { issues: new Map(), clock: 0, loseCreateAcks: 0, failCreates: [] };
+  const { issues } = store;
+  const calls: string[] = [];
+  const request: GitHubRequest = async (route, parameters) => {
+    calls.push(route);
+    return issueRoutes(store, route, parameters) ?? sideRoutes(store, route, parameters);
+  };
+
+  return {
+    issues,
+    calls,
+    request,
+    client: createIssuesClient({ token: 'fixture', request, sleep: async () => undefined }),
+    /** What a worker or the launcher does to the issue outside the runner. */
+    edit(number: number, change: (issue: Issue) => void) {
+      const issue = issues.get(number)!;
+      change(issue);
+      touch(store, issue);
+    },
+    /** GitHub creates the next `count` issues but the response never arrives. */
+    loseCreateAcks(count: number) {
+      store.loseCreateAcks = count;
+    },
+    /** The next creates fail with these statuses before GitHub stores anything. */
+    failCreates(...statuses: number[]) {
+      store.failCreates.push(...statuses);
+    },
+    reopen(number: number) {
+      const issue = issues.get(number)!;
+      issue.state = 'open';
+      issue.state_reason = 'reopened';
+      issue.timeline.push({ event: 'reopened' });
+      touch(store, issue);
+    },
+    linkPr(number: number, pr: number, merged: boolean, repo = 'owner/game') {
+      issues.get(number)!.timeline.push({
+        event: 'cross-referenced',
+        source: {
+          issue: {
+            number: pr,
+            pull_request: { merged_at: merged ? '2026-12-18T00:00:00Z' : null },
+            repository: { full_name: repo },
+          },
+        },
+      });
+    },
+  };
+}

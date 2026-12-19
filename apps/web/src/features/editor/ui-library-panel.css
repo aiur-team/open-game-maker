@@ -1,0 +1,105 @@
+/* The editor's UI pick panel, copied from the approved board EditorUiLibrary.dc.html (ticket 1476). */
+.dev-panel-host .library-panel {
+  height: min(760px, calc(100% - 70px));
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .dev-panel-host .library-panel {
+    height: 50%;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .dev-panel-host .library-panel {
+    height: calc(100% - 66px);
+  }
+}
+/* Board line 38: the panel body keeps 12px below the gallery (the shared dev panel has 10px). */
+.library-panel .dp-body {
+  padding: 0 12px 12px;
+}
+.library-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--ogm-ground-night-3);
+  scrollbar-color: var(--ogm-ink-muted) var(--ogm-ground-night-3);
+  scrollbar-width: thin;
+}
+.library-viewport[hidden] {
+  display: none;
+}
+.library-viewport:focus-visible {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: -3px;
+}
+.library-viewport::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.library-viewport::-webkit-scrollbar-track {
+  background: var(--ogm-ground-night-3);
+}
+.library-viewport::-webkit-scrollbar-thumb {
+  background: var(--ogm-ink-muted);
+  border-radius: 8px;
+}
+.library-frame {
+  display: block;
+  width: 960px;
+  height: 720px;
+  border: 0;
+}
+.library-loading,
+.library-error {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--ogm-ground-night-2);
+}
+.library-loading p,
+.library-error p {
+  margin: 0;
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body); /* the board's .g text (glass.css line 18) */
+  color: var(--ogm-ink-ink-2);
+}
+.library-loading .line,
+.library-loading .tile {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 12%, transparent);
+}
+.library-loading .line {
+  height: 20px;
+  width: 54%;
+}
+.library-loading .line.short {
+  width: 34%;
+}
+.library-loading .pair {
+  display: flex;
+  gap: 8px;
+}
+.library-loading .tile {
+  width: 38%;
+  height: 54px;
+}
+.library-error {
+  justify-content: center;
+  align-items: flex-start;
+}
+/* Board glass.css lines 19 and 70-75: .g button inherits the body font; .btn.sm fill, rim and size. */
+.library-error .ogm-glass-button {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--gloss), var(--ogm-glass-card-fill-hi);
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
+}
+.library-error .ogm-glass-button::after {
+  content: none;
+}

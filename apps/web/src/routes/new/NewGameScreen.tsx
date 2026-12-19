@@ -25,7 +25,7 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, initialVisualPath, styleChoices, useCatalog } from './catalog';
+import { adjustStyleChoices, initialVisualPath, lookThumbnail, styleChoices, useCatalog } from './catalog';
 import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
@@ -322,14 +322,26 @@ export function NewGameScreen({
     next();
   };
   const showSkip = current !== undefined || step === 'fonts';
+  if (step === 'fonts') {
+    const subtitle = [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ');
+    return (
+      <FontsStep
+        {...{ step: stepIndex + 1, total: 11, onBack: back, onSkip: skip, onNext: next }}
+        title={titleSuggestion}
+        subtitle={subtitle || 'Your game'}
+        background={lookThumbnail([selectedFamily, ...families])}
+        value={fonts}
+        onChange={setFonts}
+      />
+    );
+  }
   const title =
     {
       talk: 'Talk it through',
-      fonts: 'Fonts',
       sound: 'Sound',
       summary: 'Start with',
       adjust: 'Assets',
-    }[step as 'talk' | 'fonts' | 'sound' | 'summary' | 'adjust'] ??
+    }[step as 'talk' | 'sound' | 'summary' | 'adjust'] ??
     current?.title ??
     '';
 
@@ -447,18 +459,6 @@ export function NewGameScreen({
             allowAiGenerated={true}
             onEdit={editAdjust}
             onReady={setSummaryReady}
-          />
-        ) : step === 'fonts' ? (
-          <FontsStep
-            title={titleSuggestion}
-            subtitle={
-              [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ') ||
-              'Your game'
-            }
-            background={selectedFamily?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl}
-            allowAiGenerated={true}
-            value={fonts}
-            onChange={setFonts}
           />
         ) : (
           <>
