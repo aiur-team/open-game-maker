@@ -2,12 +2,12 @@
   "id": "ReportReview.dc.html",
   "order": 332800,
   "board": {
-    "x": 940,
-    "y": 1224,
+    "x": 0,
+    "y": 17938,
     "w": 390,
     "h": 844,
     "title": "Bug report · screenshot",
-    "page": "review",
+    "page": "archive",
     "radius": 38,
     "is_interactive": true
   }

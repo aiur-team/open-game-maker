@@ -16,32 +16,51 @@ export function ReviewRows({
   commands,
   hrefOf,
   actions,
+  canvas,
 }: {
   commands: readonly GameCommand[];
   hrefOf(command: GameCommand): string;
   actions?(command: GameCommand): ReactNode;
+  /** Draw the rows as the UX canvas's report list rows (ReportReviewList board). */
+  canvas?: boolean;
 }) {
   return (
     <ul className="review-rows" aria-label="Reviews">
       {commands.map((command) => (
-        <ReviewRow key={command.command_id} command={command} href={hrefOf(command)} actions={actions?.(command)} />
+        <ReviewRow
+          key={command.command_id}
+          command={command}
+          href={hrefOf(command)}
+          actions={actions?.(command)}
+          canvas={canvas}
+        />
       ))}
     </ul>
   );
 }
 
-function ReviewRow({ command, href, actions }: { command: GameCommand; href: string; actions?: ReactNode }) {
+function ReviewRow({
+  command,
+  href,
+  actions,
+  canvas,
+}: {
+  command: GameCommand;
+  href: string;
+  actions?: ReactNode;
+  canvas?: boolean;
+}) {
   const sent = useIsSent(command);
   return (
     <li className="review-row">
-      <ReviewRowLink command={command} href={href} />
+      <ReviewRowLink command={command} href={href} canvas={canvas} />
       {sent ? null : actions}
     </li>
   );
 }
 
 // One question's row on its own, for a list that already holds it (the games spotlight's requests).
-export function ReviewRowLink({ command, href }: { command: GameCommand; href: string }) {
+export function ReviewRowLink({ command, href, canvas }: { command: GameCommand; href: string; canvas?: boolean }) {
   const draft = useReviewDraft(command);
   const state = draftState(draft);
   const title = command.report
@@ -50,7 +69,12 @@ export function ReviewRowLink({ command, href }: { command: GameCommand; href: s
   const total = command.options.length;
   const done = total === 0 ? 0 : Math.min(draft.deck.cards.length, total) / total;
   return (
-    <Link aria-label={`${title}, ${state}`} className="review-row-link" data-state={state} to={href}>
+    <Link
+      aria-label={`${title}, ${state}`}
+      className={canvas ? 'review-row-link ogm-canvas-row' : 'review-row-link'}
+      data-state={state}
+      to={href}
+    >
       <RowThumb command={command} />
       <span className="review-row-title">{title}</span>
       {state === 'sent' ? (
