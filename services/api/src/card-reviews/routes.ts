@@ -5,6 +5,7 @@ import { resourceOrigin } from '../app/browser-origins.js';
 import type { ApiBindings } from '../app/types.js';
 import { instanceOwner } from '../commands/core.js';
 import { answerCard, findCard, listCardCommands } from './commands.js';
+import { cardConversation, cardTicket, postCardMessage } from './conversation.js';
 
 export const prefix = '/api/v1';
 
@@ -26,4 +27,13 @@ export default new Hono<ApiBindings>()
     if (!found) return next();
     // Already delivered: a repeated send (a double tap, a lost reply) gets the same answer and posts nothing.
     return found.state === 'answered' ? c.json({ delivered: true }) : answerCard(c, found.card);
+  })
+  // With aiur off, a card ticket's conversation is the messages the work runner delivered; other tickets pass on.
+  .use('/core/tickets/:ticket/conversation', async (c, next) => {
+    const deps = c.get('deps');
+    if (!aiurOff(deps) || !['GET', 'POST'].includes(c.req.method)) return next();
+    instanceOwner(c);
+    const ref = await cardTicket(deps, c.req.param('ticket'), c.req.query('daemon'));
+    if (!ref) return next();
+    return c.req.method === 'GET' ? c.json(cardConversation(deps, ref)) : postCardMessage(c, ref);
   });

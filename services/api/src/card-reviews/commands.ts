@@ -20,7 +20,7 @@ const refOf = (card: Card): WorkRef => ({ repo: card.file.repo, issue: card.file
 export const cardTiming = { readTimeoutMs: 5_000 };
 
 // A card's repo is a worker's word: answers only ever go to this instance's own repositories.
-function knownRepos(deps: AppDeps): Set<string> {
+export function knownRepos(deps: AppDeps): Set<string> {
   const { coreRepo, pcCoreRepo, instanceRepo } = deps.config;
   const repos = new Set(
     [coreRepo, pcCoreRepo, instanceRepo].flatMap((repo) => (repo ? [`${repo.owner}/${repo.name}`.toLowerCase()] : [])),

@@ -60,8 +60,10 @@ async function fixture() {
 function runnerFor(deps: ReturnType<typeof makeDeps>, readFails = false) {
   const events = createWorkEventLog(deps.db);
   const message = vi.fn(async (ref: WorkRef, text: string, key: string) => {
-    events.record(ref, 'message.posted', { key, text });
-    return { ref, key, generation: 1, applied: true, at: new Date().toISOString() };
+    // Like the real runner, a repeated key writes nothing.
+    const applied = !events.find(ref, 'message.posted', key);
+    if (applied) events.record(ref, 'message.posted', { key, text });
+    return { ref, key, generation: 1, applied, at: new Date().toISOString() };
   });
   const read = vi.fn(async (ref: WorkRef): Promise<WorkFacts> => {
     if (readFails) throw new Error('GitHub is down');
@@ -176,6 +178,33 @@ describe('relay review cards in the app without aiur', () => {
     const again = await answer(ids.owner, body);
     expect([again.status, await again.json()]).toEqual([200, { delivered: true }]);
     expect(message).toHaveBeenCalledTimes(1);
+  });
+
+  // After Send the Reviews screen opens the ticket's conversation: it must load, not fail on aiur being off.
+  it("shows a card ticket's delivered words and sends the creator's messages through the runner", async () => {
+    const { app, message } = await setup();
+    const conversation = (as: string, ticket = '3441', init: RequestInit = {}) =>
+      app.request(`/api/v1/core/tickets/${ticket}/conversation`, {
+        ...init,
+        headers: { ...asUser(as), 'content-type': 'application/json' },
+      });
+    expect((await conversation(ids.other)).status).toBe(403);
+    expect(await (await conversation(ids.owner)).json()).toEqual({ messages: [], workerUnavailable: true });
+
+    const post = (id: string) =>
+      conversation(ids.owner, '3441', { method: 'POST', body: JSON.stringify({ id, text: 'Feet slide' }) });
+    expect([(await post('m-1')).status, (await post('m-1')).status]).toEqual([200, 200]);
+    expect(message).toHaveBeenCalledWith(
+      { repo: 'its-everdred/open-game-maker', issue: 3441 },
+      'Feet slide',
+      'chat-m-1',
+    );
+    expect(await (await conversation(ids.owner)).json()).toEqual({
+      messages: [{ text: 'Feet slide', actor: 'creator' }],
+      workerUnavailable: true,
+    });
+    // A ticket with no card is not this context's to answer: it keeps aiur's refusal.
+    expect((await conversation(ids.owner, '77')).status).toBe(409);
   });
 });
 
