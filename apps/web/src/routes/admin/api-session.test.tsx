@@ -92,17 +92,25 @@ it.each<[string, () => { data: unknown }]>([
   vi.useRealTimers();
 });
 
-it('reports a refused budget request without retrying it', async () => {
-  const fetchMock = vi.fn(async () => Response.json({ error: 'forbidden' }, { status: 403 }));
+it.each([
+  ['retries a timed-out budget request only once', () => new Promise<Response>(() => {}), 2],
+  ['does not retry a refused one', async () => Response.json({ error: 'forbidden' }, { status: 403 }), 1],
+] as const)('%s', async (_name, respond, requests) => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn(respond);
   vi.stubGlobal('fetch', fetchMock);
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const { result, unmount } = renderHook(() => useAdminBudget(), { wrapper });
-  await waitFor(() => expect(result.current.isError).toBe(true));
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(22_000);
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(requests);
+  expect(result.current.isError).toBe(true);
   unmount();
   client.clear();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
