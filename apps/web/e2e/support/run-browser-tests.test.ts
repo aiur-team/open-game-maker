@@ -28,7 +28,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3077, 3351, 3352, 3383]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3351, 3352, 3383]) expect(report).toContain(`#${issue}`);
   for (const title of pendingTickets) expect(report).toContain(`- desktop: ${title} (flake ticket pending)`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
@@ -37,7 +37,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   );
 
   const expected = [
-    'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
     'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
   ].sort();

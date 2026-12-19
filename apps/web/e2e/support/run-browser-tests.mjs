@@ -5,7 +5,6 @@ import process from 'node:process';
 
 // Each entry excludes one project/test pair from the blocking pass.
 const quarantine = [
-  ['desktop', 'asset-scope.spec.ts', 'artist cards still share a row above the compact breakpoint', 3077],
   [
     'desktop',
     'games-background.spec.ts',
