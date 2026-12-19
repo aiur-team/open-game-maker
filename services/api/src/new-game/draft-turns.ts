@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { getChatRuntime } from '../build-chat/routes.js';
-import { insertChatRow, listSince, markMirror, type ChatRow } from '../build-chat/store.js';
+import { getChatRow, insertChatRow, listSince, markMirror, type ChatRow } from '../build-chat/store.js';
 import { APOLOGY } from '../game-conversation/headless.js';
 import type { DraftTurn } from './draft-conversation.js';
 import { gameDrafts } from './drafts.js';
@@ -41,13 +41,16 @@ export function scheduleDraftTurn(deps: AppDeps, draftId: string): Promise<void>
 }
 
 /**
- * The chat mirror's hand-off for a ticketless draft: the creator's row is stored and accepted here, then answered
- * by the next queued turn. False when the row is not a draft message this API can answer.
+ * The chat mirror's hand-off for a ticketless draft: the creator's stored row is accepted here and answered by the
+ * next queued turn. False for any other row, including a pre-#3435 draft that still has its aiur ticket.
  */
-export function acceptDraftMessage(deps: AppDeps, row: ChatRow): boolean {
-  if (!deps.draftConversation || !row.jobId.startsWith('draft:')) return false;
+export function acceptDraftMessage(deps: AppDeps, messageId: string): boolean {
+  const row = getChatRow(deps.sqlite, messageId);
+  if (!deps.draftConversation || row?.mirrorState !== 'pending' || !row.jobId.startsWith('draft:')) return false;
+  const draft = gameDrafts.get(deps.db, row.jobId.slice('draft:'.length));
+  if (!draft || draft.ticketRepo !== null) return false;
   markMirror(deps.sqlite, row.id, 'sent');
-  void scheduleDraftTurn(deps, row.jobId.slice('draft:'.length));
+  void scheduleDraftTurn(deps, draft.id);
   return true;
 }
 

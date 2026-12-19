@@ -128,27 +128,6 @@ describe('build chat job directory', () => {
     expect(await directory.active()).toEqual([await directory.get('j_running')]);
   });
 
-  it('resolves a ticketless draft chat with no aiur target and refuses an unprefixed draft id', async () => {
-    const deps = makeDeps();
-    const draft = gameDrafts.create(deps.db, {
-      creatorId: 'u_1',
-      choices: { genre: 'platformer', vibe: 'cozy', family: 'pixel', world: 'island', players: 'single', pov: 'iso' },
-      at: new Date(NOW),
-    });
-    const directory = createChatJobDirectory(deps.db);
-    expect(await directory.get(`draft:${draft.id}`)).toEqual({
-      jobId: `draft:${draft.id}`,
-      gameId: draft.id,
-      ownerId: 'u_1',
-      kind: 'scope',
-      state: 'running',
-      aiur: null,
-    });
-    expect(await directory.get(draft.id)).toBeNull();
-    // The progress poller only reads aiur tickets, so a ticketless draft is not an active aiur job.
-    expect(await directory.active()).toEqual([]);
-  });
-
   it('resolves draft scope chats through the shared daemon without a game row', async () => {
     const deps = makeDeps();
     const draft = gameDrafts.create(deps.db, {

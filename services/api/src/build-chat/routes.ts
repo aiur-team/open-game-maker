@@ -67,15 +67,19 @@ export function setup(deps: AppDeps): void {
   const publish = (jobId: string) => hub.publish(jobId);
   const jobs = () => deps.registry.chatJobs;
   const clientFor = () => deps.registry.aiurClientFor;
-  const mirror = createMirror({
+  const toAiur = createMirror({
     sqlite: deps.sqlite,
     jobs,
     clientFor,
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
-    local: (row) => acceptDraftMessage(deps, row),
   });
+  // A New Game draft's message is answered here, not sent to a ticket (#3435).
+  const mirror: Mirror = {
+    mirror: (id) => (acceptDraftMessage(deps, id) ? Promise.resolve() : toAiur.mirror(id)),
+    flushPending: toAiur.flushPending,
+  };
   runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 
   const flush = (jobId: string) =>

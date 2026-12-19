@@ -132,7 +132,9 @@ describe('ticketless New Game drafts', () => {
     expect(agentTexts(jobId)).toEqual(['Agreed.']);
     expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 1 });
   });
+});
 
+describe('ticketless New Game draft fences and cleanup', () => {
   it('stops answering once the draft reservation is used up', async () => {
     const { deps, answer, start, say, agentTexts } = await setup();
     const { draftId, jobId } = await start();

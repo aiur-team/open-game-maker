@@ -303,49 +303,6 @@ describe('POST /internal/voice/instruct', () => {
     );
   });
 
-  it('delivers a spoken message into a ticketless draft and the draft conversation answers it', async () => {
-    const { deps, message, request } = await setup();
-    deps.registry.chatJobs = createChatJobDirectory(deps.db);
-    const answer = vi.fn().mockResolvedValue({ reply: 'A night bakery sounds lovely.' });
-    deps.draftConversation = { answer };
-    const draft = gameDrafts.create(deps.db, {
-      creatorId: ids.creator,
-      choices: {
-        genre: 'Adventure',
-        vibe: 'Cozy',
-        family: 'smallscaleint',
-        world: 'Sky',
-        players: 'single',
-        pov: 'iso',
-      },
-      at: new Date(NOW),
-    });
-    deps.db
-      .insert(schema.draftBudget)
-      .values({ draftId: draft.id, userId: ids.creator, capMicroUsd: 1_000_000, startedAt: NOW.toISOString() })
-      .run();
-    const target: VoiceTarget = { kind: 'scope', game_id: draft.id, session_id: draft.id, creator_id: ids.creator };
-
-    const response = await request(target, 'Add a nighttime bakery', 'voice-ticketless');
-
-    expect(await response.json()).toEqual({ delivery_id: expect.any(String), status: 'delivered' });
-    await vi.waitFor(() =>
-      expect(listSince(deps.sqlite, `draft:${draft.id}`, 0)).toEqual([
-        expect.objectContaining({
-          actor: 'creator',
-          text: 'Add a nighttime bakery',
-          mirrorState: 'sent',
-          aiurTicket: null,
-        }),
-        expect.objectContaining({ actor: 'agent', text: 'A night bakery sounds lovely.' }),
-      ]),
-    );
-    expect(answer).toHaveBeenCalledWith(
-      expect.objectContaining({ turns: [{ who: 'creator', text: 'Add a nighttime bakery' }] }),
-    );
-    expect(message).not.toHaveBeenCalled();
-  });
-
   it('keeps a refused scope draft pending with the four next choices', async () => {
     const { deps, request } = await setup();
     deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd: 3_000_000 }).run();

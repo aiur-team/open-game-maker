@@ -4,7 +4,7 @@ import type { Sqlite } from '@ogm/db';
 import type { LogLine } from '../app/types.js';
 import type { AiurClientResolver, ChatJobDirectory } from '../app/registry.js';
 import { inWorkspace, messageAttachments, mirrorText, readBlob, type AttachmentRow } from './attachments.js';
-import { getChatRow, insertChatRow, markMirror, pendingMirrors, type ChatRow } from './store.js';
+import { getChatRow, insertChatRow, markMirror, pendingMirrors } from './store.js';
 
 export const MIRROR_FAILED_TEXT = "Your message didn't reach the builder; try again.";
 
@@ -15,8 +15,6 @@ export type MirrorDeps = {
   blobStore: BlobStore;
   publish: (jobId: string) => void;
   log: (line: LogLine) => void;
-  /** Answers a row of a job with no ticket in this API (a New Game draft); true when it took the row. */
-  local?: (row: ChatRow) => boolean;
   sleep?: (ms: number) => Promise<void>;
   attempts?: number;
   requestTimeoutMs?: number;
@@ -59,8 +57,7 @@ export function createMirror(deps: MirrorDeps): Mirror {
     const row = getChatRow(deps.sqlite, id);
     if (row === null || row.mirrorState !== 'pending') return true;
     const job = await deps.jobs()?.get(row.jobId);
-    if (!job) return false;
-    if (!job.aiur) return deps.local?.(row) ?? false;
+    if (!job?.aiur) return false;
     const resolveClient = deps.clientFor();
     if (!resolveClient) return false;
     const client = await resolveClient(job.aiur.daemonSlug);
