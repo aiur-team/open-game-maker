@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { shippedPrefixes } from './routes-scan-prefixes.js';
 
 // Temp contexts live inside the package so their `import 'hono'` resolves like a real context.
 const roots: string[] = [];
@@ -89,75 +90,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
   });
   it('mounts the shipped contexts', async () => {
     const { mounted } = await makeApp();
-    expect(mounted.map(({ prefix }) => prefix)).toEqual([
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/admin',
-      '/api/v1/analytics',
-      '/api/v1/artifacts',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/auth',
-      '/api/v1/blobs',
-      '/blobs',
-      '/api/v1',
-      '/api/v1/budget',
-      '/api/v1',
-      '/api/v1/jobs',
-      '/api/v1',
-      '/internal',
-      '/api/catalog',
-      '/api/v1',
-      '/internal',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/energy',
-      '/internal/executor-thread',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/games',
-      '/api/v1',
-      '/api/v1/game-drafts',
-      '/api/v1/admin/gameplay',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/internal',
-      '/api/v1',
-      '/api/v1/jobs',
-      '/api/v1',
-      '/api/v1/games',
-      '/internal/new-game',
-      '/api/v1/new-game/logos',
-      '/',
-      '/internal/operator',
-      '/api/v1',
-      '/internal/qa',
-      '/',
-      '/api/v1/reports',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/supported-games',
-      '/api/v1',
-      '/api/v1/telemetry',
-      '/api/v1',
-      '/api/v1/admin/users',
-      '/',
-      '/api/v1/web-shell',
-      '/api/v1',
-    ]);
+    expect(mounted.map(({ prefix }) => prefix)).toEqual(shippedPrefixes);
     expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'external-games/routes.ts' });
     expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'tasks/routes.ts' });
   });
