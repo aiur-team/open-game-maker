@@ -70,6 +70,7 @@ export function setup(deps: AppDeps): void {
     sqlite: deps.sqlite,
     jobs,
     clientFor,
+    runner: () => deps.registry.workRunner,
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
