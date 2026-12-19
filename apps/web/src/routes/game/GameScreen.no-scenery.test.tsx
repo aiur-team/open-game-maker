@@ -4,7 +4,7 @@ import { ApiError } from '../../lib/api/client';
 import { editorApi, preview, renderGame } from './GameScreen.preview.test.fixture';
 
 /* #3499: a New Game whose creation failed has no repo, build or checkout, so the API answers the scenery source
-   with 404 scenery_source_unavailable. Its owner must still reach the editor and chat, not a bare Try again. */
+   with 404 game_not_created. Its owner must still reach the editor and chat, not a bare Try again. */
 function noBuildGame() {
   editorApi.getDesignSnapshot.mockResolvedValue({
     rev: 0,
@@ -17,7 +17,7 @@ function noBuildGame() {
 describe('GameScreen for a game with no checkout', () => {
   it('opens the editor on an empty scene instead of the frame error, and stops polling', async () => {
     noBuildGame();
-    editorApi.getScenerySource.mockRejectedValue(new ApiError(404, { error: 'scenery_source_unavailable' }));
+    editorApi.getScenerySource.mockRejectedValue(new ApiError(404, { error: 'game_not_created' }));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const view = renderGame('/g/game?mode=edit');
@@ -32,9 +32,10 @@ describe('GameScreen for a game with no checkout', () => {
       vi.useRealTimers();
     }
   }, 15_000);
-  it('still shows the frame error when the scenery source fails for another reason', async () => {
+  /* A created game's unreadable scenery (bad file, unknown branch, offline checkout) is still an error to retry. */
+  it('still shows the frame error when a created game cannot read its scenery', async () => {
     noBuildGame();
-    editorApi.getScenerySource.mockRejectedValue(new ApiError(500, { error: 'internal' }));
+    editorApi.getScenerySource.mockRejectedValue(new ApiError(404, { error: 'scenery_source_unavailable' }));
     const view = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(view.container.querySelector('.screen-error')).not.toBeNull(), { timeout: 8_000 });
     expect(preview.mountSceneryPreview).not.toHaveBeenCalled();

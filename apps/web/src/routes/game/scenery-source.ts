@@ -18,13 +18,11 @@ export async function loadScenerySource(gameId: string, branch: string, buildId?
   try {
     return await getScenerySource(gameId, branch);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404 && sceneryUnavailable(error.body)) return NO_SCENERY_SOURCE;
+    if (error instanceof ApiError && error.status === 404 && notCreated(error.body)) return NO_SCENERY_SOURCE;
     throw error;
   }
 }
 
-function sceneryUnavailable(body: unknown): boolean {
-  return (
-    typeof body === 'object' && body !== null && (body as { error?: unknown }).error === 'scenery_source_unavailable'
-  );
+function notCreated(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && (body as { error?: unknown }).error === 'game_not_created';
 }
