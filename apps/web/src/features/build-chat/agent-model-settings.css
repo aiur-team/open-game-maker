@@ -95,7 +95,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.edit-conversation-settings-boundary {
-  display: contents;
-}

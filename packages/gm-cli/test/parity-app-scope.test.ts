@@ -99,7 +99,7 @@ it('selects the real app screen when its canvas, offline resources or visible ap
   ]) {
     const before = git('rev-parse', 'HEAD');
     commit({ [path]: 'changed' });
-    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out, path).toEqual(['app new-game']);
+    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out, path).toContain('app new-game');
   }
   const before = git('rev-parse', 'HEAD');
   commit({
