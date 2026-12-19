@@ -57,6 +57,18 @@
   gap: 10px;
 }
 
+/* Stays at the bottom centre of the message list while the reader is scrolled above the latest message. */
+.ogm-glass-orb.build-chat-latest {
+  position: sticky;
+  z-index: 2;
+  bottom: 8px;
+  flex: none;
+  align-self: center;
+}
+.build-chat-latest .icon {
+  transform: rotate(90deg);
+}
+
 .build-chat-row {
   margin: 0;
 }

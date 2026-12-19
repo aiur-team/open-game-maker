@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-
 import { AgentConversationSchema, type AgentConversation, type AgentConversationStart } from './agent-conversation.js';
 import { ConfiguredModelRoutesSchema, type ConfiguredModelRoutes } from './configured-models.js';
 import { AiurConfigError, AiurHttpError, AiurUnavailableError } from './errors.js';
@@ -45,6 +44,7 @@ import {
   type ExecutorThreadUpload,
 } from './executor-thread.js';
 import { buildViews, type AiurBuildActivityClient, type AiurBuildOrderClient } from './build-views.js';
+import { workflowViews, type AiurWorkflowClient } from './workflow.js';
 
 export type AiurDaemon = {
   baseUrl: string;
@@ -95,7 +95,7 @@ export type MessageAttachment = { name: string; mime_type: string; data: string 
 
 export type DecisionMediaFile = { mime: string; body: ReadableStream<Uint8Array> };
 
-export interface AiurClient {
+export interface AiurClient extends AiurWorkflowClient {
   readonly baseUrl: string;
   startAgentConversation(request: AgentConversationStart, signal?: AbortSignal): Promise<AgentConversation>;
   configuredModelRoutes(signal?: AbortSignal): Promise<ConfiguredModelRoutes>;
@@ -184,7 +184,6 @@ export function createAiurClient(
 ): AiurClient & AiurBuildOrderClient & AiurBuildActivityClient {
   const baseUrl = daemon.baseUrl.replace(/\/$/, '');
   const retryDelay = options.messageRetryDelayMs ?? 1000;
-
   async function fetchResponse(
     method: string,
     path: string,
@@ -272,6 +271,7 @@ export function createAiurClient(
       return parseContract(ConfiguredModelRoutesSchema, body);
     },
     ...buildViews(fetchResponse),
+    ...workflowViews(fetchResponse),
     async state(signal) {
       const { body } = await fetchResponse('GET', '/api/v1/state', { signal });
       return parseContract(StateSchema, body);

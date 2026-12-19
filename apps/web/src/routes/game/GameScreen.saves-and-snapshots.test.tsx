@@ -181,17 +181,24 @@ it('omits the moment sharing action for binary save builds', async () => {
   mockPublishedBuild();
   editorApi.getOptionalSaves.mockResolvedValueOnce({ available: true, value: { slots: [] } });
   renderGame();
-  await readyPlayFrame(undefined, true, [], true, {
-    importedSave: {
-      upstream: 'upstream',
-      engine: 'engine',
-      game: 'game',
-      mods: [],
-      shim: 'shim',
-      format: 'format',
-      namespace: 'main',
+  await readyPlayFrame(
+    undefined,
+    true,
+    [],
+    true,
+    {
+      importedSave: {
+        upstream: 'upstream',
+        engine: 'engine',
+        game: 'game',
+        mods: [],
+        shim: 'shim',
+        format: 'format',
+        namespace: 'main',
+      },
     },
-  });
+    'published',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   expect(screen.queryByRole('button', { name: 'Share this moment' })).not.toBeInTheDocument();
 });

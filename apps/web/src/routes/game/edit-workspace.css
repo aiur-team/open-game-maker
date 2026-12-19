@@ -39,7 +39,7 @@
   display: contents;
 }
 
-.edit-workspace-chat {
+.ogm-glass-sheet.edit-workspace-chat {
   position: absolute;
   z-index: 4;
   right: 0;
@@ -58,6 +58,71 @@
 
 .edit-workspace-chat[hidden] {
   display: none;
+}
+
+.edit-workspace-chat .build-chat-tabs {
+  align-self: stretch;
+  flex-wrap: wrap;
+  background: var(--ogm-ground-night);
+}
+
+.ogm-glass-sheet.edit-workspace-chat:has(.ticket-chat-header) {
+  z-index: 51;
+  inset: max(14px, var(--safe-t)) max(14px, var(--safe-r)) max(14px, var(--safe-b)) auto;
+  width: min(420px, calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r))));
+  height: auto;
+  max-height: none;
+  border-radius: var(--ogm-radius-xl);
+  /* WorkflowProgress board, landscape and desktop: `.chat-pane` is strong glass with glass.css's .14 rule border and no
+     shadow. The game route redefines --rule as the opaque --border, so the ink token is named directly. */
+  border: 1px solid var(--ogm-ink-rule);
+  box-shadow: none;
+  background: var(--ogm-glass-fill-strong);
+}
+
+/* The board's messages and Ticket cards sit on the pane, not on an opaque card colour. */
+.edit-workspace-chat:has(.ticket-chat-header) .build-chat-chat {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.edit-workspace-chat > .canvas-glow-backdrop,
+.edit-workspace-chat:has(.ticket-chat-header) > .edit-workspace-chat-handle {
+  display: none;
+}
+
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .ticket-chat-header) main {
+  z-index: 51;
+}
+
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .ticket-chat-header) > .notify-stack {
+  z-index: 52;
+}
+
+@media (max-width: 699px) {
+  .ogm-glass-sheet.edit-workspace-chat:has(.ticket-chat-header) {
+    inset: 0;
+    width: 100%;
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    border: 0;
+    border-radius: 0;
+    background: var(--ogm-ground-night);
+  }
+
+  /* Phone: the board's `.g.chat` night ground with its four canvas glows behind the pane. */
+  .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop {
+    position: absolute;
+    display: block;
+  }
+
+  /* WorkflowProgress.dc.html line 30: the full-screen `.chat-pane` tints the glows with 40% night ground. */
+  .edit-workspace-chat:has(.ticket-chat-header) > .canvas-glow-backdrop::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: color-mix(in srgb, var(--ogm-ground-night) 40%, transparent);
+  }
 }
 
 /* The voice dialog blurs the game while the conversation stays mounted behind it. */
@@ -199,9 +264,9 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 
 /* The editor's chat controls stay above its scrolling message list. */
 .edit-workspace-chat .build-chat-chat:has(> .build-chat-tabs) .build-chat-messages {
-  margin-top: -48px;
+  margin-top: 0;
   max-height: none;
-  padding-top: 56px;
+  padding-top: 8px;
 }
 
 /* The panel editor's top bar, copied from board EditorUiLibrary.dc.html lines 28-33 (glass.css .top, .seg, .orb). */
@@ -280,8 +345,12 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
   visibility: hidden;
 }
 
-/* Board EditorUiLibrary.dc.html line 51 (.library-composer): with the chat closed, the panel editor keeps its composer. */
-.edit-workspace-chat.library-composer {
+/* Board EditorUiLibrary.dc.html line 51 (.library-composer): with the chat closed, the panel editor keeps its composer.
+   The chat's element is a glass sheet; here only the composer draws. */
+.ogm-glass-sheet.edit-workspace-chat.library-composer::before {
+  content: none;
+}
+.ogm-glass-sheet.edit-workspace-chat.library-composer {
   left: 12px;
   right: 12px;
   bottom: calc(var(--safe-b) + 14px);
@@ -293,6 +362,9 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
   border-radius: 0;
   background: none;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
 }
 .library-composer .build-chat-chat {
   background: none;
