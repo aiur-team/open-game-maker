@@ -2,7 +2,7 @@
  * App-origin content-addressed store for game files (#3009): one Cache Storage keyed by sha256, shared by every game
  * and version, so a reload or a new version downloads only hashes the device does not hold yet.
  */
-import { cdnKey, readCdnBlob } from './asset-cdn-read.js';
+import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
@@ -110,6 +110,7 @@ export function frameHashStore(
   },
   fetchFile: FetchFile,
 ) {
+  if (scope.cdnRoot !== undefined && !validCdnRoot(scope.cdnRoot)) throw new TypeError('invalid asset CDN root');
   // Review previews and live builds change in place; only immutable builds use the hash store.
   if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
   let plan: Promise<LoadedPlan | null> | undefined;
@@ -158,6 +159,11 @@ export function frameHashStore(
       if (blob) {
         claim.save(blob.body, blob.type);
         return { response: blobResponse(blob, range) };
+      }
+      // A stopped request never hands its claim back: the broker has already moved on.
+      if (signal.aborted) {
+        claim.release();
+        return {};
       }
     }
     if (!range) return { claim };

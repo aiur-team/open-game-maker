@@ -465,9 +465,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.preview ? { preview: true } : {}),
       ...(options.live ? { live: true } : {}),
       ...(options.liveVersion ? { liveVersion: options.liveVersion } : {}),
-      ...(options.authenticatedAssets
-        ? { authenticatedAssets: true, assetApiUrl: apiUrl, ...(assetCdnRoot ? { assetCdnRoot } : {}) }
-        : {}),
+      ...(options.authenticatedAssets ? { authenticatedAssets: true, assetApiUrl: apiUrl, assetCdnRoot } : {}),
       ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
       ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
       ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),

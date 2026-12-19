@@ -39,12 +39,10 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-export type GameFrameOptions = GameFrameSource & {
+export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;
-  /** The asset CDN root (`https://…/`) the authenticated broker reads hashed blobs from first (#3307). */
-  assetCdnRoot?: string;
   gameId: string;
   buildId: string;
   /** A scoped preview capability, served outside the published-build service worker scope. */

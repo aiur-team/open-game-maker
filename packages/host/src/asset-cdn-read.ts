@@ -9,6 +9,16 @@ const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
 /** A CDN that sends nothing for this long is treated as down, so the request still has time to reach the NUC. */
 const CDN_IDLE_MS = 8_000;
 
+/** An https directory URL with no query, fragment or credentials. */
+export function validCdnRoot(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.pathname.endsWith('/') && url.origin + url.pathname === value;
+  } catch {
+    return false;
+  }
+}
+
 /** The CDN key for a request path, or undefined when the path must come from the games host. */
 export function cdnKey(path: string): string | undefined {
   const key = CDN_PATH.exec(path)?.[1];

@@ -76,7 +76,7 @@ it('takes the asset CDN root only as an https directory URL', async () => {
   vi.resetModules();
   vi.stubEnv('VITE_ASSET_CDN_ROOT', 'https://cdn.example.test/');
   expect((await import('./origin')).assetCdnRoot).toBe('https://cdn.example.test/');
-  for (const bad of ['http://cdn.example.test/', 'https://cdn.example.test/blobs']) {
+  for (const bad of ['http://cdn.example.test/', 'https://cdn.example.test/blobs', 'https://cdn.example.test/#a']) {
     vi.resetModules();
     vi.stubEnv('VITE_ASSET_CDN_ROOT', bad);
     await expect(import('./origin')).rejects.toThrow('VITE_ASSET_CDN_ROOT');

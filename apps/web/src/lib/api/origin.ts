@@ -30,7 +30,7 @@ function configuredRoot(raw: string | undefined): string | undefined {
   const value = raw?.trim();
   if (!value) return undefined;
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.href !== value || !url.pathname.endsWith('/') || url.search || url.username)
+  if (url.protocol !== 'https:' || !url.pathname.endsWith('/') || url.origin + url.pathname !== value)
     throw new TypeError('VITE_ASSET_CDN_ROOT must be an https URL ending in /');
   return url.href;
 }

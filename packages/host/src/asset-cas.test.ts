@@ -337,8 +337,40 @@ it('falls back to the NUC when the CDN refuses, misses or sends bytes that are n
 });
 
 it('refuses a CDN root that is not an https directory', () => {
-  for (const cdnRoot of ['http://cdn.example.test/', 'https://cdn.example.test/x', 'https://cdn.example.test/?a=1'])
+  for (const cdnRoot of [
+    'http://cdn.example.test/',
+    'https://cdn.example.test/x',
+    'https://cdn.example.test/?a=1',
+    'https://cdn.example.test/#a',
+  ])
     expect(() => serveAssetPort(new Port() as unknown as MessagePort, 'game', 'v1', { cdnRoot })).toThrow(
       'invalid asset CDN root',
     );
+});
+
+it('hands back the hash when a request stops during a CDN read, so the next load of that file finishes', async () => {
+  memoryCaches();
+  const tex = `a/${sha('texture')}.png`;
+  serveBuilds({ v1: { [tex]: 'texture' } });
+  const nuc = vi.mocked(fetch);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      url.startsWith(CDN)
+        ? new Promise<Response>((_resolve, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new Error())),
+          )
+        : nuc(url, init),
+    ),
+  );
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'v1', { cdnRoot: CDN, idleTimeoutMs: 50 });
+  port.receive({ id: 'plan', path: 'assets/cache-plan.json' });
+  port.receive({ id: 'stalled', path: tex });
+  await vi.waitFor(() =>
+    expect(port.postMessage.mock.calls.some(([message]) => message.id === 'stalled' && message.status)).toBe(true),
+  );
+  stop();
+  serveBuilds({ v1: { [tex]: 'texture' } });
+  expect(await load('v1', [tex])).toEqual({ [tex]: 'texture' });
 });

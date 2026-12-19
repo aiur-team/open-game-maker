@@ -87,17 +87,6 @@ async function boundedBody(
   return output.buffer;
 }
 
-function validCdnRoot(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' && url.href === value && url.pathname.endsWith('/') && !url.search && !url.username
-    );
-  } catch {
-    return false;
-  }
-}
-
 /** A port belongs to one frame and can fetch only the selected build. */
 export function serveAssetPort(
   port: MessagePort,
@@ -113,9 +102,7 @@ export function serveAssetPort(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-    /** The asset CDN root; planned shared blobs are read there before the NUC. */
-    cdnRoot?: string;
-  } = {},
+  } & { cdnRoot?: string } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -132,7 +119,6 @@ export function serveAssetPort(
     throw new TypeError('invalid live preview');
   if (limits.snapshotId !== undefined && (!limits.frameBinding || limits.previewTicket || limits.liveTicket))
     throw new TypeError('unexpected snapshot');
-  if (limits.cdnRoot !== undefined && !validCdnRoot(limits.cdnRoot)) throw new TypeError('invalid asset CDN root');
   const maxAssetBytes = limits.maxAssetBytes ?? MAX_BYTES;
   const maxBufferedBytes = limits.maxBufferedBytes ?? MAX_BUFFERED_BYTES;
   const idleTimeoutMs = limits.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
