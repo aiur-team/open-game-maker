@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
    style". The Devices row is a flat fill; a gloss layer over a card, row, list, album or chat bubble brings the grey
    gradient back. Buttons, orbs, pills and avatars keep their gloss. */
 const cardSelector =
-  /\.(ogm-glass-row|ogm-glass-menu-item|ogm-menu-list|ogm-message-(agent|self)|ogm-glass-card|ogm-work-card|ogm-work-table-group|asset-browser-album|ogm-save-history-list|ogm-option-glossy)(?![\w-])/;
+  /\.(ogm-glass-row|ogm-glass-menu-item|ogm-menu-list|ogm-message-(agent|self)|ogm-glass-card|ogm-work-card|ogm-work-table-group|asset-browser-album|ogm-save-history-list|ogm-option-glossy|fd-summary|fd-state|ft-link|wk|build-chat-row)(?![\w-])/;
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
