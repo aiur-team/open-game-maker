@@ -130,10 +130,10 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Draw chunky gold lettering.');
-  await activate(page, 'Send');
-  const replies = page.getByRole('group', { name: 'Generated logos' });
-  await expect(replies).toHaveCount(2);
-  await replies.last().getByRole('button', { name: 'Logo option 2' }).click();
+  await activate(page, 'Generate');
+  const options = page.getByRole('group', { name: 'Generated logos' });
+  await expect(options.getByRole('button')).toHaveCount(4);
+  await options.getByRole('button', { name: 'Logo option 2' }).click();
   await expect(page.getByRole('img', { name: 'Adventure logo' })).toHaveAttribute('src', '/e2e/logo-2-1.svg');
   await activate(page, 'Next');
 
