@@ -8,10 +8,10 @@
 }
 .ogm-board .h2 {
   margin: 0;
-  font: 600 24px/1.15 var(--display);
+  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--display);
 }
 .ogm-board .num {
-  font: 700 20px/1 var(--display);
+  font: 700 calc(20px * var(--ogm-text-scale, 1))/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .ogm-board .pane.strong {
@@ -25,7 +25,7 @@
   padding: 0 10px;
   border-radius: 12px;
   color: var(--dark);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
 }
 .ogm-board .pill.work {
@@ -75,7 +75,7 @@
 .history-part .rv-hd b {
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 600 17px/1.25 var(--display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.25 var(--display);
 }
 /* The board's one 150px row, repeated when a decision has more than two choices. */
 .history-part .rv-ab {
@@ -110,7 +110,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 700 18px var(--display);
+  font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   color: var(--dark);
   background: var(--gloss), var(--ink);
 }
@@ -145,7 +145,7 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  font: 600 15px var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) var(--body);
   color: var(--ink);
 }
 .history-part .rv-ft input::placeholder {
@@ -237,18 +237,18 @@
 .tkm-h .tt h2 span {
   margin-right: 8px;
   color: var(--muted);
-  font-size: 18px;
+  font-size: calc(18px * var(--ogm-text-scale, 1));
 }
 .tkm-h .meta {
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font: 700 13px var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
 }
 .tkm-h .meta .num {
   color: var(--blue);
-  font-size: 16px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
 }
 .tkm-h .tkm-act {
   display: flex;
@@ -264,7 +264,7 @@
   border-radius: 24px;
   background: var(--gloss), var(--ticket-art-4);
   color: var(--green);
-  font: 800 14px var(--body);
+  font: 800 calc(14px * var(--ogm-text-scale, 1)) var(--body);
 }
 .tkm-b {
   flex: 1;
@@ -302,11 +302,11 @@
 .wph li .n {
   flex: 1;
   min-width: 0;
-  font: 700 15px var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .wph li small {
   color: var(--muted);
-  font: 700 12px var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);
 }
 .wph li.cur {
   background: var(--ticket-art-5);
@@ -337,7 +337,7 @@
   gap: 10px;
 }
 .tkm-side .minirow .t {
-  font-size: 15px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
 }
 .tkm-chat {
   position: relative;

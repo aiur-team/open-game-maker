@@ -65,7 +65,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--ogm-ink-ink);
-  font: 600 18px/1.2 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
   text-overflow: ellipsis;
   text-shadow: none;
   white-space: nowrap;
@@ -74,7 +74,7 @@
 /* TicketChatHistory.dc.html line 42: glass.css .num at 18px. */
 .ticket-chat-title b {
   color: var(--ogm-role-working);
-  font: 700 18px/1 var(--display);
+  font: 700 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 
@@ -97,7 +97,7 @@
   height: auto;
   min-width: 0;
   padding: 4px 10px;
-  font: 700 14px var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--body);
 }
 
 .ticket-chat-tabs > .ogm-glass-segmented > button[aria-pressed='true'] {
