@@ -73,6 +73,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'supported-games': studio,
   tasks: studio,
   telemetry: studio,
+  'ticket-workflow': studio,
   users: studio,
   voice: studio,
   'web-shell': studio,
