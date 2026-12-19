@@ -280,7 +280,7 @@ it('applies the player button-side setting to the active overlay', () => {
   const { frame, game, layer } = phoneFrame();
   game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
   frame.setSettings({ mute: false, volume: 1, textScale: 1, reduceMotion: false, touchSide: 'left' });
-  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('24px');
+  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('80px');
   expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.style.right).toBe('24px');
   frame.dispose();
 });

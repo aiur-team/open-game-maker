@@ -19,6 +19,7 @@ import { acceptedView, budgetAudience, jobView, refusalView } from '../budget/au
 import { AdmissionRefused, admit } from './admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { createControlsRoutes, storedDaemonFor } from './controls.js';
+import { createWorkRoutes } from './work-routes.js';
 import { findJob, findJobRow, listJobs } from './repo.js';
 import { raiseCap } from './spend-cap.js';
 import { isTerminal } from './state.js';
@@ -201,6 +202,7 @@ const routes = new Hono<ApiBindings>()
     );
   });
 
+routes.route('/jobs', createWorkRoutes());
 routes.route(
   '/jobs',
   createControlsRoutes({ daemonFor: storedDaemonFor, issues: (deps) => deps.registry.issueStateWriter }),
