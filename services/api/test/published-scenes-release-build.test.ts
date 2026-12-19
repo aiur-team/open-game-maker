@@ -1,7 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { SceneHead } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -19,7 +21,9 @@ const now = '2026-11-01T00:00:00.000Z';
  * shell keeps framing the release. With the release gate off, the scene routes compared the framed build against
  * main's and refused every player with 404 (Blobs on iPhone, #3485). */
 function setupFailedPublish() {
-  const deps = setup(checkout().root);
+  const { root, game } = checkout();
+  const deps = setup(root);
+  const head = JSON.parse(readFileSync(join(game, 'scenes', 'goblin-cave.scene.json'), 'utf8')) as SceneHead;
   deps.config.artifactReleaseGate = false;
   deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
   ensureMainBranch(deps.sqlite, ids.game, { id: 'branch-1', now: new Date(now) });
@@ -43,6 +47,7 @@ function setupFailedPublish() {
     const dist = join(deps.config.gamesRoot, ids.game, id);
     mkdirSync(dist, { recursive: true });
     writeFileSync(join(dist, '.complete'), 'complete');
+    writeFileSync(join(dist, 'scene-pool.v1.json'), JSON.stringify({ version: 1, scenes: [head] }));
   }
   deps.db.update(schema.branches).set({ latestBuildId: 'unreleased' }).run();
   deps.db
@@ -106,12 +111,13 @@ function setupFailedPublish() {
       ? { kind: 'user', userId: ids.other, displayName: 'Player', platformRole: 'none', capability: 'player' }
       : null,
   );
-  return deps;
+  return { deps, head };
 }
 
 describe('player scene routes after a failed publish', () => {
   it('serve scenes and provenance for the released build and main, and refuse any other build', async () => {
-    const deps = setupFailedPublish();
+    const { deps, head } = setupFailedPublish();
+    const ref = { scene: head.doc.scene, rev: head.rev, hash: sha256Canonical(head.doc) };
     const { app } = await makeApp(deps);
     const player = { authorization: 'Bearer player-token' };
     const base = `/api/v1/games/${ids.game}`;
@@ -124,7 +130,13 @@ describe('player scene routes after a failed publish', () => {
 
       const scenes = await app.request(`${base}/scenes?build=${build}`, { headers: player });
       expect(scenes.status).toBe(200);
-      expect(await scenes.json()).toMatchObject({ scenes: [], grant: expect.any(String) });
+      expect(await scenes.json()).toMatchObject({ scenes: [ref], grant: expect.any(String) });
+
+      const read = await app.request(`${base}/scenes/${ref.scene}?build=${build}&rev=${ref.rev}&hash=${ref.hash}`, {
+        headers: player,
+      });
+      expect(read.status).toBe(200);
+      expect(await read.json()).toMatchObject({ head, grant: expect.any(String) });
     }
 
     expect((await app.request(`${base}/scene-access?build=other`, { headers: player })).status).toBe(404);
@@ -132,5 +144,5 @@ describe('player scene routes after a failed publish', () => {
     /* `gm design parity` reads the framed build's provenance the same way. */
     expect((await app.request(`${base}/builds/released/provenance`, { headers: player })).status).toBe(200);
     expect((await app.request(`${base}/builds/other/provenance`, { headers: player })).status).toBe(404);
-  });
+  }, 60_000);
 });
