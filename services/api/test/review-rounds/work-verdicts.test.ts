@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AiurClient } from '@ogm/aiur-client';
+import { reviewDeliveryGuards } from '../../src/review-rounds/delivery-source.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import { dispatchWorkVerdicts } from '../../src/review-rounds/work-verdicts.js';
 import { makeDeps } from '../helpers.js';
@@ -136,6 +137,8 @@ describe('review verdicts on app-filed work', () => {
           rework,
           ticketTranscript: vi.fn().mockResolvedValue({ events: [], nextCursor: null }),
         }) as unknown as AiurClient,
+      // Production's guard: the API wires it into the review sync in main.ts.
+      mayDeliver: reviewDeliveryGuards(deps).mayDeliver,
       log: () => {},
     });
     await sync();

@@ -25,7 +25,6 @@ import { grantedLiveWorkspace } from '../previews/live-workspace.js';
 import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { type ReviewRound } from './store.js';
 import { createPendingDeliveries } from './pending-deliveries.js';
-import { workRound } from './work-verdicts.js';
 
 export function createReviewSync(deps: {
   db: Db;
@@ -119,8 +118,6 @@ export function createReviewSync(deps: {
       .all();
     for (const round of rounds) {
       try {
-        // App-filed tickets hear their verdicts through the work runner (work-verdicts.ts), never a daemon.
-        if (round.track !== 'prototype-publish' && workRound(deps.db, round)) continue;
         if (deps.mayDeliver && !(await deps.mayDeliver(`game:${round.gameId}`, round.ticket))) continue;
         const client = await deps.clientForGame(round.gameId);
         if (round.track === 'prototype-publish') {

@@ -3,8 +3,9 @@ import type { WorkRunner } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
 import type { LogLine } from '../app/types.js';
-import type { AiurClientResolver, ChatJob, ChatJobDirectory } from '../app/registry.js';
+import type { AiurClientResolver, ChatJobDirectory } from '../app/registry.js';
 import { inWorkspace, messageAttachments, mirrorText, readBlob, type AttachmentRow } from './attachments.js';
+import { mirrorChannel } from './mirror-channel.js';
 import { getChatRow, insertChatRow, markMirror, pendingMirrors } from './store.js';
 
 export const MIRROR_FAILED_TEXT = "Your message didn't reach the builder; try again.";
@@ -28,13 +29,6 @@ export interface Mirror {
   // Sends every pending creator row of the job, oldest first. Called when a job changes (its ticket may now exist).
   flushPending(jobId: string): Promise<void>;
 }
-
-type Image = { name: string; mime_type: string; data: string };
-type Channel = {
-  ticket: string;
-  images: boolean;
-  send(message: string, key: string, signal: AbortSignal, images?: Image[]): Promise<void>;
-};
 
 const backoff = (attempt: number) => Math.min(1000 * 2 ** attempt, 60_000);
 const defaultSleep = (ms: number) =>
@@ -63,38 +57,11 @@ export function createMirror(deps: MirrorDeps): Mirror {
     return true;
   }
 
-  // Where a creator row goes: the work runner's ticket for app-filed work (#3432), otherwise the job's aiur daemon.
-  async function channel(job: ChatJob): Promise<Channel | null> {
-    const runner = job.work ? deps.runner?.() : null;
-    if (runner && job.work) {
-      const ref = job.work;
-      // The runner keeps the text in OGM and posts only a pointer; image bytes stay in OGM, named in the text.
-      return {
-        ticket: String(ref.issue),
-        images: false,
-        send: async (message, key) => void (await runner.message(ref, message, key)),
-      };
-    }
-    if (!job.aiur) return null;
-    const resolveClient = deps.clientFor();
-    const client = resolveClient ? await resolveClient(job.aiur.daemonSlug) : null;
-    if (!client) return null;
-    const ticket = job.aiur.ticket;
-    return {
-      ticket,
-      images: true,
-      send: async (message, key, signal, images) => {
-        if (images?.length) await client.message(ticket, message, key, signal, images);
-        else await client.message(ticket, message, key, signal);
-      },
-    };
-  }
-
   async function send(id: string): Promise<boolean> {
     const row = getChatRow(deps.sqlite, id);
     if (row === null || row.mirrorState !== 'pending') return true;
     const job = await deps.jobs()?.get(row.jobId);
-    const target = job ? await channel(job) : null;
+    const target = job ? await mirrorChannel(deps, job) : null;
     if (!target) return false;
     let attachments = messageAttachments(deps.sqlite, row.id);
     if (!attachments.length && row.kind === 'image' && row.mediaHash) {

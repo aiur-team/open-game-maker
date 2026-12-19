@@ -3,9 +3,13 @@ import { schema } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { ticketOpenForDelivery, ticketOpenForReminder } from './task-retirement.js';
+import { workTicket } from './work-verdicts.js';
 
 export const reviewDeliveryGuards = (deps: AppDeps) => ({
-  mayDeliver: (source: string, ticket: string) => ticketOpenForDelivery(deps, source, ticket),
+  // App-filed tickets hear their verdicts through the work runner (work-verdicts.ts), never a daemon (#3432).
+  mayDeliver: async (source: string, ticket: string) =>
+    !(source.startsWith('game:') && workTicket(deps.db, source.slice('game:'.length), ticket)) &&
+    (await ticketOpenForDelivery(deps, source, ticket)),
   mayRemind: (source: string, ticket: string) => ticketOpenForReminder(deps, source, ticket),
   sourceMatches: (source: string, repo: string, daemon: string) => deliverySourceMatches(deps, source, repo, daemon),
 });

@@ -40,6 +40,31 @@ function publish(deps: ReturnType<typeof makeDeps>, publishedAt: string, kind: '
   deps.db.update(schema.games).set({ publishedReleaseId: id }).where(eq(schema.games.id, 'g_1')).run();
 }
 
+// The runner the poller and controls read: facts per issue, and the close the GitHub runner records on read.
+function fakeRunner(deps: ReturnType<typeof makeDeps>) {
+  const facts = new Map<number, WorkFacts>();
+  const set = (issue: number, value: Partial<WorkFacts>) => {
+    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
+    // As the GitHub runner's read does: a close is recorded once, with its PR.
+    if (value.state === 'closed')
+      deps.db
+        .insert(schema.workEvents)
+        .values({ repo: 'owner/games', issue, kind: 'ticket.closed', at, detail: JSON.stringify(value.pr ?? {}) })
+        .run();
+  };
+  const runner = {
+    read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
+    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
+      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
+      return receiptFor(ref, key);
+    }),
+    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
+    start: vi.fn(),
+    file: vi.fn(),
+  } satisfies WorkRunner;
+  return { runner, set };
+}
+
 function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
   const deps = makeDeps();
   deps.config.instanceOwnerId = 'u_1';
@@ -105,27 +130,8 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
   installUsers(deps, [user]);
   seedAccounts(deps, [user]);
 
-  const facts = new Map<number, WorkFacts>();
-  const set = (issue: number, value: Partial<WorkFacts>) => {
-    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
-    // As the GitHub runner's read does: a close is recorded once, with its PR.
-    if (value.state === 'closed')
-      deps.db
-        .insert(schema.workEvents)
-        .values({ repo: 'owner/games', issue, kind: 'ticket.closed', at, detail: JSON.stringify(value.pr ?? {}) })
-        .run();
-  };
+  const { runner, set } = fakeRunner(deps);
   for (const issue of tickets) set(issue, {});
-  const runner = {
-    read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
-    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
-      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
-      return receiptFor(ref, key);
-    }),
-    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
-    start: vi.fn(),
-    file: vi.fn(),
-  } satisfies WorkRunner;
   const lifecycle = {
     db: deps.db,
     sqlite: deps.sqlite,

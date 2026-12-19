@@ -6,15 +6,14 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { isWorkBacked } from '../jobs/repo.js';
 import { otherPhaseInProgress } from './owners.js';
 import { dispatchRework, type ReworkDelivery } from './rework.js';
-import type { ReviewRound } from './store.js';
 
 // Runner keys allow [A-Za-z0-9_.:-] up to 128 characters; the suffixes below stay inside that.
 const reviewKey = (roundId: string) => `review-${roundId}`.replace(/[^A-Za-z0-9_.:-]/gu, '-').slice(0, 110);
 
-/** The ticket and game label of a round whose ticket the work runner owns, or null for an aiur ticket. */
-export function workRound(db: Db, round: ReviewRound): { ref: WorkRef; slug: string } | null {
-  const game = db.select().from(schema.games).where(eq(schema.games.id, round.gameId)).get();
-  const issue = Number(round.ticket);
+/** The ticket and game label of a game ticket the work runner owns, or null for an aiur ticket. */
+export function workTicket(db: Db, gameId: string, ticket: string): { ref: WorkRef; slug: string } | null {
+  const game = db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  const issue = Number(ticket);
   if (!game?.slug || !game.githubOwner || !game.githubRepo || !Number.isSafeInteger(issue) || issue <= 0) return null;
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   return isWorkBacked(db, { aiurRepo: repo, aiurIssueNumber: issue })
@@ -86,7 +85,7 @@ export async function dispatchWorkVerdicts(deps: {
     .all();
   for (const round of rounds) {
     if (round.track === 'prototype-publish' || otherPhaseInProgress(deps.db, round)) continue;
-    const work = workRound(deps.db, round);
+    const work = workTicket(deps.db, round.gameId, round.ticket);
     if (!work) continue;
     try {
       await dispatchRework(deps.db, round, workReworkDelivery(deps.db, deps.runner, work, round.id), now);
