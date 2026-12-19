@@ -1,0 +1,15 @@
+{
+  "id": "bakeoff-arm-metrics",
+  "date": "2026-12-19",
+  "quote": "let's additionally improve our bake off skill to always include metrics like model, tools, time, tokens, cost, and labeling the tools so agents and the reviewer has a sense of trade offs.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3483",
+  "scope": "all",
+  "topic": "bakeoff-arm-metrics",
+  "value": "arm-record-on-every-arm",
+  "owner_ticket": 3483,
+  "check": {
+    "kind": "review-only",
+    "reason": "`gm bakeoff table` refuses an arm record without its model, labelled tools, time, tokens or cost (gm-bake-off); review that a bake-off card was built by it rather than written by hand. Extends image-model-and-bakeoff-cost (USD per arm)."
+  },
+  "status": "active"
+}

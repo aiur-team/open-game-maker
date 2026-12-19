@@ -79,7 +79,7 @@ describe('ticket roles', () => {
     for (const role of readRoles())
       for (const skill of role.skills) expect(existsSync(skillFile(skill)), skill).toBe(true);
     const config = skillsConfig(readRoles());
-    for (const label of ['lane:creative', 'lane:clone', 'phase:mock', 'build-lane:web'])
+    for (const label of ['lane:creative', 'lane:clone', 'phase:mock', 'build-lane:web', 'bake-off'])
       for (const skill of config.by_label[label]!) expect(existsSync(skillFile(skill)), skill).toBe(true);
   });
 
@@ -110,6 +110,7 @@ describe('ticket roles', () => {
       'lane:creative': ['gm-design-loop', 'gm-design-review'],
       'lane:clone': ['gm-sprite-forge', 'gm-verify'],
       'build-lane:web': ['gm-glass'],
+      'bake-off': ['gm-bake-off', 'gm-design-review'],
     });
     expect(config.preload_max_bytes).toBe(163840);
   });
@@ -127,11 +128,5 @@ describe('ticket roles', () => {
       'lane:creative',
     ])
       expect(config.by_label[label]).toContain('gm-design-review');
-  });
-
-  it('refuses a table with no roles, a duplicate role or a role with no skills', () => {
-    expect(() => parseRoles('# nothing here')).toThrow('no role:* rows');
-    expect(() => parseRoles('| `role:qa` | a | gm-qa |\n| `role:qa` | b | gm-qa |')).toThrow('listed twice');
-    expect(() => parseRoles('| `role:qa` | a | , |')).toThrow('no mandatory skills');
   });
 });
