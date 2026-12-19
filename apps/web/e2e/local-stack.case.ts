@@ -7,6 +7,7 @@ import { env, execPath } from 'node:process';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 
+import { DraftScopeBody } from '../../../services/api/src/new-game/draft-conversation';
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
 import { startLocalGamesHost } from '../../../services/games-host/test/system/local-host';
@@ -102,52 +103,23 @@ for (const viewport of [
     let web: ChildProcess | undefined;
     try {
       instance = createLocalInstance();
-      let draftId = '';
-      let suggestedTitle: string | undefined;
-      const delivered: string[] = [];
+      const heard: string[] = [];
       const scopeMessage = 'A small forest game with a helpful owl.';
       const agreed = JSON.parse(
         readFileSync(new URL('../../../packages/contracts/fixtures/scope/agreed.json', import.meta.url), 'utf8'),
       ) as Record<string, unknown>;
+      delete agreed.session_id;
+      delete agreed.revision;
+      const scope = DraftScopeBody.parse(agreed);
       api = await startLocalApi(root, {
         repoProvisioner: localProvisioner(instance.checkout, instance.bare),
-        aiurClientFor: () => ({
-          async message(ticket, text) {
-            if (ticket !== '42') throw new Error('unexpected scope ticket');
-            delivered.push(text);
-            return { request_id: 'system-test' };
-          },
-          async progress() {
-            throw new Error('unexpected progress request');
-          },
-          async decisions() {
-            throw new Error('unexpected decisions request');
-          },
-          async decision() {
-            throw new Error('unexpected decision request');
-          },
-          async decide() {
-            throw new Error('unexpected decide request');
-          },
-        }),
-        draftScopeAssistant: {
-          async create(input) {
-            draftId = input.draftId;
-            suggestedTitle = input.choices.title;
-            return { repo: 'instance/games', ticket: '42' };
-          },
-          async close() {},
-          async transcript() {
-            const hasMessage = delivered.includes(scopeMessage);
-            return [
-              {
-                body: hasMessage
-                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId, title: suggestedTitle ?? agreed.title })}\n\`\`\``
-                  : 'Tell me about the game.',
-                turn_id: hasMessage ? 'agreed' : 'initial',
-                role: 'assistant',
-              },
-            ];
+        draftConversation: {
+          async answer({ choices, turns }) {
+            const last = turns.at(-1);
+            if (last?.who !== 'creator') return { reply: 'Tell me about the game.' };
+            heard.push(last.text);
+            if (last.text !== scopeMessage) return { reply: 'Tell me more.' };
+            return { reply: 'Agreed.', scope: { ...scope, title: choices.title ?? scope.title } };
           },
         },
       });
@@ -258,7 +230,7 @@ for (const viewport of [
         ]);
         expect(sent.status()).toBe(201);
         await expect(page.getByText(scopeMessage)).toBeVisible();
-        await expect.poll(() => delivered).toContain(scopeMessage);
+        await expect.poll(() => heard).toContain(scopeMessage);
         await expect(page.getByText('Agreed.', { exact: true })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Make the plan', exact: true })).toBeEnabled({ timeout: 90_000 });
         const admission = page.waitForResponse(

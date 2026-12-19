@@ -36,6 +36,7 @@ import {
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
+import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { guardExternalChat } from '../external-games/admission.js';
@@ -66,7 +67,7 @@ export function setup(deps: AppDeps): void {
   const publish = (jobId: string) => hub.publish(jobId);
   const jobs = () => deps.registry.chatJobs;
   const clientFor = () => deps.registry.aiurClientFor;
-  const mirror = createMirror({
+  const toAiur = createMirror({
     sqlite: deps.sqlite,
     jobs,
     clientFor,
@@ -75,6 +76,11 @@ export function setup(deps: AppDeps): void {
     publish,
     log: deps.log,
   });
+  // A New Game draft's message is answered here, not sent to a ticket (#3435).
+  const mirror: Mirror = {
+    mirror: (id) => (acceptDraftMessage(deps, id) ? Promise.resolve() : toAiur.mirror(id)),
+    flushPending: toAiur.flushPending,
+  };
   runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 
   const flush = (jobId: string) =>
