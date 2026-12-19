@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { FfmpegMissingError, hasFfmpeg } from './capture.js';
 import type { TrailerMenus } from './trailer-menus.js';
+import { checkTrailerMusic } from './trailer-music.js';
 
 /** A game ships exactly one trailer, 16:9 landscape; the record beside it says which frames the capture saw in play. */
 export const TRAILER_FILE = 'trailer-landscape.mp4';
@@ -16,8 +17,11 @@ export const TRAILER_RECORD = 'trailer-landscape.frames.json';
 export const PORTRAIT_FILE = 'trailer-portrait.mp4';
 export const PORTRAIT_SIZE = { width: 720, height: 1280 } as const;
 const SECONDS = { min: 15, max: 30 };
-// Concatenated clips can differ from the script's length by a few frames of audio.
+// AAC packet boundaries and MP4 time bases can round the end of the last frame.
 const SECONDS_SLACK = 0.1;
+/** Kevin's arc (preference trailer-arc): premise lines and the closing line stay short; feature overlays are 1–2 words. */
+const LINE_WORDS = 6;
+const FEATURE_WORDS = 2;
 
 const trailerRecordSchema = z.object({
   video: z.literal(TRAILER_FILE),
@@ -31,6 +35,8 @@ const trailerRecordSchema = z.object({
         seconds: z.number().positive(),
         frames: z.number().int().positive(),
         inPlay: z.number().int().nonnegative(),
+        kind: z.literal('story').optional(),
+        overlay: z.string().trim().min(1).optional(),
       }),
     )
     .min(1),
@@ -65,6 +71,7 @@ type Probe = {
     profile?: string;
     level?: number;
     pix_fmt?: string;
+    duration?: string;
   }[];
   format?: { duration?: string };
 };
@@ -91,6 +98,38 @@ function hasFaststart(bytes: Buffer): boolean {
   return false;
 }
 
+const words = (text: string) => text.trim().split(/\s+/u).length;
+
+/**
+ * Frames outside play are allowed only in the arc's premise: story scenes from the game's intro, each carrying its
+ * line, opening the trailer and filling at most half of it. Every other scene is gameplay, every frame in play.
+ */
+export function arcFailures(scenes: TrailerRecord['scenes']): string[] {
+  const failures: string[] = [];
+  const opening = scenes.findIndex((scene) => scene.kind !== 'story');
+  const total = scenes.reduce((sum, scene) => sum + scene.frames, 0);
+  const story = scenes.filter((scene) => scene.kind === 'story').reduce((sum, scene) => sum + scene.frames, 0);
+  if (opening === -1) failures.push('every scene is story; the premise opens a gameplay trailer');
+  else if (story * 2 > total)
+    failures.push('story scenes fill more than half the trailer; trailers are mostly gameplay');
+  for (const [index, scene] of scenes.entries()) {
+    const name = `scene ${index + 1}${scene.scenario ? ` (${scene.scenario})` : ''}`;
+    const line = scene.kind === 'story' || index === scenes.length - 1;
+    if (scene.kind === 'story') {
+      if (opening !== -1 && index > opening)
+        failures.push(`${name} is story after gameplay; story scenes open the trailer with the premise`);
+      if (!scene.overlay) failures.push(`${name} is story without its premise line`);
+    } else if (scene.inPlay !== scene.frames)
+      failures.push(
+        `${name} shows a menu in ${scene.frames - scene.inPlay} of ${scene.frames} frames; trailers are gameplay only`,
+      );
+    const limit = line ? LINE_WORDS : FEATURE_WORDS;
+    if (scene.overlay && words(scene.overlay) > limit)
+      failures.push(`${name} overlay "${scene.overlay}" runs over ${limit} words`);
+  }
+  return failures;
+}
+
 /** Every reason the media directory breaks the trailer standard; empty when it passes. */
 export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprobe'): string[] {
   const failures: string[] = [];
@@ -111,7 +150,7 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
           '-v',
           'error',
           '-show_entries',
-          'stream=codec_type,codec_name,width,height,profile,level,pix_fmt:format=duration',
+          'stream=codec_type,codec_name,width,height,profile,level,pix_fmt,duration:format=duration',
           '-of',
           'json',
           video,
@@ -122,7 +161,8 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
   } catch {
     return [...failures, `${TRAILER_FILE} is not a readable video; capture the trailer again with gm trailer`];
   }
-  if (!hasFaststart(readFileSync(video))) failures.push(`${TRAILER_FILE} must place moov before mdat (faststart)`);
+  const videoBytes = readFileSync(video);
+  if (!hasFaststart(videoBytes)) failures.push(`${TRAILER_FILE} must place moov before mdat (faststart)`);
   const streams = probe.streams ?? [];
   const picture = streams.find((stream) => stream.codec_type === 'video');
   const sound = streams.find((stream) => stream.codec_type === 'audio');
@@ -141,11 +181,23 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
   }
   if (sound?.codec_name !== 'aac')
     failures.push(`${TRAILER_FILE} ${sound ? `audio is ${sound.codec_name}, not AAC` : 'has no AAC audio'}`);
+  const pictureDuration = Number(picture?.duration);
+  const audioDuration = Number(sound?.duration);
+  if (
+    sound?.codec_name === 'aac' &&
+    Number.isFinite(pictureDuration) &&
+    (!Number.isFinite(audioDuration) || audioDuration + SECONDS_SLACK < pictureDuration)
+  )
+    failures.push(`${TRAILER_FILE} audio must cover the full picture`);
   const duration = Number(probe.format?.duration);
   if (!Number.isFinite(duration) || duration < SECONDS.min - SECONDS_SLACK || duration > SECONDS.max + SECONDS_SLACK)
     failures.push(
       `${TRAILER_FILE} runs ${probe.format?.duration ?? 'an unknown length'} s; a trailer runs ${SECONDS.min}–${SECONDS.max} s`,
     );
+
+  const sha256 = createHash('sha256').update(videoBytes).digest('hex');
+  const musicFailure = checkTrailerMusic(video, sha256, Number.isFinite(pictureDuration) ? pictureDuration : duration);
+  if (musicFailure) failures.push(musicFailure);
 
   const recordPath = join(dir, TRAILER_RECORD);
   if (!existsSync(recordPath))
@@ -156,13 +208,9 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
   } catch {
     return [...failures, `${TRAILER_RECORD} is unreadable; capture the trailer again with gm trailer`];
   }
-  if (record.sha256 !== createHash('sha256').update(readFileSync(video)).digest('hex'))
+  if (record.sha256 !== sha256)
     failures.push(`${TRAILER_RECORD} records a different video; capture the trailer again with gm trailer`);
-  for (const [index, scene] of record.scenes.entries())
-    if (scene.inPlay !== scene.frames)
-      failures.push(
-        `scene ${index + 1}${scene.scenario ? ` (${scene.scenario})` : ''} shows a menu in ${scene.frames - scene.inPlay} of ${scene.frames} frames; trailers are gameplay only`,
-      );
+  failures.push(...arcFailures(record.scenes));
   const unseen = [
     ...menus.selectors.filter((selector) => !record.menus.selectors.includes(selector)),
     ...menus.routes.filter((route) => !record.menus.routes.includes(route)),

@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
-import { gameId } from './support/ticket-detail-fixtures';
-import { installApi } from './support/ticket-detail-api';
+import { gameId, installApi } from './support/ticket-detail-fixtures';
 
 test.use({ serviceWorkers: 'block' });
 

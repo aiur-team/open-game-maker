@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { useQuery } from '@tanstack/react-query';
-import type { CommandAdvance, FidelityPhase, VoiceTarget } from '@ogm/contracts';
+import type { CommandAdvance, FidelityPhase } from '@ogm/contracts';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
 import { api, ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
@@ -12,13 +12,14 @@ import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented, GlassSta
 import { Icon } from '../../components/Icon';
 import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
 import { ReviewOptionMedia } from './ReviewOptionMedia';
-import { commandChoice } from './decision-choice';
+import { choiceLabel, commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
 import { ReviewImageZoom } from './ReviewImageZoom';
 import { ReviewPhases, RUNG_LABEL } from './ReviewPhases';
 import type { ReviewSend, SentReview } from './useAnsweredReviews';
 import { ReviewMatrix } from './ReviewMatrix';
 import { TicketScenes } from './TicketScenes';
+import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
 import './review-sheet.css';
@@ -48,15 +49,7 @@ export function CommandReviewCard({
 }: CommandReviewCardProps) {
   const [note, setNote] = useState('');
   const draftRef = useRef<ComposerElement | null>(null);
-  const [dictationSession] = useState(() => crypto.randomUUID());
-  const dictationGame = 'source' in command ? 'core' : command.game_id;
-  const dictationTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      creatorId && dictationGame
-        ? { kind: 'edit', game_id: dictationGame, creator_id: creatorId, session_id: dictationSession }
-        : undefined,
-    [creatorId, dictationGame, dictationSession],
-  );
+  const dictationTarget = useReviewDictationTarget(command, creatorId);
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -149,6 +142,7 @@ export function CommandReviewCard({
       onAnswered(submittedReview, ...(result?.advanced === false ? [true] : []));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
       ]);
     } catch (error) {
@@ -269,6 +263,7 @@ export function CommandReviewCard({
     >
       {command.phase && <ReviewPhases phase={command.phase} />}
       <p>{withoutLinks(command.question)}</p>
+      {command.ticket && <p>Ticket {command.ticket}</p>}
       {!('source' in command) && command.ticket && <TicketScenes gameId={command.game_id} ticket={command.ticket} />}
       {command.recommend ? (
         <p className="worker-review-recommendation">
@@ -446,8 +441,8 @@ export function CommandReviewCard({
       )}
       {saved && (
         <p role="status">
-          {savedChoice && <GlassStatus tone="done">{savedChoice}</GlassStatus>} Saved · sent to agent · Ticket state:{' '}
-          {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
+          {savedChoice && <GlassStatus tone="done">{choiceLabel(savedChoice)}</GlassStatus>} Saved · sent to agent ·
+          Ticket state: {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
       {error && <p role="alert">{error}</p>}

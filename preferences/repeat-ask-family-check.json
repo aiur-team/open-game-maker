@@ -1,0 +1,15 @@
+{
+  "id": "repeat-ask-family-check",
+  "date": "2026-12-17",
+  "quote": "ive asked for these walls to use the same height and thickness as cut stone like 10 times and the agent is still struggling. find the root issue and fix this. this is clearly a deeper problem",
+  "source": "https://github.com/its-everdred/open-games/issues/1910#issuecomment-7819284579",
+  "scope": "all",
+  "topic": "repeat-ask-handling",
+  "value": "check-every-set-member-against-approved-reference",
+  "owner_ticket": 3371,
+  "check": {
+    "kind": "review-only",
+    "reason": "The review relay tags repeated notes (tools/review-page/src/repeat-ask.ts), but whether a worker's check covers every member of the family needs a reviewer reading the PR."
+  },
+  "status": "active"
+}

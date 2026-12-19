@@ -107,7 +107,7 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await page.getByRole('button', { name: 'Open conversation' }).click();
   const conversation = page.getByRole('dialog', { name: first.title });
   await expect(conversation.getByText('The dusk pass is ready.')).toBeVisible();
-  await conversation.getByRole('button', { name: 'Close' }).first().click();
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
 
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('heading', { name: second.question })).toBeVisible();
@@ -124,7 +124,7 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await expect(page.getByRole('alert')).toHaveText('The review did not send. Try again.');
   await page.getByRole('button', { name: 'Send B' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await expect(page.getByText('Picked cooler dusk')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(page.getByText('cooler dusk', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   expect(answers).toEqual(
     Array.from({ length: 2 }, () => ({
       option_id: 'dusk',

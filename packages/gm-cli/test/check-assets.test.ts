@@ -101,7 +101,7 @@ describe('gm check assets', () => {
     expect(missing.err.join('\n')).toContain('t3:coin-hop/model/door  missing-file');
   });
 
-  /* #2141: Blobs is a private family game; Kevin approved a sprite whose pack forbids redistribution. */
+  /* #2141: Blobs is a private game; Kevin approved a sprite whose pack forbids redistribution. */
   it('passes an asset whose pack forbids redistribution only in a private game, naming it otherwise', async () => {
     const blobs = tempDir('gm-blobs-');
     const hex = createHash('sha256').update('door-bytes').digest('hex');

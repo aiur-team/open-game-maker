@@ -38,10 +38,13 @@ it('starts with the chat closed behind its bubble and toggles it with the same b
   const bubble = screen.getByRole('button', { name: 'Chat' });
   expect(bubble).toHaveAttribute('aria-expanded', 'false');
   expect(bubble).not.toHaveTextContent(/\w/);
+  // Kevin (#2954 r3): the bubble and its close X use the clear orb of the top bar, never green.
+  expect(bubble).toHaveClass('ogm-tone-glass');
   expect(screen.getByText('Chat', { selector: 'div' })).not.toBeVisible();
 
   fireEvent.click(bubble);
   expect(bubble).toHaveAttribute('aria-expanded', 'true');
+  expect(bubble).toHaveClass('ogm-tone-glass');
   expect(screen.getByText('Chat', { selector: 'div' })).toBeVisible();
 
   fireEvent.click(bubble);
@@ -252,6 +255,25 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(screen.getByText('Conversation')).not.toBeVisible();
   rerender(workspace());
   expect(screen.getByText('Conversation')).not.toBeVisible();
+});
+
+it('closes a filed-ticket chat from its own Back, not the bubble', () => {
+  function Rail() {
+    const navigation = usePanelNavigation();
+    return <button onClick={navigation.openChat}>Open panel chat</button>;
+  }
+  function TicketChat() {
+    const navigation = usePanelNavigation();
+    return <button onClick={navigation.closeChat}>Back</button>;
+  }
+  render(<EditWorkspace game={<div />} chat={<TicketChat />} editor={<Rail />} panelChat ticketChat />);
+  fireEvent.click(screen.getByLabelText('Game editor'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open panel chat' }));
+  // PR 3149 board: the open ticket chat's header carries Back; no bubble or X floats over it.
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  expect(document.getElementById('edit-chat')).toHaveClass('ticket-chat');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(document.getElementById('edit-chat')).not.toBeVisible();
 });
 
 // Core #2423: the chat bubble is a library orb; unread shows as the orb's badge.

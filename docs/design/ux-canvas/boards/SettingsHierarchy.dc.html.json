@@ -1,0 +1,13 @@
+{
+  "id": "SettingsHierarchy.dc.html",
+  "order": ["135424", "523487110978645647590037953580110265665962902846010454994284"],
+  "board": {
+    "x": 0,
+    "y": 3420,
+    "w": 1218,
+    "h": 844,
+    "title": "Settings hierarchy proposal (#3359)",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

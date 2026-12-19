@@ -1,7 +1,14 @@
 import { AnsweredReviewCard } from './AnsweredReviewCard';
-import { commandChoice, ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from './decision-choice';
+import {
+  choiceLabel,
+  commandChoice,
+  ledgerChoice,
+  ledgerSummary,
+  matchesLedger,
+  pairLedgerAnswers,
+} from './decision-choice';
 import { commandSource, type ReviewCommand } from './review-command';
-import type { WorkerReview } from './useWorkerReviews';
+import { reviewTaskSuffix, type WorkerReview } from './useWorkerReviews';
 import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
 import { decisionIdentity, sameDecision } from './useHistorySending';
 
@@ -64,7 +71,7 @@ export function buildAnswerRows(
 }
 
 export function keyOf(review: WorkerReview): string {
-  return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}`;
+  return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}${reviewTaskSuffix(review)}`;
 }
 
 export function commandKey(command: ReviewCommand): string {
@@ -134,7 +141,7 @@ export function ReviewInboxAnswers({
             key={entry.key}
             title={title}
             summary={answer}
-            choice={choice}
+            choice={choice && choiceLabel(choice)}
             onClick={() => onShow(entry)}
           />
         );

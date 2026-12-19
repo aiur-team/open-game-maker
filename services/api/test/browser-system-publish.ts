@@ -1,0 +1,43 @@
+import { schema } from '@ogm/db';
+import { sha256Canonical } from '@ogm/design-log';
+
+import type { AppDeps } from '../src/app/types.js';
+import { ensureMainBranch } from '../src/design/store.js';
+
+export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
+  const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
+  const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const branch = ensureMainBranch(deps.sqlite, gameId);
+  const publishedAt = new Date().toISOString();
+  deps.db
+    .insert(schema.overrideSnapshots)
+    .values({
+      id: 'snapshot-system-test',
+      gameId,
+      branchId: branch.id,
+      buildId,
+      headRev: 0,
+      sha256: sha256Canonical({ entries: {}, entityOps: {} }),
+      entriesJson: '[]',
+      entityOpsJson: '[]',
+      createdAt: publishedAt,
+    })
+    .run();
+  deps.db
+    .insert(schema.releases)
+    .values({
+      id: 'release-system-test',
+      gameId,
+      seq: 1,
+      version: '1.0.0',
+      buildId,
+      snapshotId: 'snapshot-system-test',
+      gitTag: 'system-test',
+      kind: 'publish',
+      changelogJson: '{"summary":"Updates","items":[]}',
+      publishedBy: owner,
+      publishedAt,
+    })
+    .run();
+  deps.sqlite.prepare('UPDATE games SET published_release_id = ? WHERE id = ?').run('release-system-test', gameId);
+}

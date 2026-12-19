@@ -5,17 +5,20 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
-import { buildChatTitle } from '../build-chat/edit';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketConversationMessages, type TicketMessage } from './TicketConversationMessages';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
-import { TicketHeading } from './TicketHeading';
+import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
+import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
+import { TicketWorkflow } from './TicketWorkflow';
+import { useTicketChatHeader } from './useTicketChatHeader';
+import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassDialog, GlassOrb } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassButton, GlassDialog } from '../../components/glass';
 import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
+
 export function TicketConversation({
   ticket,
   creatorId,
@@ -33,8 +36,9 @@ export function TicketConversation({
 }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState<'chat' | 'ticket' | 'reviews'>(initialTab);
   const queryClient = useQueryClient();
+  // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
   const retry = useRef<{ key: string; id: string }>(undefined);
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
@@ -71,6 +75,7 @@ export function TicketConversation({
     refetchOnMount: 'always',
     refetchInterval: 30_000,
   });
+  const header = useTicketChatHeader(ticket, creatorId, showArtifacts);
   const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
   const errorBody = chatError?.body;
   const chatUnavailable =
@@ -79,10 +84,13 @@ export function TicketConversation({
     typeof errorBody === 'object' &&
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
-  const canReviewWithoutChat = conversation.isFetchedAfterMount && tab === 'reviews' && chatUnavailable;
+  const canReviewWithoutChat = conversation.isFetchedAfterMount && tab !== 'chat' && chatUnavailable;
   const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
   const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
+  const latestImage = blobUrl(
+    [...(chat?.messages ?? [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id,
+  );
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
@@ -138,20 +146,31 @@ export function TicketConversation({
   };
   return (
     <GlassDialog
-      title={'source' in ticket ? ticket.title : buildChatTitle('main', ticket.title)}
-      className="conversation-dialog ticket-conversation-dialog"
+      title={ticket.title}
+      className="conversation-dialog ticket-conversation-dialog ticket-chat"
       backdropClassName="job-conversation-backdrop"
       onClose={onClose}
-      renderHeading={(heading, id) => (
+      renderHeading={(_heading, id) => (
         <>
-          <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
-            <Icon name="close" />
-          </GlassOrb>
+          <GlowBackdrop presentation="canvas" />
+          <TicketChatHeader
+            title={ticket.title}
+            titleId={id}
+            percent={header.percent}
+            image={latestImage}
+            conversationUrl={'source' in ticket ? undefined : `/g/${encodeURIComponent(ticket.gameId)}?mode=edit`}
+            issueUrl={header.issueUrl}
+            onBack={onClose}
+          />
+          {reviewVoice}
+          {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
           <Conversation
+            composerVisible={tab === 'chat'}
             composer={
-              tab === 'chat' && !conversation.isError
+              !conversation.isError
                 ? {
                     dictationTarget,
+                    placeholder: 'Message the agent',
                     jobId: ticket.ticket,
                     voiceTarget,
                     assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
@@ -164,15 +183,6 @@ export function TicketConversation({
                 : undefined
             }
           >
-            <TicketHeading
-              id={id}
-              heading={heading}
-              reviewVoice={reviewVoice}
-              hasReviews={!('source' in ticket)}
-              tab={tab}
-              onTabChange={setTab}
-              working={chat?.workerState === 'running'}
-            />
             {tab === 'chat' && chat && (
               <TicketConversationMessages
                 messages={chat.messages}
@@ -183,23 +193,31 @@ export function TicketConversation({
                 onAnswered={() => void conversation.refetch()}
               />
             )}
-            {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
-            {showConversationError && <p role="alert">Could not load this conversation.</p>}
+            {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
+            {tab !== 'ticket' && showConversationError && <p role="alert">Could not load this conversation.</p>}
             {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
             {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
+            {tab === 'reviews' && (
+              <GlassButton size="sm" onClick={() => setTab('ticket')}>
+                Back to ticket
+              </GlassButton>
+            )}
             {canReadReviews && (
-              <ConversationReviews
-                gameId={ticket.gameId}
-                ticket={ticket.ticket}
-                creatorId={creatorId}
-                recentAnswer={ticket.recentAnswer}
-                onAnswered={() => {
-                  setTab('chat');
-                  void conversation.refetch();
-                }}
-                inline
-                showEmpty={tab === 'reviews'}
-              />
+              <div style={{ display: tab === 'ticket' ? 'none' : 'contents' }}>
+                <ConversationReviews
+                  gameId={ticket.gameId}
+                  ticket={ticket.ticket}
+                  creatorId={creatorId}
+                  recentAnswer={ticket.recentAnswer}
+                  onAnswered={() => {
+                    setTab('chat');
+                    void conversation.refetch();
+                  }}
+                  inline
+                  visible={tab !== 'ticket'}
+                  showEmpty={tab === 'reviews'}
+                />
+              </div>
             )}
             {showArtifacts &&
               tab === 'reviews' &&
@@ -207,6 +225,14 @@ export function TicketConversation({
               artifacts.isFetchedAfterMount &&
               artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
           </Conversation>
+          {tab === 'ticket' && !('source' in ticket) && (
+            <TicketWorkflow
+              gameId={ticket.gameId}
+              ticket={ticket.ticket}
+              creatorId={creatorId}
+              activity={showArtifacts}
+            />
+          )}
           {tab === 'chat' && !conversation.isError && sendError && (
             <p role="alert">Message delivery could not be confirmed. Try again.</p>
           )}

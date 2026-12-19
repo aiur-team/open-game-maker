@@ -12,15 +12,22 @@ import {
   type ActionKinds,
   type MenuBindings,
 } from './host-frames.js';
+import { nearest, step, type MenuDirection } from './navigate.js';
 import type { MenuRenderer } from './renderer.js';
 
-export type MenuDirection = 'up' | 'down' | 'left' | 'right';
+export type { MenuDirection } from './navigate.js';
 
 interface MenuScreenOptions {
   /** B, Escape and the host Back: leave this menu. Without it the host Back reloads the game at its root screen. */
   onBack?: () => void;
   /** The title, main menu or a choice inside live play: no host Back, which would otherwise end the run. */
   rootScreen?: boolean;
+  /**
+   * A choice screen (a character select): left and right step through every item in order, wrapping; every move taps
+   * the item it reaches and a tap moves focus there; confirm calls `onConfirm` instead of tapping (#3423). Every
+   * control under `root` is a choice, so keep Back or Start outside it, and make a tap only preview, never start.
+   */
+  choice?: { onConfirm: () => void };
 }
 
 export interface MenuOptions extends MenuScreenOptions {
@@ -104,6 +111,8 @@ interface MenuLayer {
 
 class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   current: Item | undefined;
+  /** Where the focused choice sat, so a game that re-renders its roster keeps the player's place. */
+  private at = -1;
 
   constructor(
     readonly options: ScreenOptions,
@@ -131,6 +140,7 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   private select(item: Item): void {
     const previous = this.current;
     this.current = item;
+    if (this.options.choice) this.at = this.renderer.items().indexOf(item);
     if (stack.at(-1) !== this) return;
     if (previous !== undefined && previous !== item) this.renderer.hide?.(previous);
     this.renderer.show(item);
@@ -140,7 +150,10 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   active(): Item | undefined {
     const items = this.renderer.items();
     if (this.current !== undefined && items.includes(this.current)) return this.current;
-    const initial = [this.initial, this.renderer.primary(items)].find((item) => item != null && items.includes(item));
+    const kept = this.options.choice ? items[this.at] : undefined;
+    const initial = [kept, this.initial, this.renderer.primary(items)].find(
+      (item) => item != null && items.includes(item),
+    );
     const next = initial ?? items[0];
     if (next !== undefined) this.select(next);
     return next;
@@ -149,11 +162,17 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   move(direction: MenuDirection): void {
     const from = this.active();
     if (from === undefined) return;
-    const next = nearest(from, this.renderer.items(), direction, this.renderer);
-    if (next !== undefined) this.select(next);
+    const items = this.renderer.items();
+    const next =
+      (this.options.choice ? step(from, items, direction) : undefined) ??
+      nearest(from, items, direction, this.renderer);
+    if (next === undefined || next === from) return;
+    this.select(next);
+    if (this.options.choice) this.renderer.activate(next);
   }
 
   confirm(): void {
+    if (this.options.choice) return this.options.choice.onConfirm();
     const item = this.active();
     if (item !== undefined) this.renderer.activate(item);
   }
@@ -188,35 +207,11 @@ class MenuImpl<Item> implements Menu<Item>, MenuLayer {
   }
 }
 
-/** The closest item in that direction; list order when there is no layout (a headless DOM). */
-function nearest<Item>(
-  from: Item,
-  items: Item[],
-  direction: MenuDirection,
-  renderer: MenuRenderer<Item>,
-): Item | undefined {
-  const origin = renderer.center(from);
-  const others = items.filter((item) => item !== from);
-  if (origin.empty && others.every((item) => renderer.center(item).empty)) {
-    const index = items.indexOf(from);
-    return items[direction === 'down' || direction === 'right' ? index + 1 : index - 1];
-  }
-  let best: Item | undefined;
-  let bestScore = Infinity;
-  for (const item of others) {
-    const point = renderer.center(item);
-    const dx = point.x - origin.x;
-    const dy = point.y - origin.y;
-    const along = direction === 'left' ? -dx : direction === 'right' ? dx : direction === 'up' ? -dy : dy;
-    const across = direction === 'left' || direction === 'right' ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 0) continue;
-    const score = along + across * 2;
-    if (score < bestScore) {
-      bestScore = score;
-      best = item;
-    }
-  }
-  return best;
+/** A touch set's ← and → buttons move focus like the stick; with both held, the one already held keeps effect. */
+function arrowOf(frame: ActionFrame, { left, right }: MenuBindings, held?: MenuDirection | null): MenuDirection | null {
+  const l = pressed(frame.actions[left ?? '']);
+  const r = pressed(frame.actions[right ?? '']);
+  return l && r ? (held === 'left' || held === 'right' ? held : null) : l ? 'left' : r ? 'right' : null;
 }
 
 function directionOf(x: number, y: number): MenuDirection | null {
@@ -288,12 +283,14 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
   const confirm = bindings ? bindings.confirm : buttons[CONFIRM_BUTTON];
   const back = bindings ? bindings.back : buttons[BACK_BUTTON];
   const vector = stick ? frame.actions[stick] : undefined;
+  const key = `${frame.source}:${frame.playerIndex}`;
   const edge = {
     confirm: pressed(frame.actions[confirm ?? '']),
     back: pressed(frame.actions[back ?? '']),
-    direction: typeof vector === 'object' ? directionOf(vector.x, vector.y) : null,
+    direction:
+      (frame.source === 'touch' && bindings && arrowOf(frame, bindings, edges.get(key)?.direction)) ||
+      (typeof vector === 'object' ? directionOf(vector.x, vector.y) : null),
   };
-  const key = `${frame.source}:${frame.playerIndex}`;
   const gamepad = frame.browserGamepad;
   const deviceIndex = frame.source === 'gamepad' ? (gamepad?.deviceIndex ?? [...heldDomPads.keys()].at(-1)) : undefined;
   const held = deviceIndex === undefined ? undefined : heldDomPads.get(deviceIndex);
@@ -564,6 +561,8 @@ export function createMenu(options: DeclarativeMenuOptions | MenuOptions): Menu<
     const menu = new MenuImpl(options, renderer);
     return open(menu);
   }
-  const renderer = createDomRenderer(options.root, () => stack.at(-1)?.dom === false);
-  return open(new MenuImpl(options, renderer, options.initial));
+  const follow = options.choice ? (element: HTMLElement) => menu.focus(element) : undefined;
+  const renderer = createDomRenderer(options.root, () => stack.at(-1)?.dom === false, follow);
+  const menu = new MenuImpl(options, renderer, options.initial);
+  return open(menu);
 }

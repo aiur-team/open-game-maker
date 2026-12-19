@@ -7,7 +7,7 @@ import { weeklyJobs } from '../../src/budget/weekly-jobs.js';
 import { ids, insertJob, plan, worked } from '../budget/fixture.js';
 import { seedAccounts } from '../helpers.js';
 
-// The parent job's creator is a signed-up maker on the allow list (core#2272: no family membership to check).
+// The parent job's creator is a signed-up maker on the allow list (core#2272).
 function withCreatorAccount(deps: ReturnType<typeof worked>) {
   seedAccounts(deps, [
     { kind: 'user', userId: ids.creator, platformRole: 'none', capability: 'creator', email: 'c@example.test' },

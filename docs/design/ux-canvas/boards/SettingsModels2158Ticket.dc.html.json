@@ -1,0 +1,17 @@
+{
+  "id": "SettingsModels2158Ticket.dc.html",
+  "order": [
+    "46592",
+    "37721221726986976386056176728155918026441538670691327933686552907053377285484"
+  ],
+  "board": {
+    "x": 2960,
+    "y": 3300,
+    "w": 390,
+    "h": 844,
+    "title": "Ticket tab: this ticket's model (#2158)",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -14,19 +14,28 @@ import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope } from './adapter.js';
+import { configureGameConversation } from './config.js';
+import { EditorView, creatorEditStatus, fileCreatorEdit, readRecord } from './creator-edit.js';
 import {
   beginTurn,
+  claimAnswer,
+  claimedSince,
   history,
   presentTurn,
   readTurn,
+  recentTurns,
   saveAdmissionError,
   saveAnswer,
   saveJob,
   threadKey,
+  type Turn,
 } from './store.js';
 
 export const prefix = '/api/v1';
+// The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
+export const setup = (deps: AppDeps) => configureGameConversation(deps);
 
 const path = '/games/:gameId/conversation/messages';
 const scopeQuery = { branch: z.string().min(1).max(128).optional() };
@@ -39,8 +48,16 @@ const messageBody = z
       .string()
       .max(16_000)
       .refine((message) => message.trim().length > 0),
+    view: EditorView.optional(),
   })
   .strict();
+// Per-turn deadline (#3429): the backends' fallback and the parse retry all fit inside it.
+const TURN_TIMEOUT_MS = 60_000;
+const RECENT_TURNS = 10;
+const DAY_MS = 24 * 60 * 60_000;
+// Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
+// waits for that reply instead of asking the model again.
+const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 
 function allowTurn(deps: AppDeps, userId: string) {
@@ -83,7 +100,32 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
     userId: principal.userId,
     scope: scope.kind === 'edit' ? `edit:${scope.branch}` : `play:${scope.releaseId}`,
   };
-  return { deps, principal, scope, thread, adapter };
+  return { deps, principal, game, scope, thread, adapter };
+}
+
+const present = (deps: AppDeps, turn: Turn) => presentTurn(turn, creatorEditStatus(deps.db, turn.id));
+
+// An owner's change request on their own game's main branch files its ticket at once (no confirm step), only where
+// the host turns chat filing on: a chat answer alone never creates work (#3429); the work seam (#3432) owns filing.
+async function fileOwnerEdit(
+  c: Context<ApiBindings>,
+  ctx: ReturnType<typeof threadFor>,
+  turn: Turn,
+  view?: EditorView,
+) {
+  const { deps, principal, game, scope } = ctx;
+  if (
+    !deps.config.chatFilesEdits ||
+    !turn.proposalJson ||
+    turn.jobId ||
+    scope.kind !== 'edit' ||
+    scope.branch !== 'main' ||
+    game.ownerId !== principal.userId
+  )
+    return turn;
+  const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
+  await fileCreatorEdit(deps, game, turn, proposal.plan.title, view, resourceOrigin(deps.config, c.req.raw));
+  return turn;
 }
 
 async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promise<void> {
@@ -112,40 +154,71 @@ export default new Hono<ApiBindings>()
     const { deps, thread } = threadFor(c, branch);
     const changes = history(deps.db, thread, after);
     // Upsert by turn id; its original seq remains the display order.
-    const messages = changes.map(({ turn }) => presentTurn(turn));
+    const messages = changes.map(({ turn }) => present(deps, turn));
     return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after });
   })
   .post(path, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
-    const { deps, principal, scope, thread, adapter } = threadFor(c, branch);
-    const { requestId, message } = await parseBody(c, messageBody);
+    const ctx = threadFor(c, branch);
+    const { deps, principal, scope, thread, adapter } = ctx;
+    const { requestId, message, view } = await parseBody(c, messageBody);
     if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
     requireMeteredDispatch(c);
     const turn = beginTurn(deps.db, thread, requestId, message);
     if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
-    if (turn.reply) return c.json(presentTurn(turn));
-    let answer: z.output<typeof ConversationAnswer>;
-    try {
-      answer = ConversationAnswer.parse(
-        await adapter.answer({
-          threadKey: threadKey(thread),
-          turnId: turn.id,
-          gameId: thread.gameId,
-          scope,
-          message: turn.message,
-          sentAt: turn.sentAt,
-          signal: AbortSignal.timeout(30_000),
-        }),
-      );
-      if (answer.proposal && JSON.stringify(answer.proposal).length > 32_000)
-        throw new Error('conversation_proposal_too_large');
-    } catch {
-      throw new HttpError(502, 'conversation_reply_unavailable');
+    if (turn.reply) return c.json(present(deps, await fileOwnerEdit(c, ctx, turn, view)));
+    let answering = answeringByApp.get(deps);
+    if (!answering) answeringByApp.set(deps, (answering = new Map()));
+    const earlier = answering.get(turn.id);
+    if (earlier) {
+      await earlier;
+      const done = readTurn(deps.db, thread, turn.id);
+      if (!done?.reply) throw new HttpError(502, 'conversation_reply_unavailable');
+      return c.json(present(deps, await fileOwnerEdit(c, ctx, done, view)));
     }
-    // The provider may take time. Check that the caller still has access to this exact thread.
-    await refreshPrincipal(c, principal.userId);
-    if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
-    return c.json(presentTurn(saveAnswer(deps.db, thread, turn.id, answer)));
+    const cap = deps.config.gameConversationDailyTurns;
+    const since = new Date(Date.now() - DAY_MS).toISOString();
+    if (cap && claimedSince(deps.db, principal.userId, since, turn.id) >= cap)
+      throw new HttpError(429, 'conversation_daily_limit');
+    // Reserved before any model call: an answer another API process started may still be spending.
+    if (!claimAnswer(deps.db, thread, turn.id, TURN_TIMEOUT_MS + 15_000))
+      throw new HttpError(409, 'conversation_turn_in_progress');
+    let release!: () => void;
+    answering.set(turn.id, new Promise<void>((resolve) => (release = resolve)));
+    try {
+      return await answerTurn();
+    } finally {
+      answering.delete(turn.id);
+      release();
+    }
+
+    async function answerTurn() {
+      let answer: z.output<typeof ConversationAnswer>;
+      try {
+        answer = ConversationAnswer.parse(
+          await adapter.answer({
+            threadKey: threadKey(thread),
+            turnId: turn.id,
+            gameId: thread.gameId,
+            scope,
+            message: turn.message,
+            sentAt: turn.sentAt,
+            recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
+            ...(view ? { view } : {}),
+            signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+          }),
+        );
+        if (answer.proposal && JSON.stringify(answer.proposal).length > 32_000)
+          throw new Error('conversation_proposal_too_large');
+      } catch {
+        throw new HttpError(502, 'conversation_reply_unavailable');
+      }
+      // The provider may take time. Check that the caller still has access to this exact thread.
+      await refreshPrincipal(c, principal.userId);
+      if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
+      const saved = saveAnswer(deps.db, thread, turn.id, answer);
+      return c.json(present(deps, await fileOwnerEdit(c, threadFor(c, branch), saved, view)));
+    }
   })
   .post(`${path}/:turnId/confirm`, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
@@ -154,7 +227,7 @@ export default new Hono<ApiBindings>()
     if (scope.kind !== 'edit' || scope.branch !== 'main') throw new HttpError(403, 'conversation_work_forbidden');
     const turn = readTurn(deps.db, thread, c.req.param('turnId'));
     if (!turn?.proposalJson) throw new HttpError(404, 'conversation_proposal_not_found');
-    if (turn.jobId) return c.json(presentTurn(turn));
+    if (turn.jobId || readRecord(deps.db, turn.id)) return c.json(present(deps, turn));
     if (!allowJobCreate(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
 
     const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
@@ -181,7 +254,7 @@ export default new Hono<ApiBindings>()
         },
         actorFromPrincipal(principal),
       );
-      return c.json(presentTurn(saveJob(deps.db, thread, turn.id, accepted.jobId)), 202);
+      return c.json(present(deps, saveJob(deps.db, thread, turn.id, accepted.jobId)), 202);
     } catch (error) {
       if (error instanceof AdmissionRefused) {
         saveAdmissionError(deps.db, thread, turn.id, error.body.error);

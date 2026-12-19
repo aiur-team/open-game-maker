@@ -6,8 +6,31 @@ import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { DONE_VISIBLE_MS, energyCards, reviewCards, workRows } from './model';
+import { taskFeedRows } from './taskFeedRows';
+import { BLOBS, roundFixture, taskFixture } from '../../app/task-fixtures.testing';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
+
+it('keeps a linked Command with an extra option as a Command card', () => {
+  const task = taskFixture({
+    game_id: BLOBS,
+    game_title: 'Blobs',
+    decision_id: 'three',
+    ticket: '3',
+    title: 'Review',
+    question: 'Which next?',
+    review_round_id: 'r',
+    text_only: false,
+    options: [
+      { id: 'approved', label: 'Approve' },
+      { id: 'needs_work', label: 'Needs work' },
+      { id: 'hold', label: 'Hold' },
+    ],
+  });
+  const result = taskFeedRows([task], [roundFixture(BLOBS, 'Which next?')]);
+  expect(result.reviews).toEqual([]);
+  expect(result.commands[0]?.options.map((option) => option.id)).toEqual(['approved', 'needs_work', 'hold']);
+});
 
 function worker(ticket: string, extra: Partial<WorkerBuild> = {}): WorkerBuild {
   return { ticket: `g1:${ticket}`, title: `Ticket ${ticket}`, percent: null, etaSeconds: null, ...extra };
@@ -41,7 +64,7 @@ describe('edit menu work rows (#1326)', () => {
     ]);
   });
 
-  it('leaves reviews to the Review section and other games to their own menus', () => {
+  it('keeps review-waiting work visible in status and other games in their own menus', () => {
     const rows = workRows(
       'g1',
       [worker('16', { state: 'human-review' }), { ...worker('5'), ticket: 'g2:5' }, worker('7')],
@@ -49,10 +72,13 @@ describe('edit menu work rows (#1326)', () => {
       new Set(),
       NOW,
     );
-    expect(rows.map((row) => row.ticket)).toEqual(['7']);
+    expect(rows.map((row) => [row.ticket, row.state])).toEqual([
+      ['16', 'wait'],
+      ['7', 'work'],
+    ]);
   });
 
-  it('keeps a ticket in review out of the work list even when a job owns it', () => {
+  it('shows a waiting ticket once in status when a job owns it', () => {
     const rows = workRows(
       'g1',
       [worker('16', { state: 'human-review' })],
@@ -60,7 +86,7 @@ describe('edit menu work rows (#1326)', () => {
       new Set(),
       NOW,
     );
-    expect(rows).toEqual([]);
+    expect(rows).toEqual([expect.objectContaining({ ticket: '16', jobId: 'j16', state: 'wait' })]);
   });
 
   it("opens the owning job's chat and waits while the job asks something", () => {

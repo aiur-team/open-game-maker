@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -15,8 +15,10 @@ import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet'
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
-import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
+import { DetailTagIcon } from './DetailIcons';
+import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
+import './game-detail-board.css';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
@@ -228,7 +230,7 @@ export function GameDetail({
           <ul className="games-detail-tags" aria-label="Tags">
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <Icon name={tagArtwork(tag.key)} />
+                <DetailTagIcon tag={tag.key} />
                 <span>{tag.label}</span>
               </li>
             ))}
@@ -236,23 +238,15 @@ export function GameDetail({
         )}
         <div className="games-spotlight-actions">
           <GlassPlayButton
+            wide
+            fill
+            label="Play"
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (
-            <GlassButton
-              tone="glassy"
-              accent="create"
-              size="sm"
-              className="games-edit"
-              aria-label="Edit"
-              onClick={onEdit}
-              disabled={editLoading}
-              aria-busy={editLoading}
-            >
-              <Icon name="edit" />
-            </GlassButton>
+            <GlassEditButton className="games-edit" onClick={onEdit} disabled={editLoading} aria-busy={editLoading} />
           )}
           {settings && (
             <GlassOrb
@@ -326,9 +320,4 @@ export function GameDetail({
       </div>
     </section>
   );
-}
-
-/** The opened game's ring takes its leading tag's colour. */
-export function gameAccent(game: GameSummary): string {
-  return detailOf(game).tags[0]?.color ?? 'var(--green-b)';
 }

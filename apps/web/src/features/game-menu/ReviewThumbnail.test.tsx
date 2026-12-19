@@ -26,9 +26,9 @@ it('falls back to the game cover when review media fails to load', () => {
   fireEvent.error(image!);
   expect(container.querySelector('img[src="/missing.png"]')).toBeNull();
   expect(container.querySelector('img[src="/cover.png"]')).not.toBeNull();
-  expect(container.querySelector('.studio-review-thumb .icon')).toBeNull();
+  expect(container.querySelector('svg')).toBeNull();
   fireEvent.error(container.querySelector('img[src="/cover.png"]')!);
-  expect(container.querySelector('.studio-review-thumb .icon')).not.toBeNull();
+  expect(container.querySelector('svg')).not.toBeNull();
 });
 
 it('uses the latest work still or clip before the game cover', () => {

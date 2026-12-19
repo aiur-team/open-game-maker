@@ -1,3 +1,4 @@
+import type { CdnTarget } from '@ogm/asset-cdn';
 import type { BlobStore } from '@ogm/blob-store';
 import type { AiurClient } from '@ogm/aiur-client';
 import type { Principal } from '@ogm/contracts';
@@ -25,6 +26,8 @@ export interface AppDeps {
     appOrigin: string;
     previewOrigins?: readonly string[];
     publicApiOrigin?: string;
+    /** Separate origin the public app reads game bytes, media and blobs from with signed tokens (#3305). */
+    assetOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -56,6 +59,10 @@ export interface AppDeps {
     builderWorkspacesRoot?: string;
     chatPollMs?: number;
     gameConversationEnabled?: boolean;
+    // Answered conversation turns one user may have in any 24 hours; unset is no cap.
+    gameConversationDailyTurns?: number;
+    // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
+    chatFilesEdits?: boolean;
     commandPollMs?: number;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
@@ -81,6 +88,8 @@ export interface AppDeps {
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;
+  /** Overrides the `OGM_ASSET_CDN_DIR` store that publish uploads to and HEAD-verifies before a build goes live. */
+  assetCdn?: CdnTarget;
   events: AppEvents;
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.
@@ -98,6 +107,10 @@ export type ApiBindings = {
     principal: Principal;
     requestId: string;
     agentAuthenticated: boolean;
+    /** The principal came from an asset-origin token, not a cookie. */
+    assetAuthenticated?: boolean;
+    /** Bearer headers for the asset token's session, for checks that re-read the session. */
+    assetSessionHeaders?: Headers;
     sessionId?: string;
     keepSessionExpiry?: boolean;
   };

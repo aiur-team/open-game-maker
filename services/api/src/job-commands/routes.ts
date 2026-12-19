@@ -90,6 +90,7 @@ export default new Hono<ApiBindings>()
         ...(draftChoice && expected_version !== undefined ? { expectedVersion: expected_version } : {}),
         source: 'player',
         creatorId,
+        roundPrincipalId: requirePrincipal(c, ['user']).userId,
         ...(review ? { review } : {}),
       }),
     );
@@ -97,7 +98,7 @@ export default new Hono<ApiBindings>()
   // Skipping a question takes the recommendation, which is an answer like any other: dependent tickets unblock and the
   // decision history records that the player delegated rather than chose.
   .post('/:jobId/commands/:commandId/skip', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const job = await authorizedChatJob(c);
     const deps = c.get('deps');
     if (!allowAnswer(commandRuntime(deps), job.jobId)) throw new HttpError(429, 'rate_limited');
@@ -106,5 +107,15 @@ export default new Hono<ApiBindings>()
     const command = parseCommand(row);
     if (command === null) return c.json({ status: 'not_linked' as const }, 425);
     if (command.recommend === undefined) throw new HttpError(409, 'command_recommendation_missing');
-    return answerResponse(c, await answerCommand({ deps, job, row, optionId: command.recommend, source: 'skip' }));
+    return answerResponse(
+      c,
+      await answerCommand({
+        deps,
+        job,
+        row,
+        optionId: command.recommend,
+        source: 'skip',
+        roundPrincipalId: principal.userId,
+      }),
+    );
   });

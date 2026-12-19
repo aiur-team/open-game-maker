@@ -148,7 +148,10 @@ function Message({
   onRetry,
 }: Omit<MessageProps, 'messages'> & { message: TicketMessage; choice?: string }) {
   return (
-    <GlassChatMessage tone={message.actor === 'creator' ? 'self' : 'agent'} className="build-chat-row text">
+    <GlassChatMessage
+      tone={message.actor === 'creator' ? 'self' : 'agent'}
+      className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
+    >
       {message.text}
       {choice && (
         <GlassStatus tone="done" title={choiceLabel(choice)}>

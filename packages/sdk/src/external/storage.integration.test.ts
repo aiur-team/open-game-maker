@@ -187,6 +187,32 @@ it('can release a fresh adapter after a failed restore without adopting native b
   expect(storageBeforeFirstTick).toEqual([{ save: null, hero: undefined, bytes: undefined }]);
 });
 
+it('acknowledges design updates for an uneditable game during a native save capture', async () => {
+  const { host, messages, checkpoint } = await launch();
+  host.send({ v: 1, id: 'resume-design', t: 'lifecycle.resume', payload: {} });
+  await vi.waitFor(() => expect(messages.some(({ t }) => t === 'load.frame')).toBe(true));
+
+  let releaseCapture!: () => void;
+  const holdCapture = new Promise<void>((resolve) => {
+    releaseCapture = resolve;
+  });
+  checkpoint.mockReturnValueOnce(holdCapture);
+  const capture = host.request({ v: 1, id: 'capture-while-designing', t: 'save.capture', payload: {} });
+  try {
+    await vi.waitFor(() => expect(checkpoint).toHaveBeenCalledOnce());
+    const design = await host.request({
+      v: 1,
+      id: 'design-during-capture',
+      t: 'design.apply',
+      payload: { rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} }, patches: [] },
+    });
+    expect(design).toMatchObject({ t: 'design.applied', payload: { rev: 1, result: 'live' } });
+  } finally {
+    releaseCapture();
+    await capture;
+  }
+});
+
 it('reports simulation state without serializing scoped saves into diagnostic or rewind history', async () => {
   const { host, messages, runtime } = await launch();
   expect(runtime.instance.serialize().data).toBeInstanceOf(Uint8Array);

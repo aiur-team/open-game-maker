@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { gameId } from './support/ticket-detail-fixtures';
-import { installApi } from './support/ticket-detail-api';
+import { gameId, installApi } from './support/ticket-detail-fixtures';
 import { openClosedTicket, openRunningTicket, openTicketBuilds } from '../../../packages/gm-cli/src/qa-review-checks';
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 
@@ -130,7 +129,7 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
     await page.getByRole('button', { name: /^Blob trailer/ }).click();
     const closed = page.getByRole('dialog', { name: 'Blob trailer' });
     await expect(closed).toBeVisible();
-    await closed.getByRole('button', { name: 'Close' }).click();
+    await closed.getByRole('button', { name: 'Back', exact: true }).click();
     await board.focus();
     await page.evaluate(() => window.dispatchEvent(new Event('test:gamepad-confirm')));
   }
@@ -168,7 +167,7 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
     await working.getByRole('button', { name: /^Forest backdrop/ }).click();
     const focused = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(focused).toBeVisible();
-    await focused.getByRole('button', { name: 'Close' }).click();
+    await focused.getByRole('button', { name: 'Back', exact: true }).click();
   }
 
   await timeline.focus();
@@ -195,11 +194,11 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   }
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
-  await conversation.getByRole('button', { name: 'Reviews' }).click();
-  await expectMedia(conversation);
-  await conversation.getByRole('button', { name: 'Close' }).click();
+  await conversation.getByRole('button', { name: 'Ticket' }).click();
+  await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
+  await expect(conversation.getByRole('button', { name: 'Reviews' })).toHaveCount(0);
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(timeline).toHaveAttribute('aria-pressed', 'true');
-
   await buildOrder.click();
   await expect(buildOrder).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/view=build/);
@@ -214,7 +213,7 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   );
   await buildOrderTicket.click();
   await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Close' }).click();
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
   await list.click();
   await scope.selectOption('all');
   await expect(list).toHaveAttribute('aria-pressed', 'true');

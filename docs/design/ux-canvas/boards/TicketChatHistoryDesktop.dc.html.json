@@ -1,0 +1,16 @@
+{
+  "id": "TicketChatHistoryDesktop.dc.html",
+  "order": [
+    "45824",
+    "38180484391083102039642597192640300536711076383972203844161417465095444000108"
+  ],
+  "board": {
+    "x": 6080,
+    "y": 2300,
+    "w": 1440,
+    "h": 900,
+    "title": "Ticket chat: decision history, desktop",
+    "page": "review",
+    "is_interactive": true
+  }
+}

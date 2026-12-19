@@ -1,9 +1,10 @@
 [Unit]
-Description=Reconcile published prototype reviews every ten minutes
+Description=Retry and reconcile published prototype reviews every minute
 
 [Timer]
-OnBootSec=10min
-OnUnitInactiveSec=10min
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target

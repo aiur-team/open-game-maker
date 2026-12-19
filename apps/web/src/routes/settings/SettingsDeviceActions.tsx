@@ -29,14 +29,23 @@ function packSummary(pack: OwnedDataPackListEntry) {
   return { packId: pack.packId, detail: pack.edition ? `${pack.edition} · ${displaySize}` : displaySize };
 }
 
-export function SettingsDeviceActions() {
+/** Game files sits on Devices (files kept on this device); Sign out sits on Account. Both share the files dialog. */
+export function SettingsDeviceActions({ part }: { part: 'files' | 'sign-out' }) {
   const { data } = useSession();
   const userId = data?.user?.id;
   const sessionId = data?.session?.id;
-  return <DeviceActions key={JSON.stringify([userId, sessionId])} userId={userId} sessionId={sessionId} />;
+  return <DeviceActions key={JSON.stringify([userId, sessionId])} part={part} userId={userId} sessionId={sessionId} />;
 }
 
-function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: string }) {
+function DeviceActions({
+  part,
+  userId,
+  sessionId,
+}: {
+  part: 'files' | 'sign-out';
+  userId?: string;
+  sessionId?: string;
+}) {
   const session = useMemo(
     () => (userId && sessionId ? createOwnedDataSession(userId, sessionId) : undefined),
     [userId, sessionId],
@@ -110,18 +119,56 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
 
   return (
     <>
-      {session && (
-        <GlassMenuItem className="ogm-surface-card settings-row" onClick={showPacks} disabled={busy}>
+      {session && part === 'files' && (
+        <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
+          {/* SettingsHierarchy.dc.html (Devices artboard) draws this folder glyph; copied as drawn. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
           <span className="settings-grow">Game files</span>
-          <Icon name="caretRight" />
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 5l7 7-7 7" />
+          </svg>
         </GlassMenuItem>
       )}
-      <GlassMenuItem className="ogm-surface-card settings-row" onClick={() => void requestSignOut()} disabled={busy}>
-        <span className="settings-icon settings-icon-signout">
-          <Icon name="signOut" />
-        </span>
-        <span className="settings-grow">Sign out</span>
-      </GlassMenuItem>
+      {part === 'sign-out' && (
+        <GlassMenuItem className="account-sign-out" onClick={() => void requestSignOut()} disabled={busy}>
+          {/* Account.dc.html line 41 draws this glyph off the circle-button centring grid; copied as drawn. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />
+          </svg>
+          <span className="account-t account-grow">Sign out</span>
+        </GlassMenuItem>
+      )}
       {!panel && error && <p role="alert">{error}</p>}
       {session && panel && (
         <GlassDialog

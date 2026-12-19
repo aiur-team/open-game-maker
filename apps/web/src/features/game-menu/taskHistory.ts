@@ -10,7 +10,7 @@ export type PreviewChange = { id: string; postedAt: string; sha: string };
 
 function verdict(round: Round): string {
   return round.verdict === 'approved'
-    ? 'Looks right'
+    ? 'Approved'
     : round.verdict === 'needs_work'
       ? 'Needs work'
       : round.verdict === 'kill'
@@ -49,6 +49,11 @@ export function taskHistory(
     });
   const matches = pairLedgerAnswers(answered, scopedAnswers);
   const paired = new Set(matches.values());
+  // AppTaskScopes shows `Round n · age` for answers too: take n from the review round that asked the decision.
+  const answeredRound = (decisionId: string) => {
+    const round = rounds.find((item) => item.decisionIds?.includes(decisionId))?.round;
+    return round ? `Round ${round}` : undefined;
+  };
   const items: TaskHistoryItem[] = [
     ...scopedAnswers
       .filter((item) => item.review?.choice && !paired.has(item))
@@ -73,11 +78,17 @@ export function taskHistory(
         )
           ? undefined
           : ledgerChoice(entry)),
-      summary: ledgerSummary(entry),
+      summary: [answeredRound(entry.decision_id), ledgerSummary(entry)].filter(Boolean).join(' · '),
       at: entry.at,
     })),
     ...rounds
       .filter((round) => round.verdict || round.superseded)
+      // A round without its own verdict shows once: as the ledger answer that answered it.
+      .filter(
+        (round) =>
+          (round.verdict && round.verdict !== 'dismissed') ||
+          !answered.some((entry) => round.decisionIds?.includes(entry.decision_id)),
+      )
       .map((round) => ({
         id: `round:${round.id}`,
         title: round.question || 'Review this round',

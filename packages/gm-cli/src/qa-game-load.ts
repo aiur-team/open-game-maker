@@ -1,0 +1,72 @@
+import type { GameLoadSample } from './qa-games-cache.js';
+
+type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
+type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
+type PageRequest = Awaited<ReturnType<Page['waitForRequest']>>;
+
+/** The listed game named by its id, slug or title (any case): tiles are labelled by title, not slug (#3356). */
+export const findGame = (page: Page, game: string) =>
+  page
+    .evaluate(async (name) => {
+      const gamesResponse = await fetch('/api/v1/games');
+      if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
+      const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string; title?: string }> };
+      const wanted = name.toLowerCase();
+      const selected = gamesBody.games?.find(
+        (item) => item.id === name || item.slug.toLowerCase() === wanted || item.title?.toLowerCase() === wanted,
+      );
+      if (!selected) throw new Error(`game "${name}" was not found in the games list`);
+      return { id: selected.id, title: selected.title || selected.slug };
+    }, game)
+    .then(({ id, title }) => ({
+      id,
+      title,
+      // A tile's accessible name starts with its title, then ':' or ',': "Blobs" must not match "Blobs VS Blocks".
+      label: `^${title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?:[:,]|$)`,
+    }));
+
+/** Open a game (its release, or one build) and wait until its authenticated frame is ready and the network is idle. */
+export async function openGame(page: Page, origin: string, gameId: string, buildId?: string): Promise<void> {
+  const opening = new URL(`/g/${encodeURIComponent(gameId)}`, origin);
+  opening.searchParams.set('test', '1');
+  if (buildId) opening.searchParams.set('build', buildId);
+  await page.goto(opening.href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  try {
+    await page.waitForFunction(
+      () => {
+        const host = window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } };
+        return host.__ogmHost?.game?.bridgeState === 'ready' && !!document.querySelector('iframe[title="Game"]');
+      },
+      null,
+      { timeout: 60_000 },
+    );
+    await page.waitForLoadState('networkidle', { timeout: 30_000 });
+  } catch {
+    throw new Error(`authenticated frame or network measurement unavailable for ${buildId ?? 'the release'}`);
+  }
+}
+
+/** Every response body and header byte one game open moved, frames included; cache hits move none. */
+export async function measureGameLoad(page: Page, origin: string, gameId: string): Promise<GameLoadSample[]> {
+  const samples: Promise<GameLoadSample | null>[] = [];
+  const record = (request: PageRequest) =>
+    samples.push(
+      (async () => {
+        const response = await request.response();
+        if (!response || response.fromServiceWorker()) return null;
+        const sizes = await request.sizes();
+        const url = new URL(request.url());
+        return {
+          url: url.origin + url.pathname,
+          bytes: Math.max(0, sizes.responseBodySize) + Math.max(0, sizes.responseHeadersSize),
+        };
+      })().catch(() => null),
+    );
+  page.on('requestfinished', record);
+  try {
+    await openGame(page, origin, gameId);
+  } finally {
+    page.off('requestfinished', record);
+  }
+  return (await Promise.all(samples)).filter((sample): sample is GameLoadSample => !!sample);
+}
