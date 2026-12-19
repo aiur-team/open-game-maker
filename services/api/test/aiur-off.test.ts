@@ -72,16 +72,14 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     expect(await page.json()).toEqual({ commands: [], targets: [], targetsUnavailable: false, source: 'off' });
   });
 
-  it('the Executor thread reads as off, so the web hides it; other creators are still refused', async () => {
+  // #3431: the thread is the app's own while aiur is off (executor-thread-ogm.test.ts); still only for the owner.
+  it('the Executor thread is the app-owned one, still refused to other creators', async () => {
     const { app } = await makeApp(offDeps());
     expect((await app.request('/api/v1/me/executor/thread', { headers: asUser(ids.other) })).status).toBe(403);
     const thread = await app.request('/api/v1/me/executor/thread', { headers: asUser(ids.owner) });
-    expect([thread.status, await thread.json()]).toEqual([200, { source: 'off' }]);
+    expect([thread.status, await thread.json()]).toMatchObject([200, { source: 'ogm', can_send: true }]);
     const messages = await app.request('/api/v1/me/executor/thread/messages', { headers: asUser(ids.owner) });
-    expect([messages.status, await messages.json()]).toEqual([
-      200,
-      { messages: [], next_after: 0, queued: [], source: 'off' },
-    ]);
+    expect([messages.status, await messages.json()]).toEqual([200, { messages: [], next_after: 0, queued: [] }]);
   });
 
   it('the NEW TICKETS default reads as off with the saved value kept', async () => {
@@ -147,7 +145,6 @@ describe('a failed tracker read answers stale instead of failing the page', () =
 
 describe('aiur switched off: aiur-only writes answer 409 aiur_off', () => {
   it.each([
-    ['POST', '/api/v1/me/executor/thread/messages', { text: 'hi', client_request_id: 'c1' }],
     ['POST', '/api/v1/core/commands/d_1/answer', { option_id: 'a', version: 1 }],
     ['PUT', '/api/v1/energy/agent-defaults', { backend: 'claude', model: null, effort: null }],
   ])('%s %s', async (method, path, body) => {
