@@ -433,7 +433,7 @@ export function GameScreen({
   const menuNeedsStart = useRef(false);
   const suppressMenuStart = useRef(false);
   const roomIdRef = useRef(roomId);
-  const [editorPlaying, setEditorPlaying] = useState(true);
+  const [editorPlaying, setEditorPlaying] = useState(false); // Opens with Edit pressed, as on the board (not #2521's Play).
   // A new external preview can replace an editable build while a tool is still selected.
   const previewPlaying = editorPlaying || externalEmptyEditor;
   const arena = useArena(frameController, gameId, setEditorPlaying, editMenuOpen || !isGameRoute, roomId === undefined);
@@ -467,7 +467,7 @@ export function GameScreen({
     canEdit,
     (canEdit || isAdmin) && me.data?.platformRole !== 'qa',
   );
-  useEffect(() => setEditorPlaying(true), [gameId, mode]);
+  useEffect(() => setEditorPlaying(false), [gameId, mode]);
   const fallbackInFlight = useRef(false);
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
@@ -2130,6 +2130,9 @@ export function GameScreen({
     roomId !== undefined &&
     room.snapshot?.status !== 'connected' &&
     (room.snapshot?.matchPause !== undefined || awayHold.current);
+  const panelEditor =
+    !!frameState.manifest?.editorPanels?.length &&
+    !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
       {mode === 'edit' && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
@@ -2164,7 +2167,7 @@ export function GameScreen({
       )}
       <div className="game-stage" ref={setStageElement}>
         {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
-        {mode === 'edit' && !snapshotsUnavailable && frameController?.seekReplay ? (
+        {mode === 'edit' && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
           <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
@@ -2418,8 +2421,7 @@ export function GameScreen({
     sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
-        gameName={game.data?.title}
-        gameImage={game.data?.coverUrl}
+        game={game.data}
         onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
@@ -2598,6 +2600,8 @@ export function GameScreen({
             playing={previewPlaying}
             onEdit={() => [arena.close(), setEditorPlaying(false)]}
             saved={savedLabel(editStartup ?? sessionView?.saved)}
+            onBack={panelEditor ? () => void navigate('/all') : undefined}
+            title={game.data?.title}
           />
         ) : null}
         <GameEditWorkspace
@@ -2606,11 +2610,7 @@ export function GameScreen({
           suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
-          panelChat={
-            !!editorChrome &&
-            !!frameState.manifest?.editorPanels?.length &&
-            !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
-          }
+          panelChat={!!editorChrome && panelEditor}
           game={gameStage}
           conversation={{
             gameId,
