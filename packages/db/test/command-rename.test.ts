@@ -97,6 +97,7 @@ describe('command rename migration', () => {
       '20261216133619_fork_offer_source.sql',
       '20261218045650_report_archive.sql',
       '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
     ]);
 
     expect(sqlite.prepare('SELECT decision_id, version, status FROM commands').all()).toEqual([

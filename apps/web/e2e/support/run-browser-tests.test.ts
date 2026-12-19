@@ -106,6 +106,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '0', GITHUB_STEP_SUMMARY: dir },
   });
   expect(success.status).toBe(0);
+  expect(report).toContain('- phone: resumes three games-list glows after closing a spotlight, restoring motion');
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
   expect(manifest.scripts['test:browser']).toContain('node e2e/support/run-browser-tests.mjs');
 }, 120_000);

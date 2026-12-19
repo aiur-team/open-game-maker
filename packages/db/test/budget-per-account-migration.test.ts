@@ -70,6 +70,7 @@ it('carries budget settings, allowances, ledger and draft charges over to per-ac
       '20261216133619_fork_offer_source.sql',
       '20261218045650_report_archive.sql',
       '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
     ]);
 
     // The family holding the most games gives the instance its settings.
