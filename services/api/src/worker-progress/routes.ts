@@ -434,6 +434,9 @@ routes.post('/games/:gameId/tickets/:ticket/conversation', async (c) => {
   if (!parsed.success || (!parsed.data.text.trim() && !parsed.data.attachments?.length))
     throw new HttpError(400, 'invalid_message');
   const message = parsed.data;
+  const runner = repo ? workReader(deps) : null;
+  // The work runner carries text only: refuse files rather than tell the creator they were sent.
+  if (runner && message.attachments?.length) throw new HttpError(409, 'attachments_unsupported');
   const existing = getChatRow(deps.sqlite, message.id);
   if (existing && (existing.jobId !== key || existing.text !== message.text))
     throw new HttpError(409, 'message_id_conflict');
@@ -479,7 +482,6 @@ routes.post('/games/:gameId/tickets/:ticket/conversation', async (c) => {
       };
     }),
   );
-  const runner = workReader(deps);
   // The work runner leaves only an opaque pointer on GitHub; the text stays in OGM under the message's key.
   if (runner && repo) {
     await runner.message(workRef(repo, ticket), message.text.trim() || 'See attached.', message.id);

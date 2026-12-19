@@ -28,6 +28,7 @@ describe('feed cursor after a failed apply', () => {
 
     first.onRecord(event(2));
     first.onRecord(event(3));
+    first.onPosition?.(3);
     expect(h.apply.record.mock.calls.map(([, record]) => (record as { seq: number }).seq)).toEqual([2]);
     expect(readCursor(h.db, SLUG)).toBe(1);
     expect(first.signal.aborted).toBe(true);

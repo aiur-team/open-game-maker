@@ -205,6 +205,17 @@ describe('with aiur off, the menu reads the work runner', () => {
     expect(deps.aiurClientForGame).not.toHaveBeenCalled();
   });
 
+  it('the activity page also lists stopped and parked tickets; the menu does not', async () => {
+    const issues: Record<number, Issue> = {
+      40: { title: 'Errored', labels: ['game:blobs', 'agent:error'] },
+      41: { title: 'Parked', labels: ['game:blobs', 'agent:parked'] },
+    };
+    const { get } = await setup(issues);
+    expect((await get('/workers')).body.workers).toEqual([]);
+    const activity = await get('/workers?activity=1');
+    expect(activity.body.workers.map((row: { state: string }) => row.state)).toEqual(['error', 'parked']);
+  });
+
   it('a read that fails drops that row and reports the list incomplete instead of failing', async () => {
     const { get, runner } = await setup(OPEN);
     runner.read.mockImplementation(async (ref: WorkRef) => {
@@ -223,7 +234,7 @@ describe('with aiur off, the menu reads the work runner', () => {
 });
 
 describe('with aiur off, completed, detail and ticket chat read the work runner', () => {
-  it('completed tickets read Done only when delivered, Stopped when closed unmerged or failed', async () => {
+  it('completed tickets read Completed (Done) only when delivered, Cancelled (Stopped) when closed unmerged or failed', async () => {
     const { get } = await setup({
       20: {
         title: 'Merged',
@@ -253,12 +264,34 @@ describe('with aiur off, completed, detail and ticket chat read the work runner'
     const { status, body } = await get('/tickets/completed');
     expect(status).toBe(200);
     expect(body.tickets.map((ticket: { ticket: string; outcome: string }) => [ticket.ticket, ticket.outcome])).toEqual([
-      ['20', 'Done'],
-      ['21', 'Stopped'],
-      ['22', 'Stopped'],
+      ['20', 'Completed'],
+      ['21', 'Cancelled'],
+      ['22', 'Cancelled'],
     ]);
     // Merged is not playable: nothing here claims a served build (#3432).
     expect(JSON.stringify(body)).not.toMatch(/playable/i);
+  });
+
+  // The web keys Done on `Completed`: a failed read must not upgrade a ticket the tracker only knows as closed.
+  it("a completed read that fails keeps the tracker's own outcome", async () => {
+    const closed = (reason: string): Issue => ({
+      title: reason,
+      labels: ['game:blobs'],
+      state: 'closed',
+      reason,
+      closedAt: AT,
+    });
+    const { get, runner } = await setup({ 30: closed('completed'), 31: closed('not_planned'), 32: closed('reopened') });
+    runner.read.mockRejectedValue(new Error('GitHub 502'));
+    const { status, body } = await get('/tickets/completed');
+    expect(status).toBe(200);
+    expect(
+      Object.fromEntries(body.tickets.map((t: { ticket: string; outcome: string }) => [t.ticket, t.outcome])),
+    ).toEqual({
+      '30': 'Completed',
+      '31': 'Cancelled',
+      '32': 'Closed',
+    });
   });
 
   it("a ticket's detail reads where it stands and its PR; another game's ticket is not found", async () => {
@@ -274,10 +307,13 @@ describe('with aiur off, completed, detail and ticket chat read the work runner'
       media: [],
     });
     expect((await get('/tickets/3/detail')).body).toMatchObject({ status: 'ci_wait' });
+    expect((await get('/tickets/1/detail')).body).toMatchObject({ status: 'held', running: false, pr: null });
     expect((await get('/tickets/4/detail')).status).toBe(404);
     expect((await get('/tickets/5/detail')).status).toBe(404);
   });
+});
 
+describe('with aiur off, ticket chat writes through the work runner', () => {
   it("a creator's ticket message goes through the runner, only to this game's tickets", async () => {
     const { app, runner, deps } = await setup(OPEN);
     const send = (ticket: string, id: string) =>
@@ -290,6 +326,14 @@ describe('with aiur off, completed, detail and ticket chat read the work runner'
     expect([sent.status, await sent.json()]).toEqual([200, { status: 'sent' }]);
     expect(runner.message).toHaveBeenCalledWith({ repo: 'fixture/shared', issue: 3 }, 'Make it bluer', 'msg-1');
     expect((await send('4', 'msg-2')).status).toBe(404);
+    expect((await send('5', 'msg-3')).status).toBe(404);
+    // The runner carries text only, so files are refused rather than reported sent.
+    const withFile = await app.request(`/api/v1/games/${ids.game}/tickets/3/conversation`, {
+      method: 'POST',
+      headers: { ...asUser(ids.owner), 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'See this', id: 'msg-4', attachments: ['a1'] }),
+    });
+    expect(withFile.status).toBe(409);
     expect(runner.message).toHaveBeenCalledTimes(1);
     const conversation = await app.request(`/api/v1/games/${ids.game}/tickets/3/conversation`, {
       headers: asUser(ids.owner),
