@@ -356,12 +356,6 @@
   width: var(--ogm-pill-sm);
   height: var(--ogm-pill-sm);
 }
-.app-chrome:has(.settings-admin-tool)
-  > .studio-menu-control
-  > .studio-menu-button
-  .menu-circle-ring:has(circle:only-child) {
-  display: none;
-}
 @media (min-width: 900px) {
   .app-chrome:has(.settings-admin-tool) {
     --admin-tool-top: 38px;
