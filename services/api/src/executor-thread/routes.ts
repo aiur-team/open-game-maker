@@ -10,7 +10,8 @@ import { HttpError } from '../app/errors.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { owner } from '../commands/core.js';
+import { instanceOwner, owner } from '../commands/core.js';
+import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import type { Actor } from '@ogm/policy';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
@@ -126,10 +127,13 @@ async function call<T>(operation: () => Promise<T>): Promise<T> {
 
 export default new Hono<ApiBindings>()
   .get('/me/executor/thread', async (c) => {
+    if (aiurOff(c.get('deps')) && instanceOwner(c)) return c.json(AIUR_OFF);
     const { client } = owner(c);
     return c.json(await call(() => client.executorThread(AbortSignal.timeout(5000))));
   })
   .get('/me/executor/thread/messages', async (c) => {
+    if (aiurOff(c.get('deps')) && instanceOwner(c))
+      return c.json({ messages: [], next_after: 0, queued: [], ...AIUR_OFF });
     const { client } = owner(c);
     const raw = c.req.query('after') ?? '0';
     if (!/^[0-9]{1,15}$/u.test(raw)) throw new HttpError(400, 'invalid_request');

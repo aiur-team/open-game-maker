@@ -316,7 +316,7 @@ test("Play this build opens that build in the game's editor without leaving the 
 async function returnToReview(page: Page, title: string) {
   const conversation = page.getByRole('dialog', { name: title });
   await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Close' }).click();
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
 }
 
 async function reopen(page: Page, title: string) {

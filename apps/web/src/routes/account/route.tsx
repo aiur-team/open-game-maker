@@ -1,10 +1,10 @@
 import type { ScreenRoute } from '../../app/screen';
 import { AccountScreen } from '../settings/AccountScreen';
 
-/* The Account board has a Back orb and no menu, so it runs without the app chrome. */
+/* Account is a settings page: the app chrome keeps the menu at top right (Kevin 12-18). */
 export const route: ScreenRoute = {
   path: '/settings/account',
   element: <AccountScreen />,
-  chrome: 'bare',
+  chrome: 'app',
   auth: 'required',
 };

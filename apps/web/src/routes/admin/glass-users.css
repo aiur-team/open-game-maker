@@ -137,14 +137,14 @@
   text-align: center;
   overflow-wrap: anywhere;
   font:
-    600 24px/1.15 Fredoka,
+    600 calc(24px * var(--ogm-text-scale, 1))/1.15 Fredoka,
     Nunito,
     sans-serif;
 }
 .glass-users-large {
   width: 64px;
   height: 64px;
-  font-size: 28px;
+  font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 .glass-users-sheet-actions {
   width: 100%;
