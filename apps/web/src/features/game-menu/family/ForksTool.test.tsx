@@ -106,7 +106,7 @@ it('shows the fork at its base and opens real feature notes and a merge estimate
   expect(screen.getByRole('list', { name: 'Fork version history' })).toHaveTextContent('from v8');
   fireEvent.click(fork);
   expect(screen.getByRole('heading', { name: 'Fork details' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Lantern pickups/ }));
+  fireEvent.click(screen.getByText('Lantern pickups'));
   expect(screen.getByText('Lanterns light nearby blocks.')).toBeVisible();
   expect(await screen.findByRole('img', { name: /Estimated cost 2–4%/ })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Merge into main' })).toBeDisabled();
@@ -151,8 +151,8 @@ it('labels an incomplete multi-release history as known changes', async () => {
   });
   fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
   expect(screen.getByRole('heading', { name: 'Known release changes' })).toBeVisible();
-  expect(screen.getByRole('button', { name: /Lantern pickups/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: /Night music/ })).toBeVisible();
+  expect(screen.getByText('Lantern pickups')).toBeVisible();
+  expect(screen.getByText('Night music')).toBeVisible();
 });
 
 it('removes the owner-only offered status in the player preview', () => {
@@ -286,4 +286,44 @@ it('hides retained private data after access is revoked in the same session', as
 it('shows an empty state when there are no visible forks', async () => {
   setup({ ...data, forks: [], offers: [] });
   expect(await screen.findByText('No forks yet')).toBeVisible();
+});
+
+it('places an unmerged fork above the release it has caught up to, as on the board', async () => {
+  setup({
+    ...data,
+    history: [
+      { id: 'r10', version: '10', live: true },
+      { id: 'r9', version: '9', live: false },
+      { id: 'r8', version: '8', live: false },
+      { id: 'r7', version: '7', live: false },
+      { id: 'r6', version: '6', live: false },
+    ],
+    forks: [
+      data.forks[0]!,
+      {
+        ...data.forks[0]!,
+        id: 'chain',
+        title: 'Chain sounds',
+        baseReleaseId: 'r6',
+        status: 'merged',
+        mergedIntoReleaseId: 'r7',
+      },
+    ],
+  });
+  const list = await screen.findByRole('list', { name: 'Fork version history' });
+  const rows = [...list.querySelectorAll('[role="listitem"]')].map(
+    (row) => row.textContent?.match(/v\d+|Night Mode|Chain sounds/)?.[0],
+  );
+  expect(rows).toEqual(['v10', 'Night Mode', 'v9', 'v8', 'v7', 'Chain sounds', 'v6']);
+  expect(screen.getByText('Merged')).toHaveClass('ft-pill', 'merged');
+  expect(screen.getByRole('button', { name: 'Chain sounds fork' })).toHaveTextContent(/· merged into v7$/);
+});
+
+it('opens What’s new rows as the board’s accordion', async () => {
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByText('Lantern pickups').closest('details')).toHaveClass('fd-feature');
+  expect(screen.getByText('Lanterns light nearby blocks.')).not.toBeVisible();
+  fireEvent.click(screen.getByText('Lantern pickups'));
+  expect(screen.getByText('Lanterns light nearby blocks.')).toBeVisible();
 });

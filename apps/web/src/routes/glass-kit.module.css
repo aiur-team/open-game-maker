@@ -50,7 +50,7 @@
   overflow: hidden;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
 .g button,
 .g input,
@@ -116,12 +116,12 @@
   background: var(--access-art-46);
 }
 .h1 {
-  font: 700 30px/1.1 var(--display);
+  font: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--display);
   margin: 0;
   letter-spacing: 0.005em;
 }
 .cap {
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
@@ -157,7 +157,7 @@
   border-radius: 10px;
   background: var(--access-art-38);
   color: var(--ink);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
 }
 .seg {
@@ -175,7 +175,7 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
-  font: 700 15px var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .seg button[aria-pressed='true'] {
   background: var(--gloss), var(--ink);

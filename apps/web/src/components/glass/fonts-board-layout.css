@@ -25,7 +25,7 @@
   gap: 8px;
 }
 .ngf .top .h1 {
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
   line-height: 1.1;
 }
 .ngf .top .sp {
@@ -40,10 +40,10 @@
   height: 188px;
 }
 .ngf.cat .fprev .ttl {
-  font-size: 44px;
+  font-size: calc(44px * var(--ogm-text-scale, 1));
 }
 .ngf.cat .fprev .sb {
-  font-size: 16px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
 }
 .ngf .ngf-body {
   position: absolute;
@@ -127,7 +127,7 @@
     display: contents;
   }
   .ngf .top .h1 {
-    font-size: 30px;
+    font-size: calc(30px * var(--ogm-text-scale, 1));
     line-height: 1.1;
   }
   .ngf .top .sp {
@@ -141,10 +141,10 @@
     height: 260px;
   }
   .ngf.cat .fprev .ttl {
-    font-size: 72px;
+    font-size: calc(72px * var(--ogm-text-scale, 1));
   }
   .ngf.cat .fprev .sb {
-    font-size: 22px;
+    font-size: calc(22px * var(--ogm-text-scale, 1));
   }
   .ngf .ngf-body {
     left: 28px;
@@ -200,7 +200,7 @@
     gap: 6px;
   }
   .ngf .top .h1 {
-    font-size: 22px;
+    font-size: calc(22px * var(--ogm-text-scale, 1));
     line-height: 1;
   }
   .ngf .top .sp {
@@ -215,10 +215,10 @@
     height: auto;
   }
   .ngf.cat .fprev .ttl {
-    font-size: 40px;
+    font-size: calc(40px * var(--ogm-text-scale, 1));
   }
   .ngf.cat .fprev .sb {
-    font-size: 15px;
+    font-size: calc(15px * var(--ogm-text-scale, 1));
   }
   .ngf .ngf-body {
     left: 358px;

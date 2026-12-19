@@ -72,7 +72,7 @@
 .catalogue-header h1 {
   grid-area: heading;
   margin: 0;
-  font: 600 24px/1.1 var(--ogm-font-display);
+  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
 }
 
 .catalogue-header .catalogue-back {
@@ -133,7 +133,7 @@
   }
 
   .catalogue-header h1 {
-    font-size: 30px;
+    font-size: calc(30px * var(--ogm-text-scale, 1));
   }
 
   .catalogue-header .catalogue-back {

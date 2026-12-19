@@ -5,7 +5,6 @@ import process from 'node:process';
 
 // Each entry excludes one project/test pair from the blocking pass.
 const quarantine = [
-  ['desktop', 'admin.spec.ts', 'persists confirmed admin changes, retries failures, and refetches their views', 3076],
   [
     'desktop',
     'games-background.spec.ts',
@@ -31,7 +30,6 @@ const quarantine = [
     'Summary groups wanted and unwanted choices on the dark canvas',
     'flake ticket pending',
   ],
-  ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
   [
     'phone',
     'games-background.spec.ts',

@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font: 700 14px var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--display);
 }
 .worker-review-queue p {
   margin: 0;
@@ -56,7 +56,7 @@
 }
 .worker-review-swipe p {
   margin: 10px 4px 2px;
-  font: 700 15px var(--display);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--display);
 }
 .worker-review-swipe .review-deck-playable {
   margin-bottom: 8px;

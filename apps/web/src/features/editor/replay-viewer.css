@@ -28,7 +28,7 @@
 
 .replay-viewer-header h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: calc(1rem * var(--ogm-text-scale, 1));
 }
 
 .replay-viewer-file input {

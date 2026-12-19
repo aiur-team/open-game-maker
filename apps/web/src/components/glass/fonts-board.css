@@ -32,7 +32,7 @@
   overflow: hidden;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
 .ngf.g button,
 .ngf.g input,
@@ -99,7 +99,7 @@
   height: 900px;
 }
 .ngf .h1 {
-  font: 700 30px/1.1 var(--display);
+  font: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--display);
   margin: 0;
   letter-spacing: 0.005em;
 }
@@ -118,7 +118,7 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
-  font: 700 15px var(--body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .ngf .seg button[aria-pressed='true'] {
   background: var(--gloss), var(--ink);
@@ -197,7 +197,7 @@
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   backdrop-filter: blur(16px) saturate(1.3);
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
   text-decoration: none;
 }
@@ -232,7 +232,7 @@
   background: var(--access-art-51);
   color: var(--ink);
   box-shadow: none;
-  font: 700 14px/1 var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
 }
 .ngf.cat .fb.ic {
@@ -256,7 +256,7 @@
   background: transparent;
   outline: none;
   color: var(--ink);
-  font: 600 16px var(--body);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);
 }
 .ngf.cat .search input::placeholder {
   color: color-mix(in srgb, var(--ink) 50%, transparent);
@@ -296,14 +296,14 @@
   box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
 }
 .ngf.cat .tile .nm {
-  font: 700 13px/1.2 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0 2px;
 }
 .ngf.cat .tile .pk {
-  font: 700 11px/1.2 var(--body);
+  font: 700 calc(11px * var(--ogm-text-scale, 1))/1.2 var(--body);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -315,7 +315,7 @@
   box-shadow: 0 0 0 3px var(--acc);
 }
 .ngf.cat .lbl {
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -392,7 +392,7 @@
 }
 .ngf.cat .ftile .smp {
   /* One sample size for every tile (Kevin 12-17): the boards' most common size. */
-  font-size: 19px;
+  font-size: calc(19px * var(--ogm-text-scale, 1));
   display: block;
   max-width: 100%;
   max-height: 2.2em;
@@ -425,14 +425,14 @@
   height: 28px;
   min-width: 0;
   padding: 0;
-  font: 800 15px/1 var(--body);
+  font: 800 calc(15px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
 }
 .ngf.cat .fsty .gb i {
   font:
-    italic 600 16px/1 Georgia,
+    italic 600 calc(16px * var(--ogm-text-scale, 1))/1 Georgia,
     serif;
 }
 .ngf.cat .fsty .gb[aria-pressed='true'] {

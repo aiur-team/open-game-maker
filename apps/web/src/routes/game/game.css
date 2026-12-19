@@ -65,12 +65,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 20px var(--display);
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .saved-state {
   color: var(--muted);
-  font: 700 13px var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
 }
 
 .build-badge,
@@ -79,7 +79,7 @@
   padding: 4px 9px;
   background: var(--paper-2);
   color: var(--muted);
-  font: 700 12px var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);
 }
 
 .build-state {
@@ -139,7 +139,7 @@
 .room-badge-wrap .room-badge {
   width: 64px;
   height: 64px;
-  font: 800 20px var(--display);
+  font: 800 calc(20px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .room-badge-wrap .members-popover {
@@ -201,7 +201,7 @@
   background: var(--paper-2);
   color: var(--ink);
   box-shadow: var(--pop-sm);
-  font: 700 12px var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -339,7 +339,7 @@
 
 .game-loading-cover .game-cover-placeholder span {
   max-width: 12ch;
-  font: 700 clamp(1.3rem, 8vw, 3rem) / 1 var(--display);
+  font: 700 calc(clamp(1.3rem, 8vw, 3rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
   text-align: center;
   text-wrap: balance;
 }

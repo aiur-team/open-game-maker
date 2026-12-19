@@ -1,0 +1,77 @@
+<!doctype html>
+<html data-proto="TicketChatHistory" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ticket chat: decision history</title>
+<script src="./support.js"></script>
+<script src="./proto.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}.ticket-title{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}.chat-switch{position:absolute;left:14px;right:14px;top:90px;display:flex;gap:4px;height:46px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}.chat-switch span,.chat-switch a{display:grid;place-items:center;flex:1;border-radius:var(--r-pill);font:700 14px var(--body)}.chat-switch span{background:var(--ink);color:var(--dark)}.chat-switch a{color:var(--muted)}
+.history-thread>*{flex:none}
+.rv{align-self:stretch;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:22px;box-shadow:0 0 0 1px rgba(255,145,51,.45),0 18px 44px rgba(0,0,0,.4)}
+.rv-hd{display:flex;align-items:center;gap:10px}
+.rv-hd b{font:600 17px/1.25 var(--display)}
+.rv-ab{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:150px}
+.choice{position:relative;display:grid;place-items:center;width:100%;overflow:hidden;padding:0;border:0;border-radius:20px;background:var(--night-3);color:var(--ink-2)}
+.choice[aria-pressed=true]{box-shadow:0 0 0 3px var(--orange),0 16px 40px -12px var(--orange)}
+.choice .k{position:absolute;left:12px;top:12px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--display);color:var(--dark);background:var(--gloss),var(--ink)}
+.choice[aria-pressed=true] .k{background:var(--gloss),var(--orange)}
+.choice img{width:100%;height:100%;object-fit:cover;display:block}
+.rv-ft{display:flex;align-items:center;gap:8px;padding-left:12px;min-height:48px;border-radius:24px;background:rgba(15,14,22,.45);box-shadow:inset 0 0 0 1px var(--rule)}
+.rv-ft input{flex:1;min-width:0;border:0;background:transparent;font:600 15px var(--body);color:var(--ink)}
+.rv-ft input::placeholder{color:var(--faint)}
+.past{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px}
+.past-icon{width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--night-2);color:var(--muted)}
+.past-copy{display:flex;flex-direction:column;gap:6px;min-width:0}
+.past-copy b{font:600 15px/1.2 var(--display)}
+.past-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font:700 12px/1 var(--body)}
+.past-icon{overflow:hidden}.past-icon img{width:100%;height:100%;object-fit:cover}</style>
+</helmet>
+<div class="g phone rim chat">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top pinned-nav ticket-image-nav" style="height:auto;--ticket-image:url('/_blob/ea050f349c381e13fd18f91eef34fe1c')">
+<a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="ticket-title" aria-label="Forest road, 55 percent complete">
+<div class="wk-t" style="display:flex;align-items:baseline;gap:8px"><span class="h3 t" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Forest road</span><span class="num" style="color:#74c8ed;font-size:18px">55%</span></div>
+<div class="bar thin"><b style="width:55%"></b></div>
+</div>
+<a class="orb sm" href="Conversation.dc.html" aria-label="Open game conversation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"></path></svg></a>
+<a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+</div>
+<nav class="chat-switch" aria-label="Chat pane view"><span aria-current="page">Messages</span><a href="WorkflowProgress.dc.html#ticket">Ticket</a></nav>
+<div class="thread history-thread" role="log" aria-label="Forest road history" style="position:absolute;left:14px;right:14px;top:148px;bottom:96px;overflow:auto;justify-content:flex-end">
+<div class="past well"><span class="past-icon" aria-hidden="true"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="" style="filter:sepia(.3) saturate(1.25)"></span><span class="past-copy"><b>Which forest should we build?</b><span class="past-meta"><span class="pill done">Golden forest</span><span>Round 1 · You · 3d</span></span></span></div>
+<div class="msg a">Round 2 is up.</div>
+<div class="past well"><span class="past-icon" aria-hidden="true"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="" style="filter:hue-rotate(15deg) brightness(.8) saturate(.9)"></span><span class="past-copy"><b>Which way should the road bend?</b><span class="past-meta"><span class="pill done">Wider bend</span><span>Round 2 · You · 1d</span></span></span></div>
+<div class="msg me">Make the bend wider near the camp</div>
+<div class="msg a">I’ll widen the bend and adjust the trees.</div>
+<div class="rv pane strong">
+<div class="rv-hd"><span class="pill you">Round 3</span><b>Which bend reads better?</b></div>
+<div class="rv-ab">
+<button class="choice" type="button" aria-label="Choose A" aria-pressed="false"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="" style="filter:sepia(.3) saturate(1.25)"><span class="k">A</span></button>
+<button class="choice" type="button" aria-label="Choose B" aria-pressed="false"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="" style="filter:hue-rotate(15deg) brightness(.8) saturate(.9)"><span class="k">B</span></button>
+</div>
+<div class="rv-ft"><input type="text" aria-label="Review note" placeholder="Add a note"><button class="orb sm" type="button" aria-label="Dictate"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></button></div>
+</div>
+</div>
+<div style="position:absolute;left:12px;right:12px;bottom:18px">
+<dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
