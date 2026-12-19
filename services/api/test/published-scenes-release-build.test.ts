@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { inspectGrant } from '../src/artifacts/grants.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { ids } from './budget/fixture.js';
-import { asUser, makeApp } from './helpers.js';
+import { makeApp } from './helpers.js';
 import { checkout, cleanupSceneRoots, setup } from './scenes-fixture.js';
 
 afterEach(cleanupSceneRoots);
@@ -77,14 +77,43 @@ function setupFailedPublish() {
     })
     .run();
   deps.db.update(schema.games).set({ publishedReleaseId: 'rel-1' }).where(eq(schema.games.id, ids.game)).run();
+  /* A grant is bound to a real session, as the play shell's is. */
+  const created = new Date(now);
+  deps.db
+    .insert(schema.user)
+    .values({
+      id: ids.other,
+      email: `${ids.other}@example.test`,
+      name: 'Player',
+      emailVerified: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+    .run();
+  deps.db
+    .insert(schema.session)
+    .values({
+      id: 'player-session',
+      userId: ids.other,
+      token: 'player-token',
+      expiresAt: new Date(Date.now() + 3_600_000),
+      createdAt: created,
+      updatedAt: created,
+    })
+    .run();
+  deps.registry.principalResolvers.unshift(async (c) =>
+    c.req.header('authorization') === 'Bearer player-token'
+      ? { kind: 'user', userId: ids.other, displayName: 'Player', platformRole: 'none', capability: 'player' }
+      : null,
+  );
   return deps;
 }
 
 describe('player scene routes after a failed publish', () => {
-  it('grant scene access to the released build, keep main, and refuse any other build', async () => {
+  it('serve scenes and provenance for the released build and main, and refuse any other build', async () => {
     const deps = setupFailedPublish();
     const { app } = await makeApp(deps);
-    const player = asUser(ids.other);
+    const player = { authorization: 'Bearer player-token' };
     const base = `/api/v1/games/${ids.game}`;
 
     for (const build of ['released', 'unreleased']) {
@@ -100,5 +129,8 @@ describe('player scene routes after a failed publish', () => {
 
     expect((await app.request(`${base}/scene-access?build=other`, { headers: player })).status).toBe(404);
     expect((await app.request(`${base}/scenes?build=other`, { headers: player })).status).toBe(404);
+    /* `gm design parity` reads the framed build's provenance the same way. */
+    expect((await app.request(`${base}/builds/released/provenance`, { headers: player })).status).toBe(200);
+    expect((await app.request(`${base}/builds/other/provenance`, { headers: player })).status).toBe(404);
   });
 });
