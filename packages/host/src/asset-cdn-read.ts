@@ -8,6 +8,8 @@ const CDN_PATH = /^a\/([0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
 const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
 /** A CDN that sends nothing for this long is treated as down, so the request still has time to reach the NUC. */
 const CDN_IDLE_MS = 8_000;
+/** A CDN slower than this overall is treated as down too: a trickle must not hold off the NUC forever. */
+const CDN_MIN_BYTES_PER_MS = 32;
 
 /** An https directory URL with no query, fragment or credentials. */
 export function validCdnRoot(value: string): boolean {
@@ -38,9 +40,14 @@ export async function readCdnBlob(
   const limit = size ?? maxBytes;
   if (signal.aborted || limit > maxBytes) return null;
   const controller = new AbortController();
-  const stop = () => controller.abort();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  const stop = () => {
+    controller.abort();
+    void reader?.cancel().catch(() => undefined);
+  };
   signal.addEventListener('abort', stop, { once: true });
   let idle = setTimeout(stop, CDN_IDLE_MS);
+  const deadline = setTimeout(stop, CDN_IDLE_MS + limit / CDN_MIN_BYTES_PER_MS);
   const alive = () => {
     clearTimeout(idle);
     idle = setTimeout(stop, CDN_IDLE_MS);
@@ -59,7 +66,7 @@ export async function readCdnBlob(
       void response.body?.cancel().catch(() => undefined);
       return null;
     }
-    const reader = response.body.getReader();
+    reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let received = 0;
     for (let next = await reader.read(); !next.done; next = await reader.read()) {
@@ -81,6 +88,7 @@ export async function readCdnBlob(
     return null;
   } finally {
     clearTimeout(idle);
+    clearTimeout(deadline);
     signal.removeEventListener('abort', stop);
   }
 }

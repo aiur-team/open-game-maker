@@ -328,7 +328,7 @@ it('falls back to the NUC when the CDN refuses, misses or sends bytes that are n
   const [refused, missing, wrong, after] = ['refused', 'missing', 'wrong', 'after'].map((text) => `a/${sha(text)}.png`);
   const files = { [refused!]: 'refused', [missing!]: 'missing', [wrong!]: 'wrong', [after!]: 'after' };
   const fetched = serveBuilds({ v1: files });
-  const cdn = serveCdn({ [refused!.slice(2)]: 403, [wrong!.slice(2)]: 'tampered', [after!.slice(2)]: 'after' });
+  const cdn = serveCdn({ [refused!.slice(2)]: 403, [wrong!.slice(2)]: 'WRONG', [after!.slice(2)]: 'after' });
 
   // Each failure in its own frame, so every kind reaches the CDN once.
   for (const path of [refused!, missing!, wrong!])
@@ -386,4 +386,22 @@ it('hands back the hash when a request stops during a CDN read, so the next load
   stop();
   serveBuilds({ v1: { [tex]: 'texture' } });
   expect(await load('v1', [tex])).toEqual({ [tex]: 'texture' });
+});
+
+it('answers a small ranged read from a whole CDN copy, leaving the NUC alone', async () => {
+  memoryCaches();
+  const music = `a/${sha('music'.repeat(20))}.mp3`;
+  const fetched = serveBuilds({ v1: { [music]: 'music'.repeat(20) } });
+  const cdn = serveCdn({ [music.slice(2)]: 'music'.repeat(20) });
+  const port = new Port();
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'v1', { cdnRoot: CDN });
+  port.receive({ id: 'r', path: music, range: 'bytes=5-9' });
+  await vi.waitFor(() => expect(port.postMessage.mock.calls.some(([message]) => message.status)).toBe(true));
+  const [message] = port.postMessage.mock.calls.find(([message]) => message.status)! as unknown as [
+    { status: number; body: ArrayBuffer },
+  ];
+  stop();
+  expect([message.status, new TextDecoder().decode(message.body)]).toEqual([206, 'music']);
+  expect(cdn).toHaveLength(1);
+  expect(fetched).toEqual(['v1/assets/cache-plan.json']);
 });
