@@ -1,55 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { schema } from '@ogm/db';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { ExecutorConversation } from '../src/executor-thread/answer.js';
 import { NOT_DELIVERED } from '../src/executor-thread/ogm-thread.js';
-import { testTempDir } from '../../../scripts/test/temp-directories.js';
-import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps } from './helpers.js';
+import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { element, ids, inboxLines, messages, send, setup } from './executor-thread-ogm-fixture.js';
 
 // #3431: with aiur off the pinned chat bar and the Executor thread got `source: off` (and 502s before #3448), so a
 // message Kevin sent reached no one. The thread is now the app's own: stored, answered at once, and what needs the
 // Executor lands in its inbox file, whose watcher the Executor already runs.
-const ids = {
-  owner: 'u_34310000-0000-4000-8000-000000000001',
-  other: 'u_34310000-0000-4000-8000-000000000002',
-};
-const element = { component: 'GameCard', label: 'Blobs', viewport: '390x844@3x', build: 'web-abc' };
-type Page = { messages: { pos: number; role: string; text: string; request_id: number | null }[] };
-
-function setup(answer?: ExecutorConversation['answer'], inbox: string | null = 'inbox.txt') {
-  const deps = makeDeps();
-  deps.config.aiurEnabled = false;
-  deps.config.instanceOwnerId = ids.owner;
-  const dir = testTempDir('ogm-3431-');
-  if (inbox) deps.config.executorInbox = join(dir, inbox);
-  installUsers(deps, [
-    { kind: 'user', userId: ids.owner, platformRole: 'none', capability: 'creator', email: 'o@example.test' },
-    { kind: 'user', userId: ids.other, platformRole: 'none', capability: 'creator', email: 'c@example.test' },
-  ]);
-  const model = answer ? vi.fn(answer) : undefined;
-  if (model) deps.executorConversation = { answer: model };
-  return { deps, model, inbox: deps.config.executorInbox };
-}
-
-const send = (body: unknown, as = ids.owner) => ({
-  method: 'POST',
-  headers: { ...asUser(as), 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-});
-
-async function messages(app: Awaited<ReturnType<typeof makeApp>>['app'], after = 0) {
-  const response = await app.request(`/api/v1/me/executor/thread/messages?after=${after}`, {
-    headers: asUser(ids.owner),
-  });
-  expect(response.status).toBe(200);
-  return ((await response.json()) as Page).messages;
-}
-
-const inboxLines = (path: string | undefined) =>
-  path && existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n') : [];
 
 describe('the Executor thread while aiur is off: answers and handoffs', () => {
   it('answers "hi" at once, keeps it across a reload, and hands nothing to the Executor', async () => {
@@ -65,9 +23,10 @@ describe('the Executor thread while aiur is off: answers and handoffs', () => {
     expect(sent.status).toBe(202);
     expect(await sent.json()).toMatchObject({ message: { role: 'operator', text: 'hi', delivery: 'delivered' } });
     // The web's pull right after the send already shows the reply.
-    expect((await messages(app)).map(({ role, text }) => [role, text])).toEqual([
-      ['operator', 'hi'],
-      ['executor', 'Hi Kevin! What can I do?'],
+    // The web matches its local send to the listed one by request id, so the operator row carries its position.
+    expect((await messages(app)).map(({ role, text, request_id }) => [role, text, request_id])).toEqual([
+      ['operator', 'hi', 1],
+      ['executor', 'Hi Kevin! What can I do?', null],
     ]);
     // A reload is a fresh read of the stored thread.
     const { app: reloaded } = await makeApp(deps);

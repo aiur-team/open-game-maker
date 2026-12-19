@@ -1,6 +1,6 @@
 import { appendFile } from 'node:fs/promises';
 
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, like, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, like, lt, sql } from 'drizzle-orm';
 
 import { schema } from '@ogm/db';
 
@@ -31,8 +31,7 @@ export const THREAD_INFO = {
   can_send: true,
   source: 'ogm',
 } as const;
-export const NOT_DELIVERED =
-  "I couldn't reach the Executor just now. Your message is saved here; please send it again.";
+export const NOT_DELIVERED = "I couldn't reach the Executor just now. Your message is saved here.";
 const ANSWER_DEADLINE_MS = 60_000;
 const RECENT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,14 +55,23 @@ export function present(row: Row) {
   };
 }
 
+// Answers in flight, per app, so a repeated send waits on the first one's answer; and the tail of the per-app answer
+// queue, so the owner's messages are answered in the order they were sent.
+const inflight = new WeakMap<AppDeps, Map<number, Promise<void>>>();
+const queues = new WeakMap<AppDeps, Promise<unknown>>();
+
 export function listMessages(deps: AppDeps, userId: string, after: number, limit: number) {
+  // A message still being answered is listed with its answer, never before it: until its send returns the web holds it
+  // as a local message with no request id, so listing it earlier would show it twice.
+  const held = [...(inflight.get(deps)?.keys() ?? [])].filter((pos) => pos > after);
   const rows = deps.db
     .select()
     .from(schema.executorMessages)
     .where(and(eq(schema.executorMessages.userId, userId), gt(schema.executorMessages.pos, after)))
     .orderBy(asc(schema.executorMessages.pos))
     .limit(limit)
-    .all();
+    .all()
+    .filter((row) => !held.some((pos) => row.pos >= pos));
   return { messages: rows.map(present), next_after: rows.at(-1)?.pos ?? after, queued: [] };
 }
 
@@ -185,9 +193,6 @@ export function addExecutorMessage(
     .get();
 }
 
-// Answers in flight, per app, so a repeated send waits on the first one's answer.
-const inflight = new WeakMap<AppDeps, Map<number, Promise<void>>>();
-
 /**
  * Stores the owner's message once per client request id and answers it. Resolves with the stored message when the
  * answer is in or after `waitMs`, whichever is first, so the web's pull right after the send usually shows the reply.
@@ -200,7 +205,7 @@ export async function sendMessage(deps: AppDeps, userId: string, input: SendInpu
       role: 'operator',
       text: input.text,
       attachmentsJson: JSON.stringify(input.attachments),
-      contextJson: input.context === undefined ? null : JSON.stringify(input.context),
+      contextJson: JSON.stringify({ context: input.context ?? null, line: input.contextLine }),
       clientRequestId: input.clientRequestId,
       createdAt: now(),
     })
@@ -224,9 +229,18 @@ export async function sendMessage(deps: AppDeps, userId: string, input: SendInpu
   let pending = answering.get(row.pos);
   if (inserted) {
     const map = answering;
-    pending = answerMessage(deps, row, input).catch((error: unknown) =>
-      deps.log({ event: 'executor_answer_failed', error: (error as Error).name }),
-    );
+    const before = queues.get(deps) ?? Promise.resolve();
+    pending = before
+      .then(() => answerMessage(deps, row, input))
+      .catch((error: unknown) => {
+        deps.log({ event: 'executor_answer_failed', error: (error as Error).name });
+        try {
+          addExecutorMessage(deps, row.userId, NOT_DELIVERED, row.pos);
+        } catch {
+          // The next startup's recoverUnanswered answers it.
+        }
+      });
+    queues.set(deps, pending);
     map.set(row.pos, pending);
     void pending.finally(() => map.delete(row.pos));
   }
@@ -236,4 +250,29 @@ export async function sendMessage(deps: AppDeps, userId: string, input: SendInpu
     clearTimeout(timer);
   }
   return present(row);
+}
+
+/**
+ * At startup, an owner message whose answer a restart cut off goes to the Executor's inbox with a reply saying so, so
+ * none is left with no answer. Its model call is not repeated: the earlier one may already have spent.
+ */
+export async function recoverUnanswered(deps: AppDeps): Promise<void> {
+  const rows = deps.db
+    .select()
+    .from(schema.executorMessages)
+    .where(
+      and(
+        eq(schema.executorMessages.role, 'operator'),
+        sql`NOT EXISTS (SELECT 1 FROM executor_messages AS reply WHERE reply.reply_to = ${schema.executorMessages.pos})`,
+      ),
+    )
+    .orderBy(asc(schema.executorMessages.pos))
+    .all();
+  const answering = inflight.get(deps);
+  for (const row of rows) {
+    if (answering?.has(row.pos)) continue;
+    const { line } = JSON.parse(row.contextJson ?? '{}') as { line?: string | null };
+    const delivered = row.deliveredAt !== null || (await deliver(deps, row, line ?? null));
+    addExecutorMessage(deps, row.userId, delivered ? PASSED_ON : NOT_DELIVERED, row.pos);
+  }
 }

@@ -143,8 +143,9 @@ hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) ca
 hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
 
 While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
-each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (counted against the same
-daily cap). A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
+each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
+`OGM_GAME_CONVERSATION_DAILY_TURNS` value, counted separately). A message a restart left unanswered is handed over at
+the next start. A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
 the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/state/ogm/scratch/exec-attention.txt`)
 as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
 The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
