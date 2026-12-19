@@ -128,6 +128,20 @@ class CoerceTest(unittest.TestCase):
         self.assertEqual(len(tags["description"]), 300)
         self.assertIn("features:spaceship", dropped)
 
+    def test_valid_value_is_not_folded(self) -> None:
+        """`building` is a valid scale; the caption synonym building->house must not rename it."""
+        self.assertEqual(A.coerce({"scale": "building"})[0]["scale"], "building")
+
+    def test_file_name_look_overrides_the_model(self) -> None:
+        """A variation named Winter is winter whatever a model guessed; Night sets the time of day."""
+        tags = {"time_of_day": "day", "season": "summer", "weather": ["clear"]}
+        self.assertEqual(sorted(A.apply_look(tags, ["original", "night"])), ["time_of_day"])
+        self.assertEqual(tags["time_of_day"], "night")
+        A.apply_look(tags, ["winter"])
+        self.assertEqual(tags["season"], "winter")
+        A.apply_look(tags, ["flood"])
+        self.assertEqual(tags["weather"], ["flood"])
+
 
 if __name__ == "__main__":
     unittest.main()

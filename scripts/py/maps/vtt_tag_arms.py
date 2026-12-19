@@ -76,12 +76,12 @@ def coerce(raw: dict) -> tuple[dict, list]:
     """Keep only vocabulary values (lower-case, synonyms folded); report what was dropped so the card shows it."""
     out, dropped = {}, []
 
-    def norm(x):
+    def norm(x, k):
         x = re.sub(r"[^a-z0-9]+", "-", str(x).lower()).strip("-")
-        return SYN.get(x, x)
+        return x if x in VOCAB[k] else SYN.get(x, x)
 
     for k in SINGLE:
-        v = norm(raw.get(k, "")) if raw.get(k) is not None else ""
+        v = norm(raw.get(k, ""), k) if raw.get(k) is not None else ""
         if v in VOCAB[k]:
             out[k] = v
         elif v:
@@ -91,7 +91,7 @@ def coerce(raw: dict) -> tuple[dict, list]:
         vals = [vals] if isinstance(vals, str) else vals
         keep = []
         for v in vals:
-            v = norm(v)
+            v = norm(v, k)
             (keep if v in VOCAB[k] else dropped).append(v if v in VOCAB[k] else f"{k}:{v}")
         out[k] = list(dict.fromkeys(keep))[:n]
     for k in ("levels", "rooms_est"):
@@ -101,6 +101,22 @@ def coerce(raw: dict) -> tuple[dict, list]:
             out[k] = None
     out["description"] = str(raw.get("description") or "")[:300]
     return out, dropped
+
+
+def apply_look(tags: dict, look_words) -> list:
+    """The variation's file name says Day, Night, Winter, Flood...: code knows these, so they override any model.
+    Returns the fields code set."""
+    set_by_code = []
+    for w in look_words:
+        w = SYN.get(w, w)
+        for k in ("time_of_day", "season"):
+            if w in VOCAB[k] and tags.get(k) != w:
+                tags[k] = w
+                set_by_code.append(k)
+        if w in VOCAB["weather"] and w not in tags.get("weather", []):
+            tags["weather"] = [w, *[x for x in tags.get("weather", []) if x != "clear"]][:MULTI["weather"]]
+            set_by_code.append("weather")
+    return set_by_code
 
 
 def selected(select: str):
@@ -247,19 +263,26 @@ JSON keys: map_type, settings, environments, interior, features, structures, tim
 
 def arm_qwen(items):
     torch = threads()
-    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+    from transformers import AutoTokenizer, Qwen3VLForConditionalGeneration
+    from transformers.models.qwen2_vl.image_processing_qwen2_vl import Qwen2VLImageProcessor
     mid = "Qwen/Qwen3-VL-2B-Instruct"
     m = Qwen3VLForConditionalGeneration.from_pretrained(mid, local_files_only=True, torch_dtype=torch.bfloat16).eval()  # bf16: 4.3 GB, fits the heavy slice beside other jobs
-    p = AutoProcessor.from_pretrained(mid, local_files_only=True)
+    # The bundled processor also builds a video processor that needs torchvision; images need only these two parts.
+    ip = Qwen2VLImageProcessor.from_pretrained(mid, local_files_only=True)
+    tok = AutoTokenizer.from_pretrained(mid, local_files_only=True)
     prompt = QWEN_PROMPT.format(vocab="\n".join(f"{k}: {', '.join(v)}" for k, v in VOCAB.items()))
     for r, v, stats in items:
         im = preview(v)
         im.thumbnail((1024, 1024))
-        msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": prompt}]}]
-        inp = p.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
+        px = ip(images=[im], return_tensors="pt")
+        n_pad = int(px["image_grid_thw"].prod()) // (ip.merge_size ** 2)
+        text = ("<|im_start|>user\n<|vision_start|>" + "<|image_pad|>" * n_pad + "<|vision_end|>" + prompt +
+                "<|im_end|>\n<|im_start|>assistant\n")
+        inp = tok(text, return_tensors="pt")
         with torch.no_grad():
-            ids = m.generate(**inp, max_new_tokens=600, do_sample=False)
-        out = p.batch_decode(ids[:, inp["input_ids"].shape[1]:], skip_special_tokens=True)[0]
+            ids = m.generate(**inp, pixel_values=px["pixel_values"].to(torch.bfloat16), image_grid_thw=px["image_grid_thw"],
+                             max_new_tokens=600, do_sample=False)
+        out = tok.batch_decode(ids[:, inp["input_ids"].shape[1]:], skip_special_tokens=True)[0]
         stats["tokens"] = {"input": int(inp["input_ids"].shape[1]), "output": int(ids.shape[1] - inp["input_ids"].shape[1])}
         js = re.search(r"\{.*\}", out, re.S)
         try:
@@ -302,8 +325,9 @@ def main():
     for (r, v, stats), (raw, extra) in zip(items, fn(items)):
         now = time.time()
         tags, dropped = coerce(raw)
+        by_code = apply_look(tags, code_fields(r, v)["look_words"])
         rec = {"map": r["id"], "variation": v["id"], "title": r["title"], "look": v["look"], "preview": v["preview"],
-               "arm": a.arm, "tags": tags, "dropped": dropped, "code": code_fields(r, v), "evidence": extra,
+               "arm": a.arm, "tags": tags, "dropped": dropped, "set_by_code": by_code, "code": code_fields(r, v), "evidence": extra,
                "wall_s": round(now - last, 1), "tokens": stats.get("tokens")}
         (out / f"{r['id']}__{v['id']}.tags.json").write_text(json.dumps(rec, indent=1))
         per.append(rec["wall_s"])

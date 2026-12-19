@@ -12,8 +12,8 @@ A drop (2026-12-19, core #3493) looks like:
 Everything measurable is measured here by code: grid, size, walls, doors, lights, variations, palette. Only judgment
 (what the place is, its mood, its features) is left to a tagger arm (vtt_tag_arms.py).
 """
-import argparse, base64, hashlib, io, json, os, re, shutil, sys, zipfile
-from datetime import date
+import argparse, base64, hashlib, json, os, re, shutil, sys, zipfile
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -213,6 +213,10 @@ def intake(quarantines):
     print(json.dumps({"extracted": sum(1 for _ in extracted.rglob("*") if _.is_file()), "aliases": aliases}))
 
 
+def now():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
 def write_collection_card():
     card = {
         "schema": "ogm.asset-card/1.0", "vocab": "2026-10-27", "id": COLL_ID, "card_type": "collection",
@@ -220,6 +224,9 @@ def write_collection_card():
         "rights": {**{k: v for k, v in DEFAULT_RIGHTS.items()},
                    "basis": [{"type": "default", **{k: v for k, v in DEFAULT_RIGHTS.items() if k not in ("attribution", "processing")},
                               "set_by": {"role": "intake-code"}, "date": date.today().isoformat()}]},
+        "collection_info": {"vendor": "unknown", "version": VERSION, "origin": "drive-drop",
+                            "counts": {"inspiration/map": len(list((COLL / "records").glob("*.map.json")))}},
+        "provenance": {"*": {"by": "code", "tool": "vtt_maps@0.1", "at": now()}},
     }
     (COLL.parent / "collection.card.json").write_text(json.dumps(card, indent=1))
 
@@ -348,7 +355,7 @@ def previews(only=None):
 
 # ---------------------------------------------------------------- cards
 
-def card_for(r: dict, tags: dict, arm: str) -> dict:
+def card_for(r: dict, tags: dict, arm: str, model: str) -> dict:
     """A C3 inspiration-map card: code fields from the record, judged fields from the chosen arm's tags of the first
     tagged variation. Variation-level looks (time of day, weather) go to keywords so a filter can still find them."""
     tagged = [tags[(r["id"], v["id"])] for v in r["variations"] if (r["id"], v["id"]) in tags]
@@ -371,9 +378,11 @@ def card_for(r: dict, tags: dict, arm: str) -> dict:
         "collection": COLL_ID,
         "source": {"files": [{"path": v["file"], "sha256": f"sha256:{v['sha256']}", "bytes": v["bytes"],
                               "format": Path(v["file"]).suffix.lstrip(".").replace("jpeg", "jpg"),
-                              "role": "primary" if v is primary else "variant"} for v in r["variations"] if v.get("sha256")],
+                              "role": "primary" if v is primary else "companion"} for v in r["variations"] if v.get("sha256")],
                    "content_hash": f"sha256:{primary['sha256']}"},
         "previews": {"thumb": primary["preview"]},
+        "image": {"width_px": primary["width_px"], "height_px": primary["height_px"],
+                  "has_alpha": primary.get("opaque_share", 1.0) < 1.0},
         "describe": {"description": t["description"][:300], "environments": envs[:4],
                      "settings": t.get("settings", [])[:3], "moods": t.get("moods", [])[:3],
                      "materials": t.get("materials", []), "roles": ["layout-reference"],
@@ -384,8 +393,9 @@ def card_for(r: dict, tags: dict, arm: str) -> dict:
                 "layout_spec": {"status": "pending"},
                 "layout": {k: v for k, v in {"biome": envs[0] if envs else None, "features": feats, "grid": grid,
                                              "levels": t.get("levels")}.items() if v}},
-        "provenance": {"*": {"by": "code", "tool": "vtt_maps@0.1", "input": "VTT JSON, zip and member names, pixels"},
-                       "describe": {"by": "model", "tool": f"vtt_tag_arms@0.1:{arm}", "input": "1568 px preview"}},
+        "provenance": {"*": {"by": "code", "tool": "vtt_maps@0.1", "at": now(), "input": "VTT JSON, zip and member names, pixels"},
+                       "describe": {"by": "model", "tool": f"vtt_tag_arms@0.1:{arm}", "model": model[:80], "at": now(),
+                                    "confidence": 0.5, "input": "1568 px preview; uncalibrated, bake-off core #3493"}},
     }
     return card
 
@@ -397,7 +407,8 @@ MAP_FEATURES = ("pillar", "water", "pit", "chasm", "lava", "altar", "statue", "t
 
 
 def cards(tag_dir: Path, out_dir: Path):
-    arm = json.loads((tag_dir / "arm.json").read_text())["arm"]
+    meta = json.loads((tag_dir / "arm.json").read_text())
+    arm, model = meta["arm"], meta["model"]
     tags = {}
     for p in tag_dir.glob("*.tags.json"):
         t = json.loads(p.read_text())
@@ -405,7 +416,7 @@ def cards(tag_dir: Path, out_dir: Path):
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for key, r in load_records().items():
-        c = card_for(r, tags, arm)
+        c = card_for(r, tags, arm, model)
         if c:
             dest = out_dir / f"{key}.card.json"
             dest.write_text(json.dumps(c, indent=1))
