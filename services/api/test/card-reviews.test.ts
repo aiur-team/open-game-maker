@@ -179,7 +179,9 @@ describe('relay review cards in the app without aiur', () => {
     expect([again.status, await again.json()]).toEqual([200, { delivered: true }]);
     expect(message).toHaveBeenCalledTimes(1);
   });
+});
 
+describe("a card ticket's conversation without aiur", () => {
   // After Send the Reviews screen opens the ticket's conversation: it must load, not fail on aiur being off.
   it("shows a card ticket's delivered words and sends the creator's messages through the runner", async () => {
     const { app, message } = await setup();
