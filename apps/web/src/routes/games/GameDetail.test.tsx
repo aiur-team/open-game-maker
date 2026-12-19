@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../icons';
-import { detailOf, gameAccent, GameDetail } from './GameDetail';
+import { detailOf, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
@@ -93,13 +93,11 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
-    expect(screen.getByRole('button', { name: /^Play$/ })).toHaveClass(
-      'ogm-glass-orb',
-      'ogm-glass-play',
-      'ogm-tone-go',
-    );
-    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
+    // Kevin 12-18: the opened card uses the library's wide green Play pill, then a yellow Edit orb and the settings orb.
+    const play = screen.getByRole('button', { name: /^Play$/ });
+    const edit = screen.getByRole('button', { name: /^Edit$/ });
+    expect(play).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
+    expect(edit).toHaveClass('ogm-glass-orb', 'ogm-tone-create');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))
@@ -233,10 +231,8 @@ describe('game detail', () => {
     expect(plays).toHaveClass('ogm-glass-tag');
     const play = screen.getByRole('button', { name: 'Play' });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
-    for (const action of [play, edit]) {
-      expect(action).toHaveTextContent(/^$/);
-      expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    }
+    expect(play).toHaveTextContent(/^Play$/);
+    for (const action of [play, edit]) expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   });
@@ -386,11 +382,4 @@ describe('game detail', () => {
     expect(video.getAttribute('poster')).toMatch(/^data:image\/svg\+xml,/);
     expect(video).toHaveAttribute('preload', 'auto');
   });
-});
-
-// The ring colour is shared by the opened game's rail tab and panel, so it must be a palette token, never a literal.
-it('rings the opened game in its leading tag colour', () => {
-  const lead = detailOf(blobs).tags[0]!.color;
-  expect(gameAccent(blobs)).toBe(lead);
-  expect(gameAccent({ ...blobs, slug: 'other', tags: [], choices: undefined })).toBe('var(--green-b)');
 });

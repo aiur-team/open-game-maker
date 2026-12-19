@@ -1,5 +1,9 @@
+import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
+import { schema } from '@ogm/db';
 import { makeDeps } from '../helpers.js';
+import { ids, NOW, worked } from '../budget/fixture.js';
+import { listReviews } from '../../src/reviews/store.js';
 import {
   markReviewAnswered,
   reconcileReviewEpisode,
@@ -99,6 +103,51 @@ it('reconciles an accepted command after its response was lost', async () => {
   ).toEqual([expect.objectContaining({ source: 'core', ticket: '12', episode: expect.stringMatching(/^unknown@/) })]);
   await reconcileReviewEpisode(db, 'core', '12', '201@2026-01-02T00:00:00Z');
   expect(reviewAnswerPending(db, 'core', '12')).toBe(true);
+});
+
+it('keeps identical command attempts separately recoverable and accepts legacy guard tokens', async () => {
+  const { db } = worked();
+  const { beginReviewAnswer, discardReviewAnswer, reconcilePendingCommands } =
+    await import('../../src/review-rounds/answer-guard.js');
+  const intent = {
+    input: {
+      gameId: ids.game,
+      command: {
+        job_id: null,
+        ticket: '7',
+        title: 'Test',
+        command_id: 'cmd',
+        decision_id: 'decision-id',
+        version: 2,
+        question: 'Review?',
+        options: [{ id: 'yes', label: 'Yes' }],
+        blocking: false,
+        opened_at: NOW.toISOString(),
+      },
+      optionId: 'yes',
+      review: { likes: ['yes'], dislikes: [] },
+    },
+    principal: ids.creator,
+    option: 'yes',
+  };
+  const key = 'command:decision-id:2';
+  const first = beginReviewAnswer(db, ids.game, '7', key, intent);
+  const winner = beginReviewAnswer(db, ids.game, '7', key, intent);
+  expect(winner).not.toBe(first);
+  discardReviewAnswer(db, ids.game, '7', first);
+  expect(reviewAnswerPending(db, ids.game, '7')).toBe(true);
+  const digest = createHash('sha256').update(JSON.stringify(intent)).digest('hex');
+  const legacy = `pending@${Buffer.from(`${key}:${digest}`).toString('base64url')}`;
+  db.insert(schema.reviewAnswerGuards)
+    .values({ source: ids.game, ticket: `7/${legacy}`, episode: JSON.stringify(intent) })
+    .run();
+  const client = {
+    decision: async () => ({ answer: { actor: { kind: 'operator', id: ids.creator }, option_id: 'yes' } }),
+  } as never;
+  await reconcilePendingCommands(db, ids.game, '7', 'episode', client);
+  expect(listReviews(db, ids.game)).toHaveLength(1);
+  expect(reviewAnswerPending(db, ids.game, '7')).toBe(true);
+  expect(db.select().from(schema.reviewAnswerGuards).all()).toHaveLength(1);
 });
 
 it('reconciles an answered preview after its response was lost', async () => {

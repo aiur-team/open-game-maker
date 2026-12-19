@@ -99,7 +99,7 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   column-gap: 8px;
-  font: 600 13px var(--body);
+  font: 600 calc(13px * var(--ogm-text-scale, 1)) var(--body);
 }
 
 .hd2d-range output {
@@ -116,7 +116,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-  font: 700 14px var(--body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--body);
 }
 
 .hd2d-chips {
@@ -129,5 +129,5 @@
 
 .hd2d-chips-label {
   flex-basis: 100%;
-  font: 700 13px var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
 }

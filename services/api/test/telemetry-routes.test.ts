@@ -103,7 +103,7 @@ describe('POST /api/v1/telemetry/client-events', () => {
     expect(groups()).toEqual([]);
   });
 
-  it('accepts only signed-in family members', async () => {
+  it('accepts only signed-in accounts', async () => {
     const { post } = await setup();
     expect((await post([crash()], {})).status).toBe(401);
   });

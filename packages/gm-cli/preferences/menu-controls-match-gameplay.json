@@ -1,0 +1,15 @@
+{
+  "id": "menu-controls-match-gameplay",
+  "date": "2026-12-18",
+  "quote": "left side buttons are left and right only . keep exact button size shape and position as game controller",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3423#issuecomment-7850527139",
+  "scope": "all",
+  "topic": "menu-controller-buttons",
+  "value": "gameplay-button-places",
+  "owner_ticket": 3423,
+  "check": {
+    "kind": "review-only",
+    "reason": "Comparing a menu set's drawn buttons with the gameplay set's places needs the rendered controller on each menu screen."
+  },
+  "status": "active"
+}

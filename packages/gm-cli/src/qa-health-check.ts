@@ -1,5 +1,5 @@
 /** A health check uses a separate, explicitly provisioned session for each role: the QA owner and one account of
- * each type (Kevin 2026-12-09: player, maker, admin; no families). */
+ * each type (Kevin 2026-12-09: player, maker, admin). */
 export const HEALTH_ROLES = ['owner', 'player', 'maker', 'admin'] as const;
 export const HEALTH_DEVICES = ['iphone', 'android'] as const;
 

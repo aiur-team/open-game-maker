@@ -67,7 +67,6 @@
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
 }
-
 .ogm-glass-button,
 .ogm-glass-orb {
   position: relative;
@@ -263,8 +262,10 @@
 .ogm-glass-play {
   text-decoration: none;
 }
-/* The light pill and active glass toggles use the same ink fill as the active segment. */
-.ogm-glass-button.ogm-tone-light,
+.ogm-glass-button.ogm-tone-light {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--access-art-9, var(--ogm-component-white));
+}
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
@@ -284,7 +285,6 @@
   background: var(--ogm-role-needs-you);
   font: var(--ogm-component-status-font);
 }
-
 .ogm-glass-pane {
   position: relative;
   border-radius: var(--ogm-radius-lg);
@@ -1035,7 +1035,7 @@ textarea.ogm-glass-input {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 700 15px/1.3 var(--ogm-font-body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
 }
 
 .ogm-glass-option {

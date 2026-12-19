@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AiurClient } from '@ogm/aiur-client';
 import { schema } from '@ogm/db';
 import { makeDeps } from '../helpers.js';
+import { configured } from './review-delivery-fixtures.js';
 import { ids, world } from '../builds/fixtures.js';
 import { postRound } from '../../src/review-rounds/store.js';
 import {
@@ -22,10 +23,9 @@ const input: ReviewDelivery = {
   response: 'answer',
   text: 'Blue, with more contrast',
 };
-
 describe('review delivery', () => {
   it('retries a confirmed answer after a failed rework without delivering another answer', async () => {
-    const deps = makeDeps();
+    const deps = configured(makeDeps());
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:human-review']);
     const rework = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
@@ -51,7 +51,7 @@ describe('review delivery', () => {
     );
   });
   it.each(['before lookup', 'during lookup'])('messages an older round when superseded %s', async (timing) => {
-    const { deps } = world();
+    const deps = configured(world().deps, ids.game);
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:human-review']);
     const base = {
@@ -84,7 +84,7 @@ describe('review delivery', () => {
     expect(message).toHaveBeenCalledOnce();
   });
   it('does not duplicate a queued rework after its round is superseded', async () => {
-    const { deps } = world();
+    const deps = configured(world().deps, ids.game);
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:human-review']);
     const base = {
@@ -125,7 +125,7 @@ describe('review delivery', () => {
     ).toBe(true);
   });
   it('retains incomplete answer projections and rejects a confirmed competing answer', async () => {
-    const deps = makeDeps();
+    const deps = configured(makeDeps());
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:in-progress']);
     const message = vi.fn().mockResolvedValue({});
@@ -149,7 +149,7 @@ describe('review delivery', () => {
     expect(message).toHaveBeenCalledOnce();
   });
   it('sends a running worker an idempotent message', async () => {
-    const deps = makeDeps();
+    const deps = configured(makeDeps());
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:in-progress']);
     const message = vi.fn().mockResolvedValue({});
@@ -159,7 +159,7 @@ describe('review delivery', () => {
     expect(message).toHaveBeenCalledWith('12', input.text, expect.stringMatching(/^review-/), expect.any(AbortSignal));
   });
   it('does not repeat a rework already consumed after a lost response', async () => {
-    const deps = makeDeps();
+    const deps = configured(makeDeps());
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:human-review']);
     const rework = vi.fn().mockRejectedValue(new Error('response lost'));
@@ -178,7 +178,7 @@ describe('review delivery', () => {
     expect(rework).toHaveBeenCalledOnce();
   });
   it('keeps core review history scoped to its repository', async () => {
-    const deps = makeDeps();
+    const deps = configured(makeDeps());
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:in-progress']);
     const core = { ...input, source: { kind: 'core' as const, id: 'core' } };

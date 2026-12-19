@@ -1,6 +1,5 @@
 import { Outlet, useLocation } from 'react-router';
 
-import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassRow } from '../../components/glass';
 import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
@@ -12,26 +11,22 @@ import { isLightTheme, useTheme } from '../../features/settings/theme';
 import { AgentDefaults } from '../../features/energy/AgentDefaults';
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
-import { SettingsActivity } from './SettingsActivity';
-import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
 
 export function SettingsScreen() {
   const location = useLocation();
-  const approvedDesktop = useApprovedDesktopLayout();
   const [settings, update] = usePlayerSettings();
   const [theme] = useTheme();
 
   if (/^\/settings\/(?:energy|devices)\/?$/u.test(location.pathname)) return <Outlet />;
 
   return (
-    <SettingsPage title="Settings" back="/all" alignWithMenu={!approvedDesktop}>
+    <SettingsPage title="Settings" back="/all" alignWithMenu>
       <div className="settings-column">
         <SettingsAccount />
         <div className="settings-group">
           <TextSizeSlider value={settings.textScale} onChange={(textScale) => update({ textScale })} />
-          <OnScreenControls settings={settings} onChange={update} />
           <GlassRow className="settings-row">
             <span className="settings-icon settings-icon-theme">
               <Icon name="sun" />
@@ -46,15 +41,16 @@ export function SettingsScreen() {
             </GlassRow>
           )}
         </div>
+        <div className="settings-group">
+          <OnScreenControls settings={settings} onChange={update} />
+        </div>
       </div>
       <div className="settings-column">
         <div className="settings-group">
           <SettingsResources />
           <SettingsDevicesRow />
-          <SettingsActivity />
         </div>
         <AgentDefaults />
-        <SettingsDeviceActions part="files" />
       </div>
     </SettingsPage>
   );

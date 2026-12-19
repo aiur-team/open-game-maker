@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { BrowserDictation, type DictationTranscript } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOption, GlassOrb, GlassPane, GlassTextarea } from '../../components/glass';
+import { GlassButton, GlassEditButton, GlassOption, GlassOrb, GlassPane, GlassTextarea } from '../../components/glass';
 
 type Mode = 'face' | 'pick' | 'type';
 type OtherDictation = {
@@ -70,17 +70,14 @@ export function OtherTile({
       >
         <span className="new-other-text">“{value}”</span>
         <span className="new-other-actions">
-          <GlassOrb
+          <GlassEditButton
             className="new-mini tap-secondary"
             size="sm"
-            aria-label="Edit"
             onClick={() => {
               setDraft(value);
               setMode('type');
             }}
-          >
-            <Icon name="edit" />
-          </GlassOrb>
+          />
           <GlassOrb className="new-mini tap-secondary" size="sm" aria-label="Remove" onClick={() => onChange()}>
             <Icon name="close" />
           </GlassOrb>

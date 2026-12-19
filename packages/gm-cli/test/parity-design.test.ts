@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
+import { blobType, ignoredDesignResponse } from '../src/look/parity-design-blobs.js';
+import { designFile, designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
 import { gm, tempDir } from './helpers.js';
 
 it('selects a standalone fork screen for a published build and refuses local rebuilds', async () => {
@@ -70,4 +71,25 @@ it('reads the fixed width an artboard is drawn for, so other viewports are not-d
   /* Responsive sources define every viewport. */
   expect(designWidth('<meta name="viewport" content="width=device-width, initial-scale=1">')).toBeNull();
   expect(designWidth('<style>body{min-width:390px}</style><div data-part="board"></div>')).toBeNull();
+});
+
+it('serves a board image from the canvas blob folder at its absolute /_blob/ path', () => {
+  const root = tempDir('design-blob-');
+  mkdirSync(join(root, 'docs/design/ux-canvas/_blob'), { recursive: true });
+  writeFileSync(join(root, 'docs/design/ux-canvas/_blob/abc'), 'image');
+  expect(designFile(root, '/_blob/abc')).toBe(join(realpathSync(root), 'docs/design/ux-canvas/_blob/abc'));
+  expect(() => designFile(root, '/_blob/../../../../package.json')).toThrow();
+  /* An extensionless SVG blob must be declared as SVG or the board's image cannot decode. */
+  expect(blobType(join(root, 'docs/design/ux-canvas/_blob/abc'))).toBe('application/octet-stream');
+  writeFileSync(join(root, 'docs/design/ux-canvas/_blob/svg'), '<?xml version="1.0"?>\n<svg xmlns="x"></svg>');
+  expect(blobType(join(root, 'docs/design/ux-canvas/_blob/svg'))).toBe('image/svg+xml');
+});
+
+it('ignores only unrendered dc template sources and the local font redirect', () => {
+  const page = 'http://127.0.0.1:9/docs/design/ux-canvas/project/TicketChat.dc.html';
+  expect(ignoredDesignResponse(new URL('http://127.0.0.1:9/project/%7B%7Bc.img%7D%7D'), 404, page)).toBe(true);
+  expect(ignoredDesignResponse(new URL('http://127.0.0.1:9/_blob/missing'), 404, page)).toBe(false);
+  const fonts = new URL('https://fonts.googleapis.com/css2?family=Nunito');
+  expect(ignoredDesignResponse(fonts, 302, page, '/fonts.css')).toBe(true);
+  expect(ignoredDesignResponse(fonts, 302, page)).toBe(false);
 });

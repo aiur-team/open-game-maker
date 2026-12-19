@@ -84,8 +84,9 @@ export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
 }
 
-// Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, and 503 when
-// the instance has no core daemon. A 502 is the owner with the daemon briefly unreachable, so the thread stays offered.
+// Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
+// the instance has no core daemon, and `source: "off"` while aiur is switched off. A 502 is the owner with the daemon
+// briefly unreachable, so the thread stays offered.
 // Asked once per creator per page load.
 const access = new Map<string, Promise<boolean>>();
 
@@ -97,8 +98,10 @@ export function useThreadAccess(creatorId: string | undefined, sessionId?: strin
     const key = JSON.stringify([creatorId, sessionId]);
     let check = access.get(key);
     if (!check) {
-      check = pollWithAccess(sessionId, '/me/executor/thread', () => api('/me/executor/thread')).then(
-        () => true,
+      check = pollWithAccess(sessionId, '/me/executor/thread', () =>
+        api<{ source?: 'off' }>('/me/executor/thread'),
+      ).then(
+        (thread) => thread?.source !== 'off',
         (error: unknown) => error instanceof ApiError && error.status === 502,
       );
       access.set(key, check);

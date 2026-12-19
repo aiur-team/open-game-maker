@@ -22,6 +22,8 @@ import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
+import { PreviewsTool } from './PreviewsFold';
+import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
 import './menu-family.css';
 
@@ -253,6 +255,7 @@ export function GameTool({
   tool,
   game,
   settings,
+  previewsOnly = false,
   onNavigate,
   onBack,
 }: {
@@ -260,10 +263,13 @@ export function GameTool({
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
+  /** A player's Versions holds only the game's previews. */
+  previewsOnly?: boolean;
   onNavigate?(): void;
   onBack?(): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'versions' && previewsOnly) return <PreviewsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
@@ -299,7 +305,13 @@ export function CogTools({
     retry: false,
   });
   const root = useRef<HTMLDivElement>(null);
-  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : showForks ? ['forks'] : [];
+  /* Anyone who may play the game sees its previews under Versions (Kevin 2026-12-17). */
+  const playerPreviews = usePreviews(game.id, !managementTools && showForks).data?.previews?.length ?? 0;
+  const tools: ToolName[] = managementTools
+    ? ['activity', 'versions', 'forks']
+    : showForks
+      ? [...(playerPreviews > 0 ? (['versions'] as const) : []), 'forks']
+      : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
   if (onDownload) tools.push('download');
@@ -332,7 +344,13 @@ export function CogTools({
             </GlassOrb>
             <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={activeTool} game={game} settings={settings} onBack={() => setTool(undefined)} />
+          <GameTool
+            tool={activeTool}
+            game={game}
+            settings={settings}
+            previewsOnly={!managementTools}
+            onBack={() => setTool(undefined)}
+          />
         </>
       ) : (
         <GameToolTiles

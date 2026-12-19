@@ -44,6 +44,7 @@ const MIME: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
+const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const PREVIEWS = new Set(['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop']);
 
 async function tileResponse(
@@ -258,9 +259,13 @@ export async function tileSource(
   for (const role of ['thumb', 'specimen', 'diorama', 'sheet'] as const) {
     if (!recovered.previews[role]) continue;
     const file = await resolveCatalogMediaFile(root, catalogue, id, role);
-    if (file && ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mime))
-      return { input: file.path, role };
+    if (file && RASTER.has(file.mime)) return { input: file.path, role };
   }
+  // A 2D card without a preview is its own picture: tile the in-game source on the host, never send it (#3443).
+  const sourceMime = recovered.sourcePath && MIME[extname(recovered.sourcePath).toLowerCase()];
+  if (!sourceMime || !RASTER.has(sourceMime)) return;
+  const file = await resolveCatalogMediaFile(root, catalogue, id, 'source');
+  if (file && RASTER.has(file.mime)) return { input: file.path, role: 'source' };
 }
 
 export function catalogMediaRoutes(
@@ -292,7 +297,8 @@ export function catalogMediaRoutes(
         c.req.raw.signal,
       ).catch(() => {
         if (c.req.raw.signal.aborted) return new Response(null, { status: 499 });
-        if (role !== 'tile') return c.json({ error: 'not_found' }, 404);
+        // Only a preview may stand in for a tile; an original never reaches the catalogue (#3443).
+        if (role !== 'tile' || source.role === 'source') return c.json({ error: 'not_found' }, 404);
         const location = new URL(c.req.url);
         location.pathname = location.pathname.replace(/\/tile(?:-[a-f0-9]{64})?$/, `/${source.role}`);
         return new Response(null, {

@@ -67,13 +67,17 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
     if (c.req.method === 'POST' && /^\/api\/v1\/voice\/(?:token|dictation-token)$/u.test(c.req.path)) {
       requireMeteredDispatch(c);
     }
-    if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method)) {
+    /* Anyone who may play reads a game's previews (Kevin 2026-12-17); the handlers check Play access to the game. */
+    const playerPreviewRead =
+      principal?.kind === 'user' && principal.platformRole === 'none' && isQaPreviewRead(c.req.path, c.req.method);
+    if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method) && !playerPreviewRead) {
       if (!principal || principal.kind === 'anonymous') throw new HttpError(401, 'unauthenticated');
       if (principal.kind !== 'user' || principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
       if (principal.platformRole === 'qa' && !isQaPreviewRead(c.req.path, c.req.method))
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
-      const ownerGuardedCommands = c.req.method === 'GET' && c.req.path === '/api/v1/me/commands';
+      const ownerGuardedCommands =
+        c.req.method === 'GET' && ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
       if (ownerGuardedCommands) requireCommandOwner(c);
       else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
       if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');
