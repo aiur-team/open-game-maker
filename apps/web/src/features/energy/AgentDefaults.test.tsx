@@ -66,3 +66,12 @@ it('is not shown to a player, who files no tickets', () => {
   expect(container).toBeEmptyDOMElement();
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+// With aiur switched off (#3427) nothing lists models and no ticket reads the default, so the row goes, not "Unavailable".
+it('hides the row while aiur is switched off', async () => {
+  stored = { value: null, options: null, source: 'off' };
+  const { container } = open();
+  await waitFor(() => expect(fetcher).toHaveBeenCalled());
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
+  expect(screen.queryByRole('alert')).toBeNull();
+});

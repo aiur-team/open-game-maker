@@ -17,6 +17,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { listCurrentGameEditorGames } from '../games/authorize.js';
 import { adminResources, memberResources } from './contexts.js';
+import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
@@ -115,12 +116,16 @@ const routes = new Hono<ApiBindings>()
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     const { db, registry } = c.get('deps');
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ value: readAgentDefault(db, actor.userId), options: await agentOptions(registry.coreAiurClient) });
+    const value = readAgentDefault(db, actor.userId);
+    // With aiur off nothing lists the model routes, so the web hides the row.
+    if (aiurOff(c.get('deps'))) return c.json({ value, options: null, ...AIUR_OFF });
+    return c.json({ value, options: await agentOptions(registry.coreAiurClient) });
   })
   .put('/agent-defaults', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     const value = await parseBody(c, AgentDefault);
     const { db, registry } = c.get('deps');
+    refuseAiurOff(c.get('deps'));
     const options = await agentOptions(registry.coreAiurClient);
     if (options === null) throw new HttpError(503, 'model_routes_unavailable');
     if (!offered(options, value)) throw new HttpError(422, 'model_not_offered');
