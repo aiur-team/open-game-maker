@@ -13,7 +13,6 @@ import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
-import { isGameProvisioning } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
@@ -21,7 +20,7 @@ import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
 import { listScenes } from '../scenes/store.js';
-import { sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
+import { creationFailed, sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
@@ -32,9 +31,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     if (!gameId) throw new HttpError(400, 'invalid_request');
     const game = authorizedGame(c, 'game.edit');
     const target = sceneCheckout(deps.db, game);
-    /* A New Game whose creation failed has no repository or checkout, so it has no scenery yet (#3499). */
-    if (!target && game.repoUrl === null && !isGameProvisioning(game.id)) throw new HttpError(404, 'game_not_created');
-    if (!target) throw new HttpError(404, 'scenery_source_unavailable');
+    if (!target) throw new HttpError(404, creationFailed(game) ? 'game_not_created' : 'scenery_source_unavailable');
     return { game, ...target };
   }
   async function source(

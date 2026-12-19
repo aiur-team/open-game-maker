@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { schema } from '@ogm/db';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
+
+const provisioning = vi.hoisted(() => ({ value: false }));
+vi.mock('../src/games/games.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/games/games.js')>()),
+  isGameProvisioning: () => provisioning.value,
+}));
 
 const creator = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
 const user: TestUser = {
@@ -42,6 +48,16 @@ describe('scenery source without a checkout', () => {
     const response = await appWithGame(null);
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ error: 'game_not_created' });
+  });
+  it('keeps a game still being created unavailable, so the editor keeps waiting for its scenery', async () => {
+    provisioning.value = true;
+    try {
+      const response = await appWithGame(null);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ error: 'scenery_source_unavailable' });
+    } finally {
+      provisioning.value = false;
+    }
   });
   it('keeps a created game with no checkout unavailable', async () => {
     const response = await appWithGame('https://github.com/example/repo');
