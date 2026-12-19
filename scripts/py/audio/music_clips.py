@@ -1,6 +1,7 @@
-"""A listenable clip for music cards that analyze.py never reaches (#2000).
+"""A listenable clip for music cards that analyze.py never reaches (#2000), and for every sound and voice line (#3443).
 
-usage: python3 -I music_clips.py --only PACK_GLOB [--only ...] [--packs DIR] [--dry-run] [--no-validate]
+usage: python3 -I music_clips.py --only PACK_GLOB [--only ...] [--kind music|sfx|voice ...] [--packs DIR] [--dry-run]
+       [--no-validate]   (--kind defaults to all three)
        (validation needs `pnpm --filter @ogm/contracts build`)
 reads  packs/<id>/pack.json, collection.card.json and cards/**/*.card.json, and each card's primary source file
 writes a 10-second ogg clip under (private/)previews/ and the card's previews.clip; prints one JSON line per pack.
@@ -10,7 +11,9 @@ pass. Pixabay's curated playlists (in-game only) and Humble's music (its publish
 clip, and an agent or Kevin choosing a song from search had nothing to play. This cuts one with ffmpeg alone: no model
 hears the track, so no rights are widened. The clip is the loudest 10-second stretch by ffmpeg's momentary loudness (the
 quiet intro is rarely what a search hit is chosen for), written under the same rights-derived bucket analyze.py uses.
-Cards that already carry a clip, reviewed cards and locked cards are left alone; a card changed while its clip was being
+The catalogue plays this clip when browsing, never the original (#3443), so every audio card needs one: sfx and voice
+lines shorter than the clip are re-encoded whole. Cards that already carry a clip, reviewed cards and locked cards are
+left alone; a card changed while its clip was being
 cut keeps the change and is retried on the next run. Standard library only.
 """
 import argparse, fnmatch, hashlib, json, math, os, re, subprocess, sys
@@ -77,11 +80,18 @@ def cut(source: Path, out: Path, start_s: float, length_s: float, run=subprocess
     staged.replace(out)
 
 
-def wants_clip(card: dict) -> bool:
+AUDIO_KINDS = ("music", "sfx", "voice")
+
+
+def clippable(card: dict, kinds=("music",)) -> bool:
+    return card.get("kind") == "audio" and str(card.get("subkind", "")).split("/")[0] in kinds
+
+
+def wants_clip(card: dict, kinds=("music",)) -> bool:
     provenance = card.get("provenance") or {}
     locked = any(isinstance(provenance.get(k), dict) and provenance[k].get("locked") for k in ("*", "previews", "previews.clip"))
-    return (card.get("kind") == "audio" and str(card.get("subkind", "")).startswith("music/")
-            and not (card.get("previews") or {}).get("clip") and card.get("status") != "reviewed" and not locked)
+    return (clippable(card, kinds) and not (card.get("previews") or {}).get("clip") and card.get("status") != "reviewed"
+            and not locked)
 
 
 def primary_source(card: dict) -> str | None:
@@ -98,7 +108,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def clip_pack(pack: Path, root: Path, dry_run=False, now=None, measure=loudness_curve, cutter=cut):
+def clip_pack(pack: Path, root: Path, dry_run=False, now=None, measure=loudness_curve, cutter=cut, kinds=("music",)):
     """Clip every eligible card of one pack. Returns (summary, [(card path, original text, new card)])."""
     now = now or datetime.now().astimezone().isoformat(timespec="seconds")
     manifest = json.loads((pack / "pack.json").read_text())
@@ -111,13 +121,13 @@ def clip_pack(pack: Path, root: Path, dry_run=False, now=None, measure=loudness_
             raise ValueError(f"card symlink is not allowed: {path}")
         text = path.read_text()
         card = json.loads(text)
-        if card.get("kind") != "audio" or not str(card.get("subkind", "")).startswith("music/"):
+        if not clippable(card, kinds):
             continue
         if (card.get("previews") or {}).get("clip"):
             summary["have_clip"] += 1
             continue
         rel = primary_source(card)
-        if not wants_clip(card) or rel is None:
+        if not wants_clip(card, kinds) or rel is None:
             summary["skipped"] += 1
             continue
         source = extracted / rel
@@ -182,6 +192,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--packs", type=Path, default=ROOT / "packs")
     ap.add_argument("--only", action="append", required=True, help="pack id glob; repeat for several")
+    ap.add_argument("--kind", action="append", choices=AUDIO_KINDS, help="audio subkind family; default: all")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-validate", action="store_true")
     a = ap.parse_args()
@@ -191,7 +202,7 @@ def main():
     for pack in sorted(p for p in a.packs.iterdir() if p.is_dir() and any(fnmatch.fnmatch(p.name, g) for g in a.only)):
         if not (pack / "pack.json").is_file() or not (pack / "cards").is_dir():
             continue
-        summary, updates = clip_pack(pack, ROOT, dry_run=a.dry_run)
+        summary, updates = clip_pack(pack, ROOT, dry_run=a.dry_run, kinds=tuple(a.kind or AUDIO_KINDS))
         if not a.dry_run:
             summary["written"] = promote(updates, validate=not a.no_validate)
         failed |= bool(summary["failed"])

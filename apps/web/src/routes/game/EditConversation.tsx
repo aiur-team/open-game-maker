@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
-import { useAgentModelSettings } from '../../features/build-chat/AgentModelSettings';
 import { Chat } from '../../features/build-chat/Chat';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
@@ -11,8 +10,12 @@ export function EditConversation({
   branchId,
   title,
   job,
+  ticketJob,
   admittedJobId,
   completedJobId,
+  checkingJobs = false,
+  jobsError = false,
+  retryJobs,
   onAdmitted,
   reading,
   suspendEditorPortals = false,
@@ -22,8 +25,12 @@ export function EditConversation({
   branchId: string;
   title: string;
   job?: MemberJob;
+  ticketJob?: MemberJob;
   admittedJobId?: string;
   completedJobId?: string;
+  checkingJobs?: boolean;
+  jobsError?: boolean;
+  retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
   suspendEditorPortals?: boolean;
@@ -31,9 +38,6 @@ export function EditConversation({
 }) {
   const { data: session } = useSession();
   const { chatOpen } = usePanelNavigation();
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
-    chatOpen && !suspendEditorPortals ? job : undefined,
-  );
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -57,26 +61,25 @@ export function EditConversation({
     [session?.user?.id, gameId, sessionId, job?.id, admittedJobId],
   );
   return (
-    <>
-      <div className="edit-conversation-settings-boundary" inert={settingsOpen}>
-        <Chat
-          key={`${gameId}:${branchId}`}
-          draft={{ gameId, branchId, title }}
-          job={job}
-          awaitingAdmittedJob={Boolean(admittedJobId && !job)}
-          heading={false}
-          headerActions={settingsButton}
-          suspendLimitSheet={settingsOpen || suspendEditorPortals}
-          onBack={() => {}}
-          onAdmitted={onAdmitted}
-          onMessages={onMessages}
-          showEditEstimate
-          composerReading={reading}
-          dictationTarget={dictationTarget}
-          conversationVoiceTarget={dictationTarget}
-        />
-      </div>
-      {settingsSheet}
-    </>
+    // Kevin (#2954 r3): the in-game chat has no model-settings (sun) orb in its header.
+    <Chat
+      key={`${gameId}:${branchId}`}
+      draft={{ gameId, branchId, title }}
+      job={job}
+      ticketJob={ticketJob}
+      awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
+      jobReadError={jobsError}
+      onRetryJobRead={retryJobs}
+      heading={false}
+      ticketHeaderVisible={chatOpen}
+      suspendLimitSheet={suspendEditorPortals}
+      onBack={() => {}}
+      onAdmitted={onAdmitted}
+      onMessages={onMessages}
+      showEditEstimate
+      composerReading={reading}
+      dictationTarget={dictationTarget}
+      conversationVoiceTarget={dictationTarget}
+    />
   );
 }

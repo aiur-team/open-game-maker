@@ -94,7 +94,6 @@
     rgba(242, 234, 214, 0.16) 45%,
     rgba(242, 234, 214, 0.42)
   );
-
   --catalogue-on-blue: #0f1a22;
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
@@ -245,7 +244,8 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  /* Shared prototype glows and glass surfaces. */
+  --ticket-image-shade: linear-gradient(90deg, rgb(15 14 22 / 0.75), rgb(15 14 22 / 0.84));
+  --ticket-stage-done-base: #2a2140; /* WorkflowProgress.dc.html .stage-node.done base */
   --review-ink: var(--ink);
   --review-muted: var(--muted);
   --review-rule: var(--rule);

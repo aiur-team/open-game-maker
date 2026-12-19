@@ -62,7 +62,8 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useCloseOnLobbyHandoff, useGameMenu, type GameMenuAction } from './GameMenu';
+import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
+import { MenuAction } from './MenuAction';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel } from '../features/worker-builds/BuildTracker';
@@ -174,7 +175,7 @@ export function StudioMenu() {
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
   const isGameView = Boolean(game);
-  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
+  const noChatBar = gameRootMode(location.pathname, location.search) === 'play' || /^\/settings(\/|$)/.test(pathname);
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -409,7 +410,7 @@ export function StudioMenu() {
     circles.push(
       ...controls.actions
         .filter((action) => !inPause || !action.onPausePanel)
-        .map((action) => <MenuAction key={action.id} action={action} close={close} />),
+        .map((action) => <MenuAction key={action.id} action={action} close={close} ring={<MenuRing />} />),
       ...controls.extras,
     );
   }
@@ -1054,7 +1055,7 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
-      {canCreate && threadAccess && creatorId && !gamePlay && dockView === 'collapsed' && !open && !deck && !questions
+      {canCreate && threadAccess && creatorId && !noChatBar && dockView === 'collapsed' && !open && !deck && !questions
         ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
         : null}
       {canCreate && threadAccess && creatorId ? (
@@ -1123,24 +1124,6 @@ function MenuLink({
       <MenuRing />
       <Icon name={icon} />
     </Link>
-  );
-}
-
-function MenuAction({ action, close }: { action: GameMenuAction; close(): void }) {
-  return (
-    <GlassOrb
-      className="menu-circle"
-      aria-label={action.label}
-      disabled={action.disabled}
-      title={action.title}
-      onClick={() => {
-        close();
-        action.onSelect();
-      }}
-    >
-      <MenuRing />
-      <Icon name={action.icon} />
-    </GlassOrb>
   );
 }
 
