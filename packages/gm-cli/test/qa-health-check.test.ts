@@ -397,7 +397,7 @@ describe('health check diagnostics', () => {
   it('redacts grants even in relative paths from untrusted console messages', () => {
     expect(redactHealthText('failure /d/game/build/bearer-token/file')).toBe('failure /d/game/build/<redacted>/file');
   });
-  // Each leg must really be the account type it reports (core#2272: player, maker, admin; no families).
+  // Each leg must really be the account type it reports (core#2272: player, maker, admin).
   it('requires each session to actually be the requested account type', () => {
     const game = { ownerId: 'owner' };
     const owner = { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' };

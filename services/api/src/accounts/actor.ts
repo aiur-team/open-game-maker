@@ -20,7 +20,7 @@ export function requireAuthorization(result: Authorization): void {
   if (!result.ok) throw new HttpError(403, result.reason);
 }
 
-// A signed-up account's allow-list type (core#2272: player, maker or admin; no families); null for anyone else.
+// A signed-up account's allow-list type (core#2272: player, maker or admin); null for anyone else.
 export function accountRoleForUser(db: Db, userId: string): 'player' | 'maker' | 'admin' | null {
   const row = db
     .select({ role: schema.allowedUsers.role })

@@ -8,6 +8,7 @@ import { authorizedChatJob } from '../build-chat/authorization.js';
 import { findCommand, parseCommand } from '../build-chat/store.js';
 import { requirePrincipal } from '../app/principal.js';
 import { HttpError } from '../app/errors.js';
+import { aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { answerCommand, type AnswerOutcome } from './answer.js';
 import { commandBudget } from './budget.js';
 import { createCommandPoller } from './poller.js';
@@ -22,7 +23,7 @@ const AnswerBody = CommandAnswerBody;
 
 export function setup(deps: AppDeps): void {
   const runtime = setupCommandRuntime(deps);
-  if (deps.config.commandPollMs === undefined) return;
+  if (deps.config.commandPollMs === undefined || aiurOff(deps)) return;
   createCommandPoller({
     db: deps.db,
     sqlite: deps.sqlite,
@@ -46,6 +47,8 @@ export function answerResponse(c: Context<ApiBindings>, outcome: AnswerOutcome) 
     case 'review_invalid':
       throw new HttpError(400, 'command_review_invalid', outcome.reason);
     case 'client_unavailable':
+      // With aiur off a stored Command can still be listed, but no answer can reach its worker.
+      refuseAiurOff(c.get('deps'));
       throw new HttpError(503, 'daemon_credentials_unavailable');
     case 'answered':
       return c.json({ status: 'answered' as const, decision_id: outcome.decisionId, option_id: outcome.optionId }, 200);
@@ -90,6 +93,7 @@ export default new Hono<ApiBindings>()
         ...(draftChoice && expected_version !== undefined ? { expectedVersion: expected_version } : {}),
         source: 'player',
         creatorId,
+        roundPrincipalId: requirePrincipal(c, ['user']).userId,
         ...(review ? { review } : {}),
       }),
     );
@@ -97,7 +101,7 @@ export default new Hono<ApiBindings>()
   // Skipping a question takes the recommendation, which is an answer like any other: dependent tickets unblock and the
   // decision history records that the player delegated rather than chose.
   .post('/:jobId/commands/:commandId/skip', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const job = await authorizedChatJob(c);
     const deps = c.get('deps');
     if (!allowAnswer(commandRuntime(deps), job.jobId)) throw new HttpError(429, 'rate_limited');
@@ -106,5 +110,15 @@ export default new Hono<ApiBindings>()
     const command = parseCommand(row);
     if (command === null) return c.json({ status: 'not_linked' as const }, 425);
     if (command.recommend === undefined) throw new HttpError(409, 'command_recommendation_missing');
-    return answerResponse(c, await answerCommand({ deps, job, row, optionId: command.recommend, source: 'skip' }));
+    return answerResponse(
+      c,
+      await answerCommand({
+        deps,
+        job,
+        row,
+        optionId: command.recommend,
+        source: 'skip',
+        roundPrincipalId: principal.userId,
+      }),
+    );
   });

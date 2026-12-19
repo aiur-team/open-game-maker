@@ -7,7 +7,7 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
 }
 
 .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head h1 {
-  font-size: 26px;
+  font-size: calc(26px * var(--ogm-text-scale, 1));
 }
 
 .new-game-screen:has(.talk-host) .new-game-body {

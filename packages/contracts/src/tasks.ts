@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CommandRequestPayload, Ulid } from './chat.js';
+import { GameCommand, QuestionSession } from './commands.js';
 
 const uuidId = (prefix: 'g' | 'j' | 'm') =>
   z.string().regex(new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`, 'u'));
@@ -44,5 +45,28 @@ export const TaskIdentity = z
     'Verify the live Command and its repository, ticket, daemon and game binding. Deduplicate by source, daemon, repo, ticket and command_id, including game_id for game Tasks. Action is routing metadata, not identity.',
   );
 export type TaskIdentity = z.infer<typeof TaskIdentity>;
+
+export const TaskItem = z
+  .object({
+    identity: TaskIdentity,
+    command: GameCommand,
+    game_title: z.string().trim().min(1).max(200).optional(),
+    question_session: QuestionSession.optional(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.identity.ticket !== item.command.ticket || item.identity.command_id !== item.command.decision_id)
+      ctx.addIssue({ code: 'custom', message: 'Command must match Task identity' });
+    if (item.identity.source === 'game' && !item.game_title)
+      ctx.addIssue({ code: 'custom', message: 'Game Task requires its title' });
+    if (
+      item.question_session &&
+      (item.identity.source !== 'game' || item.question_session.game_id !== item.identity.game_id)
+    )
+      ctx.addIssue({ code: 'custom', message: 'Question session must belong to the Task game' });
+  });
+
+export const TasksPage = z.object({ tasks: z.array(TaskItem), incomplete: z.boolean() });
+export type TaskItem = z.infer<typeof TaskItem>;
+export type TasksPage = z.infer<typeof TasksPage>;
 
 export const tasksSchemas = { 'tasks.identity.v1': TaskIdentity } satisfies Record<string, z.ZodType>;

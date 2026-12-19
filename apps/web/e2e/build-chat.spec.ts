@@ -68,12 +68,12 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.studio-logo')).toBeHidden();
   const tabs = page.getByRole('group', { name: 'Conversation' });
   await expect(tabs).toHaveClass(/ogm-glass-segmented/);
-  const selectedTab = tabs.getByRole('button', { name: 'Chat' });
+  const selectedTab = tabs.getByRole('button', { name: 'Messages', exact: true });
   await expect(selectedTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: 'Ticket', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(selectedTab).toHaveCSS('background-color', 'rgb(242, 234, 214)');
   await expect(selectedTab).toHaveCSS('border-width', '0px');
   await expect(tabs).toHaveCSS('border-radius', '999px');
-
   const panel = page.locator('.build-chat-panel');
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.height).toBeCloseTo(page.viewportSize()!.height, 4);
@@ -191,12 +191,12 @@ test('model settings remains available beside the native conversation with a leg
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
 });
 
-test('model settings follows the editor conversation and keeps its draft', async ({ page }) => {
+// Kevin (#2954 r3): the in-game chat sheet has no sun (model settings) button; the dock and job chats keep theirs.
+test('the editor conversation keeps its draft and shows no model settings orb', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/jobs?gameId=game', (route) => json(route, { jobs: [{ ...job, gameId: 'game' }] }));
-  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
   await page.goto('/g/game?mode=edit&test');
 
   const chatToggle = page.getByRole('button', { name: 'Chat', exact: true });
@@ -205,13 +205,7 @@ test('model settings follows the editor conversation and keeps its draft', async
   const chat = page.locator('#edit-chat');
   const draft = chat.locator('aiur-composer textarea');
   await draft.fill('Keep this editor draft.');
-  const trigger = chat.getByRole('button', { name: 'Model and effort settings' });
-  await trigger.click();
-  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
-  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(chat.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
   await expect(draft).toHaveValue('Keep this editor draft.');
 });
 

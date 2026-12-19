@@ -7,6 +7,7 @@ import { format, resolveConfig } from 'prettier';
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
 const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
+const boardDestination = new URL('../src/glass-board-tokens.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
@@ -85,6 +86,11 @@ const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => 
   }
   return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
 });
+const boardProperties = Object.entries(tokens.board)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --${name}: ${value};`);
+/* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
@@ -99,6 +105,7 @@ const pointerOutput = await format(
 for (const [path, content] of [
   [destination, output],
   [pointerDestination, pointerOutput],
+  [boardDestination, boardOutput],
 ]) {
   if (process.argv.includes('--check')) {
     if ((await readFile(path, 'utf8').catch(() => '')) !== content) {

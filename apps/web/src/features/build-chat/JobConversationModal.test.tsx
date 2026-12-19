@@ -280,9 +280,9 @@ describe('JobConversationModal', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
     const tabs = screen.getByRole('group', { name: 'Conversation' });
     expect(tabs).toHaveClass('ogm-glass-segmented');
-    expect(screen.getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
-    expect(screen.getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+    expect(screen.getByRole('button', { name: 'Ticket' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('tab')).toBeNull();
   });
 

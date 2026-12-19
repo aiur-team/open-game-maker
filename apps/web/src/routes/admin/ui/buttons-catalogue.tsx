@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import {
   CatalogueIcon,
+  GlassBoardButton,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -172,7 +173,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
       exports: ['GlassPlayButton'],
       material: 'glass',
@@ -226,6 +227,22 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     EDIT_PENCIL_ENTRY,
+    {
+      id: 'glass-board-button',
+      name: 'GlassBoardButton',
+      status: 'use',
+      rule: 'Only in a screen copied from its Claude Design board, inside .ogm-board: a plain button styled by the board classes it carries (orb sm, row, rs-more). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
+      importLine: "import { GlassBoardButton } from '../components/glass';",
+      exports: ['GlassBoardButton'],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board ui-demo-row">
+          <GlassBoardButton className="orb sm" aria-label="Back">
+            <Icon name="arrowLeft" />
+          </GlassBoardButton>
+        </div>
+      ),
+    },
     {
       id: 'glass-option',
       name: 'GlassOption',

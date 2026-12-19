@@ -22,7 +22,7 @@
 .commands-inbox-question {
   margin: 0;
   color: var(--ink);
-  font: 700 15px/1.25 var(--display);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.25 var(--display);
 }
 
 .commands-inbox-open {

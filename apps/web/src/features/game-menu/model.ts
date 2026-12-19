@@ -4,7 +4,7 @@ import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 import { isTerminal } from '../build-chat/jobs';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
-import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import { reviewTaskSuffix, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { blobUrl } from '../../lib/blob-url';
 
 // What the edit menu lists (#1326): ready reviews first, then the game's work with its progress, then Energy.
@@ -97,7 +97,13 @@ export function reviewCards(
             ? 'Play'
             : 'Review';
       const id = review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id;
-      return { key: `${review.gameId}:${review.kind}:${id}`, title, sub, ...reviewMedia(review), review };
+      return {
+        key: `${review.gameId}:${review.kind}:${id}${reviewTaskSuffix(review)}`,
+        title,
+        sub,
+        ...reviewMedia(review),
+        review,
+      };
     }),
     ...commands
       .filter(
@@ -107,7 +113,8 @@ export function reviewCards(
               review.kind !== 'standalone-preview' &&
               review.gameId === commandSource(command) &&
               review.round.ticket === command.ticket &&
-              command.review_round_id === review.round.id,
+              command.review_round_id === review.round.id &&
+              (!review.taskCommand || review.taskCommand.decision_id === command.decision_id),
           ),
       )
       .map((command): ReviewCard => ({
@@ -149,14 +156,13 @@ export function workRows(
     const ticket = worker.ticket.slice(separator + 1);
     const job = jobFor(ticket);
     if (job) shown.add(job.id);
-    // A ticket waiting for review is a Review card; its job must not come back as a row below either.
-    if (worker.state === 'human-review') continue;
     rows.push({
       key: worker.ticket,
       ticket,
       title: worker.title,
       percent: worker.percent,
-      state: waiting.has(ticket) || (job?.openRequestCount ?? 0) > 0 ? 'wait' : 'work',
+      state:
+        worker.state === 'human-review' || waiting.has(ticket) || (job?.openRequestCount ?? 0) > 0 ? 'wait' : 'work',
       jobId: job?.id,
       gameId,
     });

@@ -63,3 +63,14 @@ it('keeps active integration follow-ups on the terminal-checked text path', asyn
     }),
   );
 });
+
+it('blocks sending and live voice while the current job is still being checked', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat draft={{ gameId: 'g_1', branchId: 'main', title: 'Forest' }} awaitingAdmittedJob onBack={() => {}} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(capture.mock.lastCall?.[0]).toMatchObject({ sendDisabled: true, voiceTarget: undefined }));
+});

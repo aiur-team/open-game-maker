@@ -163,7 +163,7 @@ describe('ReviewDeck', () => {
     vote('Like');
 
     await waitFor(() => expect(onAnswered).toHaveBeenCalled());
-    expect(screen.getByText('Picked Voice one')).toHaveClass('ogm-status-done');
+    expect(screen.getByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
     expect(answers()).toEqual([
       {
         url: '/api/v1/jobs/j_1/commands/cp_1/answer',
@@ -380,7 +380,7 @@ describe('ReviewDeck', () => {
     vote('Like');
 
     await waitFor(() => expect(answers()).toHaveLength(2));
-    expect(await screen.findByText('Picked Voice one')).toHaveClass('ogm-status-done');
+    expect(await screen.findByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
   });
 
   it('plays an audio card when it appears and again on a tap, and says how long it runs', () => {

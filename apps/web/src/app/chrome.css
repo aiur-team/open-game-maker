@@ -209,7 +209,7 @@ body:has(> .studio-activity-banner) .games-screen {
   inset: auto;
   top: calc(var(--safe-t) + 12px);
   left: max(16px, var(--safe-l));
-  font-size: 28px;
+  font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 
 .studio-menu-button[hidden] {
@@ -245,7 +245,7 @@ body:has(> .studio-activity-banner) .games-screen {
   border-radius: 999px;
   background: var(--orange-b);
   color: var(--night);
-  font: 800 13px/1 var(--body);
+  font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 
 .studio-menu-tray {
@@ -444,7 +444,7 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-library-places {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(calc(46px + 100px * var(--ogm-text-scale, 1)), 34%), 1fr));
   gap: 8px;
 }
 
@@ -508,7 +508,7 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-menu-build-heading strong {
   overflow: hidden;
-  font: 700 16px var(--display);
+  font: 700 calc(16px * var(--ogm-text-scale, 1)) var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -519,7 +519,7 @@ body:has(> .studio-activity-banner) .games-screen {
   border-radius: 999px;
   background: var(--green-b);
   color: var(--night);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 800;
   text-decoration: none;
 }
@@ -550,7 +550,7 @@ body:has(> .studio-activity-banner) .games-screen {
   grid-column: 1 / -1;
   padding: 0 2px;
   color: var(--orange-b);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 
@@ -584,7 +584,7 @@ button.studio-menu-questions {
   border-radius: 999px;
   background: var(--orange-b);
   color: var(--night);
-  font: 800 13px/1 var(--body);
+  font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 
 .studio-menu-job[data-status='finished'][data-success='true'] {
@@ -604,12 +604,12 @@ button.studio-menu-questions {
 
 .studio-menu-job strong {
   grid-column: 1 / -1;
-  font: 700 14px var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .studio-menu-job span {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
 }
 
 .studio-menu-job-state {

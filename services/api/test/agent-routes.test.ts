@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
-import { isAgentRoute } from '../src/app/agent-routes.js';
+import { isAgentRoute, isQaPreviewRead } from '../src/app/agent-routes.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 import * as jobs from '../src/jobs/routes.js';
 import * as chat from '../src/build-chat/routes.js';
@@ -121,13 +121,7 @@ describe('agent route session boundary', () => {
   it('rejects anonymous users and players on each mounted agent route', async () => {
     const deps = makeDeps();
     installUsers(deps, [
-      {
-        kind: 'user',
-        userId: 'player',
-        capability: 'player',
-        platformRole: 'none',
-        email: 'player@example.test',
-      },
+      { kind: 'user', userId: 'player', capability: 'player', platformRole: 'none', email: 'player@example.test' },
     ]);
     const { app } = await makeApp(deps);
     const routes = app.routes.filter(
@@ -137,7 +131,9 @@ describe('agent route session boundary', () => {
     for (const { method, path } of routes) {
       const url = path.replace(/:[A-Za-z0-9_]+/gu, 'sample');
       expect((await app.request(url, { method })).status, `${method} ${path}`).toBe(401);
-      expect((await app.request(url, { method, headers: asUser('player') })).status, `${method} ${path}`).toBe(403);
+      /* A player may read previews of a game they can play (Kevin 2026-12-17); this game does not exist. */
+      const player = await app.request(url, { method, headers: asUser('player') });
+      expect(player.status, `${method} ${path}`).toBe(isQaPreviewRead(url, method) ? 404 : 403);
     }
   }, 60_000);
 

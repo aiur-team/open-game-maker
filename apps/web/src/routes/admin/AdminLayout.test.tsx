@@ -332,12 +332,13 @@ it('lets an open outbox navigate between its list and detail during a temporary 
   }
 });
 
-it('links to mail and repository imports below All agents on People', async () => {
+it('links to mail, Resources and repository imports below All agents on People', async () => {
   const router = renderAdmin();
   const tools = screen.getByRole('navigation', { name: 'Admin tools' });
   expect(Array.from(tools.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
     '/all/activity',
     '/admin/mail',
+    '/admin/resources',
     '/admin/import',
   ]);
   expect(screen.getAllByRole('link', { name: 'All agents' })).toHaveLength(1);

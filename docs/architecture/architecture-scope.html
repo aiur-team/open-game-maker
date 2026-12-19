@@ -153,7 +153,7 @@ footer { font-size: 14px; color: var(--muted); display: grid; gap: 6px; }
   <div class="col"><p class="eyebrow">Needs Kevin</p><h2 id="s-decisions">Decisions waiting on you</h2></div>
   <div class="sheet">
     <div class="decisions">
-      <div class="decision"><p class="q">Can friends outside the family be invited in V1?</p><p class="rec"><b>Recommend:</b> family only until the lawyer review, then open to friends. The plan already requires that review before anyone outside the family joins.</p></div>
+      <div class="decision"><p class="q">Can friends outside the household be invited in V1?</p><p class="rec"><b>Recommend:</b> household only until the lawyer review, then open to friends. The plan already requires that review before anyone outside the family joins.</p></div>
       <div class="decision"><p class="q">How much of branching ships in V1?</p><p class="rec"><b>Recommend:</b> a branch-aware data model plus basic screens (new version, switch, play either, voice-guided merge). Retrofitting branches later touches every subsystem.</p></div>
       <div class="decision"><p class="q">Publish from any version, or only from main?</p><p class="rec"><b>Recommend:</b> only from main after a merge, so there's one published line.</p></div>
       <div class="decision"><p class="q">How does the build allowance work?</p><p class="rec"><b>Recommend:</b> a daily allocation per member set by an admin, reset at local midnight, shown to creators as a friendly unit with a bar (never dollars).</p></div>
@@ -261,8 +261,8 @@ flowchart LR
   <div class="diagram">
 <pre class="mermaid">
 erDiagram
-  FAMILY ||--o{ MEMBER : has
-  MEMBER ||--o{ GAME : owns
+  ACCOUNT ||--o{ GAME : owns
+  ACCOUNT }o--o{ GAME : "Hide, Play or Edit access"
   GAME ||--o{ BRANCH : "has versions"
   BRANCH ||--o{ DESIGN_TXN : "edit log"
   BRANCH ||--o{ BUILD : builds
@@ -327,7 +327,7 @@ erDiagram
       <li>Sandboxed from day one. Untrusted code never sees secrets.</li>
       <li>No spending without Kevin's explicit approval.</li>
       <li>Tools need at least 1k GitHub stars unless an exception is approved.</li>
-      <li>Not legal advice. A lawyer reviews before any outside family joins.</li>
+      <li>Not legal advice. A lawyer reviews before anyone outside the household joins.</li>
     </ul>
   </div>
 </section>
@@ -388,7 +388,7 @@ const FEATURES = [
   { g: 'Multiplayer', n: 'First-class online multiplayer', ver: 'V1', st: 'decided', one: 'Play together over the network, each with your own controls and view.',
     d: ['A generic Colyseus room run by the platform, with no game code on the server; the owner\'s sandboxed browser runs the simulation.', 'Each player reads only their own devices, has their own camera and HUD, and never sees others\' controls.', 'Rooms are pinned to a version and build; reconnection within a time window.', 'Fine for co-op and friendly play; not cheat-proof (competitive play would need server-side simulation later).'], src: 'C2 §6 · A7 R12' },
   { g: 'Multiplayer', n: 'Easy invites', ver: 'V1', st: 'decided', one: 'Share a link; friends sign in and land straight in the game.',
-    d: ['Room-scoped, expiring, revocable grants.', 'Every friend must be on the operator allow-list in V1.', 'Inviting people outside the family depends on the lawyer review.'], src: 'C2 §6' },
+    d: ['Room-scoped, expiring, revocable grants.', 'Every friend must be on the operator allow-list in V1.', 'Inviting people outside the household depends on the lawyer review.'], src: 'C2 §6' },
   { g: 'Multiplayer', n: 'Watch the editor live', ver: 'V1', st: 'decided', one: 'Players without editor access see exactly what the editor is changing, as it happens.',
     d: ['Watchers receive the same design transaction stream the editor saves, plus the editor\'s cursor, selection and camera.', 'Follow the editor\'s camera or look around freely.', 'Private panels (prompts, budgets, admin) never reach watchers.', 'Pressing Play drops everyone into gameplay at once.'], src: 'C2 §6 · B7 §9' },
   { g: 'Multiplayer', n: 'Split screen, shared editing, competitive rooms', ver: 'V2', st: 'working', one: 'Same-device multiplayer, more than one editor at once, server-side simulation.', d: ['Server-authoritative rooms cost about $50 per vCPU-month while live.'], src: 'Release plan V2 · A7' },
@@ -413,7 +413,7 @@ const FEATURES = [
 
   // Accounts, admin and money
   { g: 'Accounts, admin and money', n: 'Sign-in', ver: 'V1', st: 'decided', one: 'Email is required as the recovery path, plus passkey and Google.', d: ['Passkey and Google both recommended (the method is still a working choice).', 'The operator allow-list controls admission; there is no age screen.'], src: 'Release plan V1 · B10' },
-  { g: 'Accounts, admin and money', n: 'Families, admins and invites', ver: 'V1', st: 'decided', one: 'An owner and admins, peer admin management, member invites, invite-only play.', d: ['Admins cannot take over another adult\'s game.'], src: 'Release plan V1' },
+  { g: 'Accounts, admin and money', n: 'Accounts and per-game access', ver: 'V1', st: 'decided', one: 'Player, maker and admin accounts from the allow list; each game sets Hide, Play or Edit per person.', d: ['Anyone with Play access plays the game\'s releases and previews.'], src: 'Release plan V1' },
   { g: 'Accounts, admin and money', n: 'Spending limits and build slots', ver: 'V1', st: 'decided', one: 'Admins set every spending limit; default concurrency is 1 new game + 3 edits.', d: ['Money is reserved per job from a p80 estimate; jobs pause at 1× and stop at the hard cap.', 'Rolling-window caps per family plus one platform-wide cap.'], src: 'B8 §5 · decision log' },
   { g: 'Accounts, admin and money', n: 'Admin UI', ver: 'V1', st: 'working', one: 'Membership, invites, budgets, concurrency and game oversight.', d: ['Oversight means listing and abuse handling, not editing others\' games.'], src: 'Release plan V1' },
   { g: 'Accounts, admin and money', n: 'Build analytics for admins', ver: 'V1', st: 'decided', one: 'Fine-grained build history: how long animation, playtesting, level building and so on took.',

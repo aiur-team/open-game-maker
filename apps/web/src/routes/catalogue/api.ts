@@ -130,8 +130,9 @@ export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
   return catalogueMediaUrl(path);
 }
 
+/** The short intake clip plays before the original, so browsing never streams a full file when a clip exists (#3443). */
 export function audioSource(asset: Asset): string | undefined {
-  return catalogueMediaUrl(asset.previews.source ?? asset.previews.loop ?? asset.previews.clip);
+  return catalogueMediaUrl(asset.previews.loop ?? asset.previews.clip ?? asset.previews.source);
 }
 
 /** Peaks are small server-generated metadata, never a browser-side audio decode. */

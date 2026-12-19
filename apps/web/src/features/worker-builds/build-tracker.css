@@ -17,7 +17,7 @@
 }
 .worker-tracker-panel h2 {
   margin: 0;
-  font: 700 17px var(--display);
+  font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 .worker-tracker-bar {
   display: block;
@@ -59,7 +59,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 5px;
-  font: 600 14px var(--display);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) var(--display);
 }
 .worker-tracker-list li > a {
   display: block;
@@ -68,7 +68,7 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 700 14px var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--display);
   text-align: left;
   text-decoration: none;
 }
@@ -165,7 +165,7 @@
   border-radius: 999px;
   background: var(--paper-2);
   color: var(--ink);
-  font: 700 13px var(--display);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--display);
   text-decoration: none;
 }
 .ticket-detail-chips > a[target='_blank'] .icon {
@@ -174,13 +174,13 @@
 }
 .ticket-detail-summary {
   margin: 0 0 8px;
-  font: 600 15px/1.45 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.45 var(--body);
 }
 .ticket-detail-activity,
 .ticket-detail-timeline time,
 .ticket-detail-media figcaption {
   color: var(--muted);
-  font: 800 12px var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) var(--body);
 }
 .ticket-detail-activity {
   margin: 0 0 8px;
@@ -222,13 +222,13 @@
   gap: 2px;
   padding-top: 8px;
   border-top: 2px dashed var(--rule);
-  font: 700 14px var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--display);
 }
 .ticket-detail-timeline blockquote {
   margin: 2px 0 0;
   padding-left: 10px;
   border-left: 3px solid var(--green-b);
-  font: italic 600 14px var(--body);
+  font: italic 600 calc(14px * var(--ogm-text-scale, 1)) var(--body);
   overflow-wrap: anywhere;
 }
 .worker-tracker-bar {
@@ -242,7 +242,7 @@
   background: transparent;
   animation: none;
   color: var(--ink);
-  font: 700 11px/16px var(--body);
+  font: 700 calc(11px * var(--ogm-text-scale, 1))/calc(16px * var(--ogm-text-scale, 1)) var(--body);
   text-align: center;
 }
 .worker-tracker-bar > .worker-tracker-indeterminate {

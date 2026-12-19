@@ -29,13 +29,9 @@ export async function checkAppRoute(
   const routes = {
     activity: {
       path: '/all/activity',
-      reads: [
-        `/api/v1/jobs?gameId=${game}`,
-        `/api/v1/games/${game}/workers`,
-        `/api/v1/games/${game}/tickets/completed`,
-        `/api/v1/games/${game}/review-rounds`,
-      ],
-      ready: '.activity-content .activity-card:not(.activity-error)',
+      // Workers and completed tickets come from the aiur tracker, which can be off; the screen still loads without them.
+      reads: [`/api/v1/jobs?gameId=${game}`, `/api/v1/games/${game}/review-rounds`],
+      ready: '.activity-content .activity-card:not(.activity-error), .activity-content .ogm-glass-empty-state',
     },
     energy: {
       path: '/settings/energy',
