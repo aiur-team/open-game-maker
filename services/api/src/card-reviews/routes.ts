@@ -4,7 +4,7 @@ import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import type { ApiBindings } from '../app/types.js';
 import { instanceOwner } from '../commands/core.js';
-import { answerCard, findOpenCard, listCardCommands } from './commands.js';
+import { answerCard, findCard, listCardCommands } from './commands.js';
 
 export const prefix = '/api/v1';
 
@@ -22,7 +22,8 @@ export default new Hono<ApiBindings>()
   .use('/core/commands/:id/answer', async (c, next) => {
     if (c.req.method !== 'POST') return next();
     instanceOwner(c);
-    const card = await findOpenCard(c.get('deps'), c.req.param('id'));
-    // Not an open card: an aiur Command (or an answered card, which aiur's handler refuses as not found).
-    return card ? answerCard(c, card) : next();
+    const found = await findCard(c.get('deps'), c.req.param('id'));
+    if (!found) return next();
+    // Already delivered: a repeated send (a double tap, a lost reply) gets the same answer and posts nothing.
+    return found.state === 'answered' ? c.json({ delivered: true }) : answerCard(c, found.card);
   });

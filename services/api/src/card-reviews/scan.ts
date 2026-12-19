@@ -6,6 +6,7 @@ import type { CommandOption } from '@ogm/contracts';
 import sharp from 'sharp';
 
 import type { AppDeps } from '../app/types.js';
+import { MAX_AIUR_IMAGE_BYTES, MAX_AIUR_MEDIA_BYTES } from '../commands/aiur-media.js';
 import { CardFile, cardId, cardOptions, type Card } from './card.js';
 
 // The relay's card folders on the host (`assets-local/review/pr-looks`). Unset leaves the app with no cards.
@@ -14,8 +15,6 @@ export const cardsDir = (): string | undefined => loadEnv('api', cardsEnvSpec).O
 
 // Only recent rounds are live; older folders are history the relay keeps.
 export const cardLimits = { maxAgeMs: 14 * 24 * 60 * 60_000, maxCards: 40, cardBytes: 256 * 1024 };
-const MAX_MEDIA_BYTES = 250 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const FALLBACK = { width: 640, height: 360 };
 const KINDS: Record<string, { kind: 'image' | 'video' | 'audio'; mime: string }> = {
   '.png': { kind: 'image', mime: 'image/png' },
@@ -90,11 +89,36 @@ export async function readCards(dir: string, now = Date.now()): Promise<Card[]> 
 
 type Stored = { hash: string; kind: 'image' | 'video' | 'audio'; width?: number; height?: number };
 const copies = new WeakMap<AppDeps, Map<string, Promise<Stored>>>();
+// One copy at a time: a clip can be large, and a page of cards must not read them all into memory at once.
+const queues = new WeakMap<AppDeps, Promise<unknown>>();
+// A read waits this long for a copy; one still running leaves its option without media until a later read.
+export const cardMediaTiming = { inboxWaitMs: 3_000, retryAfterMs: 5 * 60_000 };
+
+function queued<T>(deps: AppDeps, run: () => Promise<T>): Promise<T> {
+  const next = (queues.get(deps) ?? Promise.resolve()).then(run, run);
+  queues.set(
+    deps,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+async function withinWait<T>(pending: Promise<T>): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), cardMediaTiming.inboxWaitMs);
+  });
+  try {
+    return await Promise.race([pending, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function copy(deps: AppDeps, folder: string, path: string): Promise<Stored> {
   const type = KINDS[extname(path).toLowerCase()];
   if (!type) throw new Error('unsupported card media');
-  const bytes = await readInside(folder, path, type.kind === 'image' ? MAX_IMAGE_BYTES : MAX_MEDIA_BYTES);
+  const bytes = await readInside(folder, path, type.kind === 'image' ? MAX_AIUR_IMAGE_BYTES : MAX_AIUR_MEDIA_BYTES);
   const meta = type.kind === 'image' ? await sharp(bytes).metadata() : undefined;
   const ref = await deps.blobStore.put(bytes, type.mime);
   return { hash: ref.hash, kind: type.kind, width: meta?.width, height: meta?.height };
@@ -117,15 +141,17 @@ export async function cardMedia(
       const key = `${card.id}\n${path}`;
       let pending = byKey.get(key);
       if (!pending) {
-        pending = copy(deps, folder, path);
+        pending = queued(deps, () => copy(deps, folder, path));
         byKey.set(key, pending);
         pending.catch((error: unknown) => {
-          byKey.delete(key);
+          // Remembered for a while, so a file that cannot be copied is not re-read on every poll.
+          setTimeout(() => byKey.delete(key), cardMediaTiming.retryAfterMs).unref();
           deps.log({ event: 'review_card_media_failed', card: card.id, error: (error as Error).name });
         });
       }
       try {
-        const stored = await pending;
+        const stored = await withinWait(pending);
+        if (!stored) return;
         resolved.set(path, {
           url: await sign(stored.hash),
           width: stored.width ?? FALLBACK.width,

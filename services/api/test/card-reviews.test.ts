@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answerText, cardOptions, type CardFile } from '../src/card-reviews/card.js';
+import { cardMediaTiming } from '../src/card-reviews/scan.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 // Kevin reviews worker rounds in the Claude-app relay today; the in-app Reviews screen must show the same `card.json`
@@ -47,42 +48,49 @@ async function fixture() {
   const secret = mkdtempSync(join(tmpdir(), 'review-cards-secret-'));
   writeFileSync(join(secret, 'secret.png'), await png(10, 10));
   symlinkSync(join(secret, 'secret.png'), join(dir, 'core-3441-r1', 'leak.png'));
-  card(dir, 'og-closed', { title: 'Merged round', repo: 'o/games', ticket: 9, media: [] });
-  card(dir, 'og-old', { title: 'Two weeks ago', repo: 'o/games', ticket: 10 }, 30);
+  card(dir, 'og-closed', { title: 'Merged round', repo: 'instance/games', ticket: 9, media: [] });
+  card(dir, 'og-old', { title: 'Two weeks ago', repo: 'instance/games', ticket: 10 }, 30);
+  // A card's repo is a worker's word: one naming a repository outside this instance is never shown or answered.
+  card(dir, 'foreign', { title: 'Elsewhere', repo: 'someone/else', ticket: 12 });
   card(dir, 'broken', '{not json');
-  card(dir, 'escape', { title: 'Escape', repo: 'o/games', ticket: 11, media: [{ file: '../x.png' }] });
+  card(dir, 'escape', { title: 'Escape', repo: 'instance/games', ticket: 11, media: [{ file: '../x.png' }] });
   return dir;
 }
 
-function runnerFor(deps: ReturnType<typeof makeDeps>) {
+function runnerFor(deps: ReturnType<typeof makeDeps>, readFails = false) {
   const events = createWorkEventLog(deps.db);
   const message = vi.fn(async (ref: WorkRef, text: string, key: string) => {
     events.record(ref, 'message.posted', { key, text });
     return { ref, key, generation: 1, applied: true, at: new Date().toISOString() };
   });
-  const read = vi.fn(async (ref: WorkRef): Promise<WorkFacts> => ({
-    state: ref.issue === 9 ? 'closed' : 'in_progress',
-    held: false,
-    blocked: false,
-    reasons: [],
-    updatedAt: new Date().toISOString(),
-  }));
+  const read = vi.fn(async (ref: WorkRef): Promise<WorkFacts> => {
+    if (readFails) throw new Error('GitHub is down');
+    return {
+      state: ref.issue === 9 ? 'closed' : 'in_progress',
+      held: false,
+      blocked: false,
+      reasons: [],
+      updatedAt: new Date().toISOString(),
+    };
+  });
   const runner: WorkRunner = { file: vi.fn(), start: vi.fn(), cancel: vi.fn(), message, read };
   deps.registry.workRunner = runner;
   return { message };
 }
 
-async function setup() {
+async function setup(readFails = false) {
   vi.stubEnv('OGM_REVIEW_CARDS_DIR', await fixture());
+  cardMediaTiming.inboxWaitMs = 120_000;
   const deps = makeDeps();
   deps.config.aiurEnabled = false;
+  deps.config.coreRepo = { owner: 'its-everdred', name: 'open-game-maker' };
   deps.config.instanceOwnerId = ids.owner;
   installUsers(deps, [
     { kind: 'user', userId: ids.owner, platformRole: 'none', capability: 'creator', email: 'o@example.test' },
     { kind: 'user', userId: ids.other, platformRole: 'none', capability: 'creator', email: 'c@example.test' },
   ]);
   deps.registry.coreAiurClients = [];
-  const { message } = runnerFor(deps);
+  const { message } = runnerFor(deps, readFails);
   const { app } = await makeApp(deps);
   return { app, message };
 }
@@ -164,9 +172,40 @@ describe('relay review cards in the app without aiur', () => {
     expect(text).toContain('Done');
 
     expect(await list()).toEqual([]);
-    // An answered card is no longer a card: the id falls through to aiur's Command route, switched off here.
-    expect((await answer(ids.owner, body)).status).toBe(409);
+    // A repeated send (a double tap, a lost reply) gets the same answer and posts nothing.
+    const again = await answer(ids.owner, body);
+    expect([again.status, await again.json()]).toEqual([200, { delivered: true }]);
     expect(message).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('relay review cards when something fails', () => {
+  const list = async (app: Awaited<ReturnType<typeof setup>>['app']) =>
+    (await (await app.request('/api/v1/me/core-commands', { headers: asUser(ids.owner) })).json()) as {
+      commands: Listed[];
+      targetsUnavailable: boolean;
+    };
+
+  it('keeps the card open when delivery fails, so the creator can send again', async () => {
+    const { app, message } = await setup();
+    message.mockRejectedValueOnce(new Error('GitHub is down'));
+    const [round] = (await list(app)).commands;
+    const answer = () =>
+      app.request(`/api/v1/core/commands/${round!.decision_id}/answer`, {
+        method: 'POST',
+        headers: { ...asUser(ids.owner), 'content-type': 'application/json' },
+        body: JSON.stringify({ option_id: 'm1', version: 1, review: { likes: ['m1'], dislikes: [] } }),
+      });
+    expect((await answer()).status).toBe(503);
+    expect((await list(app)).commands.map((command) => command.decision_id)).toEqual([round!.decision_id]);
+    expect((await answer()).status).toBe(200);
+    expect((await list(app)).commands).toEqual([]);
+  });
+
+  it('reports an incomplete list, not an empty inbox, when tickets cannot be read', async () => {
+    const { app } = await setup(true);
+    const page = await list(app);
+    expect([page.commands, page.targetsUnavailable]).toEqual([[], true]);
   });
 });
 
