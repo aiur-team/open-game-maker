@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 700 14px/1.2 var(--ogm-font-body);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
 }
 .ogm-map-summary img {
   width: 96px;

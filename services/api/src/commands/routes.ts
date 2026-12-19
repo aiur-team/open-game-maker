@@ -22,7 +22,7 @@ import coreRoutes from './core.js';
 import missingMediaRoutes from './missing-media.js';
 import { isForCreator } from '../job-commands/correlate.js';
 import { findGameCommand, listCreatorCommands, listGameCommandPage, listProductQuestions } from './list.js';
-import { gameTicketFilter } from './scope.js';
+import { aiurOff, gameTicketFilter } from './scope.js';
 import {
   beginReviewAnswer,
   bindReviewEpisode,
@@ -146,7 +146,7 @@ export default new Hono<ApiBindings>()
       c.get('deps').log,
       c.get('deps').reviewLogPath,
     );
-    return c.json(page);
+    return c.json(aiurOff(c.get('deps')) ? { ...page, source: 'off' as const } : page);
   })
   .get('/me/commands', async (c) => {
     requireCommandOwner(c);
@@ -183,7 +183,7 @@ export default new Hono<ApiBindings>()
     }
     // A game with no daemon row has no aiur instance to answer to; that is a conflict, not a server error.
     const client = await deps.aiurClientForGame(game.id).catch((error: unknown) => {
-      if (error instanceof HttpError) throw new HttpError(409, 'daemon_not_found');
+      if (error instanceof HttpError) throw new HttpError(409, aiurOff(deps) ? 'aiur_off' : 'daemon_not_found');
       throw error;
     });
     // The Command aiur holds is read first: a review answer is checked against its cards, so a client cannot name a
