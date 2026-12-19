@@ -57,7 +57,7 @@ describe('build chat to the work runner', () => {
 
   // Review #5: a GitHub call that never answers must fail the attempt, not hold every later message behind it.
   it('times out a hung runner post and retries it under the same key', async () => {
-    const hung = vi.fn((_ref: WorkRef, _text: string, _key: string) => new Promise<never>(() => undefined));
+    const hung = vi.fn<WorkRunner['message']>(() => new Promise<never>(() => undefined));
     const { deps, post } = setup();
     const mirror = createMirror({
       sqlite: deps.sqlite,
