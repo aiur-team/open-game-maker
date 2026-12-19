@@ -1,5 +1,4 @@
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
@@ -7,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ExecutorConversation } from '../src/executor-thread/answer.js';
 import { NOT_DELIVERED } from '../src/executor-thread/ogm-thread.js';
+import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps } from './helpers.js';
 
 // #3431: with aiur off the pinned chat bar and the Executor thread got `source: off` (and 502s before #3448), so a
@@ -16,14 +16,14 @@ const ids = {
   owner: 'u_34310000-0000-4000-8000-000000000001',
   other: 'u_34310000-0000-4000-8000-000000000002',
 };
-const element = { component: 'GameCard', label: 'Blobs', viewport: '390x844', build: 'web-abc' };
+const element = { component: 'GameCard', label: 'Blobs', viewport: '390x844@3x', build: 'web-abc' };
 type Page = { messages: { pos: number; role: string; text: string; request_id: number | null }[] };
 
 function setup(answer?: ExecutorConversation['answer'], inbox: string | null = 'inbox.txt') {
   const deps = makeDeps();
   deps.config.aiurEnabled = false;
   deps.config.instanceOwnerId = ids.owner;
-  const dir = mkdtempSync(join(tmpdir(), 'ogm-3431-'));
+  const dir = testTempDir('ogm-3431-');
   if (inbox) deps.config.executorInbox = join(dir, inbox);
   installUsers(deps, [
     { kind: 'user', userId: ids.owner, platformRole: 'none', capability: 'creator', email: 'o@example.test' },
@@ -51,7 +51,7 @@ async function messages(app: Awaited<ReturnType<typeof makeApp>>['app'], after =
 const inboxLines = (path: string | undefined) =>
   path && existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n') : [];
 
-describe('the Executor thread while aiur is off', () => {
+describe('the Executor thread while aiur is off: answers and handoffs', () => {
   it('answers "hi" at once, keeps it across a reload, and hands nothing to the Executor', async () => {
     const { deps, model, inbox } = setup(async (_question, charge) => {
       charge(1200);
@@ -91,7 +91,7 @@ describe('the Executor thread while aiur is off', () => {
     expect(sent.status).toBe(202);
     const [line] = inboxLines(inbox);
     expect(line).toMatch(
-      /^\d{4}-\d\d-\d\dT\d\d:\d\dZ chat 1 make this bigger \[Sent from Open Game Maker: screen \/games, element GameCard "Blobs", viewport 390x844, web build web-abc\]$/u,
+      /^\d{4}-\d\d-\d\dT\d\d:\d\dZ chat 1 make this bigger \[Sent from Open Game Maker: screen \/games, element GameCard "Blobs", viewport 390x844@3x, web build web-abc\]$/u,
     );
     expect((await messages(app)).at(-1)?.text).toBe('Got it. I passed this on to the Executor.');
     expect(deps.db.select().from(schema.executorMessages).all()[0]?.deliveredAt).toBeTruthy();
@@ -142,7 +142,9 @@ describe('the Executor thread while aiur is off', () => {
     expect(inboxLines(inbox)).toHaveLength(1);
     expect((await messages(app)).at(-1)?.text).toBe('I passed this on to the Executor.');
   });
+});
 
+describe('the Executor thread while aiur is off: access, Executor replies and media', () => {
   it('only the instance owner may send', async () => {
     const { deps } = setup(async () => ({ reply: 'x', handoff: false }));
     const { app } = await makeApp(deps);
@@ -183,10 +185,11 @@ describe('the Executor thread while aiur is off', () => {
     const url = `/api/v1/me/executor/thread/attachments/${upload_id}`;
     expect((await app.request(url, { headers: asUser(ids.owner) })).status).toBe(404);
     const attachments = [{ upload_id, kind: 'screenshot', mime_type: 'image/png' }];
-    await app.request(
+    const sent = await app.request(
       '/api/v1/me/executor/thread/messages',
       send({ text: 'this one', client_request_id: 'c9', context: { element }, attachments }),
     );
+    expect(sent.status).toBe(202);
     const served = await app.request(url, { headers: asUser(ids.owner) });
     expect([served.status, served.headers.get('content-type')]).toEqual([200, 'image/png']);
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
