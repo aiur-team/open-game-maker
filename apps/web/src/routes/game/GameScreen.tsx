@@ -32,7 +32,6 @@ import {
   getEditorPreviews,
   getEditorStage,
   getPreviewDesign,
-  getScenerySource,
   postAnalyticsEvent,
   requestArtifactAccess,
   requestSceneGrant,
@@ -42,6 +41,7 @@ import {
   type PublishedRelease,
 } from '../../features/editor/api';
 import { EditorChrome } from '../../features/editor/EditorChrome';
+import { loadScenerySource, NO_SCENERY_SOURCE } from './scenery-source';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
@@ -651,14 +651,14 @@ export function GameScreen({
       : undefined;
   const scenerySource = useQuery({
     queryKey: ['scenery-source', gameId, jobBranch, paletteBuildId],
-    queryFn: () =>
-      paletteBuildId ? getScenerySource(gameId, jobBranch, paletteBuildId) : getScenerySource(gameId, jobBranch),
+    queryFn: () => loadScenerySource(gameId, jobBranch, paletteBuildId),
     enabled:
       gameId !== '' &&
       ((noBuild && !waitingForPreview && !waitingForStage && !activePreview) ||
         (mode === 'edit' && (!!frameState.manifest?.capabilities.includes('scenery') || hasPaletteAssetIds))),
     retry: false,
-    refetchInterval: noBuild && !activePreview ? 30_000 : false,
+    /* A game with no checkout never gains scenery by polling. */
+    refetchInterval: (query) => (noBuild && !activePreview && query.state.data !== NO_SCENERY_SOURCE ? 30_000 : false),
   });
   const hasScenery =
     (scenerySource.data?.scene.items.length ?? 0) > 0 ||
