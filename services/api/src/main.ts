@@ -9,7 +9,6 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-
 import { createAdaptorServer } from '@hono/node-server';
 import { FsBlobStore } from '@ogm/blob-store';
 import { createAiurClient } from '@ogm/aiur-client';
@@ -53,7 +52,9 @@ import { markPaused, markRunning } from './jobs/spend-cap.js';
 import { markJobTerminal } from './jobs/terminal.js';
 import { createDecisionWaitPoller } from './decision-waits/poller.js';
 import { createReviewSync } from './review-rounds/runner.js';
-import { reviewDeliveryTick } from './commands/review-delivery.js';
+import { startTaskRetirementSweep, ticketOpenForReminder } from './review-rounds/task-retirement.js';
+import { startReviewDeliveryTimer } from './review-rounds/delivery-timer.js';
+import { reviewDeliveryGuards } from './review-rounds/delivery-source.js';
 import { reconcileAdvances } from './commands/advance.js';
 import { recordReconcileHeartbeat } from './review-rounds/heartbeat.js';
 import { createReadyReviewNotifier, startReadyReviewNotifier } from './review-rounds/ready-notifications.js';
@@ -290,6 +291,7 @@ const stopPlannerTerminals = plannerTerminals.start();
 const stopEstimateRefinement = startEstimateRefinement({ db, events: deps.events, log });
 const stopAppCheckQueue = startAppCheckQueue(deps);
 const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
+const stopTaskRetirements = startTaskRetirementSweep(deps);
 // Tickets parked on a decision start as soon as it is answered, with no Executor step (#680).
 const syncReviewRounds = createReviewSync({
   db,
@@ -306,6 +308,7 @@ const syncReviewRounds = createReviewSync({
   },
   settlePreviewDismissal: (gameId, ticket, buildId, at) => settlePreviewDismissal(deps, gameId, ticket, buildId, at),
   backgroundDeliveries: true,
+  ...reviewDeliveryGuards(deps),
   issues: reviewIssues,
   log,
 });
@@ -395,6 +398,7 @@ resourceMailTimer.unref();
 const reviewNotifications = startReadyReviewNotifier(
   createReadyReviewNotifier(deps, {
     deliver: (notification) => getNotifyRuntime(deps).deliverStored(notification, { retryFailures: true }),
+    canNotify: (gameId, ticket) => ticketOpenForReminder(deps, `game:${gameId}`, ticket),
   }),
   Math.max(30_000, env.OGM_COMMAND_POLL_MS),
   log,
@@ -424,12 +428,8 @@ const aiur = startAiurLoops(aiurOn, {
   intake: () => (intake.start(), intake),
   feed: startFeed,
   usageReconciler: startUsage,
-  reviewDelivery: () => every(reviewDeliveryTick(deps), env.OGM_COMMAND_POLL_MS),
-  executorNotify: () =>
-    every(
-      executorNotifyTick(deps, (notification) => getNotifyRuntime(deps).deliverStored(notification)),
-      30_000,
-    ),
+  reviewDelivery: () => ({ stop: startReviewDeliveryTimer(deps, env.OGM_COMMAND_POLL_MS) }),
+  executorNotify: () => every(executorNotifyTick(deps), 30_000),
   decisionWaits: () => (decisionWaits.start(env.OGM_COMMAND_POLL_MS), decisionWaits),
 });
 if (!aiurOn) log({ event: 'aiur_off' });
@@ -472,6 +472,7 @@ process.once('SIGTERM', () => {
       stopPlannerTerminals();
       stopEstimateRefinement();
       stopBuildSweep();
+      stopTaskRetirements();
       qaReportDelivery.stop();
       aiur.decisionWaits?.stop();
       aiur.reviewDelivery?.stop();

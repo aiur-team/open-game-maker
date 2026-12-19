@@ -3,16 +3,19 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
+import { deliverySourceMatches } from '../../src/review-rounds/delivery-source.js';
 import { answerRound, postRound } from '../../src/review-rounds/store.js';
 import { GAME, seedDesignGame } from '../design-decisions/fixtures.js';
 import { makeDeps } from '../helpers.js';
 import { asUser } from '../helpers.js';
 import { ids, world } from '../builds/fixtures.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
+import { configured } from '../commands/review-delivery-fixtures.js';
 
 it('retries a dismissed verdict until the worker message is confirmed', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
+  configured(deps, GAME);
   postRound(deps.db, {
     id: 'round',
     gameId: GAME,
@@ -48,6 +51,7 @@ it('retries a dismissed verdict until the worker message is confirmed', async ()
     db: deps.db,
     issues,
     clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: (source, repo, daemon) => deliverySourceMatches(deps, source, repo, daemon),
     log: () => {},
     now: () => clock,
   });

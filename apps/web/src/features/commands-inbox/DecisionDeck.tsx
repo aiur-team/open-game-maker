@@ -111,7 +111,8 @@ export function DecisionDeck({
       </GlassOrb>
       <div className="decision-deck-body" data-decision-pending={!done && !isReviewDeck(current) ? '' : undefined}>
         <p className="commands-inbox-question">{withoutLinks(current.question)}</p>
-        {done && choice?.key === keyOf(current) && <GlassStatus tone="done">Picked {choice.label}</GlassStatus>}
+        {current.ticket && <p>Ticket {current.ticket}</p>}
+        {done && choice?.key === keyOf(current) && <GlassStatus tone="done">{choice.label}</GlassStatus>}
         {isReviewDeck(current) ? (
           <ReviewDeck
             key={keyOf(current)}

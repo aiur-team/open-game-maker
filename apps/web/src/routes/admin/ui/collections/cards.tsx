@@ -7,9 +7,26 @@ import {
   GlassScrollParallax,
   GlassStatus,
   GlassTag,
+  GlassTaskBack,
+  GlassTaskCard,
+  GlassTaskMenu,
+  GlassTaskPast,
 } from '../../../../components/glass';
 import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
 import { lib, Row, type Collection } from './shared';
+
+// GlassTaskKindTile, Scope, Message, Loading and Toast are shown on the Tasks screen itself.
+const TASK_PARTS = [
+  'GlassTaskBack',
+  'GlassTaskCard',
+  'GlassTaskKindTile',
+  'GlassTaskLoading',
+  'GlassTaskMenu',
+  'GlassTaskMessage',
+  'GlassTaskPast',
+  'GlassTaskScope',
+  'GlassTaskToast',
+];
 
 export const CARDS_COLLECTION: Collection = {
   id: 'cards',
@@ -100,6 +117,35 @@ export const CARDS_COLLECTION: Collection = {
       material: 'glass',
       demo: () => (
         <GlassActivityBanner endIcon={<Icon name="caretRight" />}>Building Goblin Cellar</GlassActivityBanner>
+      ),
+    },
+    {
+      id: 'glass-task-parts',
+      name: 'Tasks screen parts',
+      status: 'use',
+      rule: 'Only for the Tasks screen (AppTaskScopes board): rows, earlier rounds, header orbs, scope switch, messages and the dismiss toast. Wrap them in .task-screen.',
+      importLine: lib(...TASK_PARTS),
+      exports: [...TASK_PARTS],
+      material: 'glass',
+      demo: () => (
+        <div className="task-screen">
+          <Row>
+            <GlassTaskBack aria-label="Back" />
+            <GlassTaskMenu aria-label="Menu" percent={40} badge={1} />
+          </Row>
+          <GlassTaskCard
+            kind="Image"
+            question="Which bend reads better?"
+            game="Dusk Helm"
+            age="5m"
+            meta="Round 3"
+            openLabel="Open task"
+            onOpen={() => {}}
+            dismissLabel="Dismiss task"
+            onDismiss={() => {}}
+          />
+          <GlassTaskPast question="Which way should the road bend?" verdict="Picked B" when="Round 2 · 2d" />
+        </div>
       ),
     },
   ],

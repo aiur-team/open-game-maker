@@ -8,7 +8,7 @@ const SKILLS = fileURLToPath(new URL('../../../skills/', import.meta.url));
 const read = (path: string) => readFileSync(join(SKILLS, path), 'utf8');
 // Workers only open a vendored skill the prompt names exactly; a bare `vendor/threejs` was loaded almost never (#658).
 const exactRefs = (text: string) =>
-  [...text.matchAll(/`(?:\.claude\/skills\/)?(vendor\/[a-z]+\/[a-z0-9-]+\/SKILL\.md)`/gu)].map((m) => m[1]!);
+  [...text.matchAll(/`(?:\.claude\/skills\/)?(vendor\/[a-z-]+\/[a-z0-9-]+\/SKILL\.md)`/gu)].map((m) => m[1]!);
 const bareRefs = (text: string) =>
   [...text.matchAll(/`(?:\.claude\/skills\/)?(vendor\/[a-z0-9/-]+)`/gu)].map((m) => m[1]!);
 
@@ -36,7 +36,12 @@ describe('recommended vendored skills', () => {
       'role:visual': ['gamedev/game-ui-ux', 'threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
       'role:gameplay': ['gamedev/game-feel', 'gamedev/input-systems', 'phaser/input-keyboard-mouse-touch'],
       'role:audio': ['gamedev/audio-design', 'phaser/audio-and-sound'],
-      'role:game-design': ['gamedev/prototype-fast', 'gamedev/level-design'],
+      'role:game-design': [
+        'gamedev/prototype-fast',
+        'gamedev/level-design',
+        'gamedev-craft/gamedev-craft-vertical-slice',
+      ],
+      'role:qa': ['gamedev-craft/gamedev-craft-shipping', 'gamedev-craft/gamedev-craft-vertical-slice'],
       'role:combat': ['gamedev/game-feel', 'gamedev/physics-tuning', 'phaser/physics-arcade'],
       'role:progression': ['gamedev/save-systems', 'gamedev/procedural-gen'],
       'role:setting': ['gamedev/level-design', 'phaser/tilemaps'],

@@ -10,12 +10,17 @@ import {
   settlePreviewDismissal,
 } from '../../src/previews/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
+import { deliverySourceMatches } from '../../src/review-rounds/delivery-source.js';
+import { recordTaskSource } from '../../src/review-rounds/task-provenance.js';
+import { configured } from '../commands/review-delivery-fixtures.js';
 import { GAME, seedDesignGame } from '../design-decisions/fixtures.js';
 import { makeDeps } from '../helpers.js';
 
 it('allows undo of a standalone preview and delivers it after the window', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
+  configured(deps, GAME);
+  recordTaskSource(deps.db, GAME, 'preview', 'build-1', '42');
   const dir = join(deps.config.gamesRoot, '.previews', GAME);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -51,6 +56,7 @@ it('allows undo of a standalone preview and delivers it after the window', async
     db: deps.db,
     issues,
     clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: (source, repo, daemon) => deliverySourceMatches(deps, source, repo, daemon),
     settlePreviewDismissal: (game, ticket, build, deliveredAt) =>
       settlePreviewDismissal(deps, game, ticket, build, deliveredAt),
     log: () => {},
@@ -125,6 +131,8 @@ it('rejects dismissal while an existing verdict awaits delivery', async () => {
 it('does not hold the review poller while a dismissal message is pending', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
+  configured(deps, GAME);
+  recordTaskSource(deps.db, GAME, 'preview', 'build-1', '42');
   deps.db
     .insert(schema.previewDismissals)
     .values({ buildId: 'build-1', gameId: GAME, ticket: '42', dismissedAt: '2026-01-01T00:00:00Z' })
@@ -141,10 +149,11 @@ it('does not hold the review poller while a dismissal message is pending', async
       cancel: vi.fn(),
     },
     clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: (source, repo, daemon) => deliverySourceMatches(deps, source, repo, daemon),
     backgroundDeliveries: true,
     log: () => {},
   });
   await sync();
-  expect(message).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(message).toHaveBeenCalledOnce());
   expect(deps.db.select().from(schema.previewDismissals).get()?.deliveredAt).toBeNull();
 });

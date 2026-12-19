@@ -35,9 +35,6 @@
     "backdrop-filter": 1,
     "box-shadow": 1
   },
-  "apps/web/src/app/reviews.css": {
-    "box-shadow": 3
-  },
   "apps/web/src/components/glass-controls.css": {
     "backdrop-filter": 2,
     "box-shadow": 1
@@ -93,9 +90,8 @@
     "own-progress-bar": 1
   },
   "apps/web/src/features/game-menu/NeedsYou.tsx": {
-    "own-button": 4,
-    "own-modal-sheet": 1,
-    "own-toast": 3
+    "own-button": 1,
+    "own-modal-sheet": 1
   },
   "apps/web/src/features/game-menu/family/SettingsPages.tsx": {
     "own-button": 1
@@ -164,9 +160,6 @@
     "backdrop-filter": 2,
     "box-shadow": 4
   },
-  "apps/web/src/routes/game/versions/versioning.css": {
-    "backdrop-filter": 1
-  },
   "apps/web/src/routes/games/GamesScreen.tsx": {
     "own-progress-bar": 1
   },
@@ -196,9 +189,6 @@
   "apps/web/src/routes/new/StyleStep.tsx": {
     "own-button": 3
   },
-  "apps/web/src/routes/review/review-screen.css": {
-    "backdrop-filter": 1
-  },
   "apps/web/src/routes/settings/settings.css": {
     "box-shadow": 1
   },
@@ -208,6 +198,6 @@
   },
   "packages/host/src/overlay.ts": {
     "own-button": 2,
-    "raw-colour": 4
+    "raw-colour": 3
   }
 }

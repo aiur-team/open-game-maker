@@ -199,6 +199,7 @@ export async function answerCommand(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(gameId) }),
     queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: ['tasks'] }),
   ]);
   return ledgerPending ? 'ledger-pending' : 'sent';
 }

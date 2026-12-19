@@ -59,6 +59,10 @@ export interface AppDeps {
     builderWorkspacesRoot?: string;
     chatPollMs?: number;
     gameConversationEnabled?: boolean;
+    // Answered conversation turns one user may have in any 24 hours; unset is no cap.
+    gameConversationDailyTurns?: number;
+    // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
+    chatFilesEdits?: boolean;
     commandPollMs?: number;
     // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
     aiurEnabled?: boolean;
