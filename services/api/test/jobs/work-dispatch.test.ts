@@ -37,3 +37,22 @@ it('keeps aiur dispatch untouched in aiur mode', () => {
 it('refuses an unknown mode at startup', () => {
   expect(() => dispatch('labels')).toThrow(ConfigError);
 });
+
+// With aiur off (#3427) the label queue still has to file app jobs, or the app accepts work nothing ever picks up.
+it('runs intake in github mode even with aiur off, and stops it at shutdown', () => {
+  const { result } = dispatch('github');
+  const intake = { start: vi.fn(), stop: vi.fn() };
+  const stop = result.start(intake, false);
+  expect(intake.start).toHaveBeenCalledOnce();
+  stop();
+  expect(intake.stop).toHaveBeenCalledOnce();
+});
+
+it('leaves intake stopped in aiur mode while aiur is off', () => {
+  const { result } = dispatch('aiur');
+  const intake = { start: vi.fn(), stop: vi.fn() };
+  result.start(intake, false)();
+  expect(intake.start).not.toHaveBeenCalled();
+  result.start(intake, true);
+  expect(intake.start).toHaveBeenCalledOnce();
+});

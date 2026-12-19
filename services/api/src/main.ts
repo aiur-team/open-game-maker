@@ -281,7 +281,7 @@ const stopAnalyticsRetention = startAnalyticsRetention({
   log,
 });
 await plannerTerminals.reconcile();
-const stopWorkPoller = workDispatch.start();
+const stopWork = workDispatch.start(intake, aiurOn);
 const stopDraftCleanup = startDraftCleanup(deps);
 const stopScheduler = startScheduler({ ...lifecycleDeps, log });
 const stopPlannerTerminals = plannerTerminals.start();
@@ -422,7 +422,6 @@ energyReminderTimer.unref();
 // Give the first scheduled pass one interval to start before the independent monitor checks it.
 recordReconcileHeartbeat(db, Date.now());
 const aiur = startAiurLoops(aiurOn, {
-  intake: () => (intake.start(), intake),
   feed: startFeed,
   usageReconciler: startUsage,
   reviewDelivery: () => ({ stop: startReviewDeliveryTimer(deps, env.OGM_COMMAND_POLL_MS) }),
@@ -462,8 +461,7 @@ process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
       clearInterval(resourceMailTimer);
-      aiur.intake?.stop();
-      stopWorkPoller();
+      stopWork();
       stopDraftCleanup();
       stopAnalyticsRetention();
       stopScheduler();

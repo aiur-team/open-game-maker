@@ -1,4 +1,5 @@
-// The API's aiur loops (feed consumers, decision waits, review delivery, Executor notify, usage reconciler, intake).
+// The API's aiur loops (feed consumers, decision waits, review delivery, Executor notify, usage reconciler). Intake
+// starts through the work dispatch, which runs it in github mode even with aiur off (#3428).
 // With aiur switched off none of them starts, so a stopped daemon logs no poll error (#3427).
 type Loop = { stop(): unknown };
 

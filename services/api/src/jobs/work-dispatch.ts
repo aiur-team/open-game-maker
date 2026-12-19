@@ -16,6 +16,8 @@ import { startWorkPoller } from './work-poller.js';
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
 const workEnvSpec = { OGM_WORK_RUNNER: { kind: 'string', default: 'github' } } as const;
 
+type Loop = { start(): void; stop(): void };
+
 type DispatchDeps = {
   issues: IssuesClient;
   fleet: Pick<Fleet, 'ensureDaemon' | 'daemonFor'>;
@@ -25,13 +27,17 @@ type DispatchDeps = {
 
 /**
  * Who works app-filed tickets: the GitHub label queue the NUC fleet tick launches from (`github`, #3428), or the
- * per-game aiur daemons (`aiur`). Returns intake's daemon/spend-cap/queue seams and the progress poller to start.
+ * per-game aiur daemons (`aiur`). Returns intake's daemon/spend-cap/queue seams, and a start for intake and the
+ * progress poller.
  */
 export function createWorkDispatch(
   deps: AppDeps,
   env: { OGM_INTAKE_GITHUB_TOKEN: string },
   input: DispatchDeps,
-): { intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>; start: () => () => void } {
+): {
+  intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>;
+  start: (intake: Loop, aiurOn: boolean) => () => void;
+} {
   const { OGM_WORK_RUNNER: mode } = loadEnv('api', workEnvSpec);
   if (mode !== 'github' && mode !== 'aiur')
     throw new ConfigError('api', [], [{ name: 'OGM_WORK_RUNNER', reason: 'must be github or aiur' }]);
@@ -46,7 +52,8 @@ export function createWorkDispatch(
           return running.client;
         },
       },
-      start: () => () => undefined,
+      // aiur dispatch files through the daemons, so intake runs only while aiur is on (#3427).
+      start: (intake, aiurOn) => (aiurOn ? (intake.start(), () => intake.stop()) : () => undefined),
     };
   }
   const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
@@ -59,14 +66,18 @@ export function createWorkDispatch(
       request,
       `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
     ),
-    start: () =>
-      startWorkPoller({
+    // The label queue needs no daemon: intake files app jobs even with aiur off, or they are accepted but never filed.
+    start: (intake) => {
+      intake.start();
+      const stopPoller = startWorkPoller({
         db: deps.db,
         runner,
         markRunning: (jobId) => void markRunning(input.lifecycle, jobId),
         // No aiur usage arrives to settle a deferred release, so the reservation is released at the terminal.
         markTerminal: (jobId, state) => void markTerminal(input.lifecycle, jobId, state),
         log: input.log,
-      }),
+      });
+      return () => (intake.stop(), stopPoller());
+    },
   };
 }
