@@ -276,7 +276,6 @@
   /* The SignIn board's rim (docs/design/ux-canvas/project/glass.css:234), for components/glass/glass-board-controls.css. */
   --board-rim: linear-gradient(180deg, #ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
   --rim-mask: linear-gradient(#000 0 0);
-  --pane-fade-edge: linear-gradient(rgb(242 234 214 / 0.05), rgb(242 234 214 / 0.16) 45%, rgb(242 234 214 / 0.42));
   /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */
   --gloss: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.04) 50%, transparent 51%);
   --orb-edge: rgb(255 255 255 / 0.38);
