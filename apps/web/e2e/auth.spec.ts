@@ -5,6 +5,8 @@ import { GOOGLE_CHOOSER, installAuthRoutes } from './fixtures/auth-routes';
 test.use({ serviceWorkers: 'block' });
 
 const primaryActionGlow = /rgb\(148, 215, 66\) 0px 12px 30px -10px$/;
+// A page load boots the whole app again; on a busy CI runner its first render can take longer than the default 5 s (#3469).
+const APP_BOOT = { timeout: 20_000 };
 
 test('Play goes straight to the magic-link sent state', async ({ page }) => {
   await installAuthRoutes(page);
@@ -131,12 +133,14 @@ test('Account refreshes the passkey list after enrollment succeeds', async ({ pa
 
   const accountUrl = new URL('/settings/account', baseURL);
   accountUrl.hostname = 'localhost';
+  const firstList = passkeyListResponse(page);
   await page.goto(accountUrl.href);
+  expect((await firstList).status()).toBe(503);
 
   const signIn = page.getByRole('region', { name: 'Sign-in' });
+  await expect(signIn.getByText('Could not load passkeys.')).toBeVisible(APP_BOOT);
   await expect(signIn.getByText('Email link', { exact: true })).toBeVisible();
   await expect(signIn.getByText('kim@example.com', { exact: true })).toBeVisible();
-  await expect(signIn.getByText('Could not load passkeys.')).toBeVisible();
   const add = signIn.getByRole('button', { name: 'Add a passkey' });
   expect(registration).toMatchObject({ options: 0, verify: 0 });
   await add.focus();
@@ -152,8 +156,11 @@ test('Account refreshes the passkey list after enrollment succeeds', async ({ pa
   await expect(page).toHaveURL(accountUrl.href);
   expect(registration).toMatchObject({ options: 2, verify: 2 });
 
+  // The reloaded page must list the passkey from the server, not from the earlier page's state.
+  const reloadedList = passkeyListResponse(page);
   await page.reload();
-  await expect(signIn.getByText('This phone', { exact: true })).toBeVisible();
+  expect(await (await reloadedList).json()).toEqual([{ id: 'pk1', name: 'This phone', userId: 'u1' }]);
+  await expect(signIn.getByText('This phone', { exact: true })).toBeVisible(APP_BOOT);
 });
 
 test('Account keeps the email sign-in address when the provider does not offer passkeys', async ({ page }) => {
@@ -195,6 +202,10 @@ test('Account offers to sign in again before adding a passkey with an older sess
   await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Faccount&reauth=1$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+function passkeyListResponse(page: Page) {
+  return page.waitForResponse((response) => new URL(response.url()).pathname === '/auth/passkey/list-user-passkeys');
+}
 
 async function installVirtualAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);

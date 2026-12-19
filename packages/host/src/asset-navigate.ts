@@ -13,6 +13,7 @@ export function navigateAssetFrame(
     liveTicket?: string;
     snapshotId?: string;
     assetApiUrl?: (path: string) => string;
+    assetCdnRoot?: string;
   },
 ): { connected: Promise<boolean>; dispose(): void } {
   const origin = new URL(options.gamesOrigin);
@@ -33,6 +34,7 @@ export function navigateAssetFrame(
   const binding = bindAssetFrame(frame, options.gameId, options.buildId, {
     frameBinding: true,
     ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
+    ...(options.assetCdnRoot ? { cdnRoot: options.assetCdnRoot } : {}),
     ...(options.onProgress ? { onProgress: options.onProgress } : {}),
     ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
     ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),

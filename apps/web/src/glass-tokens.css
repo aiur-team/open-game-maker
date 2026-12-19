@@ -29,10 +29,10 @@
   --ogm-glow-2: rgb(177 98 134 / 0.2);
   --ogm-glow-3: rgb(69 133 136 / 0.24);
   --ogm-glow-4: rgb(215 153 33 / 0.14);
-  --ogm-glow-canvas-1: radial-gradient(closest-side, var(--ogm-glow-1), rgb(214 93 14 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-2: radial-gradient(closest-side, var(--ogm-glow-2), rgb(177 98 134 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
-  --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
+  --ogm-glow-canvas-1: radial-gradient(closest-side, rgb(214 93 14 / 0.34), rgb(214 93 14 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-2: radial-gradient(closest-side, rgb(177 98 134 / 0.32), rgb(177 98 134 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-3: radial-gradient(closest-side, rgb(69 133 136 / 0.36), rgb(69 133 136 / 0.14) 55%, transparent);
+  --ogm-glow-canvas-4: radial-gradient(closest-side, rgb(215 153 33 / 0.22), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glow-periods-1: 41s;
   --ogm-glow-periods-2: 53s;
   --ogm-glow-periods-3: 47s;
@@ -405,6 +405,10 @@
   --ogm-glow-2: rgb(255 206 64 / 0.8);
   --ogm-glow-3: rgb(38 190 178 / 0.6);
   --ogm-glow-4: rgb(255 122 48 / 0.6);
+  --ogm-glow-canvas-1: radial-gradient(closest-side, var(--ogm-glow-1), rgb(214 93 14 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-2: radial-gradient(closest-side, var(--ogm-glow-2), rgb(177 98 134 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
+  --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-fill: rgba(255, 255, 255, 0.5);
   --ogm-glass-fill-strong: rgba(255, 249, 244, 0.9);
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.85);
@@ -443,10 +447,6 @@
   --ogm-glass-card-fill: rgba(138, 132, 130, 0.47);
   --ogm-glass-card-fill-hi: rgba(117, 113, 112, 0.56);
   --ogm-role-chat: var(--ogm-role-working);
-  --ogm-glow-canvas-1: radial-gradient(closest-side, var(--ogm-glow-1), rgb(214 93 14 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-2: radial-gradient(closest-side, var(--ogm-glow-2), rgb(177 98 134 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
-  --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-card-attention-rim: linear-gradient(
     180deg,
@@ -613,6 +613,10 @@
   --ogm-glow-2: rgb(244 121 201 / 0.68);
   --ogm-glow-3: rgb(161 147 249 / 0.55);
   --ogm-glow-4: rgb(221 137 239 / 0.58);
+  --ogm-glow-canvas-1: radial-gradient(closest-side, var(--ogm-glow-1), rgb(214 93 14 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-2: radial-gradient(closest-side, var(--ogm-glow-2), rgb(177 98 134 / 0.13) 55%, transparent);
+  --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
+  --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-fill: rgba(255, 255, 255, 0.4);
   --ogm-glass-fill-strong: rgba(249, 241, 255, 0.9);
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.85);
@@ -651,10 +655,6 @@
   --ogm-glass-card-fill: rgba(138, 132, 130, 0.47);
   --ogm-glass-card-fill-hi: rgba(117, 113, 112, 0.56);
   --ogm-role-chat: var(--ogm-role-working);
-  --ogm-glow-canvas-1: radial-gradient(closest-side, var(--ogm-glow-1), rgb(214 93 14 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-2: radial-gradient(closest-side, var(--ogm-glow-2), rgb(177 98 134 / 0.13) 55%, transparent);
-  --ogm-glow-canvas-3: radial-gradient(closest-side, var(--ogm-glow-3), rgb(69 133 136 / 0.14) 55%, transparent);
-  --ogm-glow-canvas-4: radial-gradient(closest-side, var(--ogm-glow-4), rgb(215 153 33 / 0.08) 55%, transparent);
   --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-card-attention-rim: linear-gradient(
     180deg,

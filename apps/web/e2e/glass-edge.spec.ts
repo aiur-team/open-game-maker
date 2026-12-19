@@ -168,7 +168,9 @@ async function openCatalogueSpecimen(page: Page, kind: Exclude<Specimen, 'pause'
   await page.goto('/admin/ui');
   if (kind === 'button') return page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' });
   if (kind === 'card')
-    return page.getByTestId('specimen-glass-pane').locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong)');
+    return page
+      .getByTestId('specimen-glass-pane')
+      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas)');
   if (kind === 'option') return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Puzzle' });
   if (kind === 'catalogue-option')
     return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Solo' });
