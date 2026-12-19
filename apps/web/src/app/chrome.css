@@ -9,19 +9,17 @@
   background: var(--surface-page);
 }
 
-/* Keep iOS Home Screen scroll-edge chrome out of both the app and bare live players. */
+/* Keep iOS scroll-edge chrome (Safari tabs and Home Screen apps) out of both the app and bare live players. */
 @supports (-webkit-touch-callout: none) {
-  @media (display-mode: standalone) {
-    html:has(.is-game-playing) {
-      overflow: hidden;
-    }
+  html:has(.is-game-playing) {
+    overflow: hidden;
+  }
 
-    body:has(.is-game-playing) {
-      position: fixed;
-      inset: 0;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
+  body:has(.is-game-playing) {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -186,7 +184,6 @@ body:has(> .studio-activity-banner) .games-screen {
 }
 
 .studio-menu-button {
-  --ring-color: var(--ogm-role-agents);
   position: absolute;
   inset: 0;
 }
@@ -234,16 +231,6 @@ body:has(> .studio-activity-banner) .games-screen {
   height: 100%;
 }
 
-.studio-menu-ring {
-  position: absolute;
-  inset: -5px;
-  display: none;
-  border: 3px solid color-mix(in srgb, var(--orange-b) 28%, transparent);
-  border-top-color: var(--orange-b);
-  border-radius: 50%;
-  animation: studio-menu-spin 0.9s linear infinite;
-}
-
 .studio-menu-badge {
   position: absolute;
   top: -7px;
@@ -257,10 +244,6 @@ body:has(> .studio-activity-banner) .games-screen {
   background: var(--orange-b);
   color: var(--night);
   font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
-}
-
-.studio-menu-button[data-building='true'] .studio-menu-ring {
-  display: block;
 }
 
 .studio-menu-tray {
@@ -649,12 +632,6 @@ button.studio-menu-questions {
   }
 }
 
-@keyframes studio-menu-spin {
-  to {
-    rotate: 360deg;
-  }
-}
-
 @media (max-width: 600px) {
   .studio-logo {
     height: 40px;
@@ -671,11 +648,6 @@ button.studio-menu-questions {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-menu-ring {
-    border-color: var(--orange-b);
-    animation: none;
-  }
-
   .studio-menu-slot {
     animation: none;
   }
@@ -726,10 +698,6 @@ button.studio-menu-questions {
 }
 
 /* The games list (ticket 1639): sound, then Builds, then the menu at the far right, as on the title screen. */
-.studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) {
-  right: max(16px, var(--safe-r));
-}
-
 .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) .studio-menu-tray {
   right: 0;
 }

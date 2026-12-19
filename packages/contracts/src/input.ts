@@ -199,6 +199,29 @@ export const hostButtonPositionSchema = z
   .transform((position) => buttonPositionSchema.safeParse(position).data);
 hostButtonPositionSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
 
+/** A slot of the standard face-button diamond. */
+export const diamondSlotSchema = z.enum(['top', 'left', 'right', 'bottom']);
+export type DiamondSlot = z.infer<typeof diamondSlotSchema>;
+
+/** The host's read of a diamond slot: one this web app predates leaves the button to fill the next free slot. */
+const hostDiamondSlotSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((slot) => diamondSlotSchema.safeParse(slot).data);
+hostDiamondSlotSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
+/** How a set arranges its buttons: today's `cluster`, or the standard `diamond` (top, left, right, bottom). */
+export const buttonLayoutSchema = z.enum(['cluster', 'diamond']);
+
+/** The host's read of a button layout: one this web app predates keeps the cluster. */
+const hostButtonLayoutSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((layout) => buttonLayoutSchema.safeParse(layout).data);
+hostButtonLayoutSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
 /** One host touch button in a control set. */
 const controlButtonShape = {
   action: z.string().min(1).max(32),
@@ -214,10 +237,16 @@ const controlButtonShape = {
   position: buttonPositionSchema.optional(),
   /** A stick action a drag from this button steers while it is held (turn while blocking). */
   dragStick: z.string().min(1).max(32).optional(),
+  /** In a diamond, the slot this button takes; buttons without one fill the free slots in declared order. */
+  slot: diamondSlotSchema.optional(),
+  /** In a diamond, draw this button bigger. */
+  primary: z.boolean().optional(),
 };
 
 const controlSetShape = {
   layout: z.enum(['stick', 'two-stick', 'dpad', 'tap']),
+  /** `cluster` (the default for a declared set) or `diamond`; a game with no control set gets the diamond. */
+  buttonLayout: buttonLayoutSchema.optional(),
   /** A pointer set keeps the tap layout so hosts predating pointer support can still read it. */
   kind: z.literal('pointer').optional(),
   pointer: pointerControlsSchema.optional(),
@@ -260,6 +289,25 @@ function validatePointerSet(
   }
 }
 
+function validateDiamond(
+  set: { buttonLayout?: string; buttons: { slot?: string; primary?: boolean; position?: string }[] },
+  ctx: z.RefinementCtx,
+): void {
+  const placed = set.buttons.filter((button) => !button.position);
+  const slots = placed.flatMap((button) => (button.slot ? [button.slot] : []));
+  if (set.buttonLayout !== 'diamond') {
+    if (slots.length || set.buttons.some((button) => button.primary))
+      ctx.addIssue({ code: 'custom', path: ['buttonLayout'], message: 'Slots and primary need the diamond layout' });
+    return;
+  }
+  if (placed.length > 4)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'A diamond holds at most four buttons' });
+  if (new Set(slots).size !== slots.length)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'Each diamond slot holds one button' });
+  if (set.buttons.filter((button) => button.primary).length > 1)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'A diamond has at most one primary button' });
+}
+
 // Zod refinements are not emitted automatically; preserve this dependency for JSON Schema consumers too.
 const touchPointerJson = {
   allOf: [
@@ -280,6 +328,7 @@ export const controlSetSchema = z
     buttons: z.array(z.strictObject(controlButtonShape)).max(5),
   })
   .superRefine(validatePointerSet)
+  .superRefine(validateDiamond)
   .meta(touchPointerJson);
 export type ControlSet = z.infer<typeof controlSetSchema>;
 
@@ -298,12 +347,14 @@ export const hostControlSetSchema = z
   .looseObject({
     ...controlSetShape,
     kind: hostControlKindSchema.optional(),
+    buttonLayout: hostButtonLayoutSchema.optional(),
     buttons: z
       .array(
         z.looseObject({
           ...controlButtonShape,
           icon: hostTouchIconSchema,
           position: hostButtonPositionSchema.optional(),
+          slot: hostDiamondSlotSchema.optional(),
         }),
       )
       .max(5),

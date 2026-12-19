@@ -1,0 +1,267 @@
+/* NgFonts board layout: the boards' inline styles per viewport (see fonts-board.css). */
+/* Screen: the board frame fills the viewport over the app chrome; its .glows replace the shared backdrop here. */
+.ngf.g {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.ngf.cat .tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Phone, NgFonts.dc.html:19 inline styles. */
+.ngf .top {
+  align-items: center;
+  height: calc(84px + var(--safe-t, 0px));
+  padding: calc(14px + var(--safe-t, 0px)) 14px 0 14px;
+}
+.ngf .ngf-head {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ngf .top .h1 {
+  font-size: calc(24px * var(--ogm-text-scale, 1));
+  line-height: 1.1;
+}
+.ngf .top .sp {
+  width: 44px;
+  flex: none;
+}
+.ngf.cat .fprev {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: calc(96px + var(--safe-t, 0px));
+  height: 188px;
+}
+.ngf.cat .fprev .ttl {
+  font-size: calc(44px * var(--ogm-text-scale, 1));
+}
+.ngf.cat .fprev .sb {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+.ngf .ngf-body {
+  position: absolute;
+  left: 14px;
+  right: 0;
+  top: calc(300px + var(--safe-t, 0px));
+  bottom: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-right: 14px;
+  padding-bottom: 120px;
+}
+.ngf .seg {
+  display: none;
+}
+.ngf.cat .fsel > .lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+.ngf.cat .tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Keep the game-text picker reachable as more title fonts arrive: each phone grid scrolls past two rows. */
+.ngf.cat .ngf-body .tiles {
+  /* Two board rows (254.5625px at 390px): three 4:3 tiles across the 14px-inset grid, plus name, pack, gap and the 3px ring room. */
+  max-height: calc((100vw - 48px) / 2 + 86.5625px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Room for the picked tile's 3px ring, which the scroller would otherwise clip; the margins keep the board's layout. */
+  padding: 3px 3px 0;
+  margin: -3px -3px 0;
+}
+.ngf .ngf-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 120px;
+  /* The board fades from 92% night: the shared night-to-clear shade at 0.92 opacity. */
+  background: var(--ogm-component-asset-browser-wave-shade);
+  opacity: 0.92;
+  z-index: 5;
+  pointer-events: none;
+}
+.ngf .ngf-act {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(26px + var(--safe-b, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 6;
+}
+.ngf.cat .ngf-act .gb {
+  height: 56px;
+  padding: 0 22px;
+}
+.ngf.cat .ngf-act .gb.acc {
+  flex: 1;
+  padding: 0 14px;
+}
+.ngf .ngf-state {
+  padding: 0 4px;
+}
+
+/* Desktop, NgFontsDesktop.dc.html inline styles (its .wide glows are the copied glass.css:34 rule above). */
+@media (min-width: 1024px) and (min-height: 541px) {
+  .ngf .top {
+    padding: 20px 28px 0 28px;
+    height: 92px;
+    gap: 16px;
+  }
+  .ngf .ngf-head {
+    display: contents;
+  }
+  .ngf .top .h1 {
+    font-size: calc(30px * var(--ogm-text-scale, 1));
+    line-height: 1.1;
+  }
+  .ngf .top .sp {
+    flex: 1;
+    width: auto;
+  }
+  .ngf.cat .fprev {
+    left: 28px;
+    right: 28px;
+    top: 108px;
+    height: 260px;
+  }
+  .ngf.cat .fprev .ttl {
+    font-size: calc(72px * var(--ogm-text-scale, 1));
+  }
+  .ngf.cat .fprev .sb {
+    font-size: calc(22px * var(--ogm-text-scale, 1));
+  }
+  .ngf .ngf-body {
+    left: 28px;
+    right: 28px;
+    top: 392px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 40px;
+    padding: 0 0 28px;
+  }
+  .ngf.cat .ngf-body .tiles {
+    max-height: none;
+    overflow: visible;
+  }
+  .ngf .ngf-fade {
+    display: none;
+  }
+  .ngf .ngf-act {
+    left: auto;
+    right: 28px;
+    top: 30px;
+    bottom: auto;
+    gap: 16px;
+  }
+  .ngf.cat .ngf-act .gb {
+    height: 52px;
+    padding: 0 22px;
+  }
+  .ngf.cat .ngf-act .gb.acc {
+    flex: none;
+    padding: 0 28px;
+  }
+}
+
+/* Landscape phone, NgFontsLandscape.dc.html inline styles: the preview beside the active picker. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ngf .top {
+    left: 14px;
+    right: auto;
+    top: 12px;
+    height: auto;
+    padding: 0;
+    align-items: center;
+    gap: 10px;
+  }
+  .ngf .top::before {
+    display: none;
+  }
+  .ngf .ngf-head {
+    flex: none;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .ngf .top .h1 {
+    font-size: calc(22px * var(--ogm-text-scale, 1));
+    line-height: 1;
+  }
+  .ngf .top .sp {
+    display: none;
+  }
+  .ngf.cat .fprev {
+    left: 14px;
+    right: auto;
+    top: 72px;
+    bottom: 14px;
+    width: 330px;
+    height: auto;
+  }
+  .ngf.cat .fprev .ttl {
+    font-size: calc(40px * var(--ogm-text-scale, 1));
+  }
+  .ngf.cat .fprev .sb {
+    font-size: calc(15px * var(--ogm-text-scale, 1));
+  }
+  .ngf .ngf-body {
+    left: 358px;
+    top: 12px;
+    gap: 10px;
+    padding-bottom: 14px;
+  }
+  .ngf .seg {
+    display: flex;
+    flex: none;
+    margin-right: 58px;
+  }
+  .ngf.cat .fsel[data-active='false'],
+  .ngf.cat .fsel > .lbl {
+    display: none;
+  }
+  .ngf.cat .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ngf.cat .ngf-body .tiles {
+    max-height: none;
+    overflow: visible;
+  }
+  .ngf .ngf-fade {
+    display: none;
+  }
+  .ngf .ngf-act {
+    left: auto;
+    right: 14px;
+    top: 12px;
+    bottom: auto;
+  }
+  .ngf.cat .ngf-act .gb:not(.acc) {
+    display: none;
+  }
+  .ngf.cat .ngf-act .gb.acc {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    flex: none;
+  }
+  .ngf.cat .ngf-act .gb.acc svg {
+    width: 20px;
+    height: 20px;
+  }
+}

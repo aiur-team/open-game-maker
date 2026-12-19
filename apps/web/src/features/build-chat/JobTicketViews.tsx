@@ -29,6 +29,8 @@ export function useJobTicketViews(
   const sessionId = session?.session?.id;
   const scopeKey = JSON.stringify([creatorId, sessionId, job?.gameId, ticket, job?.id]);
   const editorHeader = !heading && visible !== undefined;
+  // Closed, the panel editor still shows the chat's composer (#3329): no ticket header, and the thread's tab counts.
+  const closed = editorHeader && !visible;
   const headerPercent = useEditorWorkflowPercent(
     job,
     ticket,
@@ -54,48 +56,47 @@ export function useJobTicketViews(
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
   // The Edit pane is the #3149 ticket chat: the board's header, then full-width Messages/Ticket tabs.
-  const navigation =
-    editorHeader && ticket && job ? (
-      <>
-        <TicketChatHeader
-          title={job.plan.title}
-          percent={headerPercent}
-          image={blobUrl(
-            /* The board's header shows the request's latest still behind the title. */
-            [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
-          )}
-          conversationSlot
-          issueUrl={issueUrl}
-          onBack={closeChat}
-        />
-        <TicketChatTabs tab={tab} onTab={setTab} />
-      </>
-    ) : (
-      (ticket || (!heading && headerActions)) && (
-        <GlassPinnedNav className="build-chat-tabs">
-          {ticket && (
-            <GlassSegmented
-              label="Conversation"
-              value={tab}
-              options={[
-                { value: 'chat', label: 'Messages' },
-                { value: 'ticket', label: 'Ticket' },
-              ]}
-              onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
-            />
-          )}
-          {!heading && headerActions}
-        </GlassPinnedNav>
-      )
-    );
+  const navigation = closed ? undefined : editorHeader && ticket && job ? (
+    <>
+      <TicketChatHeader
+        title={job.plan.title}
+        percent={headerPercent}
+        image={blobUrl(
+          /* The board's header shows the request's latest still behind the title. */
+          [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
+        )}
+        conversationSlot
+        issueUrl={issueUrl}
+        onBack={closeChat}
+      />
+      <TicketChatTabs tab={tab} onTab={setTab} />
+    </>
+  ) : (
+    (ticket || (!heading && headerActions)) && (
+      <GlassPinnedNav className="build-chat-tabs">
+        {ticket && (
+          <GlassSegmented
+            label="Conversation"
+            value={tab}
+            options={[
+              { value: 'chat', label: 'Messages' },
+              { value: 'ticket', label: 'Ticket' },
+            ]}
+            onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
+          />
+        )}
+        {!heading && headerActions}
+      </GlassPinnedNav>
+    )
+  );
   const content = job && ticket && tab === 'ticket' && (!editorHeader || visible) && (
     <TicketWorkflow key={scopeKey} gameId={job.gameId} ticket={ticket} creatorId={creatorId} request={request} />
   );
   return {
     navigation,
     content,
-    showChat: tab === 'chat' || !ticket,
-    ticketChat: Boolean(editorHeader && ticket && job),
+    showChat: tab === 'chat' || !ticket || closed,
+    ticketChat: Boolean(editorHeader && visible && ticket && job),
   };
 }
 

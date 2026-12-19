@@ -33,10 +33,9 @@
     rgba(255, 255, 255, 0.04) 50%,
     rgba(255, 255, 255, 0) 51%
   );
-  --access-art-2: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
-  --access-art-3: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
-  --access-art-4: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
-  --access-art-5: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  /* NgFonts rim (catalogue.css 116-123) with its --rim baked in: pills, then fields and the preview card. */
+  --board-rim-pill: linear-gradient(#ffffff4d, #0000006b 50%, #0000006b 50%, #ffffff4d);
+  --board-rim-field: linear-gradient(#ffffff4d, #0000006b 24px, #0000006b calc(100% - 24px), #ffffff4d);
   --access-art-6: #0f0e16;
   --access-art-7: #1a1824;
   --access-art-8: #282532;

@@ -6,8 +6,10 @@ import { agentDesignRoutes } from './agent-design.js';
 import { agentSceneRoutes } from './agent-scenes.js';
 import { bundleRoutes, hookIdentityFiles, hookSecretFiles, managedTicketAccess, type SkillTarball } from './bundle.js';
 import { tarGz } from './tarball.js';
+import { workMessageRoutes } from './work-messages.js';
 
-// Game-repo hooks call these on the API's loopback port with their daemon's hook secret.
+// Game-repo hooks call these on the API's loopback port with their daemon's hook secret; host tools use the
+// internal token.
 export const prefix = '/internal';
 
 let tarball: SkillTarball | undefined;
@@ -24,6 +26,7 @@ export default bundleRoutes({
   },
 })
   .route('/', agentDesignRoutes({ identityForSecret: hookIdentityFiles(homedir()) }))
+  .route('/', workMessageRoutes)
   .route(
     '/',
     agentSceneRoutes({ identityForSecret: hookIdentityFiles(homedir()), ticketAccess: managedTicketAccess(homedir()) }),
