@@ -44,6 +44,38 @@ class Fal3dLedgerTests(unittest.TestCase):
         self.fal.run('fal-ai/trellis-2', os.path.join(self.tmp.name, 'out'), [], 0.25)
         self.assertEqual(json.load(open(self.ledger))['stop_usd'], 9.0)
 
+    def test_books_each_call_to_its_build_job_so_resources_can_show_gas_per_game(self):
+        replies = iter([{'request_id': 'r', 'status_url': 's', 'response_url': 'u'}, {'status': 'COMPLETED'}, {}])
+        self.fal.call = lambda url, data=None: next(replies)
+        self.fal.save = lambda res, out: []
+        job = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f'
+        os.makedirs(os.path.join(self.tmp.name, 'ws', '.gm', 'context'))
+        json.dump({'job_id': job}, open(os.path.join(self.tmp.name, 'ws', '.gm', 'context', 'job.json'), 'w'))
+        os.makedirs(os.path.join(self.tmp.name, 'ws', 'art'))
+        here, gm_job = os.getcwd(), os.environ.pop('GM_JOB', None)
+        try:
+            os.chdir(os.path.join(self.tmp.name, 'ws', 'art'))
+            self.fal.run('fal-ai/trellis-2', 'out', [], 0.25)
+        finally:
+            os.chdir(here)
+            if gm_job is not None:
+                os.environ['GM_JOB'] = gm_job
+        self.assertEqual(json.load(open(self.ledger))['calls'][0]['job_id'], job)
+
+    def test_books_no_job_outside_a_build(self):
+        replies = iter([{'request_id': 'r', 'status_url': 's', 'response_url': 'u'}, {'status': 'COMPLETED'}, {}])
+        self.fal.call = lambda url, data=None: next(replies)
+        self.fal.save = lambda res, out: []
+        here, gm_job = os.getcwd(), os.environ.pop('GM_JOB', None)
+        try:
+            os.chdir(self.tmp.name)
+            self.fal.run('fal-ai/trellis-2', 'out', [], 0.25)
+        finally:
+            os.chdir(here)
+            if gm_job is not None:
+                os.environ['GM_JOB'] = gm_job
+        self.assertNotIn('job_id', json.load(open(self.ledger))['calls'][0])
+
     def test_counts_spend_already_booked_by_other_arms(self):
         json.dump({'calls': [{'usd': 3.04}, {'usd': 0.5}]}, open(self.ledger, 'w'))
         self.assertEqual(self.fal.total(self.fal.ledger()), 3.54)

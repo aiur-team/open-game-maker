@@ -2,12 +2,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import { eq, like } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
+import { isQaGame, isQaReviewTicket } from '../qa/state.js';
+
+type InboxSource = { repo: string; daemon: string };
 
 export type InboxDismissal = {
   id: string;
   source: string;
   dismissedAt: string;
   deliveredAt?: string;
+  origin?: InboxSource;
   commands: { id: string; version: number; ticket: string }[];
 };
 const prefix = 'review:inbox-dismissal:';
@@ -43,9 +48,35 @@ export function inboxHidden(db: Db, source: string, id: string, version: number)
   );
 }
 
-export function dismissInbox(db: Db, source: string, commands: InboxDismissal['commands']): InboxDismissal | null {
+export function gameInboxSource(db: Db, gameId: string): InboxSource | undefined {
+  const game = db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (!game?.githubOwner || !game.githubRepo) return undefined;
+  const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
+  const daemon = daemonRowForGame(db, gameId);
+  return daemon?.repo.toLowerCase() === repo ? { repo, daemon: daemon.slug } : undefined;
+}
+
+export function validInboxSource(db: Db, gameId: string, origin: InboxSource | undefined, tickets: string[]): boolean {
+  return Boolean(
+    (origin && JSON.stringify(origin) === JSON.stringify(gameInboxSource(db, gameId))) ||
+    (isQaGame(db, gameId) && tickets.every(isQaReviewTicket)),
+  );
+}
+
+export function dismissInbox(
+  db: Db,
+  source: string,
+  commands: InboxDismissal['commands'],
+  origin?: InboxSource,
+): InboxDismissal | null {
   if (!commands.length || commands.some((item) => inboxHidden(db, source, item.id, item.version))) return null;
-  const record: InboxDismissal = { id: randomUUID(), source, dismissedAt: new Date().toISOString(), commands };
+  const record: InboxDismissal = {
+    id: randomUUID(),
+    source,
+    dismissedAt: new Date().toISOString(),
+    commands,
+    ...(origin ? { origin } : {}),
+  };
   db.insert(schema.appMeta)
     .values({ key: key(record.id), value: JSON.stringify(record) })
     .run();

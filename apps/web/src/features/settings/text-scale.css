@@ -4,7 +4,9 @@ body {
 }
 
 /* A centred full-width label keeps its look; the narrower inset lets it fit on one line at a large text size. */
-.ogm-glass-button.ogm-block:not(.ogm-shape-card) {
+.ogm-glass-button.ogm-block:not(.ogm-shape-card),
+.g .btn.block,
+.g .btn.block.lg {
   padding-inline: 16px;
 }
 

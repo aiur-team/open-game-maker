@@ -36,6 +36,7 @@ import { isPictureReview, PictureReview } from './PictureReview';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
+import { choiceLabel } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
 // The short link the Executor pushes to the creator (#591): `/<slug>/review/<n>`, the game's slug and the Command's
@@ -335,6 +336,7 @@ function ReviewScreen({
   }
 
   const answered = accessDenied ? undefined : (command ?? seen);
+  const displayedChoice = currentChoice || storedChoice;
   // While a change is open the earlier answer is still on record, but the deck is what the creator is answering.
   if (
     ((saved && saved === activeVersion.current) || spokenSave || (sentBefore && correcting === 0)) &&
@@ -351,7 +353,7 @@ function ReviewScreen({
         }
       >
         <div className="review-screen-body review-screen-steps">
-          {(currentChoice || storedChoice) && <GlassStatus tone="done">{currentChoice || storedChoice}</GlassStatus>}
+          {displayedChoice && <GlassStatus tone="done">{choiceLabel(displayedChoice)}</GlassStatus>}
           {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}

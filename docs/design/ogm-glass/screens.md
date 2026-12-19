@@ -14,7 +14,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | `/settings/account` | #1448, #3041 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
-| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
+| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail: a ▶ Play pill takes the rest of the row beside the yellow Edit and Settings circles | #1419, #2843, #3406 |
 | New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
 | New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
 | New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary groups wanted and unwanted choices into separate dark, divided lists. | #2580, #2929 |
@@ -49,6 +49,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Tasks scopes: this chat, one game, all games by section (pass 2, awaiting review) | [TasksScopeChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeChat), [TasksScopeGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeGame), [TasksScopeAll](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeAll) | future | NeedsYou (one list today) | #1663; #1426, #2191 |
 | Settings | [Settings](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Settings) | existing | `/settings` | #1421 |
 | Minerals + Gas | [Resources](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Resources) | Monday | `/settings/energy` EnergyScreen | #1421, #1429, #1414 |
+| Resources from game select and from admin | ResourcesGames, ResourcesAdmin (`docs/design/ux-canvas/project/`) | implemented | `/settings/energy?from=games`, `/admin/resources` ResourcesScreen | #3050 |
 | Limit reached | [LimitReached](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-LimitReached) | Monday | `LimitReachedSheet` (edit chat, ticket chat, New Game, bug report) | #1404, #1429, #2255 |
 | Publish + access | [Publish](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Publish) | Monday | releases PublishDialog | #1456, #1405, #1447 |
 | Admin | [Admin](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Admin) | existing | `/admin/*` (8 sections → 4 tabs) | #1421 |
@@ -156,4 +157,4 @@ In New Game, Genre shows “Pick up to 3” and three selection dots above Next.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses wide Play and gold-tinted Edit pills of equal width when editing is available. Play fills the space beside the settings orb for a player (GamesOpen and GamesOpenPlayer, core #3044). The creator, release version, description and tag chips appear above the actions when game data supplies them.

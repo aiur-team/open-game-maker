@@ -1,4 +1,24 @@
 import type { Page } from '@playwright/test';
+import { linkedRoundTask } from './task-fixtures';
+
+export const reviewGameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
+
+function menuTasks(gameId: string | undefined, origin: string) {
+  return {
+    tasks: gameId
+      ? [
+          linkedRoundTask({
+            gameId,
+            title: 'Goblin Cellar',
+            commandNumber: 16,
+            origin,
+            round: { id: 'round-16', ticket: '16', question: 'Liquid orbs, round 4', postedAt: '2026-11-13T00:00:00Z' },
+          }),
+        ]
+      : [],
+    incomplete: false,
+  };
+}
 
 const workers = [
   {
@@ -29,10 +49,11 @@ const workers = [
 ];
 
 /** The game's tickets, a review ready with a still, a decision waiting on #969, and Energy readings. */
-export async function installMenuData(page: Page) {
+export async function installMenuData(page: Page, taskGameId?: string) {
+  const gameId = taskGameId ?? 'game';
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
-    const path = url.pathname.slice('/api/v1'.length);
+    const path = url.pathname.slice('/api/v1'.length).replace(`/games/${gameId}`, '/games/game');
     const json = (body: unknown) =>
       route.fulfill({
         status: 200,
@@ -41,10 +62,10 @@ export async function installMenuData(page: Page) {
         headers: { 'x-ogm-user-id': 'u1', 'x-ogm-capability': 'creator', 'x-ogm-platform-role': 'none' },
       });
     if (path === '/games' && route.request().method() === 'GET')
-      return json({ games: [{ id: 'game', title: 'Goblin Cellar', ownerId: 'u1', live: true }] });
+      return json({ games: [{ id: gameId, title: 'Goblin Cellar', ownerId: 'u1', live: true }] });
     if (path === '/games/game' && route.request().method() === 'GET')
       return json({
-        id: 'game',
+        id: gameId,
         ownerId: 'u1',
         title: 'Goblin Cellar',
         visibility: 'private',
@@ -88,6 +109,7 @@ export async function installMenuData(page: Page) {
         ],
       });
     if (path === '/games/game/previews') return json({ previews: [] });
+    if (path === '/me/tasks') return json(menuTasks(taskGameId, url.origin));
     if (path.startsWith('/me/commands')) return json({ commands: [], question_sessions: [] });
     if (path === '/energy')
       return json({

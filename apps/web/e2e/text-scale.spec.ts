@@ -26,7 +26,7 @@ const screens: { name: string; path: string; ready(page: Page): Promise<unknown>
 /** Visible buttons whose label breaks onto a second line or spills out of the pill. */
 function wrappedButtons(page: Page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.ogm-glass-button:not(.ogm-shape-card), .ogm-glass-menu-item')]
+    [...document.querySelectorAll<HTMLElement>('.ogm-glass-button:not(.ogm-shape-card), .ogm-glass-menu-item, .g .btn')]
       .filter(
         (el) => el.getBoundingClientRect().width > 0 && el.innerText.trim() && !el.closest('[aria-hidden="true"]'),
       )
@@ -78,7 +78,7 @@ test('headings, body and buttons scale together', async ({ page }) => {
     await installAuthRoutes(page);
     await page.goto('/signin', { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
-    return Promise.all(['.auth-card h1', '.auth-card p', '.ogm-glass-button'].map((s) => fontSize(page, s)));
+    return Promise.all(['.si-card h1', '.si-card .si-lead', '.si-card .btn'].map((s) => fontSize(page, s)));
   };
   const base = await sizes(1);
   const large = await sizes(1.5);

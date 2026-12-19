@@ -4,7 +4,7 @@
    panel (large cover above the details), or on a phone the opened game fills the screen, details in a thin left
    column. Cards carry the .glass-controls rim (ticket 1578) and a soft drop shadow. */
 .games-screen {
-  --bar: calc(var(--safe-t) + 72px);
+  --bar: calc(var(--safe-t) + 64px);
   --peek: 72px;
   --gap: 14px;
   --pad: 14px;
@@ -254,7 +254,7 @@
 
 .games-screen .games-detail-meta {
   margin: -6px 0 0;
-  color: var(--muted);
+  color: var(--ogm-ink-muted);
   font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
   font-variant-numeric: tabular-nums;
 }
@@ -314,20 +314,13 @@
   height: 100%;
 }
 
-/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
   --minimum-action-size: 50px;
   --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--action-size));
-  justify-content: start;
+  --ogm-pill-lg: var(--action-size);
+  --ogm-orb-md: var(--action-size);
+  display: flex;
   gap: 10px;
-}
-
-.games-screen .games-spotlight-actions > * {
-  width: 100%;
-  height: var(--action-size);
-  padding: 0;
 }
 
 .games-screen .games-edit > .icon > svg {
@@ -535,10 +528,12 @@
     flex: none;
     justify-content: safe center;
     width: var(--column);
-    /* Keep scrolled content between the GM logo and the pinned chat. */
-    margin-top: var(--bar);
-    margin-bottom: var(--executor-chat-clearance, 0px);
-    padding: 0 16px calc(14px + var(--safe-b)) calc(16px + var(--safe-l));
+    /* Keep scrolled content between the GM logo and the pinned chat, centred on the screen as on the board
+       (GamesLandscape.dc.html:84), stepping to 64px above 540px tall, where the logo grows from 34px to 52px. */
+    --open-bar: calc(var(--safe-t) + 56px + clamp(0px, (100vh - 540px) * 100, 8px));
+    margin-top: var(--open-bar);
+    margin-bottom: max(var(--open-bar), var(--executor-chat-clearance, 0px));
+    padding: 0 16px var(--safe-b) calc(16px + var(--safe-l));
   }
 
   .games-screen.is-open .games-close {
@@ -565,6 +560,11 @@
 
   .games-screen .games-spotlight-actions {
     --minimum-action-size: 46px;
+    /* Play and both circles always fit the column: they shrink together before Play gets narrower than a circle. */
+    --action-size: min(
+      max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1))),
+      calc((var(--column) - 48px - var(--safe-l)) / 3)
+    );
     gap: 8px;
   }
 }

@@ -68,7 +68,7 @@ export type BuildJob = {
   items: BuildItem[];
   tiers: Tier[];
   recipe: Record<string, unknown>;
-  /** Image jobs in a `pixel-art` family game encode losslessly so sheet frames stay exact. */
+  /** Image jobs in a `pixel-art` style game encode losslessly so sheet frames stay exact. */
   pixelArt?: boolean;
   /** Model jobs also write a coarser LOD1 per tier (`gm build assets --lod`). */
   lod?: boolean;

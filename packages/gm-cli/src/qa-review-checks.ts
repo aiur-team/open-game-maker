@@ -87,12 +87,15 @@ export async function openClosedTicket(page: Page, title: string, timeout = 20_0
  * (apps/web/e2e/studio-menu.spec.ts) opens the deck through this same step, so a change to the path fails CI before it
  * reaches the prod E2E (#891).
  */
+// Tasks rows: the AppTaskScopes port (.task-open) and the earlier markup, which deployed builds may still serve.
+const TASK_ROW = '.task-open, .game-menu-rev';
+
 /** Select a review row in the grouped reviews list. */
 export async function openReviewItem(page: Page, title: string, timeout = 20_000): Promise<Locator> {
   await reviewStep(`select review row ${title}`, () =>
     page
       .getByRole('dialog', { name: 'Tasks' })
-      .locator('.game-menu-rev')
+      .locator(TASK_ROW)
       .filter({ has: page.getByText(title, { exact: true }) })
       .click({ timeout }),
   );
@@ -128,12 +131,12 @@ export async function openReviewDeck(
       await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
     await reviewStep('open Tasks', () => page.getByRole('button', { name: /^Tasks, \d+ open/ }).click({ timeout }));
   }
-  const items = group.locator('.game-menu-rev');
+  const items = group.locator(TASK_ROW);
   if (expected) {
     for (const name of expected)
       await reviewStep(`wait for review row ${name}`, () =>
         group
-          .locator('.game-menu-rev')
+          .locator(TASK_ROW)
           .filter({ has: page.getByText(name, { exact: true }) })
           .waitFor({ timeout }),
       );

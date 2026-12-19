@@ -17,6 +17,7 @@ import { isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { reportApprovalCommands } from '../reports/approval.js';
 import { localCommandJobs } from './local.js';
+import { reviewableCommands, missingMediaReviewCommands } from './reviewable.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -192,24 +193,13 @@ async function resolveGameCommands(
   );
 }
 
-// A creator Command is a review card only when every option has media or is playable. Product questions use the
-// explicit text-only marker; a partially media-backed Command is omitted instead of falling back to plain text.
-function reviewableCommands(commands: GameCommand[]): GameCommand[] {
-  return commands.filter(
-    (command) =>
-      command.text_only === true ||
-      command.options.every(
-        (option) =>
-          option.media !== undefined ||
-          option.audio !== undefined ||
-          (option.audioClips?.length ?? 0) > 0 ||
-          option.playable !== undefined,
-      ),
-  );
-}
-
-function numberedReviewableCommands(deps: AppDeps, gameId: string, commands: GameCommand[]): GameCommand[] {
-  const reviewable = reviewableCommands(commands);
+function numberedReviewableCommands(
+  deps: AppDeps,
+  gameId: string,
+  commands: GameCommand[],
+  includeIncomplete = false,
+): GameCommand[] {
+  const reviewable = includeIncomplete ? commands : reviewableCommands(commands);
   const oldestFirst = [...reviewable].sort((left, right) => left.opened_at.localeCompare(right.opened_at));
   const numbers = reviewNumbers(
     deps.db,
@@ -219,12 +209,6 @@ function numberedReviewableCommands(deps: AppDeps, gameId: string, commands: Gam
   return reviewable
     .sort((left, right) => right.opened_at.localeCompare(left.opened_at))
     .map((command) => ({ ...command, review_number: numbers.get(command.decision_id)! }));
-}
-
-function missingMediaReviewCommands(game: GameRow, commands: GameCommand[]) {
-  return commands
-    .filter((command) => command.ticket !== null && !reviewableCommands([command]).length)
-    .map((command) => ({ game_id: game.id, decision_id: command.decision_id }));
 }
 
 export async function listGameCommands(
@@ -243,8 +227,9 @@ export async function listGameCommands(
 export async function listGameCommandRefs(
   deps: AppDeps,
   game: GameRow,
+  onUnavailable?: () => void,
 ): Promise<Pick<GameCommand, 'decision_id' | 'version' | 'ticket'>[]> {
-  return (await resolveGameCommands(deps, game)).map(({ decision_id, version, ticket }) => ({
+  return (await resolveGameCommands(deps, game, onUnavailable)).map(({ decision_id, version, ticket }) => ({
     decision_id,
     version,
     ticket,
@@ -302,6 +287,7 @@ export async function listCreatorCommands(
   includeQuestions = false,
   ownOnly = false,
   origin?: string,
+  includeIncomplete = false,
 ): Promise<CreatorCommandsPage & { unavailable?: boolean }> {
   if (!isReviewAdmin(deps, principal) && principal.capability !== 'creator')
     return { commands: [], question_sessions: [] };
@@ -342,7 +328,7 @@ export async function listCreatorCommands(
           game_id: game.id,
           game_title: game.title.slice(0, 200),
         });
-        const commands = numberedReviewableCommands(deps, game.id, resolved).map(titled);
+        const commands = numberedReviewableCommands(deps, game.id, resolved, includeIncomplete).map(titled);
         // Report approvals are always listed one by one, even text-only ones: they are not voice-session questions.
         const reports = reportApprovalCommands(deps, game, principal.userId, origin).map(titled);
         const missingMediaCommands =
