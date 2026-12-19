@@ -74,7 +74,7 @@ export function trackAppRequests(page: Page, errors: Set<string>): () => void {
   };
 }
 
-/** Serve the actual built app and only its registered SPA route, plus the local parity fonts. */
+/** Serve the actual built app and only its registered SPA route, plus the local parity fonts and fixture images. */
 export async function serveApp(
   root: string,
   dist: string,
@@ -86,7 +86,7 @@ export async function serveApp(
     try {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
       let file: string;
-      if (pathname.startsWith('/apps/web/design-parity/fonts/')) file = designFile(root, pathname);
+      if (/^\/apps\/web\/design-parity\/(fonts|new-game-logo)\//.test(pathname)) file = designFile(root, pathname);
       else {
         const requested = pathname === routePath || pathname === '/' ? '/index.html' : pathname;
         file = realpathSync(join(base, requested));
