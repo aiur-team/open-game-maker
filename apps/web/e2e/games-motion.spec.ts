@@ -94,7 +94,8 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   await page.route('**/api/v1/me/commands', (route) => route.fulfill({ json: { commands: [] } }));
   // A dismissed entry keeps any game from opening by itself: this is an opening from the grid, not a switch.
   await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
-  await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
+  // Enough games for the desktop page to scroll; the scroll checks below need room to move.
+  await page.goto('/all?test&games=12', { waitUntil: 'domcontentloaded' });
   const tile = page.locator('[data-game-id="g_2"] .game-tile');
   await expect(tile).toBeVisible();
   const gridScroll = await page.evaluate(() => window.scrollY);
