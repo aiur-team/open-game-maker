@@ -24,12 +24,13 @@ export type Preview = {
 };
 const key = (gameId: string) => ['game-previews', gameId] as const;
 
-export function usePreviews(gameId: string) {
+export function usePreviews(gameId: string, enabled = true) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`),
     refetchInterval: 30_000,
     retry: false,
+    enabled,
   });
 }
 

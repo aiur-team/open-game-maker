@@ -5,7 +5,7 @@
   "source": "https://github.com/its-everdred/open-games/issues/1910#issuecomment-7819284579",
   "scope": "all",
   "topic": "repeat-ask-handling",
-  "value": "check-every-family-member-against-approved-reference",
+  "value": "check-every-set-member-against-approved-reference",
   "owner_ticket": 3371,
   "check": {
     "kind": "review-only",

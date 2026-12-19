@@ -1,0 +1,15 @@
+{
+  "id": "keyboard-menu-esc",
+  "date": "2026-12-17",
+  "quote": "also on laptop, enter button is both mapped to A and menu. map OGM menu to ESC",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3358",
+  "scope": "all",
+  "topic": "keyboard-menu-key",
+  "value": "esc",
+  "owner_ticket": 3358,
+  "check": {
+    "kind": "review-only",
+    "reason": "SDK tests cover the GBA keypad map (packages/sdk/src/shim-mgba/keyboard-keys.test.ts); each game's own declared key map still needs a look."
+  },
+  "status": "active"
+}

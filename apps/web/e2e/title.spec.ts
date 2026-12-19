@@ -71,11 +71,11 @@ test('title passes a tap on the town through to it', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as StubbedWindow).__tapSeen)).toEqual([0.5, 0.5]);
 });
 
-test('title Start is a primary-size target without a menu', async ({ page }) => {
+test('title Play is a primary-size target without a menu', async ({ page }) => {
   await stubTown(page);
   await page.goto('/');
 
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   const box = (await start.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(64);
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
@@ -93,13 +93,13 @@ test('landscape title unlocks sound and starts email sign-in', async ({ page }, 
   await page.goto('/');
 
   const sound = page.getByText('Tap for sound', { exact: true });
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(sound).toBeVisible();
   await expect(start).toBeVisible();
   const soundBox = (await sound.boundingBox())!;
   const startBox = (await start.boundingBox())!;
 
-  // The compact landscape artboard puts the hint just below the logo and Start above the safe edge.
+  // The compact landscape artboard puts the hint just below the logo and Play above the safe edge.
   expect(soundBox.y + soundBox.height / 2).toBeCloseTo(242, 0);
   expect(startBox).toMatchObject({ width: 352, height: 52 });
   expect(390 - startBox.y - startBox.height).toBeCloseTo(24, 0);
@@ -161,7 +161,7 @@ test('title only shows its thin aqua focus outline for keyboard input', async ({
   await stubTown(page);
   await page.goto('/');
 
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(start).toBeFocused();
   await expect(start).toHaveCSS('outline-style', 'none');
 
