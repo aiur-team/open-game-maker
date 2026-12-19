@@ -195,12 +195,12 @@ describe('short game links', () => {
     expect(screen.queryByText('Deck for d_one')).not.toBeInTheDocument();
   });
 
-  it('says the review is not open when no Command has that number', async () => {
+  it('says there is nothing to review when no Command has that number', async () => {
     serve([command('d_one', 1)]);
 
     renderAt('/blobs/review/7');
 
-    expect(await screen.findByText('That review is not open. It may already be answered.')).toBeVisible();
+    expect(await screen.findByText('Nothing to review here.')).toBeVisible();
   });
 
   it('says the link points at nothing for a slug no game has', async () => {
@@ -261,7 +261,7 @@ describe('the old review link', () => {
 
     const router = renderAt(`/game/${game.id}/review/cp_gone`);
 
-    expect(await screen.findByText('That review is not open. It may already be answered.')).toBeVisible();
+    expect(await screen.findByText('Nothing to review here.')).toBeVisible();
     expect(router.state.location.pathname).toBe(`/game/${game.id}/review/cp_gone`);
   });
 });
