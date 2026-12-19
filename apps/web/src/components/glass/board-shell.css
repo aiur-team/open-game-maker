@@ -70,8 +70,9 @@
 :root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .cat .gb:not(.acc) {
   background-color: var(--ogm-component-button-fill);
 }
-/* Not on the boards: the app disables Back while finishing and Next until the summary is ready. */
-.cat .gb:disabled {
+/* Not on the boards: the app disables Back while finishing and Next until the summary is ready. The Fonts
+   board (.ngf.cat) draws its disabled buttons at full strength. */
+.new-game-screen.cat .gb:disabled {
   cursor: default;
   opacity: 0.5;
 }
