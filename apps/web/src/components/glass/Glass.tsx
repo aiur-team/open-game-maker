@@ -13,6 +13,7 @@ import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
 import './glass-quiet-orb.css';
+import './play-fill.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -147,6 +148,8 @@ export function GlassOrb({
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
   'aria-label'?: string;
   wide?: boolean;
+  /** A wide pill (implies wide) that takes the rest of its row and keeps only the triangle when its label does not fit. */
+  fill?: boolean;
   label?: string;
   tone?: 'glass' | 'go';
   to?: never;
@@ -154,6 +157,7 @@ type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge'
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
   wide?: never;
+  fill?: never;
   label?: never;
   tone?: never;
 } & ((Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never });
@@ -163,6 +167,7 @@ export function GlassPlayButton({
   className,
   size = 'md',
   wide,
+  fill,
   label,
   tone,
   ...props
@@ -189,17 +194,19 @@ export function GlassPlayButton({
       </a>
     );
   }
-  if (wide) {
+  if (wide || fill) {
+    // A pill has room for the word: "▶ Play", or the action it names (Resume); a circle shows the triangle only (#3406).
+    const word = label ?? props['aria-label'] ?? 'Play';
     return (
       <GlassButton
         {...props}
-        className={playClass}
+        className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
-        aria-label={props['aria-label'] ?? label ?? 'Play'}
+        aria-label={props['aria-label'] ?? word}
       >
         {icon}
-        {label}
+        <span className="ogm-play-label">{word}</span>
       </GlassButton>
     );
   }

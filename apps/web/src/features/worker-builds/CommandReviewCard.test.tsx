@@ -78,7 +78,7 @@ it('sends a pick through the creator answer route and shows it was saved', async
     }),
   );
   expect(await screen.findByText(/Saved/)).toBeVisible();
-  expect(screen.getByText('Picked Second')).toHaveClass('ogm-status-done');
+  expect(screen.getByText('Second', { selector: '.ogm-status-done' })).toBeVisible();
   expect(answered).toHaveBeenCalledExactlyOnceWith({
     likes: ['b'],
     dislikes: [],

@@ -11,7 +11,7 @@ import { postRound, getRound } from '../../src/review-rounds/store.js';
 import { syncCommandVerdicts } from '../../src/review-rounds/command-verdicts.js';
 import { listReviews } from '../../src/reviews/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
-
+import { acceptedReviewAnswer, bindDaemon } from './review-delivery-fixtures.js';
 const ids = {
   user: 'u_60000000-0000-4000-8000-000000000001',
   outsider: 'u_60000000-0000-4000-8000-000000000002',
@@ -21,7 +21,6 @@ const ids = {
   otherJob: 'j_60000000-0000-4000-8000-000000000002',
   linkedJob: 'j_60000000-0000-4000-8000-000000000003',
 };
-
 const AT = '2026-11-04T10:00:00.000Z';
 const ULID = '01JBX2Q7M3K8V5N4R6T9W0YZAB';
 const MEDIA_ID = '01JBX2Q7M3K8V5N4R6T9W0YZAC';
@@ -44,6 +43,7 @@ function seed() {
         createdAt: AT,
       })
       .run();
+    bindDaemon(deps, id);
   }
   installUsers(deps, [
     {
@@ -504,7 +504,6 @@ describe('a registered game’s own Commands', () => {
     expect(response.status).toBe(200);
     expect(inboxDismissals(deps.db)[0]?.commands[0]?.ticket).toBe('478');
   });
-
   it('refuses a job command dismissal when no authorized worker ticket exists', async () => {
     const { app, deps } = await appWithAiur([
       decision({ ticket: { identifier: '' }, context: { long_context_markdown: CREATOR_AUDIENCE_MARKER } }),
@@ -917,13 +916,11 @@ describe('a registered game’s own Commands', () => {
       }),
     ]);
   });
-
   it('delivers a picked option and note to the waiting worker and exposes them in the ticket conversation', async () => {
-    const { app, deps, answerAsCreator } = await appWithAiur([
-      decision({
-        context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n${decisionKeyMarker('round-choice')}` },
-      }),
-    ]);
+    const item = decision({
+      context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n${decisionKeyMarker('round-choice')}` },
+    });
+    const { app, deps, answerAsCreator } = await appWithAiur([item], acceptedReviewAnswer(item, ids.user));
     postRound(deps.db, {
       id: 'round-choice',
       gameId: ids.game,
@@ -955,6 +952,8 @@ describe('a registered game’s own Commands', () => {
       }) as unknown as AiurClient;
     deps.registry.reviewHold = vi.fn().mockResolvedValue(false);
     deps.registry.reviewLabels = vi.fn().mockResolvedValue(['agent:human-review']);
+    deps.registry.trackerTicket = async (repo, ticket) =>
+      (await deps.registry.trackerTickets!(repo, 'open')).tickets.find((item) => item.ticket === ticket) ?? null;
     deps.registry.ticketConversation = vi.fn().mockResolvedValue([]);
     const response = await app.request(`/api/v1/games/${ids.game}/commands/d_aiur_1/answer`, {
       method: 'POST',
@@ -1406,6 +1405,8 @@ describe('a registered game’s own Commands', () => {
 it('omits a Command with options missing media from the creator inbox', async () => {
   const incomplete = decision({ context: { long_context_markdown: CREATOR_AUDIENCE_MARKER } });
   const { app, deps } = await appWithAiur([incomplete]);
+  deps.registry.trackerTicket = async (repo, ticket) =>
+    (await deps.registry.trackerTickets!(repo, 'open')).tickets.find((item) => item.ticket === ticket) ?? null;
   const message = vi.fn().mockResolvedValue({ request_id: 'r' });
   deps.aiurClientForGame = async () =>
     ({ decisions: async () => [incomplete], decision: async () => incomplete, message }) as unknown as AiurClient;
@@ -1421,9 +1422,7 @@ it('omits a Command with options missing media from the creator inbox', async ()
   ).json()) as { commands: unknown[]; missing_media_commands: Array<{ game_id: string; decision_id: string }> };
   expect(reviewFeed.commands).toEqual([]);
   expect(reviewFeed.missing_media_commands).toContainEqual({ game_id: ids.game, decision_id: 'd_aiur_1' });
-  expect((await app.request(path, { method: 'POST', headers: asUser(ids.outsider) })).status).toBeGreaterThanOrEqual(
-    400,
-  );
+  expect((await app.request(path, { method: 'POST', headers: asUser(ids.outsider) })).status).toBe(403);
   expect(message).not.toHaveBeenCalled();
   expect((await app.request(path, { method: 'POST', headers: asUser(ids.user) })).status).toBe(200);
   expect(message).toHaveBeenCalledWith(

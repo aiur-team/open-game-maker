@@ -204,19 +204,19 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   expect(sent[1]).toMatchObject({ context: { element: { component: 'GlassDialog' } } });
 });
 
-test('keeps the pinned chat off the game route', async ({ page }) => {
+test('keeps the pinned chat off the game route and, per Kevin 12-18, every settings page', async ({ page }) => {
   await installExecutorRoutes(page);
   const point = page.getByRole('button', { name: 'Point at something' });
   await page.goto('/all');
   await expect(point).toBeVisible();
-  await page.goto('/g/g_1');
-  await expect(point).toHaveCount(0);
+  for (const path of ['/g/g_1', '/settings', '/settings/account', '/settings/devices', '/settings/energy'])
+    await page.goto(path).then(() => expect(point, path).toHaveCount(0));
 });
 
 test('reserves space for the pinned chat across app screens', async ({ page, hasTouch }) => {
   await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1280, height: 800 });
   await installExecutorRoutes(page);
-  for (const path of ['/games', '/all/activity', '/new', '/settings']) {
+  for (const path of ['/games', '/all/activity', '/new']) {
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'Point at something' })).toBeVisible();
     await expect(page.locator('.app-chrome > main')).toHaveCSS('padding-bottom', '80px');

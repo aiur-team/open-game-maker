@@ -14,6 +14,7 @@ import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
 import { capturePhone } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
+import { installReviewTaskFixtures, linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const runningJob = {
@@ -58,12 +59,13 @@ const decision = (n: number, topic: string, question: string, labels: [string, s
   ticket: '570',
   title: topic,
   summary: topic,
-  command_id: `d_blobs_${n}`,
-  decision_id: `d_blobs_${n}`,
+  command_id: taskCommandId(n),
+  decision_id: taskCommandId(n),
   version: 1,
   question,
   options: labels.map((label, index) => ({ id: `o${index + 1}`, label })),
   blocking,
+  text_only: true,
   opened_at: `2026-11-08T0${n}:00:00.000Z`,
   review_number: n,
 });
@@ -96,6 +98,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     }),
   );
   let dismissed = false;
+  let dismissalBody: unknown;
   const question =
     'Where should the character stand beside the board, and does the stump placement look right next to it?';
   const rounds = [
@@ -109,20 +112,32 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     },
     {
       id: 'r2',
-      ticket: '41',
+      ticket: '42',
       round: 1,
       question: 'Does the gate look right?',
       postedAt: new Date(Date.now() - 48 * 3600_000).toISOString(),
       media: [],
     },
   ];
+  await page.route(/\/api\/v1\/me\/tasks$/, (route) => {
+    const origin = new URL(route.request().url()).origin;
+    const items = (dismissed ? rounds.slice(1) : rounds).map((round) =>
+      linkedRoundTask({ gameId, title: 'Moon Vault', round, origin, commandNumber: round.id === 'r1' ? 101 : 102 }),
+    );
+    return json(route, { tasks: items, incomplete: false });
+  });
   await page.route(/\/api\/v1\/games\/[^/]+\/review-rounds\?/, (route) =>
     json(route, { rounds: dismissed ? rounds.slice(1) : rounds }),
   );
   await page.route(/\/api\/v1\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-  await page.route(/\/review-rounds\/r1\/dismiss$/, (route) => {
-    dismissed = route.request().method() === 'POST';
-    return json(route, dismissed ? { status: 'dismissed', remainingMs: 5000 } : { status: 'restored' });
+  await page.route(`**/commands/${taskCommandId(101)}/dismiss`, (route) => {
+    dismissed = true;
+    dismissalBody = route.request().postDataJSON();
+    return json(route, { id: 'dismissal-101', remainingMs: 5000 });
+  });
+  await page.route('**/inbox-dismissals/dismissal-101', (route) => {
+    dismissed = false;
+    return json(route, { status: 'restored' });
   });
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -130,6 +145,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   const list = page.getByRole('dialog', { name: 'Tasks' });
   await expect(list).toContainText('3h');
   await expect(list).toContainText('2d');
+  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute('aria-label', /ticket 41/i);
+  await expect(list.getByRole('button', { name: /^Where should/ })).not.toContainText(taskCommandId(101));
   await expect(list).not.toContainText('#41');
   for (const viewport of [
     { width: 390, height: 844 },
@@ -150,7 +167,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await list.getByRole('button', { name: `Dismiss: ${question}` }).click();
-  await expect(list.getByText('Dismissed', { exact: true })).toBeVisible();
+  await expect(list.getByText('Task dismissed', { exact: true })).toBeVisible();
+  expect(dismissalBody).toEqual({ version: 1 });
   await capturePhone(page, testInfo, 'reviews-undo');
   await list.getByRole('button', { name: 'Undo' }).click();
   await expect(list.getByText(question, { exact: true })).toBeVisible();
@@ -164,74 +182,19 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   let roundAnswer: unknown;
   let choiceAnswer: unknown;
   let asked = 0;
-  const fixtures = resolve(import.meta.dirname, '../../../packages/gm-cli/qa/review-e2e');
-  const mediaFiles = [
-    { file: 'still.png', mime: 'image/png', kind: 'image' },
-    { file: 'clip.mp4', mime: 'video/mp4', kind: 'video' },
-    { file: 'sound.mp3', mime: 'audio/mpeg', kind: 'audio' },
-  ];
-  for (const { file, mime } of mediaFiles) {
-    await page.route(`**/qa-media/${file}`, (route) =>
-      route.fulfill({ path: resolve(fixtures, file), contentType: mime }),
-    );
-  }
-  const options = ['A', 'B', 'C'].map((label, index) => ({
-    id: label.toLowerCase(),
-    label,
-    media: { url: `/qa-media/${mediaFiles[index]!.file}`, kind: mediaFiles[index]!.kind, width: 100, height: 100 },
-  }));
-  await page.route(/\/api\/v1\/me\/commands(?:\?.*)?$/, (route) =>
-    json(route, {
-      commands: [
-        {
-          game_id: gameId,
-          game_title: 'Moon Vault',
-          job_id: null,
-          ticket: '43',
-          title: 'Choose',
-          command_id: 'c',
-          decision_id: 'd',
-          version: 1,
-          question: 'Which?',
-          options,
-          blocking: true,
-          opened_at: '2026-11-13T00:00:00Z',
-        },
-      ],
-      sessions: [],
-    }),
-  );
-  await page.route(/\/api\/v1\/games\/[^/]+\/review-rounds\?/, (route) =>
-    json(route, {
-      rounds: [
-        {
-          id: 'r1',
-          ticket: '41',
-          question: 'Review?',
-          media: [
-            { kind: 'still', url: '/qa-media/still.png', role: 'target' },
-            { kind: 'still', url: '/qa-media/still.png' },
-            { kind: 'clip', url: '/qa-media/clip.mp4' },
-            { kind: 'audio', url: '/qa-media/sound.mp3' },
-          ],
-        },
-        { id: 'r2', ticket: '42', question: 'Missing?', media: [] },
-      ],
-    }),
-  );
-  await page.route(/\/api\/v1\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-  await page.route(/\/review-rounds\/r2\/missing-media$/, (route) => {
+  await installReviewTaskFixtures(page, gameId);
+  await page.route(/\/review-rounds\/r2\/missing-media(?:\?.*)?$/, (route) => {
     asked++;
     return json(route, { status: 'asked' });
   });
-  await page.route(/\/review-rounds\/r1\/answer$/, (route) => {
+  await page.route(new RegExp(`/commands/${taskCommandId(201)}/answer$`), (route) => {
     roundAnswer = route.request().postDataJSON();
     return authenticatedJson(route, { status: 'answered' });
   });
   await page.route(/\/review-rounds\/r1\/status$/, (route) =>
     json(route, { status: roundAnswer ? 'sent' : 'pending' }),
   );
-  await page.route(/\/commands\/d\/answer$/, (route) => {
+  await page.route(new RegExp(`/commands/${taskCommandId(203)}/answer$`), (route) => {
     choiceAnswer = route.request().postDataJSON();
     return authenticatedJson(route, { status: 'answered' });
   });
@@ -297,7 +260,11 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   await page.getByRole('button', { name: 'Send changes' }).click();
   await expect
     .poll(() => roundAnswer, { timeout: 10_000 })
-    .toEqual({ verdict: 'needs_work', note: 'More contrast', reReview: false });
+    .toMatchObject({
+      option_id: 'needs_work',
+      version: 1,
+      review: { likes: ['needs_work'], dislikes: [], notes: 'More contrast', reReview: false },
+    });
   const conversation = page.getByRole('dialog', { name: 'Ticket 41' });
   await expect(conversation).toBeVisible();
   await conversation.getByRole('button', { name: 'Close' }).click();
@@ -506,13 +473,13 @@ test('counts the open decisions and walks through each one from the menu', async
   await page.getByRole('button', { name: 'Next decision' }).click();
   const lastDecision = page.getByRole('dialog', { name: 'Level length' });
   await lastDecision.getByRole('button', { name: 'One minute' }).click();
-  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('Picked One minute');
+  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('One minute');
   await lastDecision.getByRole('button', { name: 'Close' }).click();
   await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([
-    { decision: 'd_blobs_1', option: 'o2' },
-    { decision: 'd_blobs_2', option: 'o2' },
-    { decision: 'd_blobs_3', option: 'o1' },
+    { decision: taskCommandId(1), option: 'o2' },
+    { decision: taskCommandId(2), option: 'o2' },
+    { decision: taskCommandId(3), option: 'o1' },
   ]);
   await capturePhone(page, testInfo, 'decisions-done');
 });
@@ -613,6 +580,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/v1/me/commands') return json(route, { commands: open, sessions: [] });
+    if (url.pathname === '/api/v1/me/tasks') return json(route, { tasks: open.map(taskItem), incomplete: false });
     if (url.pathname === '/api/v1/me/core-commands') return json(route, { commands: [], targets: [] });
     const answer = /^\/api\/v1\/games\/[^/]+\/commands\/([^/]+)\/answer$/.exec(url.pathname);
     if (answer && route.request().method() === 'POST') {

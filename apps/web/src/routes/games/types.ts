@@ -91,6 +91,7 @@ const TAG_ICONS: Record<string, string> = {
   'single player': 'solo',
   singleplayer: 'solo',
   multiplayer: 'party',
+  'toy 3d': 'toy3d',
 };
 
 const PENCIL_TAGS = new Set(['pencil', 'sketch']);

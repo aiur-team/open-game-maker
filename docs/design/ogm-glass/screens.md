@@ -14,7 +14,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | `/settings/account` | #1448, #3041 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
-| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
+| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail: a ▶ Play pill takes the rest of the row beside the yellow Edit and Settings circles | #1419, #2843, #3406 |
 | New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
 | New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
 | New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary groups wanted and unwanted choices into separate dark, divided lists. | #2580, #2929 |
@@ -157,4 +157,4 @@ In New Game, Genre shows “Pick up to 3” and three selection dots above Next.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses wide Play and gold-tinted Edit pills of equal width when editing is available. Play fills the space beside the settings orb for a player (GamesOpen and GamesOpenPlayer, core #3044). The creator, release version, description and tag chips appear above the actions when game data supplies them.

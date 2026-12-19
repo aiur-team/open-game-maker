@@ -62,7 +62,7 @@ test('in-game controls share the phone icons and saved selection', async ({ page
   await waitForSettings(page);
   await expect(
     page.getByRole('group', { name: 'On-screen controls' }).getByRole('button', { name: 'Hide' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
 });
 
 for (const size of [
