@@ -11,6 +11,7 @@ import type {
   AssetBrowserReview,
 } from './types';
 import './asset-browser.css';
+import './asset-browser-card-orbs.css';
 
 export function BrowserImage({
   image,
