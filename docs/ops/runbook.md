@@ -140,7 +140,10 @@ starter scope. Set a positive integer in `api.env` and restart the API to change
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
-hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
+hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
+at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
+~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
 hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
 The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
 plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
