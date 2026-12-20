@@ -269,8 +269,9 @@ A game declares who simulates in its manifest:
 - `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input, its
   own included, at least `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip. A tick runs
   only once every seat's input for it has arrived, and no tick is ever skipped, so a slow link or machine slows the
-  match for everyone instead of splitting it in two. A seat that has to wait lengthens its own delay (up to 30 ticks,
-  `localResponseMs`) and shortens it again on a smooth link; `stalls` counts the waits. The owner's `capture({ seat })`
+  match for everyone instead of splitting it in two. The seats tell each other how early their
+  input arrives, and each lengthens or shortens its own delay to just what the others need (up to 30 ticks,
+  `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
   is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
   disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
   seat `desynced` and stop the repairs until the minute has passed.

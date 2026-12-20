@@ -867,6 +867,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'net.state':
         case 'net.inputs':
         case 'net.checksum':
+        case 'net.timing':
         case 'net.recovery.request':
         case 'net.seat':
         case 'net.transport':

@@ -1,5 +1,6 @@
-import type { GameManifest, InputFrame, MultiplayerHooksV2, NetSeat, NetStart } from '@ogm/contracts';
+import type { ActionFrame, GameManifest, InputFrame, MultiplayerHooksV2, NetSeat, NetStart } from '@ogm/contracts';
 
+import { encodeInputFrame } from '../input-codec.js';
 import { MAX_INPUT_DELAY_TICKS, MIN_INPUT_DELAY_TICKS } from '../foundations/tick-inputs.js';
 
 export interface PerSeatDiagnostics {
@@ -58,4 +59,15 @@ export function seatRecord(seat: number): NetSeat {
     forfeited: false,
     spectator: false,
   };
+}
+
+/** The sample repeats the newest one sent, so a shorter delay can drop it without losing a press. */
+export function repeats(
+  newest: InputFrame | undefined,
+  local: ActionFrame | undefined,
+  actions: GameManifest['inputs']['actions'],
+): boolean {
+  if (!local) return true;
+  const now = encodeInputFrame(local, actions, 0);
+  return newest?.buttons === now.buttons && newest.axes.join() === now.axes.join();
 }

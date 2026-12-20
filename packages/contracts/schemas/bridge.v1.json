@@ -3735,6 +3735,91 @@
             },
             "t": {
               "type": "string",
+              "const": "net.timing"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "delay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lag": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "needs": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seat": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      "ticks": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "seat",
+                      "ticks"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "epoch",
+                "seat",
+                "delay",
+                "needs"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "net.recovery"
             },
             "payload": {
@@ -8461,6 +8546,77 @@
             },
             "t": {
               "type": "string",
+              "const": "net.state"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "tick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "data": {
+                  "type": "string",
+                  "maxLength": 10924
+                }
+              },
+              "required": [
+                "epoch",
+                "seat",
+                "seq",
+                "tick",
+                "data"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "net.inputs"
             },
             "payload": {
@@ -8556,77 +8712,6 @@
             },
             "t": {
               "type": "string",
-              "const": "net.state"
-            },
-            "payload": {
-              "type": "object",
-              "properties": {
-                "epoch": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "seat": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 7
-                },
-                "seq": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "tick": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "to": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 7
-                },
-                "data": {
-                  "type": "string",
-                  "maxLength": 10924
-                }
-              },
-              "required": [
-                "epoch",
-                "seat",
-                "seq",
-                "tick",
-                "data"
-              ],
-              "additionalProperties": false
-            },
-            "replyTo": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            }
-          },
-          "required": [
-            "v",
-            "id",
-            "t",
-            "payload"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "v": {
-              "type": "number",
-              "const": 1
-            },
-            "id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            },
-            "t": {
-              "type": "string",
               "const": "net.checksum"
             },
             "payload": {
@@ -8690,7 +8775,7 @@
             },
             "t": {
               "type": "string",
-              "const": "net.recovery.request"
+              "const": "net.timing"
             },
             "payload": {
               "type": "object",
@@ -8699,29 +8784,51 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "scope": {
-                  "type": "string",
-                  "enum": [
-                    "shared",
-                    "seat",
-                    "events"
-                  ]
-                },
-                "tick": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
                 "seat": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 7
+                },
+                "delay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lag": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "needs": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seat": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      "ticks": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "seat",
+                      "ticks"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "epoch",
-                "scope",
-                "tick"
+                "seat",
+                "delay",
+                "needs"
               ],
               "additionalProperties": false
             },
@@ -8792,6 +8899,69 @@
                 "events": {
                   "type": "string",
                   "maxLength": 87384
+                }
+              },
+              "required": [
+                "epoch",
+                "scope",
+                "tick"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.recovery.request"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "seat",
+                    "events"
+                  ]
+                },
+                "tick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
                 }
               },
               "required": [
@@ -9025,6 +9195,49 @@
             "payload": {
               "type": "object",
               "properties": {},
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.end.request"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "epoch"
+              ],
               "additionalProperties": {}
             },
             "replyTo": {

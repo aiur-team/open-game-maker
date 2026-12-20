@@ -1,4 +1,4 @@
-import type { ActionFrame, InputFrame, NetSeat, NetStart, Snapshot } from '@ogm/contracts';
+import type { ActionFrame, InputFrame, NetSeat, NetStart, NetTimingPayload, Snapshot } from '@ogm/contracts';
 
 import type { Rng } from '../../core/rng.js';
 import { decodeBase64, encodeBase64, packJson, unpackJson } from '../codec.js';
@@ -7,23 +7,14 @@ import { ClockSync, StartGate, type ClockSample } from '../foundations/clock-syn
 import { ChecksumLedger, fold } from '../foundations/checksum.js';
 import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
 import { Reconstructions } from '../foundations/reconstructions.js';
-import { InputWait, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-wait.js';
+import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
+import { InputWait } from '../foundations/input-wait.js';
 import { type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
 import { encodeSeatState, payloadFor, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
-import {
-  DEFAULT_INPUT_DELAY_TICKS,
-  INPUT_HISTORY_TICKS,
-  InputRings,
-  type StampedFrame,
-} from '../foundations/tick-inputs.js';
+import { DEFAULT_INPUT_DELAY_TICKS, InputRings, type StampedFrame } from '../foundations/tick-inputs.js';
 
-import {
-  clampDelay,
-  seatRecord,
-  stamped,
-  type PerSeatModeOptions,
-} from './per-seat-support.js';
+import { clampDelay, repeats, seatRecord, stamped, type PerSeatModeOptions } from './per-seat-support.js';
 
 export type { PerSeatDiagnostics, PerSeatModeOptions } from './per-seat-support.js';
 
@@ -57,7 +48,8 @@ export class PerSeatMode {
   private readonly lastAccepted = new Map<number, number>();
   private readonly resync = new Resync();
   private owed: { message: { scope: RecoveryScope; tick: number; seat?: number }; from?: number }[] = [];
-  private wait: InputWait;
+  private wait = new InputWait();
+  private timing: InputTiming;
   private lastOwnTick = 0;
   /** This client reloaded: the others hold input of its seat that it no longer has, so it must take their match over. */
   private lost = false;
@@ -85,7 +77,7 @@ export class PerSeatMode {
     this.seats = [seatRecord(options.localSeat)];
     this.inputDelayTicks = clampDelay(options.manifest.net?.inputDelayTicks ?? DEFAULT_INPUT_DELAY_TICKS);
     this.stateEveryTicks = Math.max(1, Math.round(60 / (options.manifest.net?.seatStateHz ?? DEFAULT_SEAT_STATE_HZ)));
-    this.wait = new InputWait(this.inputDelayTicks);
+    this.timing = new InputTiming(this.inputDelayTicks);
     this.rings = new InputRings({ seats: [options.localSeat] });
     this.gate = new StartGate({
       resetClock: (tick) => options.resetClock(tick),
@@ -209,13 +201,19 @@ export class PerSeatMode {
     this.gateOpen();
     if (!this.started) return;
 
-    // The runtime's frame is sent stamped the current delay ahead; this step applies the one sampled that long ago. A
-    // step without a frame, and each tick a longer delay adds, repeats what is held, so no tick is ever left unsent.
+    // The frame is sent stamped the current delay ahead. Without one, what is held repeats: no tick is left unsent.
     const local = frames.find((frame) => frame.playerIndex === this.localSeat);
-    this.wait.stepped(() => this.canShorten(tick, local));
-    for (let due = this.lastOwnTick + 1; due <= tick + this.wait.delayTicks; due += 1) {
+    this.wait.stepped();
+    const timing = this.timing.step(tick, this.options.now(), () =>
+      repeats(this.rings.frameFor(this.localSeat, this.lastOwnTick), local, this.options.manifest.inputs.actions),
+    );
+    for (let due = this.lastOwnTick + 1; due <= tick + this.timing.delayTicks; due += 1) {
       if (local) this.sampleLocal({ ...local, tick: due });
       else this.repeatLocal(due);
+    }
+    // After the input, so that a longer delay is announced once input stamped that far ahead is on its way.
+    if (timing && !this.spectator) {
+      this.options.send('net.timing', { epoch: this.epoch, seat: this.localSeat, ...timing });
     }
     if (local) frames.splice(0, frames.length, ...frames.filter((frame) => frame.playerIndex !== this.localSeat));
     const own = this.rings.frameFor(this.localSeat, tick) ?? this.rings.lastAtOrBefore(this.localSeat, tick);
@@ -229,14 +227,6 @@ export class PerSeatMode {
     }
 
     this.syncDiagnostics();
-  }
-
-  /** Nothing is lost by dropping this sample, and every other seat's input is already here a little ahead. */
-  private canShorten(tick: number, local: ActionFrame | undefined): boolean {
-    const last = this.rings.frameFor(this.localSeat, this.lastOwnTick);
-    const now = local && encodeInputFrame(local, this.options.manifest.inputs.actions, 0);
-    const held = !now || (last?.buttons === now.buttons && last.axes.join() === now.axes.join());
-    return held && this.peers().every((seat) => this.rings.frameFor(seat, tick + 2) !== undefined);
   }
 
   private repeatLocal(tick: number): void {
@@ -294,6 +284,15 @@ export class PerSeatMode {
     }
     if (!this.started) return;
 
+    if (type === 'net.tick') {
+      // Only tells who is behind. Moving the clock to it would skip ticks.
+      this.timing.roomTick((payload as { tick: number }).tick, this.options.now());
+      return;
+    }
+    if (type === 'net.timing') {
+      const told = payload as NetTimingPayload;
+      return void (told.epoch === this.epoch && this.timing.told(told.seat, told, this.localSeat));
+    }
     if (type === 'net.inputs') {
       this.receiveInputs(payload as { epoch: string; seat: number; firstTick: number; frames: InputFrame[] });
       return;
@@ -313,7 +312,11 @@ export class PerSeatMode {
     if (type === 'net.recovery') {
       this.applyRecovery(payload as RecoveryAnswer);
     }
-    // The room's `net.tick` needs no handling: moving the clock to it would skip ticks the other seats still play.
+  }
+
+  /** How fast to run: above 1 while this seat is behind the others. */
+  get pace(): number {
+    return this.started && !this.spectator ? this.timing.pace : 1;
   }
 
   dispose(): void {
@@ -343,7 +346,8 @@ export class PerSeatMode {
     this.lastAccepted.clear();
     this.resync.clear();
     this.owed = [];
-    this.wait = new InputWait(this.inputDelayTicks);
+    this.wait = new InputWait();
+    this.timing = new InputTiming(this.inputDelayTicks);
     this.currentTick = 0;
     this.lastOwnTick = 0;
     this.lost = false;
@@ -444,6 +448,8 @@ export class PerSeatMode {
       // No seat runs past this one's newest input, nor stamps further ahead than the longest delay.
       if (frame.tick > this.lastOwnTick + MAX_ADAPTIVE_DELAY_TICKS && !this.spectator) this.lost = true;
     }
+    const newest = Math.max(...message.frames.map(({ tick }) => tick));
+    this.timing.arrived(message.seat, newest, this.options.now(), this.currentTick + 1, this.wait.since);
   }
 
   private receiveState(message: {
@@ -491,7 +497,10 @@ export class PerSeatMode {
       if (this.reconstructions.matches(seat, newest.tick, newest.state)) continue;
       // Restored late, the slice misses the inputs stepped since, so ask its owner for one on an exact tick as well.
       // With `view` the owner could not tell who asks, so it would never answer.
-      if (newest.tick < tick && !this.options.hooks.view) this.requestCopy('seat', seat);
+      if (!this.options.hooks.view) {
+        this.options.diagnostics.desyncs += 1;
+        if (newest.tick < tick) this.requestCopy('seat', seat);
+      }
       this.options.hooks.restore?.({ tick: newest.tick, state: newest.state });
     }
   }
@@ -696,7 +705,7 @@ export class PerSeatMode {
     diagnostics.inputGaps = this.rings.inputGaps;
     diagnostics.lateInputs = this.rings.lateInputs;
     diagnostics.clockOffsetMs = this.clock.offsetMs;
-    diagnostics.localResponseMs = Math.round((this.wait.delayTicks * 1000) / 60);
+    diagnostics.localResponseMs = Math.round((this.timing.delayTicks * 1000) / 60);
     diagnostics.stalls = this.wait.waits;
     diagnostics.remoteUpdateMs =
       this.lastRemoteUpdateMs === 0 ? 0 : Math.max(0, Math.round(this.options.now() - this.lastRemoteUpdateMs));

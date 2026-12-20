@@ -35,6 +35,7 @@ import {
   registerGamepadStartOwner,
 } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
+import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork } from './frame-scenes';
@@ -776,23 +777,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   const stopRoomMessages = (
     [
+      ...ROOM_REQUESTS,
       'net.input',
       'net.snapshot',
       'net.event',
-      'net.inputs',
-      'net.state',
-      'net.checksum',
-      'net.recovery.request',
-      'net.recovery',
       'net.ready',
       'net.room.create',
       'net.room.join',
       'net.room.leave',
-      'net.start.request',
-      'net.end.request',
-      'net.pause.ack',
-      'net.pause.late',
-      'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
   const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);

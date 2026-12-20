@@ -119,6 +119,8 @@ export interface NetController {
   sampleLocal(frame: ActionFrame): void;
   /** Per-seat authority: false while `tick` waits for another seat's input or state. */
   canStep(tick: number): boolean;
+  /** How fast the live loop runs: above 1 while a per-seat client is behind the others. */
+  readonly pace: number;
   beforeStep(tick: number, frames: ActionFrame[]): void;
   afterStep(tick: number): void;
   /** Evaluates the start gate; the runtime calls this before its clock advances (D-N2-12). */
@@ -137,6 +139,7 @@ const V2_INBOUND = new Set([
   'net.inputs',
   'net.state',
   'net.checksum',
+  'net.timing',
   'net.recovery',
   'net.recovery.request',
   'net.tick',
@@ -464,6 +467,9 @@ export function createNetController(options: NetControllerOptions): NetControlle
     },
     gate: (nowMs) => void perSeat?.gateOpen(nowMs),
     canStep: (tick) => perSeat?.canStep(tick) ?? true,
+    get pace() {
+      return perSeat?.pace ?? 1;
+    },
     render() {
       if (!perSeat) peer.render();
       advanceEventGap();

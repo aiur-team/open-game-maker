@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createRuntimeRoom, type RoomOptions } from '../net/test/runtime-room.js';
 
@@ -11,6 +11,8 @@ const HOME = { latencyMs: 40, jitterMs: 20 };
 const FAR = { latencyMs: 130, jitterMs: 60 };
 const MATCH_MS = 240_000;
 let room: ReturnType<typeof createRuntimeRoom> | undefined;
+// Each test plays minutes of a match.
+vi.setConfig({ testTimeout: 60_000 });
 
 afterEach(() => {
   room?.dispose();
@@ -86,11 +88,14 @@ describe('a per-seat match between two browsers', () => {
     expect(firstDifference(match)).toBeNull();
     expectSameMatch(match);
   });
+});
 
+describe('a per-seat match that is interrupted', () => {
   it.each([0, 1])('brings seat %i back into the same match after a page reload', (seat) => {
     const match = play({ fps: [60, 60], link: HOME });
     match.run(8_000);
     const before = match.clients[1 - seat]!;
+    const reloadedAt = before.runtime.clock.tick;
     // The half second before the page asks again: the others wait, so this is the state the player left.
     match.reload(seat);
     match.run(400);
@@ -99,14 +104,13 @@ describe('a per-seat match between two browsers', () => {
     expect(match.clients[seat]!.game.stack(seat)).toEqual(left.stack);
     expect(match.clients[seat]!.game.shared()).toEqual(left.shared);
     expect(left.stack.height + left.stack.clears).toBeGreaterThan(0);
-    // It played none of the ticks before the one it came back on.
-    expect(Math.min(...match.clients[seat]!.game.history.keys())).toBeGreaterThan(left.tick);
+    // It went on from a copy of the running match, and did not play it again from the start.
+    expect(Math.min(...match.clients[seat]!.game.history.keys())).toBeGreaterThanOrEqual(reloadedAt);
 
     match.run(1_000);
-    const back = match.clients[seat]!.runtime.clock.tick;
+    expect(match.clients[seat]!.runtime.clock.tick).toBeGreaterThan(left.tick);
     finish(match);
-    expect(back).toBeGreaterThan(400);
-    expect(firstDifference(match, back)).toBeNull();
+    expect(firstDifference(match)).toBeNull();
     expectSameMatch(match);
   });
 
@@ -169,7 +173,9 @@ describe('a per-seat match between two browsers', () => {
     expect(match.clients[0]!.runtime.clock.tick).toBeGreaterThan(held + 55);
     expect(firstDifference(match)).toBeNull();
   });
+});
 
+describe('a per-seat match on a changing or slow browser', () => {
   it('never lets catching up make a slow browser slower and slower', () => {
     // 15 ms a step is nearly all the time there is: without a bound each frame would owe more steps than the last.
     const match = play({ fps: [60, 3], link: HOME, stepCostMs: [1, 15] });
@@ -186,6 +192,20 @@ describe('a per-seat match between two browsers', () => {
     finish(match);
     expect(firstDifference(match)).toBeNull();
     expectSameMatch(match);
+  });
+
+  it('gives no seat a longer delay than its own link and browser need', () => {
+    const delays = (fps: readonly [number, number], latencyMs: number) => {
+      const match = play({ fps, link: { latencyMs, jitterMs: 10 } });
+      match.run(30_000);
+      const both = match.clients.map(({ controller }) => controller.diagnostics.localResponseMs);
+      match.dispose();
+      return both;
+    };
+    // 100 ms round trip: 50-60 ms on the way, sent every second tick and looked for once a frame.
+    for (const delay of delays([60, 60], 50)) expect(delay).toBeLessThanOrEqual(134);
+    // A smooth player does not pay for the other one's slow browser.
+    expect(delays([60, 3], 15)[0]).toBeLessThanOrEqual(134);
   });
 
   it('answers a press quickly again once a bad link is good', () => {

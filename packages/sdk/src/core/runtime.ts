@@ -426,7 +426,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       const online = this.net?.started === true;
       const elapsed = Math.min(online ? MAX_ONLINE_FRAME_MS : 50, Math.max(0, nowMs - this.lastFrameMs));
       this.lastFrameMs = nowMs;
-      this.clock.advance(elapsed, online ? stepBudget(elapsed) : undefined);
+      this.clock.advance(elapsed * (this.netController?.pace ?? 1), online ? stepBudget(elapsed) : undefined);
       this.render();
       this.liveFrame = requestAnimationFrame(frame);
     };

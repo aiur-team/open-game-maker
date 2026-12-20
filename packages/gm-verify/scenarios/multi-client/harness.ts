@@ -94,6 +94,7 @@ const OUTBOUND = new Set([
   'net.state',
   'net.event',
   'net.checksum',
+  'net.timing',
   'net.recovery.request',
   'net.recovery',
   'net.signal',
@@ -115,6 +116,7 @@ const INBOUND = new Set([
   'net.state',
   'net.event',
   'net.checksum',
+  'net.timing',
   'net.signal',
   'net.recovery',
 ]);
@@ -522,7 +524,7 @@ class Harness {
       },
       onError: (failure) => console.error(`game frame: ${failure.code} ${failure.message}`),
     });
-    for (const type of OUTBOUND) {
+    for (const type of [...OUTBOUND, 'net.ready', 'net.start.request', 'net.end.request']) {
       frame.on(type as never, (payload: unknown) => {
         const channel = CHANNELS[type];
         if (channel === undefined) {
@@ -532,8 +534,6 @@ class Harness {
         this.link?.send(channel, encoder.encode(JSON.stringify({ t: type, p: payload })));
       });
     }
-    for (const type of ['net.ready', 'net.start.request', 'net.end.request'])
-      frame.on(type as never, (payload: never) => this.send(type, payload));
     this.frame = frame;
   }
 

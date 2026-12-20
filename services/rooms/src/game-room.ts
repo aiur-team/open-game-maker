@@ -46,6 +46,7 @@ import {
   roomStateJson,
   setPresence,
 } from './state.js';
+import { RATE_LIMITS } from './rate-limits.js';
 import { SilentSeats } from './silent-seats.js';
 
 const liveRooms = new Map<string, GameRoom>();
@@ -90,35 +91,6 @@ export type GameRoomOptions = {
 
 type ForcedLeave = 'kick' | 'rate' | 'revoked';
 type ViolationWindow = { count: number; startedAt: number };
-
-const RATE_LIMITS = {
-  input: 60,
-  snapshot: LIMITS.snapshotPerSec,
-  event: LIMITS.eventPerSec,
-  'design.tx': LIMITS.designTxPerSec,
-  presence: LIMITS.presencePerSec,
-  phase: 10,
-  'draft.load': 5,
-  'draft.ready': 10,
-  kick: 10,
-  ping: 10,
-  'net.inputs': LIMITS_V2.inputsPerSec,
-  'net.state': LIMITS_V2.statePerSec,
-  'net.event': LIMITS.eventPerSec,
-  'net.checksum': LIMITS_V2.checksumPerSec,
-  'net.recovery.request': LIMITS_V2.recoveryPerSec,
-  'net.recovery': LIMITS_V2.recoveryPerSec,
-  'net.ready': LIMITS_V2.readyPerSec,
-  'net.start.request': LIMITS_V2.startRequestPerSec,
-  'net.end.request': LIMITS_V2.endRequestPerSec,
-  'net.signal': LIMITS_V2.signalPerSec,
-  'net.seat.request': LIMITS_V2.seatRequestPerSec,
-  'net.pause.ack': 2,
-  'net.pause.late': 2,
-  'net.pause.position': 2,
-  'match.pause.request': 2,
-  'match.resume.request': 2,
-} satisfies Record<RoomClientMessage['t'], number>;
 
 function rejection(code: object, status: number): never {
   throw new ServerError(status, JSON.stringify(code));
@@ -1188,7 +1160,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const serverTime = Date.now();
       this.broadcast('net.tick', { epoch: this.state.epoch, serverTime, tick: tickAt(this.state, serverTime) });
       const running = this.state.pausedAt === 0 && this.state.matchPausedBy === '' && serverTime >= this.state.startAt;
-      const seated = [...this.state.seats].filter((seat) => seat.connected && !seat.forfeited).map((seat) => seat.userId);
+      const seated = [...this.state.seats]
+        .filter((seat) => seat.connected && !seat.forfeited)
+        .map((seat) => seat.userId);
       const gone = this.authorityMode === 'per-seat' ? this.silence.overdue(seated, running, serverTime) : [];
       for (const peer of [...this.clients]) if (gone.includes(clientGrant(peer).sub)) peer.leave(4004);
     }, 1_000);

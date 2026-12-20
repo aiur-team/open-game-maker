@@ -357,8 +357,12 @@ forwards, nothing more.
 Two buffers, one rule each:
 
 - **Input buffer.** Tick `t` is simulated only when every seat's frame for `t` has arrived. A seat stamps its own input
-  `inputDelayTicks` ahead (the manifest's value, default 3, 2..8). Each wait lengthens that by up to 6 ticks, to 30 at
-  most, and two smooth seconds shorten it by one when no press is lost by it.
+  `inputDelayTicks` ahead (the manifest's value, default 3, 2..8). Only the receiver knows whether that was early
+  enough, so at least 4 times a second while it runs, every seat sends `net.timing`: its own delay, its lag behind the room's tick, and
+  the longest delay each other seat's input needed here in the last 4 s. A seat uses the most its peers asked for, 30
+  ticks at most, and shortens its delay one tick at a time when no press is lost by it. A seat that runs more than 2
+  ticks behind another runs 10 % faster until it is level, because its input would otherwise need a longer delay for
+  good. A wait of more than 30 ticks is an interruption and counts for neither.
 - **Render buffer.** In `per-seat` mode remote seats are drawn `renderDelayTicks = 3` behind and interpolated between
   two reconstructed states; owned seats are drawn at the current tick. In `host` mode the existing 100 ms snapshot
   interpolation stays as it is, because changing it would retune every game's feel for no gain.
@@ -705,6 +709,7 @@ The simulator is test-only code and is never imported by `apps/web` product entr
 | `net.state` | `{ epoch, seat, seq, tick, data }` | 10/s per seat | `seatStateBytes` 8 192 | Owned state for recipients, filtered by `view` |
 | `net.event` | `{ epoch, id, seq, from, target, to?, team?, round?, data }` | 30/s | `eventBytes` 16 384 | Routed, never parsed |
 | `net.checksum` | `{ epoch, scope, tick, sum }` | 4/s | 128 B | `scope: 'shared' \| 'seat'` |
+| `net.timing` | `{ epoch, seat, delay, lag?, needs }` | 12/s | none | Ticks; `needs: { seat, ticks }[]` (§4.5) |
 | `net.recovery.request` | `{ epoch, scope, tick, seat? }` | 4/s | 128 B | `scope: 'shared' \| 'seat' \| 'events'`; routed to the arbiter |
 | `net.recovery` | `{ epoch, scope, tick, seat?, snapshot?, events? }` | 4/s | `recoveryBytes` 65 536 | From the arbiter |
 | `net.ready` | `{ ready }` | 5/s | 32 B | |
@@ -818,8 +823,8 @@ The game iframe never sees the room protocol; every v2 message crosses the bridg
 | Direction | `t` | Notes |
 | --- | --- | --- |
 | host → game | `net.mode`, `net.seats`, `net.primary`, `net.start`, `net.start.cancel`, `net.tick`, `net.seat`, `net.pause`, `net.resume`, `net.transport` | Room and membership facts the game cannot derive |
-| host → game | `net.inputs`, `net.state`, `net.event`, `net.recovery`, `net.checksum` | Relayed or arbitrated traffic |
-| game → host | `net.inputs`, `net.state`, `net.event`, `net.checksum`, `net.recovery.request`, `net.ready`, `net.start.request`, `net.signal` | Everything the game asks the room to carry |
+| host → game | `net.inputs`, `net.state`, `net.event`, `net.recovery`, `net.checksum`, `net.timing` | Relayed or arbitrated traffic |
+| game → host | `net.inputs`, `net.state`, `net.event`, `net.checksum`, `net.timing`, `net.recovery.request`, `net.ready`, `net.start.request`, `net.end.request`, `net.signal` | Everything the game asks the room to carry |
 
 `bridge-forwarding.ts` keeps doing what it does today — schema-check and size-cap each envelope before it crosses, and
 refuse a payload over the channel's limit with one warning — so §9.4's limits are enforced on both sides of the iframe
