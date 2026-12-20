@@ -23,6 +23,8 @@ import {
   authorityModeSchema,
   netEventPayloadSchema,
   netChecksumPayloadSchema,
+  netClockPayloadSchema,
+  netTimingPayloadSchema,
   netInputsPayloadSchema,
   netRecoveryPayloadSchema,
   netRecoveryRequestPayloadSchema,
@@ -74,6 +76,16 @@ const editorOperationResult = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(true) }),
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
 ]);
+
+/** What the seats of a match send each other: the game sends and receives the same messages. */
+const seatMessages = [
+  envelope('net.state', netStatePayloadSchema),
+  envelope('net.inputs', netInputsPayloadSchema),
+  envelope('net.checksum', netChecksumPayloadSchema),
+  envelope('net.timing', netTimingPayloadSchema),
+  envelope('net.recovery', netRecoveryPayloadSchema),
+  envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
+] as const;
 
 export const hostToGameSchema = z
   .discriminatedUnion('t', [
@@ -273,19 +285,12 @@ export const hostToGameSchema = z
       z.looseObject({ epoch: z.string().min(1).max(64), tick: z.number().int().nonnegative() }),
     ),
     envelope('net.tick', z.looseObject({ tick: z.number().int().min(0), serverMs: z.number() })),
-    envelope(
-      'net.clock',
-      z.looseObject({ clientMs: z.number(), serverMs: z.number(), rttMs: z.number().nonnegative() }),
-    ),
+    envelope('net.clock', netClockPayloadSchema),
     envelope('net.pause', empty),
     envelope('net.pause.prepare', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.probe', z.looseObject({ epoch: z.string().min(1) })),
     envelope('net.resume', empty),
-    envelope('net.state', netStatePayloadSchema),
-    envelope('net.inputs', netInputsPayloadSchema),
-    envelope('net.checksum', netChecksumPayloadSchema),
-    envelope('net.recovery', netRecoveryPayloadSchema),
-    envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
+    ...seatMessages,
     envelope('net.seat', netSeatSchema),
     envelope('net.transport', z.looseObject({ transport: z.enum(['ws-relay', 'webrtc-mesh', 'webrtc-star']) })),
     envelope('phase', z.looseObject({ phase: phaseSchema })),
@@ -328,6 +333,7 @@ const readyManifestSchema = builtGameManifestSchema.extend({
     .optional(),
 });
 
+const roomSize = z.number().int().min(2).max(MAX_PLAYERS);
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
@@ -504,19 +510,13 @@ export const gameToHostSchema = z
     envelope('net.snapshot', netSnapshot),
     envelope('net.event', z.union([netEventPayloadSchema, netEvent])),
     /* Netcode v2 (see above). */
-    envelope('net.inputs', netInputsPayloadSchema),
-    envelope('net.state', netStatePayloadSchema),
-    envelope('net.checksum', netChecksumPayloadSchema),
-    envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
-    envelope('net.recovery', netRecoveryPayloadSchema),
+    ...seatMessages,
     envelope('net.ready', z.looseObject({ ready: z.boolean(), seat: z.number().int().min(0).optional() })),
-    envelope(
-      'net.room.create',
-      z.looseObject({ requestId: messageId, maxPlayers: z.number().int().min(2).max(MAX_PLAYERS) }),
-    ),
+    envelope('net.room.create', z.looseObject({ requestId: messageId, maxPlayers: roomSize })),
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),
     envelope('net.start.request', empty),
+    envelope('net.end.request', z.looseObject({ epoch: z.string().min(1) })),
     envelope('net.pause.ack', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.late', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.position', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),

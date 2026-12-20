@@ -47,13 +47,15 @@ function seat(localSeat: number, game: FixtureGame) {
   return controller;
 }
 
-function answer(scope: 'shared' | 'seat', state: Record<string, unknown>, slice?: number) {
+/** The arbiter's shared answer: the shared slice, with its copy of every seat. */
+function answer(state: Record<string, unknown>, slices: { seat: number; p: number; score: number }[]) {
+  const seats = slices.map((slice) => ({ seat: slice.seat, snapshot: { tick: 30, state: slice } }));
+  const snapshot = { tick: 30, state, match: { seats, inputs: [] } };
   return {
     epoch: 'epoch-1',
-    scope,
-    tick: 10,
-    ...(slice === undefined ? {} : { seat: slice }),
-    snapshot: encodeBase64(packJson({ tick: 10, state }, 64 * 1024, 'recovery')),
+    scope: 'shared',
+    tick: 30,
+    snapshot: encodeBase64(packJson(snapshot, 64 * 1024, 'recovery')),
   };
 }
 
@@ -63,10 +65,16 @@ describe('per-seat shared recovery', () => {
     const guest = seat(1, game);
     game.restore!({ tick: 0, state: { seat: 1, p: 7, score: 3 } });
 
-    // The arbiter's shared answer: the shared slice, then its copy of seat 0 (its own) and of seat 1 (the guest).
-    guest.handleMessage('net.recovery', answer('shared', { round: 2, boardSum: 4 }), 0);
-    guest.handleMessage('net.recovery', answer('seat', { seat: 0, p: 5, score: 1 }, 0), 0);
-    guest.handleMessage('net.recovery', answer('seat', { seat: 1, p: 0, score: 0 }, 1), 0);
+    for (let tick = 1; tick <= 30; tick += 1) {
+      guest.beforeStep(tick, []);
+      guest.afterStep(tick);
+    }
+    guest.handleMessage('net.checksum', { epoch: 'epoch-1', scope: 'shared', tick: 30, sum: -1 }, 0);
+    const slices = [
+      { seat: 0, p: 5, score: 1 },
+      { seat: 1, p: 0, score: 0 },
+    ];
+    guest.handleMessage('net.recovery', answer({ round: 2, boardSum: 4 }, slices), 0);
 
     expect(game.owned(1)).toEqual({ p: 7, score: 3 });
     expect(game.owned(0)).toEqual({ p: 5, score: 1 });
