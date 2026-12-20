@@ -46,6 +46,7 @@ import {
   roomStateJson,
   setPresence,
 } from './state.js';
+import { SilentSeats } from './silent-seats.js';
 
 const liveRooms = new Map<string, GameRoom>();
 /** How long a probed seat may stay silent before the pause falls back to the room's tick (no SDK answers slower). */
@@ -169,6 +170,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private startLeadMs: number = LIMITS_V2.startLeadMs;
   private readonly rejoinTimers = new Map<number, { clear(): void }>();
   private tickTimer?: { clear(): void };
+  private silence!: SilentSeats;
   private matchResumeTimer?: { clear(): void };
   private matchProbeTimer?: { clear(): void };
   private readonly matchPauseAcks = new Set<string>();
@@ -253,6 +255,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (options.runtime === undefined) throw new Error('rooms runtime options are required');
     this.runtime = options.runtime;
     this.timings = roomTimings({ ...options.runtime.timings, ...options.timings });
+    const { seatReconnectSec, seatSilentSec } = this.timings;
+    this.silence = new SilentSeats(Math.max(seatReconnectSec, seatSilentSec) * 1_000, seatSilentSec * 1_000);
     const maxPlayers = Math.min(Math.max(Math.floor(options.maxPlayers), 1), LIMITS.maxPlayersCeiling);
     this.autoDispose = false;
     this.maxClients = 128;
@@ -522,6 +526,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private handleNetMessage(client: Client, message: NetClientMessage): void {
+    this.silence.heard(clientGrant(client).sub, Date.now());
     switch (message.t) {
       case 'net.ready': {
         const seat = this.seatFor(client);
@@ -575,6 +580,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
 
     if (seat !== undefined) {
+      this.silence.joined(grant.sub);
       this.attachSession(grant.sub, client.sessionId);
       syncMembersFromSeats(this.state);
       this.lastSeenRev.set(grant.sub, this.lastSeenRev.get(grant.sub) ?? this.state.lastRev);
@@ -1181,6 +1187,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       if (this.state.epoch === '') return;
       const serverTime = Date.now();
       this.broadcast('net.tick', { epoch: this.state.epoch, serverTime, tick: tickAt(this.state, serverTime) });
+      const running = this.state.pausedAt === 0 && this.state.matchPausedBy === '' && serverTime >= this.state.startAt;
+      const seated = [...this.state.seats].filter((seat) => seat.connected && !seat.forfeited).map((seat) => seat.userId);
+      const gone = this.authorityMode === 'per-seat' ? this.silence.overdue(seated, running, serverTime) : [];
+      for (const peer of [...this.clients]) if (gone.includes(clientGrant(peer).sub)) peer.leave(4004);
     }, 1_000);
   }
 

@@ -30,9 +30,9 @@ The room relays; it never simulates. Which client simulates is the manifest's ch
   and draw the host's snapshots. This is what every game written before the field existed does, and it stays
   byte-for-byte the old path.
 - `net: { authority: 'per-seat', maxSeats: 4 }` — every seat simulates the whole game at the fixed 1/60 s step. A
-  seat applies its own input in the tick it is sampled (no round trip), reconstructs the other seats from
-  tick-stamped redundant inputs, publishes its owned state, and proves agreement with a shared checksum. A
-  disagreement resolves through a recovery snapshot from the primary seat.
+  seat applies its own input a few ticks after it is sampled (no round trip). A tick runs only once every seat's input
+  for it has arrived, so a slow link or machine slows the match for everyone instead of splitting it. A shared checksum
+  proves agreement, and a disagreement resolves through a recovery snapshot from the primary seat.
 
 A per-seat manifest must implement three more hooks (`capture`, `restore`, `digest`); declaring the mode without them
 refuses to boot with a mode-mismatch error rather than silently dropping back to host authority. Never describe the
@@ -77,6 +77,8 @@ The runtime's `gm.net` (`runtime.net` after `boot`) is the whole network surface
   (`host` for the primary seat, `peer` for any other), and `localSeat` is this client's seat.
 - Remote input arrives in the fixed step as ordinary frames whose `playerIndex` is the sender's seat, so the same
   `applyInput` handles every player. `onInput` only observes it.
+- Call `requestEnd()` on every seat when a match is over: the room refuses the next `requestStart()` until the primary's
+  call closes it. Pass the match's `epoch` if the call can come late. The room then clears every seat's ready.
 - `onPlayerJoined`/`onPlayerLeft` announce seats; `onSeats`/`onStart` announce a per-seat match; `sendEvent`/`onEvent`
   carry rare one-off events, not state.
 - Host mode sends a snapshot every third step (20 Hz) and peers draw 100 ms behind. Per-seat mode publishes

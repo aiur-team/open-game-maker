@@ -532,8 +532,8 @@ class Harness {
         this.link?.send(channel, encoder.encode(JSON.stringify({ t: type, p: payload })));
       });
     }
-    frame.on('net.ready' as never, (payload: never) => this.send('net.ready', payload));
-    frame.on('net.start.request' as never, (payload: never) => this.send('net.start.request', payload));
+    for (const type of ['net.ready', 'net.start.request', 'net.end.request'])
+      frame.on(type as never, (payload: never) => this.send(type, payload));
     this.frame = frame;
   }
 

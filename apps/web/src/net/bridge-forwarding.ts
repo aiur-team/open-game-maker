@@ -33,6 +33,20 @@ export type BridgeForwarding = {
 let envelopeSequence = 0;
 const encoder = new TextEncoder();
 
+/** Protocol-2 game messages the room takes as they are. */
+const ROOM_REQUESTS: ReadonlySet<string> = new Set([
+  'net.inputs',
+  'net.state',
+  'net.checksum',
+  'net.recovery.request',
+  'net.recovery',
+  'net.start.request',
+  'net.end.request',
+  'net.pause.ack',
+  'net.pause.late',
+  'net.pause.position',
+]);
+
 export function attachBridgeForwarding(options: BridgeForwardingOptions): BridgeForwarding {
   const { bridge, client, store, watcher } = options;
   const warned = new Set<'input' | 'snapshot' | 'event'>();
@@ -159,17 +173,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
         client.send({ t: 'net.ready', ready: message.payload.ready });
         return;
       }
-      if (
-        message.t === 'net.inputs' ||
-        message.t === 'net.state' ||
-        message.t === 'net.checksum' ||
-        message.t === 'net.recovery.request' ||
-        message.t === 'net.recovery' ||
-        message.t === 'net.start.request' ||
-        message.t === 'net.pause.ack' ||
-        message.t === 'net.pause.late' ||
-        message.t === 'net.pause.position'
-      ) {
+      if (ROOM_REQUESTS.has(message.t)) {
         const candidate = RoomClientMessageSchema.safeParse({ t: message.t, ...message.payload });
         if (candidate.success) client.send(candidate.data);
         return;

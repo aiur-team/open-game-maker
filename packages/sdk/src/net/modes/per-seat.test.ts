@@ -66,9 +66,9 @@ describe('per-seat authority mode', () => {
           expect(step.frames.filter((frame) => frame.playerIndex === seat).length).toBe(1);
         }
       }
-      // The input delay (3 ticks) and nothing else: there is no round trip in the path.
-      expect(loopback.stats(0).localResponseMs).toBe(50);
-      expect(loopback.stats(1).localResponseMs).toBe(50);
+      // The input delay (3 ticks), or the one-way latency and a little more when the link is slower: never a round trip.
+      const response = [0, 1].map((seat) => loopback.stats(seat).localResponseMs);
+      expect(Math.max(...response)).toBeLessThanOrEqual(latencyMs === 20 ? 50 : 160 - 1);
     }
   });
 
@@ -93,19 +93,19 @@ describe('per-seat authority mode', () => {
     }
   });
 
-  it('keeps run-length gaps out of a 5 % loss window and never hard resyncs', () => {
+  it('waits out a 5 % loss without guessing an input or disagreeing', () => {
     const { loopback } = match(2, 20, { link: { latencyMs: 20, lossPct: 5, seed: 7 } });
     loopback.start();
     loopback.advance(900);
 
     for (const seat of [0, 1]) {
       const stats = loopback.stats(seat);
-      // A tick gaps only when all three covering packets are lost, so a 5 % link leaves a handful at most.
-      expect(stats.inputGaps).toBeLessThan(120);
+      // Three packets cover each tick and a lost one is asked for again, so no step ever repeats an old input.
+      expect(stats.inputGaps).toBe(0);
       expect(stats.hardResyncs).toBe(0);
       expect(stats.desynced).toBe(false);
     }
-    expect(loopback.stats(0).desyncs + loopback.stats(1).desyncs).toBeGreaterThan(0);
+    expect(loopback.stats(0).desyncs + loopback.stats(1).desyncs).toBe(0);
   });
 
   it('hands every seat the same shared stream and its own seat stream', () => {
@@ -337,7 +337,7 @@ describe('per-seat visibility', () => {
   it('answers a seat-scope recovery with what the requester may receive, addressed to it', () => {
     const game = createFixtureGame([0, 1], { localSeat: 1, secret: 'canary-7f3a' });
     const { controller, sent } = started(game, 1);
-
+    controller.afterStep(10);
     controller.handleMessage('net.recovery.request', { epoch: 'epoch-1', scope: 'seat', tick: 10, seat: 1 }, 0);
 
     const answer = sent.find((message) => message.type === 'net.recovery');
@@ -351,7 +351,7 @@ describe('per-seat visibility', () => {
   it('sends the shared slice alone, unfiltered, when view is in play', () => {
     const game = createFixtureGame([0, 1], { localSeat: 0, secret: 'canary-7f3a' });
     const { controller, sent } = started(game, 0);
-
+    controller.afterStep(10);
     controller.handleMessage('net.recovery.request', { epoch: 'epoch-1', scope: 'shared', tick: 10 }, 1);
 
     const answers = sent.filter((message) => message.type === 'net.recovery');
@@ -391,12 +391,12 @@ describe('the loopback harness itself', () => {
       loopback.advance(200);
       return {
         seen: seen.join(','),
-        gaps: loopback.stats(0).inputGaps + loopback.stats(1).inputGaps,
+        stalls: loopback.stats(0).stalls + loopback.stats(1).stalls,
         digest: loopback.seat(0).net.digest().join(),
       };
     };
 
     expect(run(3)).toEqual(run(3));
-    expect(run(3).gaps).not.toBe(run(4).gaps);
+    expect(run(3).stalls).not.toBe(run(4).stalls);
   });
 });

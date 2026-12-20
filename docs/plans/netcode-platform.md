@@ -309,10 +309,10 @@ Rules:
   are unchanged. `seq` becomes the per-seat monotonic counter that the receiver uses to detect a reordered window.
 - A receiver keeps a per-seat ring of the last `inputHistoryTicks = 120` frames, keyed by tick. A duplicate tick is
   ignored (first write wins; retransmitted frames are identical by construction).
-- A missing tick at the application deadline repeats the seat's last known frame on that tick and increments
-  `inputGaps`. It does not stall the simulation.
-- A gap longer than `resyncAfterGapTicks = 30` (500 ms) makes the receiver request a recovery snapshot for that seat
-  (§4.6) rather than extrapolate further.
+- A tick waits until every connected, occupied, non-forfeited seat's frame for it is here. Nothing is guessed: a repeated
+  frame loses the presses in the real one for good, and each client then plays on alone (#3379). Only a forfeited
+  seat's last frame repeats, the same one for everyone.
+- An input missing for 500 ms is asked for with `net.recovery.request { scope: 'seat' }`; its owner sends it again.
 
 The room checks the envelope (`inputBatchBytes`, `inputPerSec`) and relays it to every seat except the sender. It does not
 interpret `frames`.
@@ -345,21 +345,20 @@ forwards, nothing more.
 
   Every client arms `FixedClock.reset(0)` and steps only once its offset-corrected clock reaches `startAt`. A countdown
   shown to players is derived from the same mapping, so the "3, 2, 1" and the first tick cannot drift apart.
-- **Late start.** A client that joins mid-match receives the same `net.start` with `startAt` in the past plus a recovery
-  snapshot at the current tick; it restores and resets its clock to that tick. It never fast-forwards by simulating the
-  missed ticks. `lateStartTicks` is a diagnostic, not a state difference.
-- **Drift.** The room broadcasts `net.tick { epoch, serverTime, tick }` at 1 Hz. A client whose tick differs by more
-  than `maxDriftTicks = 6` (100 ms) re-syncs from the room's tick and counts `clockResyncs`; a step is never run twice
-  for the same tick, so the correction is a skipped or held step, not a duplicated one.
+- **Late start.** A client that starts late starts at tick 0, because the others wait for its input. One that reloaded
+  no longer has the input the others hold for its seat, so it takes the match over from another seat's copy: shared
+  state, every seat's state, the input already sent past that tick and the public random streams.
+- **Drift.** There is no correction by skipping. The room broadcasts `net.tick { epoch, serverTime, tick }` at 1 Hz for
+  its own clock; a client never moves to it, because a skipped tick is one the other seats still play (#3379). A match
+  that waited runs behind the room's tick, and a pause is placed by the seats' own positions.
 
 ### 4.5 Jitter buffers
 
 Two buffers, one rule each:
 
-- **Input buffer.** Tick `t` is simulated only when either every seat's frame for `t` has arrived or
-  `deadline(t) = startAt + round(t * 1000/60) + inputDelayTicks * 1000/60` has passed. `inputDelayTicks` starts at the
-  manifest's value (default 3) and adapts to the 95th percentile of inter-arrival jitter, clamped to 2..8. Adaptation is
-  monotonic per epoch — the delay only grows inside a match, because shrinking it is a rewrite of the future.
+- **Input buffer.** Tick `t` is simulated only when every seat's frame for `t` has arrived. A seat stamps its own input
+  `inputDelayTicks` ahead (the manifest's value, default 3, 2..8). Each wait lengthens that by up to 6 ticks, to 30 at
+  most, and two smooth seconds shorten it by one when no press is lost by it.
 - **Render buffer.** In `per-seat` mode remote seats are drawn `renderDelayTicks = 3` behind and interpolated between
   two reconstructed states; owned seats are drawn at the current tick. In `host` mode the existing 100 ms snapshot
   interpolation stays as it is, because changing it would retune every game's feel for no gain.
@@ -376,15 +375,16 @@ Two buffers, one rule each:
 - **Mismatch.** A client that sees a mismatch sends `net.recovery.request { epoch, scope, tick }`. `scope` is
   `'shared'`, `'seat'` or `'events'`. The room routes it to the arbiter (the primary for `'shared'`, the seat's owner for
   a seat scope, the event's sender for `'events'`) and the arbiter answers `net.recovery`, which carries a `snapshot` for
-  a state scope and a list of `events` for the event scope. The requester restores, replays its buffered inputs from
-  `tick` when the gap is ≤ `maxReplayTicks = 120`, otherwise continues at the snapshot tick and counts `hardResync`.
+  a state scope and a list of `events` for the event scope. The requester holds at
+  the tick it asked from, the arbiter captures at that tick or a later one, and the requester steps up to exactly that
+  tick before it restores. After 3 s without an answer it plays on. A copy restored past its tick counts `hardResync`.
 - **Rate and size.** Recovery snapshots are capped at `recoveryBytes = 65 536` and `recoveryPerSec = 4`; a request inside
   the cap window is coalesced (the oldest outstanding request per scope wins, so four seats recovering at once produce
   four snapshots, not forty).
 - **What is compared.** Only integers. A float that only affects drawing never enters `digest()`, so a cosmetic
   divergence can never trigger a recovery.
-- **Circuit breaker.** A seat that hard-resyncs `maxResyncs = 3` times inside 60 s is marked `desynced`: the SDK raises
-  it as a diagnostic, asks the room to pause the match, and stops requesting recoveries. A loop of recoveries is a bug in
+- **Circuit breaker.** A seat that restores more than `maxResyncs = 3` copies inside 60 s is marked `desynced`: the SDK
+  raises it as a diagnostic and requests no more state until the 60 s have room again. A loop of recoveries is a bug in
   the game's digest or its ordering, and hiding it behind an endless repair is worse than surfacing it.
 
 ### 4.7 Authenticated reconnect and seat binding

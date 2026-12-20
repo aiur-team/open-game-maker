@@ -517,6 +517,7 @@ export const gameToHostSchema = z
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),
     envelope('net.start.request', empty),
+    envelope('net.end.request', z.looseObject({ epoch: z.string().min(1) })),
     envelope('net.pause.ack', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.late', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.position', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),

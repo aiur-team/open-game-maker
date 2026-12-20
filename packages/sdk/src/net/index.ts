@@ -23,10 +23,11 @@ import { HostChannel } from './host.js';
 import { PeerChannel, type WireSnapshot } from './peer.js';
 import { NET_STATE_CHANGES, playerId, RoleStore, type NetPlayer, type NetRole, type NetStateChanges } from './roles.js';
 import { EventDelayRing } from './diagnostics.js';
+import { createMatchRequests, type MatchRequests } from './match-requests.js';
 import { ModeMismatchError, resolveAuthorityMode } from './mode.js';
 import { PerSeatMode, type PerSeatDiagnostics } from './modes/per-seat.js';
 
-export interface GmNet {
+export interface GmNet extends MatchRequests {
   readonly role: NetRole;
   readonly localPlayerIndex: number;
   readonly players: ReadonlyArray<NetPlayer>;
@@ -53,10 +54,6 @@ export interface GmNet {
   readonly started: boolean;
   onSeats(callback: (seats: readonly NetSeat[]) => void): () => void;
   onStart(callback: (start: NetStart) => void): () => void;
-  /** Set this seat's room readiness; the room validates membership. */
-  setReady(ready: boolean): void;
-  /** Ask the room to start; the room validates the primary seat and readiness. */
-  requestStart(): void;
   /** Create a room through the host and return its invitation. */
   createRoom(maxPlayers: number): Promise<string>;
   /** Join a room using an invitation issued by the host. */
@@ -82,7 +79,6 @@ export interface NetDiagnostics extends PerSeatDiagnostics {
   dropped: number;
   eventGaps: number;
   outOfOrderSnapshots: number;
-  stalls: number;
   oversized: number;
   /** How long the last event that arrived from the room waited before the game was handed it. 0 before the first. */
   eventDelayMs: number;
@@ -103,7 +99,7 @@ export interface NetControllerOptions {
   recordEvent(kind: string, payload: unknown): void;
   now(): number;
   warn?(message: string): void;
-  /** Virtual-clock control for the start gate and drift resync; `boot` wires them to the runtime clock. */
+  /** Virtual-clock control for the start gate and a rejoin; `boot` wires them to the runtime clock. */
   pauseClock?(): void;
   resumeClock?(): void;
   resetClock?(tick: number): void;
@@ -121,6 +117,8 @@ export interface NetController {
   handleLocalFrames(frames: ActionFrame[]): void;
   /** Per-seat authority: the local seat's sampled input, sent as it is sampled. */
   sampleLocal(frame: ActionFrame): void;
+  /** Per-seat authority: false while `tick` waits for another seat's input or state. */
+  canStep(tick: number): boolean;
   beforeStep(tick: number, frames: ActionFrame[]): void;
   afterStep(tick: number): void;
   /** Evaluates the start gate; the runtime calls this before its clock advances (D-N2-12). */
@@ -328,12 +326,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     },
     onSeats: (callback) => subscribe(seatListeners, callback),
     onStart: (callback) => subscribe(startListeners, callback),
-    setReady: (ready) => {
-      if (!disposed && perSeat) options.send('net.ready', { ready });
-    },
-    requestStart: () => {
-      if (!disposed && perSeat) options.send('net.start.request', {});
-    },
+    ...createMatchRequests(() => (disposed ? undefined : perSeat), options.send),
     createRoom: (maxPlayers) =>
       Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= MAX_PLAYERS
         ? roomRequest('net.room.create', { maxPlayers })
@@ -469,12 +462,10 @@ export function createNetController(options: NetControllerOptions): NetControlle
       if (perSeat) perSeat.afterStep(tick);
       else host.afterStep(tick);
     },
-    gate: (nowMs) => {
-      perSeat?.gateOpen(nowMs);
-    },
+    gate: (nowMs) => void perSeat?.gateOpen(nowMs),
+    canStep: (tick) => perSeat?.canStep(tick) ?? true,
     render() {
-      if (perSeat) perSeat.render();
-      else peer.render();
+      if (!perSeat) peer.render();
       advanceEventGap();
     },
     dispose() {

@@ -949,9 +949,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             stop();
             return;
           }
-          cancelPausePreparation = active.clock.onStep(() => {
-            if (active.clock.tick >= tick) stop();
-          });
+          cancelPausePreparation = active.clock.onReach(tick, stop);
           if (lifecyclePaused && !networkPaused && active.clock.paused) {
             active.instance.resume();
             active.clock.resume();

@@ -789,6 +789,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.room.join',
       'net.room.leave',
       'net.start.request',
+      'net.end.request',
       'net.pause.ack',
       'net.pause.late',
       'net.pause.position',
