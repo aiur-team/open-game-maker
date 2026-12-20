@@ -76,9 +76,64 @@ export function plainWords(text: string, root?: string): string {
   return out;
 }
 
-/** An agent message as the creator reads it: code blocks (pasted output) dropped, then filtered and capped. */
+// The conversation renders text, so keep a heading or list item's words on its own line and the names of links.
+function markdownWords(text: string): string {
+  return text
+    .replace(/^[ \t]*(?:>[ \t]*)+/gm, '')
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$(?:\n|$)/gm, '')
+    .replace(/^[ \t]*#{1,6}[ \t]+([^\n]*?)(?:[ \t]+#+[ \t]*)?$/gm, '$1')
+    .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, '')
+    .replace(/!?\[(?!hidden\])([^\]\n]+)\]\(([^)\n]+)\)/g, '$1 ($2)')
+    .replace(/`+/g, '')
+    .replace(/(\*{1,3}|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w./-])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?![\w/-]|\.\w)/g, '$2');
+}
+
+// Ticket states that are useful to the creator, phrased as the task detail describes them.
+const STATES: Record<string, string> = {
+  todo: 'waiting to start',
+  queued: 'waiting to start',
+  'in-progress': 'working',
+  'ci-wait': 'waiting for checks',
+  'human-review': 'needs review',
+  rework: 'making corrections',
+  merging: 'finishing the changes',
+  parked: 'on hold',
+  blocked: 'blocked',
+  paused: 'paused',
+  error: 'stopped due to a problem',
+  done: 'done',
+  cancelled: 'stopped',
+  canceled: 'stopped',
+};
+const STATE_LABEL = new RegExp(
+  '(?<![\\w./-])(?:agent|pc|nuc|state|status|ticket):(' + Object.keys(STATES).join('|') + ')(?![\\w/-]|\\.\\w)',
+  'gi',
+);
+const STATE_WORD = /(?<![\w./:-])(?:ci[-_]wait|human[-_]review|in[-_]progress)(?![\w/-]|\.\w)/gi;
+const INTERNAL_LABEL =
+  /(?<![\w./-])(?:(?:agent|game|role|priority|phase|feature|lane|look|design|hold|build-lane|pc|nuc|source|slot|complexity|model):[\w*.-]+|[\w-]+:(?:ci-wait|human-review|in-progress)\b)/i;
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+function ticketWords(text: string): string {
+  return [...sentences.segment(text)]
+    .map(({ segment }) => {
+      if (/^\s*labels?:/i.test(segment)) return '';
+      const words = segment
+        .replace(STATE_LABEL, (_match, state: string) => STATES[state.toLowerCase()]!)
+        .replace(STATE_WORD, (state) => STATES[state.toLowerCase().replace('_', '-')]!)
+        .replace(/(?<![\w./-])look:approved\b/gi, 'an approved look')
+        .replace(/(?<![\w./-])design:approved\b/gi, 'an approved design');
+      return INTERNAL_LABEL.test(words) ? '' : words;
+    })
+    .join('');
+}
+
+/** An agent message as the creator reads it: code blocks dropped, filtered, made readable and capped. */
 export function messageWords(text: string, root?: string): string {
-  const words = plainWords(text.replace(FENCE, ''), root)
+  const filtered = plainWords(text.replace(FENCE, ''), root);
+  // Formatting can join previously separated text, so apply the same privacy filter again before capping.
+  const words = plainWords(ticketWords(markdownWords(filtered)), root)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   return words.length > MAX_MESSAGE ? `${words.slice(0, MAX_MESSAGE).trimEnd()}…` : words;

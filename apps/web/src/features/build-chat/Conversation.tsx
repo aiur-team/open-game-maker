@@ -53,7 +53,7 @@ export function Conversation({
     <>
       <div
         ref={log}
-        className={logClassName}
+        className={`conversation-log ${logClassName}`}
         role="log"
         aria-live="polite"
         aria-relevant="additions text"

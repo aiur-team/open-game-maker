@@ -40,7 +40,8 @@ function runLogs(): string {
   for (const [run, hour] of [10, 11, 12].entries()) {
     const stamp = `20261218T${hour}0000Z`;
     const lines = Array.from({ length: 30 }, (_, index) => {
-      const at = `2026-12-18T${hour}:${String(index + 1).padStart(2, '0')}:00.000Z`;
+      // The final line is later in the same second as the launcher's recorded end.
+      const at = `2026-12-18T${hour}:${String(index + 1).padStart(2, '0')}:00.${index === 29 ? '825' : '000'}Z`;
       const text =
         index === 0
           ? `Run ${run + 1} begins. Token ${SECRET} in ${WORKSPACE}/notes.md`
@@ -50,12 +51,12 @@ function runLogs(): string {
     lines.push(
       JSON.stringify({
         type: 'user',
-        timestamp: `2026-12-18T${hour}:40:00.000Z`,
+        timestamp: `2026-12-18T${hour}:30:00.900Z`,
         message: { content: [{ type: 'tool_result', content: 'RAW OUTPUT' }] },
       }),
     );
     writeFileSync(join(folder, `run-${stamp}.jsonl`), lines.join('\n'));
-    rows.push(`${stamp}\tcold\t2026-12-18T${hour}:00:00Z\t2026-12-18T${hour}:45:00Z\t0\tclaude:s`);
+    rows.push(`${stamp}\tcold\t2026-12-18T${hour}:00:00Z\t2026-12-18T${hour}:30:00Z\t0\tclaude:s`);
   }
   writeFileSync(join(folder, 'runs.tsv'), rows.join('\n') + '\n');
   return dir;
@@ -168,8 +169,21 @@ describe("a task's chat history from its run logs", () => {
     expect(seen[0]).toMatchObject({ text: 'Started work', kind: 'step' });
     expect(seen[1]!.text).toBe('Run 1 begins. Token [hidden] in notes.md');
     expect(seen.map(({ at }) => at)).toEqual([...seen.map(({ at }) => at)].sort());
+    for (const run of [1, 2, 3]) {
+      const closing = seen.findIndex(({ text }) => text === `Run ${run} line 29`);
+      expect(seen[closing + 1]).toMatchObject({ text: 'Finished this run', kind: 'step' });
+    }
     const body = JSON.stringify(seen);
     for (const leak of [SECRET, HOME, '.aiur', 'RAW OUTPUT']) expect(body).not.toContain(leak);
+  });
+
+  it('pages from the end of a run back to its closing message in the same second', async () => {
+    const { get } = await setup();
+    const newest = await get('?limit=1');
+    expect(newest.body.messages).toEqual([expect.objectContaining({ text: 'Finished this run' })]);
+    expect(newest.body.older).toBeTruthy();
+    const older = await get(`?limit=1&before=${newest.body.older}`);
+    expect(older.body.messages).toEqual([expect.objectContaining({ text: 'Run 3 line 29' })]);
   });
 
   it('places the creator messages among the worker lines', async () => {
