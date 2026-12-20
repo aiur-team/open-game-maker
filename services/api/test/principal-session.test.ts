@@ -52,8 +52,8 @@ describe('session principal resolver', () => {
     // The admin switch alone moves an account between player and maker (core#2272).
     const { app, deps, outbox } = await setup();
     deps.registry.repoProvisioner = new NullRepoProvisioner();
-    const startDraft = vi.fn().mockResolvedValue({ repo: 'instance/games', ticket: '42' });
-    deps.registry.draftScopeAssistant = { create: startDraft, close: vi.fn(), transcript: vi.fn() };
+    const startDraft = vi.fn().mockResolvedValue({ reply: 'Tell me about the game.' });
+    deps.draftConversation = { answer: startDraft };
     const { session } = await signIn(app, outbox, 'kim@example.com');
     deps.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run('admin', 'sam@example.com');
     const { session: adminSession } = await signIn(app, outbox, 'sam@example.com');

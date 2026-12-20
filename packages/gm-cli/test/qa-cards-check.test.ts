@@ -31,6 +31,13 @@ describe('cards check verdict', () => {
     ]);
   });
 
+  // #3504: art the stored list still names must show from the cache, not only once the live list lands.
+  it('fails stored art that did not show before the live list, even if live art showed later', () => {
+    expect(cardFailures([part({ cached: 'missing' }), part({ part: 'cover', cached: 'shown' })], 30_000, 1)).toEqual([
+      'Dusk Helm logo: cached art not shown before the live list arrived',
+    ]);
+  });
+
   it('expects a cover for each coverUrl and a logo for each logoUrl, from either list shape', () => {
     const games = [
       { id: 'g_1', title: 'Dusk Helm', coverUrl: 'https://g/c.png', logoUrl: 'https://g/l.png' },

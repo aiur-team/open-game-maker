@@ -1,4 +1,6 @@
 import type { CommitOp } from '@ogm/contracts';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CommitUnavailable, HttpCommitClient } from '../src/releases/commit-client.js';
@@ -76,6 +78,36 @@ describe('release commit client', () => {
       expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([1_200_000, 240_000, 30_000]);
     } finally {
       timeout.mockRestore();
+    }
+  });
+
+  // #3492: fetch's default dispatcher gave up on headers after 300 s, so every Blobs release that took longer failed
+  // with `fetch failed` while the commit service went on to tag it. A real server holds the answer past that mark.
+  it('waits past 300 s for a release answer from a real service', async () => {
+    let answer!: () => void;
+    const server = createServer((request, response) => {
+      request.resume();
+      answer = () =>
+        response.setHeader('content-type', 'application/json').end(JSON.stringify({ ok: true, sha: 'b'.repeat(40) }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
+    try {
+      const client = new HttpCommitClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'secret-token');
+      const result = client.execute(operation).then(
+        (value) => value,
+        (error: Error) => error,
+      );
+      for (let elapsed = 0; elapsed < 330_000; elapsed += 10_000) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      answer();
+      expect(await result).toEqual({ ok: true, sha: 'b'.repeat(40) });
+    } finally {
+      vi.useRealTimers();
+      server.closeAllConnections();
+      server.close();
     }
   });
 });

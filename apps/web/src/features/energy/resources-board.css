@@ -42,7 +42,6 @@
   border-radius: inherit;
   pointer-events: none;
   z-index: -1;
-  background: var(--card-gloss);
 }
 .ogm-board .wk.pic .wk-t {
   text-align: center;

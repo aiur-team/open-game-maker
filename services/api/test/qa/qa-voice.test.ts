@@ -201,7 +201,6 @@ describe('QA voice fixtures (#879)', () => {
     const { draftId } = (await seeded.json()) as { draftId: string };
     const close = vi.fn(async () => undefined);
     deps.registry.draftScopeAssistant = {
-      create: async () => ({ repo: 'qa', ticket: String(QA_VOICE_ISSUE) }),
       close,
       transcript: async () => [],
     };
@@ -237,7 +236,6 @@ describe('QA voice fixtures (#879)', () => {
       }
     });
     deps.registry.draftScopeAssistant = {
-      create: async () => ({ repo: 'qa', ticket: String(QA_VOICE_ISSUE) }),
       close,
       transcript: async () => [],
     };

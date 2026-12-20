@@ -108,6 +108,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-scope-options | Redirect only (split 2026-12-08): New Game → gm-new-game; an edit → gm-editor. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
+| gm-bake-off | Any bake-off or multi-arm comparison: the arm record (model, labelled tools, time, tokens, cost), the budget and the one card (`gm bakeoff table`). |
 | gm-design-mock | `phase:mock`: what a mock round delivers, in what order, and its gates; writes the game's art direction. |
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |
