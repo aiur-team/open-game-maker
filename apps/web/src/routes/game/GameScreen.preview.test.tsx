@@ -6,6 +6,19 @@ import { notifyState } from '../../lib/notify/slice';
 import { editorApi, host, branchList, preview, fallbackAdmission, renderGame } from './GameScreen.preview.test.fixture';
 import { emptyScenery, plantedScenery } from './scenery-arrival.fixture';
 
+/* A no-build game with nothing in its scene shows coming soon (#3499); these scene-editor tests start from a placed path. */
+const placedPath = [
+  {
+    id: 'path',
+    kind: 'path' as const,
+    points: [
+      [0, 0, 0],
+      [1, 0, 0],
+    ] as [number, number, number][],
+    width: 1,
+  },
+];
+
 describe('GameScreen previews', () => {
   it('mounts drafts through authenticated frame assets', async () => {
     renderGame('/g/game?mode=edit');
@@ -439,7 +452,7 @@ describe('GameScreen previews', () => {
         scene: {
           version: 1,
           items: [],
-          terrain: [],
+          terrain: placedPath,
           lighting: 'warm-forest',
           camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
         },
@@ -502,7 +515,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -526,7 +539,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -567,7 +580,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -611,7 +624,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -660,7 +673,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -700,7 +713,7 @@ describe('GameScreen previews', () => {
     const lighting = {
       version: 1,
       items: [],
-      terrain: [],
+      terrain: placedPath,
       lighting: 'warm-forest',
       camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
     };
@@ -765,7 +778,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
@@ -787,7 +800,7 @@ describe('GameScreen previews', () => {
       scene: {
         version: 1,
         items: [],
-        terrain: [],
+        terrain: placedPath,
         lighting: 'warm-forest',
         camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
       },
