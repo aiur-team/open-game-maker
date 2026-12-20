@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "53" "$unit_count" "installer should render all unit files"
+assert_eq "55" "$unit_count" "installer should render all unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -102,6 +102,8 @@ assert_grep "ExecStart=$repo/ops/bin/ogm-retention" "$unit_dir/ogm-retention.ser
 # Dry run only until the creator allows deletions (quarantine moves included).
 for unit in ogm-retention ogm-retention-low-space; do assert_not_grep "--apply" "$unit_dir/$unit.service"; done
 assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-retention-low-space.service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-purge run" "$unit_dir/ogm-purge.service"
+assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-purge.service"
 # Prod serving must win CPU and IO under fleet load (#1319): inside ogm.slice it outweighs the agents slice and a
 # host's game-builder fleet slice (default weight 100).
 assert_grep 'CPUWeight=10000' "$unit_dir/ogm-prod.slice"
