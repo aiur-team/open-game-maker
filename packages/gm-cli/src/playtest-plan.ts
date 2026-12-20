@@ -22,6 +22,7 @@ const sourceManifestSchema = z.looseObject({
             stick: z.string().optional(),
             secondStick: z.string().optional(),
             secondStickTap: z.string().optional(),
+            secondStickMode: z.string().optional(),
             buttons: z.array(z.looseObject({ action: z.string() })).optional(),
           }),
         )

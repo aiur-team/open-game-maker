@@ -1,10 +1,10 @@
 /** How the playtest bot performs one move in the app shell: a key, a tap on the board, or a touch on a host control. */
 import type { CDPSession, Frame, Locator, Page } from 'playwright';
 
-import type { BotMove, PlaytestRun } from '../src/qa/playtest';
+import { controlActions, type BotControls, type BotMove, type PlaytestRun } from '../src/qa/playtest';
 
-/** How far a stick push drags from where the thumb lands, in CSS pixels (past the host stick's full travel). */
-const STICK_REACH = 40;
+/** How far a stick push drags from where the thumb lands, in CSS pixels (past the host stick's 50 px full travel). */
+const STICK_REACH = 60;
 const TAP_MS = 80;
 const HOLD_MS = 400;
 
@@ -78,6 +78,16 @@ async function touchControl(
     await press(page, touch, point, (await button.getAttribute('data-behavior')) === 'hold' ? HOLD_MS : TAP_MS);
     return move.action;
   }
+  const pad = page.locator(`[data-stick="${move.stick}"][data-dpad]`).first();
+  if (move.kind === 'stick' && (await pad.isVisible().catch(() => false))) {
+    /* A d-pad has no centre to drag: hold the direction nearest the push. */
+    const [x, y] = [move.dx, move.dy];
+    const name = Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down';
+    const direction = await controlPoint(pad.locator(`[data-direction="${name}"]`));
+    if (!direction) return null;
+    await press(page, touch, direction, holdMs);
+    return `${move.stick} stick`;
+  }
   const point = await stickPoint(page, move.stick);
   if (!point) return null;
   if (move.kind === 'stick-tap') {
@@ -98,27 +108,47 @@ async function touchControl(
 }
 
 /**
- * The bot's hand for one run: plays each move, and counts control touches by name. A control the game hides at that
- * moment (a menu, a death screen) is skipped; `report` fails the run only when the bot found none of them all run.
+ * The bot's hand for one run: plays each move and counts control touches by name. An action control the game hides at
+ * that moment (a potion with none left, a menu) hands the move to the next declared action that is on screen. `play`
+ * returns `'held'` for a stick push, which already spent its slot holding the stick.
  */
-export function botHand(page: Page, frame: Frame) {
+export function botHand(page: Page, frame: Frame, controls?: BotControls) {
   let session: CDPSession | undefined;
   const played: Record<string, number> = {};
+  const actions = controls ? controlActions(controls) : [];
   return {
-    async play(move: BotMove, holdMs: number): Promise<void> {
+    async play(move: BotMove, holdMs: number): Promise<'held' | undefined> {
       if (move.kind === 'key') await page.keyboard.press(move.key, { delay: 40 });
       else if (move.kind === 'tap') {
         const box = await boardBox(frame);
         await page.touchscreen.tap(box.x + move.x * box.width, box.y + move.y * box.height);
       } else {
         session ??= await page.context().newCDPSession(page);
-        const name = await touchControl(page, session, move, holdMs);
-        if (name) played[name] = (played[name] ?? 0) + 1;
+        const tries =
+          move.kind === 'stick' ? [move] : [move, ...actions.filter((action) => action.action !== move.action)];
+        for (const next of tries) {
+          const name = await touchControl(page, session, next, holdMs);
+          if (!name) continue;
+          played[name] = (played[name] ?? 0) + 1;
+          return next.kind === 'stick' ? 'held' : undefined;
+        }
       }
+      return undefined;
     },
+    /**
+     * Fails a run played through on-screen controls that never reached its movement stick or never reached any action
+     * (attack, block...): touching one stray control is not playing the game.
+     */
     report(run: PlaytestRun): void {
+      if (!controls) return;
       if (Object.keys(played).length) run.played = played;
-      else run.failures.push("controls: the bot found none of the game's on-screen controls to touch");
+      const missing = [
+        ...(controls.stick && !played[`${controls.stick} stick`] ? [`the ${controls.stick} stick`] : []),
+        ...(actions.length && !actions.some((action) => played[action.action])
+          ? [`any action (${actions.map((action) => action.action).join(', ')})`]
+          : []),
+      ];
+      if (missing.length) run.failures.push(`controls: the bot never found ${missing.join(' or ')} on screen`);
     },
   };
 }

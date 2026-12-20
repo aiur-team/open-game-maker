@@ -78,6 +78,7 @@ describe('gm qa playtest plan', () => {
               layout: 'two-stick',
               stick: 'move',
               secondStick: 'aim',
+              secondStickMode: 'floating',
               secondStickTap: 'attack',
               buttons: [{ action: 'block' }],
             },

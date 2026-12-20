@@ -189,11 +189,11 @@ async function playOne(
       if (plan.probe === 'feel') await frame.evaluate(startFeelSampler);
       const moves = botMoves(plan.keys, seed, Math.max(1, Math.round((plan.seconds * 1000) / MOVE_MS)), plan.controls);
       const playUntil = Date.now() + plan.seconds * 1000;
-      const hand = botHand(page, frame);
+      const hand = botHand(page, frame, plan.controls);
       for (const [index, move] of moves.entries()) {
         if (plan.probe === 'feel') inputsMs.push(await frame.evaluate(() => performance.now()));
-        await hand.play(move, MOVE_MS);
-        await page.waitForTimeout(MOVE_MS);
+        /* A stick push holds for the move's whole slot; anything else waits it out after. */
+        if ((await hand.play(move, MOVE_MS)) !== 'held') await page.waitForTimeout(MOVE_MS);
         const last = index === moves.length - 1 || (plan.reviewClip === true && Date.now() >= playUntil);
         if (index % 4 === 3 || last) {
           const found = await sample(frame);
@@ -204,7 +204,7 @@ async function playOne(
         }
         if (last) break;
       }
-      if (plan.controls) hand.report(run);
+      hand.report(run);
       if (bot === 'candidate' && plan.compareBaseline && !run.metrics)
         run.unchecked.push('baseline: game exposes no numeric score or progress probes');
       if (plan.probe === 'feel') {

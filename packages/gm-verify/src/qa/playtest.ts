@@ -39,31 +39,54 @@ export function seededRandom(seed: number): () => number {
  */
 export type BotControls = { stick?: string; secondStick?: string; secondStickTap?: string; buttons: string[] };
 
-type ControlSet = { stick?: string; secondStick?: string; secondStickTap?: string; buttons?: { action: string }[] };
+type ControlSet = {
+  stick?: string;
+  secondStick?: string;
+  secondStickTap?: string;
+  secondStickMode?: string;
+  buttons?: { action: string }[];
+};
 
 /**
- * The sticks and buttons the bot may touch, from the manifest's `inputs`: the `gameplay` control set, or the first set
- * that declares any. Buttons that leave the match are left out, like keys.
+ * The sticks and buttons the bot may touch, from the manifest's `inputs`: the `gameplay` control set when it declares a
+ * playable control, else the first set that does. Buttons that leave the match are left out, like keys; a tap on the
+ * second stick counts only on a floating stick, the one the host fires taps from.
  */
 export function botControls(
   inputs: { actions?: Record<string, string>; controls?: Record<string, ControlSet> } | undefined,
 ): BotControls | undefined {
   const sets = inputs?.controls ?? {};
-  const set = sets.gameplay ?? Object.values(sets).find((item) => item.stick || item.buttons?.length);
-  if (!set) return undefined;
   const kind = (action: string | undefined, want: string) =>
     action && inputs?.actions?.[action] === want && !LEAVING.test(action) ? action : undefined;
-  const stick = kind(set.stick, 'stick');
-  const secondStick = kind(set.secondStick, 'stick');
-  const secondStickTap = secondStick ? kind(set.secondStickTap, 'button') : undefined;
-  const buttons = (set.buttons ?? []).map((button) => button.action).filter((action) => kind(action, 'button'));
-  if (!stick && !secondStick && !buttons.length) return undefined;
-  return {
-    ...(stick ? { stick } : {}),
-    ...(secondStick ? { secondStick } : {}),
-    ...(secondStickTap ? { secondStickTap } : {}),
-    buttons,
+  const read = (set: ControlSet): BotControls | undefined => {
+    const stick = kind(set.stick, 'stick');
+    const secondStick = kind(set.secondStick, 'stick');
+    const tap = secondStick && set.secondStickMode === 'floating' ? kind(set.secondStickTap, 'button') : undefined;
+    const buttons = (set.buttons ?? []).map((button) => button.action).filter((action) => kind(action, 'button'));
+    if (!stick && !secondStick && !buttons.length) return undefined;
+    return {
+      ...(stick ? { stick } : {}),
+      ...(secondStick ? { secondStick } : {}),
+      ...(tap ? { secondStickTap: tap } : {}),
+      buttons,
+    };
   };
+  const ordered = [...(sets.gameplay ? [sets.gameplay] : []), ...Object.values(sets)];
+  for (const set of ordered) {
+    const controls = read(set);
+    if (controls) return controls;
+  }
+  return undefined;
+}
+
+/** The action moves the declared controls allow: a tap on the second stick, then each button. */
+export function controlActions(controls: BotControls): Extract<BotMove, { kind: 'stick-tap' | 'button' }>[] {
+  return [
+    ...(controls.secondStick && controls.secondStickTap
+      ? [{ kind: 'stick-tap' as const, stick: controls.secondStick, action: controls.secondStickTap }]
+      : []),
+    ...controls.buttons.map((action) => ({ kind: 'button' as const, action })),
+  ];
 }
 
 /** Names of the controls a bot plays, for the run's note: `move stick, attack (tap aim stick), block`. */
@@ -87,12 +110,7 @@ export type BotMove =
 
 /** One stick push or one action (a button, or a tap on the second stick) from the declared controls. */
 function controlMove(controls: BotControls, index: number, random: () => number): BotMove {
-  const actions: BotMove[] = [
-    ...(controls.secondStick && controls.secondStickTap
-      ? [{ kind: 'stick-tap' as const, stick: controls.secondStick, action: controls.secondStickTap }]
-      : []),
-    ...controls.buttons.map((action) => ({ kind: 'button' as const, action })),
-  ];
+  const actions: BotMove[] = controlActions(controls);
   const sticks = [controls.stick, controls.secondStick].filter((stick): stick is string => !!stick);
   if (actions.length && (!sticks.length || index % 3 === 2)) return actions[Math.floor(random() * actions.length)]!;
   /* The movement stick does most of the pushing; an aim stick gets every fourth push. */

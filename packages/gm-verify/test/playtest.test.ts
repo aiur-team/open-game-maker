@@ -4,6 +4,7 @@ import {
   addOnce,
   botControls,
   botKeys,
+  controlActions,
   botMoves,
   comparePlaytestBaseline,
   judgeSample,
@@ -79,6 +80,7 @@ const TWO_STICK_INPUTS = {
     gameplay: {
       stick: 'move',
       secondStick: 'aim',
+      secondStickMode: 'floating',
       secondStickTap: 'attack',
       buttons: [{ action: 'block' }, { action: 'healthPotion' }],
     },
@@ -95,6 +97,13 @@ describe('playtest bot on on-screen controls', () => {
       }),
     ).toEqual({ stick: 'move', buttons: [] });
     expect(botControls({ actions: {}, controls: {} })).toBeUndefined();
+    /* An empty gameplay set must not hide the set that holds the real controls. */
+    expect(
+      botControls({
+        actions: { move: 'stick', attack: 'button' },
+        controls: { gameplay: { buttons: [] }, combat: { stick: 'move', buttons: [{ action: 'attack' }] } },
+      }),
+    ).toEqual({ stick: 'move', buttons: ['attack'] });
     expect(botControls(undefined)).toBeUndefined();
   });
 
@@ -128,6 +137,19 @@ describe('playtest bot on on-screen controls', () => {
     expect(moves).toContainEqual({ kind: 'stick-tap', stick: 'aim', action: 'attack' });
     const pushed = new Set(moves.flatMap((move) => (move.kind === 'stick' ? [move.stick] : [])));
     expect(pushed).toEqual(new Set(['move', 'aim']));
+  });
+
+  it('only taps a floating second stick, the one the host fires taps from', () => {
+    const fixed = {
+      ...TWO_STICK_INPUTS,
+      controls: { gameplay: { ...TWO_STICK_INPUTS.controls.gameplay, secondStickMode: 'fixed' } },
+    };
+    expect(botControls(fixed)?.secondStickTap).toBeUndefined();
+    expect(controlActions(botControls(TWO_STICK_INPUTS)!).map((move) => move.action)).toEqual([
+      'attack',
+      'block',
+      'healthPotion',
+    ]);
   });
 
   it('keeps pressing keys for a game that binds them, even with on-screen controls', () => {

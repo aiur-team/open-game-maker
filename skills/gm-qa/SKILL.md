@@ -44,14 +44,13 @@ the title) in the app shell at the four review sizes, with a seeded bot pressing
 none, it touches the on-screen controls of `inputs.controls` (`gameplay` set: stick pushes, a tap on the second stick
 for `secondStickTap`, the buttons), and taps the board only when neither is declared. It plays `--seconds` (15) per
 mode and size; `--url <build>` plays a hosted build instead of `dist`. It fails a run on a load stall, a tap path it
-cannot follow, a console error, on-screen controls it never found, no board or more than one
-(`[data-gm-play-area]`, unless `playArea: false`; a game played through its controls is checked only when it marks
-one), text a long press selects, no
-`-webkit-touch-callout: none`, a missing clip, and any `ok: false` from the game's `qa.invariants()`. A game with no
-`modes` or no invariants reports `unchecked`, not pass: list its modes and return state rules from `qa.invariants()`
-(one board, pieces inside it, no negative currency, a draft hand of distinct options; progression rules:
-`gm-progression`). Read `playtest.json` and each mode's stills; replay a failure with the same `--seed` after the fix.
-When to run it in a round: `gm-playtest`.
+cannot follow, a console error, a movement stick or every action control it never found on screen (each run lists what
+it `played`), no board or more than one (`[data-gm-play-area]`, unless `playArea: false`; a game played through its
+controls is checked only when it marks one), text a long press selects, no `-webkit-touch-callout: none`, a missing
+clip, and any `ok: false` from the game's `qa.invariants()`. A game with no `modes` or no invariants reports
+`unchecked`, not pass: list its modes and return state rules from `qa.invariants()` (one board, pieces inside it, no
+negative currency, a draft hand of distinct options; progression rules: `gm-progression`). Read `playtest.json` and
+each mode's stills; replay a failure with the same `--seed` after the fix. When to run it in a round: `gm-playtest`.
 
 ## The real path
 
