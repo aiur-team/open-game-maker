@@ -49,7 +49,7 @@ export function TicketRequestList(rows: Rows) {
     (entry) => entry.kind !== 'message' && entry.kind !== 'command' && entry.kind !== 'review',
   );
   return (
-    <div className="ticket-request-list task-list" aria-label="Ticket requests">
+    <div className="ticket-request-list task-list task-screen ogm-board" aria-label="Ticket requests">
       {open.length > 0 && (
         <section className="task-section" aria-label="Requests">
           <h2 className="cap">

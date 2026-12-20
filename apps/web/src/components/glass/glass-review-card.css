@@ -95,7 +95,9 @@
   position: absolute;
   inset: -8px;
 }
-.review-card-root button.k {
+.review-card-root .cell > button.k {
+  font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
+  color: var(--dark);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 .review-card-root .k.up,
