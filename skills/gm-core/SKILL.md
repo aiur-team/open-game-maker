@@ -36,6 +36,8 @@ For a new external import, load [gm-import-game](../gm-import-game/SKILL.md). Fo
 **Ask, don't assume.** Never wait: product choices are raised non-blocking while the recommendation ships; engineering is decided, never asked. Before deciding anything a player would notice, ask with `gm decide`: a 2-5 word `--topic`, options showing the thing itself (`--media`, `--audio`, or `--playable` with `--preview`), and `--recommend` with a `--reason`; related questions share a topic, `--decision <id>` names the inventory entry it asks, and `design/decisions.json` and answered inventory entries refuse repeats unless reopened with `--revisit`. Engineering and operations questions never go to the creator: decide or tell the Executor. **You think of the decisions; the creator makes them:** `docs/<slug>/decisions.json` lists every product decision and tickets name ids under `## Creator decisions` (`references/decision-inventory.md`). When a round is due, what it shows, how to post it (`gm decisions raise`, `gm review post`), why it never blocks and what each verdict does: `gm-design-review`, loaded on every game ticket.
 A playable build that changes what the creator can do or see is delivered only with its prototype review (`gm-design-review`). After each `gm run`, send one still or clip via `gm chat post`. Verify the running build against the brief and design using `gm check`, `gm test` and `gm run`. Inspect the evidence, attach it to the PR checklist, and fix failures.
 
+**App messages.** A launch or `--resume` note naming `gm work messages <owner/name>#<n>` means the creator sent this ticket messages from the app: run it on the host, treat each message as creator input to the ticket, and carry on. If it fails, record that in the workpad as a blocker for the Executor; do not guess the message.
+
 ## Energy
 Run `gm energy --json` in the job workspace at the start. It reads the job-start snapshot. Use its `level`, `preference`, `binding` resource and reset, and service badges. Treat a missing binding or badge as unknown, not proof of a cap. If the command fails or has no reading, use the Unknown rule. Apply this table to the work and ticket hints:
 
@@ -106,6 +108,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-scope-options | Redirect only (split 2026-12-08): New Game → gm-new-game; an edit → gm-editor. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
+| gm-bake-off | Any bake-off or multi-arm comparison: the arm record (model, labelled tools, time, tokens, cost), the budget and the one card (`gm bakeoff table`). |
 | gm-design-mock | `phase:mock`: what a mock round delivers, in what order, and its gates; writes the game's art direction. |
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |

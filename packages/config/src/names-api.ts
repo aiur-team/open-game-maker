@@ -19,6 +19,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
   },
   { name: 'OGM_GAME_CONVERSATION', unit: 'api', kind: 'string', doc: 'game chats answer when on (default off)' },
   {
+    name: 'OGM_EXECUTOR_INBOX',
+    unit: 'api',
+    kind: 'string',
+    doc: 'file the aiur-off Executor thread appends handed-off messages to (unset: none)',
+  },
+  {
     name: 'OGM_GAME_CONVERSATION_BACKENDS',
     unit: 'api',
     kind: 'string',
@@ -30,4 +36,5 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'answered chat turns per user per 24 hours (default 200)',
   },
+  { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
 ];

@@ -282,6 +282,41 @@ it('files the ticket on a retry after the tracker refused it', async () => {
   expect(create).toHaveBeenCalledTimes(2);
 });
 
+// With aiur off, a filed change request must also be queued, or no worker ever picks it up (#3428).
+it('files through the work runner and queues the ticket, keeping the one ticket when queueing fails', async () => {
+  const { deps, post, create } = await setup();
+  const start = vi.fn().mockRejectedValueOnce(new Error('labels down'));
+  const file = vi.fn(async ({ repo }: { repo: string }) => ({ repo, issue: 12 }));
+  deps.registry.workRunner = { start, file, message: vi.fn(), cancel: vi.fn(), read: vi.fn() };
+  const sent = await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  expect((await sent.json()).ticket).toMatchObject({ state: 'working', number: 12 });
+  expect(file).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ repo: 'example/games', labels: expect.arrayContaining(['game:demo']) }),
+  );
+  expect(start).toHaveBeenCalledExactlyOnceWith(
+    { repo: 'example/games', issue: 12 },
+    expect.stringMatching(/^creator-edit-/),
+  );
+  expect(create).not.toHaveBeenCalled();
+});
+
+// A create whose acknowledgment was lost must not file a second ticket on the retry (#3432 repro): the retry files
+// under the same key, which the runner answers from the issue carrying that key's marker.
+it('retries a filing whose outcome is unknown under the same runner key', async () => {
+  const { deps, post } = await setup();
+  const file = vi
+    .fn()
+    .mockRejectedValueOnce(Object.assign(new Error('socket hang up'), { name: 'OutcomeUnknownError' }))
+    .mockResolvedValueOnce({ repo: 'example/games', issue: 12 });
+  const start = vi.fn().mockResolvedValue({});
+  deps.registry.workRunner = { start, file, message: vi.fn(), cancel: vi.fn(), read: vi.fn() };
+  const request = { requestId: 'ask-1', message: 'Change this map' };
+  expect((await (await post(conversation, request)).json()).ticket).toBeNull();
+  expect((await (await post(conversation, request)).json()).ticket).toMatchObject({ number: 12 });
+  expect(file).toHaveBeenCalledTimes(2);
+  expect(file.mock.calls[1]![0].key).toBe(file.mock.calls[0]![0].key);
+});
+
 it('raises the card without a still when the capture fails, and none after approval', async () => {
   const { app, deps, post, generate, capture, notify } = await setup();
   capture.mockRejectedValueOnce(new Error('capture timed out'));

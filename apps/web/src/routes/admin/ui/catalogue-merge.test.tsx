@@ -39,6 +39,7 @@ it('keeps the newer catalogue entries in their original collections and order', 
     'glass-tabs',
     'nav-back',
     'host-pointer',
+    'controller-editor',
   ]);
   expect(entries('chat')).toContain('glass-live-voice');
   expect(entries('progress')).toContain('glass-selection-dots');

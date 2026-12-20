@@ -28,17 +28,8 @@ export type RepoProvisioner = {
     repository?: { owner: string; name: string };
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
+// A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
 export type DraftScopeAssistant = {
-  create(input: {
-    draftId: string;
-    choices: import('@ogm/contracts').ScopeChoices;
-    hardCapMicroUsd: number;
-    offerQuickReplies?: boolean;
-    beforeDispatch?: () => void;
-  }): Promise<{
-    repo: string;
-    ticket: string;
-  }>;
   close(input: { repo: string; ticket?: string; draftId: string }): Promise<void>;
   usageAvailable?(input: { repo: string; ticket: string }): Promise<boolean>;
   transcript(input: {
@@ -65,6 +56,8 @@ export type ChatJob = {
   kind: JobKind;
   state: JobState;
   aiur: { daemonSlug: string; ticket: string } | null;
+  // Set when the work runner filed the job's ticket (#3432): its messages go there instead of to a daemon.
+  work?: import('@ogm/contracts').WorkRef;
 };
 export interface ChatJobDirectory {
   get(jobId: string): Promise<ChatJob | null>;
@@ -144,6 +137,8 @@ export interface Registry {
     | null;
   plannerBaseVerifier: import('../previews/planner-base.js').PlannerBaseVerifier | null;
   issueStateWriter: IssueStateWriter | null;
+  // The GitHub label queue that replaces aiur dispatch until V1 (#3428); null when `OGM_WORK_RUNNER=aiur`.
+  workRunner: import('@ogm/contracts').WorkRunner | null;
   // Swaps a ticket's `phase:`/`model:` labels when the creator approves its rung from a review card (#1124).
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -177,6 +172,7 @@ export function createRegistry(): Registry {
     ticketConversation: null,
     plannerBaseVerifier: null,
     issueStateWriter: null,
+    workRunner: null,
     fidelityWriter: null,
     reviewHold: null,
     reviewLabels: null,

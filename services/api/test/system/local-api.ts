@@ -8,14 +8,10 @@ import { FsBlobStore } from '@ogm/blob-store';
 import { migrate, openDb, schema } from '@ogm/db';
 
 import { createAppEvents } from '../../src/app/events.js';
-import {
-  createRegistry,
-  type AiurClientResolver,
-  type DraftScopeAssistant,
-  type RepoProvisioner,
-} from '../../src/app/registry.js';
+import { createRegistry, type RepoProvisioner } from '../../src/app/registry.js';
 import type { AppDeps } from '../../src/app/types.js';
 import { createChatJobDirectory } from '../../src/build-chat/job-directory.js';
+import type { DraftConversation } from '../../src/new-game/draft-conversation.js';
 import { BLOB_KEY, installUsers, INTERNAL_TOKEN, JOB_SECRET, makeApp } from '../helpers.js';
 
 const user = {
@@ -31,8 +27,7 @@ export async function startLocalApi(
   root: string,
   options: {
     repoProvisioner?: RepoProvisioner;
-    draftScopeAssistant?: DraftScopeAssistant;
-    aiurClientFor?: AiurClientResolver;
+    draftConversation?: DraftConversation;
   } = {},
 ) {
   mkdirSync(root, { recursive: true });
@@ -99,9 +94,8 @@ export async function startLocalApi(
       })
       .run();
     deps.registry.chatJobs = createChatJobDirectory(db);
-    deps.registry.aiurClientFor = options.aiurClientFor ?? null;
     deps.registry.repoProvisioner = options.repoProvisioner ?? null;
-    deps.registry.draftScopeAssistant = options.draftScopeAssistant ?? null;
+    deps.draftConversation = options.draftConversation;
     const { app } = await makeApp(deps);
     // The system test's header principal still needs a real session for the
     // authenticated asset endpoints and their per-request session checks.

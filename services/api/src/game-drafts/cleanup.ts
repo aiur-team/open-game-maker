@@ -1,5 +1,6 @@
 import type { AppDeps } from '../app/types.js';
 import { gameDrafts, type GameDraft } from '../new-game/drafts.js';
+import { resumeDraftTurns } from '../new-game/draft-turns.js';
 import { updateQaState } from '../qa/state.js';
 import { isQaVoiceFixture } from '../qa/voice.js';
 import { schema } from '@ogm/db';
@@ -201,6 +202,7 @@ export function legacyDrafts(deps: AppDeps): GameDraft[] {
 }
 
 export function startDraftCleanup(deps: AppDeps, intervalMs = 10_000): () => void {
+  resumeDraftTurns(deps);
   let cleaning = false;
   const sweep = () => {
     void monitorDrafts(deps);

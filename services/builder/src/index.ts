@@ -9,3 +9,4 @@ export * from './scope/template.js';
 
 export { readDaemonLabelPrefix } from './fleet/label-prefix.js';
 export { isRegisteredDaemon } from './fleet/secrets.js';
+export * from './work/index.js';

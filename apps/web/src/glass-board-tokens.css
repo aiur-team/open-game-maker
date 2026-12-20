@@ -8,7 +8,7 @@
   --resources-art-5: var(--rim-grad,linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45)));
   --resources-art-6: rgba(0,0,0,.9);
   --resources-art-7: rgba(15,14,22,.85);
-  --resources-art-8: var(--card-gloss),linear-gradient(90deg,transparent 18%,rgba(15,14,22,.6) 42%,rgba(15,14,22,.3) 70%,transparent 90%);
+  --resources-art-8: linear-gradient(90deg,transparent 18%,rgba(15,14,22,.6) 42%,rgba(15,14,22,.3) 70%,transparent 90%);
   --resources-art-9: linear-gradient(135deg,color-mix(in srgb,var(--purple) 80%,var(--night)),color-mix(in srgb,var(--blue) 64%,var(--night)));
   --resources-art-10: radial-gradient(120% 140% at 22% 28%,color-mix(in srgb,var(--orange) 86%,var(--night)) 0,color-mix(in srgb,var(--pink) 66%,var(--night)) 46%,color-mix(in srgb,var(--pink) 30%,var(--night)) 100%);
   --resources-art-11: radial-gradient(90% 120% at 0 0,color-mix(in srgb,var(--aqua) 82%,var(--night)),transparent 62%),radial-gradient(100% 130% at 100% 100%,color-mix(in srgb,var(--mineral-2) 80%,var(--night)),transparent 66%),color-mix(in srgb,var(--mineral-3) 34%,var(--night));

@@ -162,29 +162,13 @@
     padding: 4px 28px 10px;
   }
 }
-/* TicketChat.dc.html is a `rim` board: its bubbles take the PR 2422 rim gloss. WorkflowProgress.dc.html (the Edit pane,
-   and the Activity dialog from 700px up) has no `rim`, so its `.chat .msg` bubbles (chat.css lines 14-15) take
-   glass.css line 12's hard-midline `--gloss`. */
-.ticket-chat {
-  --ticket-bubble-gloss: var(--ogm-glass-gloss);
-}
-
-.edit-workspace-chat.ticket-chat {
-  --ticket-bubble-gloss: var(--gloss);
-}
-
-@media (min-width: 700px) {
-  .ticket-conversation-dialog.ticket-chat {
-    --ticket-bubble-gloss: var(--gloss);
-  }
-}
-
+/* Bubbles are flat like every other card (Kevin 12-18: "remove all grey background gradients from all cards"). */
 .ticket-chat .ogm-message-agent {
-  background: var(--ticket-bubble-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ogm-component-voice-card-fill);
 }
 
 .ticket-chat .ogm-message-self {
-  background: var(--ticket-bubble-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 
 .ticket-chat .ogm-glass-message img {
@@ -283,7 +267,7 @@
   padding: 10px 14px;
   border-radius: 18px 18px 18px 6px;
   color: var(--ogm-ink-ink);
-  background: var(--ticket-bubble-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ogm-component-voice-card-fill);
   font: var(--ogm-component-message-font);
 }
 

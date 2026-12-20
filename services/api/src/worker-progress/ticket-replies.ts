@@ -14,3 +14,8 @@ export function pickNotes({ likes, dislikes, notes }: CommandReviewEntry): strin
   if (likes.length !== 1 || dislikes.length) return undefined;
   return [likes[0]!.note, notes].filter(Boolean).join('\n');
 }
+
+/** Marks a message as the creator's answer to one decision, so the chat can show it as a decision row. */
+export function creatorDecision(id: string, notes: string | undefined) {
+  return { actor: 'creator' as const, decision: { id, notes } };
+}
