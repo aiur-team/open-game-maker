@@ -224,11 +224,14 @@ it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopenin
   expect(await screen.findByRole('button', { name: button })).toBeDisabled();
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
-  expect(
-    await screen.findByText(destination === 'ticket' ? 'First' : 'Picked First', {
-      selector: '.ogm-status-done, .pill.done',
-    }),
-  ).toBeVisible();
+  if (destination === 'ticket')
+    expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
+  else {
+    const row = await screen.findByText(core.title, { selector: '.worker-review-answered strong' });
+    expect(row).toBeVisible();
+    expect(document.querySelectorAll('.worker-review-answered')).toHaveLength(1);
+    expect(await screen.findByText('0 left')).toBeVisible();
+  }
   expect(screen.queryByRole('button', { name: button })).toBeNull();
 });
 

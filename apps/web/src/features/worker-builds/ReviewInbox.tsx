@@ -21,6 +21,7 @@ import { commandConversation, reviewConversation } from './review-conversation-t
 import {
   ReviewInboxAnswers,
   buildAnswerRows,
+  commandIsAnswered,
   keyOf,
   commandKey,
   commandLineageKey,
@@ -114,9 +115,11 @@ export function ReviewInbox({
   const answeredReviewData = useAnsweredReviews(reviews, commands, answerScope);
   const { savedCommands, sessionAnsweredCommands, rememberCommand, snapshotCommand } = answeredReviewData;
   const answeredReviews = reviews.filter((review) => answered.has(keyOf(review)));
-  const answeredCommands = commands.filter((item) => answered.has(commandKey(item)));
+  const commandAnswered = (item: ReviewCommand) =>
+    commandIsAnswered(item, answered, onHistoryAnswered ? [] : sessionAnsweredCommands);
+  const answeredCommands = commands.filter(commandAnswered);
   const pendingReviews = reviews.filter((review) => !answered.has(keyOf(review)));
-  const pendingCommands = commands.filter((item) => !answered.has(commandKey(item)));
+  const pendingCommands = commands.filter((item) => !commandAnswered(item));
   const pendingTargets = targets.filter((item) => !answeredTickets.has(`${targetSource(item)}:${item.ticket}`));
   const queue = [
     ...pendingReviews.map((item) => ({ kind: 'review' as const, item, key: keyOf(item) })),
@@ -175,7 +178,7 @@ export function ReviewInbox({
   const queueControls = inline ? null : (
     <div className="worker-review-queue">
       <p aria-live="polite">{queue.length} left</p>
-      {(queue.length > 1 || (activeKey && !queue.some((entry) => entry.key === activeKey))) && (
+      {queue.length > 0 && (queue.length > 1 || (activeKey && !queue.some((entry) => entry.key === activeKey))) && (
         <GlassButton disabled={busy} onClick={next}>
           Next
         </GlassButton>
@@ -213,7 +216,7 @@ export function ReviewInbox({
           setNewReviewKeys((seen) => new Set(seen).add(revisionKeyOf(replacement)));
         setCurrent(replacement);
       }
-    } else if (command && !answered.has(commandKey(command))) {
+    } else if (command && !commandAnswered(command)) {
       const replacement =
         commands.find((item) => commandSource(item) === commandSource(command) && sameDecisionLineage(item, command)) ??
         (command.ticket
@@ -364,35 +367,38 @@ export function ReviewInbox({
             </p>
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
-          <InboxCommand
-            onLedgerPending={onHistoryAnswered ? undefined : (review) => rememberCommand(command, review, true)}
-            key={commandLineageKey(command)}
-            command={command}
-            actions={actions}
-            initialChoice={initialChoice}
-            onSend={onCommandSend?.(command)}
-            keepCurrent={Boolean(onHistoryAnswered)}
-            creatorId={creatorId}
-            sessionId={answerScope?.sessionId}
-            onSendStart={() => snapshotCommand(command)}
-            readOnly={readOnlyReviewGames.includes(commandSource(command))}
-            onSendingChange={setSending}
-            ticketState={
-              workers.find((worker) => worker.ticket === `${commandSource(command)}:${command.ticket}`)?.state
-            }
-            onAnswered={(review, advancePending) => {
-              setAnswered((seen) => new Set(seen).add(commandKey(command)));
-              if (onHistoryAnswered) {
-                onHistoryAnswered(review);
-                if (!advancePending) onClose();
-              } else {
-                rememberCommand(command, review);
-                const target = commandConversation(command, review, answerScope?.sessionId);
-                if (target && !inline) setConversation(target);
-                else if (inline) onClose();
+          {(!commandAnswered(command) || onHistoryAnswered) && (
+            <InboxCommand
+              onRecoveredAnswer={(answer) => rememberCommand(answer.command, answer.review, answer.awaitingLedger)}
+              onLedgerPending={onHistoryAnswered ? undefined : (review) => rememberCommand(command, review, true)}
+              key={commandLineageKey(command)}
+              command={command}
+              actions={actions}
+              initialChoice={initialChoice}
+              onSend={onCommandSend?.(command)}
+              keepCurrent={Boolean(onHistoryAnswered)}
+              creatorId={creatorId}
+              sessionId={answerScope?.sessionId}
+              onSendStart={() => snapshotCommand(command)}
+              readOnly={readOnlyReviewGames.includes(commandSource(command))}
+              onSendingChange={setSending}
+              ticketState={
+                workers.find((worker) => worker.ticket === `${commandSource(command)}:${command.ticket}`)?.state
               }
-            }}
-          />
+              onAnswered={(review, advancePending) => {
+                setAnswered((seen) => new Set(seen).add(commandKey(command)));
+                if (onHistoryAnswered) {
+                  onHistoryAnswered(review);
+                  if (!advancePending) onClose();
+                } else {
+                  rememberCommand(command, review);
+                  const target = commandConversation(command, review, answerScope?.sessionId);
+                  if (target && !inline) setConversation(target);
+                  else if (inline) onClose();
+                }
+              }}
+            />
+          )}
         </div>
       </ReviewDialog>
     );

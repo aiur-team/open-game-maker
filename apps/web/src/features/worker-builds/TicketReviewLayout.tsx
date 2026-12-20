@@ -1,14 +1,45 @@
-import { createContext, useCallback, useContext, useEffect, useId, useState, type ComponentProps } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { GlassReplyDraft, GlassReviewDock, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import type { ReviewCardDraft } from './ReviewCard';
 import { encodeReply } from './ticket-reply';
 
 type Tab = 'chat' | 'ticket' | 'reviews';
+
+function useReviewDraftStore() {
+  const drafts = useRef(new Map<string, ReviewCardDraft>());
+  const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const draftProps = (scope: string, key: string) => {
+    const scoped = JSON.stringify([scope, key]);
+    return {
+      initialDraft: drafts.current.get(scoped),
+      onDraftChange: (draft: ReviewCardDraft) => {
+        drafts.current.set(scoped, draft);
+      },
+    };
+  };
+  const sendingProps = (scope: string, key: string) => {
+    const scoped = JSON.stringify([scope, key]);
+    return {
+      disabled: sendingKeys.has(scoped),
+      onPendingChange(pending: boolean) {
+        setSendingKeys((current) => {
+          const next = new Set(current);
+          if (pending) next.add(scoped);
+          else next.delete(scoped);
+          return next;
+        });
+      },
+    };
+  };
+  return { draftProps, sendingProps };
+}
 
 export function useTicketReviewLayout(tab: Tab, setTab: (tab: Tab) => void, initialKey?: string) {
   const id = useId();
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [list, setList] = useState<HTMLDivElement | null>(null);
+  const { draftProps, sendingProps } = useReviewDraftStore();
   const [requestCount, setRequestCount] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [activeKey, setActiveKey] = useState(initialKey);
@@ -20,7 +51,10 @@ export function useTicketReviewLayout(tab: Tab, setTab: (tab: Tab) => void, init
   const showInChat = (key: string, isOpen = false) => {
     setTab('chat');
     setExpandedPast(isOpen ? undefined : key);
-    if (isOpen) setActiveKey(key);
+    if (isOpen) {
+      setExpandedList(undefined);
+      setActiveKey(key);
+    }
     setCollapsed(!isOpen);
     setJump(key);
   };
@@ -30,6 +64,7 @@ export function useTicketReviewLayout(tab: Tab, setTab: (tab: Tab) => void, init
     setCollapsed(true);
   };
   const selectOpen = (key: string) => {
+    setExpandedList(undefined);
     setActiveKey(key);
     setCollapsed(false);
     setTab('chat');
@@ -55,6 +90,8 @@ export function useTicketReviewLayout(tab: Tab, setTab: (tab: Tab) => void, init
   }, [jump, tab, sourceId]);
   return {
     tab,
+    draftProps,
+    sendingProps,
     dock,
     setDock,
     list,

@@ -12,6 +12,7 @@ import { RUNG_LABEL, ReviewPhases } from './ReviewPhases';
 import { TicketScenes } from './TicketScenes';
 import { commandSource, type ReviewCommand } from './review-command';
 import type { SentReview } from './useAnsweredReviews';
+import { decisionIdentity } from './useHistorySending';
 
 const nextRung = (phase: FidelityPhase): CommandAdvance =>
   phase === 'mock' ? 'prototype' : phase === 'prototype' ? 'build' : 'ship';
@@ -52,9 +53,15 @@ export function ReviewCommandCard({
   const advance = command.phase ? nextRung(command.phase) : undefined;
   return (
     <ReviewCard
-      key={JSON.stringify([callbacks.creatorId, commandSource(command), command.decision_id])}
-      title={withoutLinks(command.question) || command.title}
+      key={JSON.stringify([callbacks.creatorId, commandSource(command), ...decisionIdentity(command).slice(0, -1)])}
+      title={
+        withoutLinks(command.question) ||
+        withoutLinks(command.summary ?? '') ||
+        withoutLinks(command.title) ||
+        'Decision'
+      }
       round={round ?? command.review_number}
+      pick={command.pick ?? 'one'}
       version={command.version}
       items={commandCardItems(command)}
       answer={result ? commandCardDraft(result) : undefined}

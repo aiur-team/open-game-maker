@@ -27,6 +27,7 @@ export type ReviewCardDraft = {
 export type ReviewCardProps = {
   title: string;
   round?: number;
+  pick?: 'one' | 'many';
   items: ReviewCardItem[];
   answer?: ReviewCardDraft;
   outcome?: ReviewVerdict;
@@ -67,3 +68,20 @@ export function reviewOutcome(draft: ReviewCardDraft): ReviewVerdict | undefined
 }
 
 export const letter = (index: number) => String.fromCharCode(65 + index);
+
+export function chooseReviewVote(
+  votes: ReviewCardDraft['votes'],
+  id: string,
+  vote: ReviewVerdict,
+  pick: ReviewCardProps['pick'],
+) {
+  const next = { ...votes };
+  if (next[id] === vote) delete next[id];
+  else {
+    if (vote === 'up' && pick === 'one') {
+      for (const [key, value] of Object.entries(next)) if (value === 'up') delete next[key];
+    }
+    next[id] = vote;
+  }
+  return next;
+}

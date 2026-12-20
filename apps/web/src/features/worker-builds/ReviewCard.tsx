@@ -11,6 +11,7 @@ import { ReviewCardGrid, ReviewPlay } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { ReviewCardViewer } from './ReviewCardViewer';
 import {
+  chooseReviewVote,
   initialReviewDraft,
   letter,
   reviewDraftReady,
@@ -70,12 +71,7 @@ export function ReviewCard(props: ReviewCardProps) {
   const onVote = (id: string, vote: ReviewVerdict) => {
     if (locked || answer) return;
     dirty.current = true;
-    setDraft((current) => {
-      const votes = { ...current.votes };
-      if (votes[id] === vote) delete votes[id];
-      else votes[id] = vote;
-      return { ...current, votes };
-    });
+    setDraft((current) => ({ ...current, votes: chooseReviewVote(current.votes, id, vote, props.pick) }));
   };
   const onAgain = () => {
     dirty.current = true;

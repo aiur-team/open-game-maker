@@ -13,8 +13,11 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
   const key = reviewRowKey(entry);
   if (entry.kind !== 'command' && entry.kind !== 'review') return null;
   if (
-    layout.expandedList === key ||
-    (layout.tab === 'reviews' && !layout.expandedList && key === reviewRowKey(rows.entries.find(isOpenReview) ?? entry))
+    layout.tab !== 'chat' &&
+    (layout.expandedList === key ||
+      (layout.tab === 'reviews' &&
+        !layout.expandedList &&
+        key === reviewRowKey(rows.entries.find(isOpenReview) ?? entry)))
   )
     return <ConversationReviewRows {...rows} mode="list" entries={[entry]} />;
   const command = entry.kind === 'command' ? entry.item : undefined;

@@ -10,6 +10,7 @@ import { RUNG_LABEL } from './ReviewPhases';
 import type { ReviewSend, SentReview } from './useAnsweredReviews';
 import { commandCardAnswer } from './command-card-adapter';
 import type { ReviewCardDraft } from './review-card-model';
+import { decisionIdentity } from './useHistorySending';
 
 export type CommandAnswerCallbacks = {
   onAnswered(review: SentReview, advancePending?: boolean): void;
@@ -30,7 +31,7 @@ export function useCommandCardAnswer(command: ReviewCommand, callbacks: CommandA
   const [sending, setSending] = useState(false);
   const [answer, setAnswer] = useState<SentReview>();
   const [error, setError] = useState<string>();
-  const requestId = JSON.stringify([creatorId, commandSource(command), command.decision_id, command.version]);
+  const requestId = JSON.stringify([creatorId, commandSource(command), ...decisionIdentity(command)]);
   const current = useRef(requestId);
   current.current = requestId;
   const mounted = useRef(true);

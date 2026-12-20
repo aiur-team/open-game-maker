@@ -85,6 +85,9 @@ export function PreviewCard({
   collapsed,
   onToggleCollapsed,
   pendingCount,
+  initialDraft,
+  onDraftChange,
+  disabled,
 }: {
   gameId: string;
   preview: Preview;
@@ -100,6 +103,9 @@ export function PreviewCard({
   collapsed?: boolean;
   onToggleCollapsed?(): void;
   pendingCount?: number;
+  initialDraft?: Partial<ReviewCardDraft>;
+  onDraftChange?(draft: ReviewCardDraft): void;
+  disabled?: boolean;
 }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -263,7 +269,8 @@ export function PreviewCard({
         pendingCount={pendingCount}
         answer={saved}
         onSubmit={readOnly ? undefined : submit}
-        disabled={answer.isPending}
+        disabled={disabled || answer.isPending}
+        onDraftChange={onDraftChange}
         onPlay={gate.checked ? () => setPlaying(true) : undefined}
         version={pending ? 2 : 1}
         initialDraft={
@@ -273,7 +280,7 @@ export function PreviewCard({
                 again: actualReReview,
                 votes: { [items[0]!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
               }
-            : undefined
+            : initialDraft
         }
       >
         {playing ? playable : !gate.checked ? <p role="status">Not checked on iPhone</p> : null}

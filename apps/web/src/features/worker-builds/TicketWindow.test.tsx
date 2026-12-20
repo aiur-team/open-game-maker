@@ -182,3 +182,30 @@ it('still asks the open decision while the chat service is down', async () => {
   expect(await screen.findByRole('article', { name: 'Which bend reads better?' })).toBeVisible();
   expect(screen.getByText('Could not load this conversation.')).toBeVisible();
 });
+
+it('keeps a scoped selection and note while opening the same request from the Ticket tab', async () => {
+  show(false);
+  const request = await screen.findByRole('article', { name: 'Which bend reads better?' }, { timeout: 30_000 });
+  fireEvent.click(within(request).getByRole('button', { name: 'B, thumbs up' }));
+  fireEvent.change(within(request).getByRole('textbox', { name: 'Review note' }), {
+    target: { value: 'Keep this note' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open request: Which bend reads better?' }, { timeout: 30_000 }),
+  );
+  const inList = screen.getByRole('article', { name: 'Which bend reads better?' });
+  expect(within(inList).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(inList).getByRole('textbox', { name: 'Review note' })).toHaveValue('Keep this note');
+  fireEvent.change(within(inList).getByRole('textbox', { name: 'Review note' }), {
+    target: { value: 'Updated in Ticket' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  const back = screen.getByRole('article', { name: 'Which bend reads better?' });
+  expect(within(back).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Ticket');
+  expect(screen.getAllByRole('article', { name: 'Which bend reads better?' })).toHaveLength(1);
+  fireEvent.click(within(back).getByRole('button', { name: 'Collapse review' }));
+  fireEvent.click(within(back).getByRole('button', { name: 'Open review' }));
+  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Ticket');
+}, 40_000);

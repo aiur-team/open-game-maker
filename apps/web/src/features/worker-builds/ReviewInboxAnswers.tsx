@@ -165,3 +165,16 @@ export function sentSummary(command: ReviewCommand, review: SentReview | undefin
     .filter(Boolean)
     .join(' · ');
 }
+
+export function commandIsAnswered(
+  command: ReviewCommand,
+  answered: ReadonlySet<string>,
+  sessionAnswers: readonly SessionAnsweredCommand[],
+) {
+  return (
+    answered.has(commandKey(command)) ||
+    sessionAnswers.some(
+      ({ command: sent }) => commandSource(sent) === commandSource(command) && sameDecision(sent, command),
+    )
+  );
+}

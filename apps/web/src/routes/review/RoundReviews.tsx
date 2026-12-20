@@ -102,6 +102,9 @@ export function RoundCard({
   collapsed,
   onToggleCollapsed,
   pendingCount,
+  initialDraft,
+  onDraftChange,
+  disabled,
 }: {
   gameId: string;
   round: Round;
@@ -117,6 +120,9 @@ export function RoundCard({
   collapsed?: boolean;
   onToggleCollapsed?(): void;
   pendingCount?: number;
+  initialDraft?: Partial<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>;
+  onDraftChange?(draft: import('../../features/worker-builds/ReviewCard').ReviewCardDraft): void;
+  disabled?: boolean;
 }) {
   const [saved, setSaved] = useState<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>();
   const answer = useMutation({
@@ -235,7 +241,9 @@ export function RoundCard({
         collapsed={collapsed}
         onToggleCollapsed={onToggleCollapsed}
         pendingCount={pendingCount}
-        disabled={answer.isPending || needsPreview}
+        initialDraft={initialDraft}
+        onDraftChange={onDraftChange}
+        disabled={disabled || answer.isPending || needsPreview}
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={
           round.playUrl && onPlay

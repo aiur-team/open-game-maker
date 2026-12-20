@@ -6,7 +6,7 @@ import { MediaMeta } from './MediaMeta';
 import { commandSource, type ReviewCommand } from './review-command';
 import { commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
-import type { ReviewCardDraft, ReviewCardItem } from './review-card-model';
+import { letter, type ReviewCardDraft, type ReviewCardItem } from './review-card-model';
 import type { SentReview } from './useAnsweredReviews';
 
 export function commandCardItems(command: ReviewCommand): ReviewCardItem[] {
@@ -15,12 +15,12 @@ export function commandCardItems(command: ReviewCommand): ReviewCardItem[] {
   const ordered = rows
     ? rows.flatMap((row) => row.cells.map((cell) => options.find((option) => option.id === cell.optionId)!))
     : options;
-  return ordered.map((option) => {
+  return ordered.map((option, index) => {
     const media = option.media;
     const kind = media ? mediaKindOf(media) : undefined;
     return {
       id: option.id,
-      label: withoutLinks(option.label),
+      label: withoutLinks(option.label) || `Option ${letter(index)}`,
       image: kind === 'image' ? media?.url : media?.poster,
       video: kind === 'video' ? media?.url : undefined,
       audio: option.audio?.url ?? (kind === 'audio' ? media?.url : undefined),

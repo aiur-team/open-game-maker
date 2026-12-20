@@ -137,6 +137,7 @@ export function CoreMessages({
               <HistoryCommandCard
                 command={command}
                 creatorId={creatorId}
+                {...layout?.draftProps(scope, commandReviewKey(command))}
                 collapsed={layout?.collapsed}
                 onToggleCollapsed={layout ? () => layout.setCollapsed(!layout.collapsed) : undefined}
                 pendingCount={visible.length}

@@ -217,6 +217,7 @@ function ConversationReviewRow({
               (rounds.find(({ id }) => id === entry.item.review_round_id) ?? roundOf(entry.item.decision_id))?.round
             }
             creatorId={creatorId}
+            {...layout?.draftProps(scopeKey, rowKey)}
             collapsed={mode === 'dock' ? layout?.collapsed : false}
             onToggleCollapsed={
               layout
@@ -308,6 +309,8 @@ function ConversationReviewRow({
     );
   const review = entry.item;
   const controls = {
+    ...layout?.draftProps(scopeKey, rowKey),
+    ...layout?.sendingProps(scopeKey, rowKey),
     collapsed: mode === 'dock' ? layout?.collapsed : false,
     onToggleCollapsed: layout
       ? mode === 'dock'

@@ -115,8 +115,18 @@ it('sends needs changes explicitly with its per-option note', async () => {
   expect(onAnswered).toHaveBeenCalledWith(expect.objectContaining({ votes: { b: 'changes' } }));
 });
 
-it('likes multiple options and carries per-option like notes', async () => {
+it('selects only one thumbs-up for a single-pick request', async () => {
   render(card());
+  vote('A');
+  vote('B');
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
+  send();
+  await answer({ option_id: 'b', version: 2, review: { likes: ['b'], dislikes: [] } });
+});
+
+it('likes multiple options and carries per-option like notes for a many-choice request', async () => {
+  render(card({ command: { ...command, pick: 'many' } }));
   vote('A');
   const dialog = open('A', 'First');
   fireEvent.change(within(dialog).getByLabelText('Note on A'), { target: { value: 'Keep blue' } });
