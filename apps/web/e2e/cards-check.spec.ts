@@ -86,20 +86,38 @@ test('passes when every card keeps its art, with signed media URLs', async ({ pa
 test('fails when a card logo disappears after it showed', async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   const games = await openCards(page, baseURL!);
-  // On the revisit, 4 s after the live list lands (its art takes 2 s to load in the check), every logo is hidden.
+  // On the revisit, every logo is hidden once the check has seen each card's live logo shown (#3511: a fixed 4 s
+  // could hide a logo before its delayed load on a slow host). The check reads art through getComputedStyle.
   await page.addInitScript(() => {
     const visits = Number(sessionStorage.getItem('cards-check-visits') ?? '0') + 1;
     sessionStorage.setItem('cards-check-visits', String(visits));
     if (visits < 2) return;
+    let live = false;
+    let hidden = false;
+    const seen = new Set<string>();
+    const computed = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (element, pseudo) => {
+      const style = computed(element, pseudo);
+      const card = element.closest<HTMLElement>('[data-game-id]');
+      if (live && !hidden && card && element instanceof HTMLImageElement && element.matches('img.game-logo'))
+        if (element.complete && element.naturalWidth > 0 && style.visibility !== 'hidden') {
+          seen.add(card.dataset.gameId!);
+          if (seen.size === document.querySelectorAll('[data-game-id]').length) {
+            hidden = true;
+            // After this read returns, so the check records the logo as shown first.
+            setTimeout(() => {
+              const hide = document.createElement('style');
+              hide.textContent = 'img.game-logo { visibility: hidden !important; }';
+              document.head.append(hide);
+            });
+          }
+        }
+      return style;
+    };
     const fetch = window.fetch.bind(window);
     window.fetch = async (...args) => {
       const response = await fetch(...args);
-      if (new URL(response.url).pathname === '/api/v1/games')
-        setTimeout(() => {
-          const style = document.createElement('style');
-          style.textContent = 'img.game-logo { visibility: hidden !important; }';
-          document.head.append(style);
-        }, 4_000);
+      if (new URL(response.url).pathname === '/api/v1/games') live = true;
       return response;
     };
   });
