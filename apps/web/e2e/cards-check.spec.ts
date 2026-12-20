@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 import { cardFailures } from '../../../packages/gm-cli/src/qa-cards-check';
 import { runCardsCheck } from '../../../packages/gm-cli/src/qa-cards-run';
@@ -46,11 +46,35 @@ async function openCards(page: Page, baseURL: string) {
   return games;
 }
 
+// The plain art the stored list keeps loads only once the app has its live games list, so it can never show first.
+async function holdPlainArtUntilLiveList(page: Page) {
+  const asked = new Set<Request>();
+  const isGames = (request: Request) =>
+    request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/games';
+  page.on('request', (request) => isGames(request) && asked.add(request));
+  page.on('response', (response) => asked.delete(response.request()));
+  page.on('requestfailed', (request) => asked.delete(request));
+  await page.route('https://example.test/cover.png', async (route) => {
+    await Promise.all([...asked].map((request) => request.response().catch(() => null)));
+    await route.fulfill({ contentType: 'image/png', body: pixel }).catch(() => undefined);
+  });
+}
+
+async function checkCards(page: Page, baseURL: string, games: Array<Record<string, unknown>>) {
+  const { parts, inconclusive } = await runCardsCheck(page, baseURL, {
+    body: JSON.stringify({ games }),
+    games,
+    loadMs,
+    holdMs,
+  });
+  return { parts, failures: cardFailures(parts, loadMs, games.length, inconclusive) };
+}
+
 test('passes when every card keeps its art, with signed media URLs', async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   const games = await openCards(page, baseURL!);
-  const parts = await runCardsCheck(page, baseURL!, { body: JSON.stringify({ games }), games, loadMs, holdMs });
-  expect(cardFailures(parts, loadMs, games.length)).toEqual([]);
+  const { parts, failures } = await checkCards(page, baseURL!, games);
+  expect(failures).toEqual([]);
   expect(parts).toHaveLength(4);
   expect(parts.filter((part) => part.cached === 'shown').map((part) => `${part.gameId} ${part.part}`)).toEqual([
     'g_plain cover',
@@ -79,8 +103,7 @@ test('fails when a card logo disappears after it showed', async ({ page, baseURL
       return response;
     };
   });
-  const parts = await runCardsCheck(page, baseURL!, { body: JSON.stringify({ games }), games, loadMs, holdMs });
-  const failures = cardFailures(parts, loadMs, games.length);
+  const { failures } = await checkCards(page, baseURL!, games);
   expect(failures).toHaveLength(2);
   for (const title of ['Signed', 'Plain']) expect(failures.join('\n')).toMatch(`${title} logo: disappeared`);
 });
@@ -88,13 +111,26 @@ test('fails when a card logo disappears after it showed', async ({ page, baseURL
 test('fails when art the stored list keeps is not shown before the live list', async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   const games = await openCards(page, baseURL!);
-  // The plain art stays in the stored list, but loads slower than the check holds the live list.
-  await page.route('https://example.test/cover.png', async (route) => {
-    await new Promise((done) => setTimeout(done, 8_000));
-    await route.fulfill({ contentType: 'image/png', body: pixel });
+  await holdPlainArtUntilLiveList(page);
+  expect((await checkCards(page, baseURL!, games)).failures).toEqual([
+    'Plain cover: cached art not shown before the live list arrived',
+    'Plain logo: cached art not shown before the live list arrived',
+  ]);
+});
+
+// #3511: on a slow runner the reload used up a release clock started before it, so the check looked at no cached card
+// and passed. Here the revisit's session answers 8 s late, after that old clock, before any card can draw.
+test('still looks at the cached cards when the reload is slow', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const games = await openCards(page, baseURL!);
+  await holdPlainArtUntilLiveList(page);
+  let visits = 0;
+  page.on('framenavigated', (frame) => frame === page.mainFrame() && visits++);
+  await page.route('**/auth/get-session', async (route) => {
+    if (visits > 1) await new Promise((done) => setTimeout(done, 8_000));
+    await route.fallback().catch(() => undefined);
   });
-  const parts = await runCardsCheck(page, baseURL!, { body: JSON.stringify({ games }), games, loadMs, holdMs });
-  expect(cardFailures(parts, loadMs, games.length)).toEqual([
+  expect((await checkCards(page, baseURL!, games)).failures).toEqual([
     'Plain cover: cached art not shown before the live list arrived',
     'Plain logo: cached art not shown before the live list arrived',
   ]);
