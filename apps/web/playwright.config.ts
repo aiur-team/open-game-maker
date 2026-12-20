@@ -34,6 +34,9 @@ export default defineConfig({
   reporter: [['list'], ['./e2e/support/setup-reporter.ts']],
   // Context setup shares the test timeout and can be slow on CI runners.
   timeout: 60_000,
+  // A page's first render after goto can take over 5 s on a busy CI runner (main failed this way three times on 12-19
+  // and 12-20), so CI waits up to 15 s for a locator; local runs keep Playwright's 5 s default.
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: {
     baseURL: previewOrigin,
     launchOptions: { args: launchArgs() },
