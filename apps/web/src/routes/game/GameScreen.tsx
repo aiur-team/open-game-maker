@@ -221,13 +221,15 @@ export function GameScreen({
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
   const playerId = session?.user?.id ?? '';
+  /* Set once the coming-soon decision is made below; only that page polls for the creation and the first build. */
+  const awaitingEditor = useRef(false);
   const game = useQuery({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
     // Entry waits for fresh access data even when the last visit left a fresh cache entry.
     refetchOnMount: 'always',
-    refetchInterval: (query) => untilCreated(query.state.data),
+    refetchInterval: (query) => untilCreated(awaitingEditor.current, query.state.data),
   });
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
@@ -337,8 +339,6 @@ export function GameScreen({
     if (!release.modified || !release.value.buildId) throw new Error('not_published');
     return { snapshot: await getBuildDesign(gameId, publicPlay ? release.value : release.value.buildId), release };
   };
-  /* Set once the coming-soon decision is made below; only that page polls for the first build. */
-  const awaitingEditor = useRef(false);
   const design = useQuery({
     queryKey: designKey,
     queryFn: loadDesign,
@@ -642,7 +642,8 @@ export function GameScreen({
     setAutoRetried(true);
     setFrameAttempt((attempt) => attempt + 1);
   }, [autoRetrying]);
-  const uncreated = mode === 'edit' && gameUncreated(game.data);
+  /* A game with a build has an editor whatever its creation status says (a game without a repository still builds). */
+  const uncreated = mode === 'edit' && noBuild && gameUncreated(game.data);
   const stage = useQuery({
     queryKey: ['editor-stage', gameId, jobBranch],
     queryFn: () => getEditorStage(gameId, jobBranch),

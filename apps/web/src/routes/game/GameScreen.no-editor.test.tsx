@@ -76,6 +76,23 @@ describe('GameScreen editor for a game with no editor yet', () => {
       }
     }, 30_000);
   }
+});
+
+describe('GameScreen editor for a game that has an editor', () => {
+  /* The API reports a game without a repository as failed, but a game with a build has an editor (#3502 CI). */
+  it('opens the editor of a game marked failed that has a build', async () => {
+    editorApi.getGame.mockResolvedValue({
+      id: 'game',
+      title: 'QA Review',
+      canEdit: true,
+      ownerId: 'owner',
+      creationStatus: 'failed',
+    });
+    const view = renderGame('/g/game?mode=edit');
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
+    expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+    expect(view.container.querySelector('[role="group"][aria-label="Mode"]')).not.toBeNull();
+  });
   it('opens the editor of a ready game with a build', async () => {
     editorApi.getGame.mockResolvedValue({
       id: 'game',
