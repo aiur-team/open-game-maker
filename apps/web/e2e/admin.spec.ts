@@ -258,7 +258,7 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await page.goto('/settings');
 
   await expectAlignedHeader(page, 'Settings');
-  const left = page.getByRole('group', { name: 'Touch buttons side' }).getByRole('button', { name: 'Left' });
+  const left = page.getByRole('group', { name: 'Touch button side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
