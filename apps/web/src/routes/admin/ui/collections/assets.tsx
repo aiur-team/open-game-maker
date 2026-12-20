@@ -144,7 +144,14 @@ export const ASSETS_COLLECTION: Collection = {
           <LicenceBadge kind="CC0" />
           <UsedInBadge count={2} />
           <div className="ui-demo-tile">
-            <AssetTile title="Dungeon" pack="Kenney Mini Dungeon" image="/proto/art/dungeon.png" licence="CC0" />
+            <AssetTile
+              title="Dungeon"
+              pack="Kenney Mini Dungeon"
+              image="/proto/art/dungeon.png"
+              licence="CC0"
+              usedInCount={3}
+              usedInUnit="pack"
+            />
           </div>
         </Row>
       ),

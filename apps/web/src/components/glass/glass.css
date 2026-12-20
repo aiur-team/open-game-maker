@@ -1147,9 +1147,6 @@ textarea.ogm-glass-input {
 .ogm-option-catalogue:not([aria-pressed='true']) .ogm-option-icon {
   color: var(--ogm-ink-ink);
 }
-.ogm-glass-option.ogm-option-glossy::before {
-  background: var(--ogm-component-rim);
-}
 .ogm-glass-cover {
   position: relative;
   overflow: hidden;

@@ -86,7 +86,7 @@
 }
 .cat .fb.on {
   background: color-mix(in srgb, var(--acc) 24%, transparent);
-  color: var(--catalogue-white);
+  color: var(--ogm-component-white);
 }
 .cat .fb.acc {
   background: var(--acc);
@@ -178,7 +178,7 @@
   height: 20px;
   margin: -10px 0 0 -10px;
   border-radius: 50%;
-  background: var(--catalogue-white);
+  background: var(--ogm-component-white);
   box-shadow: var(--catalogue-art-6);
 }
 .cat .t-num {

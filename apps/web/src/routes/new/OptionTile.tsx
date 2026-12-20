@@ -1,5 +1,4 @@
-import { Icon } from '../../components/Icon';
-import { GlassOption } from '../../components/glass';
+import { GlassBoardOption } from '../../components/glass';
 import { ICONS } from '../../icons';
 
 const ICON_ALIASES: Record<string, string> = {
@@ -27,7 +26,6 @@ export function OptionTile({
   atLimit = false,
   tall = false,
   disabled = false,
-  glossy = false,
   pressed,
   limitFeedback = 0,
   onToggle,
@@ -37,23 +35,19 @@ export function OptionTile({
   atLimit?: boolean;
   tall?: boolean;
   disabled?: boolean;
-  glossy?: boolean;
   pressed: boolean;
   limitFeedback?: number;
   onToggle(): void;
 }) {
-  const icon = ICON_ALIASES[id] ?? id;
+  const icon = Object.hasOwn(ICONS, `ng-${id}`) ? `ng-${id}` : (ICON_ALIASES[id] ?? id);
   return (
-    <GlassOption
-      className={`new-glass-option${pressed && limitFeedback ? ' new-limit-shake' : ''}`}
+    <GlassBoardOption
+      className={pressed && limitFeedback ? 'new-limit-shake' : undefined}
       label={label}
-      icon={<Icon name={Object.hasOwn(ICONS, `ng-${id}`) ? `ng-${id}` : icon} />}
+      icon={icon}
       selected={pressed}
-      accent="info"
-      material="catalogue"
-      catalogueSize={tall ? 'tall' : undefined}
+      tall={tall}
       aria-disabled={atLimit || undefined}
-      glossy={glossy}
       disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
       onClick={onToggle}
