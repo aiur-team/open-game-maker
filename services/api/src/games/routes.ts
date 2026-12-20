@@ -35,7 +35,7 @@ import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
-import { attachDraftAtCreate } from '../game-creation/steps.js';
+import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
 import { provisionWithRetry } from '../game-creation/resume.js';
 import { readQaState } from '../qa/state.js';
 import { budgetDefaults } from '../budget/accounts.js';
@@ -206,6 +206,8 @@ const routes = new Hono<ApiBindings>()
       throw new HttpError(503, 'qa_repository_not_configured');
     const result = deps.sqlite
       .transaction(() => {
+        const existing = body.draftId ? draftGame(deps.db, body.draftId, principal.userId) : undefined;
+        if (existing) return { game: existing } as const;
         const zone = getBudgetSettings(deps.db, budgetDefaults(deps)).resetZone;
         const daily = newGameDailyUsage(deps.db, principal.userId, new Date(), zone);
         if (
@@ -239,7 +241,7 @@ const routes = new Hono<ApiBindings>()
         402,
       );
     // A failed create keeps its row (title, art, attached answers) and names it, so it is resumed, never redone.
-    return c.json(gameResponse(await provisionWithRetry(deps, result.game)), 201);
+    return c.json(gameResponse(await provisionWithRetry(deps, result.game), deps.db), 201);
   })
   .get('/games', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -416,7 +418,7 @@ const routes = new Hono<ApiBindings>()
         gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
       }),
     );
-    return c.json({ game: gameResponse(game) });
+    return c.json({ game: gameResponse(game, c.get('deps').db) });
   })
   .post('/games/:id/play', (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -529,13 +531,13 @@ const routes = new Hono<ApiBindings>()
           .run();
     });
     const updated = findGame(deps.db, game.id);
-    return c.json({ ...gameResponse(updated), creatorName: gameCreatorName(deps.db, updated) });
+    return c.json({ ...gameResponse(updated, deps.db), creatorName: gameCreatorName(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId }));
-    return c.json(gameResponse(await provisionWithRetry(c.get('deps'), game)));
+    return c.json(gameResponse(await provisionWithRetry(c.get('deps'), game), c.get('deps').db));
   })
   .get('/internal/admin/games/prune-failed-candidates', async (c) => {
     requireCommitService(c);

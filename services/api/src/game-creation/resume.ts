@@ -11,13 +11,20 @@ import { admit } from '../jobs/admission.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { readQaState } from '../qa/state.js';
 import { notifyCreationOperator } from './operator.js';
-import { attachedDraft, hasNewGameJob, resumingGames, settleDraftReservation } from './steps.js';
+import {
+  attachedDraft,
+  hasNewGameJob,
+  isMarkedCreating,
+  markCreating,
+  settleDraftReservation,
+  wizardStillFinishing,
+} from './steps.js';
 
 // Short failures (a dropped connection, a busy commit service) are retried at once before the creator sees any.
 const RETRY_DELAYS_MS = [1_000, 3_000];
 
 export function isCreationRunning(gameId: string): boolean {
-  return resumingGames.has(gameId) || isGameProvisioning(gameId);
+  return isMarkedCreating(gameId) || isGameProvisioning(gameId);
 }
 
 function retryable(error: unknown): boolean {
@@ -29,18 +36,24 @@ function retryable(error: unknown): boolean {
 /** Provisions with retries; a failure that waits on an operator tells the Executor and leaves the game resumable. */
 export async function provisionWithRetry(deps: AppDeps, game: GameRow): Promise<GameRow> {
   const delays = deps.registry.creationRetryDelaysMs ?? RETRY_DELAYS_MS;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await provisionGame(deps, game);
-    } catch (error) {
-      if (retryable(error) && attempt < delays.length) {
-        await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
-        continue;
+  // Marked for the whole loop, so the game reads "Creating" and refuses a resume during the pauses too.
+  const unmark = markCreating(game.id);
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await provisionGame(deps, game);
+      } catch (error) {
+        if (retryable(error) && attempt < delays.length) {
+          await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+          continue;
+        }
+        const reason = setupOperatorReason(error);
+        if (reason) void notifyCreationOperator(deps, game.id, reason);
+        throw error;
       }
-      const reason = setupOperatorReason(error);
-      if (reason) await notifyCreationOperator(deps, game.id, reason);
-      throw error;
     }
+  } finally {
+    unmark();
   }
 }
 
@@ -116,14 +129,16 @@ export async function resumeGameCreation(
   actor: Actor,
   options: { qaEnergyProbe?: boolean } = {},
 ): Promise<{ game: GameRow; job?: CreateJobAccepted }> {
-  if (isCreationRunning(gameId)) throw new HttpError(409, 'creation_in_progress');
-  resumingGames.add(gameId);
+  const stored = findGame(deps.db, gameId);
+  if (isCreationRunning(gameId) || (stored.repoUrl !== null && wizardStillFinishing(stored)))
+    throw new HttpError(409, 'creation_in_progress');
+  const unmark = markCreating(gameId);
   try {
-    let game = findGame(deps.db, gameId);
+    let game = stored;
     if (game.repoUrl === null) game = await provisionWithRetry(deps, withQaRepository(deps, game));
     const job = await admitNewGameJob(deps, game, actor, options.qaEnergyProbe ?? false);
     return { game: findGame(deps.db, gameId), ...(job ? { job } : {}) };
   } finally {
-    resumingGames.delete(gameId);
+    unmark();
   }
 }

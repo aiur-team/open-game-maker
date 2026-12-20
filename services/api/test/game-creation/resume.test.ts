@@ -4,6 +4,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
+import { isAgentRoute } from '../../src/app/agent-routes.js';
 import type { RepoProvisioner } from '../../src/app/registry.js';
 import { createGameRow } from '../../src/games/games.js';
 import { NullRepoProvisioner, ProvisioningRefusedError } from '../../src/games/repo-provisioner.js';
@@ -77,9 +78,16 @@ async function setup(provisioner: RepoProvisioner = new NullRepoProvisioner()) {
     jobs: deps.db.select().from(schema.jobs).where(eq(schema.jobs.kind, 'new_game')).all(),
     draft: gameDrafts.get(deps.db, draft.id)!,
   });
+  // A game older than the wizard's finishing window: its creator's wizard is gone, so it reads as stopped.
+  const age = (gameId: string) =>
+    deps.db
+      .update(schema.games)
+      .set({ createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
+      .where(eq(schema.games.id, gameId))
+      .run();
   const listed = async () =>
     ((await (await request('/games')).json()) as { games: { id: string; creationStatus: string }[] }).games;
-  return { deps, draft, request, create, resume, state, listed, sendExecutorThreadMessage };
+  return { deps, draft, request, create, resume, state, listed, age, sendExecutorThreadMessage };
 }
 
 // One working game: a repository, the draft completed, and exactly one `new_game` job built from its agreed scope.
@@ -117,6 +125,10 @@ describe('resumable game creation', { timeout: 60_000 }, () => {
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
     expect(t.state().draft.status).toBe('agreed');
+    // The creator's wizard is still saving picks and filing the build: neither stopped nor resumable yet.
+    expect(await t.listed()).toMatchObject([{ id, creationStatus: 'creating' }]);
+    expect((await t.resume(id)).status).toBe(409);
+    t.age(id);
     expect(await t.listed()).toMatchObject([{ id, creationStatus: 'failed' }]);
 
     expect((await t.resume(id)).status).toBe(200);
@@ -132,6 +144,7 @@ describe('resumable game creation', { timeout: 60_000 }, () => {
     ).toBe(200);
     expect((await t.request(`/game-drafts/${t.draft.id}/complete`, { method: 'POST' })).status).toBe(204);
     expect(t.state().jobs).toHaveLength(0);
+    t.age(id);
 
     expect((await t.resume(id)).status).toBe(200);
     expectOneWorkingGame(t.state());
@@ -141,8 +154,12 @@ describe('resumable game creation', { timeout: 60_000 }, () => {
     const provisioner = flaky(0, () => new Error('unused'));
     const t = await setup(provisioner);
     const { id } = (await (await t.create()).json()) as { id: string };
+    t.age(id);
     expect((await t.resume(id)).status).toBe(200);
     expect((await t.resume(id)).status).toBe(200);
+    // A retried Finish whose first response was lost reuses the game its draft already holds.
+    const again = await t.create();
+    expect(((await again.json()) as { id: string }).id).toBe(id);
     // The wizard's own Finish, after a resume already filed the build, reuses that job.
     const finish = await t.request('/jobs', {
       method: 'POST',
@@ -224,9 +241,39 @@ describe('resumable game creation: retries, operators and old games', { timeout:
     });
   });
 
+  it('needs a fresh sign-in, like every route that starts agent work', () => {
+    expect(isAgentRoute('/api/v1/games/g_1/resume', 'POST')).toBe(true);
+  });
+
   it('lets only the owner resume', async () => {
     const t = await setup(flaky(3, () => new ProvisioningRefusedError(409, 'create_fenced')));
     const { details } = (await (await t.create()).json()) as { details: { gameId: string } };
     expect([403, 404]).toContain((await t.resume(details.gameId, other)).status);
+  });
+
+  it('refuses a second resume while one runs', async () => {
+    let release!: () => void;
+    const real = new NullRepoProvisioner();
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup({ provision: async (game) => (await gate, real.provision(game)) });
+    const legacy = createGameRow(t.deps.db, { ownerId: owner.userId, title: 'Sky Hop', repoVisibility: 'private' });
+    const first = t.resume(legacy.id);
+    await vi.waitFor(async () => expect((await t.resume(legacy.id)).status).toBe(409));
+    release();
+    expect((await first).status).toBe(200);
+  });
+
+  it('answers a refused build admission with the refusal and stays resumable', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: string };
+    t.age(id);
+    const { defaultDailyAllowanceMicroUsd, defaultDailyAllowanceConfigured } = t.deps.config;
+    Object.assign(t.deps.config, { defaultDailyAllowanceMicroUsd: 0, defaultDailyAllowanceConfigured: true });
+    expect((await t.resume(id)).status).toBe(402);
+    expect(t.state().jobs).toHaveLength(0);
+    expect(await t.listed()).toMatchObject([{ id, creationStatus: 'failed' }]);
+    Object.assign(t.deps.config, { defaultDailyAllowanceMicroUsd, defaultDailyAllowanceConfigured });
+    expect((await t.resume(id)).status).toBe(200);
+    expectOneWorkingGame(t.state());
   });
 });

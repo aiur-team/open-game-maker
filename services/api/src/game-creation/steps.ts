@@ -12,8 +12,29 @@ import { gameDrafts, type GameDraft } from '../new-game/drafts.js';
  */
 export type CreationStep = 'provision' | 'complete' | 'admit';
 
-// Games whose creation is being resumed in this process; `games.ts` reads it for `creationStatus`.
-export const resumingGames = new Set<string>();
+// Games whose creation runs in this process right now (retries and their pauses included), counted per caller.
+const creating = new Map<string, number>();
+
+export function markCreating(gameId: string): () => void {
+  creating.set(gameId, (creating.get(gameId) ?? 0) + 1);
+  return () => {
+    const left = (creating.get(gameId) ?? 1) - 1;
+    if (left === 0) creating.delete(gameId);
+    else creating.set(gameId, left);
+  };
+}
+
+export function isMarkedCreating(gameId: string): boolean {
+  return creating.has(gameId);
+}
+
+// The wizard saves the asset picks and files the build right after the repository step; until this passes, a game
+// with only those steps left is still being finished by its creator's open wizard, not stopped.
+export const WIZARD_FINISH_MS = 3 * 60 * 1000;
+
+export function wizardStillFinishing(game: GameRow, now = Date.now()): boolean {
+  return now - Date.parse(game.createdAt) < WIZARD_FINISH_MS;
+}
 
 export function attachedDraft(db: Db, gameId: string): GameDraft | undefined {
   return db
@@ -40,6 +61,13 @@ export function pendingCreationStep(db: Db, game: GameRow): CreationStep | null 
   const draft = attachedDraft(db, game.id);
   if (!draft?.scope || hasNewGameJob(db, game.id)) return null;
   return draft.status === 'agreed' ? 'complete' : 'admit';
+}
+
+/** The game a Finish already created for this draft, so a retried Finish whose response was lost reuses it. */
+export function draftGame(db: Db, draftId: string, ownerId: string): GameRow | undefined {
+  const draft = gameDrafts.get(db, draftId);
+  if (!draft?.gameId || draft.creatorId !== ownerId) return undefined;
+  return db.select().from(schema.games).where(eq(schema.games.id, draft.gameId)).get();
 }
 
 /*

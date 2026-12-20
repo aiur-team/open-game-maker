@@ -12,7 +12,7 @@ import { assignSlug } from './slug.js';
 import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
 import { readQaState } from '../qa/state.js';
 import { installStarterBuild } from './starter-build.js';
-import { pendingCreationStep, resumingGames } from '../game-creation/steps.js';
+import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
 import { gameAccesses } from './access-batch.js';
@@ -44,15 +44,16 @@ export function gameCreatorNames(db: Db, games: GameRow[]): Map<string, string> 
 
 export { GameProvisioningOutcomeUnknown } from './provision-failure.js';
 
-// With the database, a New Game that stopped after its repository step (draft never completed or never filed) reads
-// as failed too, so its owner can resume it.
-function creationStatus(game: GameRow, db?: Db): 'creating' | 'failed' | 'ready' {
-  if (isGameProvisioning(game.id) || resumingGames.has(game.id)) return 'creating';
+// A New Game that stopped after its repository step (draft never completed, or its build never filed) reads as failed
+// once its wizard has had time to finish, so its owner can resume it.
+function creationStatus(game: GameRow, db: Db): 'creating' | 'failed' | 'ready' {
+  if (isGameProvisioning(game.id) || isMarkedCreating(game.id)) return 'creating';
   if (game.repoUrl === null) return 'failed';
-  return db && pendingCreationStep(db, game) ? 'failed' : 'ready';
+  if (pendingCreationStep(db, game) === null) return 'ready';
+  return wizardStillFinishing(game) ? 'creating' : 'failed';
 }
 
-export function gameResponse(game: GameRow, db?: Db) {
+export function gameResponse(game: GameRow, db: Db) {
   return {
     id: game.id,
     ownerId: game.ownerId,
