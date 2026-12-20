@@ -157,9 +157,10 @@ it('leaves a turn claimed by another process alone until the claim goes stale', 
   expect(answer).toHaveBeenCalledOnce();
 
   const { eq } = await import('drizzle-orm');
+  // Past the 135 s lease: the turn before it (up to 60 s) and its own answer (60 s), plus 15 s.
   deps.db
     .update(turns)
-    .set({ answerClaim: `old-generation ${new Date(Date.now() - 120_000).toISOString()}` })
+    .set({ answerClaim: `old-generation ${new Date(Date.now() - 140_000).toISOString()}` })
     .where(eq(turns.id, 'turn-restart'))
     .run();
   const answered = await send('restart', 'again');
