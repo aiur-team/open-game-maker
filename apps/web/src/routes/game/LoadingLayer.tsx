@@ -115,6 +115,10 @@ export function LoadingLayer({
               priority
             />
           </div>
+        ) : comingSoon && !game.logoInArt ? (
+          <div className="game-loading-logo-area">
+            <p className="game-loading-coming-soon-title">{game.title}</p>
+          </div>
         ) : null}
         {comingSoon ? (
           <span className="game-new-badge game-loading-coming-soon">Coming soon</span>

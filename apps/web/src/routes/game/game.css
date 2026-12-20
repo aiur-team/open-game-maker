@@ -337,7 +337,8 @@
   background: var(--surface-raised);
 }
 
-.game-loading-cover .game-cover-placeholder span {
+.game-loading-cover .game-cover-placeholder span,
+.game-loading-coming-soon-title {
   max-width: 12ch;
   font: 700 calc(clamp(1.3rem, 8vw, 3rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
   text-align: center;
@@ -386,7 +387,8 @@
 
 .game-loading-coming-soon {
   position: static;
-  margin-top: auto;
+  margin: auto 0 0;
+  color: var(--text);
 }
 
 .game-loading-progress span {
