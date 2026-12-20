@@ -6,6 +6,7 @@ import { useSession } from '../../lib/api/session';
 import { cataloguePacks, catalogueWaveform, showcaseThumb, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
+import { itemImage } from '../glass/asset-browser/AssetBrowserCards';
 import type {
   AssetBrowserAlbum,
   AssetBrowserCategory,
@@ -77,6 +78,9 @@ const names: Record<string, string> = {
 };
 const icons: Record<string, string> = {
   visual: 'art',
+  audio: 'audio',
+  animation: 'animation',
+  tools: 'adjust',
   pixel: 'sprite',
   lowpoly: 'model',
   hd: 'model',
@@ -316,6 +320,9 @@ export function AssetBrowser({
       note: first && current.every(({ note }) => note === first.note) ? first.note : undefined,
       canAllow: items.every((item) => item.canAllow !== false),
       readOnly: sendingReviews,
+      previews: items.some((item) => item.image)
+        ? items.map((item) => ({ id: item.id, image: itemImage(item), icon: item.kind }))
+        : undefined,
       onApply: async (vote, note) => applyLocalReview(items, vote, note),
     };
   }
@@ -360,6 +367,8 @@ export function AssetBrowser({
     const firstStop = set?.showcase?.stops[0];
     const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
     const categoryPath = [...path, category.id];
+    // Kevin (#2538): the top categories show line icons, not pictures.
+    const art = path.length > 0;
     const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
     return {
       ...category,
@@ -367,19 +376,26 @@ export function AssetBrowser({
       subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
       thumb: path.length ? showcaseThumb(scene) : undefined,
       thumbnail:
-        user && thumbnailPath
+        art && user && thumbnailPath
           ? game
             ? categoryTaxonomyThumbnail(taxonomy.data, game.id, scope, thumbnailPath)
             : globalTaxonomyThumbnail(taxonomy.data, categoryPath)
           : undefined,
       thumbnailRevision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,
-      thumbnailPending: Boolean(thumbnailPath && (session.isPending || (user && taxonomy.isPending))),
-      images: samples.flatMap((item) => (item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
+      thumbnailPending: Boolean(art && thumbnailPath && (session.isPending || (user && taxonomy.isPending))),
+      images: samples.flatMap((item) => (art && item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
       varied: path.length === 0,
       waveform: path.length && sample?.audio ? (sample.audio.waveform ?? []) : undefined,
       review: localReviewEnabled
         ? describeLocalReview(
-            [{ id: `category:${categoryPath.join('/')}`, categoryPath, name: category.label, image: sample?.image }],
+            [
+              {
+                id: `category:${categoryPath.join('/')}`,
+                categoryPath,
+                name: category.label,
+                image: art ? sample?.image : undefined,
+              },
+            ],
             category.label,
           )
         : undefined,
@@ -775,12 +791,19 @@ export function AssetBrowser({
               title: `${items.length} selected`,
               canAllow: items.every((item) => item.canAllow !== false),
               readOnly: soundReviewsLocked,
-              onApply: (kind, note) => onSoundRate(items, kind, note),
+              onApply: (kind, note) => {
+                if (onSoundRate(items, kind, note) === false) return false;
+                choose([]);
+              },
               onDoneUnchanged: onAttach && (() => onAttach(items)),
             })
           : canReviewSelection
             ? (items) => ({
                 ...describeLocalReview(items, `${items.length} selected`),
+                onApply: (vote, note) => {
+                  if (applyLocalReview(items, vote, note)) choose([]);
+                  else return false;
+                },
                 onDoneUnchanged: () => void attachPicks?.(items),
               })
             : undefined

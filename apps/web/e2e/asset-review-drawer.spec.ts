@@ -3,7 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-// Five phone stills on software GL take most of this budget.
+// Five stills on software GL take most of this budget.
 test.setTimeout(300_000);
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -66,8 +66,7 @@ test('thumbs, a note and picks survive the drawer and reach the agent in one mes
   page,
   hasTouch,
 }, testInfo) => {
-  test.skip(!hasTouch, 'Phone layout');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   const sent = await installRoutes(page);
   await page.goto('/all');
   await page.locator('.executor-chat-bar').getByRole('button', { name: 'Open the Executor chat' }).first().click();
@@ -103,7 +102,7 @@ test('thumbs, a note and picks survive the drawer and reach the agent in one mes
       circle.y + circle.height <= badge.y;
     expect(apart, await card.innerText()).toBe(true);
   }
-  await shot('maps 390x844');
+  await shot('maps');
 
   // A reference-only map cannot be allowed in a game, so it gets the thumbs down.
   await review('City of Oldport', 'Thumbs up');
