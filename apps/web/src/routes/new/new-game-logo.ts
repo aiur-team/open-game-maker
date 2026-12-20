@@ -10,20 +10,29 @@ type LogoFallback = {
   fallbackRequestIds?: string[];
 };
 export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
-export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
+/** The creator's optional reference image, sent base64 with one Generate. */
+export type LogoImage = { mime: string; data: string };
+
+export function logoImage(file: File): Promise<LogoImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ mime: file.type, data: String(reader.result).split(',', 2)[1] ?? '' });
+    reader.onerror = () => reject(reader.error ?? new Error('The image could not be read'));
+    reader.readAsDataURL(file);
+  });
+}
 type Request = {
   id: number;
   requestKey: string;
   messages: string[];
   text?: string;
-  fonts?: LogoFontFeedback;
+  image?: LogoImage;
   refresh?: boolean;
 };
 type Pick = { requestId: string; index: number; explicit: boolean };
 type Thread = {
   key: string;
   requests: Request[];
-  fonts: LogoFontFeedback;
   pick?: Pick;
   confirmed?: { turnId: number; index?: number; fallbackRequestIds: string[] };
 };
@@ -38,7 +47,6 @@ function logoFallback(requestIds: string[]): LogoFallback {
 }
 
 function postLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
-  const fonts = request.fonts && { like: request.fonts.like?.id, dislike: request.fonts.dislike?.id };
   return logoBatch('/new-game/logos', {
     method: 'POST',
     json: {
@@ -46,7 +54,7 @@ function postLogoRequest(title: string, look: LogoLook, request: Request, signal
       ...look,
       requestKey: request.requestKey,
       ...(request.messages.length ? { messages: request.messages } : {}),
-      ...(fonts?.like || fonts?.dislike ? { fonts } : {}),
+      ...(request.image ? { image: request.image } : {}),
       ...(request.refresh ? { refresh: true } : {}),
     },
     signal,
@@ -73,7 +81,7 @@ async function queueLogoForFinish(
 }
 
 function newThread(key: string): Thread {
-  return { key, requests: [newDefaultRequest()], fonts: {} };
+  return { key, requests: [newDefaultRequest()] };
 }
 
 function newDefaultRequest(): Request {
@@ -112,12 +120,12 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       initialData: batch,
     })),
   });
-  const turns = thread.requests.map(({ id, text, fonts, requestKey }, position) => {
+  const turns = thread.requests.map(({ id, text, image, requestKey }, position) => {
     const batch = progress.at(position)?.data ?? post.at(position)?.data;
     const error = post.at(position)?.error ?? progress.at(position)?.error;
     const status = error ? 'failed' : (batch?.status ?? 'sending');
     const fetching = post.at(position)?.isFetching || progress.at(position)?.isFetching;
-    return { id, text, fonts, requestKey, batch, status, fetching, ...logoTurnError(error, batch) } as const;
+    return { id, text, image, requestKey, batch, status, fetching, ...logoTurnError(error, batch) } as const;
   });
   const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
   const latest = turns.at(-1)!;
@@ -148,19 +156,17 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   return {
     title,
     turns,
-    fonts: thread.fonts,
     selected,
     confirmed,
-    setFonts: (fonts: LogoFontFeedback) => setThread((current) => ({ ...current, fonts })),
-    send: async (value: string) => {
+    // An empty Generate asks for two more options from the same direction.
+    send: async (value: string, image?: LogoImage) => {
       const text = value.trim();
       if (text.length > LOGO_MESSAGE_LIMIT) throw new RangeError('Keep each logo message to 500 characters.');
-      if (!text && !thread.fonts.like && !thread.fonts.dislike) return;
       const requestKey = crypto.randomUUID();
       setThread((current) => {
         const previous = current.requests.at(-1)!;
         const messages = text ? [...previous.messages, text].slice(-8) : previous.messages;
-        const round = { id: previous.id + 1, requestKey, text, messages, fonts: current.fonts };
+        const round = { id: previous.id + 1, requestKey, text, messages, image };
         return {
           ...current,
           pick: current.pick?.explicit ? current.pick : undefined,
@@ -233,7 +239,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       const request = finishDefaults.current.get(finishKey) ?? {
         ...newDefaultRequest(),
         messages: confirmedRequest?.messages ?? [],
-        fonts: confirmedRequest?.fonts,
+        image: confirmedRequest?.image,
       };
       finishDefaults.current.set(finishKey, request);
       return queueLogoForFinish(agreedTitle, look, request, undefined, () => {

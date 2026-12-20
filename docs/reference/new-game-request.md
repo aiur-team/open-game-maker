@@ -79,8 +79,10 @@ which request ids exist.
 ## Logo generation
 
 The Logo step starts a default generation for the game title and selected look. A creator can describe a new direction
-in its one field, optionally pick a catalogue font they like from the font pills, and Generate. The request still
-accepts a disliked font, which the step no longer offers. Each round offers two transparent generated PNGs.
+by typing or dictating in its one field, optionally attach one image, and Generate; an empty Generate asks for two more
+options from the same direction. The request takes no font choice. An attached image goes with that round only: the API
+re-encodes it as a PNG of at most 1024 pixels a side without metadata, and the image broker uses it as a reference beside
+the look's rights-checked pack art, then deletes it. Each round offers two transparent generated PNGs.
 Skip chooses the first option and lets creation continue while it is generating. A cover without ready artwork keeps
 the game's title in its accessible name.
 

@@ -9,19 +9,7 @@ export type AppFixture = {
   arrive(page: Page): Promise<void>;
 };
 
-const font = (id: string, family: string) => ({
-  id,
-  title: family,
-  kind: 'font',
-  pack: { id: 'parity', title: 'Parity fonts' },
-  license: 'OFL',
-  aiGenerated: false,
-  rights: { uses: ['in-game'], attribution: null },
-  font: { family, weight: 400, italic: false, categories: [] },
-  previews: { source: `/fonts/${id}.ttf` },
-});
-
-/** NgLogo's sample state: the creator's message with liked and disliked font chips, then two word marks. */
+/** NgLogo's sample state: the creator's message, then two word marks. */
 const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
 /**
  * The board draws its word marks as live text at each slot's size, so each slot gets its own image, rendered from the
@@ -68,13 +56,8 @@ const logoBoard: AppFixture = {
   },
   get: {
     '/api/v1/new-game/logos/first': { id: 'first', status: 'pending', options: [] },
-    '/api/catalog/assets': {
-      assets: [font('lilita', 'Lilita One'), font('cinzel', 'Cinzel Decorative'), font('luckiest', 'Luckiest Guy')],
-      nextCursor: null,
-    },
   },
   async arrive(page) {
-    await page.getByRole('group', { name: 'Fonts' }).getByRole('button', { name: 'Lilita One' }).click();
     await page.getByRole('textbox', { name: 'Describe your logo' }).fill(LOGO_MESSAGE);
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await page

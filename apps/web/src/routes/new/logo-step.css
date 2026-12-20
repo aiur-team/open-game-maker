@@ -144,16 +144,14 @@
   min-width: 0;
 }
 
-.new-logo-font-pills {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.new-logo-font-pills > .catalogue-chip {
-  flex: none;
+/* Read out for screen readers; the loading tiles show it. */
+.new-logo-generating {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .new-logo-generate {

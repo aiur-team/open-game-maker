@@ -20,7 +20,7 @@ import {
   GlassFontTile,
   GlassLogoOption,
   GlassLogoPreview,
-  GlassLogoFontChip,
+  GlassLogoLoading,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
@@ -557,11 +557,11 @@ export const NEW_GAME_COLLECTION: Collection = {
       <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
     )),
     entry(
-      'glass-logo-font-chip',
-      ['GlassLogoFontChip'],
-      'Show font feedback attached to a logo chat message.',
+      'glass-logo-loading',
+      ['GlassLogoLoading'],
+      'Hold the place of a logo option while it generates.',
       'flat',
-      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
+      () => <GlassLogoLoading />,
     ),
   ],
 };

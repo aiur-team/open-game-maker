@@ -134,7 +134,7 @@ async function describeLogo(text: string) {
   });
 }
 
-it('generates from the description field and a liked font pill, newest options first, and saves the pick', async () => {
+it('generates from the description field, newest options first, and saves the pick', async () => {
   const requests = visitLogo(
     (_path, request) => Response.json(batch(request?.messages ? 'described' : 'initial', 'ready')),
     '/new?step=sound',
@@ -143,12 +143,9 @@ it('generates from the description field and a liked font pill, newest options f
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
   const options = await screen.findByRole('group', { name: 'Generated logos' });
   expect(within(options).getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
-  // Kevin, 2026-12-19: the fonts dialog is gone; fonts are pills in the form.
+  // Kevin, 2026-12-20: "remove the concept of choosing a font for the title".
+  expect(screen.queryByRole('group', { name: 'Fonts' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Fonts from the catalogue' })).toBeNull();
-  const pills = await screen.findByRole('group', { name: 'Fonts' });
-  const lilita = within(pills).getByRole('button', { name: 'Lilita One' });
-  fireEvent.click(lilita);
-  expect(lilita).toHaveAttribute('aria-pressed', 'true');
 
   await describeLogo('Chunky storybook letters, warm orange and gold');
   // Not a chat: the description is not echoed back as a message, and every option sits in one grid.
@@ -171,8 +168,8 @@ it('generates from the description field and a liked font pill, newest options f
   expect(requests.find(({ body }) => body?.messages)?.body).toMatchObject({
     title: 'New game',
     messages: ['Chunky storybook letters, warm orange and gold'],
-    fonts: { like: 'fonts:lilita' },
   });
+  expect(requests.some(({ body }) => body && 'fonts' in body)).toBe(false);
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'New game',
     logo: { requestId: 'described', index: 1 },
@@ -182,9 +179,12 @@ it('generates from the description field and a liked font pill, newest options f
 it('lets Skip continue immediately and keeps a pending logo request for the first generated option', async () => {
   const requests = visitLogo(() => Response.json(batch('pending-logo', 'pending')));
   await waitFor(() => expect(requests.some(({ path }) => path.endsWith('/logos/pending-logo'))).toBe(true));
-  expect(screen.getByText('Generating logos…')).toBeVisible();
-  expect(screen.getByText(/up to 20 minutes.*skip and continue/i)).toBeVisible();
-  expect(screen.queryByRole('group', { name: 'Generated logos' })).toBeNull();
+  // Kevin, 2026-12-20: "shouldn't take 20 minutes just show. loading animation in it": tiles hold the two options.
+  expect(screen.getByRole('status')).toHaveTextContent('Generating logos…');
+  expect(screen.queryByText(/minutes/i)).toBeNull();
+  const options = screen.getByRole('group', { name: 'Generated logos' });
+  expect(options.querySelectorAll('.ogm-logo-loading')).toHaveLength(2);
+  expect(within(options).queryAllByRole('button')).toHaveLength(0);
   fireEvent.click(button('Skip'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
@@ -268,18 +268,25 @@ it('generates the agreed Talk title using the confirmed art direction', async ()
   });
 });
 
-it('generates from a font pill alone with Generate', async () => {
-  const requests = visitLogo((_path, body) => Response.json(batch(body?.fonts ? 'with-fonts' : 'initial', 'ready')));
+it('sends an attached image with the description for that round only', async () => {
+  const requests = visitLogo((_path, body) => Response.json(batch(body?.image ? 'with-image' : 'initial', 'ready')));
   await screen.findByRole('group', { name: 'Generated logos' });
-  fireEvent.click(
-    await within(await screen.findByRole('group', { name: 'Fonts' })).findByRole('button', { name: 'Lilita One' }),
-  );
-  fireEvent.click(button('Generate'));
+  const composer = document.querySelector<AiurComposer>('aiur-composer')!;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  const file = new File([new Uint8Array([137, 80, 78, 71])], 'sketch.png', { type: 'image/png' });
+  await act(async () => {
+    await composer.onSend!('Like this sketch', [{ name: file.name, file }]);
+  });
   await waitFor(() =>
-    expect(requests.find(({ body }) => body?.fonts)?.body).toMatchObject({
-      fonts: { like: 'fonts:lilita' },
+    expect(requests.find(({ body }) => body?.image)?.body).toMatchObject({
+      messages: ['Like this sketch'],
+      image: { mime: 'image/png', data: 'iVBORw==' },
     }),
   );
+  fireEvent.click(button('Generate'));
+  await waitFor(() => expect(requests.filter(({ body }) => body?.title)).toHaveLength(3));
+  expect(requests.filter(({ body }) => body?.title).at(-1)?.body).toMatchObject({ messages: ['Like this sketch'] });
+  expect(requests.filter(({ body }) => body?.title).at(-1)?.body).not.toHaveProperty('image');
 });
 
 it('generates the typed description with Generate', async () => {

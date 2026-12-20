@@ -14,7 +14,6 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { safeMediaFile } from '../catalog/media.js';
-import { productionCatalog } from '../catalog/production.js';
 
 const inbox = '.gm-mock';
 const output = `${inbox}/new-game-logos`;
@@ -56,12 +55,7 @@ export type LogoBrokerResult =
   | { state: 'failed'; reason: LogoFailureReason }
   | { state: 'ready'; images: Buffer[]; source: string };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
-type LogoDirection = {
-  look?: string;
-  vibe?: string;
-  messages?: string[];
-  fonts?: { like?: { family: string; categories: string[] }; dislike?: { family: string; categories: string[] } };
-};
+type LogoDirection = { look?: string; vibe?: string; messages?: string[] };
 
 export function logoLookDirection(lookId: string): string | undefined {
   for (const family of loadFamilies()) {
@@ -70,26 +64,6 @@ export function logoLookDirection(lookId: string): string | undefined {
     if (set) return [set.label, ...Object.values(set.traits)].join(', ');
   }
   return undefined;
-}
-
-/** Send catalogue font styles as direction. Font files stay within the library. */
-export async function logoFontDirection(
-  fonts: { like?: string; dislike?: string } | undefined,
-): Promise<LogoDirection['fonts']> {
-  if (!fonts?.like && !fonts?.dislike) return undefined;
-  const catalog = await productionCatalog();
-  if (!catalog) throw new HttpError(503, 'logo_font_catalog_unavailable');
-  const resolve = (id: string | undefined) => {
-    if (!id) return undefined;
-    const asset = catalog.assets.find((item) => item.id === id && item.kind === 'font');
-    if (!asset?.font || !asset.previews.source || !asset.rights.uses.includes('in-game'))
-      throw new HttpError(400, 'invalid_logo_font');
-    return { family: asset.font.family, categories: asset.font.categories ?? [] };
-  };
-  const like = resolve(fonts.like);
-  const dislike = resolve(fonts.dislike);
-  if (like && dislike && like.family === dislike.family) throw new HttpError(400, 'conflicting_logo_fonts');
-  return { like, dislike };
 }
 
 function allowsRemoteProcessing(card: ResolvedCard): boolean {
@@ -148,14 +122,38 @@ export async function logoLookReferences(assetsRoot: string, lookId: string): Pr
   return { paths: [...references], cards: [...referenceCards.values()] };
 }
 
+/** Re-encode the creator's image as a bounded PNG without metadata before it leaves the API. */
+export async function logoUploadPng(data: string): Promise<Buffer> {
+  try {
+    return await sharp(Buffer.from(data, 'base64'), { limitInputPixels: 50_000_000 })
+      .rotate()
+      .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
+      .png()
+      .toBuffer();
+  } catch {
+    throw new HttpError(400, 'invalid_logo_image');
+  }
+}
+
 /** The broker calls the existing signed-in image generator, with its paid comparison disabled. */
 export async function enqueueLogoSheet(
   workspace: string,
-  request: { id: string; title: string; direction: LogoDirection; references: LogoReferences; expiresAt: number },
+  request: {
+    id: string;
+    title: string;
+    direction: LogoDirection;
+    references: LogoReferences;
+    upload?: Buffer;
+    expiresAt: number;
+  },
 ): Promise<void> {
   const directory = join(workspace, inbox, 'requests');
+  const uploads = join(workspace, inbox, 'uploads');
   const privateDirectory = { recursive: true, mode: 0o700 };
-  await Promise.all([mkdir(directory, privateDirectory), mkdir(join(workspace, inbox, 'done'), privateDirectory)]);
+  await Promise.all([directory, join(workspace, inbox, 'done'), uploads].map((path) => mkdir(path, privateDirectory)));
+  // The broker accepts this one workspace file beside pack art, and deletes it after the render.
+  const upload = request.upload && join(await realpath(uploads), `${request.id}.png`);
+  if (upload) await writeFile(upload, request.upload!, { mode: 0o600 });
   const path = join(directory, request.id);
   await writeFile(
     `${path}.tmp`,
@@ -165,7 +163,7 @@ export async function enqueueLogoSheet(
       title: request.title,
       direction: request.direction,
       expiresAt: request.expiresAt,
-      refs: request.references.paths,
+      refs: upload ? [upload, ...request.references.paths.slice(0, maxReferences - 1)] : request.references.paths,
       referenceCards: request.references.cards,
       out: output,
       aspect: '3:2',

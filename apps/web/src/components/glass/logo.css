@@ -69,21 +69,34 @@
   font: var(--ogm-component-option-catalogue-font);
 }
 
-.ogm-logo-font-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding-inline: 10px;
-  border-radius: var(--ogm-radius-pill);
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  overflow-wrap: anywhere;
+.ogm-logo-loading {
+  display: grid;
+  place-items: center;
+  height: var(--ogm-logo-option-height, 96px);
+  border-radius: 14px;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-component-logo-checkerboard) 0 0 / 14px 14px;
 }
 
-/* The thumb's role="img" wrapper must not sit the icon on the text baseline: NgLogo centres the svg itself. */
-.ogm-logo-font-chip > [role='img'] {
-  display: flex;
-  flex: none;
+.ogm-logo-loading > svg {
+  animation: ogm-logo-loading 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-logo-loading {
+  from {
+    opacity: 0.35;
+    scale: 0.85;
+  }
+  to {
+    opacity: 1;
+    scale: 1.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-logo-loading > svg {
+    animation: none;
+  }
 }
 
 .ogm-logo-advance.ogm-glass-button {

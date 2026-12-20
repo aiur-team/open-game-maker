@@ -47,13 +47,11 @@ function AiGenerated() {
   );
 }
 
-export function GlassLogoFontChip({ preference, font }: { preference: 'like' | 'dislike'; font: string }) {
+/** A logo option still generating: the option tile with a pulsing AI sparkle. */
+export function GlassLogoLoading() {
   return (
-    <span className="ogm-logo-font-chip fchip">
-      <span role="img" aria-label={preference === 'like' ? 'Like' : 'Dislike'}>
-        <CatalogueIcon name={preference === 'like' ? 'logoLike' : 'logoDislike'} size={15} />
-      </span>
-      {font}
+    <span className="ogm-logo-loading" aria-hidden="true">
+      <CatalogueIcon name="ai" size={28} />
     </span>
   );
 }

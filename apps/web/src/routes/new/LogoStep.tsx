@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import type { ChatAttachment } from '@ogm/contracts/browser';
 import {
   CatalogueIcon,
   GlassButton,
   GlassChatMessage,
   GlassComposerChrome,
+  GlassLogoLoading,
   GlassLogoOption,
   GlassLogoPreview,
   GlassOrb,
@@ -14,8 +16,7 @@ import {
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { useSession } from '../../lib/api/session';
-import { LogoFontPills } from './LogoFontPills';
-import type { useNewGameLogo } from './new-game-logo';
+import { logoImage, type LogoImage, type useNewGameLogo } from './new-game-logo';
 import './logo-step.css';
 
 export function LogoStep({
@@ -42,6 +43,18 @@ export function LogoStep({
     [creatorId],
   );
   const draft = useRef<ComposerElement | null>(null);
+  // Kevin, 2026-12-20: "prompt text written or voice + optional image upload". The image travels with Generate.
+  const images = useRef(new Map<string, LogoImage>());
+  const keepImage = async (_jobId: string, file: File, type: string) => {
+    if (!type.startsWith('image/')) throw new Error('Attach an image for the logo.');
+    const id = crypto.randomUUID();
+    images.current.set(id, await logoImage(file));
+    return { id, kind: 'image', name: file.name || 'image', mime: 'image/webp', bytes: file.size } as ChatAttachment;
+  };
+  const postLogo = (text: string, ids?: string[]) => {
+    if (ids && ids.length > 1) throw new Error('Attach one image for the logo.');
+    return model.send(text, ids?.[0] ? images.current.get(ids[0]) : undefined);
+  };
   const results = useRef<HTMLDivElement>(null);
   const resultsVersion = model.turns.map(({ id, status }) => `${id}:${status}`).join(',');
   useEffect(() => {
@@ -52,10 +65,10 @@ export function LogoStep({
     model.confirm(action);
     onContinue();
   };
-  // Kevin, 2026-12-19: "not a chat UI, more of a form": one description field and the font pills, sent by Generate.
+  // Kevin, 2026-12-19: "not a chat UI, more of a form": one description field, sent by Generate.
   const generate = () => {
     const composer = draft.current;
-    if (composer?.value.trim()) void composer.send();
+    if (composer?.value.trim() || composer?.attachments.length) void composer.send();
     else void model.send('');
   };
   // Newest generations first, as one grid of options.
@@ -63,6 +76,8 @@ export function LogoStep({
   const options = turns.flatMap(({ batch }) =>
     batch?.status === 'ready' ? batch.options.map((option) => ({ ...option, requestId: batch.id })) : [],
   );
+  // Kevin, 2026-12-20: "just show. loading animation in it": each generating round holds its place in the grid.
+  const generating = turns.filter(({ status }) => status === 'sending' || status === 'pending').length;
 
   return (
     <section className="new-logo-step">
@@ -86,15 +101,18 @@ export function LogoStep({
         <div className="new-logo-controls">
           <div className="new-logo-results" ref={results}>
             {turns.map((turn) => (
-              <LogoStatus
-                key={turn.id}
-                turn={turn}
-                model={model}
-                showProgress={turn.id !== 0 || model.turns.length === 1}
-              />
+              <LogoStatus key={turn.id} turn={turn} model={model} />
             ))}
-            {options.length > 0 && (
+            {generating > 0 && (
+              <span className="new-logo-generating" role="status">
+                Generating logos…
+              </span>
+            )}
+            {options.length + generating > 0 && (
               <div className="new-logo-options" role="group" aria-label="Generated logos" data-part="logo-options">
+                {Array.from({ length: generating * 2 }, (_, index) => (
+                  <GlassLogoLoading key={`loading:${index}`} />
+                ))}
                 {options.map(({ index, url, requestId }, position) => (
                   <GlassLogoOption
                     key={`${requestId}:${index}`}
@@ -114,11 +132,10 @@ export function LogoStep({
                 placeholder="Describe your logo"
                 dictationTarget={dictationTarget}
                 draftRef={draft}
-                attachmentsEnabled={false}
-                postText={(_id, text) => model.send(text)}
+                uploadAttachment={keepImage}
+                postText={(_id, text, ids) => postLogo(text, ids)}
               />
             </GlassComposerChrome>
-            <LogoFontPills value={model.fonts} onChange={model.setFonts} />
             <GlassButton className="new-logo-generate" size="sm" onClick={generate}>
               Generate
             </GlassButton>
@@ -163,29 +180,9 @@ const failureMessages: Record<string, string> = {
   sign_in: 'Sign in again to generate logos, or skip for now.',
 };
 
-function LogoStatus({
-  turn,
-  model,
-  showProgress,
-}: {
-  turn: LogoModel['turns'][number];
-  model: LogoModel;
-  showProgress: boolean;
-}) {
+function LogoStatus({ turn, model }: { turn: LogoModel['turns'][number]; model: LogoModel }) {
   return (
     <>
-      {showProgress && (turn.status === 'sending' || turn.status === 'pending') && (
-        <GlassChatMessage tone="system" role="status">
-          {turn.status === 'sending' ? (
-            'Connecting to the logo service…'
-          ) : (
-            <>
-              <span>Generating logos…</span>{' '}
-              <span>This can take up to 20 minutes. You can skip and continue while they generate.</span>
-            </>
-          )}
-        </GlassChatMessage>
-      )}
       {turn.status === 'failed' && (
         <GlassChatMessage tone="agent" className="new-logo-message">
           {turn.signInRequired ? (

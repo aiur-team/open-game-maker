@@ -44,18 +44,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('carries descriptions and catalogue font feedback into refinements while preserving the thread and pick through Talk', async () => {
+// Kevin, 2026-12-20: text or voice plus an optional image, no font choice. The image goes with its own Generate only.
+it('carries descriptions into refinements, sends an image with its own round, and keeps the pick through Talk', async () => {
   let round = 0;
   const { result, requests, rerender } = mount(() => batch(`round-${round++}`));
   await waitFor(() => expect(result.current.selected?.url).toBe('/logos/round-0/0.png'));
 
-  const fonts = {
-    like: { id: 'fantasy/storybook', label: 'Storybook' },
-    dislike: { id: 'literal/narrow', label: 'Narrow' },
-  };
-  act(() => result.current.setFonts(fonts));
-  await act(() => result.current.send(' Chunky storybook letters '));
-  expect(result.current.turns[1]).toMatchObject({ text: 'Chunky storybook letters', fonts });
+  const image = { mime: 'image/png', data: 'iVBORw0KGgo=' };
+  await act(() => result.current.send(' Chunky storybook letters ', image));
+  expect(result.current.turns[1]).toMatchObject({ text: 'Chunky storybook letters', image });
   await waitFor(() => expect(result.current.selected?.url).toBe('/logos/round-1/0.png'));
 
   await act(() => result.current.send('Use warm orange.'));
@@ -67,14 +64,13 @@ it('carries descriptions and catalogue font feedback into refinements while pres
       lookId: 'lantern',
       requestKey: expect.any(String),
       messages: ['Chunky storybook letters'],
-      fonts: { like: 'fantasy/storybook', dislike: 'literal/narrow' },
+      image,
     },
     {
       title: 'Lantern Bay',
       lookId: 'lantern',
       requestKey: expect.any(String),
       messages: ['Chunky storybook letters', 'Use warm orange.'],
-      fonts: { like: 'fantasy/storybook', dislike: 'literal/narrow' },
     },
   ]);
 

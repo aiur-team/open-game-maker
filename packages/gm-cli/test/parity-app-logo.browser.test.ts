@@ -10,10 +10,8 @@ const style = '<style>body{margin:0;background:#eee}header{height:40px}button{wi
 const logo =
   '<header class="new-logo-head">Logo</header><div><button aria-label="Logo option 1" aria-pressed="true">A</button></div>';
 
-const fonts = ['Lilita One', 'Cinzel Decorative'].map((font) => `<button>${font}</button>`).join('');
 const composer =
-  '<header class="new-logo-head">Logo</header><input aria-label="Describe your logo">' +
-  `<div role="group" aria-label="Fonts">${fonts}</div><button id="generate">Generate</button>`;
+  '<header class="new-logo-head">Logo</header><input aria-label="Describe your logo"><button id="generate">Generate</button>';
 const composerScript = `
 const post = (json) => fetch('/api/v1/new-game/logos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }).then((r) => r.json());
 post({ title: 'Cozy Adventure' });
@@ -52,7 +50,7 @@ it("captures the logo step once the fixture has sent the board's message and rec
     );
     write('design.html', `${style}${logo}`);
     write('.gitignore', 'look/\nassets-local\ndist/\n');
-    // The fixture picks a font pill and generates from the board's message; only that request is answered with two ready logos.
+    // The fixture generates from the board's message; only that request is answered with two ready logos.
     write(
       'apps/web/dist/index.html',
       `${style}${composer}<script>${composerScript.replace('LOGO', JSON.stringify(logo))}</script>`,

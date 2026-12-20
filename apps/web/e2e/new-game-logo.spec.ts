@@ -63,7 +63,10 @@ for (const viewport of [
     await page.route('**/api/v1/new-game/logos', (route) => route.fulfill({ json: pending }));
     await page.route('**/api/v1/new-game/logos/waiting', (route) => route.fulfill({ json: pending }));
     await page.goto('/new?test&step=logo', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/up to 20 minutes.*skip and continue/i)).toBeVisible({ timeout: 15_000 });
+    // Kevin, 2026-12-20: no wait estimate, a loading animation where the options will appear.
+    const options = page.getByRole('group', { name: 'Generated logos' });
+    await expect(options.locator('.ogm-logo-loading')).toHaveCount(2, { timeout: 15_000 });
+    await expect(page.getByText(/minutes/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();

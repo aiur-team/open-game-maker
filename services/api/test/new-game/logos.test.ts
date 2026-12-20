@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
@@ -8,7 +8,6 @@ import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
-import * as catalogue from '../../src/catalog/production.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from '../helpers.js';
 
 const creator = (userId: string): TestUser => ({
@@ -167,58 +166,51 @@ describe('New Game logos', () => {
     expect((await get(skippedDetail.logoUrl, stranger)).status).toBe(200);
   });
 
-  it('queues the selected catalogue font styles and conversation without sending any font files', async () => {
+  // Kevin, 2026-12-20: "logos generated via prompt text written or voice + optional image upload", no font choice.
+  it("queues the conversation and the creator's image, re-encoded as a bounded PNG, with no font choice", async () => {
     const { deps, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
-    const font = (id: string, family: string, categories: string[]) => ({
-      id,
-      title: family,
-      kind: 'font',
-      font: { family, categories },
-      previews: { source: '/api/catalog/assets/private/font.ttf' },
-      rights: { uses: ['in-game'] },
-    });
-    const loadCatalog = vi.spyOn(catalogue, 'productionCatalog').mockResolvedValue({
-      assets: [font('fonts/round@v1', 'Rounded', ['display']), font('fonts/thin@v1', 'Thin', ['serif'])],
-    } as Awaited<ReturnType<typeof catalogue.productionCatalog>>);
-    try {
-      const input = {
-        title: 'Lantern Bay',
-        vibe: 'cozy',
-        requestKey: randomUUID(),
-        messages: ['Warm orange', 'Use gold instead'],
-        fonts: { like: 'fonts/round@v1', dislike: 'fonts/thin@v1' },
-      };
-      const [first, duplicate] = await Promise.all([post(wizard, input), post(wizard, input)]);
-      expect([first.status, duplicate.status]).toEqual([202, 202]);
-      expect((await first.json()).id).toBe(input.requestKey);
-      expect((await duplicate.json()).id).toBe(input.requestKey);
-      expect((await post(wizard, input, stranger)).status).toBe(409);
-      expect((await post(wizard, { ...input, vibe: 'bright' })).status).toBe(409);
-      expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(1);
-      const queued = JSON.parse(
-        await readFile(join(workspace, '.gm-mock', 'requests', `${input.requestKey}.json`), 'utf8'),
-      );
-      expect(queued.direction).toEqual({
-        vibe: 'cozy',
-        messages: input.messages,
-        fonts: {
-          like: { family: 'Rounded', categories: ['display'] },
-          dislike: { family: 'Thin', categories: ['serif'] },
-        },
-      });
-      expect(queued.refs).toEqual([]);
-      expect(loadCatalog).toHaveBeenCalledOnce();
-      const retry = await post(wizard, { ...input, requestKey: randomUUID(), refresh: true });
-      expect(retry.status).toBe(202);
-      expect((await retry.json()).id).not.toBe(input.requestKey);
-      expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
-      const invalid = await post(wizard, { title: input.title, fonts: { like: 'font-that-is-not-in-the-catalogue' } });
-      expect(invalid.status).toBe(400);
-      expect(await invalid.json()).toMatchObject({ error: 'invalid_logo_font' });
-    } finally {
-      loadCatalog.mockRestore();
-    }
+    const photo = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: 'orange' } })
+      .jpeg()
+      .withMetadata({ exif: { IFD0: { Copyright: 'creator camera' } } })
+      .toBuffer();
+    const input = {
+      title: 'Lantern Bay',
+      vibe: 'cozy',
+      requestKey: randomUUID(),
+      messages: ['Warm orange', 'Use gold instead'],
+      image: { mime: 'image/jpeg', data: photo.toString('base64') },
+    };
+    const [first, duplicate] = await Promise.all([post(wizard, input), post(wizard, input)]);
+    expect([first.status, duplicate.status]).toEqual([202, 202]);
+    expect((await first.json()).id).toBe(input.requestKey);
+    expect((await duplicate.json()).id).toBe(input.requestKey);
+    expect((await post(wizard, input, stranger)).status).toBe(409);
+    expect((await post(wizard, { ...input, vibe: 'bright' })).status).toBe(409);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(1);
+    const queued = JSON.parse(
+      await readFile(join(workspace, '.gm-mock', 'requests', `${input.requestKey}.json`), 'utf8'),
+    );
+    expect(queued.direction).toEqual({ vibe: 'cozy', messages: input.messages });
+    // The broker accepts only this request's upload beside pack art, so the path must be exact.
+    const upload = join(await realpath(join(workspace, '.gm-mock', 'uploads')), `${input.requestKey}.png`);
+    expect(queued.refs).toEqual([upload]);
+    const sent = await sharp(await readFile(upload)).metadata();
+    expect(sent).toMatchObject({ format: 'png', width: 1024, height: 512 });
+    expect(sent.exif).toBeUndefined();
+
+    const retry = await post(wizard, { ...input, requestKey: randomUUID(), refresh: true });
+    expect(retry.status).toBe(202);
+    expect((await retry.json()).id).not.toBe(input.requestKey);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
+    const fonts = await post(wizard, { title: input.title, fonts: { like: 'fonts/round@v1' } });
+    expect(fonts.status).toBe(400);
+    const broken = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'bm90IGFuIGltYWdl' } });
+    expect(broken.status).toBe(400);
+    expect(await broken.json()).toMatchObject({ error: 'invalid_logo_image' });
+    const huge = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'A'.repeat(15_000_000) } });
+    expect(huge.status).toBe(413);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
   });
 
   it('says logo generation is not set up when the workspace is unset, and lets creation continue', async () => {

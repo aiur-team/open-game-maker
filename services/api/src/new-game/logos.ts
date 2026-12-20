@@ -10,11 +10,11 @@ import { readBlob } from '../build-chat/attachments.js';
 import type { GameRow } from '../games/games.js';
 import {
   enqueueLogoSheet,
-  logoFontDirection,
   logoLookDirection,
   logoLookReferences,
   logoOptionCount,
   logoSubmissionExists,
+  logoUploadPng,
   readLogoReceipt,
   readLogoSheet,
   type LogoFailureReason,
@@ -38,7 +38,17 @@ const look = {
     .optional(),
   vibe: z.string().trim().min(1).max(200).optional(),
 };
-const fontId = z.string().trim().min(1).max(300).optional();
+// The creator's optional reference image, base64 in the JSON body (Kevin, 2026-12-20: "optional image upload").
+export const maxLogoImageBytes = 10 * 1024 * 1024;
+const logoImage = z
+  .object({
+    mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+    data: z
+      .string()
+      .max(Math.ceil(maxLogoImageBytes / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/u),
+  })
+  .strict();
 export const logoRequestBody = z
   .object({
     title: z
@@ -50,11 +60,7 @@ export const logoRequestBody = z
     refresh: z.boolean().optional(),
     requestKey: requestKey.optional(),
     messages: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
-    fonts: z
-      .object({ like: fontId, dislike: fontId })
-      .strict()
-      .refine(({ like, dislike }) => !like || like !== dislike)
-      .optional(),
+    image: logoImage.optional(),
     ...look,
   })
   .strict();
@@ -155,7 +161,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             throw new HttpError(409, 'logo_request_key_used');
           return { request: existing, enqueue: false, recover: existing.status === 'pending' };
         }
-      } else if (!input.refresh && !input.messages?.length && !input.fonts?.like && !input.fonts?.dislike) {
+      } else if (!input.refresh && !input.messages?.length && !input.image) {
         const existing = recentRequest(deps, ownerId, input);
         if (existing) return { request: existing, enqueue: false };
       }
@@ -197,9 +203,9 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       (Date.now() >= generationDeadline(request.request) || (await logoSubmissionExists(newGameLogoWorkspace, id)))
     )
       return settleLogoOptions(deps, request.request);
-    const [references, fonts] = await Promise.all([
+    const [references, upload] = await Promise.all([
       assetsRoot && input.lookId ? logoLookReferences(assetsRoot, input.lookId) : { paths: [], cards: [] },
-      logoFontDirection(input.fonts),
+      input.image && logoUploadPng(input.image.data),
     ]);
     await enqueueLogoSheet(newGameLogoWorkspace, {
       id,
@@ -208,9 +214,9 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
         look: input.lookId ? logoLookDirection(input.lookId) : undefined,
         vibe: input.vibe,
         messages: input.messages,
-        fonts,
       },
       references,
+      upload,
       expiresAt: generationDeadline(request.request),
     });
     return request.request;
