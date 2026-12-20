@@ -11,7 +11,8 @@
   background: transparent;
   color: var(--ogm-ink-muted);
 }
-.past-w {
+.history-part.past-w {
+  display: block;
   position: relative;
   width: 100%;
   max-width: 732px;
