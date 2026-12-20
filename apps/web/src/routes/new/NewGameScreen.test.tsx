@@ -101,6 +101,7 @@ function button(label: string): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>('button', { name: label });
 }
 
+const skipLogoThenBackgroundTab = () => ['Logo', 'Background'].forEach(() => fireEvent.click(button('Skip')));
 describe('NewGameScreen', () => {
   it('unsubscribes from the real session atom', () => {
     const atom = authClient.$store.atoms.session;
@@ -282,7 +283,7 @@ describe('NewGameScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
-    fireEvent.click(button('Skip'));
+    skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
   });
 
@@ -373,7 +374,7 @@ describe('NewGameScreen', () => {
     await screen.findByRole('heading', { name: 'Sound' });
     fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Logo' });
-    fireEvent.click(button('Skip')); // Logo
+    skipLogoThenBackgroundTab();
 
     await waitFor(() => expect(draftChoices).toBeDefined());
     const parsed = ScopeChoices.safeParse(draftChoices);
@@ -485,7 +486,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next')); // Fonts
     fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Logo' });
-    fireEvent.click(button('Skip')); // Logo
+    skipLogoThenBackgroundTab();
 
     const picks = await screen.findByRole('group', { name: 'Your picks' });
     expect(within(picks).getByText('Pixel art')).toBeVisible();
@@ -725,8 +726,7 @@ describe('NewGameScreen', () => {
     );
     fireEvent.click(button('Next'));
     expect(await screen.findByRole('heading', { name: 'Logo' })).toBeVisible();
-    expect(await screen.findByText('Generating logos…')).toBeVisible();
-    fireEvent.click(button('Skip'));
+    skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
     await waitFor(() =>
       expect(draftChoices).toContainEqual(

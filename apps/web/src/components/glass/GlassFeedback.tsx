@@ -31,6 +31,29 @@ export function GlassChatStep({ state, children, className, ...props }: ChatStep
   );
 }
 
+/**
+ * The agent's working line in a chat (core #3049, shared with the game chat's, #2973): an animation, not words. The
+ * words are for screen readers only.
+ */
+export function GlassWorkingLine({
+  label = 'Working',
+  className,
+  ...props
+}: ComponentPropsWithRef<'div'> & { label?: string }) {
+  return (
+    <div
+      {...props}
+      className={['ogm-glass-working', className].filter(Boolean).join(' ')}
+      role="status"
+      aria-label={label}
+    >
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
 type EmptyStateProps = Omit<ComponentPropsWithRef<'div'>, 'children'> & {
   message: string;
   icon?: ReactNode;

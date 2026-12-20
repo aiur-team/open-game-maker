@@ -2,8 +2,8 @@
   --logo-top: max(16px, var(--safe-t));
   --logo-bottom: max(26px, var(--safe-b));
   display: grid;
-  grid-template-rows: 68px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-rows: 68px auto minmax(0, 1fr);
+  gap: 12px;
   height: calc(100svh - var(--logo-top) - var(--logo-bottom));
   min-height: 420px;
   margin-inline: clamp(-2px, calc(var(--safe-l) - 16px), 0px) clamp(-2px, calc(var(--safe-r) - 16px), 0px);
@@ -100,14 +100,44 @@
   gap: 12px;
 }
 
-/* Kevin, 2026-12-19: the step is a form, not a chat: status and the generated options above one description field. */
-.new-logo-results {
+/* Kevin, 2026-12-20: Logo, then Background, each its own conversation. */
+.new-logo-tabs {
+  display: flex;
+  justify-content: center;
+}
+
+.new-logo-layout[hidden] {
+  display: none;
+}
+
+/* NgLogo's .lg-history and .lg-thread: the conversation, newest at the bottom. */
+.new-logo-history {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: safe flex-end;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+}
+
+.new-logo-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.new-logo-attachment {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* NgLogo's .lg-a: the agent's answer is the new image as a small thumbnail. */
+.new-logo-response {
+  width: min(84%, 220px);
+  padding: 8px;
 }
 
 .new-logo-message {
@@ -125,37 +155,8 @@
   margin-top: 2px;
 }
 
-.new-logo-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.new-logo-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .new-logo-composer {
-  grid-column: 1 / -1;
   min-width: 0;
-}
-
-/* Read out for screen readers; the loading tiles show it. */
-.new-logo-generating {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.new-logo-generate {
-  grid-column: 2;
 }
 
 /* NgLogo's composer card is a .cbox.pane: the plain glass fill, no gloss. */
@@ -163,8 +164,7 @@
   --aiur-composer-bg: var(--ogm-glass-fill);
 }
 
-/* Kevin, 2026-12-19: "remove 2 way voice, up arrow. keep + and mic": Generate sends the field instead. */
-.new-logo-composer aiur-composer::part(send),
+/* Kevin, 2026-12-20: the standard chat composer: text, attach image, mic and the up-arrow send (no two-way voice). */
 .new-logo-composer aiur-composer::part(voice),
 .new-logo-composer [slot='asset-send'] {
   display: none;
@@ -221,7 +221,7 @@
 @media (orientation: landscape) and (max-height: 540px) {
   .new-logo-step {
     --logo-bottom: max(14px, var(--safe-b));
-    grid-template-rows: 50px minmax(0, 1fr);
+    grid-template-rows: 50px auto minmax(0, 1fr);
     gap: 10px;
     min-height: 260px;
     margin-top: 2px;
@@ -244,7 +244,7 @@
     gap: 8px;
   }
 
-  .new-logo-results {
+  .new-logo-history {
     grid-column: 1 / -1;
   }
 

@@ -55,6 +55,8 @@ it('retains both font choices when moving back and sends them into the scope dra
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // Skip on the Logo tab moves to the Background tab.
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toEqual({
     title: { assetId: 'a', bold: false, italic: false },
     gameText: { assetId: 'b', bold: false, italic: false },

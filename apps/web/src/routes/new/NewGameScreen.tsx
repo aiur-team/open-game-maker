@@ -28,7 +28,7 @@ import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
 import { adjustStyleChoices, lookThumbnail, styleChoices, useCatalog } from './catalog';
 import { NewGameFrame } from './NewGameFrame';
-import { useNewGameLogo } from './new-game-logo';
+import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
 import { saveSoundDislikes } from './sound-review';
@@ -121,13 +121,9 @@ export function NewGameScreen({
       ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
       : undefined;
   const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
-  const vibe = choiceLabels('vibe', choices.vibe)[0] ?? choices.vibe?.other;
-  const logoLook = {
-    lookId: choices.family?.picks[0],
-    vibe: [choices.family?.other, vibe].filter(Boolean).join(', ').slice(0, 200) || undefined,
-  };
   const titleSuggestion = suggestedGameTitle(choices);
-  const logo = useNewGameLogo(step === 'logo' && visible, titleSuggestion, logoLook);
+  const logoLook = newGameLogoLook(choices, assetPicks);
+  const logo = useNewGameImages(step === 'logo' && visible, titleSuggestion, logoLook);
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
   const suggestedBy = STATIC_STEPS.genre.options.find(

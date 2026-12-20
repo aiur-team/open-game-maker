@@ -23,6 +23,84 @@
   object-fit: contain;
 }
 
+/* Before the first image: the game's title as text in the empty card. */
+.ogm-logo-title {
+  padding: 16px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(28px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-display);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The image area's own progress: a soft sheen across the card and a pulsing sparkle. */
+.ogm-image-working {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ogm-ink-ink);
+  background: linear-gradient(100deg, transparent 30%, var(--ogm-glass-fill) 50%, transparent 70%) 0 0 / 250% 100%;
+  animation: ogm-image-working 1.6s linear infinite;
+}
+
+.ogm-image-working > svg {
+  animation: ogm-logo-loading 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-image-working {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.ogm-background-artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The logo layer sits in the calm middle the background keeps for it (game-media.md Thumbnail rule). */
+.ogm-background-preview .ogm-background-logo {
+  inset: 27.5% 25%;
+  width: 50%;
+  height: 45%;
+}
+
+.ogm-background-eye {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ogm-ink-ink);
+  cursor: pointer;
+}
+
+.ogm-background-eye > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--catalogue-dark-overlay);
+  opacity: 0.8;
+}
+
+.ogm-background-eye:focus-visible > span {
+  outline: 2px solid var(--ogm-role-chat);
+  outline-offset: 2px;
+}
+
 /* NgLogo's .ai badge. */
 .ogm-logo-ai {
   position: absolute;
@@ -94,7 +172,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ogm-logo-loading > svg {
+  .ogm-logo-loading > svg,
+  .ogm-image-working,
+  .ogm-image-working > svg {
     animation: none;
   }
 }
