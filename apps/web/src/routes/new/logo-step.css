@@ -102,8 +102,19 @@
 
 /* Kevin, 2026-12-20: Logo, then Background, each its own conversation. */
 .new-logo-tabs {
+  grid-row: 2;
   display: flex;
+  align-items: center;
   justify-content: center;
+}
+
+/* Header, tabs, then the open tab's image and chat; nothing else in the step takes a row. */
+.new-logo-step > .new-logo-head {
+  grid-row: 1;
+}
+
+.new-logo-step > .new-logo-layout {
+  grid-row: 3;
 }
 
 .new-logo-layout[hidden] {
