@@ -73,6 +73,9 @@ Game-specific lines and camera rules live on the game's trailer ticket, not here
    Use `gm trailer --check` for a delivery with a matching gameplay frame record. The authored assembler
    writes the music record, so a shipped cut also needs verified gameplay frame provenance. Post it phone-first
    (`gm trailer --portrait` captures a 9:16 phone review cut to a review directory).
+8. **The first card is the finished cut, with sound** (preference `trailer-audio-after-cut`). Never ask about music
+   or mix before he has watched it. Ask about audio only after that, and only when he raises it or the music check
+   in step 6 fails.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).
