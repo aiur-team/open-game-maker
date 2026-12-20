@@ -4,12 +4,13 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
 import { Conversation } from '../build-chat/Conversation';
 import { ConversationReviews } from './ConversationReviews';
-import { CoreMessages, Message, type TicketMessage } from './TicketConversationMessages';
+import { CoreMessages, Message } from './TicketConversationMessages';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import { TicketChatTabs } from './TicketChatHeader';
 import { TicketWorkflow } from './TicketWorkflow';
 import { TicketHeading, TicketWindowSide } from './TicketWindow';
 import { useActivityDesktop } from './useActivityDesktop';
+import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketSend } from './useTicketSend';
 import { useTicketChatHeader } from './useTicketChatHeader';
 import { blobUrl } from '../../lib/blob-url';
@@ -63,15 +64,10 @@ export function TicketConversation({
       : `/games/${encodeURIComponent(ticket.gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/conversation`;
   const conversation = useQuery({
     queryKey: ['ticket-conversation', creatorId, source, ticket.ticket],
-    queryFn: () =>
-      api<{
-        messages: TicketMessage[];
-        workerUnavailable: boolean;
-        workerState?: string;
-      }>(path),
+    queryFn: () => api<TicketConversationPage>(path),
     retry: false,
     refetchOnMount: 'always',
-    refetchInterval: 30_000,
+    refetchInterval: 15_000,
   });
   const [openedAt] = useState(() => Date.now());
   const header = useTicketChatHeader(ticket, creatorId, showArtifacts);
@@ -90,8 +86,10 @@ export function TicketConversation({
   // A failed poll keeps what this visit already loaded, with any half-written decision note; a refusal does not.
   const held = (chatUnavailable || !chatError) && conversation.dataUpdatedAt >= openedAt;
   const chat = conversation.isFetchedAfterMount && (conversation.isSuccess || held) ? conversation.data : undefined;
+  const history = useTicketHistory(path, chat);
+  const messages = chat ? history.messages : [];
   const latestImage = blobUrl(
-    [...(chat?.messages ?? [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id ?? header.image,
+    [...messages].reverse().find((message) => message.images?.length)?.images?.[0]?.id ?? header.image,
   );
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
@@ -160,13 +158,15 @@ export function TicketConversation({
             )}
             <div key="chat" className={desktop ? 'tkm-chat chat' : 'ticket-window-flat'}>
               <Conversation
+                firstKey={tab === 'chat' ? `${history.loadingOlder}:${messages[0]?.id}` : undefined}
+                onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
                 composerVisible={tab === 'chat'}
                 composer={composer}
                 logClassName="build-chat-messages thread history-thread"
               >
                 {tab === 'chat' && chat && 'source' in ticket && (
                   <CoreMessages
-                    messages={chat.messages}
+                    messages={messages}
                     ticket={ticket}
                     creatorId={creatorId}
                     sending={sending}
@@ -176,8 +176,9 @@ export function TicketConversation({
                 )}
                 {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
                 {tab !== 'ticket' && showConversationError && <p role="alert">Could not load this conversation.</p>}
+                {tab === 'chat' && history.loadingOlder && <p role="status">Loading earlier messages…</p>}
                 {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
-                {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
+                {tab === 'chat' && chat && messages.length === 0 && <p>No messages yet.</p>}
                 {tab === 'reviews' && (
                   <GlassButton size="sm" onClick={() => setTab('ticket')}>
                     Back to ticket
@@ -190,7 +191,7 @@ export function TicketConversation({
                       ticket={ticket.ticket}
                       creatorId={creatorId}
                       recentAnswer={ticket.recentAnswer}
-                      messages={tab === 'chat' ? chat?.messages : undefined}
+                      messages={tab === 'chat' ? messages : undefined}
                       renderMessage={(message) => (
                         <Message message={message} sending={sending} onRetry={(failed) => void resend(failed)} />
                       )}

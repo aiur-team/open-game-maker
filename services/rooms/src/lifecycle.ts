@@ -7,6 +7,8 @@ export type RoomTimings = {
   playerReconnectSec: number;
   /** A v2 seat's rejoin window, for every seat including the creator's (#497 §3.6). */
   seatReconnectSec: number;
+  /** How long a connected seat of a running per-seat match may send nothing before it is treated as gone (#3379). */
+  seatSilentSec: number;
   idleDisposeSec: number;
   callbackTimeoutMs: number;
   callbackRetryMs: readonly number[];
@@ -16,6 +18,7 @@ export const DEFAULT_ROOM_TIMINGS: RoomTimings = {
   ownerReconnectSec: LIMITS.ownerReconnectSec,
   playerReconnectSec: LIMITS.playerReconnectSec,
   seatReconnectSec: LIMITS_V2.seatReconnectSec,
+  seatSilentSec: 10,
   idleDisposeSec: LIMITS.idleDisposeSec,
   callbackTimeoutMs: 5_000,
   callbackRetryMs: [250, 1_000, 4_000],

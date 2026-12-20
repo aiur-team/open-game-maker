@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { GlassButton, GlassChatMessage, GlassStatus } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassChatStep, GlassStatus } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
@@ -16,6 +16,8 @@ import { decisionIdentity, historySendScope, sameDecision, useHistorySending, wi
 export type TicketMessage = {
   text: string;
   actor?: 'creator';
+  /** Worker run history uses steps for non-message actions. */
+  kind?: 'step';
   pending?: boolean;
   id?: string;
   images?: { name: string; id: string }[];
@@ -140,6 +142,12 @@ export function Message({
   sending,
   onRetry,
 }: Omit<MessageProps, 'messages'> & { message: TicketMessage; choice?: string }) {
+  if (message.kind === 'step')
+    return (
+      <GlassChatStep state="done" className="build-chat-row step">
+        {message.text}
+      </GlassChatStep>
+    );
   return (
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : 'agent'}

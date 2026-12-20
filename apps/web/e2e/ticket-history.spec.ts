@@ -1,99 +1,99 @@
 import { expect, test } from '@playwright/test';
-import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
-import { gameId, installApi } from './support/ticket-detail-fixtures';
 
-test.use({ serviceWorkers: 'block' });
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { mockGamesRoutes } from './fixtures/games-routes';
 
-test('keeps pending and picked decisions in the ticket conversation history', async ({ page, baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== 'phone', 'the history stills use the phone viewport');
-  await page.setViewportSize({ width: 390, height: 844 });
+// #3518: a finished task with several runs and no creator messages opens at its newest line on a phone, scrolls back
+// to the start a page at a time, and a running task adds lines without a reload.
+test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+
+type Line = { id: string; at: string; text: string; kind?: 'step' };
+
+// Three runs of 50 lines: a start step, agent messages with a step between each, and a finish step.
+function story(): Line[] {
+  const lines: Line[] = [];
+  for (const run of [1, 2, 3]) {
+    const at = (minute: number) => `2026-12-18T1${run}:${String(minute).padStart(2, '0')}:00.000Z`;
+    lines.push({
+      id: `r${run}-start`,
+      at: at(0),
+      kind: 'step',
+      text: run === 1 ? 'Started work' : 'Picked up the work again',
+    });
+    for (let index = 1; index <= 48; index += 1)
+      lines.push(
+        index % 3 === 0
+          ? { id: `r${run}-${index}`, at: at(index), kind: 'step', text: `Read src/jump-${index}.ts` }
+          : { id: `r${run}-${index}`, at: at(index), text: `Run ${run}: message ${index}` },
+      );
+    lines.push({ id: `r${run}-end`, at: at(59), kind: 'step', text: 'Finished this run' });
+  }
+  return lines;
+}
+
+test('a finished task opens at its newest line and scrolls back to the start', async ({ page }, info) => {
+  info.setTimeout(180_000);
+  const lines = story();
+  let live: Line[] = [];
+  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
+  await page.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
   await installAuthRoutes(page, { signedIn: true });
-  await installApi(page, { hasFiledJob: false });
-  const mediaUrl = new URL(`/blobs/sha256/${'a'.repeat(64)}`, baseURL).href;
-  const media = { url: mediaUrl, width: 480, height: 270, kind: 'image' };
-  const command = {
-    job_id: null,
-    ticket: '12',
-    title: 'Forest direction',
-    command_id: 'forest-direction',
-    decision_id: 'forest-decision',
-    version: 2,
-    question: 'Which forest should we build?',
-    blocking: true,
-    opened_at: '2026-11-17T11:00:00Z',
-    options: [
-      { id: 'blue', label: 'Blue forest', media },
-      { id: 'gold', label: 'Golden forest', media },
-    ],
-  };
-  const previous = {
-    id: 'earlier-answer',
-    game_id: gameId,
-    job_id: null,
-    ticket: '12',
-    title: 'Earlier direction',
-    question: 'Which earlier direction?',
-    command_id: command.command_id,
-    decision_id: command.decision_id,
-    option_id: 'gold',
-    likes: [{ option_id: 'gold', label: 'Golden forest' }],
-    dislikes: [],
-    notes: null,
-    at: '2026-11-17T10:00:00Z',
-  };
-  let answered = false;
-  await page.route(`**/api/v1/games/${gameId}/commands`, (route) =>
-    authenticatedJson(route, { commands: answered ? [] : [command] }),
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
+  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) => route.fulfill({ json: { media: [] } }));
+  await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
+  await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
+    route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),
   );
-  await page.route(`**/api/v1/games/${gameId}/commands/forest-decision/answer`, (route) => {
-    answered = true;
-    return authenticatedJson(route, { status: 'answered' });
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) => {
+    const all = [...lines, ...live];
+    const before = new URL(route.request().url()).searchParams.get('before');
+    const end = before ? all.findIndex(({ id }) => id === before) : all.length;
+    const start = Math.max(0, end - 60);
+    route.fulfill({
+      json: {
+        messages: all.slice(start, end),
+        ...(start > 0 ? { older: all[start]!.id } : {}),
+        workerUnavailable: false,
+      },
+    });
   });
-  await page.route(`**/api/v1/games/${gameId}/reviews`, (route) =>
-    authenticatedJson(route, {
-      reviews: answered
-        ? [
-            {
-              ...previous,
-              id: 'new-answer',
-              title: command.title,
-              question: command.question,
-              option_id: 'blue',
-              likes: [{ option_id: 'blue', label: 'Blue forest' }],
-              at: '2026-11-17T12:00:00Z',
-            },
-            previous,
-          ]
-        : [previous],
-    }),
+  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
+    route.fulfill({ json: { workflow: null } }),
   );
-  await page.goto(`/all/activity?game=${gameId}`);
-  await page.getByRole('button', { name: 'Timeline' }).click();
-  await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
-  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  const pending = conversation.getByRole('article', { name: command.question });
-  await expect(pending).toHaveClass(/\brv\b/);
-  /* The board's thread starts 14px in and clips its cards there; its glows sit behind it. */
-  const thread = conversation.locator('.thread.history-thread');
-  await expect(thread).toHaveCSS('padding', '0px');
-  expect((await thread.boundingBox())!.x).toBe(14);
-  await expect(conversation.locator('.glows > i')).toHaveCount(4);
-  await expect(pending.getByRole('button', { name: 'Choose A: Blue forest' })).toHaveClass(/\bchoice\b/);
-  await pending.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('pending.png'), scale: 'css' });
-  await pending.getByRole('button', { name: 'Choose A: Blue forest' }).click();
-  const review = page.getByRole('dialog', { name: 'Needs Review' });
-  await review.getByRole('button', { name: 'Pick A: Blue forest' }).click();
-  await page.getByRole('dialog', { name: 'Pick A: Blue forest' }).getByRole('button', { name: 'Send choice' }).click();
-  const choice = conversation.locator('.past .pill.done').filter({ hasText: 'Blue forest' });
-  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
-  await expect(choice).toHaveCSS('height', '24px');
-  await expect(choice).toHaveCSS('padding', '0px 10px');
-  await expect(choice).toHaveText('Blue forest');
-  await expect(choice.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " past ")]')).toContainText(
-    command.question,
+  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
+    route.fulfill({ json: { timeline: [] } }),
   );
-  await expect(conversation.locator('.past .pill.done').filter({ hasText: 'Golden forest' })).toBeVisible();
-  await choice.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('decided.png'), scale: 'css' });
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const dialog = page.getByRole('dialog').first();
+  const log = dialog.getByRole('log');
+  await expect(dialog.getByText('Run 3: message 47')).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('history-newest.png') });
+
+  // Scrolling to the top reads the page before it and keeps the reader on the line they were reading.
+  const reading = dialog.getByText('Run 3: message 1', { exact: true });
+  await reading.scrollIntoViewIfNeeded();
+  await log.evaluate((element) => (element.scrollTop = 0));
+  await expect(dialog.getByText('Run 2: message 1', { exact: true })).toHaveCount(1);
+  expect(await log.evaluate((element) => element.scrollTop)).toBeGreaterThan(200);
+  await page.screenshot({ path: info.outputPath('history-kept-place.png') });
+  for (let page = 0; page < 3; page += 1) await log.evaluate((element) => (element.scrollTop = 0));
+  await expect(dialog.getByText('Started work')).toHaveCount(1);
+  await log.evaluate((element) => (element.scrollTop = 0));
+  await expect(dialog.getByText('Started work')).toBeInViewport();
+  await expect(dialog.getByText('Run 1: message 1', { exact: true })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('history-start.png') });
+  // Every line once, in order.
+  const texts = await log.locator('.ogm-glass-chat-step, .ogm-glass-message').allTextContents();
+  expect(texts).toHaveLength(lines.length);
+  expect(new Set(texts.filter((text) => text.startsWith('Run'))).size).toBe(96);
+
+  // While the agent works, a new line arrives without a reload and the reader stays where they are.
+  const top = await log.evaluate((element) => element.scrollTop);
+  live = [{ id: 'r4-1', at: '2026-12-18T14:00:00.000Z', text: 'Picking up the review notes.' }];
+  await expect(dialog.getByText('Picking up the review notes.')).toHaveCount(1, { timeout: 30_000 });
+  expect(await log.evaluate((element) => element.scrollTop)).toBe(top);
 });

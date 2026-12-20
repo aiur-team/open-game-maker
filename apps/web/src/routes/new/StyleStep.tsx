@@ -138,7 +138,7 @@ export function StyleStep({
   return (
     <div className="new-style-step" ref={root}>
       {view.kind === 'families' ? (
-        <div className="new-option-grid" role="group" aria-label="What should it look like?" data-layout="look">
+        <div className="new-option-grid cat" role="group" aria-label="What should it look like?" data-layout="look">
           <FamilyStep
             families={familyOptions}
             catalog={families}

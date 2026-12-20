@@ -8,7 +8,15 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { Principal } from '@ogm/contracts';
 import { gameAccesses } from './access-batch.js';
-import { findGame, findVisibleGame, getGameAccess, hasGameGrant, listGames, type GameRow } from './games.js';
+import {
+  findGame,
+  findVisibleGame,
+  getGameAccess,
+  hasGameGrant,
+  listGames,
+  mayReachTestGame,
+  type GameRow,
+} from './games.js';
 import { isReviewAdmin } from './review-admin.js';
 
 // Edit rights as they stand now: the owner while still a maker, an admin, or a maker the owner set to Edit (capability
@@ -19,7 +27,7 @@ export function isCurrentGameEditor(
   principal: Extract<Principal, { kind: 'user' }>,
   access?: ReturnType<typeof gameAccesses>,
 ): boolean {
-  if (principal.capability !== 'creator') return false;
+  if (principal.capability !== 'creator' || !mayReachTestGame(game, actorFromPrincipal(principal))) return false;
   if (principal.userId === game.ownerId || principal.platformRole === 'admin') return true;
   return (access ? access.get(game.id) : getGameAccess(deps.db, game.id, principal.userId)) === 'edit';
 }

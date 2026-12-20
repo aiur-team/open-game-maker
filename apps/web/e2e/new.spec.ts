@@ -202,7 +202,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
       await page.goto('/new?test&step=family', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
       if (index === 0) {
-        const familyIcons = page.locator('[data-style-family] .ogm-option-icon');
+        const familyIcons = page.locator('[data-style-family] .im');
         await expect(familyIcons).toHaveCount(5);
         expect(
           await familyIcons.evaluateAll((icons) => icons.every((icon) => icon.getBoundingClientRect().width > 0)),

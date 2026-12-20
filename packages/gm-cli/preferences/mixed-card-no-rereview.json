@@ -1,0 +1,15 @@
+{
+  "id": "mixed-card-no-rereview",
+  "date": "2026-12-20",
+  "quote": "I’m not expecting to get that card again ... I always have the review check box that I can press if I really want to indicate that I want a review.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3510",
+  "scope": "all",
+  "topic": "mixed-card-no-rereview",
+  "value": "fix-small-notes-and-ship-without-a-new-card-unless-re-review-is-ticked",
+  "owner_ticket": 3510,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a note is small and clear is a judgement; the Executor checks that a card with approvals and an unticked Re-review gets no follow-up card."
+  },
+  "status": "active"
+}

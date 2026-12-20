@@ -429,7 +429,7 @@ describe('games routes', () => {
     }
     expect(deps.db.select().from(schema.gameHealthEvents).all()).toHaveLength(3);
   }, 60_000);
-  it('isolates the QA creator before provisioning and refuses an unsafe repository', async () => {
+  it('provisions QA games in the instance repository', async () => {
     const deps = makeDeps();
     seedUsers(deps);
     const provisioner = new NullRepoProvisioner();
@@ -447,44 +447,34 @@ describe('games routes', () => {
         const response = await app.request(`/internal/games/${game.id}/repo`, {
           headers: { authorization: 'Bearer internal-token-for-tests-0123456789', 'x-ogm-service': 'commit' },
         });
-        expect(await response.json()).toMatchObject({ owner: 'instance', name: 'qa-games' });
+        expect(await response.json()).toMatchObject({ owner: 'instance', name: 'games', path: `games/${game.slug}` });
         return provisioner.provision(game);
       },
     };
-    expect((await createGame(app)).status).toBe(503);
-    deps.db
-      .insert(schema.games)
-      .values({
-        id: 'g_legacy-qa',
-        ownerId: creator.userId,
-        title: 'Legacy QA',
-        slug: 'legacy-qa',
-        visibility: 'private',
-        repoVisibility: 'private',
-        createdAt: now,
-      })
-      .run();
-    expect(
-      (
-        await app.request('/api/v1/games/g_legacy-qa/provision', {
-          method: 'POST',
-          headers: asUser(creator.userId),
-        })
-      ).status,
-    ).toBe(503);
-    deps.config.qaInstanceRepo = { owner: 'INSTANCE', name: 'GAMES' };
-    expect((await createGame(app)).status).toBe(503);
-    deps.config.qaInstanceRepo = { owner: 'instance', name: 'qa-games' };
     const response = await createGame(app);
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({ repo: { owner: 'instance', name: 'qa-games' } });
-    const game = deps.db
-      .select()
-      .from(schema.games)
-      .all()
-      .find((row) => row.githubRepo === 'qa-games');
-    expect(game).toMatchObject({ githubOwner: 'instance', githubRepo: 'qa-games' });
-    expect(provisioner.calls[0]).toMatchObject({ repository: { owner: 'instance', name: 'qa-games' } });
+    const created = (await response.json()) as { id: string };
+    expect(created).toMatchObject({ repo: { owner: 'instance', name: 'games' } });
+    expect(deps.db.select().from(schema.games).where(eq(schema.games.id, created.id)).get()).toMatchObject({
+      test: true,
+      githubOwner: 'instance',
+      githubRepo: 'games',
+      githubPath: 'games/castle-game',
+    });
+
+    const legacy = createGameRow(deps.db, {
+      ownerId: creator.userId,
+      title: 'Legacy QA',
+      repoVisibility: 'private',
+      repository: { owner: 'instance', name: 'retired-qa' },
+    });
+    const resumed = await app.request(`/api/v1/games/${legacy.id}/provision`, {
+      method: 'POST',
+      headers: asUser(creator.userId),
+    });
+    expect(resumed.status).toBe(200);
+    expect(await resumed.json()).toMatchObject({ repo: { owner: 'instance', name: 'games' } });
+    expect(provisioner.calls).toHaveLength(2);
   });
   it('records play per user and refuses unauthorized games', async () => {
     const deps = makeDeps();
@@ -1166,13 +1156,14 @@ describe('games routes', () => {
             init?.signal?.addEventListener('abort', () => reject(new Error('timed out'))),
           ),
       });
+      deps.registry.creationRetryDelaysMs = [0, 0];
       const { app } = await makeApp(deps);
       const response = await createGame(app);
       expect(timeout).toHaveBeenCalledWith(20_000);
       expect(response.status).toBe(502);
       expect(await response.json()).toEqual({
         error: 'repo_provisioning_failed',
-        details: { gameId: expect.any(String) },
+        details: { gameId: expect.any(String), retryable: true },
       });
       expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
       const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
@@ -1201,12 +1192,14 @@ describe('games routes', () => {
     expect(await response.json()).toEqual({
       error: 'repo_provisioning_failed',
       message: 'GitHub is busy. Please try again later.',
+      details: { gameId: expect.any(String), retryable: false, operator: 'quota' },
     });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
+    expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
   });
 
   it('retains the game row when the commit service reports an ambiguous server error', async () => {
     const deps = makeDeps();
+    deps.registry.creationRetryDelaysMs = [0, 0];
     seedUsers(deps);
     deps.registry.repoProvisioner = new CommitServiceRepoProvisioner({
       baseUrl: 'http://127.0.0.1:4301',
@@ -1229,6 +1222,7 @@ describe('games routes', () => {
 
   it('retains the game row when remote provisioning succeeds but local metadata cannot be recorded', async () => {
     const deps = makeDeps();
+    deps.registry.creationRetryDelaysMs = [0, 0];
     seedUsers(deps);
     deps.registry.repoProvisioner = {
       provision: async () => ({
@@ -1252,23 +1246,6 @@ describe('games routes', () => {
     expect(deps.db.select().from(schema.games).all()).toMatchObject([
       { id: body.details.gameId, repoUrl: null, ownerId: creator.userId },
     ]);
-  });
-
-  it('removes a failed create row so it cannot appear in the games list', async () => {
-    const deps = makeDeps();
-    seedUsers(deps);
-    deps.registry.repoProvisioner = {
-      provision: async () => {
-        throw new Error('commit service unavailable');
-      },
-    };
-    const { app } = await makeApp(deps);
-    const failed = await createGame(app);
-    expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: 'repo_provisioning_failed' });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
-    const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
-    expect(await listed.json()).toEqual({ games: [] });
   });
 
   it('shows a creating state while a repository is being created', async () => {
@@ -1451,21 +1428,6 @@ describe('CommitServiceRepoProvisioner', () => {
       slug: 'castle',
       visibility: 'public',
       templateRef: 'templates/custom@v2',
-    });
-    await expect(
-      provisioner.provision({
-        id: 'g-qa',
-        title: 'QA',
-        slug: 'qa',
-        visibility: 'private',
-        repository: { owner: 'instance', name: 'qa-games' },
-      }),
-    ).resolves.toEqual({
-      owner: 'instance',
-      repo: 'qa-games',
-      url: 'https://github.com/instance/qa-games',
-      path: 'games/qa',
-      sha: 'a'.repeat(40),
     });
   });
 });

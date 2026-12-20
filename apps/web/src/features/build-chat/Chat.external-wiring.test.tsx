@@ -37,6 +37,7 @@ it('keeps dictation available while preventing live voice from starting an untra
   );
   await waitFor(() => expect(capture).toHaveBeenCalled());
   expect(capture.mock.lastCall?.[0]).toMatchObject({
+    placeholder: 'Message the agent',
     voiceTarget: undefined,
     dictationTarget: { kind: 'edit', game_id: 'g_1' },
   });

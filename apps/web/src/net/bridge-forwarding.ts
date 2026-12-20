@@ -10,6 +10,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import type { DesignBridge, WatcherSync } from './watcher-sync';
+import { isRoomRequest } from './room-requests';
 import type { RoomStore, RoomStoreApi } from './room-store';
 
 export type ForwardingRoomClient = {
@@ -113,6 +114,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
       case 'net.inputs':
       case 'net.state':
       case 'net.checksum':
+      case 'net.timing':
       case 'net.recovery':
       case 'net.recovery.request': {
         const { t, ...payload } = message;
@@ -159,17 +161,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
         client.send({ t: 'net.ready', ready: message.payload.ready });
         return;
       }
-      if (
-        message.t === 'net.inputs' ||
-        message.t === 'net.state' ||
-        message.t === 'net.checksum' ||
-        message.t === 'net.recovery.request' ||
-        message.t === 'net.recovery' ||
-        message.t === 'net.start.request' ||
-        message.t === 'net.pause.ack' ||
-        message.t === 'net.pause.late' ||
-        message.t === 'net.pause.position'
-      ) {
+      if (isRoomRequest(message.t)) {
         const candidate = RoomClientMessageSchema.safeParse({ t: message.t, ...message.payload });
         if (candidate.success) client.send(candidate.data);
         return;

@@ -47,9 +47,11 @@ async function main(): Promise<void> {
     await checker.check(request);
   };
   const verifiedCheck = verifiedBoundaryCheck(runBoundaryCheck, github);
+  const gameRepos = repoResolverForApi(config);
   const app = createCommitApp({
     serviceToken: config.serviceToken,
-    repos: verifiedRepositoryResolver(repoResolverForApi(config), github),
+    repos: verifiedRepositoryResolver(gameRepos, github),
+    sourceRepos: gameRepos,
     audit: new JsonlAuditWriter(config.dataDirectory),
     qaCreateFence: new QaCreateFence(config.dataDirectory),
     installations: github,

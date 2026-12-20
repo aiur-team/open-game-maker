@@ -2,13 +2,14 @@ import { createAppAuth } from '@octokit/auth-app';
 import { request as octokitRequest } from '@octokit/request';
 import { Octokit } from 'octokit';
 
+import { withAbort } from '../abort.js';
 import { fetchWithTimeout } from '../fetch-timeout.js';
 import { GitHubRequestError, withSafeGitHubRequests } from '../github-request.js';
 import type { AuthenticatedGitHub, GitHubApp, GitHubIdentity, GitHubInstallations, GitHubRequest } from '../types.js';
+import { installationForUser, type Installation } from './installation-user.js';
 import { readPrivateKey } from './private-key.js';
 
 type Clock = () => number;
-type Installation = { id: number; account?: { login?: string; type?: string } | null };
 type CachedInstallation = {
   id: number;
   accountType: 'Organization' | 'User';
@@ -85,14 +86,19 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
   const tokens = new Map<number, CachedToken>();
   let identityValue: GitHubIdentity | undefined;
 
-  async function installationFor(owner: string): Promise<CachedInstallation> {
+  async function installationFor(owner: string, signal?: AbortSignal): Promise<CachedInstallation> {
+    signal?.throwIfAborted();
     const key = owner.toLowerCase();
     const cached = installations.get(key);
     if (cached !== undefined && now() - cached.fetchedAt < 10 * 60_000) return cached;
 
     let match: Installation | undefined;
     for (let page = 1; match === undefined; page += 1) {
-      const response = await appRequest<Installation[]>('GET /app/installations', { per_page: 100, page });
+      const response = await appRequest<Installation[]>('GET /app/installations', {
+        per_page: 100,
+        page,
+        ...(signal ? { request: { signal } } : {}),
+      });
       match = response.data.find((installation) => installation.account?.login?.toLowerCase() === key);
       if (response.data.length < 100) break;
     }
@@ -108,14 +114,20 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     return resolved;
   }
 
-  async function tokenFor(installationId: number): Promise<string> {
+  async function tokenFor(installationId: number, signal?: AbortSignal): Promise<string> {
+    signal?.throwIfAborted();
     const cached = tokens.get(installationId);
     if (cached !== undefined && cached.expiresAt - now() > 5 * 60_000) return cached.token;
-    const authentication = await auth({
-      type: 'installation',
-      installationId,
-      refresh: cached !== undefined,
-    });
+    // Octokit shares in-flight installation mints across callers. Keep their transport independently
+    // bounded, and let each caller stop waiting without aborting another operation's mint.
+    const authentication = await withAbort(
+      auth({
+        type: 'installation',
+        installationId,
+        refresh: cached !== undefined,
+      }),
+      signal,
+    );
     tokens.set(installationId, {
       token: authentication.token,
       expiresAt: Date.parse(authentication.expiresAt),
@@ -142,26 +154,11 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     throw new Error('GitHub OAuth code exchange returned no token');
   }
 
-  /* The installation as GitHub reports it for a user token; null when that user cannot see the installation. */
-  async function installationForUser(token: string, installationId: number): Promise<Installation | null> {
-    for (let page = 1; ; page += 1) {
-      const response = await boundedFetch(`https://api.github.com/user/installations?per_page=100&page=${page}`, {
-        headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error(`GitHub user installations failed (${response.status})`);
-      const body = (await response.json().catch(() => null)) as { installations?: Installation[] } | null;
-      const list = Array.isArray(body?.installations) ? body.installations : [];
-      const match = list.find((installation) => installation.id === installationId);
-      if (match !== undefined) return match;
-      if (list.length < 100) return null;
-    }
-  }
-
   return {
-    async forOwner(owner: string): Promise<AuthenticatedGitHub> {
-      const installation = await installationFor(owner);
+    async forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub> {
+      const installation = await installationFor(owner, signal);
       const client = new Octokit({
-        auth: await tokenFor(installation.id),
+        auth: await tokenFor(installation.id, signal),
         request: { fetch: boundedFetch },
         retry: { enabled: false },
         throttle: { enabled: false },
@@ -206,7 +203,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     async installationLoginForUser(installationId: number, code: string): Promise<string | null> {
       const token = await userTokenFor(code);
       if (token === null) return null;
-      const installation = await installationForUser(token, installationId);
+      const installation = await installationForUser(boundedFetch, token, installationId);
       const login = installation?.account?.login;
       return typeof login === 'string' ? login : null;
     },

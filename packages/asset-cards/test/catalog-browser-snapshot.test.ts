@@ -128,6 +128,49 @@ it('serves root, first- and second-level categories without rereading every snap
   expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(expected)));
 });
 
+it('opens a pack by reading that pack, not the whole library', async () => {
+  // Opening a pack on the phone took 60-140 s because every row was parsed to find its few hundred (#3496).
+  const { root, cards, catalogue, model } = await fixture();
+  for (let i = 0; i < 64; i++) {
+    const pack = { ...model.pack, id: 'elsewhere', title: 'elsewhere' };
+    catalogue.assets.push({ ...model, id: `elsewhere-${i}`, pack, previews: {} });
+  }
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const published = openPublishedCatalog(root)!.snapshot;
+  const queries: CatalogQuery[] = [];
+  for (const branch of ['visual', 'audio', 'animation', 'tools']) {
+    const looks = await published.search({ browse: { path: [branch], mode: 'categories' } }, 48);
+    for (const look of looks.browser?.categories ?? []) {
+      const groups = await published.search({ browse: { path: [branch, look.id], mode: 'categories' } }, 48);
+      for (const group of groups.browser?.categories ?? []) {
+        if (group.id === 'elsewhere') continue;
+        const path = [branch, look.id, group.id];
+        const opened = await published.search({ browse: { path, mode: 'categories' } }, 48);
+        queries.push({ browse: { path, mode: 'categories' } }, { browse: { path, mode: 'results' }, use: 'in-game' });
+        for (const { id } of opened.browser?.categories ?? [])
+          queries.push({ browse: { path: [...path, id], mode: 'categories' } });
+      }
+      // The pack filter's list is the same counts the page was saved with.
+      queries.push({ browse: { path: [branch, look.id], mode: 'facets' } });
+    }
+  }
+  expect(queries.length).toBeGreaterThan(8);
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  const saved = db.prepare("SELECT value FROM meta WHERE key = 'browserPaths'").get() as { value: string };
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  const scanned = openPublishedCatalog(root)!.snapshot;
+  const expected = [];
+  for (const query of queries) expected.push(await scanned.search(query, 48));
+  db.prepare("INSERT INTO meta (key, value) VALUES ('browserPaths', ?)").run(saved.value);
+  db.prepare("UPDATE rows SET lean = 'invalid' WHERE pack = 'elsewhere'").run();
+  db.close();
+  const opened = openPublishedCatalog(root)!.snapshot;
+  for (const [i, query] of queries.entries())
+    expect(JSON.parse(JSON.stringify(await opened.search(query, 48))), JSON.stringify(query)).toEqual(
+      JSON.parse(JSON.stringify(expected[i])),
+    );
+});
+
 it('matches legacy browser scans for both rights scopes and preserves their fallback', async () => {
   const { root, cards, catalogue, model } = await fixture();
   catalogue.assets.push({ ...model, id: 'extra-tool', kind: 'tool', pack: { ...model.pack, title: 'Old name' } });

@@ -35,13 +35,13 @@ import {
   registerGamepadStartOwner,
 } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
+import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
+import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
-  iframe?: HTMLIFrameElement;
-  overlay?: Pick<GameFrame['overlay'], 'focusPointer'>;
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
   /** Optional so a test double need not answer diagnostics; `netInfo()` reports `undefined` when it cannot ask. */
   request?: GameFrame['request'];
@@ -56,7 +56,7 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   loadScene?: GameFrame['loadScene'];
   changeLiveMode?: GameFrame['changeLiveMode'];
   releaseAudio?: GameFrame['releaseAudio'];
-};
+} & FrameControlSource;
 
 export type GameLoadProgress = Extract<GameLoadEvent, { t: 'load.progress' }>['payload'];
 export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload'];
@@ -100,12 +100,11 @@ export function hidesHostPause(
   return mode === 'play' && state.bridgeState === 'ready' && state.hostPauseVisible === false && !state.back?.enabled;
 }
 
-export type GameFrameController = {
+export type GameFrameController = FrameControls & {
   state(): GameFrameState;
   releaseEntryAudio?(): void;
   setMode(mode: 'play' | 'edit'): void;
   switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
-  focusGame?(): void;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
@@ -778,22 +777,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   const stopRoomMessages = (
     [
+      ...ROOM_REQUESTS,
       'net.input',
       'net.snapshot',
       'net.event',
-      'net.inputs',
-      'net.state',
-      'net.checksum',
-      'net.recovery.request',
-      'net.recovery',
       'net.ready',
       'net.room.create',
       'net.room.join',
       'net.room.leave',
-      'net.start.request',
-      'net.pause.ack',
-      'net.pause.late',
-      'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
   const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);
@@ -877,9 +868,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.setMode(mode);
     },
     switchLiveMode: switchLive,
-    focusGame: () => {
-      if (!frame.overlay?.focusPointer()) frame.iframe?.focus();
-    },
+    ...frameControls(frame),
     setSettings: (settings) => {
       currentSettings = settings;
       sendSettings();

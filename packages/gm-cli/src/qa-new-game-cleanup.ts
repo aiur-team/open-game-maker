@@ -35,7 +35,12 @@ export async function cleanupQaGame(id: string, repo: string, services: QaCleanu
     if (failure) throw new Error(failure);
   }
   checkTarget(report);
-  await services.checkOwnership(report.game.path!, id);
+  const folder = report.game.path!;
+  function checkFolder(value: QaGameReport) {
+    checkTarget(value);
+    if (value.game.path !== folder) throw new Error('QA game folder changed during cleanup');
+  }
+  await services.checkOwnership(folder, id);
   for (const job of report.jobs) {
     if (!['cancelled', 'done', 'failed'].includes(job.state)) await services.cancel(job.id);
   }
@@ -43,7 +48,7 @@ export async function cleanupQaGame(id: string, repo: string, services: QaCleanu
   const until = Date.now() + waitMs;
   for (;;) {
     report = await services.report(id);
-    checkTarget(report);
+    checkFolder(report);
     const failure = cleanupFailure(report, repo);
     if (!failure && (await services.unitStopped(report.game.slug!))) break;
     if (Date.now() >= until) throw new Error(failure ?? 'QA daemon unit did not stop');
@@ -56,11 +61,17 @@ export async function cleanupQaGame(id: string, repo: string, services: QaCleanu
       report.tickets.filter((ticket) => ticket.jobId === job.id),
     );
 
+  async function recheckStoppedTarget() {
+    const latest = await services.report(id);
+    checkFolder(latest);
+    const failure = cleanupFailure(latest, repo);
+    if (failure) throw new Error(failure);
+  }
+  await recheckStoppedTarget();
   for (const ticket of report.tickets) {
     if (ticket.key === 'new-game') await services.closeParent(ticket.jobId, id, ticket.issue);
     else await services.closeScopeIssue(ticket.jobId, ticket.issue);
   }
-  const folder = report.game.path!;
   const slug = report.game.slug!;
   await services.noOpenIssues(slug);
   await services.closeCreationPull(folder);
@@ -73,6 +84,7 @@ export async function cleanupQaGame(id: string, repo: string, services: QaCleanu
         sessionId: report.sessions.find((session) => session.jobId === ticket.jobId)!.id,
       })),
   );
+  await recheckStoppedTarget();
   await services.removeFolder(folder);
   await services.noOpenIssues(slug);
   for (const job of report.jobs)

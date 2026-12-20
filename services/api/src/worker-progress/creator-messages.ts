@@ -5,11 +5,6 @@ import { reviewMediaUrl } from '../blobs/review-url.js';
 import { messageAttachments } from '../build-chat/attachments.js';
 import { listSince } from '../build-chat/store.js';
 
-// A ticket conversation's messages oldest first; each keeps its time, so the chat can place decisions among them.
-export function orderConversation<T extends { at?: string }>(messages: T[]): T[] {
-  return messages.sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0));
-}
-
 // The creator's own messages on a ticket, with content IDs for its images.
 export async function sentMessages(deps: AppDeps, key: string, gameId: string, origin: string) {
   const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${gameId}`, hash, origin);
@@ -22,10 +17,11 @@ export async function sentMessages(deps: AppDeps, key: string, gameId: string, o
         }),
       );
       return {
+        id: row.id,
         text: row.text ?? '',
         at: row.at,
         ...(images.length ? { images } : {}),
-        ...(row.mirrorState === 'pending' ? { pending: true, id: row.id } : {}),
+        ...(row.mirrorState === 'pending' ? { pending: true } : {}),
       };
     }),
   );

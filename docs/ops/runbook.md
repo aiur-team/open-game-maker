@@ -144,10 +144,15 @@ hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
-hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
-The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
-plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
-starting a New Game draft returns 503 `draft_scope_unavailable`.
+hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
+work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
+The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
+plan stores the scope. The API checks the daily allowance, platform cap and Energy limits before every turn, reserving
+$0.10 while it runs. It records the turn's reported cost (or the successful CLI's estimate when unavailable), and charges
+$0.10 for an unknown failed turn. Charges remain on the day the turn started, even after a draft is abandoned. The
+per-draft maximum turn count still uses $0.10 per turn. A budget refusal leaves the existing conversation available.
+With the switch off, starting a New Game draft returns 503 `draft_scope_unavailable`.
 
 While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
 each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
@@ -200,7 +205,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -731,12 +736,12 @@ take turns; a run whose SHA the preview has already replaced stops without a rep
 
 ## Check New Game on the tailnet preview
 
-For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
-Confirm which backend serves it before changing host configuration. Set `OGM_QA_INSTANCE_REPO` in that API's `api.env` to
-the approved `owner/repository`, distinct from `OGM_INSTANCE_REPO`. The existing commit service GitHub App and builder
-and intake credentials need access there. After the API loads the setting, sign in with `ops/bin/ogm-qa-session` and
-run `gm qa new-game-e2e --preflight --sha <sha>` on the host. Preflight checks the served SHA, the loopback API's
-repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
+For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
+Confirm which backend serves it before changing host configuration. QA games use its `OGM_INSTANCE_REPO` under
+`games/<slug>`, with the test flag and the fixed QA account as owner. Sign in with `ops/bin/ogm-qa-session`, which also
+provisions the persistent QA Review game's folder if needed. Run `gm qa new-game-e2e --preflight --sha <sha>` on the host.
+Preflight checks the served SHA, the loopback API's
+instance repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
 Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
 scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
@@ -753,7 +758,8 @@ cleanup is limited to New Game and scope jobs. In Development Activity, open the
 its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
 game opens. A phone notification also requires a subscribed device.
 
-It removes the QA games and their associated repository, scope and issue artifacts, including earlier QA leftovers. Cleanup
+It removes the QA games and their own game folders, scope and issue artifacts, including earlier QA leftovers in the instance repository.
+Cleanup requires verified fixed QA ownership, the test flag, and the exact `games/<slug>` folder before deleting anything. Cleanup
 can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
 cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
 If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
@@ -1325,6 +1331,29 @@ ogm-retention-low-space.timer`. The units run dry: the creator allows no deletio
 `--apply` to both `ExecStart` lines only when he says so. The nightly timer runs at 03:30 Pacific. The hourly timer runs
 only when free space on the repo's filesystem is below 150 GB. Both run in `ogm-heavy.slice` at idle IO priority. Host
 setup renders the units but does not enable them.
+
+### Daily purge
+
+`ops/bin/ogm-purge [dry|run]` (default `dry`) frees disk space every night: aiur trash older than a day, workspaces of
+tickets closed 3+ days ago (`keep` label skips one), idle agent tmp, our `/tmp` scratch older than 3 days, old `~/.cache`
+logs, and, on Sundays, the npm and pnpm caches. Old release copies and executor logs are archived to
+`~/.local/share/ogm/archive`. Each run writes `~/.local/state/ogm/purge/<date>.<mode>.log`, last lines `TOTAL` and `DF`.
+
+A closed workspace is deleted only after `ops/purge/cli.ts` clears it. Every file git does not vouch for (untracked,
+ignored, changed, or hidden from git) must have its content in pushed git (a blob reachable from a remote-tracking ref),
+in the asset library (a hard link, or the same sha256 for files of 1 MiB and up), or in a copy listed as verified in a
+`manifest.tsv` under the saved-files folder that still matches when re-read. A changed tracked file is always judged. Media is judged everywhere; other files are skipped in build output, `node_modules`, agent scratch
+and `logs/`. The rest is copied to `<saved>/purge-<UTC stamp>/<repo>-<ticket>/files/`, and commits that no remote ref
+reaches (branches, stashes, reflog) are written as patches to `commits/`. Each copy is re-read and its sha256 checked.
+The folder is kept, with the reason on a `KEEP` line, when its `logs/` cannot be archived, git cannot read it, it holds another git repository outside
+agent scratch, a mount is under it, more than `OGM_PURGE_MAX_SAVE_GB` (default 5) would be saved, or any copy fails.
+The log lists `SAVE <bytes> <file>`, `PATCH <workspace> <commit>`, then `OK` or `KEEP` per workspace.
+
+Settings (in `~/.config/ogm/env/purge.env`): `OGM_PURGE_SAVED` (default `~/.local/state/ogm/cleanup-saved`),
+`OGM_ASSET_LIBRARY` (default the repo's resolved `assets-local`; set it when the library moves), `OGM_PURGE_MAX_SAVE_GB`.
+
+Install on the NUC only: run `ops/bin/ogm-purge dry`, read the log, then run `ops/bin/ogm-host-setup.sh` (it replaces the
+hand-made `ogm-purge.service`) and `systemctl --user enable --now ogm-purge.timer`. Tests: `ops/test/purge.sh`.
 
 ### Set the initial creator names
 

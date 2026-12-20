@@ -1,0 +1,5 @@
+/* These orbs sit on every card: that many live blurs stop phone WebKit from finishing a frame. */
+.asset-browser-card-wrap > .ogm-glass-orb {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -39,7 +39,7 @@ describe('New Game verification', () => {
     const inventory = vi.fn(async () => undefined);
     const api = {
       report: vi.fn(async () => ({
-        game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: null },
+        game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: null, repository: 'example/games', test: true },
         daemon: null,
         tickets: [],
         sessions: [],

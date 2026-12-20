@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { webDeploymentSha } from './qa-deployment.js';
 import { fixedQaEmail } from './qa-multiplayer-room.js';
 import { type NewGameQaApi } from './qa-new-game-api.js';
-import { assertQaRepositories, sameQaRepo } from './qa-new-game-checks.js';
+import { assertQaRepository, sameQaRepo } from './qa-new-game-checks.js';
 import type { GitHubRequest } from './qa-new-game-folder-github.js';
 
 const repositoryName = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/u;
@@ -14,12 +14,8 @@ export function newGameQaConfig(
   origin: string,
   apiUrl: string,
 ) {
-  const repo = api.OGM_QA_INSTANCE_REPO;
-  const instanceRepo = api.OGM_INSTANCE_REPO;
-  if (!repo || !repositoryName.test(repo))
-    throw new Error('set OGM_QA_INSTANCE_REPO in api.env to the isolated QA repository');
-  if (!instanceRepo || !repositoryName.test(instanceRepo)) throw new Error('set OGM_INSTANCE_REPO in api.env');
-  if (sameQaRepo(repo, instanceRepo)) throw new Error('OGM_QA_INSTANCE_REPO must differ from OGM_INSTANCE_REPO');
+  const repo = api.OGM_INSTANCE_REPO;
+  if (!repo || !repositoryName.test(repo)) throw new Error('set OGM_INSTANCE_REPO in api.env');
   const token = api.OGM_INTERNAL_TOKEN;
   if (!token) throw new Error('set OGM_INTERNAL_TOKEN in api.env');
   if (!apiUrl) throw new Error('set OGM_API_PORT in api.env or pass --api');
@@ -32,7 +28,6 @@ export function newGameQaConfig(
     throw new Error('QA maker session has no valid expiry; run ops/bin/ogm-qa-session');
   return {
     repo: repo.toLowerCase(),
-    instanceRepo: instanceRepo.toLowerCase(),
     token,
     accountDomain,
     cookie: { name, value },
@@ -50,7 +45,7 @@ export async function verifyNewGameQaTarget(
   const sha = await webDeploymentSha(addresses.origin, request);
   if (expectedSha && !sha.startsWith(expectedSha.toLowerCase()))
     throw new Error(`preview is serving ${sha}; use its deployed SHA`);
-  assertQaRepositories(await api.games(), config.repo, config.instanceRepo);
+  assertQaRepository(await api.games(), config.repo);
   const [previewUser, apiUser] = await Promise.all([
     fixedMakerAt(addresses.origin, config, request),
     fixedMakerAt(addresses.api, config, request),
@@ -67,7 +62,7 @@ export async function verifyNewGameQaTarget(
     repository?.private !== true ||
     repository.permissions?.push !== true
   )
-    throw new Error('GitHub credential must have write access to the private QA repository');
+    throw new Error('GitHub credential must have write access to the private instance repository');
   return sha;
 }
 

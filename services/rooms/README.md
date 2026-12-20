@@ -65,7 +65,7 @@ A protocol-2 `net.event` carries `{ epoch, id, seq, from, target, to?, team?, ro
 
 | Message | Recipients |
 | --- | --- |
-| `net.inputs`, `net.state`, `net.checksum`, `net.recovery` | every other seat in the epoch |
+| `net.inputs`, `net.state`, `net.checksum`, `net.timing`, `net.recovery` | every other seat in the epoch |
 | `net.event` `target: 'all'` | every other seat and every spectator |
 | `net.event` `target: 'seat'` | the sessions of seat `to` |
 | `net.event` `target: 'team'` | the sessions of the seats on team `team` |

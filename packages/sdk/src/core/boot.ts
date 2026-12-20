@@ -867,6 +867,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'net.state':
         case 'net.inputs':
         case 'net.checksum':
+        case 'net.timing':
         case 'net.recovery.request':
         case 'net.seat':
         case 'net.transport':
@@ -933,6 +934,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           cancelPausePreparation?.();
           cancelPausePreparation = undefined;
           const { epoch, tick } = envelope.payload;
+          active.handleNet(envelope.t, envelope.payload);
           const stop = () => {
             cancelPausePreparation?.();
             cancelPausePreparation = undefined;
@@ -949,9 +951,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             stop();
             return;
           }
-          cancelPausePreparation = active.clock.onStep(() => {
-            if (active.clock.tick >= tick) stop();
-          });
+          cancelPausePreparation = active.clock.onReach(tick, stop);
           if (lifecyclePaused && !networkPaused && active.clock.paused) {
             active.instance.resume();
             active.clock.resume();

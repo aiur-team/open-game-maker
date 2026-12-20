@@ -50,18 +50,24 @@ export function staleCards(games: Array<Record<string, unknown>>): Array<Record<
   });
 }
 
-/** Every piece of art that never showed, or showed and then went away (#1312: logos appeared, then vanished). */
-export function cardFailures(parts: CardPart[], loadMs: number, games: number): string[] {
+/**
+ * Every piece of art that never showed, or showed and then went away (#1312: logos appeared, then vanished). A run
+ * that could not look at the cached cards before the live list arrived is inconclusive, never a pass (#3511).
+ */
+export function cardFailures(parts: CardPart[], loadMs: number, games: number, inconclusive: string | null): string[] {
   // A list of games whose cards declare no art at all checks nothing; that is not a pass.
   if (games > 0 && parts.length === 0) return [`none of the ${games} games has a thumbnail or logo to check`];
-  return parts.flatMap((part) => {
-    const name = `${part.title} ${part.part}`;
-    if (part.cached === 'missing') return [`${name}: cached art not shown before the live list arrived`];
-    if (part.shownAt === null) return [`${name}: not shown within ${Math.round(loadMs / 1000)} s (${part.state})`];
-    if (part.lostAt !== null)
-      return [`${name}: disappeared ${(part.lostAt / 1000).toFixed(1)} s after it showed (${part.state})`];
-    return [];
-  });
+  return [
+    ...(inconclusive ? [`inconclusive: ${inconclusive}`] : []),
+    ...parts.flatMap((part) => {
+      const name = `${part.title} ${part.part}`;
+      if (part.cached === 'missing') return [`${name}: cached art not shown before the live list arrived`];
+      if (part.shownAt === null) return [`${name}: not shown within ${Math.round(loadMs / 1000)} s (${part.state})`];
+      if (part.lostAt !== null)
+        return [`${name}: disappeared ${(part.lostAt / 1000).toFixed(1)} s after it showed (${part.state})`];
+      return [];
+    }),
+  ];
 }
 
 /* Runs in the page: whether the cell's art of this kind is on screen. A kept previous image counts: it is what shows. */

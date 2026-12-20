@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { withoutQaInvitations } from '../auth/qa-accounts.js';
@@ -28,9 +28,22 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const actor = actorFromPrincipal(principal);
     // Each account sees the invitations it sent; an admin sees every one.
-    const query = c.get('deps').db.select().from(schema.invitations);
+    const { db } = c.get('deps');
+    const query = db.select().from(schema.invitations);
     const rows =
-      actor.platformRole === 'admin' ? query.all() : query.where(eq(schema.invitations.inviterId, actor.userId)).all();
+      actor.platformRole === 'admin'
+        ? query.all()
+        : query
+            .where(
+              and(
+                eq(schema.invitations.inviterId, actor.userId),
+                inArray(
+                  schema.invitations.gameId,
+                  db.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.test, false)),
+                ),
+              ),
+            )
+            .all();
     return c.json({ invitations: withoutQaInvitations(c.get('deps').db, rows).map(invitationResponse) });
   })
   .post('/invites/:token/accept', async (c) => {

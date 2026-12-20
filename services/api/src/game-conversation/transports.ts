@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+
+/** An image shown to the model with the prompt. */
+export type PromptImage = { mime: string; bytes: Uint8Array };
 
 /** One tool-free model call: the prompt in, the model's final text out, with its cost when the CLI reports one. */
 export type Transport = {
   name: string;
-  run(prompt: string, signal: AbortSignal): Promise<{ text: string; costUsd?: number }>;
+  run(prompt: string, signal: AbortSignal, images?: PromptImage[]): Promise<{ text: string; costUsd?: number }>;
 };
 
 /** The backend certainly produced no answer (it could not start or reported its own refusal, such as a usage floor). */
@@ -136,12 +139,38 @@ const SYSTEM =
 
 // Isolated like executor/mock-broker.py look(): no tools, no MCP servers, no user settings, no saved session; safe mode
 // also drops the login's CLAUDE.md, skills and hooks, and the system prompt replaces the coding-agent one.
+// With images the prompt goes in as one stream-json user message, the images as content blocks before the words; the
+// CLI then reports in stream-json too, and its last `result` line is the same object the plain JSON output gives.
+function streamedPrompt(prompt: string, images: PromptImage[]): string {
+  const content = [
+    ...images.map((image) => ({
+      type: 'image',
+      source: { type: 'base64', media_type: image.mime, data: Buffer.from(image.bytes).toString('base64') },
+    })),
+    { type: 'text', text: prompt },
+  ];
+  return `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+}
+
+function streamedResult(out: string): unknown {
+  for (const line of out.trim().split('\n').reverse()) {
+    try {
+      const parsed = JSON.parse(line) as { type?: unknown };
+      if (parsed.type === 'result') return parsed;
+    } catch {
+      /* a partial or non-JSON line */
+    }
+  }
+  return undefined;
+}
+
 export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku'): Transport {
   const args = ['-p', '--safe-mode', '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence'];
   return {
     name: 'claude',
-    run: (prompt, signal) =>
+    run: (prompt, signal, images = []) =>
       inScratch(async (cwd) => {
+        const streamed = images.length > 0;
         const { stdout } = await runCli(
           bin,
           [
@@ -154,21 +183,23 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
             MAX_TURN_USD,
             '--model',
             model,
-            '--output-format',
-            'json',
+            ...(streamed
+              ? ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']
+              : ['--output-format', 'json']),
           ],
           {
-            stdin: prompt,
+            stdin: streamed ? streamedPrompt(prompt, images) : prompt,
             // No self-update mid-turn: an npm reinstall of the CLI can make the binary vanish under a running chat (#3500).
             env: cliEnv({ CLAUDE_CONFIG_DIR: backend.home, DISABLE_AUTOUPDATER: '1' }),
             cwd,
             signal,
-            done: parsesAsJson,
+            done: streamed ? (out) => streamedResult(out) !== undefined : parsesAsJson,
           },
         );
         let out: { is_error?: boolean; subtype?: unknown; result?: unknown; total_cost_usd?: unknown };
         try {
-          out = JSON.parse(stdout.trim()) as typeof out;
+          out = (streamed ? streamedResult(stdout) : JSON.parse(stdout.trim())) as typeof out;
+          if (!out) throw new Error('no result');
         } catch {
           throw new Error('claude_turn_failed');
         }
@@ -205,9 +236,19 @@ const CODEX_OFF = [
 export function codexTransport(backend: Backend, bin = 'codex'): Transport {
   return {
     name: 'codex',
-    run: (prompt, signal) =>
+    run: (prompt, signal, images = []) =>
       inScratch(async (cwd) => {
         const out = join(cwd, 'answer.txt');
+        const files = await Promise.all(
+          images.map(async (image, index) => {
+            const file = join(
+              cwd,
+              `image-${index + 1}.${image.mime.split('/')[1]?.replace(/[^a-z0-9]/gu, '') || 'img'}`,
+            );
+            await writeFile(file, image.bytes);
+            return file;
+          }),
+        );
         const { code } = await runCli(
           bin,
           [
@@ -226,6 +267,8 @@ export function codexTransport(backend: Backend, bin = 'codex'): Transport {
             '-c',
             'project_doc_max_bytes=0',
             ...CODEX_OFF.flatMap((feature) => ['--disable', feature]),
+            // Attached to the prompt itself: the image tools stay off.
+            ...files.map((file) => `--image=${file}`),
             '-o',
             out,
             '-',
