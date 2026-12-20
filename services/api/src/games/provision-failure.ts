@@ -48,7 +48,7 @@ export function provisioningFailure(deps: AppDeps, gameId: string, error: unknow
 /** Setup errors raised before the commit service is called, mapped to the operator reason they wait on. */
 export function setupOperatorReason(error: unknown): OperatorReason | null {
   if (!(error instanceof HttpError)) return null;
-  if (error.code === 'repo_provisioner_unavailable' || error.code === 'qa_repository_not_configured') return 'config';
+  if (error.code === 'repo_provisioner_unavailable') return 'config';
   if (error.code === 'repo_provisioning_failed') {
     const details = error.details as Partial<ProvisioningFailureDetails> | undefined;
     return details?.operator ?? null;

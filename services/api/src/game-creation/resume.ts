@@ -1,7 +1,5 @@
 import { AgreedScope, type CreateJobAccepted, type JobPlan } from '@ogm/contracts';
-import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
-import { and, eq, isNull } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
@@ -9,7 +7,6 @@ import { findGame, isGameProvisioning, provisionGame, type GameRow } from '../ga
 import { setupOperatorReason, type ProvisioningFailureDetails } from '../games/provision-failure.js';
 import { admit } from '../jobs/admission.js';
 import { gameDrafts } from '../new-game/drafts.js';
-import { readQaState } from '../qa/state.js';
 import { notifyCreationOperator } from './operator.js';
 import {
   attachedDraft,
@@ -55,18 +52,6 @@ export async function provisionWithRetry(deps: AppDeps, game: GameRow): Promise<
   } finally {
     unmark();
   }
-}
-
-// The QA account's own game was written without a repository (`ensureQaAccount`); it belongs in the QA repository.
-function withQaRepository(deps: AppDeps, game: GameRow): GameRow {
-  const qaRepo = deps.config.qaInstanceRepo;
-  if (game.githubOwner !== null || readQaState(deps.db)?.userId !== game.ownerId || !qaRepo) return game;
-  deps.db
-    .update(schema.games)
-    .set({ githubOwner: qaRepo.owner, githubRepo: qaRepo.name })
-    .where(and(eq(schema.games.id, game.id), isNull(schema.games.githubOwner), isNull(schema.games.repoUrl)))
-    .run();
-  return findGame(deps.db, game.id);
 }
 
 function newGamePlan(scope: AgreedScope): JobPlan {
@@ -135,7 +120,7 @@ export async function resumeGameCreation(
   const unmark = markCreating(gameId);
   try {
     let game = stored;
-    if (game.repoUrl === null) game = await provisionWithRetry(deps, withQaRepository(deps, game));
+    if (game.repoUrl === null) game = await provisionWithRetry(deps, game);
     const job = await admitNewGameJob(deps, game, actor, options.qaEnergyProbe ?? false);
     return { game: findGame(deps.db, gameId), ...(job ? { job } : {}) };
   } finally {

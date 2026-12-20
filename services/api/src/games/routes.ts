@@ -26,6 +26,7 @@ import {
   getGameAccess,
   isGameProvisioning,
   listGames,
+  mayReachTestGame,
 } from './games.js';
 import { gameMedia, gameMediaBuilds, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
@@ -37,7 +38,6 @@ import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
 import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
 import { provisionWithRetry } from '../game-creation/resume.js';
-import { readQaState } from '../qa/state.js';
 import { budgetDefaults } from '../budget/accounts.js';
 import { getBudgetSettings } from '../budget/settings.js';
 import { newGameDailyUsage } from '../jobs/new-game-daily-limit.js';
@@ -194,16 +194,6 @@ const routes = new Hono<ApiBindings>()
     if (!c.get('deps').registry.repoProvisioner) throw new HttpError(503, 'repo_provisioner_unavailable');
     // Creators never connect GitHub: the operator installed the App on the instance repository once.
     const deps = c.get('deps');
-    const qa = readQaState(deps.db);
-    const isQaCreator = qa?.userId === principal.userId;
-    const repository = isQaCreator ? deps.config.qaInstanceRepo : undefined;
-    if (
-      isQaCreator &&
-      (!repository ||
-        `${repository.owner}/${repository.name}`.toLowerCase() ===
-          `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase())
-    )
-      throw new HttpError(503, 'qa_repository_not_configured');
     const result = deps.sqlite
       .transaction(() => {
         const existing = body.draftId ? draftGame(deps.db, body.draftId, principal.userId) : undefined;
@@ -223,7 +213,6 @@ const routes = new Hono<ApiBindings>()
             ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
             : {}),
           repoVisibility: body.repoVisibility,
-          repository,
         });
         if (body.draftId) attachDraftAtCreate(deps.db, body.draftId, principal.userId, game.id);
         return { game } as const;
@@ -407,8 +396,10 @@ const routes = new Hono<ApiBindings>()
     if (!game) throw new HttpError(404, 'game_not_found');
     if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
     const current = c.get('principal');
+    if (game.test && current.kind === 'anonymous') throw new HttpError(404, 'game_not_found');
     if (game.releaseState === 'coming_soon' && current.kind === 'anonymous') throw new HttpError(403, 'coming_soon');
     const principal = requirePrincipal(c, ['user']);
+    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,
@@ -424,6 +415,7 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const db = c.get('deps').db;
     const game = findGame(db, c.req.param('id'));
+    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,

@@ -40,9 +40,17 @@ describe('QA issue cleanup', () => {
     expect(bad).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses cleanup while any open issue still targets the QA daemon', async () => {
-    const request = vi.fn(async () => [{ number: 10, labels: [{ name: 'qa-game:todo' }] }]);
+  it.each(['qa-game:todo', 'game:qa-game'])('refuses cleanup with an open issue labelled %s', async (label) => {
+    const request = vi.fn(async () => [{ number: 10, labels: [{ name: label }] }]);
     await expect(assertNoQaIssues('example/games', 'qa-game', request)).rejects.toThrow(/open QA issue/);
+  });
+
+  it('allows other games to have open work in the instance repository', async () => {
+    const request = vi.fn(async () => [
+      { number: 10, labels: [{ name: 'game:qa-game-2' }] },
+      { number: 11, labels: [{ name: 'qa-game-2:todo' }] },
+    ]);
+    await expect(assertNoQaIssues('example/games', 'qa-game', request)).resolves.toBeUndefined();
   });
 
   it('detects an issue filed remotely before its database checkpoint was saved', async () => {

@@ -5,7 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { resolvePrincipal } from '../app/principal.js';
 import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
-import { getGameAccess, hasGameGrant } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
@@ -45,6 +45,7 @@ export function canAccessDraft(
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
 ): boolean {
+  if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
   if (principal.platformRole === 'qa') return game.delistedAt === null;
   if (principal.capability !== 'creator') return false;
   if (principal.userId === game.ownerId) return true;
@@ -63,6 +64,7 @@ export function canPlayPreview(
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
 ): boolean {
+  if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
   if (canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal)) return true;
   if (principal.platformRole === 'qa' || game.delistedAt !== null) return false;
   return authorize(actorFromPrincipal(principal), 'game.play', {
@@ -312,7 +314,12 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
   // Re-resolve the original session on every request so sign-out, allow-list changes,
   // ownership changes and role demotion immediately invalidate an existing URL.
   const principal = await resolvePrincipal(deps, grant.headers);
-  if (principal?.kind !== 'user' || principal.userId !== grant.userId) return false;
+  if (
+    principal?.kind !== 'user' ||
+    principal.userId !== grant.userId ||
+    !mayReachTestGame(game, actorFromPrincipal(principal))
+  )
+    return false;
   const allowed =
     grant.kind === 'player'
       ? authorize(actorFromPrincipal(principal), 'game.play', {

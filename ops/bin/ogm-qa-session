@@ -81,8 +81,8 @@ const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_STORAGE_O
 const response = await fetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
-  body: JSON.stringify({ email }),
-  signal: AbortSignal.timeout(Number(process.env.OGM_QA_SESSION_TIMEOUT_MS) || 30_000),
+  body: JSON.stringify({ email, provisionReviewGame: true }),
+  signal: AbortSignal.timeout(Number(process.env.OGM_QA_SESSION_TIMEOUT_MS) || 75_000),
 }).catch((error) => {
   console.error(`ogm-qa-session: the API did not answer (${error.cause?.code ?? error.name})`);
   process.exit(1);

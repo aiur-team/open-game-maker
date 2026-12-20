@@ -1,14 +1,12 @@
+import type { QaGameReport } from './qa-new-game-api.js';
+
 export type NewGameParent = { number: number; repo: string; title: string; labels: string[]; body: string };
 export function sameQaRepo(value: unknown, repo: string): boolean {
   return typeof value === 'string' && value.toLowerCase() === repo.toLowerCase();
 }
-export function assertQaRepositories(
-  inventory: { repo: string | null; instanceRepo: string },
-  qaRepo: string,
-  instanceRepo: string,
-): void {
-  if (!sameQaRepo(inventory.repo, qaRepo) || !sameQaRepo(inventory.instanceRepo, instanceRepo))
-    throw new Error('configured repositories do not match the selected API');
+export function assertQaRepository(inventory: { instanceRepo: string }, repo: string): void {
+  if (!sameQaRepo(inventory.instanceRepo, repo))
+    throw new Error('configured instance repository does not match the selected API');
 }
 export type NewGamePrivateContext = {
   request: string;
@@ -17,17 +15,12 @@ export type NewGamePrivateContext = {
   messages: { actor: string; text: string | null }[];
 };
 
-/** Older QA games predate the separate repository; reject any other destination before cleanup. */
-export function qaCleanupRepository(recorded: string | null | undefined, qaRepo: string, instanceRepo: string): string {
-  const repo = recorded ?? instanceRepo;
-  if (![qaRepo.toLowerCase(), instanceRepo.toLowerCase()].includes(repo.toLowerCase()))
-    throw new Error('QA game names an unexpected repository');
-  return repo;
-}
-
 /** Fail closed before touching GitHub or deleting a row; a null repo URL does not prove the folder is absent. */
 export function cleanupTargetFailure(report: QaGameReport, repo: string): string | null {
   if (!/^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/u.test(repo)) return 'invalid repository';
+  if (report.game.test !== true) return 'game is not a verified test game';
+  if (report.game.repository !== null && !sameQaRepo(report.game.repository, repo))
+    return 'game repository does not match';
   if (!report.game.path || !/^games\/[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(report.game.path)) return 'invalid game folder';
   if (report.game.repoUrl !== null && report.game.repoUrl.toLowerCase() !== `https://github.com/${repo}`.toLowerCase())
     return 'game repository does not match';
@@ -133,4 +126,3 @@ export function parentFailure(
     return 'private context does not contain both creator turns';
   return null;
 }
-import type { QaGameReport } from './qa-new-game-api.js';

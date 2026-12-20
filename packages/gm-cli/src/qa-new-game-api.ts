@@ -1,7 +1,14 @@
 import type { NewGamePrivateContext } from './qa-new-game-checks.js';
 
 export type QaGameReport = {
-  game: { id: string; slug: string | null; path: string | null; repoUrl: string | null; repository?: string | null };
+  game: {
+    id: string;
+    slug: string | null;
+    path: string | null;
+    repoUrl: string | null;
+    repository: string | null;
+    test: boolean;
+  };
   jobs: {
     id: string;
     kind: string;
@@ -36,7 +43,7 @@ export class NewGameQaApi {
     return this.get(`/internal/qa/new-games/${encodeURIComponent(gameId)}`);
   }
 
-  games(): Promise<{ games: { id: string }[]; repo: string | null; instanceRepo: string }> {
+  games(): Promise<{ games: { id: string }[]; instanceRepo: string }> {
     return this.get('/internal/qa/new-games');
   }
 
