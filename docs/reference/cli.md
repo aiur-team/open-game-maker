@@ -134,6 +134,14 @@ the target and work side by side.
 separation from 0 to 10. It exits successfully only when all three scores are at least 7 and stores local results under
 `.gm-mock/readability/`.
 
+## Build a bake-off card
+
+`gm bakeoff table <folder> [--card <card.json>]` reads `<folder>/bakeoff.json` (`title`, `budget_usd`) and every
+`<folder>/<arm>/arm.json` ([arm record](../../skills/gm-bake-off/references/arm-record.md)), then prints one metrics row
+per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spend line. It exits 1 when an arm folder
+has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
+each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
+
 ## Publish a game
 
 ```text

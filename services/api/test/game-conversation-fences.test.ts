@@ -1,5 +1,9 @@
+import { mkdir, mkdtemp, readdir, readlink, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { schema } from '@ogm/db';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { configureGameConversation } from '../src/game-conversation/config.js';
 import { createHeadlessConversation } from '../src/game-conversation/headless.js';
@@ -71,7 +75,16 @@ it('refuses a new turn past the daily cap but still returns answered ones, and c
   expect(deps.db.select().from(schema.gameConversationTurns).all()[0]).toMatchObject({ usageMicroUsd: 1000 });
 });
 
-it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backends', () => {
+it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backends', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'conversation-home-'));
+  vi.stubEnv('HOME', home);
+  onTestFinished(async () => {
+    vi.unstubAllEnvs();
+    await rm(home, { recursive: true, force: true });
+  });
+  await mkdir(join(home, '.codex'));
+  await writeFile(join(home, '.codex/thread_history_1.sqlite'), '');
+  await writeFile(join(home, '.codex/auth.json'), '{}');
   const env = { OGM_GAME_CONVERSATION_BACKENDS: 'claude,codex', OGM_GAME_CONVERSATION_DAILY_TURNS: '50' };
   const off = makeDeps();
   configureGameConversation(off, env);
@@ -83,6 +96,10 @@ it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backe
   expect(on.config.gameConversationEnabled).toBe(true);
   expect(on.config.gameConversationDailyTurns).toBe(50);
   expect(on.gameConversation).toBeDefined();
+  // Codex gets its own home with only a link to the shared login: the shared ~/.codex state made it start in ~105 s.
+  const codexHome = join(home, '.local/state/ogm/conversation-codex');
+  expect(await readdir(codexHome)).toEqual(['auth.json']);
+  expect(await readlink(join(codexHome, 'auth.json'))).toBe(join(home, '.codex/auth.json'));
 
   expect(() => configureGameConversation(makeDeps(), { ...env, OGM_GAME_CONVERSATION: 'yes' })).toThrow();
   const gpt = { ...env, OGM_GAME_CONVERSATION: 'on', OGM_GAME_CONVERSATION_BACKENDS: 'gpt' };

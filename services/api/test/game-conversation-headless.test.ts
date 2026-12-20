@@ -144,7 +144,15 @@ describe('createHeadlessConversation backends and turns', () => {
   it('moves to the next backend when one refuses and fails only when all do', async () => {
     const floor: Transport = { name: 'claude', run: vi.fn().mockRejectedValue(new BackendRefused('usage limit')) };
     const second = replying('{"reply":"From Codex."}');
-    expect(await adapter([floor, second]).conversation.answer(input())).toEqual({ reply: 'From Codex.' });
+    const fallback = adapter([floor, second]);
+    expect(await fallback.conversation.answer(input())).toEqual({ reply: 'From Codex.' });
+    // The log says why the first backend refused and how long the fallback took, so a 502 can be diagnosed (#3500).
+    expect(fallback.log).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'conversation_backend_failed', backend: 'claude', message: 'usage limit' }),
+    );
+    expect(fallback.log).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'conversation_backend_answered', backend: 'fake', ms: expect.any(Number) }),
+    );
     await expect(adapter([floor]).conversation.answer(input())).rejects.toThrow('usage limit');
   });
 
@@ -273,16 +281,18 @@ describe('CLI transports', () => {
     expect(args[args.indexOf('--tools') + 1]).toBe('');
     const env = await readFile(join(dir, 'env'), 'utf8');
     expect(env).toContain('CLAUDE_CONFIG_DIR=/logins/two');
+    // A self-update mid-turn can remove the binary under the chat (#3500).
+    expect(env).toContain('DISABLE_AUTOUPDATER=1');
     expect(env).not.toContain('secret-token');
     expect(await readFile(join(dir, 'stdin'), 'utf8')).toBe('the prompt');
     expect((await readFile(join(dir, 'cwd'), 'utf8')).trim()).toMatch(/ogm-conversation-/u);
   });
 
   it('fails a claude error result and a codex run without an answer file', async () => {
-    const error = await fakeBin(`printf '{"is_error":true,"result":"Usage limit reached"}'`);
-    await expect(claudeTransport({ kind: 'claude' }, error.bin).run('p', AbortSignal.timeout(5_000))).rejects.toThrow(
-      BackendRefused,
-    );
+    const error = await fakeBin(`printf '{"is_error":true,"subtype":"usage_limit","result":"Usage limit reached"}'`);
+    const refused = claudeTransport({ kind: 'claude' }, error.bin).run('p', AbortSignal.timeout(5_000));
+    await expect(refused).rejects.toThrow(BackendRefused);
+    await expect(refused).rejects.toThrow('claude_turn_refused usage_limit');
     // The budget fence stops a turn that already spent: that is a failure to charge, never a refusal to fail over.
     const fenced = await fakeBin(`printf '{"is_error":true,"subtype":"error_max_budget_usd","total_cost_usd":0.06}'`);
     const spent = await claudeTransport({ kind: 'claude' }, fenced.bin)
@@ -298,9 +308,9 @@ describe('CLI transports', () => {
       .run('p', AbortSignal.timeout(5_000))
       .catch((e) => e);
     expect(failure).not.toBeInstanceOf(BackendRefused);
-    const silent = await fakeBin('cat > /dev/null; exit 0');
+    const silent = await fakeBin('cat > /dev/null; exit 3');
     await expect(codexTransport({ kind: 'codex' }, silent.bin).run('p', AbortSignal.timeout(5_000))).rejects.toThrow(
-      'codex_turn_failed',
+      'codex_turn_failed exit=3',
     );
   });
 

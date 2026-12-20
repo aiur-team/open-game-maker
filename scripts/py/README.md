@@ -9,6 +9,8 @@ Run workers with their declared interpreter and isolated mode:
 ```sh
 scripts/py/audio/.venv/bin/python -I scripts/py/audio/analyze.py --help
 scripts/py/audio/.venv/bin/python -I scripts/py/maps/tag_maps.py --help
+scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_maps.py --help        # VTT map drops: intake, records, previews, cards
+scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_arms.py --help    # tagging bake-off arms (clip, florence, qwen)
 scripts/py/drive-sync/.venv/bin/python -I scripts/py/drive-sync/drive_sync.py status
 ```
 
