@@ -153,8 +153,12 @@ export function GlassOrb({
   );
 }
 
-type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
+type PlayButtonProps = Omit<
+  OrbProps,
+  'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone' | 'material'
+> & {
   'aria-label'?: string;
+  material?: 'canvas';
   wide?: boolean;
   /** A wide pill (implies wide) that takes the rest of its row and keeps only the triangle when its label does not fit. */
   fill?: boolean;

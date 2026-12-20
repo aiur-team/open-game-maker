@@ -215,7 +215,7 @@ it('keeps Make the plan and another send unavailable after returning while a mes
     );
   } finally {
     await act(async () => {
-      uploaded({ id: 'attachment-1', kind: 'text', name: file.name, mime: file.type, bytes: file.size });
+      uploaded({ id: 'attachment-1', kind: 'text', name: file.name, mime: 'text/plain', bytes: file.size });
     });
     await waitFor(() =>
       expect(transport.post).toHaveBeenCalledExactlyOnceWith('j_1', creatorMessage.text, ['attachment-1']),
