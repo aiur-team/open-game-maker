@@ -79,6 +79,8 @@ export class AnimationStage {
   private rig?: THREE.Object3D;
   private mixer?: THREE.AnimationMixer;
   private action?: THREE.AnimationAction;
+  private clips: THREE.AnimationClip[] = [];
+  private retargeted = false;
   private disposed = false;
   private generation = 0;
   private width = 0;
@@ -95,6 +97,7 @@ export class AnimationStage {
     this.rig = undefined;
     this.mixer = undefined;
     this.action = undefined;
+    this.clips = [];
   }
 
   constructor(
@@ -129,11 +132,12 @@ export class AnimationStage {
     rigSource?: string,
     resources: readonly { path: string; url: string }[] = [],
     rigResources: readonly { path: string; url: string }[] = [],
-  ): Promise<void> {
+    fallbackRigSource?: string,
+  ): Promise<string | undefined> {
     if (this.disposed) return;
     const generation = ++this.generation;
     const manager = new THREE.LoadingManager();
-    manager.setURLModifier(resourceResolver(url, rigSource, resources, rigResources));
+    manager.setURLModifier(resourceResolver(url, rigSource ?? fallbackRigSource, resources, rigResources));
     const loader = new GLTFLoader(manager);
     if (apiResourceCredentials(url) === 'use-credentials')
       loader.setWithCredentials(true).setCrossOrigin('use-credentials');
@@ -143,9 +147,12 @@ export class AnimationStage {
       disposeRig(gltf.scene);
       return;
     }
-    if (rigSource && rigSource !== url) {
+    const modelSource =
+      rigSource ??
+      (fallbackRigSource && new THREE.Box3().setFromObject(target).isEmpty() ? fallbackRigSource : undefined);
+    if (modelSource && modelSource !== url) {
       try {
-        target = (await loader.loadAsync(rigSource)).scene;
+        target = (await loader.loadAsync(modelSource)).scene;
       } catch (error) {
         disposeRig(gltf.scene);
         throw error;
@@ -175,13 +182,12 @@ export class AnimationStage {
     if (this.neutralMannequin && target === gltf.scene) neutralizeMannequin(target);
     this.releaseRig();
     this.rig = target;
+    this.clips = gltf.animations;
+    this.retargeted = target !== gltf.scene;
     this.scene.add(this.rig);
     if (clip) {
       this.mixer = new THREE.AnimationMixer(this.rig);
-      this.action = this.mixer.clipAction(clip);
-      this.action.setLoop(THREE.LoopOnce, 1);
-      this.action.clampWhenFinished = true;
-      this.action.play();
+      this.action = this.playClip(clip);
     }
     const bounds = new THREE.Box3().setFromObject(this.rig);
     if (bounds.isEmpty()) {
@@ -199,6 +205,46 @@ export class AnimationStage {
     this.camera.near = height / 100;
     this.camera.far = height * 100;
     this.frameCamera();
+    return modelSource;
+  }
+
+  private playClip(clip: THREE.AnimationClip): THREE.AnimationAction {
+    const action = this.mixer!.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    return action.play();
+  }
+
+  /** Read one pose from the already decoded model before the caller draws the live playhead. */
+  capturePose(name: string, thumbnail: HTMLCanvasElement): string | undefined {
+    const clip = this.clips.find((item) => item.name === name);
+    const context = thumbnail.getContext('2d');
+    if (!clip || !context || !this.rig || !this.action) return;
+    if (this.retargeted) {
+      try {
+        assertCompatibleClip(this.rig, clip);
+      } catch {
+        return;
+      }
+    }
+    const previous = this.action;
+    previous.stop();
+    this.action = this.playClip(clip);
+    try {
+      this.render(clip.duration * 0.5, false);
+      const side = Math.min(this.canvas.width, this.canvas.height);
+      const x = (this.canvas.width - side) / 2;
+      const y = (this.canvas.height - side) / 2;
+      context.clearRect(0, 0, thumbnail.width, thumbnail.height);
+      context.drawImage(this.canvas, x, y, side, side, 0, 0, thumbnail.width, thumbnail.height);
+      return thumbnail.toDataURL('image/webp');
+    } catch {
+      // A thumbnail readback can fail while the live WebGL preview still works.
+      return;
+    } finally {
+      this.action.stop();
+      this.action = previous.play();
+    }
   }
 
   setRotation(radians: number): void {
