@@ -133,14 +133,31 @@ export function readInstanceAllAssets(envDir) {
   throw new Error(`${name} in ${file} expected true, false, 1, or 0`);
 }
 
+// The private game chat (#2973) is opt-in per host and only for the tailnet preview stage: deploy.sh never reads it for
+// the public site.
+export function readPrivateGameConversation(envDir) {
+  const name = 'VITE_PRIVATE_GAME_CONVERSATION';
+  const file = join(envDir, 'web.env');
+  if (!existsSync(file)) return false;
+  const raw = readEnvValue(file, name);
+  if (raw === '' || raw === '0') return false;
+  if (raw === '1') return true;
+  throw new Error(`${name} in ${file} expected 1 or 0`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config', 'ogm', 'env');
   try {
     const mode = process.argv[2];
     if (mode === '--instance-all-assets') process.stdout.write(`${Number(readInstanceAllAssets(envDir))}\n`);
+    else if (mode === '--private-game-conversation')
+      process.stdout.write(`${Number(readPrivateGameConversation(envDir))}\n`);
     else if (mode === '--asset-origin') process.stdout.write(`${readProxyOrigins(envDir).asset}\n`);
     else if (mode === undefined) process.stdout.write(`${readGamesOrigin(envDir)}\n`);
-    else throw new Error(`usage: ${process.argv[1]} [--asset-origin | --instance-all-assets]`);
+    else
+      throw new Error(
+        `usage: ${process.argv[1]} [--asset-origin | --instance-all-assets | --private-game-conversation]`,
+      );
   } catch (error) {
     process.stderr.write(`deploy: ${error.message}\n`);
     process.exit(1);

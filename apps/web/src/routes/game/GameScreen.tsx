@@ -19,7 +19,7 @@ import type { ReplayRecord } from '@gm/host';
 
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
-import { useDock } from '../../features/build-chat/dock';
+import { useAskForChange } from './ask-for-change';
 import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
@@ -1823,12 +1823,10 @@ export function GameScreen({
     errorCount: () => frameFaults.current.count + Number(Boolean(frameState.error)),
     dictationOwner: bugDictationOwner,
   });
-  const askForChange = useCallback(() => {
-    if (room.snapshot?.role === 'peer' || !canEdit || agentEditDisabledReason) return;
-    void requestMode('edit').then((changed) => {
-      if (changed) useDock.getState().startEdit({ gameId, branchId: jobBranch, title: game.data?.title ?? '' });
-    });
-  }, [agentEditDisabledReason, canEdit, game.data?.title, gameId, jobBranch, requestMode, room.snapshot?.role]);
+  const askChange = useAskForChange({
+    ...{ peer: room.snapshot?.role === 'peer', canEdit, ownsGame, mode, disabledReason: agentEditDisabledReason },
+    ...{ requestMode, gameId, branchId: jobBranch, title: game.data?.title ?? '' },
+  });
   const closeMenu = useCloseMenuAfterCheckpoint(persistNativeBeforeClose, suppressMenuStart, menuOpenRef, setMenuOpen);
   const identityScope = roomInviteIdentity(verified, launchScope, branch, roomBuildId, roomId, location, roomGrant);
   const { onRoomCreated, pendingRoom } = useRoomInviteActivation(mode, closeMenu, activateRoom, identityScope);
@@ -1882,13 +1880,13 @@ export function GameScreen({
               id: 'ask-change',
               label: 'Ask for a change',
               icon: 'speak',
-              disabled: room.snapshot?.role === 'peer' || !canEdit || Boolean(agentEditDisabledReason),
-              title: agentEditDisabledReason,
-              onSelect: askForChange,
+              disabled: askChange.disabled,
+              title: askChange.reason,
+              onSelect: askChange.ask,
             },
           ]
         : [],
-    [agentEditDisabledReason, askForChange, canCreate, canEdit, room.snapshot?.role],
+    [askChange.ask, askChange.disabled, askChange.reason, canCreate],
   );
   const playMenuControls = useMemo(
     () =>
@@ -1960,7 +1958,7 @@ export function GameScreen({
           },
     [
       askChangeActions,
-      askForChange,
+      askChange.ask,
       arena.pending,
       arena.recoveryRequired,
       canCreate,

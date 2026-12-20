@@ -51,7 +51,7 @@ export class TouchOverlay {
   private readonly coarsePointer: () => boolean;
   private readonly hostWindow: Window;
   private readonly hostDocument: Document;
-  private readonly modality: OverlayModality;
+  readonly modality: OverlayModality;
   private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
   private inputs: GameManifest['inputs'];
@@ -184,11 +184,11 @@ export class TouchOverlay {
   }
 
   noteGamepadInput(at = this.now(), fresh = true): void {
-    this.modality.noteOther(at, fresh, !this.pointer);
+    this.modality.noteOther(at, fresh, !this.pointer, 'gamepad');
   }
 
-  noteKeyboardInput(at = this.now()): void {
-    this.modality.noteOther(at, true, !this.pointer);
+  noteKeyboardInput(at = this.now(), event?: Event): void {
+    this.modality.noteKey(at, !this.pointer, event);
   }
 
   acceptPointerGamepad(frame: ActionFrame, pad = 0): boolean {
@@ -916,6 +916,6 @@ export class TouchOverlay {
     }
   }
 
-  private readonly onKeydown = () => this.noteKeyboardInput();
+  private readonly onKeydown = (event: KeyboardEvent) => this.noteKeyboardInput(this.now(), event);
   private readonly preventGesture = (event: Event) => event.preventDefault();
 }
