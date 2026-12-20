@@ -41,6 +41,11 @@ it.each([
   if (mismatch === 'flag') update(game.id, { test: false });
   if (mismatch === 'folder') update(game.id, { githubPath: other.githubPath });
   if (mismatch === 'duplicate') update(other.id, { githubPath: game.githubPath });
+  if (mismatch === 'flag') {
+    const inventory = await app.request('/internal/qa/new-games', { headers });
+    expect(inventory.status).toBe(200);
+    expect(await inventory.json()).toMatchObject({ games: [{ id: game.id }] });
+  }
   const before = [find(game.id), find(other.id)];
   const report = await app.request(path, { headers });
   expect(report.status).toBe(status);

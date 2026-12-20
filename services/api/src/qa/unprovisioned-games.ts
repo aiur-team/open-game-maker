@@ -50,13 +50,13 @@ function cleanupTarget(db: Db, id: string, config: QaConfig) {
   return { game, slug, repo };
 }
 
-/** A snapshot lets the host identify a row even if creation failed before returning its ID. */
+/** A snapshot lets the host identify every maker-owned row, including ones that fail cleanup verification. */
 export function listNewQaGames(db: Db, config: QaConfig) {
   const qa = fixedMaker(db, config);
   return db
     .select({ id: schema.games.id })
     .from(schema.games)
-    .where(and(eq(schema.games.ownerId, qa.userId), ne(schema.games.id, qa.gameId), eq(schema.games.test, true)))
+    .where(and(eq(schema.games.ownerId, qa.userId), ne(schema.games.id, qa.gameId)))
     .all();
 }
 

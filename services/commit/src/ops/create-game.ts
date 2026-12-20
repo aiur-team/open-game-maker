@@ -21,23 +21,23 @@ function repoLevel(path: string): boolean {
 }
 
 /*
- * The marker a create's merge commit carries. A retried create whose earlier response was lost finds its own folder on
- * `main` through this marker and reports the merge instead of refusing the folder as someone else's.
+ * The marker a create's merge commit carries. A retried create whose earlier response was lost uses it to locate
+ * the creation commit on main.
  */
 function createMarker(folder: string): string {
   return `Game-Folder: ${folder}`;
 }
 
 /*
- * The merge commit this operation already made for the folder. A retried create whose earlier response was lost finds
- * its own folder on `main` and reports that merge instead of refusing the folder as someone else's: the commits that
- * touch the folder are the creates and forks of it, and the marker the merge carries names this one.
+ * Recover a creation merge from main. For template creates, read the original identity at that immutable commit
+ * before accepting the result as belonging to this game.
  */
 async function createdMerge(
   request: GitHubRequest,
   repository: GameRepository,
   folder: string,
   marker: string,
+  op: ExtractCommitOp<'create_game'>,
 ): Promise<string | null> {
   const history = await request<{ sha: string; commit?: { message?: string } }[]>('GET /repos/{owner}/{repo}/commits', {
     ...repository,
@@ -46,9 +46,30 @@ async function createdMerge(
     per_page: '20',
   });
   const mine = history.data.find(
-    (commit) => typeof commit.commit?.message === 'string' && commit.commit.message.includes(marker),
+    (commit) => typeof commit.commit?.message === 'string' && commit.commit.message.split(/\r?\n/u).includes(marker),
   );
-  return mine?.sha ?? null;
+  if (!mine) return null;
+  // Forks copy the source's files. Template creates can prove their immutable game ID from the creation commit.
+  if (op.from) return mine.sha;
+  const defaultTemplate = op.templateRef === 'default';
+  const path = `${folder}/${defaultTemplate ? 'README.md' : 'AGENTS.md'}`;
+  const expected = defaultTemplate ? `# ${op.gameId}` : `# ${op.gameId}: notes for coding agents`;
+  try {
+    const { data } = await request<{ encoding?: string; content?: string }>(
+      'GET /repos/{owner}/{repo}/contents/{path}',
+      {
+        ...repository,
+        repo: repository.name,
+        path,
+        ref: mine.sha,
+      },
+    );
+    if (data.encoding !== 'base64' || typeof data.content !== 'string' || data.content.length > 100_000) return null;
+    return Buffer.from(data.content, 'base64').toString('utf8').split(/\r?\n/u)[0] === expected ? mine.sha : null;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 /*
@@ -210,7 +231,7 @@ export async function createGame(op: ExtractCommitOp<'create_game'>, context: Op
   });
   const marker = createMarker(folder);
   if (await gameFolderExists({ request: github.request, repository, sha: head.data.object.sha, gamePath: folder })) {
-    const existing = await createdMerge(github.request, repository, folder, marker);
+    const existing = await createdMerge(github.request, repository, folder, marker, op);
     if (existing !== null) return { ok: true, sha: existing };
     return refused('denylist', 'game folder already exists in the instance repository', folder);
   }
