@@ -1,0 +1,15 @@
+{
+  "id": "design-port-review-heatmap",
+  "date": "2026-12-17",
+  "quote": "whenever porting from a claude design into implementation, have review cards compare claude design, implementation, diff heat map",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3051#issuecomment-7811051281",
+  "scope": "all",
+  "topic": "design-port-review-media",
+  "value": "review-card-shows-board-build-diff-heatmap",
+  "owner_ticket": 3051,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review card media is judged per round; no automated check reads the card's images yet."
+  },
+  "status": "active"
+}

@@ -3,15 +3,13 @@ import type { z } from 'zod';
 import type { LogLine } from '../app/types.js';
 import { ConversationAnswer, type GameConversationAdapter } from './adapter.js';
 import type { GameFacts } from './facts.js';
-import { BackendFailed, BackendRefused, type Transport } from './transports.js';
+import { createModelCall, firstObject } from './model-call.js';
+import type { Transport } from './transports.js';
 
 type Answer = z.output<typeof ConversationAnswer>;
 type Input = Parameters<GameConversationAdapter['answer']>[0];
 
 export const APOLOGY = "Sorry, I couldn't put an answer together just now. Please try again in a moment.";
-
-// Rough API-equivalent price for a CLI that reports no cost: ~4 characters a token, $5 per million tokens.
-export const estimateMicroUsd = (characters: number) => Math.ceil(characters / 4) * 5;
 
 const PROPOSAL_SHAPE =
   '"proposal": {"kind": "feature" or "repair", "complexity": 1-5, "plan": {"title": "<=120 chars", "summary": "...", ' +
@@ -67,30 +65,6 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
   ].join('\n');
 }
 
-// The first complete JSON object in the text: models wrap answers in prose or code fences, or repeat them.
-function firstObject(text: string): unknown {
-  const start = text.indexOf('{');
-  if (start < 0) return undefined;
-  let depth = 0;
-  let quoted = false;
-  for (let i = start; i < text.length; i += 1) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '\\') i += 1;
-      else if (char === '"') quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === '{') depth += 1;
-    else if (char === '}' && --depth === 0) {
-      try {
-        return JSON.parse(text.slice(start, i + 1));
-      } catch {
-        return undefined;
-      }
-    }
-  }
-  return undefined;
-}
-
 // The signed-in CLI puts its login's email and machine details in the model's context; none of it may reach a chat.
 export const redact = (text: string) =>
   text
@@ -140,34 +114,9 @@ export function createHeadlessConversation(options: {
   const inflight = new Map<string, Promise<Answer>>();
   const threads = new Map<string, Promise<unknown>>();
 
-  async function ask(input: Input, prompt: string): Promise<string> {
-    let last: unknown = new Error('no_conversation_backend');
-    for (const transport of options.transports) {
-      try {
-        const { text, costUsd } = await transport.run(prompt, input.signal);
-        options.charge(
-          input.turnId,
-          costUsd === undefined ? estimateMicroUsd(prompt.length + text.length) : costUsd * 1_000_000,
-        );
-        return text;
-      } catch (error) {
-        // Only a certain refusal moves on: after a timeout or crash the call may have spent, so the turn fails instead,
-        // charged what the CLI reported or, failing that, the prompt's estimate.
-        if (input.signal.aborted || !(error instanceof BackendRefused)) {
-          options.charge(
-            input.turnId,
-            error instanceof BackendFailed && error.costUsd !== undefined
-              ? error.costUsd * 1_000_000
-              : estimateMicroUsd(prompt.length),
-          );
-          throw error;
-        }
-        last = error;
-        options.log({ event: 'conversation_backend_failed', backend: transport.name, error: (error as Error).name });
-      }
-    }
-    throw last;
-  }
+  const call = createModelCall(options);
+  const ask = (input: Input, prompt: string) =>
+    call(prompt, input.signal, (microUsd) => options.charge(input.turnId, microUsd));
 
   async function parsed(input: Input): Promise<Answer> {
     const prompt = buildPrompt(input, await options.facts(input.gameId));

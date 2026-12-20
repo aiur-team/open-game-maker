@@ -707,7 +707,7 @@ textarea.ogm-glass-input {
   background: transparent;
   font: var(--ogm-component-message-system-font);
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone),
+.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone, .ogm-shape-screenshot),
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
@@ -1374,12 +1374,12 @@ div.ogm-choice-picture {
  * is brightest at the top and bottom and shades softly at the sides. It replaces the per-side border colours, which
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost),
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
 .ogm-glass-orb,
 .ogm-glass-select {
   border-color: transparent;
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,

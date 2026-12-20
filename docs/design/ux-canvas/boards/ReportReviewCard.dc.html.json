@@ -1,0 +1,17 @@
+{
+  "id": "ReportReviewCard.dc.html",
+  "order": [
+    "339456",
+    "2020350094772808413013541895937779266332868352683327909228"
+  ],
+  "board": {
+    "x": 2350,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Bug report · card",
+    "page": "review",
+    "radius": 38,
+    "is_interactive": true
+  }
+}
