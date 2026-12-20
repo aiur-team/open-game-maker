@@ -64,14 +64,10 @@
   align-self: center;
 }
 
-/* Layout diagrams are wide landscape phones, so their segments widen past the round icon size. */
-.ogm-controller-presets .ogm-segment-icons > button {
-  width: calc(var(--ogm-orb-sm) * 1.5);
-}
-
+/* Layout diagrams are landscape phones: wider than the library's square glyph, inside the same round segment. */
 .ogm-controller-presets .ogm-segment-icons > button svg.ogm-controller-preset-icon {
-  width: 32px;
-  height: 20px;
+  width: 30px;
+  height: 19px;
 }
 
 /* Rows keep a phone column on wide screens instead of stretching under a landscape stage. */

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { PresetId } from './presets';
 
-type Diagram = Exclude<PresetId, 'game'>;
+type Diagram = Exclude<PresetId, 'game'> | 'tap';
 
 /* A landscape phone like the Buttons row's icons (icons.ts touchButtons), with each control where the layout puts it:
    a move stick or d-pad on the left, buttons or an aim stick on the right. */
@@ -21,6 +21,7 @@ const DIAGRAMS: Record<Diagram, ReactNode> = {
   diamond: [stick(8.5), dot(24, 7.5), dot(20.5, 11.5), dot(27.5, 11.5), dot(24, 15.5)],
   dpad: [<path key="pad" d="M7 7.5h3v3.5h3.5v3H10v3.5H7V14H3.5v-3H7Z" />, ...arc],
   aim: [stick(8.5), stick(23.5)],
+  tap: [dot(9, 12.5), ...arc],
 };
 
 /** The diagram nearest the game's own layout, so Game shows what the game ships with. */
@@ -28,6 +29,7 @@ function gameDiagram(inputs: GameManifest['inputs']): Diagram {
   const set = inputs.controls?.gameplay;
   if (set?.layout === 'two-stick') return 'aim';
   if (set?.layout === 'dpad') return 'dpad';
+  if (set?.layout === 'tap') return 'tap';
   return set?.buttonLayout === 'diamond' ? 'diamond' : 'stick';
 }
 

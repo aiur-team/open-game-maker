@@ -34,6 +34,23 @@ it('picks a button icon from the host artwork, one button per drawing', () => {
   expect(onSet.mock.calls[0]![0].buttons[0].icon).toBe('heart');
 });
 
+it('keeps the current icon even when another icon has the same drawing', () => {
+  const dropSet = { ...set, buttons: [{ ...set.buttons[0]!, icon: 'hard-drop' as const }] };
+  const entry = setControls(dropSet).find((item) => item.id === 'button:block')!;
+  render(<ControlInspector inputs={inputs} set={dropSet} entry={entry} size={100} onSet={vi.fn()} onSize={vi.fn()} />);
+  const picker = screen.getByRole('group', { name: 'Icon' });
+  expect(within(picker).getByRole('button', { pressed: true })).toHaveAccessibleName('Hard drop');
+  expect(within(picker).getByRole('button', { name: 'Down' })).toBeVisible();
+});
+
+it('draws a tap-only game without a stick', () => {
+  const { container } = render(
+    <PresetIcon preset="game" inputs={{ ...inputs, controls: { gameplay: { ...set, layout: 'tap' } } }} />,
+  );
+  /* The frame, the star, and dots only: no stick ring with its centre. */
+  expect(container.querySelectorAll('g')).toHaveLength(0);
+});
+
 it('draws the game layout as its own diagram with a star', () => {
   const { container } = render(
     <>
