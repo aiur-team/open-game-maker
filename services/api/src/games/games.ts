@@ -9,9 +9,10 @@ import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
-import { GitHubRateLimitError, ProvisioningOutcomeUnknownError } from './repo-provisioner.js';
+import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
 import { readQaState } from '../qa/state.js';
 import { installStarterBuild } from './starter-build.js';
+import { pendingCreationStep, resumingGames } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
 import { gameAccesses } from './access-batch.js';
@@ -41,13 +42,17 @@ export function gameCreatorNames(db: Db, games: GameRow[]): Map<string, string> 
   return new Map(games.map((game) => [game.id, game.creatorName || names.get(game.ownerId) || 'Player']));
 }
 
-export class GameProvisioningOutcomeUnknown extends HttpError {
-  constructor(gameId: string) {
-    super(502, 'repo_provisioning_failed', undefined, { gameId });
-  }
+export { GameProvisioningOutcomeUnknown } from './provision-failure.js';
+
+// With the database, a New Game that stopped after its repository step (draft never completed or never filed) reads
+// as failed too, so its owner can resume it.
+function creationStatus(game: GameRow, db?: Db): 'creating' | 'failed' | 'ready' {
+  if (isGameProvisioning(game.id) || resumingGames.has(game.id)) return 'creating';
+  if (game.repoUrl === null) return 'failed';
+  return db && pendingCreationStep(db, game) ? 'failed' : 'ready';
 }
 
-export function gameResponse(game: GameRow) {
+export function gameResponse(game: GameRow, db?: Db) {
   return {
     id: game.id,
     ownerId: game.ownerId,
@@ -63,7 +68,7 @@ export function gameResponse(game: GameRow) {
     createdAt: game.createdAt,
     delistedAt: game.delistedAt,
     demo: game.demo,
-    creationStatus: isGameProvisioning(game.id) ? 'creating' : game.repoUrl === null ? 'failed' : 'ready',
+    creationStatus: creationStatus(game, db),
   };
 }
 
@@ -281,15 +286,7 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
     return findGame(deps.db, game.id);
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    if (error instanceof GitHubRateLimitError) {
-      throw new HttpError(502, 'repo_provisioning_failed', error.message);
-    }
-    if (error instanceof ProvisioningOutcomeUnknownError) {
-      deps.log({ event: 'repo-provision-outcome-unknown', gameId: game.id });
-      throw new GameProvisioningOutcomeUnknown(game.id);
-    }
-    deps.log({ event: 'repo-provision-failed', gameId: game.id, error: (error as Error).message });
-    throw new HttpError(502, 'repo_provisioning_failed');
+    throw provisioningFailure(deps, game.id, error);
   } finally {
     const remaining = (provisioningGames.get(game.id) ?? 1) - 1;
     if (remaining === 0) provisioningGames.delete(game.id);

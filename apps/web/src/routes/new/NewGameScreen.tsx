@@ -169,7 +169,7 @@ export function NewGameScreen({
     const title = scope.title;
     const logoSelection = await logo.finishSelection(title);
     try {
-      gameId = await ensureGame(choices, { title, logo: logoSelection });
+      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {

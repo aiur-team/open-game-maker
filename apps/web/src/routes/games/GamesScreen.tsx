@@ -29,6 +29,7 @@ import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
 import { useGames } from './useGames';
+import { useResumeCreation } from './useResumeCreation';
 import { denyGames, gamesDenied } from './gamesCache';
 import { measureGridColumns, useGridNav } from './useGridNav';
 import { useGridCapacity } from './useGridCapacity';
@@ -68,6 +69,7 @@ export function GamesScreen({
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
+  const creation = useResumeCreation(userId);
   const sessionId = session?.session?.id ?? null;
   const [creatorRevocation, setCreatorRevocation] = useState<{ userId: string; sessionId: string | null } | null>(null);
   const creatorRevoked = creatorRevocation?.userId === userId && creatorRevocation?.sessionId === sessionId;
@@ -432,16 +434,18 @@ export function GamesScreen({
                     tile={
                       <>
                         <Tile
-                          game={game}
+                          game={creation.shown(game)}
                           sharedCover={!(landscape && game.id === selected?.id)}
                           eager={index < FIRST_SCREEN}
                           canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
+                          canResume={creation.canResume(game)}
                           selected={false}
                           tabIndex={nav.tabIndexFor(index)}
                           onFocus={() => nav.focusAt(index)}
                           onClick={() => {
                             nav.focusAt(index);
                             select(index);
+                            if (creation.canResume(game)) creation.resume(game.id);
                           }}
                         />
                       </>

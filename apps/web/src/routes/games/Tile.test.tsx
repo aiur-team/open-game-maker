@@ -226,6 +226,21 @@ it('shows retained uncertain creates as failed setup instead of a dead game tile
   expect(screen.getByRole('button', { name: 'Castle Game: Setup failed' })).toBeDisabled();
 });
 
+it('lets the owner tap a failed setup to continue creating it (#3515)', () => {
+  const game = {
+    id: 'g-failed',
+    ownerId: 'o',
+    repo: null,
+    title: 'Castle Game',
+    createdAt: '',
+    creationStatus: 'failed' as const,
+  };
+  const onClick = vi.fn();
+  render(<Tile game={game} canResume selected={false} tabIndex={0} onClick={onClick} onFocus={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Castle Game: Setup failed' }));
+  expect(onClick).toHaveBeenCalledOnce();
+});
+
 // #1312: a refreshed list pointed a card at a new build's logo and the card blanked until it loaded.
 it('keeps a card logo on screen while a refreshed list changes it, and loads first-screen art first', () => {
   const game = { id: 'g', ownerId: 'o', repo: null, title: 'Dusk Helm', createdAt: '' };

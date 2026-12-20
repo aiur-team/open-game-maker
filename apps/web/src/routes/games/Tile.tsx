@@ -16,16 +16,28 @@ type TileProps = {
   /** On the first screen: its art loads first. */
   eager?: boolean;
   canModerate?: boolean;
+  /** The owner of a game whose setup failed taps it to continue creating it. */
+  canResume?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick(): void;
   onFocus(): void;
 };
 
-export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager, canModerate }: TileProps) {
+export function Tile({
+  game,
+  selected,
+  tabIndex,
+  onClick,
+  onFocus,
+  sharedCover,
+  eager,
+  canModerate,
+  canResume,
+}: TileProps) {
   const unavailable = !game.delistedAt && isGameSetupIncomplete(game);
   const comingSoon = game.releaseState === 'coming_soon';
-  const disabled = unavailable && !comingSoon && !canModerate;
+  const disabled = unavailable && !comingSoon && !canModerate && !canResume;
   const badge = game.delistedAt ? 'Delisted' : comingSoon ? 'Coming soon' : undefined;
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
   const accessibleName = badge
