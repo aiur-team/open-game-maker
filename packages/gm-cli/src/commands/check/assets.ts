@@ -1,3 +1,5 @@
+import { basename, resolve } from 'node:path';
+
 import { rightsForCard } from '@ogm/asset-cards/lock-entry';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
@@ -7,6 +9,7 @@ import { repoPaths, resolveEntry } from '../../resolve.js';
 import { refusalsForCheck, type Refusal } from '../../rules.js';
 import { createExportCheck, librarySourceIds } from './assets/export-check.js';
 import { includeRefusal, readAssetLibrary } from './assets/library.js';
+import { provenanceDestination, provenanceRefusals } from './assets/provenance.js';
 import { collectAssetReferences } from './assets/references.js';
 import {
   invalidLockRefusals,
@@ -120,6 +123,12 @@ export const command: GmCommand = {
     }
     if (exportCheck) {
       for (const refusal of await exportCheck.finish()) refusals.push(refusal);
+    }
+    /* `gm build assets` passes skipFiles: local builds stay usable while a record awaits its grant. */
+    if (flags.skipFiles !== true) {
+      const destination = provenanceDestination(lock, currentVisibility, exportMode);
+      const folder = basename(resolve(ctx.cwd));
+      refusals.push(...(await provenanceRefusals(ctx.assetsRoot, folder, lock, destination)));
     }
 
     const lockedPaths = new Set(lock.assets.flatMap((entry) => repoPaths(entry, library.cachedCard(entry.id))));

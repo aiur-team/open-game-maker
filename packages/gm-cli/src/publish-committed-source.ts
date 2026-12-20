@@ -161,6 +161,7 @@ async function checkSnapshot(
       options.standalone ? undefined : await legacyBlobGrants(snapshot),
       null,
       snapshot,
+      options.gamePath ? posix.basename(options.gamePath) : undefined,
     );
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string') throw error;

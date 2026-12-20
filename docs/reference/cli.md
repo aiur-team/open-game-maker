@@ -1249,6 +1249,44 @@ draft play works and publishing refuses it. The lock entry keeps the receipt and
 `provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
 and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
 
+A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
+`--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset
+library. The record digest must match its receipt, and the output SHA-256 and path must match the entry. Each input
+must resolve with a current pin: a card through the library, including every ancestor and a Sprite Forge render's
+recipe lineage, and a `t3:` input through its own lock record. Contributing inputs must allow derivatives and in-game
+use for the audience, and keep their required credit. Reference inputs need `style-reference`; on a model route other
+than the `mock-broker` exception they also need `vision-input` and a licence not limited to local processing. A rights
+grant must then name this game folder, the asset id, its output SHA-256, the record digest, the operation (`embed`,
+`export` or `catalogue`) and an audience covering the actual one (`public` covers both). An instance rights reviewer
+writes it on the host, never in the game, to `<assets-root>/provenance-grants/<game-folder>.json`:
+
+```json
+{
+  "schema": "ogm.asset-rights-grants/1",
+  "grants": [
+    {
+      "game": "<game-folder>",
+      "asset": "t3:<game>/<path>",
+      "output_sha256": "<64 hex>",
+      "record_digest": "<provenance.digest>",
+      "operations": ["embed"],
+      "audience": "private",
+      "evidence": "rights-review:<id>"
+    }
+  ]
+}
+```
+
+An empty input list, a blob SHA or a declared licence never clears a record by itself. A grant from another game,
+another record or other bytes fails. So do a changed destination without a grant covering it, unknown, stale or cyclic
+lineage, and a lock `derived_from` id the receipt does not record. Without the host library every record fails. Each
+failure prints the entry, its path, the reason and the recovery step. For example, a hand-edited digest prints
+`t3:<game>/art/token  provenance  provenance record digest <recorded> does not match its receipt (<actual>). Try: ...`.
+To recover, re-register a changed file and ask the reviewer for a grant covering the new scope. `gm build assets` skips
+this check so a draft still builds, and a draft pull request may carry a placeholder-only record. While Blobs and
+RestoreBound migrate, compatibility CI reports these findings against their migration issue; `gm publish` and the
+hosted gate still refuse them.
+
 ## Export and import asset libraries
 
 ```text

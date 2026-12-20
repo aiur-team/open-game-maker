@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import { collectionParts, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { cardById, type ResolvedCard } from '@ogm/asset-cards';
@@ -14,7 +14,7 @@ import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
 import { writePublishCard } from './publish-asset-card.js';
 import { loadPublishIndex } from './publish-index-cache.js';
-import { readPublishInventory } from './publish-inventory.js';
+import { assertPublishProvenance, readPublishInventory } from './publish-inventory.js';
 
 /** The error `gm publish` reports when staging fails; shared so CI checks print the same text. */
 export function stagingError(error: unknown): string {
@@ -61,8 +61,11 @@ export async function stagePublishAssets(
   authorizedBlobs: ReadonlyMap<string, PublishBlobGrant> = new Map(),
   cacheRoot: string | null = null,
   inventoryRoot = game,
+  /* Grants bind to the game folder; a caller staging from a temporary snapshot names the registered folder. */
+  gameFolder: string | undefined = basename(resolve(game)),
 ): Promise<void> {
   const { lock } = await readPublishInventory(inventoryRoot);
+  await assertPublishProvenance(lock, assetsRoot, visibility, gameFolder);
   const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game);
   if (destination !== null) await mkdir(join(destination, 'packs'), { recursive: true });
   if (destination !== null && inventoryDigest)
