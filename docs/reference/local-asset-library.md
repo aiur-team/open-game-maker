@@ -205,6 +205,17 @@ assets-local/packs/<pack-id>/
 - On a shared library, pass `--skip-rebuild` when carding packs in batches. After the last batch, rebuild the
   catalog and card index on the asset host.
 - A skeleton-only export with measured clips produces an animation card with its target rig ID.
+- SIDEKICK Goblin Fighters has modular FBX parts with configurable palettes. `sidekick_preview_jobs.py` maps the
+  vendor's character recipes to local colour maps, and the `thumb_px` mode of
+  `skills/gm-sprite-forge/scripts/pixel_preview_rig.py` frames each part individually in its rest pose.
+  Render one direction with the managed image Python environment and one Blender process on the heavy-work gate.
+  After inspecting the finished PNGs in `thumbnails/`, use `sidekick_preview_cards.py --pack <pack-dir> --out <stage>`
+  to stage source cards and sibling image thumbnails with their existing catalogue IDs. Publish the staged thumbnails
+  first and move the complete staged card directory into the pack before the host rebuilds the catalogue and index.
+- For a single pack, append `--pack <pack-id>` to
+  `node services/api/dist/catalog/warm-thumbnails.js <assets-root>` and
+  `node services/api/dist/catalog/preview-coverage-report.js <assets-root>`. The commands read current pack cards
+  and source files. The scoped warmer skips the library-wide cache inventory.
 
 ## Scripts (`scripts/assets/`)
 

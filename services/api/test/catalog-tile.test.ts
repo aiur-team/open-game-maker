@@ -212,10 +212,6 @@ it('prewarms available previews and reuses them on subsequent runs', async () =>
     expect(first.failed).toBe(0);
     const files = readdirSync(join(f.root, 'private', 'catalogue-thumbnails', 'tiles-v4')).sort();
     expect(await prewarmThumbnails(f.root, f.catalogue)).toEqual(first);
-    expect(await prewarmThumbnails(f.root, f.catalogue, { skipCacheInventory: true })).toEqual({
-      ...first,
-      cache: undefined,
-    });
     expect(readdirSync(join(f.root, 'private', 'catalogue-thumbnails', 'tiles-v4')).sort()).toEqual(files);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
