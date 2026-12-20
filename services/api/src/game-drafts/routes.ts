@@ -17,7 +17,7 @@ import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
 import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
 import { gameDrafts } from '../new-game/drafts.js';
-import { scheduleDraftTurn } from '../new-game/draft-turns.js';
+import { draftTurnPending, scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
@@ -159,6 +159,8 @@ const routes = new Hono<ApiBindings>()
       sessionId: latest.id,
       status: latest.status,
       revision: latest.revision,
+      thinking: draftTurnPending(deps, latest),
+      attached: latest.gameId !== null,
       chatJobId: `draft:${latest.id}`,
       choices: JSON.parse(latest.choices) as unknown,
       ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
@@ -179,9 +181,8 @@ const routes = new Hono<ApiBindings>()
     const draft = requireOwner(gameDrafts.get(deps.db, c.req.param('id')), principal);
     const { gameId } = await parseBody(c, attachGameBody);
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-    if (!game || game.ownerId !== draft.creatorId) {
-      throw new HttpError(404, 'game_not_found');
-    }
+    if (!game || game.ownerId !== draft.creatorId) throw new HttpError(404, 'game_not_found');
+    if (draftTurnPending(deps, draft)) throw new HttpError(409, 'draft_not_ready');
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {
       if (draft.gameId !== gameId) throw new HttpError(409, 'draft_not_ready');
     }

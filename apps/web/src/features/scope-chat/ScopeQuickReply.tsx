@@ -42,7 +42,7 @@ export function ScopeQuickReply({
 
   return (
     <>
-      <GlassChatMessage className="talk-message" tone="agent" id={label}>
+      <GlassChatMessage className="talk-message msg a" tone="agent" id={label}>
         {command.question}
       </GlassChatMessage>
       {canAnswer && command.status === 'open' && command.decision_id ? (
@@ -50,6 +50,7 @@ export function ScopeQuickReply({
           {command.options.map((option) => (
             <GlassButton
               key={option.id}
+              className="qr"
               tone="glassy"
               accent="create"
               size="sm"
@@ -67,7 +68,7 @@ export function ScopeQuickReply({
         </GlassChatMessage>
       )}
       {selectedLabel && (
-        <GlassChatMessage className="talk-message" tone="self">
+        <GlassChatMessage className="talk-message msg me" tone="self">
           {selectedLabel}
         </GlassChatMessage>
       )}

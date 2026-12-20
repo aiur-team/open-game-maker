@@ -108,7 +108,8 @@ export function NewGameFrame({
         'new-game-screen',
         step === 'sound' && 'new-game-asset-step',
         !talk && 'cat',
-        RIM_STEPS.has(step) && 'rim',
+        (talk || RIM_STEPS.has(step)) && 'rim',
+        talk && 'chat',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -117,13 +118,11 @@ export function NewGameFrame({
       onKeyDown={canvasHeader ? activateGlassOnEnter : undefined}
     >
       <GlowBackdrop presentation="canvas" />
-      <header
-        className={['new-game-head', canvasHeader && 'new-canvas-head', !talk && 'top'].filter(Boolean).join(' ')}
-      >
+      <header className={['new-game-head', canvasHeader && 'new-canvas-head', 'top'].filter(Boolean).join(' ')}>
         <div className="new-head-back">
           {talk ? (
-            <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
-              <CatalogueIcon name="back" size={20} />
+            <GlassOrb className="new-back orb sm" size="sm" aria-label="Back" onClick={back} disabled={finishing}>
+              <CatalogueIcon name="back" size={18} />
             </GlassOrb>
           ) : (
             <GlassBoardButton className="gb round" aria-label="Back" onClick={back} disabled={finishing}>
@@ -143,11 +142,16 @@ export function NewGameFrame({
             </GlassBoardButton>
           )}
         </div>
-        <h1>{title}</h1>
         {talk ? (
-          <GlassStepDots step={stepNumber} total={11} tone="create" />
+          <div className="sp">
+            <h1 className="h1">{title}</h1>
+            <GlassStepDots step={stepNumber} total={11} tone="create" />
+          </div>
         ) : (
-          <GlassBoardDots className="new-dots" step={stepNumber} total={11} />
+          <>
+            <h1>{title}</h1>
+            <GlassBoardDots className="new-dots" step={stepNumber} total={11} />
+          </>
         )}
       </header>
       {children}

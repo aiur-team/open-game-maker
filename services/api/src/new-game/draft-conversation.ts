@@ -25,8 +25,6 @@ export interface DraftConversation {
     choices: ScopeChoices;
     /** The whole conversation so far, oldest first; empty for the opening turn. */
     turns: DraftTurn[];
-    /** The plan is already agreed: answer questions, but no new scope is taken from this turn. */
-    agreed?: boolean;
     signal: AbortSignal;
     /** Each call's cost, flagged when a failure or invalid cost report left its actual spend unknown. */
     charge: (microUsd: number, unknown?: true) => void;
@@ -39,7 +37,7 @@ const SCOPE_SHAPE =
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
 // The conversation rules are gm-new-game's ("The conversation"), cut to what a tool-free turn can follow.
-export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[], agreed = false): string {
+export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): string {
   const last = turns.at(-1);
   const earlier = last?.who === 'creator' ? turns.slice(0, -1) : turns;
   return [
@@ -50,16 +48,13 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[], agre
     'Never ask them to repeat what they already said or chose. Recommend an option whenever you offer choices.',
     'Other games may inspire mechanics and feel only: never copy their names, characters, art or music.',
     'You have no tools and cannot build anything yourself. Never mention email addresses, file paths or computers.',
-    'When the player agrees with the plan, or asks you to go ahead, also return the agreed scope: one to twelve',
-    'tickets for the first playable build, each with acceptance criteria a builder can check.',
-    ...(agreed
-      ? [
-          'The plan is already agreed and the player is finishing the game setup; it cannot change in this chat.',
-          'Answer with exactly one JSON object and nothing else: {"reply": "..."}.',
-        ]
-      : [
-          `Answer with exactly one JSON object and nothing else: {"reply": "..."} or, once agreed, {"reply": "...", ${SCOPE_SHAPE}}.`,
-        ]),
+    'As soon as the choices and the conversation describe a playable game well enough, return a scope with one to twelve',
+    'tickets for the first playable build, each with acceptance criteria a builder can check, even if the player has not explicitly approved.',
+    'A genre, mood and world alone usually need a gameplay goal or loop before they are enough to plan.',
+    'The player approves by tapping Make the plan. Tell them it is ready when you supply a scope; never say building has started.',
+    'Reconsider readiness and update the scope each turn from everything the player has said, including corrections.',
+    'If a consequential gameplay detail is still missing, ask one specific question and omit the scope until it is resolved.',
+    `Answer with exactly one JSON object and nothing else: {"reply": "..."} or, when ready, {"reply": "...", ${SCOPE_SHAPE}}.`,
     '',
     'Choices the player already made:',
     JSON.stringify(choices),
@@ -78,7 +73,9 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[], agre
           last.text,
           'MESSAGE>>>',
         ]
-      : ['Open the conversation: greet them in one line and invite them to describe the game they imagine.']),
+      : [
+          'Open the conversation: acknowledge their selected genre, setting or other meaningful choices, and ask about the missing gameplay detail or invite them to describe the game.',
+        ]),
   ].join('\n');
 }
 
@@ -96,7 +93,7 @@ export function createHeadlessDraftConversation(options: {
   return {
     async answer(input) {
       const ask = (prompt: string) => call(prompt, input.signal, input.charge);
-      const prompt = buildDraftPrompt(input.choices, input.turns, input.agreed);
+      const prompt = buildDraftPrompt(input.choices, input.turns);
       let reply = parseDraftReply(await ask(prompt));
       reply ??= parseDraftReply(
         await ask(`${prompt}\n\nYour last answer was not one valid JSON object of the shape above. Answer again.`),

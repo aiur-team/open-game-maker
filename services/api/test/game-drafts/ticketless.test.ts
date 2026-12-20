@@ -21,22 +21,22 @@ describe('ticketless New Game drafts', () => {
     expect(deps.db.select().from(schema.gameDaemons).all()).toEqual([]);
   });
 
-  it('answers a typed message and agrees the scope from the final turn, surviving a reload', async () => {
+  it('answers a typed game idea and prepares the scope without explicit agreement, surviving a reload', async () => {
     const { deps, app, answer, start, say, agentTexts } = await setup([
       { reply: 'Hi! What game do you imagine?' },
-      { reply: 'Here is the plan; building it now.', scope: agreedBody as DraftReply['scope'] },
+      { reply: 'That is enough for a plan.', scope: agreedBody as DraftReply['scope'] },
     ]);
     const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
 
-    expect((await say(jobId, 'A bakery on floating islands. Go ahead.')).status).toBe(201);
+    expect((await say(jobId, 'A bakery on floating islands.')).status).toBe(201);
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(2));
 
     expect(answer).toHaveBeenLastCalledWith(
       expect.objectContaining({
         turns: [
           { who: 'assistant', text: 'Hi! What game do you imagine?' },
-          { who: 'creator', text: 'A bakery on floating islands. Go ahead.' },
+          { who: 'creator', text: 'A bakery on floating islands.' },
         ],
       }),
     );
@@ -61,26 +61,25 @@ describe('ticketless New Game drafts', () => {
     }
   });
 
-  it('agrees only on a creator turn, then keeps answering without changing the agreed plan', async () => {
+  it('prepares a plan from the opening choices and revises it until Finish', async () => {
     const scope = agreedBody as DraftReply['scope'];
-    const { deps, answer, start, say, agentTexts } = await setup([
-      { reply: 'Hi! Shall I just build something?', scope },
-      { reply: 'Agreed.', scope },
-      { reply: 'It stays a bakery game.', scope: { ...scope!, title: 'Racing' } },
+    const { deps, start, say, agentTexts } = await setup([
+      { reply: 'These choices give us enough to make a plan.', scope },
+      { reply: 'What do you race?' },
+      { reply: 'Cloud racers it is.', scope: { ...scope!, title: 'Racing' } },
     ]);
     const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
-    // The opening turn has heard nothing from the creator, so its scope is never their agreement.
-    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
-
-    await say(jobId, 'Yes, go ahead.');
-    await vi.waitFor(() => expect(gameDrafts.get(deps.db, draftId)?.status).toBe('agreed'));
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 1 });
     await say(jobId, 'Actually make it a racing game.');
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(2));
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'open', scope: null });
+
+    await say(jobId, 'Cloud racers.');
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(3));
 
-    expect(answer).toHaveBeenLastCalledWith(expect.objectContaining({ agreed: true }));
-    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 1 });
-    expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.scope!)).toMatchObject({ title: agreedBody.title });
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 2 });
+    expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.scope!)).toMatchObject({ title: 'Racing' });
   });
 });
 
@@ -89,10 +88,11 @@ describe('ticketless New Game draft fences and cleanup', () => {
     const { deps, answer, start, say, agentTexts } = await setup();
     answer.mockImplementationOnce(async ({ charge }) => {
       charge(10_000);
-      return { reply: 'Tell me more.' };
+      return { reply: 'Ready to make the plan.', scope: agreedBody as DraftReply['scope'] };
     });
     const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
+    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('agreed');
     deps.db.update(schema.draftBudget).set({ capMicroUsd: 150_000 }).run();
 
     await say(jobId, 'Add a dragon.');
@@ -100,7 +100,7 @@ describe('ticketless New Game draft fences and cleanup', () => {
 
     expect(agentTexts(jobId)[1]).toBe(DRAFT_LIMIT_TEXT);
     expect(answer).toHaveBeenCalledTimes(1);
-    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'open', scope: null });
   });
 
   it.each([
@@ -121,6 +121,19 @@ describe('ticketless New Game draft fences and cleanup', () => {
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
     expect(agentTexts(jobId)[0]).toMatch(/^Sorry/u);
     expect(deps.db.select().from(schema.draftTurnCharges).all()).toMatchObject([{ draftId, costMicroUsd: expected }]);
+  });
+
+  it('turns a failed model call into a plain apology and withdraws the previous plan', async () => {
+    const { deps, answer, start, say, agentTexts } = await setup([
+      { reply: 'The plan is ready.', scope: agreedBody as DraftReply['scope'] },
+    ]);
+    const { draftId, jobId } = await start();
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
+    answer.mockRejectedValueOnce(new Error('backend down'));
+    await say(jobId, 'Change the goal.');
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(2));
+    expect(agentTexts(jobId)[1]).toMatch(/^Sorry/u);
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'open', scope: null });
   });
 
   it('abandons a ticketless draft without any ticket to close', async () => {

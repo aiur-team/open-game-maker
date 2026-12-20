@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -127,6 +128,96 @@ async function expectExternalHeaderSafe(page: Page, title: Locator, back: Locato
   // The board has no studio logo or scroll overlay; on a phone they covered the header (#3274).
   await expect(page.locator('.studio-logo')).toBeHidden();
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
+}
+
+test('Talk keeps its pinned headings clear on opening, scrolling and returning', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const messages = Array.from({ length: 20 }, (_, index) => ({
+    id: `m_talk_${index}`,
+    job_id: 'draft:s_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
+    at: new Date(Date.UTC(2026, 11, 1, 9, index)).toISOString(),
+    actor: index % 2 ? 'agent' : 'creator',
+    kind: 'text',
+    text: `Turn ${index + 1}: Three small islands and a forest bakery will make a good first version.`,
+  }));
+  await page.route('**/api/v1/jobs/*/chat?*', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body:
+        messages
+          .map((message, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`)
+          .slice(Number(new URL(route.request().url()).searchParams.get('since') ?? 0))
+          .join('') || ': connected\n\n',
+    }),
+  );
+  await page.route('**/api/v1/jobs/*/chat/messages*', (route) => route.fulfill({ json: { messages } }));
+  await page.goto('/new?test&step=talk');
+  const nav = page.locator('.new-game-screen > header');
+  const title = nav.getByRole('heading', { name: 'Talk it through' });
+  const back = nav.getByRole('button', { name: 'Back', exact: true });
+  const log = page.getByRole('region', { name: 'Scope conversation' }).getByRole('log');
+  const checkHeader = async (state: string) => {
+    await expect(title).toBeInViewport();
+    const headings = await nav.getByRole('heading').all();
+    for (const heading of headings) await expectAboveStudioEdge(page, heading);
+    await expectAboveStudioEdge(page, back);
+    // Talk's board owns its header and keeps the studio-wide edge out of its stacking context.
+    await expect(page.locator('.studio-scroll-edge')).toHaveCSS('display', 'none');
+    await expectSharpTitle(page, title);
+    const path = testInfo.outputPath(`talk-${state}.png`);
+    await page.screenshot({ path, animations: 'disabled' });
+    await testInfo.attach(state, { path, contentType: 'image/png' });
+  };
+  await expect(log.getByText(messages.at(-1)!.text)).toBeVisible();
+  await checkHeader('opening');
+  const headerY = (await nav.boundingBox())!.y;
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(150);
+  await log.evaluate((el) => (el.scrollTop = 0));
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBe(0);
+  await log.evaluate((el) => (el.scrollTop = 150));
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  expect((await nav.boundingBox())!.y).toBeCloseTo(headerY, 0);
+  await checkHeader('scrolled');
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Logo', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(log.getByText(messages.at(-1)!.text)).toBeVisible();
+  await checkHeader('returned');
+});
+
+async function expectSharpTitle(page: Page, title: Locator) {
+  // A backdrop-filter can paint over glyphs in WebKit even when the DOM stacking
+  // checks look right. Compare the opaque text pixels with the edge layers off.
+  const color = await title.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = getComputedStyle(element).color;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  });
+  const clip = (await title.boundingBox())!;
+  const actual = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+  const clear = await page.screenshot({
+    clip,
+    animations: 'disabled',
+    scale: 'css',
+    style: '.studio-scroll-edge, .new-game-screen > header::before { display: none !important; }',
+  });
+  const countTextPixels = async (shot: Buffer) => {
+    const pixels = await sharp(shot).removeAlpha().raw().toBuffer();
+    let count = 0;
+    for (let offset = 0; offset < pixels.length; offset += 3) {
+      if (color.every((value, channel) => Math.abs(value - pixels[offset + channel]!) <= 12)) count++;
+    }
+    return count;
+  };
+  const reference = await countTextPixels(clear);
+  expect(reference, 'The unblurred title contains solid text pixels').toBeGreaterThan(100);
+  expect(await countTextPixels(actual), 'Header blur must not soften the title glyphs').toBeGreaterThanOrEqual(
+    reference * 0.95,
+  );
 }
 
 test('keeps a scrolled title clear after navigation without ResizeObserver', async ({ page }) => {
@@ -269,6 +360,19 @@ async function expectGamesSpotlightEdge(page: Page) {
 }
 
 async function expectAboveStudioEdge(page: Page, target: Locator) {
+  await expect
+    .poll(
+      () =>
+        target.evaluate((element) => {
+          for (let node: Element | null = element; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.filter.includes('blur(')) return `${node.tagName}: ${style.filter}`;
+          }
+          return null;
+        }),
+      { message: 'Pinned text and its ancestors must not have a blur filter' },
+    )
+    .toBeNull();
   const covered = () =>
     target.evaluate((element) => {
       const edge = document.querySelector<HTMLElement>('.studio-scroll-edge');
