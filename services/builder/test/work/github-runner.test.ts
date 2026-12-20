@@ -193,7 +193,12 @@ describe('GitHub work runner read', () => {
       issue.state = 'closed';
       issue.state_reason = 'completed';
     });
-    expect(await runner.read(ref)).toMatchObject({ state: 'closed', outcome: 'delivered', pr: { number: 41 } });
+    expect(await runner.read(ref)).toMatchObject({
+      state: 'closed',
+      outcome: 'delivered',
+      // The merge time is what a later release must follow before the job counts as played (#3432).
+      pr: { number: 41, merged: true, mergedAt: '2026-12-18T00:00:00Z' },
+    });
     expect(history()).toEqual(['1 ticket.filed', '1 ticket.queued', '1 ticket.started', '1 ticket.closed']);
   });
 

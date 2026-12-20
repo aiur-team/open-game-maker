@@ -183,7 +183,7 @@ async function manifestMedia(
 }
 
 /** Resolve the build used for public card media alongside the current main draft. */
-export function gameMediaBuilds(deps: AppDeps, gameIds: string[]) {
+export function gameMediaBuilds(deps: Pick<AppDeps, 'db'>, gameIds: string[]) {
   if (!gameIds.length) return [];
   return deps.db
     .select({

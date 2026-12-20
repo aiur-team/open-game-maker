@@ -1,7 +1,7 @@
 import { HttpError } from '../app/errors.js';
 import type { LogLine } from '../app/types.js';
 
-export type IncompleteSources = { repo?: string; daemon?: string; lookup?: number; tracker?: string };
+export type IncompleteSources = { repo?: string; daemon?: string; lookup?: number; tracker?: string; work?: number };
 
 // The last failing sources logged per game: the app polls every 5 seconds, so a lasting failure logs once, when it
 // starts or changes, and a recovery clears it.

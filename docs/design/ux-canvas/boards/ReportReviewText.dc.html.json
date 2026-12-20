@@ -2,12 +2,12 @@
   "id": "ReportReviewText.dc.html",
   "order": 333824,
   "board": {
-    "x": 1410,
-    "y": 1224,
+    "x": 470,
+    "y": 17938,
     "w": 390,
     "h": 844,
     "title": "Bug report · text only",
-    "page": "review",
+    "page": "archive",
     "radius": 38,
     "is_interactive": true
   }

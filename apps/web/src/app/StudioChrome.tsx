@@ -44,18 +44,16 @@ export function StudioPageHeader({
   title,
   onBack,
   backRef,
-  backLabel = 'Back',
   action,
 }: {
   title: string;
   onBack: () => void;
   backRef?: Ref<HTMLButtonElement>;
-  backLabel?: string;
   action?: ReactNode;
 }) {
   return (
     <GlassPinnedNav className="studio-page-header">
-      <GlassOrb ref={backRef} size="sm" aria-label={backLabel} onClick={onBack}>
+      <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
         <Icon name="caretLeft" />
       </GlassOrb>
       <h1>{title}</h1>

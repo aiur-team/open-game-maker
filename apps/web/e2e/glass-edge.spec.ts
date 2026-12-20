@@ -45,6 +45,8 @@ test('light buttons keep their approved contrast across themes', async ({ page, 
     await page.goto('/admin/ui');
     const specimen = page.getByTestId('specimen-glass-button');
     const specimenPasskey = specimen.getByRole('button', { name: 'Use a passkey' });
+    // The whole component catalogue can take over 5 s to render on a slow CI runner.
+    await expect(specimenPasskey).toBeVisible({ timeout: 20_000 });
     await expectLightButton(specimenPasskey);
     if (theme === 'light') {
       await specimenPasskey.evaluate((element) => element.style.setProperty('--access-art-9', 'initial'));
@@ -168,7 +170,9 @@ async function openCatalogueSpecimen(page: Page, kind: Exclude<Specimen, 'pause'
   await page.goto('/admin/ui');
   if (kind === 'button') return page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' });
   if (kind === 'card')
-    return page.getByTestId('specimen-glass-pane').locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong)');
+    return page
+      .getByTestId('specimen-glass-pane')
+      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas)');
   if (kind === 'option') return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Puzzle' });
   if (kind === 'catalogue-option')
     return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Solo' });

@@ -11,7 +11,7 @@ export type WorkOutcome = 'delivered' | 'cancelled' | 'failed';
  * What the tracker says about one ticket. `held` and `blocked` are derived flags that can sit on any live state,
  * never states of their own, with the labels or blockers behind them in `reasons`. `outcome` is set only when `state`
  * is `closed`; `delivered` means the work's PR merged (or the ticket closed as completed). It is not proof that a
- * playable build is being served: that needs the served-build proof (#3432/#3434).
+ * playable build is being served: that needs a release published after `pr.mergedAt` (#3432).
  */
 export type WorkFacts = {
   state: WorkState;
@@ -19,7 +19,7 @@ export type WorkFacts = {
   blocked: boolean;
   reasons: string[];
   outcome?: WorkOutcome;
-  pr?: { number: number; merged: boolean };
+  pr?: { number: number; merged: boolean; mergedAt?: string };
   updatedAt: string;
 };
 
@@ -31,6 +31,7 @@ export const WORK_EVENT_KINDS = [
   'ticket.closed',
   'ticket.cancel_requested',
   'message.posted',
+  'message.consumed',
 ] as const;
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 
