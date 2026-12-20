@@ -86,7 +86,7 @@ it('opens the in-game chat without a model settings orb', () => {
 });
 
 /* #3499: the coming-soon page opens its drawer on the creator's first message; admitting its job counts as that send. */
-it('reports a send when the first message admits a job', () => {
+it('reports every send attempt, admitted or refused, as the creator sending', () => {
   chatProps.mockClear();
   const admitted = vi.fn();
   const sent = vi.fn();
@@ -100,7 +100,8 @@ it('reports a send when the first message admits a job', () => {
       reading="inline"
     />,
   );
-  chatProps.mock.lastCall![0].onAdmitted('job');
-  expect(admitted).toHaveBeenCalledWith('job');
-  expect(sent).toHaveBeenCalledOnce();
+  const props = chatProps.mock.lastCall![0];
+  expect(props.onAdmitted).toBe(admitted);
+  // A refused first send still opens the drawer, so its offer or error has the glass behind it.
+  expect(props.onAttempt).toBe(sent);
 });

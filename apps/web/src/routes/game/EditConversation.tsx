@@ -25,6 +25,8 @@ export function EditConversation({
   onMessages,
   onReply,
   onSent,
+  onHistory,
+  historyWhileClosed = false,
 }: {
   gameId: string;
   branchId: string;
@@ -42,6 +44,10 @@ export function EditConversation({
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   onReply?(at: string): void;
   onSent?(): void;
+  /** The private conversation already holds the creator's turns. */
+  onHistory?(): void;
+  /** Load the private conversation while the drawer is closed (the coming-soon page decides bar or bubble from it). */
+  historyWhileClosed?: boolean;
 }) {
   const { data: session } = useSession();
   const { chatOpen } = usePanelNavigation();
@@ -78,12 +84,13 @@ export function EditConversation({
           branchId={branchId}
           viewerId={viewerId}
           title={title}
-          active={chatOpen && !suspendEditorPortals}
+          active={(chatOpen || historyWhileClosed) && !suspendEditorPortals}
           composerReading={reading}
           dictationTarget={dictationTarget}
           onOpenJob={(id) => useDock.getState().openChat(id, [])}
           onReply={onReply}
           onSent={onSent}
+          onHistory={onHistory}
         />
       )
     );
@@ -102,11 +109,9 @@ export function EditConversation({
       ticketHeaderVisible={chatOpen}
       suspendLimitSheet={suspendEditorPortals}
       onBack={() => {}}
-      onAdmitted={(id) => {
-        onAdmitted(id);
-        /* An admitted job means the creator just sent; the stream's copy of the message may come later. */
-        onSent?.();
-      }}
+      onAdmitted={onAdmitted}
+      /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
+      onAttempt={onSent}
       onMessages={onMessages}
       showEditEstimate
       composerReading={reading}

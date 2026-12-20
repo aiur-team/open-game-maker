@@ -244,6 +244,7 @@ export function GameEditWorkspace({
   );
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
+  const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
     setLastSent(Date.now());
@@ -281,6 +282,8 @@ export function GameEditWorkspace({
             onMessages={noteReplies}
             onReply={noteReplyAt}
             onSent={noteSent}
+            onHistory={noteHistory}
+            historyWhileClosed={barUntilSent}
             suspendEditorPortals={suspendEditorPortals}
           />
         )

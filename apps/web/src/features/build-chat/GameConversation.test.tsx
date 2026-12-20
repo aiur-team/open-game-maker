@@ -189,3 +189,19 @@ it('keeps a stored turn visible when its retry is refused after the server saved
   expect(await screen.findByText('Hello')).toBeVisible();
   expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
 });
+
+it('reports stored history so the coming-soon page shows the bubble, and stays quiet with none', async () => {
+  api.mockReset().mockResolvedValue({ messages: [answer], nextAfter: 1 });
+  const onHistory = vi.fn();
+  const { unmount } = render(
+    <GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Blobs" onHistory={onHistory} />,
+  );
+  await waitFor(() => expect(onHistory).toHaveBeenCalled());
+  unmount();
+  queryClient.clear();
+  api.mockReset().mockResolvedValue({ messages: [], nextAfter: 0 });
+  const quiet = vi.fn();
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Blobs" onHistory={quiet} />);
+  await waitFor(() => expect(api).toHaveBeenCalled());
+  expect(quiet).not.toHaveBeenCalled();
+});
