@@ -147,9 +147,12 @@ and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_C
 hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
 as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
 work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
-The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
-plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
-starting a New Game draft returns 503 `draft_scope_unavailable`.
+The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
+plan stores the scope. The API checks the daily allowance, platform cap and Energy limits before every turn, reserving
+$0.10 while it runs. It records the turn's reported cost (or the successful CLI's estimate when unavailable), and charges
+$0.10 for an unknown failed turn. Charges remain on the day the turn started, even after a draft is abandoned. The
+per-draft maximum turn count still uses $0.10 per turn. A budget refusal leaves the existing conversation available.
+With the switch off, starting a New Game draft returns 503 `draft_scope_unavailable`.
 
 While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
 each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
