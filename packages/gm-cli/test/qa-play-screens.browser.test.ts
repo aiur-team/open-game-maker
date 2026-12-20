@@ -4,9 +4,9 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import {
   forgetAway,
   judgeScreens,
-  keepPageError,
   menuHasLeaveGame,
   navigationAbort,
+  reloadFaults,
   walkBackScreens,
 } from '../src/qa-play-screens.js';
 
@@ -102,9 +102,44 @@ it("drops only WebKit's navigation-cancelled fetch error, not a game's own error
   expect(navigationAbort('access control checks failed in level 3')).toBe(false);
 });
 
-it('drops the navigation-cancelled fetch error only while the walk reloads (#2213)', () => {
+it("drops every error the document being left raises during a reload, never the new document's (#2213, #3506)", async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const faults = reloadFaults(page);
+  const seen: string[] = [];
+  const kept: string[] = [];
+  page.on('pageerror', ({ message }) => {
+    seen.push(message);
+    if (faults.keep(message)) kept.push(message);
+  });
+  /* Each document fails the way Blobs did when the reload cancelled its asset fetch; the second one opens slowly. */
+  let opened = 0;
+  await page.route('http://play.test/', async (route) => {
+    const doc = ++opened;
+    if (doc > 1) await new Promise((done) => setTimeout(done, 1_000));
+    await route.fulfill({
+      contentType: 'text/html',
+      body: `<script>setInterval(() => { throw new Error('Failed to fetch asset file a/50e65eef.glb (document ${doc})'); }, 50)</script>`,
+    });
+  });
+  const fromOld = (list: string[]) => list.filter((message) => message.includes('document 1')).length;
+  await page.goto('http://play.test/');
+  await page.waitForTimeout(300);
+  const before = { seen: fromOld(seen), kept: fromOld(kept) };
+  expect(before.kept).toBe(before.seen);
+  expect(before.kept).toBeGreaterThan(0);
+
   const abort = 'Fetch API cannot load https://weaver.makeopen.games/api/v1/me due to access control checks.';
-  expect(keepPageError(true, abort)).toBe(false);
-  expect(keepPageError(false, abort)).toBe(true);
-  expect(keepPageError(true, 'TypeError: game crashed')).toBe(true);
+  await faults.reload(async () => {
+    await page.goto('http://play.test/');
+    await page.waitForTimeout(300);
+    /* Committed: a late navigation-cancelled fetch from the old page is still dropped, a game error is not. */
+    expect(faults.keep(abort)).toBe(false);
+    expect(faults.keep('TypeError: game crashed')).toBe(true);
+  });
+  expect(fromOld(seen)).toBeGreaterThan(before.seen);
+  expect(fromOld(kept)).toBe(before.kept);
+  expect(kept.filter((message) => message.includes('document 2')).length).toBeGreaterThan(0);
+  expect(faults.keep(abort)).toBe(true);
+  await context.close();
 });
