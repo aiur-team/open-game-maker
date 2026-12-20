@@ -1,12 +1,19 @@
 import { StrictMode, useContext } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import * as attachments from '../build-chat/attachments';
 import type { StreamedChatMessage } from '../build-chat/stream';
 
+import { ScopeChat } from './ScopeChat';
 import { ScopeSessionContext } from './ScopeSessionContext';
 import { scopeTransport } from './transport';
 import { WizardScopeSession } from './WizardScopeSession';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: undefined }) }));
 
 const choices: ScopeChoices = {
   genre: 'Adventure',
@@ -166,4 +173,57 @@ it('retains a finished draft when the wizard leaves', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retain' }));
   view.unmount();
   expect(transport.abandon).not.toHaveBeenCalled();
+});
+
+it('keeps Make the plan and another send unavailable after returning while a message attachment uploads', async () => {
+  const transport = stubTransport();
+  let uploaded!: (attachment: Awaited<ReturnType<typeof attachments.uploadChatAttachment>>) => void;
+  const upload = vi.spyOn(attachments, 'uploadChatAttachment').mockReturnValue(
+    new Promise((resolve) => {
+      uploaded = resolve;
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (talk: boolean) => (
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <WizardScopeSession choices={talk ? choices : undefined}>
+            {talk ? <ScopeChat gameId="new-draft" choices={choices} /> : <p>Logo</p>}
+          </WizardScopeSession>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </StrictMode>
+  );
+  const view = render(page(true));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make the plan' })).toBeEnabled());
+  const composer = () => view.container.querySelector('aiur-composer') as ComposerElement;
+  const file = new File(['reference'], 'reference.txt', { type: 'text/plain' });
+  let delivery!: Promise<unknown>;
+  act(() => {
+    delivery = Promise.resolve(composer().onSend!(creatorMessage.text, [{ name: file.name, file }]));
+  });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  expect(transport.post).not.toHaveBeenCalled();
+
+  view.rerender(page(false));
+  view.rerender(page(true));
+  try {
+    expect(screen.queryByRole('button', { name: 'Make the plan' })).not.toBeInTheDocument();
+    await expect(Promise.resolve(composer().onSend!('Second request', []))).rejects.toThrow(
+      'Message is not ready to send',
+    );
+  } finally {
+    await act(async () => {
+      uploaded({ id: 'attachment-1', kind: 'text', name: file.name, mime: file.type, bytes: file.size });
+    });
+    await waitFor(() =>
+      expect(transport.post).toHaveBeenCalledExactlyOnceWith('j_1', creatorMessage.text, ['attachment-1']),
+    );
+    await act(async () => {
+      transport.respond();
+      await delivery;
+    });
+  }
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make the plan' })).toBeEnabled());
 });

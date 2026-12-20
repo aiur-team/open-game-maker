@@ -17,7 +17,7 @@ import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
 import { ScopeTranscript } from './ScopeTranscript';
-import { ScopeSessionContext } from './ScopeSessionContext';
+import { ScopeSessionContext, useScopeSendState, type ScopeSessionState } from './ScopeSessionContext';
 import { useScopeSession } from './useScopeSession';
 import './scope-chat.css';
 
@@ -43,7 +43,8 @@ export function ScopeChat(props: ScopeChatProps) {
 
 function StandaloneScopeChat(props: ScopeChatProps) {
   const scopeSession = useScopeSession(props.gameId, props.choices);
-  return <ScopeChatView {...props} scopeSession={scopeSession} />;
+  const sendState = useScopeSendState();
+  return <ScopeChatView {...props} scopeSession={{ ...scopeSession, ...sendState }} />;
 }
 
 function ScopeChatView({
@@ -52,16 +53,14 @@ function ScopeChatView({
   onSession,
   onFinish,
   scopeSession,
-}: ScopeChatProps & { scopeSession: ReturnType<typeof useScopeSession> }) {
+}: ScopeChatProps & { scopeSession: ScopeSessionState }) {
   const navigate = useNavigate();
   const { data: session } = useSession();
   const [refusal, setRefusal] = useState<Extract<AdmissionResult, { kind: 'refused' }>>();
   const [attempt, setAttempt] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const [sending, setSending] = useState(false);
-  const sendingRef = useRef(false);
-  const [suggesting, setSuggesting] = useState(false);
+  const composerSending = useRef(false);
   const [admissionError, setAdmissionError] = useState('');
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const budget = useQuery({
@@ -105,7 +104,7 @@ function ScopeChatView({
   const admit = async (start: 'now' | 'at_reset') => {
     if (
       submittingRef.current ||
-      sendingRef.current ||
+      scopeSession.isSending() ||
       scopeSession.thinking ||
       !scopeSession.sessionId ||
       !scopeSession.scope
@@ -159,16 +158,16 @@ function ScopeChatView({
     scopeSession.status === 'unavailable' ||
     scopeSession.status === 'error' ||
     scopeSession.status === 'reauthenticate';
-  const planReady = Boolean(scopeSession.scope) && !scopeSession.thinking && !sending && !suggesting && !failed;
+  const pendingSend = Boolean(scopeSession.pendingSend);
+  const planReady = Boolean(scopeSession.scope) && !scopeSession.thinking && !pendingSend && !failed;
   const chooseSuggestion = async (text: string) => {
-    if (sendingRef.current || submittingRef.current || scopeSession.thinking || scopeSession.frozen || failed) return;
-    sendingRef.current = true;
-    setSuggesting(true);
+    if (scopeSession.isSending() || submittingRef.current || scopeSession.thinking || scopeSession.frozen || failed)
+      return;
+    scopeSession.setSending('suggestion', true);
     try {
       await scopeSession.send(text);
     } finally {
-      sendingRef.current = false;
-      setSuggesting(false);
+      scopeSession.setSending('suggestion', false);
     }
   };
   // One chat: the transcript, then the input bar. The bar is there from the first moment; what is typed before the
@@ -190,15 +189,21 @@ function ScopeChatView({
         onOptimistic: scopeSession.jobId && !failed && !scopeSession.frozen ? scopeSession.addMessage : undefined,
         onFailed: scopeSession.removeMessage,
         onSendingChange: (busy) => {
-          sendingRef.current = busy;
-          setSending(busy);
+          composerSending.current = busy;
+          scopeSession.setSending('composer', busy);
         },
-        sendDisabled: scopeSession.frozen || suggesting || submitting || Boolean(refusal) || waitingForAdmin,
+        // The sending composer already locks itself. A replacement view must also respect that pending send.
+        sendDisabled:
+          scopeSession.frozen ||
+          (pendingSend && !composerSending.current) ||
+          submitting ||
+          Boolean(refusal) ||
+          waitingForAdmin,
       }}
     >
       <ScopeTranscript
         {...{ scopeSession, canAnswerCommands, failed }}
-        suggestionBusy={sending || suggesting}
+        suggestionBusy={pendingSend}
         suggestionsDisabled={submitting || Boolean(refusal) || waitingForAdmin}
         onSuggestion={chooseSuggestion}
       />

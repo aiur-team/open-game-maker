@@ -193,6 +193,9 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
   await log.evaluate((el) => (el.scrollTop = Math.max(150, el.scrollHeight - el.clientHeight - 120)));
   await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
   expect((await nav.boundingBox())!.y).toBeCloseTo(headerY, 0);
+  const latest = log.getByRole('button', { name: 'Scroll to latest message' });
+  await expect(latest).toBeVisible();
+  await expect(latest).toHaveCSS('background-color', /^rgb\(/);
   await checkHeader('scrolled');
   await expect(log.locator('.talk-message')).toHaveText(conversation.text);
   await back.click();

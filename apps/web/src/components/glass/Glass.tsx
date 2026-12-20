@@ -14,6 +14,7 @@ import './glass-card.css';
 import './glass-catalogue-button.css';
 import './glass-canvas-button.css';
 import './glass-quiet-orb.css';
+import './glass-solid-orb.css';
 import './glass-progress-waiting.css';
 import './play-fill.css';
 
@@ -100,8 +101,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   glow?: boolean;
   /** A deeper translucent fill keeps glass orbs readable over game artwork. */
   overArtwork?: boolean;
-  /** The UX canvas's plain `.orb`, for screens ported from a canvas board. */
-  material?: 'canvas';
+  /** The UX canvas's plain `.orb`, or an opaque glass fill for controls above scrolling content. */
+  material?: 'canvas' | 'solid';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -136,7 +137,7 @@ export function GlassOrb({
         classes(
           glow === false && 'ogm-no-action-glow',
           overArtwork && 'ogm-orb-over-artwork',
-          material === 'canvas' && 'ogm-orb-canvas',
+          material !== undefined && `ogm-orb-${material}`,
           pressed !== undefined && 'ogm-toggle',
           className,
         ),

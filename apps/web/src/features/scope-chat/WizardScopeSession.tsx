@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ScopeChoices } from '@ogm/contracts';
-import { ScopeSessionContext } from './ScopeSessionContext';
+import { ScopeSessionContext, useScopeSendState } from './ScopeSessionContext';
 import { useScopeSession } from './useScopeSession';
 
 /** The draft lives with the wizard, starting only when Talk first receives the choices. */
@@ -20,5 +20,6 @@ export function WizardScopeSession({ choices, children }: { choices?: ScopeChoic
 
 function ScopeSessionOwner({ choices, children }: { choices: ScopeChoices; children: ReactNode }) {
   const session = useScopeSession('new-draft', choices);
-  return <ScopeSessionContext.Provider value={session}>{children}</ScopeSessionContext.Provider>;
+  const sendState = useScopeSendState();
+  return <ScopeSessionContext.Provider value={{ ...session, ...sendState }}>{children}</ScopeSessionContext.Provider>;
 }
