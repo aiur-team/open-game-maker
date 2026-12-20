@@ -141,5 +141,8 @@ it("drops every error the document being left raises during a reload, never the 
   expect(fromOld(kept)).toBe(before.kept);
   expect(kept.filter((message) => message.includes('document 2')).length).toBeGreaterThan(0);
   expect(faults.keep(abort)).toBe(true);
+  /* A reload that fails before its commit must not leave every later error dropped. */
+  await expect(faults.reload(() => Promise.reject(new Error('goto timed out')))).rejects.toThrow('goto timed out');
+  expect(faults.keep('TypeError: game crashed')).toBe(true);
   await context.close();
 });
