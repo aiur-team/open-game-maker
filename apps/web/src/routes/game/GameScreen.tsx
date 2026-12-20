@@ -2283,7 +2283,7 @@ export function GameScreen({
             frame={frameRef.current}
             gameId={gameId}
             gameTitle={game.data?.title}
-            actions={frameState.manifest.inputs.actions}
+            inputs={frameState.manifest.inputs}
             controlBindings={frameState.manifest.controlBindings}
             controlReservedKeys={frameState.manifest.controlReservedKeys}
             gameOptions={frameState.manifest.gameOptions}

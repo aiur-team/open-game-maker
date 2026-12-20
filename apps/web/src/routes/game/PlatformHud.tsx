@@ -41,7 +41,7 @@ type PlatformHudProps = {
   frame: GameFrameController;
   gameId: string;
   gameTitle?: string;
-  actions?: GameManifest['inputs']['actions'];
+  inputs?: GameManifest['inputs'];
   controlBindings?: GameManifest['controlBindings'];
   controlReservedKeys?: GameManifest['controlReservedKeys'];
   gameOptions?: GameManifest['gameOptions'];
@@ -104,7 +104,7 @@ export function PlatformHud({
   frame,
   gameId,
   gameTitle,
-  actions,
+  inputs,
   controlBindings,
   controlReservedKeys,
   gameOptions,
@@ -172,7 +172,7 @@ export function PlatformHud({
     loadGameOptions(gameId, gameOptions ?? []),
   );
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
-    loadBindings(gameId, controlBindings, actions, controlReservedKeys),
+    loadBindings(gameId, controlBindings, inputs?.actions, controlReservedKeys),
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
@@ -228,8 +228,8 @@ export function PlatformHud({
   }, [gameId, gameOptions]);
 
   useEffect(() => {
-    setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
-  }, [gameId, controlBindings, actions, controlReservedKeys]);
+    setBindings(loadBindings(gameId, controlBindings, inputs?.actions, controlReservedKeys));
+  }, [gameId, controlBindings, inputs?.actions, controlReservedKeys]);
 
   useEffect(() => {
     frame.setSettings({
@@ -397,9 +397,9 @@ export function PlatformHud({
     );
   else if (page === 'controls')
     body = (
-      <OnScreenControls settings={settings} onChange={update}>
+      <OnScreenControls settings={settings} onChange={update} inputs={inputs}>
         <ControlsPage
-          actions={actions ?? {}}
+          actions={inputs?.actions ?? {}}
           defaults={controlBindings}
           bindings={controlBindings ? bindings : undefined}
           reservedKeys={controlReservedKeys}

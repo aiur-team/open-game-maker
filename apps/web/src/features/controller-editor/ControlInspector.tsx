@@ -36,25 +36,21 @@ function SelectRow({
   );
 }
 
-/** Settings of the selected control: what it does, its icon, its size, and whether it floats to the thumb. */
+/** Settings of the selected control: what it does, its icon, its size, and whether a stick floats to the thumb. */
 export function ControlInspector({
   inputs,
   set,
   entry,
   size,
-  buttonsFloat,
   onSet,
   onSize,
-  onButtonsFloat,
 }: {
   inputs: GameManifest['inputs'];
   set: ControlSet;
   entry: ControlEntry;
   size: number;
-  buttonsFloat: boolean;
   onSet(set: ControlSet, select?: ControlId): void;
   onSize(size: number): void;
-  onButtonsFloat(floating: boolean): void;
 }) {
   const sizeId = useId();
   const words = (action: string) => [action, actionLabel(action)] as const;
@@ -62,7 +58,6 @@ export function ControlInspector({
   const button = set.buttons.find((item) => item.action === entry.action);
   const taken = new Set(setControls(set).flatMap((item) => (item.id === entry.id ? [] : [item.action])));
   const free = actionsOf(inputs, kind).filter((action) => !taken.has(action));
-  const floating = entry.kind === 'button' ? buttonsFloat : isFloating(set, entry.kind);
   return (
     <div className="ogm-controller-rows">
       <SelectRow
@@ -99,22 +94,18 @@ export function ControlInspector({
           onChange={(event) => onSize(Number(event.target.value))}
         />
       </GlassRow>
-      {entry.kind !== 'dpad' && (
+      {(entry.kind === 'stick' || entry.kind === 'aim') && (
         <GlassRow className="ogm-controller-row">
           <span>Place</span>
           <GlassSegmented
             label="Place"
             block
-            value={floating ? 'float' : 'static'}
+            value={isFloating(set, entry.kind) ? 'float' : 'static'}
             options={[
               { value: 'float', label: 'Float' },
               { value: 'static', label: 'Static' },
             ]}
-            onValueChange={(value) =>
-              entry.kind === 'button'
-                ? onButtonsFloat(value === 'float')
-                : onSet(setFloating(set, entry.kind, value === 'float'))
-            }
+            onValueChange={(value) => onSet(setFloating(set, entry.kind, value === 'float'))}
           />
         </GlassRow>
       )}

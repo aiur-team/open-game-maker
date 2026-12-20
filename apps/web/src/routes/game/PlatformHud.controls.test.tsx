@@ -32,7 +32,7 @@ function openControls() {
         paused
         saveContext={{ branch: 'main', buildId: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ' }}
         saves={false}
-        actions={actions}
+        inputs={{ actions }}
         controlBindings={defaults}
         onResume={vi.fn()}
       />
