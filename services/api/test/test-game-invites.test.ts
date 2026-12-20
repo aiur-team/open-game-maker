@@ -48,6 +48,13 @@ it('hides and refuses invitations to test games, including existing links', asyn
     body: JSON.stringify({ kind: 'play', gameId: ids.game, email: player.email }),
   });
   expect(create.status).toBe(404);
+  const addUser = await app.request('/api/v1/admin/users', {
+    method: 'POST',
+    headers: { ...asUser(admin.userId), 'content-type': 'application/json' },
+    body: JSON.stringify({ email: player.email, role: 'player', gameId: ids.game }),
+  });
+  expect(addUser.status).toBe(404);
+  expect(signInRoleForEmail(deps.db, player.email)).toBeNull();
   const listed = await app.request('/api/v1/invites', { headers: asUser(ids.user) });
   expect(await listed.json()).toEqual({ invitations: [] });
   const accepted = await app.request(`/api/v1/invites/${token}/accept`, {
