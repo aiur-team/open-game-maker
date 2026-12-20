@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { provenanceRecordDigest } from '@ogm/asset-cards';
 import type { AssetProvenanceReceipt } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
+import { readCheckedPublishInventory } from '../src/publish-inventory.js';
+import { assetCheckProvenance } from '../src/provenance-refusals.js';
 import { gm, library, tempDir } from './helpers.js';
 
 const bytes = 'agent-made token';
@@ -108,5 +110,31 @@ it('reports the exact diagnostic for a record whose digest does not match its re
   expect(result.code).toBe(1);
   expect(result.err[0]).toBe(
     `t3:token-game/art/token  provenance  provenance record digest ${'0'.repeat(64)} does not match its receipt (${digest}). Try: re-register with gm assets register <path> --receipt <receipt.json>, then ask an instance rights reviewer to grant embed to a private audience in <assets-root>/provenance-grants/token-game.json`,
+  );
+});
+
+it('lets gm build assets skip the check so a draft builds while its record awaits a grant', async () => {
+  const { game, root } = provenanceGame();
+  const lock = JSON.parse(readFileSync(join(game, 'assets.lock.json'), 'utf8'));
+  const ctx = { cwd: game, assetsRoot: root };
+  expect(await assetCheckProvenance(ctx, lock, 'private', undefined, true)).toEqual([]);
+  expect((await assetCheckProvenance(ctx, lock, 'private', undefined, false)).map(({ rule }) => rule)).toEqual([
+    'provenance',
+  ]);
+});
+
+it('refuses real publish staging without a grant for the staged game folder', async () => {
+  const { game, root } = provenanceGame([grant()]);
+  await expect(readCheckedPublishInventory(game, root, 'private', game)).resolves.toMatchObject({
+    gameAssetIds: ['t3:token-game/art/token'],
+  });
+  await expect(readCheckedPublishInventory(game, root, 'public', game)).rejects.toThrow(
+    'art/token.png: t3:token-game/art/token the rights grant covers a private audience, not public',
+  );
+  // A snapshot staged under another folder name cannot borrow this game's grant.
+  const elsewhere = join(tempDir('provenance-snapshot-'), 'other-game');
+  cpSync(game, elsewhere, { recursive: true });
+  await expect(readCheckedPublishInventory(elsewhere, root, 'private', elsewhere)).rejects.toThrow(
+    'no rights grant covers',
   );
 });

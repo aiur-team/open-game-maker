@@ -118,7 +118,7 @@ const sprite = asset(
   },
 );
 
-describe('verifyProvenance', () => {
+describe('the worked example', () => {
   it('passes private embedding of a composition whose inputs allow modification and in-game use', () => {
     expect(check([sprite])).toEqual([]);
   });
@@ -135,6 +135,23 @@ describe('verifyProvenance', () => {
     expect(check([uncredited])).toEqual([`${sprite.id}: drops the credit ${CREDIT_PACK} requires`]);
   });
 
+  it('carries the restrictions of every library ancestor behind a permissive derived card', () => {
+    const derivedCard = { ...library.get(CREDIT_PACK)!, derived_from: [ND_PACK, PRIVATE_PACK] };
+    const sources = new Map(library).set(CREDIT_PACK, derivedCard);
+    const recolour = asset(
+      't3:game/art/recolour',
+      { kind: 'derivative', inputs: [input(CREDIT_PACK)] },
+      { rights: rights({ audience: 'public', attribution: 'Credit Artist' }), derived_from: [CREDIT_PACK] },
+    );
+    const publicGrant = grant(recolour, { audience: 'public' });
+    expect(check([recolour], { sources, audience: 'public', grants: [publicGrant] })).toEqual([
+      `${recolour.id}: source rights prohibit derivatives of ${ND_PACK}`,
+      `${recolour.id}: ${PRIVATE_PACK} is limited to a private audience`,
+    ]);
+  });
+});
+
+describe('records and grants', () => {
   it('passes a verified original MIT file with its grant, and fails it without one', () => {
     const original = asset('t3:game/art/token', {});
     expect(check([original])).toEqual([]);
@@ -186,6 +203,15 @@ describe('verifyProvenance', () => {
     ]);
   });
 
+  it('passes a public grant for a public audience and refuses an unresolved record', () => {
+    const original = asset('t3:game/art/token', {});
+    expect(check([original], { audience: 'public', grants: [grant(original, { audience: 'public' })] })).toEqual([]);
+    const unresolved = { ...original, provenance: { ...original.provenance!, status: 'unresolved' as const } };
+    expect(check([unresolved], { grants: [grant(original)] })).toEqual([`${original.id}: provenance is unresolved`]);
+  });
+});
+
+describe('inputs and lineage', () => {
   it('fails closed on a no-derivatives input, an unknown source and a changed sha', () => {
     const nd = asset('t3:game/art/nd', { kind: 'derivative', inputs: [input(ND_PACK)] }, { derived_from: [ND_PACK] });
     expect(check([nd])).toEqual([`${nd.id}: source rights prohibit derivatives of ${ND_PACK}`]);
@@ -265,10 +291,19 @@ describe('verifyProvenance', () => {
       `t3:game/art/mock: ${local.id} rights do not allow vision-input on the other-tool route`,
       `t3:game/art/mock: ${local.id} may only be processed locally, not by example-provider`,
     ]);
+    // A route that names no provider cannot show that a local-only reference stayed on the host.
+    expect(check([ref('other-tool')], { sources })).toEqual([
+      `t3:game/art/mock: ${local.id} rights do not allow vision-input on the other-tool route`,
+      `t3:game/art/mock: ${local.id} may only be processed locally, not by an unnamed provider`,
+    ]);
+    const unpinned = asset('t3:game/art/mock', { inputs: [input(local.id, { role: 'reference', pin: undefined })] });
+    expect(check([unpinned], { sources })).toEqual([`t3:game/art/mock: ${local.id} has no pin`]);
     const nd = asset('t3:game/art/mock', { inputs: [input(ND_PACK, { role: 'reference' })] });
     expect(check([nd])).toEqual([`t3:game/art/mock: ${ND_PACK} rights do not allow style-reference`]);
   });
+});
 
+describe('existing paths and host failures', () => {
   it('leaves entries without a provenance record to their existing checks', () => {
     const pack = { ...sprite, id: CREDIT_PACK, source: 'library' as const, provenance: undefined };
     expect(check([pack], { grants: undefined })).toEqual([]);

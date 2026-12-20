@@ -1,3 +1,5 @@
+import { basename, resolve } from 'node:path';
+
 import {
   provenanceEntries,
   provenanceSourceIds,
@@ -9,7 +11,8 @@ import {
 } from '@ogm/asset-cards';
 import type { AssetsLock } from '@ogm/contracts';
 
-import type { Refusal } from '../../../rules.js';
+import type { GmContext } from './command.js';
+import type { Refusal } from './rules.js';
 
 /** The delivery a check asks about: an export names its own audience, otherwise the game's audience applies. */
 export function provenanceDestination(
@@ -49,4 +52,17 @@ export async function provenanceRefusals(
     path: finding.path,
     detail: `${finding.detail}. Try: ${finding.fix}`,
   }));
+}
+
+/** `gm check assets`; `gm build assets` passes skipFiles so a draft builds while its record awaits a grant. */
+export function assetCheckProvenance(
+  ctx: Pick<GmContext, 'cwd' | 'assetsRoot'>,
+  lock: AssetsLock,
+  visibility: 'public' | 'private',
+  exportMode: 'personal' | 'shareable' | undefined,
+  skipFiles: boolean,
+): Promise<Refusal[]> {
+  if (skipFiles) return Promise.resolve([]);
+  const destination = provenanceDestination(lock, visibility, exportMode);
+  return provenanceRefusals(ctx.assetsRoot, basename(resolve(ctx.cwd)), lock, destination);
 }

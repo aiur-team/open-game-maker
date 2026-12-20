@@ -161,7 +161,6 @@ async function checkSnapshot(
       options.standalone ? undefined : await legacyBlobGrants(snapshot),
       null,
       snapshot,
-      options.gamePath ? posix.basename(options.gamePath) : undefined,
     );
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string') throw error;
@@ -232,11 +231,14 @@ export async function checkCommittedSource(options: {
   const attributeRefusal = checkAttributes(git, options.commit, prefix, entries);
   if (attributeRefusal) return attributeRefusal;
 
-  const snapshot = mkdtempSync(join(tmpdir(), 'gm-publish-source-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'gm-publish-source-'));
+  /* Provenance grants bind to the game folder name; a standalone repository has none (`_` never names a game). */
+  const snapshot = join(scratch, gamePath ? posix.basename(gamePath) : '_standalone');
   try {
+    mkdirSync(snapshot);
     for (const entry of selected) materialize(snapshot, entry, git);
     return await checkSnapshot(snapshot, entries, { ...options, standalone: !gamePath }, git);
   } finally {
-    rmSync(snapshot, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true });
   }
 }

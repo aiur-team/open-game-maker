@@ -1,15 +1,13 @@
-import { basename, resolve } from 'node:path';
-
 import { rightsForCard } from '@ogm/asset-cards/lock-entry';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { repoVisibility } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { repoPaths, resolveEntry } from '../../resolve.js';
+import { assetCheckProvenance } from '../../provenance-refusals.js';
 import { refusalsForCheck, type Refusal } from '../../rules.js';
 import { createExportCheck, librarySourceIds } from './assets/export-check.js';
 import { includeRefusal, readAssetLibrary } from './assets/library.js';
-import { provenanceDestination, provenanceRefusals } from './assets/provenance.js';
 import { collectAssetReferences } from './assets/references.js';
 import {
   invalidLockRefusals,
@@ -121,15 +119,8 @@ export const command: GmCommand = {
         ).flatMap((item) => (includeRefusal(item, entry, offlineAtlas) ? [{ ...item, path: entry.path }] : [])),
       );
     }
-    if (exportCheck) {
-      for (const refusal of await exportCheck.finish()) refusals.push(refusal);
-    }
-    /* `gm build assets` passes skipFiles: local builds stay usable while a record awaits its grant. */
-    if (flags.skipFiles !== true) {
-      const destination = provenanceDestination(lock, currentVisibility, exportMode);
-      const folder = basename(resolve(ctx.cwd));
-      refusals.push(...(await provenanceRefusals(ctx.assetsRoot, folder, lock, destination)));
-    }
+    if (exportCheck) refusals.push(...(await exportCheck.finish()));
+    refusals.push(...(await assetCheckProvenance(ctx, lock, currentVisibility, exportMode, flags.skipFiles === true)));
 
     const lockedPaths = new Set(lock.assets.flatMap((entry) => repoPaths(entry, library.cachedCard(entry.id))));
     for (const refusal of untrackedFileRefusals(files, lockedPaths)) refusals.push(refusal);

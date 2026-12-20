@@ -1254,8 +1254,9 @@ A registered record is still only the game's assertion. `gm check assets`, the c
 library. The record digest must match its receipt, and the output SHA-256 and path must match the entry. Each input
 must resolve with a current pin: a card through the library, including every ancestor and a Sprite Forge render's
 recipe lineage, and a `t3:` input through its own lock record. Contributing inputs must allow derivatives and in-game
-use for the audience, and keep their required credit. Reference inputs need `style-reference`; on a model route other
-than the `mock-broker` exception they also need `vision-input` and a licence not limited to local processing. A rights
+use for the audience, and keep their required credit; so must every library ancestor behind them. Reference inputs
+need `style-reference`; on a model route other than the `mock-broker` exception they also need `vision-input`, and a
+local-only licence passes only when the receipt names the `local` provider. A rights
 grant must then name this game folder, the asset id, its output SHA-256, the record digest, the operation (`embed`,
 `export` or `catalogue`) and an audience covering the actual one (`public` covers both). An instance rights reviewer
 writes it on the host, never in the game, to `<assets-root>/provenance-grants/<game-folder>.json`:

@@ -69,15 +69,23 @@ function inputFailures(
       if (!rights.uses.includes('vision-input')) {
         fails.push(`${source.id} rights do not allow vision-input on the ${receipt.producer.name} route`);
       }
+      /* A route that names no provider cannot show it stayed local. */
       const provider = receipt.model?.provider;
-      if (provider !== undefined && provider !== 'local' && licenseFor(source.license)?.processing !== 'any') {
-        fails.push(`${source.id} may only be processed locally, not by ${provider}`);
+      if (provider !== 'local' && licenseFor(source.license)?.processing !== 'any') {
+        fails.push(`${source.id} may only be processed locally, not by ${provider ?? 'an unnamed provider'}`);
       }
     }
     return fails;
   }
-  if (noDerivatives(source.license)) fails.push(`source rights prohibit derivatives of ${source.id}`);
   if (!rights.uses.includes('in-game')) fails.push(`${source.id} rights do not allow in-game use`);
+  return [...fails, ...materialFailures(check, entry, source)];
+}
+
+/** Restrictions that follow a source's material into every derivative: its ancestors' as well as its own. */
+function materialFailures(check: ProvenanceCheck, entry: LockEntry, source: Resolved): string[] {
+  const { rights } = source;
+  const fails: string[] = [];
+  if (noDerivatives(source.license)) fails.push(`source rights prohibit derivatives of ${source.id}`);
   if (check.audience === 'public' && rights.audience === 'private') {
     fails.push(`${source.id} is limited to a private audience`);
   }
@@ -97,12 +105,16 @@ function pinFailure(input: ProvenanceInput, files: ReadonlyArray<{ path: string;
   if (input.pin !== undefined && input.pin !== file.sha256) {
     return `${input.id} pin is stale: ${input.member ?? 'its primary file'} has changed`;
   }
-  if (input.pin === undefined && input.role === 'contributing') return `${input.id} has no pin`;
+  if (input.pin === undefined) return `${input.id} has no pin`;
   return undefined;
 }
 
-/** A card source and all its recorded ancestors must resolve in the library; anything else is a hidden ingredient. */
-function cardLineageFailure(sources: ReadonlyMap<string, PinnedSource>, id: string): string | undefined {
+/**
+ * A card source and all its recorded ancestors must resolve in the library; anything else is a hidden ingredient.
+ * Returns the failure, or every ancestor id so their restrictions can be checked too.
+ */
+function cardLineage(sources: ReadonlyMap<string, PinnedSource>, id: string): string | string[] {
+  const ancestors = new Set<string>();
   const visit = (current: string, active: ReadonlySet<string>): string | undefined => {
     if (active.has(current)) return `cyclic provenance at ${current}`;
     if (active.size > MAX_DEPTH) return `lineage of ${id} is deeper than ${MAX_DEPTH}`;
@@ -112,6 +124,7 @@ function cardLineageFailure(sources: ReadonlyMap<string, PinnedSource>, id: stri
         ? `the asset library cannot verify ${id}`
         : `${id} has an ingredient the asset library cannot verify: ${current}`;
     }
+    if (current !== id) ancestors.add(current);
     const next = new Set(active).add(current);
     for (const ancestor of source.derived_from ?? []) {
       const failure = visit(ancestor, next);
@@ -119,7 +132,7 @@ function cardLineageFailure(sources: ReadonlyMap<string, PinnedSource>, id: stri
     }
     return undefined;
   };
-  return visit(id, new Set());
+  return visit(id, new Set()) ?? [...ancestors];
 }
 
 function grantFailure(check: ProvenanceCheck, entry: LockEntry, digest: string): string | undefined {
@@ -218,12 +231,16 @@ export function verifyProvenance(check: ProvenanceCheck): ProvenanceFinding[] {
       if (!verifyEntry(source)) return [`source ${input.id} fails provenance verification`];
       return inputFailures(check, entry, receipt, input, source);
     }
-    const lineage = cardLineageFailure(check.sources, input.id);
-    if (lineage) return [lineage];
+    const lineage = cardLineage(check.sources, input.id);
+    if (typeof lineage === 'string') return [lineage];
     const source = check.sources.get(input.id)!;
     const pin = pinFailure(input, source.files, source.primary);
     if (pin) return [pin];
-    return inputFailures(check, entry, receipt, input, source);
+    const ancestors =
+      input.role === 'contributing'
+        ? lineage.flatMap((id) => materialFailures(check, entry, check.sources.get(id)!))
+        : [];
+    return [...inputFailures(check, entry, receipt, input, source), ...ancestors];
   };
 
   for (const entry of provenanceEntries(check.entries)) verifyEntry(entry);

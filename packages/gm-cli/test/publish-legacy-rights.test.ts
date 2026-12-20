@@ -192,6 +192,10 @@ it.each(['blobs', 'restorebound'])(
     expect(result.code).toBe(1);
     const verdict = BoundaryVerdict.parse(JSON.parse(result.out[0]!));
     expect(verdict.reasons).toContainEqual(ungranted);
+    // Publish staging reads the committed snapshot under the game folder, so it looks up this game's grants.
+    expect(verdict.reasons).toContainEqual(
+      expect.objectContaining({ detail: expect.stringContaining(`provenance-grants/${slug}.json`) }),
+    );
     // Compatibility CI reports the rights-only finding against the migration issue instead of failing.
     expect(legacyPublishRightsIssue('its-everdred/open-games', slug, `games/${slug}`, verdict)).toBe(
       'https://github.com/its-everdred/open-games/issues/1961',
