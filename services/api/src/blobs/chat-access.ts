@@ -10,6 +10,14 @@ import { isReviewAdmin } from '../games/review-admin.js';
 export async function isChatBlobAllowed(c: Context<ApiBindings>, hash: BlobHash): Promise<boolean> {
   const principal = requirePrincipal(c, ['user']);
   const deps = c.get('deps');
+  // An image the owner attached in their private game chat (#2973): only they see it, while the game is still theirs.
+  const ownUpload = deps.sqlite
+    .prepare(
+      `SELECT 1 FROM game_conversation_uploads u JOIN games g ON g.id = u.game_id
+       WHERE u.blob_hash = ? AND u.user_id = ? AND g.owner_id = ? LIMIT 1`,
+    )
+    .get(hash, principal.userId, principal.userId);
+  if (ownUpload) return true;
   const matches = deps.sqlite
     .prepare(
       `

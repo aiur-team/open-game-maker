@@ -1,7 +1,6 @@
 import { schema } from '@ogm/db';
 import { expect, it, vi } from 'vitest';
 
-import { createApp } from '../src/app/app.js';
 import { isAgentRoute } from '../src/app/agent-routes.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { setPaidApisDuringGameplay } from '../src/gameplay/policy.js';
@@ -31,28 +30,22 @@ it('mounts the conversation context under /api/v1', async () => {
   expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'game-conversation/routes.ts' });
 });
 
-it('requires a fresh creator session to confirm conversation work without blocking player chat', async () => {
-  const conversation = '/api/v1/games/g/conversation/messages';
-  const confirmation = `${conversation}/turn/confirm`;
-  const deps = makeDeps();
-  deps.registry.principalResolvers.push(async (c) => {
-    const kind = c.req.header('x-test-kind');
-    if (!kind) return null;
-    c.set('agentAuthenticated', kind === 'fresh');
-    return {
-      kind: 'user',
-      userId: 'u',
-      capability: kind === 'player' ? 'player' : 'creator',
-      platformRole: 'none',
-    };
-  });
-  const app = createApp(deps);
-  app.all('*', (c) => c.text('ok'));
-  expect(isAgentRoute(conversation, 'POST')).toBe(false);
-  expect(isAgentRoute(confirmation, 'POST')).toBe(true);
-  expect((await app.request(confirmation, { method: 'POST', headers: { 'x-test-kind': 'stale' } })).status).toBe(401);
-  expect((await app.request(confirmation, { method: 'POST', headers: { 'x-test-kind': 'player' } })).status).toBe(403);
-  expect((await app.request(confirmation, { method: 'POST', headers: { 'x-test-kind': 'fresh' } })).status).toBe(200);
+it('asks for a fresh creator sign-in before an editor message, which can start work, but not in play', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
+  const { deps, post } = await setup({ answer });
+  const resolve = deps.registry.principalResolvers[0]!;
+  deps.registry.principalResolvers[0] = async (c) => {
+    const principal = await resolve(c);
+    c.set('agentAuthenticated', false);
+    return principal;
+  };
+  const stale = await post(editPath, editor, request);
+  expect(stale.status).toBe(401);
+  expect(await stale.json()).toEqual({ error: 'fresh_sign_in_required' });
+  expect(deps.db.select().from(schema.gameConversationTurns).all()).toEqual([]);
+  expect((await post(path, editor, request)).status).toBe(200);
+  expect(answer).toHaveBeenCalledOnce();
+  expect(isAgentRoute(path, 'POST')).toBe(false);
 });
 
 async function setup(adapter?: GameConversationAdapter) {
@@ -139,13 +132,12 @@ it('retries a failed reply with the same turn receipt and protects the history f
   expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0 });
 });
 
-it('fences history, sends and confirmations to the account the browser expected', async () => {
-  const answer = vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal });
+it('fences history and sends to the account the browser expected', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Shall I queue it?' });
   const { app, deps, post } = await setup({ answer });
   const sent = await post(editPath, editor, request);
   expect(sent.status).toBe(200);
   const turn = await sent.json();
-  const confirmation = `${path}/${turn.id}/confirm?branch=main`;
   const staleHeaders = { ...asUser(editor), 'x-ogm-expected-user-id': guest };
 
   const history = await app.request(editPath, { headers: staleHeaders });
@@ -154,9 +146,8 @@ it('fences history, sends and confirmations to the account the browser expected'
     headers: { ...staleHeaders, 'content-type': 'application/json' },
     body: JSON.stringify({ ...request, requestId: 'stale-message' }),
   });
-  const confirm = await app.request(confirmation, { method: 'POST', headers: staleHeaders });
 
-  for (const response of [history, send, confirm]) {
+  for (const response of [history, send]) {
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: 'conversation_account_changed' });
   }
@@ -173,31 +164,75 @@ it('fences history, sends and confirmations to the account the browser expected'
   expect(await current.json()).toMatchObject({ messages: [turn] });
 });
 
-it('admits only an explicitly confirmed proposal and reuses its job on retry', async () => {
-  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal }) });
+it('starts exactly one job for a change request, with no press, across resends and a history read', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'On it: widening the road.', proposal });
+  const { app, deps, post } = await setup({ answer });
   const sent = await post(editPath, editor, request);
   expect(sent.status).toBe(200);
   const turn = await sent.json();
-  expect(turn).toMatchObject({ proposal, jobId: null });
-  expect(deps.db.select().from(schema.jobs).all()).toHaveLength(0);
-  const confirmation = `${path}/${turn.id}/confirm?branch=main`;
-  expect((await post(confirmation, player, {})).status).toBe(403);
-  const premature = await post('/api/v1/jobs', editor, {
+  expect(turn).toMatchObject({ reply: 'On it: widening the road.', proposal, jobId: expect.any(String) });
+  const [job] = deps.db.select().from(schema.jobs).all();
+  expect(job).toMatchObject({ id: turn.jobId, idempotencyKey: `chat:${turn.id}` });
+
+  // The same message sent again (a retry after a lost response, or a second tab) finds the same job.
+  expect(await (await post(editPath, editor, request)).json()).toMatchObject({ jobId: turn.jobId });
+  const history = await (await app.request(editPath, { headers: asUser(editor) })).json();
+  expect(history.messages).toMatchObject([{ id: turn.id, jobId: turn.jobId }]);
+  expect(answer).toHaveBeenCalledOnce();
+  // A direct job request cannot take the chat's key either.
+  const direct = await post('/api/v1/jobs', editor, {
     ...proposal,
     gameId,
     branchId: 'main',
     start: 'now',
     idempotencyKey: `chat:${turn.id}`,
   });
-  expect(premature.status).toBe(403);
-  const accepted = await post(confirmation, editor, {});
-  expect(accepted.status).toBe(202);
-  const queued = await accepted.json();
-  expect(queued.jobId).toBeTruthy();
-  expect(await (await post(confirmation, editor, {})).json()).toEqual(queued);
+  expect(direct.status).toBe(403);
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
-  demoteToPlayer(deps, 'editor@example.test');
-  expect((await post(confirmation, editor, {})).status).toBe(403);
+});
+
+it('starts nothing for a greeting or a question, and nothing on a version other than main', async () => {
+  const answer = vi
+    .fn()
+    .mockResolvedValueOnce({ reply: 'Hello!' })
+    .mockResolvedValueOnce({ reply: 'The road is 3 tiles wide.' })
+    .mockResolvedValueOnce({ reply: 'On it.', proposal });
+  const { deps, post } = await setup({ answer });
+  deps.db
+    .insert(schema.branches)
+    .values({
+      id: 'draft-id',
+      name: 'draft',
+      gitRef: 'draft',
+      gameId,
+      status: 'active',
+      createdBy: editor,
+      createdAt: '2026-12-15T00:00:00.000Z',
+    })
+    .run();
+  expect((await (await post(editPath, editor, { requestId: 'hi', message: 'hi' })).json()).jobId).toBeNull();
+  const question = await (await post(editPath, editor, { requestId: 'q', message: 'How wide is the road?' })).json();
+  expect(question.jobId).toBeNull();
+  const draft = await (await post(`${path}?branch=draft-id`, editor, { requestId: 'd', message: 'Widen it' })).json();
+  expect(draft).toMatchObject({ proposal: null, jobId: null });
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+});
+
+it('stops only the work this chat started, and a stop answer never starts work', async () => {
+  const answer = vi
+    .fn()
+    .mockResolvedValueOnce({ reply: 'Nothing is running.', stop: true })
+    .mockResolvedValueOnce({ reply: 'On it.', proposal })
+    .mockResolvedValueOnce({ reply: 'Stopping it.', stop: true, proposal });
+  const { deps, post } = await setup({ answer });
+  const idle = await (await post(editPath, editor, { requestId: 'idle', message: 'stop' })).json();
+  expect(idle.stopJobId).toBeNull();
+  expect(answer.mock.calls[0]?.[0]).not.toHaveProperty('running');
+  const started = await (await post(editPath, editor, { requestId: 'go', message: 'Widen the road' })).json();
+  const stopped = await (await post(editPath, editor, { requestId: 'stop', message: 'never mind' })).json();
+  expect(answer.mock.calls[2]?.[0]).toMatchObject({ running: 'Forest road' });
+  expect(stopped).toMatchObject({ stopJobId: started.jobId, jobId: null, proposal: null });
+  expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
 });
 
 it('drops an agent proposal in player chat and never falls back to ticket creation when unavailable', async () => {
@@ -230,54 +265,20 @@ it('preserves direct job idempotency keys while conversation is disabled', async
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
 });
 
-it('keeps existing proposal keys reserved while conversation is temporarily disabled', async () => {
-  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal }) });
-  const turn = await (await post(editPath, editor, request)).json();
-  deps.config.gameConversationEnabled = false;
-  const direct = await post('/api/v1/jobs', editor, {
-    ...proposal,
-    gameId,
-    branchId: 'main',
-    start: 'now',
-    idempotencyKey: `chat:${turn.id}`,
-  });
-  expect(direct.status).toBe(403);
-  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
-  deps.config.gameConversationEnabled = true;
-  expect((await post(`${path}/${turn.id}/confirm?branch=main`, editor, {})).status).toBe(202);
-  expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
-});
-
-it('keeps a refused confirmation in history and clears the refusal when later admitted', async () => {
+it('says an allowance refusal in the turn and does not start that message later', async () => {
   const { app, deps, post } = await setup({
-    answer: vi.fn().mockResolvedValue({ reply: 'Shall I queue it?', proposal }),
+    answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }),
   });
-  const sent = await post(editPath, editor, request);
-  const turn = await sent.json();
-  const before = await (await app.request(editPath, { headers: asUser(editor) })).json();
   deps.config.defaultDailyAllowanceConfigured = true;
   deps.config.defaultDailyAllowanceMicroUsd = 1;
-  const confirmation = `${path}/${turn.id}/confirm?branch=main`;
-  const refused = await post(confirmation, editor, {});
-  expect(refused.status).toBe(402);
-  const read = await app.request(`${editPath}&after=${before.nextAfter}`, { headers: asUser(editor) });
-  expect(read.status).toBe(200);
-  const refusedHistory = await read.json();
-  expect(refusedHistory).toMatchObject({
-    messages: [{ admissionError: 'allowance_exceeded', jobId: null }],
-  });
-  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
-
+  const sent = await post(editPath, editor, request);
+  expect(sent.status).toBe(200);
+  expect(await sent.json()).toMatchObject({ reply: 'On it.', admissionError: 'allowance_exceeded', jobId: null });
   deps.config.defaultDailyAllowanceConfigured = false;
-  const retried = await post(confirmation, editor, {});
-  expect(retried.status).toBe(202);
-  expect(await retried.json()).toMatchObject({ admissionError: null, jobId: expect.any(String) });
-  const admittedHistory = await app.request(`${editPath}&after=${refusedHistory.nextAfter}`, {
-    headers: asUser(editor),
-  });
-  expect(await admittedHistory.json()).toMatchObject({
-    messages: [{ admissionError: null, jobId: expect.any(String) }],
-  });
+  expect(await (await post(editPath, editor, request)).json()).toMatchObject({ admissionError: 'allowance_exceeded' });
+  const history = await (await app.request(editPath, { headers: asUser(editor) })).json();
+  expect(history.messages).toMatchObject([{ admissionError: 'allowance_exceeded', jobId: null }]);
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });
 
 it('enforces the paid-provider switch before a gameplay conversation dispatch', async () => {
@@ -344,7 +345,7 @@ it('does not return a reply if the account becomes read-only during the provider
   expect(deps.db.select().from(schema.gameConversationTurns).all()).toMatchObject([{ reply: null }]);
 });
 
-it('returns replies and confirmed work after an incremental history cursor', async () => {
+it('returns replies and started work after an incremental history cursor', async () => {
   let finish!: (answer: { reply: string; proposal: typeof proposal }) => void;
   const answer = vi.fn(
     () => new Promise<{ reply: string; proposal: typeof proposal }>((resolve) => (finish = resolve)),
@@ -360,13 +361,8 @@ it('returns replies and confirmed work after an incremental history cursor', asy
   expect(sent.status).toBe(200);
   const turn = await sent.json();
   const replied = await (await app.request(`${editPath}&after=${first.nextAfter}`, { headers: asUser(editor) })).json();
-  expect(replied.messages).toMatchObject([{ id: turn.id, reply: 'Shall I queue it?', proposal }]);
-
-  expect((await post(`${path}/${turn.id}/confirm?branch=main`, editor, {})).status).toBe(202);
-  const queued = await (
-    await app.request(`${editPath}&after=${replied.nextAfter}`, { headers: asUser(editor) })
-  ).json();
-  expect(queued.messages).toMatchObject([{ id: turn.id, jobId: expect.any(String) }]);
+  expect(replied.messages).toMatchObject([{ id: turn.id, reply: 'Shall I queue it?', proposal, jobId: turn.jobId }]);
+  expect(turn.jobId).toEqual(expect.any(String));
 });
 
 it('includes an earlier turn updated between history pages without leaking another player’s turns', async () => {

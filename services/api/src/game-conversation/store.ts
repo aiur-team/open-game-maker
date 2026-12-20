@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import type { ChatAttachment } from '@ogm/contracts';
 import type { z } from 'zod';
 
 import type { ConversationAnswer } from './adapter.js';
@@ -141,9 +142,30 @@ export function saveAdmissionError(db: Db, thread: Thread, id: string, admission
     .run();
 }
 
+/** Records which chat-started job this turn asked to stop; the first answer's target stays. */
+export function saveStop(db: Db, thread: Thread, id: string, jobId: string): Turn {
+  db.update(turns)
+    .set({ stopJobId: jobId })
+    .where(and(inThread(thread), eq(turns.id, id), isNull(turns.stopJobId)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
+/** The thread's latest turn that started a job, newest first: the work "stop" means. */
+export function latestStarted(db: Db, thread: Thread): Turn | undefined {
+  return db
+    .select()
+    .from(turns)
+    .where(and(inThread(thread), isNotNull(turns.jobId)))
+    .orderBy(desc(turns.seq))
+    .limit(1)
+    .get();
+}
+
 export function presentTurn(
   turn: Turn,
   ticket: { state: string; number: number | null; url: string | null } | null = null,
+  attachments: ChatAttachment[] = [],
 ) {
   return {
     seq: turn.seq,
@@ -158,6 +180,8 @@ export function presentTurn(
       : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
+    stopJobId: turn.stopJobId,
+    attachments,
     ticket,
   };
 }

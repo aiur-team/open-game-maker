@@ -1,3 +1,4 @@
+import { Id, MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
@@ -8,49 +9,56 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
+import { readBoundedBody } from '../app/read-body.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
+import { displayName } from '../build-chat/attachments.js';
+import { carryChatImages } from '../build-chat/routes.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resourceOrigin } from '../app/browser-origins.js';
-import { ConversationAnswer, WorkProposal, type GameConversationScope } from './adapter.js';
+import { ConversationAnswer, WorkProposal, type GameConversationScope, type TurnImage } from './adapter.js';
 import { configureGameConversation } from './config.js';
-import { EditorView, creatorEditStatus, fileCreatorEdit, readRecord } from './creator-edit.js';
+import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
 import {
   beginTurn,
   claimAnswer,
   claimedSince,
   history,
+  latestStarted,
   presentTurn,
   readTurn,
   recentTurns,
   saveAdmissionError,
   saveAnswer,
   saveJob,
+  saveStop,
   threadKey,
   type Turn,
 } from './store.js';
+import { claimUploads, storeUpload, toAttachment, turnUploads, uploadBytes } from './uploads.js';
 
 export const prefix = '/api/v1';
 // The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
 export const setup = (deps: AppDeps) => configureGameConversation(deps);
 
 const path = '/games/:gameId/conversation/messages';
+const uploadsPath = '/games/:gameId/conversation/uploads';
 const scopeQuery = { branch: z.string().min(1).max(128).optional() };
 const readQuery = z.object({ ...scopeQuery, after: z.coerce.number().int().nonnegative().default(0) }).strict();
 const sendQuery = z.object(scopeQuery).strict();
 const messageBody = z
   .object({
     requestId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),
-    message: z
-      .string()
-      .max(16_000)
-      .refine((message) => message.trim().length > 0),
+    message: z.string().max(16_000),
     view: EditorView.optional(),
+    attachments: z.array(Id).min(1).max(MAX_CHAT_ATTACHMENTS).optional(),
   })
-  .strict();
+  .strict()
+  .refine((body) => body.message.trim().length > 0 || body.attachments !== undefined)
+  .refine((body) => new Set(body.attachments ?? []).size === (body.attachments?.length ?? 0));
 // Per-turn deadline (#3429): the backends' fallback and the parse retry all fit inside it.
 const TURN_TIMEOUT_MS = 60_000;
 const RECENT_TURNS = 10;
@@ -59,15 +67,20 @@ const DAY_MS = 24 * 60 * 60_000;
 // waits for that reply instead of asking the model again.
 const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+const uploadRateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+// Job states in which "stop" still has something to stop.
+const RUNNING = ['queued', 'admitted', 'filed', 'running', 'paused_budget'];
 
-function allowTurn(deps: AppDeps, userId: string) {
-  let limiter = rateByApp.get(deps);
+function limited(store: typeof rateByApp, deps: AppDeps, perMinute: number, userId: string) {
+  let limiter = store.get(deps);
   if (!limiter) {
-    limiter = createRateLimiter(60);
-    rateByApp.set(deps, limiter);
+    limiter = createRateLimiter(perMinute);
+    store.set(deps, limiter);
   }
   return limiter(userId);
 }
+const allowTurn = (deps: AppDeps, userId: string) => limited(rateByApp, deps, 60, userId);
+const allowUpload = (deps: AppDeps, userId: string) => limited(uploadRateByApp, deps, 20, userId);
 
 function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
   const deps = c.get('deps');
@@ -112,7 +125,95 @@ function requireOwner({ game, principal }: ReturnType<typeof threadFor>) {
   if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
 }
 
-const present = (deps: AppDeps, turn: Turn) => presentTurn(turn, creatorEditStatus(deps.db, turn.id));
+// A sent message in the editor can start work, so it takes the same fresh creator sign-in as the job routes.
+function requireFreshCreator(c: Context<ApiBindings>, { principal, scope }: ReturnType<typeof threadFor>) {
+  if (scope.kind !== 'edit') return;
+  if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
+  if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
+}
+
+// Thumbnails load from the blob route, which lets only the uploader, while they own the game, read them.
+const present = (deps: AppDeps, turn: Turn, origin: string) =>
+  presentTurn(
+    turn,
+    creatorEditStatus(deps.db, turn.id),
+    turnUploads(deps.db, turn.id).map((upload) => ({
+      ...toAttachment(upload),
+      url: new URL(`/blobs/sha256/${upload.blobHash.slice('sha256:'.length)}`, origin).href,
+    })),
+  );
+
+/** The work this thread's chat started that has not finished: what "stop" would stop. */
+function runningWork(deps: AppDeps, thread: ReturnType<typeof threadFor>['thread']) {
+  const turn = latestStarted(deps.db, thread);
+  if (!turn?.jobId || !turn.proposalJson) return undefined;
+  const job = deps.db
+    .select({ state: schema.jobs.state })
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, turn.jobId))
+    .get();
+  if (!job || !RUNNING.includes(job.state)) return undefined;
+  return { jobId: turn.jobId, title: WorkProposal.parse(JSON.parse(turn.proposalJson)).plan.title };
+}
+
+/**
+ * The owner's change request on main starts its work as the answer is saved (Kevin 2026-12-20: no confirm step). One
+ * job per turn: admission is keyed `chat:<turn>`, so a retry, a second process or a late resend finds the same job. A
+ * refusal (allowance, rate) stays on the turn and is said in the chat; it is not retried.
+ */
+async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn): Promise<Turn> {
+  const { deps, principal, game, scope, thread } = ctx;
+  if (
+    !turn.proposalJson ||
+    turn.jobId ||
+    turn.admissionError ||
+    scope.kind !== 'edit' ||
+    scope.branch !== 'main' ||
+    game.ownerId !== principal.userId
+  )
+    return turn;
+  if (!allowJobCreate(deps, principal.userId)) {
+    saveAdmissionError(deps.db, thread, turn.id, 'rate_limited');
+    return readTurn(deps.db, thread, turn.id)!;
+  }
+  const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
+  let jobId: string;
+  try {
+    ({ jobId } = await admit(
+      {
+        db: deps.db,
+        sqlite: deps.sqlite,
+        events: deps.events,
+        qaEnergyProbe: isEnergyProbe(c, principal.userId),
+        defaults: {
+          dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
+          creatorJobLimit: deps.config.creatorJobLimit,
+          defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
+          resetZone: deps.config.resetZoneDefault,
+        },
+      },
+      { ...proposal, gameId: thread.gameId, branchId: scope.branch, start: 'now', idempotencyKey: `chat:${turn.id}` },
+      actorFromPrincipal(principal),
+    ));
+  } catch (error) {
+    if (error instanceof AdmissionRefused) {
+      saveAdmissionError(deps.db, thread, turn.id, error.body.error);
+      return readTurn(deps.db, thread, turn.id)!;
+    }
+    // Nothing was refused: the reply stands and a resend of the message tries again on the same key.
+    deps.log({ event: 'conversation_start_error', gameId: thread.gameId, error: (error as Error).name });
+    return turn;
+  }
+  const saved = saveJob(deps.db, thread, turn.id, jobId);
+  carryChatImages(deps, {
+    jobId,
+    creatorId: principal.userId,
+    messageId: `m_${turn.id}`,
+    text: turn.message.trim() || 'Image attached.',
+    images: turnUploads(deps.db, turn.id),
+  });
+  return saved;
+}
 
 // An owner's change request on their own game's main branch files its ticket at once (no confirm step), only where
 // the host turns chat filing on: a chat answer alone never creates work (#3429); the work seam (#3432) owns filing.
@@ -135,6 +236,12 @@ async function fileOwnerEdit(
   const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
   await fileCreatorEdit(deps, game, turn, proposal.plan.title, view, resourceOrigin(deps.config, c.req.raw));
   return turn;
+}
+
+// A host with chat filing on files a ticket; every other host starts the job itself.
+async function settle(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn, view?: EditorView) {
+  if (ctx.deps.config.chatFilesEdits) return fileOwnerEdit(c, ctx, turn, view);
+  return startWork(c, ctx, turn);
 }
 
 async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promise<void> {
@@ -162,21 +269,49 @@ export default new Hono<ApiBindings>()
     const { branch, after } = parseQuery(c, readQuery);
     const { deps, thread } = threadFor(c, branch);
     const changes = history(deps.db, thread, after);
+    const origin = resourceOrigin(deps.config, c.req.raw);
     // Upsert by turn id; its original seq remains the display order.
-    const messages = changes.map(({ turn }) => present(deps, turn));
+    const messages = changes.map(({ turn }) => present(deps, turn, origin));
     return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after });
+  })
+  .post(uploadsPath, async (c) => {
+    const { branch } = parseQuery(c, sendQuery);
+    const ctx = threadFor(c, branch);
+    requireOwner(ctx);
+    requireFreshCreator(c, ctx);
+    const { deps, principal, thread } = ctx;
+    if (!allowUpload(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
+    const type = (c.req.header('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase();
+    if (!type.startsWith('image/')) throw new HttpError(415, 'unsupported_attachment_type');
+    const length = c.req.header('content-length');
+    if (length !== undefined && (!/^[0-9]+$/u.test(length) || Number(length) > MAX_IMAGE_ATTACHMENT_BYTES))
+      throw new HttpError(413, 'attachment_too_large');
+    const bytes = await readBoundedBody(c.req.raw, MAX_IMAGE_ATTACHMENT_BYTES, 'attachment_too_large');
+    if (bytes.byteLength === 0) throw new HttpError(400, 'empty_attachment');
+    const upload = await storeUpload(deps.db, deps.blobStore, thread, {
+      name: displayName(c.req.header('x-file-name'), 'image'),
+      bytes,
+    });
+    return c.json(toAttachment(upload), 201);
   })
   .post(path, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
     const ctx = threadFor(c, branch);
     requireOwner(ctx);
+    requireFreshCreator(c, ctx);
     const { deps, principal, scope, thread, adapter } = ctx;
-    const { requestId, message, view } = await parseBody(c, messageBody);
+    const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
     if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
     requireMeteredDispatch(c);
-    const turn = beginTurn(deps.db, thread, requestId, message);
-    if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
-    if (turn.reply) return c.json(present(deps, await fileOwnerEdit(c, ctx, turn, view)));
+    const origin = resourceOrigin(deps.config, c.req.raw);
+    // The turn and its images are stored together: a refused image stores no turn.
+    const turn = deps.sqlite.transaction(() => {
+      const begun = beginTurn(deps.db, thread, requestId, message);
+      if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
+      claimUploads(deps.db, thread, begun.id, attachments);
+      return begun;
+    })();
+    if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn, view), origin));
     let answering = answeringByApp.get(deps);
     if (!answering) answeringByApp.set(deps, (answering = new Map()));
     const earlier = answering.get(turn.id);
@@ -184,7 +319,7 @@ export default new Hono<ApiBindings>()
       await earlier;
       const done = readTurn(deps.db, thread, turn.id);
       if (!done?.reply) throw new HttpError(502, 'conversation_reply_unavailable');
-      return c.json(present(deps, await fileOwnerEdit(c, ctx, done, view)));
+      return c.json(present(deps, await settle(c, ctx, done, view), origin));
     }
     const cap = deps.config.gameConversationDailyTurns;
     const since = new Date(Date.now() - DAY_MS).toISOString();
@@ -203,6 +338,12 @@ export default new Hono<ApiBindings>()
     }
 
     async function answerTurn() {
+      const running = scope.kind === 'edit' ? runningWork(deps, thread) : undefined;
+      const images: TurnImage[] = [];
+      for (const upload of turnUploads(deps.db, turn.id)) {
+        const bytes = await uploadBytes(deps.blobStore, upload);
+        if (bytes) images.push({ name: upload.name, mime: upload.mime, bytes });
+      }
       let answer: z.output<typeof ConversationAnswer>;
       try {
         answer = ConversationAnswer.parse(
@@ -215,6 +356,8 @@ export default new Hono<ApiBindings>()
             sentAt: turn.sentAt,
             recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
             ...(view ? { view } : {}),
+            ...(images.length ? { images } : {}),
+            ...(running ? { running: running.title } : {}),
             signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
           }),
         );
@@ -228,50 +371,10 @@ export default new Hono<ApiBindings>()
       const current = threadFor(c, branch);
       requireOwner(current);
       if (current.thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
-      const saved = saveAnswer(deps.db, thread, turn.id, answer);
-      return c.json(present(deps, await fileOwnerEdit(c, current, saved, view)));
-    }
-  })
-  .post(`${path}/:turnId/confirm`, async (c) => {
-    const { branch } = parseQuery(c, sendQuery);
-    if (!branch) throw new HttpError(403, 'conversation_work_forbidden');
-    const { deps, principal, scope, thread } = threadFor(c, branch);
-    if (scope.kind !== 'edit' || scope.branch !== 'main') throw new HttpError(403, 'conversation_work_forbidden');
-    const turn = readTurn(deps.db, thread, c.req.param('turnId'));
-    if (!turn?.proposalJson) throw new HttpError(404, 'conversation_proposal_not_found');
-    if (turn.jobId || readRecord(deps.db, turn.id)) return c.json(present(deps, turn));
-    if (!allowJobCreate(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
-
-    const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
-    try {
-      const accepted = await admit(
-        {
-          db: deps.db,
-          sqlite: deps.sqlite,
-          events: deps.events,
-          qaEnergyProbe: isEnergyProbe(c, principal.userId),
-          defaults: {
-            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
-            creatorJobLimit: deps.config.creatorJobLimit,
-            defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
-            resetZone: deps.config.resetZoneDefault,
-          },
-        },
-        {
-          ...proposal,
-          gameId: thread.gameId,
-          branchId: scope.branch,
-          start: 'now',
-          idempotencyKey: `chat:${turn.id}`,
-        },
-        actorFromPrincipal(principal),
-      );
-      return c.json(present(deps, saveJob(deps.db, thread, turn.id, accepted.jobId)), 202);
-    } catch (error) {
-      if (error instanceof AdmissionRefused) {
-        saveAdmissionError(deps.db, thread, turn.id, error.body.error);
-        throw new HttpError(402, error.body.error);
-      }
-      throw error;
+      // A stop answer never also starts work.
+      const stopping = answer.stop === true && running !== undefined;
+      let saved = saveAnswer(deps.db, thread, turn.id, stopping ? { reply: answer.reply } : answer);
+      if (stopping) saved = saveStop(deps.db, thread, turn.id, running.jobId);
+      return c.json(present(deps, await settle(c, current, saved, view), origin));
     }
   });
