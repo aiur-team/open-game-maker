@@ -17,6 +17,6 @@
    phone-sized stage, so its sheet grows from the top while it is open (core ticket 3402). */
 .mf.mf-panel:has(.ogm-controller-editor) {
   height: auto !important;
-  max-height: calc(100svh - 20px - var(--safe-b));
-  margin-top: 10px;
+  max-height: calc(100svh - 20px - var(--safe-t) - var(--safe-b));
+  margin-top: calc(var(--safe-t) + 10px);
 }

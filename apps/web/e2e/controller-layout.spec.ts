@@ -126,7 +126,7 @@ async function pressBlock(page: Page): Promise<boolean> {
   return pressed;
 }
 
-async function freshPlayer(browser: Browser, page: Page, info: TestInfo): Promise<Page> {
+async function otherDevice(browser: Browser, page: Page, info: TestInfo): Promise<Page> {
   const context = await browser.newContext({ ...info.project.use, viewport: page.viewportSize() });
   const other = await context.newPage();
   await installControllerGame(other);
@@ -134,7 +134,7 @@ async function freshPlayer(browser: Browser, page: Page, info: TestInfo): Promis
 }
 
 for (const viewport of viewports) {
-  test(`a dragged control plays where it was dropped, per player, in ${viewport.name}`, async ({
+  test(`a dragged control plays where it was dropped and stays on this device, in ${viewport.name}`, async ({
     page,
     browser,
   }, testInfo) => {
@@ -167,11 +167,12 @@ for (const viewport of viewports) {
     await page.screenshot({ path: testInfo.outputPath(`play-moved-${viewport.name}.png`) });
     expect(await pressBlock(page)).toBe(true);
 
-    // 4. After a reload this player keeps the layout; another player still has the game's default.
+    // 4. After a reload this player keeps the layout; another device (empty storage) still has the game's default.
+    //    The layout is stored per game in this browser, like every player setting today, not per account.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
     await expectAt(page, target);
-    const other = await freshPlayer(browser, page, testInfo);
+    const other = await otherDevice(browser, page, testInfo);
     await openGame(other);
     await expectAt(other, before);
     await other.context().close();
