@@ -70,5 +70,6 @@ describe('per-seat shared recovery', () => {
 
     expect(game.owned(1)).toEqual({ p: 7, score: 3 });
     expect(game.owned(0)).toEqual({ p: 5, score: 1 });
+    expect(game.shared()).toEqual({ round: 2, boardSum: 4 });
   });
 });
