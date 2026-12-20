@@ -168,7 +168,9 @@ describe('a per-seat match that is interrupted', () => {
     expect(firstDifference(match, settled)).toBeNull();
     expectSameMatch(match);
   });
+});
 
+describe('a per-seat match whose player goes away', () => {
   it('carries on after a phone froze for a few seconds', () => {
     const match = play({ fps: [60, 60], link: HOME });
     match.run(6_000);

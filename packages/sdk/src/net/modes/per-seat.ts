@@ -580,8 +580,7 @@ export class PerSeatMode {
 
     let answer: { scope: RecoveryScope; seat?: number; snapshot?: MatchSnapshot; to?: number };
     if (rejoin || message.scope === 'shared') {
-      const { hooks } = this.options;
-      const snapshot = captureMatch(hooks, this.seats, this.rings, this.streams, this.currentTick);
+      const snapshot = captureMatch(this.options.hooks, this.seats, this.rings, this.streams, this.currentTick);
       answer = { scope: 'shared', snapshot };
     } else {
       const seat = message.seat ?? this.localSeat;
