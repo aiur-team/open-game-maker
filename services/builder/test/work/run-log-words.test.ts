@@ -18,6 +18,12 @@ describe('worker message words', () => {
     expect(messageWords('**Ready to *play***\n**The build\npassed**')).toBe('Ready to play\nThe build\npassed');
   });
 
+  it('filters tokens and host paths exposed when formatting is removed', () => {
+    expect(messageWords('Result ghp_ABC**DEFGHIJKLMNOPQRST**. Path /ho**me**/fixture/notes.md')).toBe(
+      'Result [hidden]. Path notes.md',
+    );
+  });
+
   it('reads Codex and Claude messages as plain words, keeping list items on their own lines', () => {
     const lines = [
       JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: report } }),

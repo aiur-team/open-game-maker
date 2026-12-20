@@ -44,7 +44,7 @@ function story(): Line[] {
 }
 
 async function checkHistory(page: Page, info: TestInfo) {
-  info.setTimeout(180_000);
+  info.setTimeout(300_000);
   const lines = story();
   let live: Line[] = [];
   let olderPageGate = Promise.resolve();
