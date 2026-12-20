@@ -3,7 +3,8 @@
    style block (lines 16-32), scoped to the External game screen (routes/external-game) so the short class names stay
    local. It lives in the UI library folder because ui-lint keeps shadow and blur recipes there. Colours and gradients
    point at existing tokens with the board's exact dark-theme values (`--ogm-*`, the Access board's `--access-art-*`), plain
-   alphas are `color-mix` of named colours, and the two pane edges are `--exg-*-edge` in tokens.css. */
+   alphas are `color-mix` of named colours, and the two pane edges are `--exg-*-edge` in tokens.css.
+   Font sizes are the board px times the app Text size setting. */
 .external-game {
   --night: var(--ogm-ground-night);
   --ink: var(--ogm-ink-ink);
@@ -33,7 +34,7 @@
   overflow: hidden;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
 .external-game.g button {
   font: inherit;
@@ -74,41 +75,41 @@
 .external-game .glows i:nth-child(1) {
   top: 10%;
   left: 10%;
-  background: var(--access-art-2);
+  background: var(--access-art-43);
 }
 .external-game .glows i:nth-child(2) {
   top: 16%;
   left: 92%;
-  background: var(--access-art-3);
+  background: var(--access-art-44);
 }
 .external-game .glows i:nth-child(3) {
   top: 92%;
   left: 30%;
-  background: var(--access-art-4);
+  background: var(--access-art-45);
 }
 .external-game .glows i:nth-child(4) {
   top: 86%;
   left: 88%;
-  background: var(--access-art-5);
+  background: var(--access-art-46);
 }
 
 .external-game .h1 {
-  font: 700 30px/1.1 var(--display);
+  font: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--display);
   margin: 0;
   letter-spacing: 0.005em;
 }
 .external-game .h3 {
-  font: 600 18px/1.2 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
   margin: 0;
 }
 .external-game .cap {
-  font: 800 11px/1 var(--body);
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .external-game .sub {
-  font: 600 14px/1.35 var(--body);
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
   color: var(--muted);
 }
 
@@ -177,7 +178,7 @@
   min-height: 52px;
   padding: 0 22px;
   border-radius: var(--r-pill);
-  font: 600 18px/1 var(--display);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--card-fill-hi);
@@ -188,7 +189,7 @@
 }
 .external-game .btn.sm {
   min-height: 44px;
-  font-size: 16px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
   padding: 0 16px;
 }
 .external-game .btn.info {
@@ -216,7 +217,7 @@
   height: 28px;
   padding: 0 12px;
   border-radius: 14px;
-  font: 700 13px/1 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
   border: 1px solid var(--rule);
   background: var(--card-fill-hi);
   color: var(--ink-2);
@@ -240,7 +241,7 @@
   min-width: 0;
 }
 .external-game .row .t {
-  font: 600 17px/1.2 var(--display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -350,10 +351,10 @@
   border-radius: 0 0 18px 18px;
 }
 .external-game .ex-list .row .t {
-  font-size: 15px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
 }
 .external-game .ex-value {
-  font: 700 13px/1.25 var(--body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.25 var(--body);
   color: var(--muted);
   text-align: right;
   max-width: 48%;
