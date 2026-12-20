@@ -22,6 +22,7 @@ import { discardGameDraft } from './cleanup.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
+import { budgetDefaults } from '../budget/accounts.js';
 import { AdmissionRefused } from '../jobs/admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { allowScopeStart } from '../scope/rate-limit.js';
@@ -71,11 +72,7 @@ const routes = new Hono<ApiBindings>()
           }
           if (isEnergyProbe(c, principal.userId)) throw new HttpError(409, 'qa_energy_probe_fenced');
           if (!allowScopeStart(deps, principal.userId)) throw new HttpError(429, 'scope_rate_limited');
-          const defaults = {
-            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
-            resetZone: deps.config.resetZoneDefault,
-          };
-          const settings = getBudgetSettings(deps.db, defaults);
+          const settings = getBudgetSettings(deps.db, budgetDefaults(deps));
           const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
           requireDraftTurnAllowance(deps, principal.userId, now, cap);
           const created = gameDrafts.create(deps.db, {
