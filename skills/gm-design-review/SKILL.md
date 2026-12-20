@@ -66,8 +66,8 @@ what OGM puts in it.
 - Quote and answer Kevin's latest asks, then show the [approved baseline](references/approved-rounds.md) beside the new still.
 - **Plain words, linked sources:** say what a ticket is, never a bare number (at most in parentheses); link every pack,
   tool or vendor you name to its store or source page and a preview (Kevin, 2026-11-24, 2026-11-25).
-- **Experiments get one card:** bake-off arms post no creator cards between rounds; one final side-by-side card shows
-  one option per arm with its parity score, skills and US dollar cost (subscription arms: API-equivalent est. plus the weekly window used; preference `image-model-and-bakeoff-cost`).
+- **Experiments get one card:** a bake-off posts one final side-by-side card built by `gm bakeoff table`, every arm
+  with its metrics row ([gm-bake-off](../gm-bake-off/SKILL.md)).
 - **WebKit is the Play gate:** run `gm qa review-play <exact-play-url> --storage-state <qa-state> --json` for 60 seconds at 390×844, 3× and touch; it fails a link that did not boot into its scenario. A missing or failing WebKit result is not a Play pass; Chromium is supplemental.
 - **No gameplay question without a working Play link** straight into the slice (Kevin, 2026-12-02: "'playable once
   prototype lands' means i can't weigh in on this"). Declare the slice in the game's `scenarios` (named start state,

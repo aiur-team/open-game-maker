@@ -164,6 +164,8 @@ export async function answerCommand(
   optionId: string,
   review?: CommandReview,
   expectedUserId?: string,
+  /** Receives a direct answer's response, e.g. the repair job a bug report's Approve starts. */
+  onResponse?: (response: { job_id?: string }) => void,
 ): Promise<'sent' | 'ledger-pending'> {
   const carried =
     review === undefined
@@ -175,12 +177,16 @@ export async function answerCommand(
   let ledgerPending = false;
   try {
     if (command.job_id === null) {
-      await api(`/games/${encodeURIComponent(gameId)}/commands/${encodeURIComponent(command.decision_id)}/answer`, {
-        method: 'POST',
-        reauthenticate: true,
-        ...(expectedUserId ? { expectedUserId } : {}),
-        json: { option_id: optionId, version: command.version, ...carried },
-      });
+      const response = await api<{ job_id?: string } | undefined>(
+        `/games/${encodeURIComponent(gameId)}/commands/${encodeURIComponent(command.decision_id)}/answer`,
+        {
+          method: 'POST',
+          reauthenticate: true,
+          ...(expectedUserId ? { expectedUserId } : {}),
+          json: { option_id: optionId, version: command.version, ...carried },
+        },
+      );
+      if (response && typeof response === 'object') onResponse?.(response);
     } else {
       await answerJobCommand(command.job_id, command.command_id, optionId, review, undefined, expectedUserId);
     }

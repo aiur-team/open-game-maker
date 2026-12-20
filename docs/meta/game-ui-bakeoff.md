@@ -28,8 +28,9 @@ Each arm works blind to the others: do not read another arm's branch, PR, score 
 
 ## Score
 
-Per arm: `gm design parity` (per-part deltas, SSIM), wall time, tokens; one side-by-side sheet of all six arms
-under `assets-local/review/`. Use the scored commit and its matching artifacts, not a later PR head, and compare the
+Per arm: an arm record ([gm-bake-off](../../skills/gm-bake-off/SKILL.md): model, labelled tools, time, tokens, cost)
+with its `gm design parity` result (per-part deltas, SSIM) in the trade-off line; one side-by-side card of all six
+arms from `gm bakeoff table` under `assets-local/review/`. Use the scored commit and its matching artifacts, not a later PR head, and compare the
 portrait frame under the same scorer and capture conditions. Record missing costs and capture limits rather than
 ranking incomplete or incomparable runs. The winner becomes the capability-matrix row and the `role:design` mapping
 in the open-games `.aiur/config`.

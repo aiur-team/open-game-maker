@@ -15,7 +15,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizedGrantRole } from '../artifacts/authorized-grant.js';
 import { issueGrant } from '../artifacts/grants.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { servesBuild } from '../artifacts/published.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
@@ -213,7 +213,7 @@ export default new Hono<ApiBindings>()
       c.header('Cache-Control', 'private, no-store');
       return c.json({ grant });
     }
-    if (currentPublishedBuild(deps, game.id) !== build) throw new HttpError(404, 'build_not_found');
+    if (!servesBuild(deps, game.id, build)) throw new HttpError(404, 'build_not_found');
     let complete = false;
     try {
       complete = await isComplete(buildDir(deps.config.gamesRoot, game.id, build));
@@ -239,7 +239,7 @@ export default new Hono<ApiBindings>()
         c.req.header('x-ogm-scene-grant'),
       );
       const grant =
-        build && currentPublishedBuild(c.get('deps'), game.id) === build
+        build && servesBuild(c.get('deps'), game.id, build)
           ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
               () => null,
             )
@@ -298,7 +298,7 @@ export default new Hono<ApiBindings>()
       throw new HttpError(409, 'scene_revision_changed');
     c.header('Cache-Control', 'private, no-store');
     const grant =
-      !editor && build && currentPublishedBuild(c.get('deps'), game.id) === build
+      !editor && build && servesBuild(c.get('deps'), game.id, build)
         ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
             () => null,
           )

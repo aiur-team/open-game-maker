@@ -7,7 +7,7 @@ import { buildDir, isComplete, resolveFile } from '@ogm/games-host/layout';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { currentPublishedBuild, recentlySupersededBuild } from '../artifacts/published.js';
+import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { inspectGrant } from '../artifacts/grants.js';
 import type { GameRow } from '../games/games.js';
 import { sceneGameSlugs } from './identity.js';
@@ -28,7 +28,7 @@ export async function publishedScenePool(
   token?: string,
 ): Promise<Pool> {
   if (!build) throw new HttpError(404, 'build_not_found');
-  if (currentPublishedBuild(deps, game.id) !== build) {
+  if (!servesBuild(deps, game.id, build)) {
     const grant = token ? await inspectGrant(deps, token, game.id, build) : undefined;
     if (
       !grant?.allowed ||
