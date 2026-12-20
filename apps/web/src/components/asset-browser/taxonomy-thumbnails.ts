@@ -7,6 +7,7 @@ const visualLooks = new Map([
   ['lowpoly', 'low-poly'],
   ['flat2d', '2d'],
   ['hd', 'hd'],
+  ['unknown', 'unknown'],
 ]);
 const audioKinds = new Set(['music', 'sfx', 'ambience', 'voice']);
 
@@ -81,7 +82,7 @@ export async function catalogueTaxonomyThumbnails(signal: AbortSignal): Promise<
   else signal.addEventListener('abort', abort, { once: true });
   const timeout = setTimeout(abort, 10_000);
   try {
-    const response = await fetch('/api/catalog/taxonomy/thumbnails', {
+    const response = await fetch(apiUrl('/api/catalog/taxonomy/thumbnails'), {
       credentials: 'include',
       signal: controller.signal,
     });

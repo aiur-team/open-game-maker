@@ -10,7 +10,8 @@ export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 cp "$root/ops/test/fixtures/release-note-guard/og-batch.sh" "$tmp"
 awk '/^--- og-local-ci\.sh$/ { exit } { print }' "$root/ops/patches/og-release-note-guard.patch" |
   patch --batch --fuzz=0 -p0 -d "$tmp"
-sed -i 's/\$HOME/\$OG_RELEASE_TEST_HOME/g' "$tmp/og-batch.sh"
+cp "$root/ops/patches/og-release-note-guard.sh" "$tmp"
+sed -i 's/\$HOME/\$OG_RELEASE_TEST_HOME/g' "$tmp/og-batch.sh" "$tmp/og-release-note-guard.sh"
 mkdir -p "$tmp/ogm-stack/packages/gm-cli"
 ln -s "$root/packages/gm-cli/dist" "$tmp/ogm-stack/packages/gm-cli/dist"
 
@@ -43,5 +44,28 @@ git switch -q main
 bash "$tmp/og-batch.sh" "$tmp/game" "$base" "$first" "$second" > "$tmp/log"
 assert_eq 'batch candidates: 1' "$(tail -n 1 "$tmp/log")"
 assert_grep '2: exit=1' "$tmp/log"
-assert_grep 'games/blobs/release-notes/<ticket>.json' "$tmp/og-merge-2.log"
+assert_grep 'games/blobs/release-notes/<ticket>.json' "$tmp/log"
+
+# A hand-made core bump is exempt only while its diff is limited to the pin files.
+git switch -qc bump "$base"
+mkdir -p vendor/core/abc
+printf '{}\n' | tee vendor/core.json > vendor/core/abc/core.json
+git add -A
+git commit -qm bump
+bump=$(git rev-parse HEAD)
+guard="$tmp/og-release-note-guard.sh"
+bash "$guard" "$tmp/game" "$base" "$bump" pc/core-bump-abc
+rc=0; bash "$guard" "$tmp/game" "$base" "$bump" fix/other > /dev/null || rc=$?
+assert_eq 1 "$rc"
+rc=0; bash "$guard" "$tmp/game" "$base" "$second" pc/core-bump-abc > /dev/null || rc=$?
+assert_eq 1 "$rc"
+
+# A core build that cannot run must not hold every merge, and must not pass silently. An empty file exits 0.
+: > "$tmp/empty.js"
+for helper in "$tmp/missing.js" "$tmp/empty.js"; do
+  : > "$tmp/attention"
+  HS_ATTENTION="$tmp/attention" OG_RELEASE_NOTE_HELPER="$helper" bash "$guard" "$tmp/game" "$base" "$second" aiur/2 > "$tmp/log"
+  assert_grep 'guard UNAVAILABLE' "$tmp/log"
+  assert_grep 'guard UNAVAILABLE' "$tmp/attention"
+done
 echo 'release note merge guard tests passed'

@@ -430,21 +430,20 @@ export function GamesScreen({
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
                     tile={
-                      <>
-                        <Tile
-                          game={game}
-                          sharedCover={!(landscape && game.id === selected?.id)}
-                          eager={index < FIRST_SCREEN}
-                          canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
-                          selected={false}
-                          tabIndex={nav.tabIndexFor(index)}
-                          onFocus={() => nav.focusAt(index)}
-                          onClick={() => {
-                            nav.focusAt(index);
-                            select(index);
-                          }}
-                        />
-                      </>
+                      <Tile
+                        game={game}
+                        sharedCover={!(landscape && game.id === selected?.id)}
+                        eager={index < FIRST_SCREEN}
+                        canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
+                        owned={game.ownerId === userId}
+                        selected={false}
+                        tabIndex={nav.tabIndexFor(index)}
+                        onFocus={() => nav.focusAt(index)}
+                        onClick={() => {
+                          nav.focusAt(index);
+                          select(index);
+                        }}
+                      />
                     }
                     spotlight={
                       game.id === selected?.id && selected ? (

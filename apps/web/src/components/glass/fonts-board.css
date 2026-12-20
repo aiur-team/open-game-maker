@@ -367,7 +367,7 @@
 }
 .ngf.cat .fprev .ttl {
   line-height: 1;
-  color: var(--catalogue-white);
+  color: var(--ogm-component-white);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -407,7 +407,7 @@
 }
 .ngf.cat .tabs .gb[aria-pressed='true'] {
   background: color-mix(in srgb, var(--acc) 26%, var(--ogm-component-option-catalogue-fill));
-  color: var(--catalogue-white);
+  color: var(--ogm-component-white);
   box-shadow:
     var(--soft),
     inset 0 0 0 2px var(--acc);
