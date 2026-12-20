@@ -1,10 +1,17 @@
-import { useRef, useState, type PointerEvent } from 'react';
-import { GlassButton, GlassPane } from '../Glass';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { LicenceBadge, type LicenceKind } from '../Catalogue';
 import { PreviewIcon } from './PreviewIcon';
+import './cat-board.css';
 import './map-preview.css';
 
-/** A high-resolution map image that can be enlarged with touch or buttons. */
+type Size = { width: number; height: number };
+/** The board's minimap thumbnail (CatMap.dc.html line 18). */
+const MINI: Size = { width: 96, height: 110 };
+
+/**
+ * A high-resolution map that fills the stage and can be enlarged with touch or buttons. Markup and classes are
+ * CatMap.dc.html line 18: the cover stage, the `.gf` zoom group and the `.gf` summary card with the minimap.
+ */
 export function MapPreview({
   source,
   title,
@@ -18,22 +25,43 @@ export function MapPreview({
 }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [natural, setNatural] = useState<Size>();
+  const [stage, setStage] = useState<Size>({ width: 0, height: 0 });
   const surface = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | undefined>(undefined);
-  const distance = () => {
-    const points = [...pointers.current.values()];
-    return points.length === 2 ? Math.hypot(points[0]!.x - points[1]!.x, points[0]!.y - points[1]!.y) : 0;
-  };
+
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const measure = () => setStage({ width: element.clientWidth, height: element.clientHeight });
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // At 100% the image covers the stage, as the board's map does; zoom enlarges it from there.
+  const cover = natural ? Math.max(stage.width / natural.width, stage.height / natural.height) : 0;
+  const size = (scale: number) =>
+    natural && cover
+      ? { width: natural.width * cover * scale, height: natural.height * cover * scale }
+      : { width: stage.width * scale, height: stage.height * scale };
   const bounded = (point: { x: number; y: number }, scale: number) => {
-    const x = ((surface.current?.clientWidth ?? 0) * (scale - 1)) / 2;
-    const y = ((surface.current?.clientHeight ?? 0) * (scale - 1)) / 2;
+    const shown = size(scale);
+    const x = Math.max(0, (shown.width - stage.width) / 2);
+    const y = Math.max(0, (shown.height - stage.height) / 2);
     return { x: Math.max(-x, Math.min(x, point.x)), y: Math.max(-y, Math.min(y, point.y)) };
   };
   const changeZoom = (value: number) => {
     const next = Math.max(1, Math.min(3, value));
     setZoom(next);
     setOffset((current) => bounded(current, next));
+  };
+  const distance = () => {
+    const points = [...pointers.current.values()];
+    return points.length === 2 ? Math.hypot(points[0]!.x - points[1]!.x, points[0]!.y - points[1]!.y) : 0;
   };
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if ((event.target as Element).closest('button')) return;
@@ -47,7 +75,7 @@ export function MapPreview({
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch.current && pinch.current.distance > 0 && pointers.current.size === 2) {
       changeZoom((pinch.current.zoom * distance()) / pinch.current.distance);
-    } else if (pointers.current.size === 1 && zoom > 1) {
+    } else if (pointers.current.size === 1) {
       setOffset((current) =>
         bounded({ x: current.x + event.clientX - previous.x, y: current.y + event.clientY - previous.y }, zoom),
       );
@@ -57,9 +85,25 @@ export function MapPreview({
     pointers.current.delete(event.pointerId);
     pinch.current = undefined;
   };
-  const fraction = 1 / zoom;
-  const position = (offsetValue: number, size: number) =>
-    Math.max(0, Math.min(1 - fraction, (1 - fraction) / 2 - (size ? offsetValue / (size * zoom) : 0))) * 100;
+
+  const shown = size(zoom);
+  // Clamped on every render so a resize or rotation after panning never uncovers the stage.
+  const view = bounded(offset, zoom);
+  const left = (stage.width - shown.width) / 2 + view.x;
+  const top = (stage.height - shown.height) / 2 + view.y;
+  // The minimap frame marks the part of the image the stage shows, in the 96x110 thumbnail's own cover crop.
+  const mini = natural ? Math.max(MINI.width / natural.width, MINI.height / natural.height) : 0;
+  const frame = (start: number, span: number, whole: number, image: number, box: number) => {
+    if (!whole || !mini) return { start: 0, span: 100 };
+    const drawn = image * mini;
+    const visible = Math.min(1, span / whole);
+    const from = Math.max(0, Math.min(1 - visible, -start / whole));
+    const edge = Math.max(0, Math.min(box, (box - drawn) / 2 + from * drawn));
+    const end = Math.max(0, Math.min(box, (box - drawn) / 2 + (from + visible) * drawn));
+    return { start: (edge / box) * 100, span: ((end - edge) / box) * 100 };
+  };
+  const horizontal = frame(left, stage.width, shown.width, natural?.width ?? 0, MINI.width);
+  const vertical = frame(top, stage.height, shown.height, natural?.height ?? 0, MINI.height);
   return (
     <div
       ref={surface}
@@ -73,39 +117,44 @@ export function MapPreview({
         className="ogm-map-image"
         src={source}
         alt={title}
-        style={{
-          transform: offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` : `scale(${zoom})`,
-        }}
+        onLoad={(event) =>
+          setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
+        }
+        style={{ left, top, width: shown.width || '100%', height: shown.height || '100%' }}
         draggable={false}
       />
-      <GlassPane className="ogm-map-controls">
-        <GlassButton embedded aria-label="Zoom in" onClick={() => changeZoom(zoom + 0.5)}>
+      <div className="gf ogm-map-controls">
+        <button type="button" className="fb ic" aria-label="Zoom in" onClick={() => changeZoom(zoom + 0.5)}>
           <PreviewIcon name="zoom-in" />
-        </GlassButton>
-        <GlassButton embedded aria-label="Zoom out" onClick={() => changeZoom(zoom - 0.5)}>
+        </button>
+        <button type="button" className="fb ic" aria-label="Zoom out" onClick={() => changeZoom(zoom - 0.5)}>
           <PreviewIcon name="zoom-out" />
-        </GlassButton>
-      </GlassPane>
-      <GlassPane className="ogm-map-summary">
+        </button>
+      </div>
+      <div className="gf ogm-map-summary">
         <div className="ogm-map-mini">
           <img src={source} alt="" />
           <span
             aria-hidden="true"
             style={{
-              left: `${position(offset.x, surface.current?.clientWidth ?? 0)}%`,
-              top: `${position(offset.y, surface.current?.clientHeight ?? 0)}%`,
-              width: `${fraction * 100}%`,
-              height: `${fraction * 100}%`,
+              left: `${horizontal.start}%`,
+              top: `${vertical.start}%`,
+              width: `${horizontal.span}%`,
+              height: `${vertical.span}%`,
             }}
           />
         </div>
-        <div>
-          <strong>{title}</strong>
-          <small>{pack}</small>
-          {license && <LicenceBadge kind={license} />}
+        <div className="ogm-map-text">
+          <div className="h3">{title}</div>
+          <div className="sub">{pack}</div>
+          {license && (
+            <div>
+              <LicenceBadge kind={license} className="lic" />
+            </div>
+          )}
         </div>
-        <span>{Math.round(zoom * 100)}%</span>
-      </GlassPane>
+        <span className="t-num">{Math.round(zoom * 100)}%</span>
+      </div>
     </div>
   );
 }

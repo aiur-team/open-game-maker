@@ -19,6 +19,12 @@ export interface RecoveryRequest {
   seat?: number;
 }
 
+/** A `net.recovery` answer as a seat receives it; `seat` names the owner of a `seat`-scope slice. */
+export interface RecoveryAnswer extends RecoveryRequest {
+  to?: number;
+  snapshot?: string;
+}
+
 export interface RecoveryPlan {
   mode: 'replay' | 'hard';
   /** Ticks the local buffer has to replay; `undefined` means the snapshot is already at the current tick. */

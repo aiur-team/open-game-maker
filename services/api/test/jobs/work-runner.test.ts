@@ -14,6 +14,94 @@ import { asUser, installUsers, makeDeps, seedAccounts } from '../helpers.js';
 const at = '2026-12-18T10:00:00.000Z';
 const receiptFor = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
 const ticket = { key: 't0', skills: [], dependsOn: [], acceptanceCriteria: ['jumps higher'] };
+const MERGED_AT = '2026-12-18T11:00:00Z';
+
+// What Play serves: a listed game's published release, or a private game's latest main build (gameMediaBuilds).
+// Only the build's time matters to the poller, so its other rows go in with foreign keys off.
+function serve(deps: ReturnType<typeof makeDeps>, builtAt: string, via: 'release' | 'branch', publishedAt = builtAt) {
+  const build = `b_${builtAt}`;
+  deps.sqlite.pragma('foreign_keys = OFF');
+  deps.db
+    .insert(schema.builds)
+    .values({
+      id: build,
+      gameId: 'g_1',
+      branchId: 'main',
+      gitSha: 'abc',
+      sdkVersion: '1',
+      saveSchemaVersion: 1,
+      achievementCatalogHash: 'h',
+      status: 'tested',
+      artifact: 'present',
+      artifactPath: '/x',
+      createdAt: builtAt,
+    })
+    .run();
+  deps.db
+    .insert(schema.branches)
+    .values({
+      id: 'main',
+      name: 'main',
+      gitRef: 'main',
+      gameId: 'g_1',
+      status: 'active',
+      createdBy: 'u_1',
+      createdAt: at,
+    })
+    .onConflictDoNothing()
+    .run();
+  if (via === 'branch') {
+    deps.db.update(schema.branches).set({ latestBuildId: build }).where(eq(schema.branches.id, 'main')).run();
+  } else {
+    deps.db
+      .insert(schema.releases)
+      .values({
+        id: `r_${build}`,
+        gameId: 'g_1',
+        seq: Date.parse(publishedAt),
+        version: '1.0.0',
+        buildId: build,
+        snapshotId: 's',
+        gitTag: `qa-game/${build}`,
+        kind: 'publish',
+        changelogJson: '{}',
+        publishedBy: 'u_1',
+        publishedAt,
+      })
+      .run();
+    deps.db
+      .update(schema.games)
+      .set({ visibility: 'listed', publishedReleaseId: `r_${build}` })
+      .where(eq(schema.games.id, 'g_1'))
+      .run();
+  }
+  deps.sqlite.pragma('foreign_keys = ON');
+}
+
+// The runner the poller and controls read: facts per issue, and the close the GitHub runner records on read.
+function fakeRunner(deps: ReturnType<typeof makeDeps>) {
+  const facts = new Map<number, WorkFacts>();
+  const set = (issue: number, value: Partial<WorkFacts>) => {
+    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
+    // As the GitHub runner's read does: a close is recorded once, with its PR.
+    if (value.state === 'closed')
+      deps.db
+        .insert(schema.workEvents)
+        .values({ repo: 'owner/games', issue, kind: 'ticket.closed', at, detail: JSON.stringify(value.pr ?? {}) })
+        .run();
+  };
+  const runner = {
+    read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
+    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
+      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
+      return receiptFor(ref, key);
+    }),
+    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
+    start: vi.fn(),
+    file: vi.fn(),
+  } satisfies WorkRunner;
+  return { runner, set };
+}
 
 function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
   const deps = makeDeps();
@@ -80,20 +168,8 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
   installUsers(deps, [user]);
   seedAccounts(deps, [user]);
 
-  const facts = new Map<number, WorkFacts>();
-  const set = (issue: number, value: Partial<WorkFacts>) =>
-    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
+  const { runner, set } = fakeRunner(deps);
   for (const issue of tickets) set(issue, {});
-  const runner = {
-    read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
-    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
-      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
-      return receiptFor(ref, key);
-    }),
-    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
-    start: vi.fn(),
-    file: vi.fn(),
-  } satisfies WorkRunner;
   const lifecycle = {
     db: deps.db,
     sqlite: deps.sqlite,
@@ -118,8 +194,8 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
 
 // `GET /api/v1/jobs/:id` must follow the worker without aiur: filed → running when it starts → done when it merges.
 describe('work poller', () => {
-  it('moves a filed job to running when its worker starts and to done when its PR merges', async () => {
-    const { set, poll, job } = setup('filed');
+  it('moves a filed job to running when its worker starts and to done once its merge is served', async () => {
+    const { deps, set, poll, job } = setup('filed');
 
     await poll();
     expect(job().state).toBe('filed');
@@ -128,11 +204,57 @@ describe('work poller', () => {
     await poll();
     expect(job().state).toBe('running');
 
-    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true } });
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true, mergedAt: MERGED_AT } });
+    await poll();
+    // Merged is not playable: the job waits for og-publish to serve a build containing the merge (#3432).
+    expect(job().state).toBe('running');
+
+    serve(deps, '2026-12-18T11:05:00.000Z', 'release');
     await poll();
     expect(job()).toMatchObject({ state: 'done' });
     // Nothing from aiur will settle a deferred release, so the creator's job slot frees at once.
     expect(job().releasedAt).not.toBeNull();
+  });
+
+  // Review #3: a build made before the merge but published after it does not contain the change.
+  it('keeps a merged job live while the served build predates the merge, even when published later', async () => {
+    const { deps, set, poll, job } = setup('running');
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true, mergedAt: MERGED_AT } });
+    serve(deps, '2026-12-18T10:30:00.000Z', 'release', '2026-12-18T11:10:00.000Z');
+    await poll();
+    expect(job().state).toBe('running');
+  });
+
+  // Review #4: a private game is never published; Play serves its latest main build.
+  it('finishes a merged job on a private game once its main build is from after the merge', async () => {
+    const { deps, set, poll, job } = setup('running');
+    set(142, { state: 'closed', outcome: 'delivered', pr: { number: 9, merged: true, mergedAt: MERGED_AT } });
+    serve(deps, '2026-12-18T10:30:00.000Z', 'branch');
+    await poll();
+    expect(job().state).toBe('running');
+    serve(deps, '2026-12-18T11:02:00.000Z', 'branch');
+    await poll();
+    expect(job().state).toBe('done');
+  });
+
+  it('uses the merge time the runner recorded at close when the ticket is no longer read', async () => {
+    const { deps, set, poll, job } = setup('running', [142, 143]);
+    deps.db
+      .insert(schema.workEvents)
+      .values({
+        repo: 'owner/games',
+        issue: 142,
+        kind: 'ticket.closed',
+        at,
+        detail: JSON.stringify({ mergedAt: MERGED_AT }),
+      })
+      .run();
+    set(142, { state: 'closed', outcome: 'delivered' });
+    await poll();
+    set(143, { state: 'closed', outcome: 'delivered' });
+    serve(deps, '2026-12-18T10:59:00.000Z', 'release');
+    await poll();
+    expect(job().state).toBe('running');
   });
 
   it('keeps a multi-ticket job running until every ticket closes, and fails it on a failed ticket', async () => {

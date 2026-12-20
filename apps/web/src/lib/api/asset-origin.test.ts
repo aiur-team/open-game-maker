@@ -68,3 +68,17 @@ it('asks for a new pass when the account changes, retrying a failure at most onc
   noteSessionUser('u2');
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
+
+// #3307: the broker reads hashed blobs from this root, so a bad value must fail the build, not every game load.
+it('takes the asset CDN root only as an https directory URL', async () => {
+  vi.stubEnv('VITE_ASSET_CDN_ROOT', '');
+  expect((await import('./origin')).assetCdnRoot).toBeUndefined();
+  vi.resetModules();
+  vi.stubEnv('VITE_ASSET_CDN_ROOT', 'https://cdn.example.test/');
+  expect((await import('./origin')).assetCdnRoot).toBe('https://cdn.example.test/');
+  for (const bad of ['http://cdn.example.test/', 'https://cdn.example.test/blobs', 'https://cdn.example.test/#a']) {
+    vi.resetModules();
+    vi.stubEnv('VITE_ASSET_CDN_ROOT', bad);
+    await expect(import('./origin')).rejects.toThrow('VITE_ASSET_CDN_ROOT');
+  }
+});

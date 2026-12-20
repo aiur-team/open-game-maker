@@ -14,7 +14,7 @@ import { decodeInputFrame, encodeInputFrame } from '../input-codec.js';
 import { interpolateState } from '../peer.js';
 import { ClockSync, StartGate, type ClockSample } from '../foundations/clock-sync.js';
 import { fold } from '../foundations/checksum.js';
-import { RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
+import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
 import { Reconstructions } from '../foundations/reconstructions.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
 import { encodeSeatState, payloadFor, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
@@ -326,7 +326,7 @@ export class PerSeatMode {
       return;
     }
     if (type === 'net.recovery') {
-      this.applyRecovery(payload as { scope: RecoveryScope; tick: number; to?: number; snapshot?: string });
+      this.applyRecovery(payload as RecoveryAnswer);
       return;
     }
     if (type === 'net.tick') {
@@ -545,7 +545,7 @@ export class PerSeatMode {
   /**
    * The arbiter answers with the state the checksum covered. A shared disagreement is about the whole state — the
    * shared sum folds every seat's words — so a shared answer is one slice per scope: the shared state and each seat's
-   * owned state, each applied by `restore` exactly as given (D-N2-6).
+   * owned state, each restored as given (D-N2-6) by every seat but the one that owns it (#3424).
    */
   private answerRecovery(message: { scope: RecoveryScope; tick: number; seat?: number }, from?: number): void {
     if (this.spectator) return;
@@ -612,9 +612,9 @@ export class PerSeatMode {
     return payloadFor(this.visibility(), requester);
   }
 
-  private applyRecovery(message: { scope: RecoveryScope; tick: number; to?: number; snapshot?: string }): void {
+  private applyRecovery(message: RecoveryAnswer): void {
     if (message.to !== undefined && message.to !== this.localSeat) return;
-    if (message.scope === 'shared' && this.primarySeat() === this.localSeat) return;
+    if ((message.scope === 'shared' ? this.primarySeat() : message.seat) === this.localSeat) return;
     this.recovery.settle(message.scope);
     const plan = this.recovery.plan(message.tick, this.currentTick);
     if (plan.mode === 'hard') this.recovery.recordResync(this.options.now());

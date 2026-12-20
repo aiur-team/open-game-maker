@@ -65,7 +65,7 @@
 .ogm-save-history-list {
   position: relative;
   border: 0;
-  background: var(--ogm-component-save-row-gloss), color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
+  background: color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
 }
 
 .ogm-save-body [data-part='slots'],

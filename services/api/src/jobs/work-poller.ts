@@ -3,6 +3,7 @@ import { schema, type Db } from '@ogm/db';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
 import { isWorkBacked } from './repo.js';
+import { servedAfterMerge } from './served-proof.js';
 import { recordedTicketAggregate, recordTerminalSnapshot } from './ticket-lifecycle.js';
 
 type Terminal = 'done' | 'failed' | 'cancelled';
@@ -19,12 +20,14 @@ const LIVE = ['filed', 'running', 'paused_budget'] as const;
 
 /**
  * Moves each filed job along from what the work runner reads back (#3428): a started ticket makes the job running,
- * and once every ticket is closed the job is done, cancelled or failed. Unchanged issues cost one conditional read.
+ * and once every ticket is closed the job is done (after its merge is published), cancelled or failed. Unchanged
+ * issues cost one conditional read.
  */
 export async function pollWork(deps: WorkPollerDeps): Promise<void> {
   const jobs = deps.db
     .select({
       id: schema.jobs.id,
+      gameId: schema.jobs.gameId,
       state: schema.jobs.state,
       repo: schema.jobs.aiurRepo,
       issue: schema.jobs.aiurIssueNumber,
@@ -45,15 +48,17 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
 
 async function pollJob(
   deps: WorkPollerDeps,
-  job: { id: string; state: string; repo: string | null; issue: number | null },
+  job: { id: string; gameId: string; state: string; repo: string | null; issue: number | null },
 ): Promise<void> {
   const linked = deps.db
     .select({ repo: schema.jobTickets.repo, issue: schema.jobTickets.issueNumber })
     .from(schema.jobTickets)
     .where(and(eq(schema.jobTickets.jobId, job.id), isNull(schema.jobTickets.terminalState)))
     .all();
-  const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, job.id)).all().length;
+  const all = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, job.id)).all();
+  const recorded = all.length;
   const refs = recorded ? linked : [{ repo: job.repo!, issue: job.issue! }];
+  const merged: string[] = [];
   let started = job.state !== 'filed';
   let failed = false;
   let legacy: Terminal | undefined;
@@ -65,6 +70,7 @@ async function pollJob(
       started = true;
     }
     if (facts.state !== 'closed') continue;
+    if (facts.pr?.mergedAt) merged.push(facts.pr.mergedAt);
     if (facts.outcome === 'failed') failed = true;
     else if (recorded)
       recordTerminalSnapshot(deps.db, job.id, ref.issue, facts.outcome === 'delivered' ? 'done' : 'cancelled');
@@ -72,7 +78,10 @@ async function pollJob(
   }
   if (failed) return deps.markTerminal(job.id, 'failed');
   const aggregate = recorded ? recordedTicketAggregate(deps.db, job.id) : legacy;
-  if (aggregate === 'done' || aggregate === 'cancelled') deps.markTerminal(job.id, aggregate);
+  if (aggregate === 'cancelled') deps.markTerminal(job.id, aggregate);
+  // Done needs delivery proof: the game serves a release published after the merge, not only a merged PR (#3432).
+  const every = recorded ? all.map((t) => ({ repo: t.repo, issue: t.issueNumber })) : refs;
+  if (aggregate === 'done' && servedAfterMerge(deps.db, job.gameId, every, merged)) deps.markTerminal(job.id, 'done');
 }
 
 export function startWorkPoller(deps: WorkPollerDeps, intervalMs = 60_000): () => void {
