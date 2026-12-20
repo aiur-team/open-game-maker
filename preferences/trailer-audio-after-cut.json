@@ -1,0 +1,15 @@
+{
+  "id": "trailer-audio-after-cut",
+  "date": "2026-12-20",
+  "quote": "i’d rather see the trailer before i weigh in on audio (now and always)",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3255#issuecomment-7881632236",
+  "scope": "all",
+  "topic": "trailer-audio-after-cut",
+  "value": "first-trailer-card-is-the-finished-cut-with-sound-audio-questions-only-after",
+  "owner_ticket": 3510,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a card asks about audio before Kevin has watched the cut is a judgement on the review round; the Executor checks the trailer ticket's first card is the finished cut with sound."
+  },
+  "status": "active"
+}
