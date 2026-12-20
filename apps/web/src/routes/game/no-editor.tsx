@@ -1,3 +1,4 @@
+import { NO_BUILD_ID } from '../../features/editor/api';
 import type { GameMetadata } from '../../features/editor/api';
 import type { GameSummary } from '../games/types';
 import { LoadingLayer } from './LoadingLayer';
@@ -14,6 +15,11 @@ export function gameUncreated(game: (GameMetadata & Pick<GameSummary, 'creationS
 /** A game being created is checked again until its editor can open. */
 export function whileCreating(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): number | false {
   return game?.creationStatus === 'creating' ? 10_000 : false;
+}
+
+/** An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
+export function untilFirstBuild(mode: 'play' | 'edit', buildId: string | undefined): number | false {
+  return mode === 'edit' && buildId === NO_BUILD_ID ? 10_000 : false;
 }
 
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */

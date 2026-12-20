@@ -4,20 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { notifyState } from '../../lib/notify/slice';
 import { editorApi, host, branchList, preview, fallbackAdmission, renderGame } from './GameScreen.preview.test.fixture';
-import { emptyScenery, plantedScenery } from './scenery-arrival.fixture';
-
-/* A no-build game with nothing in its scene shows coming soon (#3499); these scene-editor tests start from a placed path. */
-const placedPath = [
-  {
-    id: 'path',
-    kind: 'path' as const,
-    points: [
-      [0, 0, 0],
-      [1, 0, 0],
-    ] as [number, number, number][],
-    width: 1,
-  },
-];
+import { emptyScenery, placedPath, plantedScenery } from './scenery-arrival.fixture';
 
 describe('GameScreen previews', () => {
   it('mounts drafts through authenticated frame assets', async () => {

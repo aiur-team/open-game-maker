@@ -106,7 +106,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage, whileCreating } from './no-editor';
+import { gameUncreated, NoEditorStage, untilFirstBuild, whileCreating } from './no-editor';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -342,8 +342,7 @@ export function GameScreen({
     queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
     /* An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
-    refetchInterval: (query) =>
-      mode === 'edit' && query.state.data?.snapshot.buildId === NO_BUILD_ID ? 10_000 : false,
+    refetchInterval: (query) => untilFirstBuild(mode, query.state.data?.snapshot.buildId),
     ...(publishedSlice ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
@@ -687,16 +686,8 @@ export function GameScreen({
       ? (stage.data?.stage ?? undefined)
       : undefined;
   /* Kevin 2026-12-20 (#3499): a game with nothing to edit yet (no build, preview, stage or scenery) shows coming soon. */
-  const noEditor =
-    uncreated ||
-    (mode === 'edit' &&
-      noBuild &&
-      !waitingForPreview &&
-      !activePreview &&
-      !waitingForStage &&
-      !activeStage &&
-      scenerySource.isSuccess &&
-      !hasScenery);
+  const bareNoBuild = noBuild && !waitingForPreview && !activePreview && !waitingForStage && !activeStage;
+  const noEditor = uncreated || (mode === 'edit' && bareNoBuild && scenerySource.isSuccess && !hasScenery);
   const wasmRuntime = linkedSnapshot
     ? linkedSnapshot.wasmRuntime
     : activeStage
@@ -2115,14 +2106,7 @@ export function GameScreen({
       (mode === 'edit' &&
         (gameShown ||
           noEditor ||
-          (noBuild &&
-            !waitingForPreview &&
-            !waitingForStage &&
-            !waitingForScenery &&
-            !activePreview &&
-            !activeStage &&
-            !scenerySource.isPending &&
-            frameState.bridgeState === 'ready'))),
+          (bareNoBuild && !waitingForScenery && !scenerySource.isPending && frameState.bridgeState === 'ready'))),
   });
   const { reportFault, reportRestoreError } = usePlayTelemetry({
     gameId,
