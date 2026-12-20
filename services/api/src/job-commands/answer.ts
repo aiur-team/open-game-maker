@@ -10,7 +10,7 @@ import { isDesignJob, latestForCommand, tryRecordDesignDecision } from '../desig
 import { reviewDecisionFields, reviewProblem } from '../reviews/review-answer.js';
 import { jobTitle, tryRecordReview } from '../reviews/store.js';
 import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
-import { correctAnswer } from './correction.js';
+import { correctAnswer, linkedFor } from './correction.js';
 import { commandRuntime } from './runtime.js';
 import { withJobRoundDelivery } from './round-delivery.js';
 
@@ -185,7 +185,7 @@ export async function answerCommand(input: AnswerInput): Promise<AnswerOutcome> 
 async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   const { deps, job, row, optionId } = input;
   const command = parseCommand(row);
-  if (command === null || command.decision_id === '' || command.version === undefined || job.aiur === null) {
+  if (command === null || command.decision_id === '' || command.version === undefined || !linkedFor(job, command)) {
     return { kind: 'not_linked' };
   }
   const draft = job.jobId.startsWith('draft:');
@@ -211,7 +211,6 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     if (standing === optionId) return { kind: 'answered', decisionId: command.decision_id, optionId };
     if (draft || command.option_id === undefined) return { kind: 'conflict', status: 'answered' };
     if (!design) {
-      const job = input.job as typeof input.job & { aiur: NonNullable<typeof input.job.aiur> };
       if (!(await correctAnswer(deps, job, row, command, optionId))) return { kind: 'client_unavailable' };
       recordReviewOf(input, command, optionId);
       return { kind: 'superseded', decisionId: command.decision_id, optionId, supersedes: null };
@@ -233,6 +232,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     };
   }
 
+  if (!job.aiur) return { kind: 'not_linked' };
   const client = await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
   if (!client) return { kind: 'client_unavailable' };
   const commandId = command.command_id ?? row.id;

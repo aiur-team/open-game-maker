@@ -1,9 +1,11 @@
 import type { BlobStore } from '@ogm/blob-store';
+import type { WorkRunner } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
 import type { LogLine } from '../app/types.js';
 import type { AiurClientResolver, ChatJobDirectory } from '../app/registry.js';
 import { inWorkspace, messageAttachments, mirrorText, readBlob, type AttachmentRow } from './attachments.js';
+import { mirrorChannel } from './mirror-channel.js';
 import { getChatRow, insertChatRow, markMirror, pendingMirrors } from './store.js';
 
 export const MIRROR_FAILED_TEXT = "Your message didn't reach the builder; try again.";
@@ -12,6 +14,7 @@ export type MirrorDeps = {
   sqlite: Sqlite;
   jobs: () => ChatJobDirectory | null;
   clientFor: () => AiurClientResolver | null;
+  runner?: () => WorkRunner | null;
   blobStore: BlobStore;
   publish: (jobId: string) => void;
   log: (line: LogLine) => void;
@@ -33,7 +36,8 @@ const defaultSleep = (ms: number) =>
     setTimeout(resolve, ms).unref();
   });
 
-// Creator rows are stored before this runs; aiur being down never blocks a post. aiur's `message_id` makes resends safe.
+// Creator rows are stored before this runs; a worker being down never blocks a post. The row id is the message key, so
+// a resend is answered from the first one's receipt (aiur's `message_id`, the runner's keyed write).
 export function createMirror(deps: MirrorDeps): Mirror {
   const sleep = deps.sleep ?? defaultSleep;
   const attempts = deps.attempts ?? 5;
@@ -57,11 +61,8 @@ export function createMirror(deps: MirrorDeps): Mirror {
     const row = getChatRow(deps.sqlite, id);
     if (row === null || row.mirrorState !== 'pending') return true;
     const job = await deps.jobs()?.get(row.jobId);
-    if (!job?.aiur) return false;
-    const resolveClient = deps.clientFor();
-    if (!resolveClient) return false;
-    const client = await resolveClient(job.aiur.daemonSlug);
-    if (!client) return false;
+    const target = job ? await mirrorChannel(deps, job) : null;
+    if (!target) return false;
     let attachments = messageAttachments(deps.sqlite, row.id);
     if (!attachments.length && row.kind === 'image' && row.mediaHash) {
       attachments = [
@@ -82,9 +83,9 @@ export function createMirror(deps: MirrorDeps): Mirror {
     const placed = attachments.length > 0 && (await inWorkspace(deps.sqlite, row.jobId, attachments));
     const images = [];
     for (const item of attachments) {
-      if (item.kind !== 'image') continue;
+      if (item.kind !== 'image' || !target.images) continue;
       const bytes = await readBlob(deps.blobStore, item.blobHash);
-      if (!bytes) return fail(row, job.aiur.ticket);
+      if (!bytes) return fail(row, target.ticket);
       images.push({ name: item.name, mime_type: item.mime, data: bytes.toString('base64') });
     }
     const message = attachments.length > 0 ? await mirrorText(row.text, attachments, deps, placed) : row.text;
@@ -92,9 +93,7 @@ export function createMirror(deps: MirrorDeps): Mirror {
 
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
-        const signal = AbortSignal.timeout(requestTimeoutMs);
-        if (images.length) await client.message(job.aiur.ticket, message, row.id, signal, images);
-        else await client.message(job.aiur.ticket, message, row.id, signal);
+        await target.send(message, row.id, AbortSignal.timeout(requestTimeoutMs), images);
         markMirror(deps.sqlite, id, 'sent');
         return true;
       } catch (error) {
@@ -108,7 +107,7 @@ export function createMirror(deps: MirrorDeps): Mirror {
         if (attempt < attempts - 1) await sleep(backoff(attempt));
       }
     }
-    return fail(row, job.aiur.ticket);
+    return fail(row, target.ticket);
   }
 
   function mirror(id: string): Promise<void> {

@@ -20,3 +20,21 @@ it('lists a ticket’s app messages behind the internal token only', async () =>
   expect((await app.request(url)).status).toBe(401);
   expect((await app.request(`${url}&x=1`, { headers: { 'x-ogm-internal': INTERNAL_TOKEN } })).status).toBe(400);
 });
+
+// Posting the pointer only delivers a message; the worker's read is what consumes it, once (#3432).
+it('records a message as consumed on the first worker read only', async () => {
+  const deps = makeDeps();
+  const events = createWorkEventLog(deps.db);
+  const ref = { repo: 'owner/games', issue: 142 };
+  events.record(ref, 'message.posted', { key: 'turn-7', text: 'Make it blue' });
+  expect(events.list(ref, 'message.consumed')).toEqual([]);
+  const { app } = await makeApp(deps);
+  const read = () =>
+    app.request('/internal/work/messages?repo=owner/games&issue=142', {
+      headers: { 'x-ogm-internal': INTERNAL_TOKEN },
+    });
+
+  await read();
+  await read();
+  expect(events.list(ref, 'message.consumed').map(({ detail }) => detail.key)).toEqual(['turn-7']);
+});

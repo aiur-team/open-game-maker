@@ -18,7 +18,7 @@ import { countSavesAboveSchema } from '../saves/store.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
 import { checkPublishRights, RightsCheckUnavailable } from './rights.js';
 import { buildRetention, collectBuildArtifact } from './gc.js';
-import { currentPublishedBuild, publishedBuilds } from '../artifacts/published.js';
+import { currentPublishedBuild, publishedBuilds, servesBuild } from '../artifacts/published.js';
 import { issueGrant } from '../artifacts/grants.js';
 import {
   ReleaseError,
@@ -215,7 +215,7 @@ const routes = new Hono<ApiBindings>()
     const buildId = c.req.param('buildId');
     const inspector = principal.platformRole !== 'none' || isCurrentGameEditor(c.get('deps'), game, principal);
     const build = getBuild(c.get('deps'), game.id, buildId);
-    if (!build || (!inspector && currentPublishedBuild(c.get('deps'), game.id) !== buildId))
+    if (!build || (!inspector && !servesBuild(c.get('deps'), game.id, buildId)))
       throw new HttpError(404, 'build_not_found');
     return c.json({ id: build.id, gitSha: build.gitSha, status: build.status });
   })

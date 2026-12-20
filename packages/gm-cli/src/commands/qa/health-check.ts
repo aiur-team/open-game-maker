@@ -23,7 +23,9 @@ import {
   dragHealthStick,
   expectedHealthHttpError,
   healthCaptureFrame,
+  healthChromiumArgs,
   healthFrameReady,
+  healthFreshSignInPath,
   healthMenuError,
   healthAssetFailure,
   healthResource,
@@ -33,6 +35,7 @@ import {
   recordCaptureInterval,
   capturesStarved,
   redactHealthText,
+  USER_AGENTS,
   type CaptureInterval,
 } from '../../qa-health-check.js';
 import { readEnvFile } from '../publish/index.js';
@@ -48,13 +51,6 @@ import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
 import { samplePlayFrames } from '../../qa-play-frame-rate.js';
 import { measureScopedConcurrentFrames, sampleCanvasFrames } from '../../qa-concurrent-frame-control.js';
-
-const USER_AGENTS = {
-  iphone:
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
-  android:
-    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-} as const;
 
 type Device = keyof typeof USER_AGENTS;
 
@@ -274,17 +270,16 @@ export const command: GmCommand = {
       try {
         let dns: Awaited<ReturnType<typeof healthChromiumDns>> | undefined;
         if (device === 'android' && new URL(app).hostname !== new URL(games).hostname) {
-          try {
-            dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS');
-          } catch {
+          dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS').catch(() => {
             throw new Error('public games host DNS unavailable');
-          }
+          });
         }
         gamesHostMapping = dns?.mapping;
+        const browserArgs = healthChromiumArgs(ctx.config.verifySoftwareGl, dns?.args);
         const launch =
           device === 'iphone'
             ? verify.launchWebkit()
-            : verify.launch(ctx.config.verifySoftwareGl, false, true, dns?.args);
+            : verify.launch(ctx.config.verifySoftwareGl, false, true, browserArgs);
         try {
           browser = await bounded(launch, 30_000, 'browser launch');
         } catch (error) {
@@ -484,13 +479,7 @@ export const command: GmCommand = {
               recorded.method === 'GET' &&
               status === 401 &&
               deniedUrl.origin === app &&
-              [
-                '/api/v1/me/core-commands',
-                '/api/v1/me/executor/thread',
-                '/api/v1/jobs',
-                '/api/v1/energy',
-                `/api/v1/games/${gameId}/commands`,
-              ].includes(deniedUrl.pathname)
+              healthFreshSignInPath(deniedUrl.pathname, gameId)
             ) {
               responseReadings.push(
                 bounded(response.json(), 2_000, 'denial body')
@@ -604,7 +593,7 @@ export const command: GmCommand = {
                         runtimeDir: ctx.config.runtimeDir,
                         device,
                         software: ctx.config.verifySoftwareGl,
-                        dnsArgs: dns?.args,
+                        dnsArgs: browserArgs,
                         singleBrowser: ctx.env?.OGM_QA_SINGLE_BROWSER === '1',
                       },
                       () => canvas.evaluate(sampleCanvasFrames),

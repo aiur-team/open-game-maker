@@ -14,7 +14,8 @@ anything from scratch, and say in the workpad what you checked (preference `reso
   For normal work, try preferred, in-use, available, then deprioritized tools. Try in-bake-off candidates within
   the linked trial. The current control remains the default while the trial is open.
   Record each reviewed arm's Like as **preferred** or Dislike as **deprioritized**, with
-  `feedback: "<his words>" (<date>, card <key>)` on its catalog line. Update the matching routing row with the winner.
+  `feedback: "<his words>" (<date>, card <key>)` and the arm's metrics row from `gm bakeoff table`
+  ([gm-bake-off](../../gm-bake-off/SKILL.md)) on its catalog line. Update the matching routing row with the winner.
   If no arm wins, keep the control first and record the feedback and result.
 - **Before adopting:** recheck licence and activity on the repo; a new dependency under 1,000 stars needs the exception
   named in the PR (AGENTS.md). No account, purchase or provider key without the Executor (spend and licence rules hold).

@@ -357,7 +357,6 @@
 }
 
 /* Resolve the slider fill on the input where its current value is defined. */
-.ogm-animation-controls .ogm-glass-slider,
 .ogm-animation-preview.compact .ogm-glass-slider,
 .ogm-model-controls .ogm-glass-slider {
   --catalogue-slider-track: linear-gradient(

@@ -400,6 +400,7 @@ welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), sli
 | `SettingsGithubOff` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
 | `ExportMore` | Handheld | Kevin 12-14: AccessEntry kept; links redirect to it |
 | `ChatB` | Open choices | Kevin 12-14: ChatA kept; links redirect to it |
+| `SupportedGames1384` | Games | Kevin 12-16: no separate supported-games concept; imported games are ordinary library games (ImportedGame1384R2, #3403) |
 | `ReportReviewSent` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
 | `ReportNeedsInfoPlayer` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
 | `ReportNeedsInfoRetry` | Review & activity | Kevin 12-18: the needs-info flow is removed; owners archive a report instead (#3386) |
