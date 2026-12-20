@@ -11,10 +11,15 @@ export function gameUncreated(game: (GameMetadata & Pick<GameSummary, 'creationS
   return game?.creationStatus === 'creating' || game?.creationStatus === 'failed';
 }
 
+/** A game being created is checked again until its editor can open. */
+export function whileCreating(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): number | false {
+  return game?.creationStatus === 'creating' ? 10_000 : false;
+}
+
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
 export function NoEditorStage({ game, gameId }: { game: Parameters<typeof LoadingLayer>[0]['game']; gameId: string }) {
   return (
-    <div className="game-stage-area">
+    <div className="game-stage-area" data-edit-frame="">
       <div className="game-stage">
         <LoadingLayer comingSoon game={game} gameId={gameId} />
       </div>

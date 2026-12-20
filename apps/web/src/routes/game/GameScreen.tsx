@@ -106,7 +106,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage } from './no-editor';
+import { gameUncreated, NoEditorStage, whileCreating } from './no-editor';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -227,6 +227,7 @@ export function GameScreen({
     enabled: gameId !== '',
     // Entry waits for fresh access data even when the last visit left a fresh cache entry.
     refetchOnMount: 'always',
+    refetchInterval: (query) => whileCreating(query.state.data),
   });
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
@@ -637,10 +638,11 @@ export function GameScreen({
     setAutoRetried(true);
     setFrameAttempt((attempt) => attempt + 1);
   }, [autoRetrying]);
+  const noEditor = mode === 'edit' && gameUncreated(game.data);
   const stage = useQuery({
     queryKey: ['editor-stage', gameId, jobBranch],
     queryFn: () => getEditorStage(gameId, jobBranch),
-    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview && !gameUncreated(game.data),
+    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview && !noEditor,
     refetchInterval: 60_000,
     retry: false,
   });
@@ -723,7 +725,6 @@ export function GameScreen({
           : undefined,
     [activePreview?.buildId, previewDesign.data, noBuild, activeSnapshot],
   );
-  const noEditor = mode === 'edit' && gameUncreated(game.data);
   const previewSource = noBuild && !activePreview && !activeStage ? scenerySource.data : undefined;
   const previewSourceError = noBuild && !activePreview && !activeStage && scenerySource.isError;
   const published = pinnedSnapshot

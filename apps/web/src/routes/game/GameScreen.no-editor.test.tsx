@@ -1,5 +1,5 @@
-import { waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
 import { editorApi, preview, renderGame } from './GameScreen.preview.test.fixture';
 
@@ -42,6 +42,35 @@ describe('GameScreen editor for a game with no editor yet', () => {
       expect(editorApi.getEditorStage).not.toHaveBeenCalled();
     });
   }
+  it('opens the editor once a game being created is ready', async () => {
+    noBuildGame({ creationStatus: 'creating' });
+    editorApi.getScenerySource.mockResolvedValue({ scene: emptyScene, assets: [] });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const view = renderGame('/g/game?mode=edit');
+      await expectComingSoon(view.container);
+      editorApi.getGame.mockResolvedValue({
+        id: 'game',
+        title: 'QA Review',
+        canEdit: true,
+        ownerId: 'owner',
+        creationStatus: 'ready',
+      });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
+      expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 20_000);
+  /* Play has no coming-soon state: a game without a build still reports that it cannot load. */
+  it('keeps the load error in play for a game whose creation failed', async () => {
+    noBuildGame({ creationStatus: 'failed' });
+    editorApi.getScenerySource.mockRejectedValue(new ApiError(404, { error: 'scenery_source_unavailable' }));
+    const view = renderGame('/g/game');
+    await waitFor(() => expect(view.container.querySelector('.screen-error')).not.toBeNull(), { timeout: 8_000 });
+    expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+  });
   /* An empty scene still takes terrain, lighting and placement requests, so a created game keeps its editor. */
   it('still opens the scene editor for a created game without a build', async () => {
     noBuildGame({ creationStatus: 'ready' });
