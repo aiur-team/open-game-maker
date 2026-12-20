@@ -29,7 +29,7 @@ export function createTicketConversationReader(token: string, fetcher: typeof fe
     );
     if (!(games.length === 1 ? slugs.includes(games[0]!) : games.length === 0 && owned))
       throw new HttpError(404, 'ticket_not_found');
-    const messages: { text: string; at?: string }[] = [];
+    const messages: { id?: string; text: string; at?: string }[] = [];
     for (let page = 1; ; page += 1) {
       const rows = await readJson(`${path}/comments?per_page=100&page=${page}`, 'ticket_conversation_unavailable');
       if (!Array.isArray(rows)) throw new HttpError(503, 'ticket_conversation_unavailable');
@@ -39,6 +39,7 @@ export function createTicketConversationReader(token: string, fetcher: typeof fe
         const agent = /<!--\s*aiur:agent-authored\s*-->/i.test(row.body) || /^## Agent Workpad\s*$/m.test(row.body);
         if (!shared && !(agent && ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(row.author_association))) continue;
         messages.push({
+          ...(typeof row.id === 'number' || typeof row.id === 'string' ? { id: `comment:${row.id}` } : {}),
           text: row.body.replace(/<!--\s*(?:gm:creator-visible|aiur:agent-authored)\s*-->/gi, '').trim(),
           ...(typeof row.updated_at === 'string'
             ? { at: row.updated_at }

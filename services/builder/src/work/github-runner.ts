@@ -1,5 +1,5 @@
 import { request as octokitRequest } from '@octokit/request';
-import type { WorkEventKind, WorkFacts, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
+import type { WorkEventKind, WorkFacts, WorkLogEntry, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
 
 import { OutcomeUnknownError, type GitHubRequest, type GitHubResponse, type IssuesClient } from '../github/issues.js';
 import type { WorkEvent } from './events.js';
@@ -26,6 +26,8 @@ export type GitHubWorkRunnerDeps = {
   issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
   request: GitHubRequest;
   events?: WorkEventLog;
+  /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
+  history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -140,6 +142,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   }
 
   return {
+    ...(deps.history ? { history: deps.history } : {}),
     file: (input) => fileOnce(deps, input),
 
     start: (ref, key) =>
