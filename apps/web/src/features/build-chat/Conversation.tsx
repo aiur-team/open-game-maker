@@ -27,6 +27,15 @@ export function Conversation({
     const list = log.current;
     if (list && pinned.current) list.scrollTop = list.scrollHeight;
   });
+  useEffect(() => {
+    const list = log.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(() => {
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+    });
+    resize.observe(list);
+    return () => resize.disconnect();
+  }, []);
 
   return (
     <>

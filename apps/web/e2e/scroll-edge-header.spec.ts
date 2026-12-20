@@ -11,7 +11,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 for (const { name, path, header } of [
   { name: 'New Game Look', path: '/new?test&step=family', header: '.new-game-head' },
   { name: 'Fonts', path: '/new?test&step=fonts', header: '.ngf .top' },
-  { name: 'external game', path: '/all/game/g1/source', header: '.external-head' },
+  { name: 'external game', path: '/all/game/g1/source', header: '.external-game .top' },
 ]) {
   test(`${name} keeps the title and Back above the studio blur`, async ({ page }) => {
     await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
@@ -79,10 +79,7 @@ for (const { name, path, header } of [
       await expect(title).toBeVisible();
       await expect(back).toBeVisible();
       if (name === 'external game') {
-        await expect(page.getByText('Update available', { exact: true })).toBeVisible();
-        // The board has no studio logo here; on a phone it sat over Back and the title (#3274).
-        await expect(page.locator('.studio-logo')).toBeHidden();
-        await page.evaluate(() => window.scrollTo(0, 18));
+        await scrollExternalContent(page);
       } else {
         const scroll = page.locator(name === 'Fonts' ? '.ngf-body' : '.new-game-body');
         await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
@@ -91,21 +88,45 @@ for (const { name, path, header } of [
       }
       for (const safeTop of ['0px', '44px']) {
         await page.evaluate((value) => document.documentElement.style.setProperty('--safe-t', value), safeTop);
-        await expectAboveStudioEdge(page, title);
-        await expectAboveStudioEdge(page, back);
-      }
-      if (name === 'external game') {
-        await page.evaluate(() => {
-          document.querySelector<HTMLElement>('.external-game')!.style.paddingBottom = '500px';
-          window.scrollTo(0, 180);
-        });
-        await expect(nav).not.toBeInViewport();
-        await expect(page.locator('.studio-scroll-edge')).toBeVisible();
+        if (name === 'external game') {
+          await expectExternalHeaderSafe(page, title, back, Number.parseInt(safeTop, 10));
+        } else {
+          await expectAboveStudioEdge(page, title);
+          await expectAboveStudioEdge(page, back);
+        }
       }
     }
 
     if (name === 'New Game Look') await expectGamesSpotlightEdge(page);
   });
+}
+
+async function scrollExternalContent(page: Page) {
+  await expect(page.getByText('Update Available', { exact: true })).toBeVisible();
+  // The bare board scrolls its content under its own header. Force overflow even on a tall desktop.
+  const content = page.locator('.external-game .ex-content');
+  await content.evaluate((el) => ((el as HTMLElement).style.paddingBottom = '500px'));
+  await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await content.evaluate((el) => (el.scrollTop = 180));
+  await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+}
+
+async function expectExternalHeaderSafe(page: Page, title: Locator, back: Locator, safeTop: number) {
+  for (const control of [title, back]) {
+    await expect(control).toBeVisible();
+    await expect
+      .poll(() =>
+        control.evaluate((el, inset) => {
+          const rect = el.getBoundingClientRect();
+          return rect.top >= inset && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+        }, safeTop),
+      )
+      .toBe(true);
+  }
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  // The board has no studio logo or scroll overlay; on a phone they covered the header (#3274).
+  await expect(page.locator('.studio-logo')).toBeHidden();
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
 }
 
 test('keeps a scrolled title clear after navigation without ResizeObserver', async ({ page }) => {

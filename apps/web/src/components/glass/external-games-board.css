@@ -24,6 +24,7 @@
   --r-pill: var(--ogm-radius-pill);
   --display: var(--ogm-font-display);
   --body: var(--ogm-font-body);
+  --ex-header-height: max(76px, calc(40px * var(--ogm-text-scale, 1) + 36px));
 }
 .external-game.g * {
   box-sizing: border-box;
@@ -94,8 +95,8 @@
 }
 
 .external-game .h1 {
-  font: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--display);
-  margin: 0;
+  font: 700 calc(26px * var(--ogm-text-scale, 1))/1.1 var(--display);
+  margin: 2px 0 0;
   letter-spacing: 0.005em;
 }
 .external-game .h3 {
@@ -263,9 +264,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
-  height: 76px;
-  padding: 14px 14px 0 16px;
+  top: var(--safe-t);
+  height: var(--ex-header-height);
+  padding: 14px max(14px, var(--safe-r)) 0 max(16px, var(--safe-l));
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -290,7 +291,8 @@
 /* ExternalGames.dc.html lines 16-32 */
 .external-game .ex-content {
   position: absolute;
-  inset: 82px 14px 0;
+  inset: calc(var(--safe-t) + var(--ex-header-height) + 6px) max(14px, var(--safe-r)) var(--safe-b)
+    max(14px, var(--safe-l));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -363,14 +365,49 @@
   white-space: nowrap;
 }
 
-/* Not on the phone-only board: the agent view holds the shipped Chat (thread and composer) below the top bar, and wide
-   screens keep the board's phone column centred. */
+/* The agent view holds the shared Chat below the top bar. Wide screens keep the board's phone column centred. */
 .external-game .ex-chat {
   position: absolute;
-  inset: 82px 0 0;
+  inset: calc(var(--safe-t) + var(--ex-header-height) + 6px) max(12px, var(--safe-r)) max(18px, var(--safe-b))
+    max(12px, var(--safe-l));
+}
+.external-game .ex-chat > .build-chat-chat {
+  height: 100%;
+}
+.external-game .ex-chat .build-chat-messages {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  justify-content: safe flex-end;
+}
+.external-game .ex-chat .build-chat-composer-stack {
+  flex: none;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  /* The phone board reserves an 84px slot for its imported ChatComposer. */
+  .external-game .ex-chat .build-chat-composer-stack {
+    min-height: 84px;
+    align-content: start;
+  }
 }
 .external-game .ex-content,
 .external-game .ex-chat {
   max-width: 560px;
   margin: 0 auto;
+}
+
+/* Preserve the existing short-landscape layout for the phone-only board. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .external-game {
+    --ex-header-height: max(60px, calc(40px * var(--ogm-text-scale, 1) + 20px));
+  }
+  .external-game .ex-content {
+    display: grid;
+    max-width: 1280px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .external-game .ex-content > section.sec:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }

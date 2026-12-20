@@ -174,9 +174,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
           </svg>
         </GlassOrb>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 className="h1" style={{ fontSize: 26, lineHeight: 1.1, margin: '2px 0 0' }}>
-            {selection ? 'Integrate update' : 'Source & updates'}
-          </h1>
+          <h1 className="h1">{selection ? 'Integrate update' : 'Source & updates'}</h1>
           {info && (
             <div className="sub">
               {info.title}
@@ -186,7 +184,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
         </div>
       </div>
       {info && selection ? (
-        <div className="ex-chat">
+        <div className="ex-chat external-chat">
           <Chat
             draft={{
               gameId,
@@ -194,8 +192,8 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               title: info.title,
               scopeKey: `upstream-${userId}-${selection.upstreamRevision}`,
               idempotencyKey: selection.idempotencyKey,
-              initialDraft: `Review and integrate the upstream update for ${info.upstream} from ${selection.currentRevision} to ${selection.upstreamRevision} into this existing game. Apply the gm-import-game source-review and rights-approval requirements; do not provision or register a new repository. Obtain fresh documented Executor approval for this exact revision before checking out upstream working files, copying source, or writing to GitHub. Integrate into upstream/source/, preserve local changes, verify the revision belongs to upstream history, check compatibility, and run the relevant checks. Advance the upstream revision in ogm.import-recipe.json only after a successful integration. If rights, approval, or compatibility blocks the work, report the blocker without advancing the pin.`,
             }}
+            openingRequest={openingRequest(info.upstream, selection, userId)}
             jobId={selection.jobId}
             job={selectedJob}
             heading={false}
@@ -300,6 +298,15 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
       )}
     </main>
   );
+}
+
+function openingRequest(upstream: string, selection: Selection, userId?: string) {
+  if (!userId || selection.jobId) return undefined;
+  return {
+    expectedUserId: userId,
+    summary: `Integrate upstream update ${selection.currentRevision.slice(0, 7)} → ${selection.upstreamRevision.slice(0, 7)}`,
+    text: `Review and integrate the upstream update for ${upstream} from ${selection.currentRevision} to ${selection.upstreamRevision} into this existing game. Apply the gm-import-game source-review and rights-approval requirements; do not provision or register a new repository. Obtain fresh documented Executor approval for this exact revision before checking out upstream working files, copying source, or writing to GitHub. Integrate into upstream/source/, preserve local changes, verify the revision belongs to upstream history, check compatibility, and run the relevant checks. Advance the upstream revision in ogm.import-recipe.json only after a successful integration. If rights, approval, or compatibility blocks the work, report the blocker without advancing the pin.`,
+  };
 }
 
 function SourceRows({ title, rows }: { title: string; rows: [string, string, string?][] }) {

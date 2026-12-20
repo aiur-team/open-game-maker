@@ -57,6 +57,9 @@ function requireEdit(c: Context<ApiBindings>, gameId: string) {
 const routes = new Hono<ApiBindings>()
   .post('/jobs', async (c) => {
     const principal = requirePrincipal(c, ['user']);
+    const expectedUserId = c.req.header('x-ogm-expected-user-id');
+    if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+      throw new HttpError(409, 'account_changed');
     if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
     if (!allowJobCreate(c.get('deps'), principal.userId)) throw new HttpError(429, 'rate_limited');
     const body = await parseBody(c, CreateJobRequest);
