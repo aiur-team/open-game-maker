@@ -72,6 +72,7 @@ it('drops families and family_members and keeps every game, grant, access row, a
       '20261218221916_review_task_lifecycle.sql',
       '20261219023208_work_events.sql',
       '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
     ]);
 
     expect(rows()).toEqual({

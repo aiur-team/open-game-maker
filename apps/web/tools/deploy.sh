@@ -195,10 +195,16 @@ else
 fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
 WEB_PREVIEW=0
-if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
+PRIVATE_GAME_CONVERSATION=0
+if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then
+  WEB_PREVIEW=1
+  # The private game chat (#2973) is opted in per host in web.env, and only ever on the tailnet preview.
+  PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"
+fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
   VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" \
   VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
+  VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
 else

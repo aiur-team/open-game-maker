@@ -16,7 +16,6 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import {
-  GameProvisioningOutcomeUnknown,
   createGameRow,
   findGame,
   findVisibleGame,
@@ -27,7 +26,6 @@ import {
   getGameAccess,
   isGameProvisioning,
   listGames,
-  provisionGame,
 } from './games.js';
 import { gameMedia, gameMediaBuilds, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
@@ -37,6 +35,8 @@ import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
+import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
+import { provisionWithRetry } from '../game-creation/resume.js';
 import { readQaState } from '../qa/state.js';
 import { budgetDefaults } from '../budget/accounts.js';
 import { getBudgetSettings } from '../budget/settings.js';
@@ -146,6 +146,7 @@ const createBody = z
     title: z.string().trim().min(1).max(120),
     repoVisibility: z.enum(['public', 'private']),
     logo: logoChoice.optional(),
+    draftId: z.string().min(1).optional(),
   })
   .strict();
 const patchBody = z
@@ -205,6 +206,8 @@ const routes = new Hono<ApiBindings>()
       throw new HttpError(503, 'qa_repository_not_configured');
     const result = deps.sqlite
       .transaction(() => {
+        const existing = body.draftId ? draftGame(deps.db, body.draftId, principal.userId) : undefined;
+        if (existing) return { game: existing } as const;
         const zone = getBudgetSettings(deps.db, budgetDefaults(deps)).resetZone;
         const daily = newGameDailyUsage(deps.db, principal.userId, new Date(), zone);
         if (
@@ -213,17 +216,17 @@ const routes = new Hono<ApiBindings>()
           daily.count >= deps.config.testerNewGamesPerDay
         )
           return { refusal: daily.resetsAt } as const;
-        return {
-          game: createGameRow(deps.db, {
-            ownerId: principal.userId,
-            title: body.title,
-            ...(body.logo
-              ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
-              : {}),
-            repoVisibility: body.repoVisibility,
-            repository,
-          }),
-        } as const;
+        const game = createGameRow(deps.db, {
+          ownerId: principal.userId,
+          title: body.title,
+          ...(body.logo
+            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+            : {}),
+          repoVisibility: body.repoVisibility,
+          repository,
+        });
+        if (body.draftId) attachDraftAtCreate(deps.db, body.draftId, principal.userId, game.id);
+        return { game } as const;
       })
       .immediate();
     if (result.refusal !== undefined)
@@ -237,15 +240,8 @@ const routes = new Hono<ApiBindings>()
         }),
         402,
       );
-    const game = result.game;
-    try {
-      return c.json(gameResponse(await provisionGame(deps, game)), 201);
-    } catch (error) {
-      // A transport failure can hide a successful remote commit, so keep that row for recovery.
-      if (!(error instanceof GameProvisioningOutcomeUnknown))
-        deps.db.delete(schema.games).where(eq(schema.games.id, game.id)).run();
-      throw error;
-    }
+    // A failed create keeps its row (title, art, attached answers) and names it, so it is resumed, never redone.
+    return c.json(gameResponse(await provisionWithRetry(deps, result.game), deps.db), 201);
   })
   .get('/games', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -389,7 +385,7 @@ const routes = new Hono<ApiBindings>()
         ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
         : viewerMedia;
     return directCardJson(c, cardBuilds[0]?.buildId, {
-      ...gameResponse(game),
+      ...gameResponse(game, c.get('deps').db),
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
         ownerId: game.ownerId,
@@ -422,7 +418,7 @@ const routes = new Hono<ApiBindings>()
         gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
       }),
     );
-    return c.json({ game: gameResponse(game) });
+    return c.json({ game: gameResponse(game, c.get('deps').db) });
   })
   .post('/games/:id/play', (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -535,13 +531,13 @@ const routes = new Hono<ApiBindings>()
           .run();
     });
     const updated = findGame(deps.db, game.id);
-    return c.json({ ...gameResponse(updated), creatorName: gameCreatorName(deps.db, updated) });
+    return c.json({ ...gameResponse(updated, deps.db), creatorName: gameCreatorName(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId }));
-    return c.json(gameResponse(await provisionGame(c.get('deps'), game)));
+    return c.json(gameResponse(await provisionWithRetry(c.get('deps'), game), c.get('deps').db));
   })
   .get('/internal/admin/games/prune-failed-candidates', async (c) => {
     requireCommitService(c);
