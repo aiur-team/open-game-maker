@@ -226,7 +226,7 @@ it('shows retained uncertain creates as failed setup instead of a dead game tile
   expect(screen.getByRole('button', { name: 'Castle Game: Setup failed' })).toBeDisabled();
 });
 
-it('lets the owner tap a failed setup to continue creating it (#3515)', () => {
+it('lets the owner tap a failed setup to continue creating it (#3515)', async () => {
   const game = {
     id: 'g-failed',
     ownerId: 'o',
@@ -235,10 +235,15 @@ it('lets the owner tap a failed setup to continue creating it (#3515)', () => {
     createdAt: '',
     creationStatus: 'failed' as const,
   };
+  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => undefined));
+  vi.stubGlobal('fetch', fetch);
   const onClick = vi.fn();
-  render(<Tile game={game} canResume selected={false} tabIndex={0} onClick={onClick} onFocus={vi.fn()} />);
+  render(<Tile game={game} owned selected={false} tabIndex={0} onClick={onClick} onFocus={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Castle Game: Setup failed' }));
   expect(onClick).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/games/g-failed/resume');
+  expect(await screen.findByText('Creating…')).toBeVisible();
+  vi.unstubAllGlobals();
 });
 
 // #1312: a refreshed list pointed a card at a new build's logo and the card blanked until it loaded.

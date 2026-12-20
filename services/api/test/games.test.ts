@@ -1258,27 +1258,6 @@ describe('games routes', () => {
     ]);
   });
 
-  it('keeps a failed create row so its owner can resume it (#3515)', async () => {
-    const deps = makeDeps();
-    seedUsers(deps);
-    deps.registry.creationRetryDelaysMs = [0, 0];
-    deps.registry.repoProvisioner = {
-      provision: async () => {
-        throw new Error('commit service unavailable');
-      },
-    };
-    const { app } = await makeApp(deps);
-    const failed = await createGame(app);
-    expect(failed.status).toBe(502);
-    const body = (await failed.json()) as { details: { gameId: string } };
-    expect(body).toEqual({
-      error: 'repo_provisioning_failed',
-      details: { gameId: expect.any(String), retryable: true },
-    });
-    const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
-    expect((await listed.json()).games).toMatchObject([{ id: body.details.gameId, creationStatus: 'failed' }]);
-  });
-
   it('shows a creating state while a repository is being created', async () => {
     const deps = makeDeps();
     seedUsers(deps);

@@ -161,7 +161,9 @@ describe('resumable game creation', { timeout: 60_000 }, () => {
     expect(provisioner.calls).toBe(1);
     expectOneWorkingGame(t.state());
   });
+});
 
+describe('resumable game creation: retries, operators and old games', { timeout: 60_000 }, () => {
   it('retries a short failure by itself', async () => {
     const provisioner = flaky(2, () => new Error('connection reset'));
     const t = await setup(provisioner);
