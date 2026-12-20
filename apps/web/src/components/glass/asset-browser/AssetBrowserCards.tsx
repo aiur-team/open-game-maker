@@ -3,6 +3,7 @@ import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform, LicenceBadge
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
+import './asset-browser-licence.css';
 import type {
   AssetBrowserCategory,
   AssetBrowserImage,

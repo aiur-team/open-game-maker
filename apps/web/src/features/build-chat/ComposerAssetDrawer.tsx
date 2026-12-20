@@ -8,11 +8,13 @@ export type ComposerAssetGame = { id: string; name: string; image?: string };
 
 export function ComposerAssetDrawer({
   game,
+  draftKey,
   onAttach,
   onClose,
   onUpload,
 }: {
   game?: ComposerAssetGame;
+  draftKey: string;
   onAttach(items: readonly ChatAsset[]): void;
   onClose(): void;
   onUpload?(): void;
@@ -38,7 +40,7 @@ export function ComposerAssetDrawer({
         </GlassOrb>
       </div>
       <div className="composer-asset-drawer-browser">
-        <AssetBrowser surface="drawer" game={game} onAttach={onAttach} />
+        <AssetBrowser surface="drawer" game={game} reviewDraftKey={draftKey} onAttach={onAttach} />
       </div>
     </GlassDialog>
   );
