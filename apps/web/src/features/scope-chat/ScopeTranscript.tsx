@@ -1,21 +1,27 @@
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
-import { ScopeQuickReply } from './ScopeQuickReply';
+import { Fragment } from 'react';
+import { ScopeQuickReply, ScopeSuggestions } from './ScopeQuickReply';
 import type { useScopeSession } from './useScopeSession';
 
 export function ScopeTranscript({
   scopeSession,
   canAnswerCommands,
-  planReady,
   failed,
+  suggestionBusy,
+  suggestionsDisabled,
+  onSuggestion,
 }: {
   scopeSession: ReturnType<typeof useScopeSession>;
   canAnswerCommands: boolean;
-  planReady: boolean;
   failed: boolean;
+  suggestionBusy: boolean;
+  suggestionsDisabled: boolean;
+  onSuggestion(text: string): Promise<void>;
 }) {
+  const latest = scopeSession.turns.at(-1)?.id;
   return (
     <>
-      {scopeSession.turns.map(({ id, text, who, quickReply }) =>
+      {scopeSession.turns.map(({ id, text, who, quickReply, suggestions }) =>
         quickReply ? (
           <ScopeQuickReply
             key={id}
@@ -25,24 +31,29 @@ export function ScopeTranscript({
             {...quickReply}
           />
         ) : (
-          <GlassChatMessage
-            className={`talk-message msg ${who === 'you' ? 'me' : 'a'}`}
-            key={id}
-            tone={who === 'you' ? 'self' : 'agent'}
-          >
-            {text}
-          </GlassChatMessage>
+          <Fragment key={id}>
+            <GlassChatMessage
+              className={`talk-message msg ${who === 'you' ? 'me' : 'a'}`}
+              tone={who === 'you' ? 'self' : 'agent'}
+            >
+              {text}
+            </GlassChatMessage>
+            {id === latest &&
+            who === 'builder' &&
+            suggestions?.length &&
+            !failed &&
+            !scopeSession.thinking &&
+            !scopeSession.frozen &&
+            !suggestionsDisabled ? (
+              <ScopeSuggestions suggestions={suggestions} onChoose={onSuggestion} disabled={suggestionBusy} />
+            ) : null}
+          </Fragment>
         ),
       )}
-      {!failed && (scopeSession.status === 'connecting' || scopeSession.thinking) && (
+      {!failed && (scopeSession.status === 'connecting' || scopeSession.thinking || suggestionBusy) && (
         <GlassChatStep state="working" live role="status">
           {scopeSession.status === 'connecting' ? 'Connecting…' : 'Thinking…'}
         </GlassChatStep>
-      )}
-      {planReady && (
-        <GlassChatMessage className="msg sys" tone="system">
-          Your conversation is saved. Choose Make the plan when you are ready.
-        </GlassChatMessage>
       )}
       {failed && (
         <p className="scope-error" role="alert">

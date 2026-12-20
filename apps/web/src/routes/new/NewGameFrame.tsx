@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 
-import { CatalogueIcon, GlassBoardButton, GlassBoardDots, GlassOrb, GlassStepDots } from '../../components/glass';
+import {
+  CatalogueIcon,
+  GlassBoardButton,
+  GlassBoardDots,
+  GlassOrb,
+  GlassPinnedNav,
+  GlassStepDots,
+} from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import type { StepKey } from './options';
@@ -102,6 +109,7 @@ export function NewGameFrame({
   }
   // Talk's board (NewGameChat.dc.html) is not a .cat board: it keeps its glass orb and create-tone dots.
   const talk = step === 'talk';
+  const Header = talk ? GlassPinnedNav : 'header';
   return (
     <section
       className={[
@@ -110,6 +118,7 @@ export function NewGameFrame({
         !talk && 'cat',
         (talk || RIM_STEPS.has(step)) && 'rim',
         talk && 'chat',
+        talk && 'ogm-talk-board',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -118,7 +127,7 @@ export function NewGameFrame({
       onKeyDown={canvasHeader ? activateGlassOnEnter : undefined}
     >
       <GlowBackdrop presentation="canvas" />
-      <header className={['new-game-head', canvasHeader && 'new-canvas-head', 'top'].filter(Boolean).join(' ')}>
+      <Header className={['new-game-head', canvasHeader && 'new-canvas-head', 'top'].filter(Boolean).join(' ')}>
         <div className="new-head-back">
           {talk ? (
             <GlassOrb className="new-back orb sm" size="sm" aria-label="Back" onClick={back} disabled={finishing}>
@@ -153,7 +162,7 @@ export function NewGameFrame({
             <GlassBoardDots className="new-dots" step={stepNumber} total={11} />
           </>
         )}
-      </header>
+      </Header>
       {children}
       {footer}
     </section>

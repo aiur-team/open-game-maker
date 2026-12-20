@@ -1,7 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { listSince } from '../../src/build-chat/store.js';
+import { listCommands, listSince } from '../../src/build-chat/store.js';
 import type { DraftReply } from '../../src/new-game/draft-conversation.js';
 import { DRAFT_LIMIT_TEXT, DRAFT_TURN_MAX_MICRO_USD } from '../../src/new-game/draft-budget.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
@@ -81,6 +81,38 @@ describe('ticketless New Game drafts', () => {
     expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'agreed', revision: 2 });
     expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.scope!)).toMatchObject({ title: 'Racing' });
   });
+});
+
+it('persists the agent’s short answer choices with the text question, and accepts the chosen label as chat', async () => {
+  const reply = 'Should the bakery defend against goblins in real time or turns?';
+  const options = ['Real-time', 'Turn-based', 'You pick'];
+  const { deps, app, answer, start, say, agentTexts } = await setup([
+    { reply, options },
+    { reply: 'Tell me what the village looks like.' },
+  ]);
+  const { jobId } = await start();
+  await vi.waitFor(() => expect(agentTexts(jobId)).toEqual([reply]));
+  const read = async () =>
+    (await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat/messages`, { headers })).json();
+  expect(await read()).toMatchObject({
+    messages: [
+      {
+        kind: 'text',
+        text: reply,
+        command: {
+          decision_id: '',
+          question: reply,
+          options: options.map((label, i) => ({ id: String(i + 1), label })),
+        },
+      },
+    ],
+  });
+  expect(listCommands(deps.sqlite, jobId)).toEqual([]);
+  expect((await say(jobId, 'Real-time')).status).toBe(201);
+  await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(2));
+  expect(answer.mock.calls[1]![0].turns.at(-1)).toEqual({ who: 'creator', text: 'Real-time' });
+  const history = (await read()) as { messages: { command?: unknown }[] };
+  expect(history.messages[2]?.command).toBeUndefined();
 });
 
 describe('ticketless New Game draft fences and cleanup', () => {

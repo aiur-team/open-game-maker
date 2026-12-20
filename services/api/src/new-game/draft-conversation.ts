@@ -13,6 +13,7 @@ export const DraftReply = z
   .object({
     reply: z.string().trim().min(1).max(8_000),
     scope: DraftScopeBody.optional(),
+    options: z.array(z.string().trim().min(1).max(40)).max(4).optional(),
   })
   .strict();
 export type DraftReply = z.output<typeof DraftReply>;
@@ -54,7 +55,9 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'The player approves by tapping Make the plan. Tell them it is ready when you supply a scope; never say building has started.',
     'Reconsider readiness and update the scope each turn from everything the player has said, including corrections.',
     'If a consequential gameplay detail is still missing, ask one specific question and omit the scope until it is resolved.',
-    `Answer with exactly one JSON object and nothing else: {"reply": "..."} or, when ready, {"reply": "...", ${SCOPE_SHAPE}}.`,
+    'If that question has two to four natural short answers, include them as "options": ["Real-time", "Turn-based", "You pick"].',
+    'Each option must answer the actual question in the reply, and its label must be at most 40 characters. Omit options for open-ended questions and when the plan is ready.',
+    `Answer with exactly one JSON object and nothing else: {"reply": "...", "options": ["...", "..."]} (options optional) or, when ready, {"reply": "...", ${SCOPE_SHAPE}}.`,
     '',
     'Choices the player already made:',
     JSON.stringify(choices),

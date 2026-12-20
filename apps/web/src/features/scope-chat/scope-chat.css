@@ -87,14 +87,26 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
 }
 
 .talk-log {
+  --talk-scroll-fade: var(--ogm-space-7);
+
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  /* Invert the pinned-nav mask at the scroll edge. Padding keeps the first message clear at rest. */
+  padding-top: var(--talk-scroll-fade);
   padding-bottom: 8px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  -webkit-mask:
+    var(--ogm-pinned-nav-fade) top / 100% var(--talk-scroll-fade) no-repeat,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-pinned-nav-fade) top / 100% var(--talk-scroll-fade) no-repeat,
+    var(--ogm-component-mask-gradient);
+  mask-composite: exclude;
 }
 
 .talk-log > * {

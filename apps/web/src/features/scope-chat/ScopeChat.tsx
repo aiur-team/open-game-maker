@@ -49,6 +49,7 @@ export function ScopeChat({
   const submittingRef = useRef(false);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [admissionError, setAdmissionError] = useState('');
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const budget = useQuery({
@@ -146,7 +147,18 @@ export function ScopeChat({
     scopeSession.status === 'unavailable' ||
     scopeSession.status === 'error' ||
     scopeSession.status === 'reauthenticate';
-  const planReady = Boolean(scopeSession.scope) && !scopeSession.thinking && !sending && !failed;
+  const planReady = Boolean(scopeSession.scope) && !scopeSession.thinking && !sending && !suggesting && !failed;
+  const chooseSuggestion = async (text: string) => {
+    if (sendingRef.current || submittingRef.current || scopeSession.thinking || scopeSession.frozen || failed) return;
+    sendingRef.current = true;
+    setSuggesting(true);
+    try {
+      await scopeSession.send(text);
+    } finally {
+      sendingRef.current = false;
+      setSuggesting(false);
+    }
+  };
   // One chat: the transcript, then the input bar. The bar is there from the first moment; what is typed before the
   // builder joins waits and goes out once it has (2026-12-10, Kevin: "i never even see an input").
   const conversation = (
@@ -169,10 +181,15 @@ export function ScopeChat({
           sendingRef.current = busy;
           setSending(busy);
         },
-        sendDisabled: scopeSession.frozen || submitting || Boolean(refusal) || waitingForAdmin,
+        sendDisabled: scopeSession.frozen || suggesting || submitting || Boolean(refusal) || waitingForAdmin,
       }}
     >
-      <ScopeTranscript {...{ scopeSession, canAnswerCommands, planReady, failed }} />
+      <ScopeTranscript
+        {...{ scopeSession, canAnswerCommands, failed }}
+        suggestionBusy={sending || suggesting}
+        suggestionsDisabled={submitting || Boolean(refusal) || waitingForAdmin}
+        onSuggestion={chooseSuggestion}
+      />
     </Conversation>
   );
 

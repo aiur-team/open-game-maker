@@ -14,6 +14,7 @@ import {
   markMirror,
   pendingMirrors,
   type ChatRow,
+  type StoredCommand,
 } from '../build-chat/store.js';
 import { APOLOGY } from '../game-conversation/headless.js';
 import {
@@ -91,6 +92,18 @@ function conversation(rows: ChatRow[]): DraftTurn[] {
 
 const ANSWERED = ['open', 'agreed'];
 
+/** Draft suggestions are reply text metadata, not Aiur Commands or creator decisions. */
+function replyOptions(reply: DraftReply): StoredCommand | undefined {
+  const options = [...new Set(reply.options ?? [])];
+  if (reply.scope || options.length < 2 || !reply.reply.includes('?')) return undefined;
+  return {
+    decision_id: '',
+    question: reply.reply,
+    status: 'open',
+    options: options.map((label, index) => ({ id: String(index + 1), label })),
+  };
+}
+
 async function answerDraft(deps: AppDeps, draftId: string, openingChargeId?: string): Promise<void> {
   const draft = gameDrafts.get(deps.db, draftId);
   const answerer = deps.draftConversation;
@@ -158,7 +171,14 @@ function publishDraftReply(deps: AppDeps, draftId: string, lastCreator: ChatRow 
       if (reply.scope)
         gameDrafts.agree(deps.db, draftId, { ...reply.scope, session_id: draftId, revision: latest.revision + 1 });
     }
-    const { inserted } = insertChatRow(deps.sqlite, { id, jobId, actor: 'agent', kind: 'text', text: reply.reply });
+    const { inserted } = insertChatRow(deps.sqlite, {
+      id,
+      jobId,
+      actor: 'agent',
+      kind: 'text',
+      text: reply.reply,
+      command: newest ? undefined : replyOptions(reply),
+    });
     if (inserted) getChatRuntime(deps).hub.publish(jobId);
   })();
 }

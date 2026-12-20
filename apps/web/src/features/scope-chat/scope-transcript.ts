@@ -6,10 +6,14 @@ export type ScopeTurn = {
   who: 'you' | 'builder';
   text: string;
   quickReply?: { jobId: string; command: ChatCommand };
+  suggestions?: string[];
 };
 
-export function scopeTurn({ id, actor, text, job_id: replyJobId, command }: StreamedChatMessage): ScopeTurn[] {
+export function scopeTurn({ id, actor, text, kind, job_id: replyJobId, command }: StreamedChatMessage): ScopeTurn[] {
   if (actor === 'system') return [];
+  if (actor === 'agent' && kind === 'text' && replyJobId.startsWith('draft:') && command?.decision_id === '' && text) {
+    return [{ id, who: 'builder', text, suggestions: command.options.map(({ label }) => label) }];
+  }
   // Single text choices can be answered in the interview. Media and multi-pick reviews need their review surface.
   if (
     actor === 'agent' &&

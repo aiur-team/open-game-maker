@@ -132,35 +132,24 @@ async function expectExternalHeaderSafe(page: Page, title: Locator, back: Locato
 
 test('Talk keeps its pinned headings clear on opening, scrolling and returning', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
-  const messages = Array.from({ length: 20 }, (_, index) => ({
-    id: `m_talk_${index}`,
-    job_id: 'draft:s_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
-    at: new Date(Date.UTC(2026, 11, 1, 9, index)).toISOString(),
-    actor: index % 2 ? 'agent' : 'creator',
-    kind: 'text',
-    text: `Turn ${index + 1}: Three small islands and a forest bakery will make a good first version.`,
-  }));
-  await page.route('**/api/v1/jobs/*/chat?*', (route) =>
-    route.fulfill({
-      contentType: 'text/event-stream',
-      body:
-        messages
-          .map((message, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`)
-          .slice(Number(new URL(route.request().url()).searchParams.get('since') ?? 0))
-          .join('') || ': connected\n\n',
-    }),
-  );
-  await page.route('**/api/v1/jobs/*/chat/messages*', (route) => route.fulfill({ json: { messages } }));
-  await page.goto('/new?test&step=talk');
+  await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: { source: 'off' } }));
+  const conversation = await installTalkHeaderConversation(page);
+  await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
+  const adventure = page.getByRole('button', { name: 'Adventure', exact: true });
+  await expect(adventure).toBeVisible();
+  await adventure.dispatchEvent('click');
+  await expect(adventure).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=talk'));
   const nav = page.locator('.new-game-screen > header');
   const title = nav.getByRole('heading', { name: 'Talk it through' });
   const back = nav.getByRole('button', { name: 'Back', exact: true });
   const log = page.getByRole('region', { name: 'Scope conversation' }).getByRole('log');
   const checkHeader = async (state: string) => {
     await expect(title).toBeInViewport();
+    await expect(nav).toHaveClass(/ogm-pinned-nav/);
+    await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
     const headings = await nav.getByRole('heading').all();
     for (const heading of headings) await expectAboveStudioEdge(page, heading);
     await expectAboveStudioEdge(page, back);
@@ -171,22 +160,84 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
     await page.screenshot({ path, animations: 'disabled' });
     await testInfo.attach(state, { path, contentType: 'image/png' });
   };
-  await expect(log.getByText(messages.at(-1)!.text)).toBeVisible();
+  await expect(log.getByText(conversation.opening)).toBeVisible();
   await checkHeader('opening');
+  conversation.replay();
+  await expect(log.getByText(conversation.last)).toBeVisible();
   const headerY = (await nav.boundingBox())!.y;
   await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(150);
+  await expect(log).toHaveCSS('mask-image', /linear-gradient/);
   await log.evaluate((el) => (el.scrollTop = 0));
   await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect
+    .poll(() =>
+      log.evaluate((el) => {
+        const first = el.firstElementChild!.getBoundingClientRect();
+        return first.top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop);
+      }),
+    )
+    .toBeGreaterThanOrEqual(-1);
   await log.evaluate((el) => (el.scrollTop = 150));
   await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
   expect((await nav.boundingBox())!.y).toBeCloseTo(headerY, 0);
   await checkHeader('scrolled');
   await back.click();
   await expect(page.getByRole('heading', { name: 'Logo', exact: true })).toBeVisible();
+  conversation.prepareReturn();
   await page.goBack();
-  await expect(log.getByText(messages.at(-1)!.text)).toBeVisible();
+  await expect(log.getByText(conversation.returned)).toBeVisible();
   await checkHeader('returned');
 });
+
+async function installTalkHeaderConversation(page: Page) {
+  const text = [
+    'You picked Adventure. What will players explore or accomplish in the first few minutes?',
+    'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
+    'I like the contrast between baking in daylight and defending the village at night. Should the fights be real-time or turn-based?',
+    'Real-time. Players can swing a wooden spoon or throw a stale bread roll.',
+    'That fits the cozy tone. Do both friends play at the same time?',
+    'Yes, local co-op on one screen. One can deal with goblins while the other guards the bakery.',
+    'When the goblins reach the bakery, what should happen to the players?',
+    'They steal flour from the pantry. If the pantry empties, you have to start that night again.',
+    'So surviving the night protects the ingredients. What do players do with those ingredients in daylight?',
+    'Gather berries, mill flour, make bread and sell it to the villagers. Spend the earnings on recipes.',
+    'For the first playable version, we can keep the village small and give each recipe one clear ingredient goal.',
+    'Good. Let players unlock cinnamon rolls after their first successful night.',
+    'We have the core loop: bake during the day, protect the pantry at night, then unlock a new recipe. Shall goblins get stronger each night?',
+    'Yes, but give players a short break between waves to repair the bakery door.',
+    'That sounds like a good first plan. We can build one village, two recipes, and three waves of goblins.',
+  ];
+  const returned = 'Adventure is a good start. Tell me what your players do together and what they hope to discover.';
+  let returning = false;
+  let turns = text.slice(0, 1);
+  await page.route('**/api/v1/game-drafts', (route) => {
+    turns = returning ? [returned] : text.slice(0, 1);
+    return route.fallback();
+  });
+  await page.route('**/api/v1/jobs/*/chat?*', (route) => {
+    const since = Number(new URL(route.request().url()).searchParams.get('since') ?? 0);
+    const messages = turns.map((message, index) => ({
+      id: `m_talk_${index}`,
+      job_id: 'draft:s_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
+      at: new Date(Date.UTC(2026, 11, 1, 9, index)).toISOString(),
+      actor: index % 2 ? 'creator' : 'agent',
+      kind: 'text',
+      text: message,
+    }));
+    const body = messages
+      .map((message, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`)
+      .slice(since)
+      .join('');
+    return route.fulfill({ contentType: 'text/event-stream', body: body || ': connected\n\n' });
+  });
+  return {
+    opening: text[0]!,
+    last: text.at(-1)!,
+    returned,
+    replay: () => (turns = text),
+    prepareReturn: () => (returning = true),
+  };
+}
 
 async function expectSharpTitle(page: Page, title: Locator) {
   // A backdrop-filter can paint over glyphs in WebKit even when the DOM stacking
