@@ -44,6 +44,11 @@
   gap: 8px;
 }
 
+/* Paged conversations keep the reader's position themselves when older messages are prepended. */
+.conversation-log {
+  overflow-anchor: none;
+}
+
 .build-chat-messages {
   min-height: 180px;
   max-height: min(58svh, 620px);

@@ -11,6 +11,13 @@ function scrollable(log: HTMLElement, scrollTop: number) {
   });
 }
 
+it('reserves manual anchoring for conversations that track the first message', () => {
+  const { rerender } = render(<Conversation>Message</Conversation>);
+  expect(screen.getByRole('log').classList.contains('conversation-log')).toBe(false);
+  rerender(<Conversation firstKey="first">Message</Conversation>);
+  expect(screen.getByRole('log').classList.contains('conversation-log')).toBe(true);
+});
+
 // Kevin (#2954 r3): scrolled above the latest message, a bottom-centred down arrow scrolls back to it.
 it('offers a scroll-to-latest arrow only while the latest message is out of view', () => {
   render(
