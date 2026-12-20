@@ -305,7 +305,10 @@ async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<L
       return Date.now() >= expiresAt && result.state === 'ready'
         ? { ...finishPendingRequest(deps, request, 'failed'), reason: 'storage_unavailable' }
         : request;
-    const generated = { hashes: refs.map(({ hash }) => hash), source: result.source };
+    // A broker restart can render the round again; options already shown keep their place.
+    const known = request.generated?.hashes ?? [];
+    const hashes = [...known, ...refs.slice(known.length).map(({ hash }) => hash)];
+    const generated = { hashes, source: result.source };
     const status = result.state === 'ready' ? 'ready' : 'pending';
     deps.db.update(table).set({ status, generated }).where(eq(table.id, request.id)).run();
     if (status === 'ready') return { ...request, status, generated };

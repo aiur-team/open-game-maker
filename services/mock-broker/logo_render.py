@@ -54,10 +54,10 @@ def render(req, refs, timeout, publish, *, codex_bin, codex_home, model, effort)
         env['CODEX_HOME'] = directory
         process = subprocess.Popen(command + ['-'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, text=True, env=env, cwd=directory)
-        process.stdin.write(logo_prompt(req, title))
-        process.stdin.close()
         deadline, sent = time.time() + timeout, 0
         try:
+            process.stdin.write(logo_prompt(req, title))
+            process.stdin.close()
             while sent < COUNT:
                 finished = process.poll() is not None
                 images = sorted(glob.glob(os.path.join(directory, 'generated_images', '*', '*.png')), key=os.path.getmtime)
@@ -71,6 +71,9 @@ def render(req, refs, timeout, publish, *, codex_bin, codex_home, model, effort)
                 if finished or time.time() >= deadline:
                     break
                 time.sleep(1)
+        except OSError:  # a closed pipe, a file gone mid-scan or a failed write keeps any logo already published
+            if not sent:
+                raise
         finally:
             if process.poll() is None:
                 process.kill()

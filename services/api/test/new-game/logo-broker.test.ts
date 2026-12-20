@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
-import { logoLookReferences, readLogoOptions } from '../../src/new-game/logo-broker.js';
+import { enqueueLogoRequest, logoLookReferences, readLogoOptions } from '../../src/new-game/logo-broker.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...fs, readFile: vi.fn(fs.readFile) };
+  return { ...fs, readFile: vi.fn(fs.readFile), rename: vi.fn(fs.rename) };
 });
 
 const fixture = new URL(
@@ -196,6 +196,27 @@ it('accepts whole logos one image at a time and rejects artwork cut off at the e
     expect(ready.state === 'ready' && ready.images).toHaveLength(1);
     await writeLogo(0, 64);
     expect(await readLogoOptions(workspace, 'logo')).toEqual({ state: 'failed', reason: 'invalid_image' });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+it('leaves neither the upload nor a partial request behind when queueing fails', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-enqueue-'));
+  try {
+    vi.mocked(rename).mockRejectedValueOnce(Object.assign(new Error('No space left'), { code: 'ENOSPC' }));
+    const request = {
+      id: 'logo',
+      title: 'Lantern Bay',
+      direction: {},
+      references: { paths: [], cards: [] },
+      upload: Buffer.from('png'),
+      expiresAt: Date.now() + 60_000,
+    };
+    await expect(enqueueLogoRequest(workspace, request)).rejects.toThrow('No space left');
+    // The broker deletes an upload only with its claim, so an unqueued one would stay forever.
+    expect(await readdir(join(workspace, '.gm-mock', 'uploads'))).toEqual([]);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toEqual([]);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

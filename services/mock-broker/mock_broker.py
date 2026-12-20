@@ -205,7 +205,7 @@ def generate_logos(req, refs, timeout, publish):
     """Each option is its own image, published as it finishes (core #3049); returns no single image."""
     im = image_model()
     _load('ogm_logo_render', 'logo_render.py').render(req, refs, timeout, publish, codex_bin=CODEX_BIN, codex_home=CODEX_HOME,
-                                                     model=im['model'], effort=req.get('effort', im['effort']))
+                                                     model=im['model'], effort=req.get('effort') or im['effort'])
     return None, 0.0, 'codex-cli', 'codex image_gen'
 
 def generate_openrouter(req, refs):

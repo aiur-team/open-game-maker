@@ -73,6 +73,16 @@ class LogoRender(unittest.TestCase):
             sys.exit(1)
         ''')
         self.assertEqual(self.render(one, {'title': 'Lantern Bay'})[0], 1)
+        two = self.codex('''
+            open(os.path.join(images, "a.png"), "wb").write(%(png)r)
+            open(os.path.join(images, "b.png"), "wb").write(%(png)r)
+        ''')
+        def disk_full(index, png):
+            if index:
+                raise OSError(28, 'No space left on device')
+        sent = lr.render({'title': 'Lantern Bay'}, [], 30, disk_full, codex_bin=two, codex_home=str(self.root),
+                         model='test-model', effort='low')
+        self.assertEqual(sent, 1)  # the first logo already reached the creator
         with self.assertRaisesRegex(RuntimeError, 'Codex logo render failed'):
             self.render(self.codex('sys.exit(1)\n'), {'title': 'Lantern Bay'})
         with self.assertRaisesRegex(RuntimeError, 'invalid logo title'):

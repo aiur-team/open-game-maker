@@ -151,9 +151,9 @@ export async function enqueueLogoRequest(
   await Promise.all([directory, join(workspace, inbox, 'done'), uploads].map((path) => mkdir(path, privateDirectory)));
   // The broker accepts this one workspace file beside pack art, and deletes it after the render.
   const upload = request.upload && join(await realpath(uploads), `${request.id}.png`);
-  if (upload) await writeFile(upload, request.upload!, { mode: 0o600 });
   const path = join(directory, request.id);
   try {
+    if (upload) await writeFile(upload, request.upload!, { mode: 0o600 });
     await writeFile(
       `${path}.tmp`,
       JSON.stringify({

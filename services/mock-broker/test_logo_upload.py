@@ -64,6 +64,20 @@ class LogoUploadTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in out.glob(self.request_id + '*')),
                          [self.request_id + '-0.png', self.request_id + '-1.png'])
 
+    def test_a_request_may_name_a_known_effort_and_otherwise_gets_the_host_setting(self):
+        render = mock.Mock(return_value=1)
+        with mock.patch.object(mb, '_load', return_value=mock.Mock(render=render)):
+            for effort, used in (('low', 'low'), (None, 'max')):  # the test image-model.json says max
+                mb.generate_logos({'title': 'Lantern Bay', 'effort': effort}, [], 30, None)
+                self.assertEqual(render.call_args.kwargs['effort'], used)
+        path = WS / '.gm-mock' / 'requests' / (self.request_id + '.json')
+        write(Path(str(path) + '.taken'), {'id': self.request_id, 'kind': 'new-game-logo', 'title': 'Lantern Bay',
+                                           'out': 'previews', 'refs': [], 'effort': 'low" -c x="y'})
+        with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)), mock.patch.object(mb, 'generate_logos') as logo,
+              self.assertRaisesRegex(RuntimeError, 'invalid New Game logo queue request')):
+            mb.handle(str(WS), str(path))  # it becomes a Codex -c option, so only the listed values pass
+        logo.assert_not_called()
+
     def test_dropping_a_stale_claim_also_removes_its_upload(self):
         upload = self.upload()
         claim = write(WS / '.gm-mock' / 'requests' / (self.request_id + '.json.taken'), '{}')
