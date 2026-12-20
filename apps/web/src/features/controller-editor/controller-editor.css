@@ -64,6 +64,22 @@
   align-self: center;
 }
 
+/* Each layout button keeps its 40px look but takes taps over at least 44 x 44px: a 6px gap split between neighbours
+   gives 46px across, and the switch's padding gives 44px down, so hit areas meet without overlapping. */
+.ogm-controller-presets .ogm-segment-icons {
+  gap: 6px;
+}
+
+.ogm-controller-presets .ogm-segment-icons > button {
+  position: relative;
+}
+
+.ogm-controller-presets .ogm-segment-icons > button::before {
+  content: '';
+  position: absolute;
+  inset: -2px -3px;
+}
+
 /* Layout diagrams are landscape phones: wider than the library's square glyph, inside the same round segment. */
 .ogm-controller-presets .ogm-segment-icons > button svg.ogm-controller-preset-icon {
   width: 30px;
