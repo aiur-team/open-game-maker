@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { LOGO_IMAGE_TYPES, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
@@ -39,10 +40,10 @@ const look = {
   vibe: z.string().trim().min(1).max(200).optional(),
 };
 // The creator's optional reference image, base64 in the JSON body (Kevin, 2026-12-20: "optional image upload").
-export const maxLogoImageBytes = 10 * 1024 * 1024;
+export const maxLogoImageBytes = MAX_IMAGE_ATTACHMENT_BYTES;
 const logoImage = z
   .object({
-    mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+    mime: z.enum(LOGO_IMAGE_TYPES),
     data: z
       .string()
       .max(Math.ceil(maxLogoImageBytes / 3) * 4)
@@ -221,7 +222,8 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
     });
     return request.request;
   } catch (error) {
-    const failed = finishPendingRequest(deps, request.request, 'fallback');
+    // A refused image still counts toward the hourly limit, so bad uploads cannot be retried for free.
+    const failed = finishPendingRequest(deps, request.request, error instanceof HttpError ? 'failed' : 'fallback');
     if (error instanceof HttpError) throw error;
     return { ...failed, reason: 'service_unavailable' };
   } finally {

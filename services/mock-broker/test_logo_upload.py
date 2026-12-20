@@ -1,6 +1,7 @@
 """The New Game logo queue takes the creator's own image for that request beside rights-checked pack art (core #3049)."""
 import json
 import os
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -45,6 +46,16 @@ class LogoUploadTest(unittest.TestCase):
             logo, receipt = self.handle([os.path.realpath(other)])
             self.assertIn('pack artwork or the creator upload', receipt['error'])
             logo.assert_not_called()
+
+    def test_dropping_a_stale_claim_also_removes_its_upload(self):
+        upload = self.upload()
+        claim = write(WS / '.gm-mock' / 'requests' / (self.request_id + '.json.taken'), '{}')
+        stale = time.time() - 3601
+        os.utime(claim, (stale, stale))
+        with mock.patch.object(mb, 'LOGO_WORKSPACE', os.path.realpath(WS)):
+            mb.requeue_orphans()
+        self.assertFalse(claim.exists())
+        self.assertFalse(upload.exists())
 
 
 if __name__ == '__main__':

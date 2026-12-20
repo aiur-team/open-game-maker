@@ -240,7 +240,7 @@ it('explains a malformed progress response after the logo was queued', async () 
   expect(button('Skip')).toBeEnabled();
 });
 
-it('generates the agreed Talk title using the confirmed art direction', async () => {
+it('generates the agreed Talk title using the confirmed art direction and image', async () => {
   titleAgreedInTalk = 'Lantern Hollow';
   const requests = visitLogo((_path, body) =>
     Response.json(
@@ -250,7 +250,12 @@ it('generates the agreed Talk title using the confirmed art direction', async ()
     ),
   );
   await screen.findByRole('group', { name: 'Generated logos' });
-  await describeLogo('Use copper letters');
+  const composer = document.querySelector<AiurComposer>('aiur-composer')!;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  const file = new File([new Uint8Array([137, 80, 78, 71])], 'sketch.png', { type: 'image/png' });
+  await act(async () => {
+    await composer.onSend!('Use copper letters', [{ name: file.name, file }]);
+  });
   await waitFor(() =>
     expect(
       within(screen.getByRole('group', { name: 'Generated logos' })).getAllByRole('button', { name: /^Logo option/ }),
@@ -259,9 +264,11 @@ it('generates the agreed Talk title using the confirmed art direction', async ()
   fireEvent.click(button('Next'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
-  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body?.messages).toEqual([
-    'Use copper letters',
-  ]);
+  // The new title is drawn from the confirmed round, so its reference image goes with it.
+  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body).toMatchObject({
+    messages: ['Use copper letters'],
+    image: { mime: 'image/png', data: 'iVBORw==' },
+  });
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'Lantern Hollow',
     logo: { requestId: 'retitled' },
@@ -283,6 +290,11 @@ it('sends an attached image with the description for that round only', async () 
       image: { mime: 'image/png', data: 'iVBORw==' },
     }),
   );
+  const svg = new File(['<svg/>'], 'mark.svg', { type: 'image/svg+xml' });
+  await act(async () => {
+    await expect(composer.onSend!('', [{ name: svg.name, file: svg }])).rejects.toThrow(/PNG, JPEG, WebP or GIF/);
+  });
+  expect(requests.filter(({ body }) => body?.title)).toHaveLength(2);
   fireEvent.click(button('Generate'));
   await waitFor(() => expect(requests.filter(({ body }) => body?.title)).toHaveLength(3));
   expect(requests.filter(({ body }) => body?.title).at(-1)?.body).toMatchObject({ messages: ['Like this sketch'] });
@@ -299,4 +311,12 @@ it('generates the typed description with Generate', async () => {
   await waitFor(() =>
     expect(requests.find(({ body }) => body?.messages)?.body).toMatchObject({ messages: ['Copper letters'] }),
   );
+});
+
+it('holds Generate while the logo service has not yet taken the last request, so taps cannot spend the hourly limit', async () => {
+  let answer: (response: Response) => void = () => undefined;
+  visitLogo(() => new Promise<Response>((resolve) => (answer = resolve)));
+  await waitFor(() => expect(button('Generate')).toBeDisabled());
+  act(() => answer(Response.json(batch('initial', 'pending'))));
+  await waitFor(() => expect(button('Generate')).toBeEnabled());
 });

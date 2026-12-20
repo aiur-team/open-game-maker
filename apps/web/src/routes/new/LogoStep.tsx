@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import type { ChatAttachment } from '@ogm/contracts/browser';
+import { LOGO_IMAGE_TYPES, LOGO_OPTION_COUNT, type ChatAttachment } from '@ogm/contracts/browser';
 import {
   CatalogueIcon,
   GlassButton,
@@ -46,7 +46,8 @@ export function LogoStep({
   // Kevin, 2026-12-20: "prompt text written or voice + optional image upload". The image travels with Generate.
   const images = useRef(new Map<string, LogoImage>());
   const keepImage = async (_jobId: string, file: File, type: string) => {
-    if (!type.startsWith('image/')) throw new Error('Attach an image for the logo.');
+    if (!(LOGO_IMAGE_TYPES as readonly string[]).includes(type))
+      throw new Error('Attach a PNG, JPEG, WebP or GIF image for the logo.');
     const id = crypto.randomUUID();
     images.current.set(id, await logoImage(file));
     return { id, kind: 'image', name: file.name || 'image', mime: 'image/webp', bytes: file.size } as ChatAttachment;
@@ -110,7 +111,7 @@ export function LogoStep({
             )}
             {options.length + generating > 0 && (
               <div className="new-logo-options" role="group" aria-label="Generated logos" data-part="logo-options">
-                {Array.from({ length: generating * 2 }, (_, index) => (
+                {Array.from({ length: generating * LOGO_OPTION_COUNT }, (_, index) => (
                   <GlassLogoLoading key={`loading:${index}`} />
                 ))}
                 {options.map(({ index, url, requestId }, position) => (
@@ -136,7 +137,13 @@ export function LogoStep({
                 postText={(_id, text, ids) => postLogo(text, ids)}
               />
             </GlassComposerChrome>
-            <GlassButton className="new-logo-generate" size="sm" onClick={generate}>
+            {/* One request per tap: Generate waits only until the service has taken the last one. */}
+            <GlassButton
+              className="new-logo-generate"
+              size="sm"
+              disabled={model.turns.at(-1)?.status === 'sending'}
+              onClick={generate}
+            >
               Generate
             </GlassButton>
           </div>

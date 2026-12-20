@@ -383,13 +383,12 @@ def write_receipt(done, result):
         json.dump(result, receipt, indent=1)
     os.replace(done + '.tmp', done)
 
-def remove_logo_claim(path):
-    try:
-        os.unlink(path)
-    except FileNotFoundError:
-        pass
-    except OSError as error:
-        log('logo claim cleanup failed: errno=%s' % error.errno)
+def remove_logo_claim(claim):  # and the creator's upload for that request (core #3049)
+    rid = os.path.basename(claim).split('.', 1)[0]
+    for path in (claim, os.path.join(os.path.dirname(os.path.dirname(claim)), 'uploads', rid + '.png')):
+        try: os.unlink(path)
+        except FileNotFoundError: pass
+        except OSError as error: log('logo claim cleanup failed: errno=%s' % error.errno)
 
 def handle(ws, f):
     claim = f + '.taken'
@@ -452,7 +451,7 @@ def handle(ws, f):
         log('fail %s %s %s' % (ws, rid, reason))
     # Keep only the receipt and generated image after the logo render finishes.
     if logo:
-        for path in (claim, os.path.join(ws, '.gm-mock', 'uploads', rid + '.png')): remove_logo_claim(path)
+        remove_logo_claim(claim)
 
 def requeue_orphans():
     """Requests a previous broker took in the last hour but never answered (stopped by a deploy restart) go back in the

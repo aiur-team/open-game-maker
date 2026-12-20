@@ -208,6 +208,14 @@ describe('New Game logos', () => {
     const broken = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'bm90IGFuIGltYWdl' } });
     expect(broken.status).toBe(400);
     expect(await broken.json()).toMatchObject({ error: 'invalid_logo_image' });
+    // A refused image still uses one of the hourly requests, so bad uploads cannot be resent for free.
+    const statuses = deps.db
+      .select()
+      .from(schema.newGameLogoRequests)
+      .all()
+      .map(({ status }) => status);
+    expect(statuses.filter((status) => status === 'failed')).toHaveLength(1);
+    expect(await readdir(join(workspace, '.gm-mock', 'uploads'))).toHaveLength(2);
     const huge = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'A'.repeat(15_000_000) } });
     expect(huge.status).toBe(413);
     expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);

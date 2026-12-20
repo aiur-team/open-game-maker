@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 
 import {
@@ -9,7 +9,7 @@ import {
   type CardSource,
   type ResolvedCard,
 } from '@ogm/asset-cards';
-import { defaultProcessing } from '@ogm/contracts';
+import { defaultProcessing, LOGO_OPTION_COUNT } from '@ogm/contracts';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
@@ -32,7 +32,7 @@ const retryableReadErrors = new Set([
   'ESTALE',
   'ETIMEDOUT',
 ]);
-export const logoOptionCount = 2;
+export const logoOptionCount = LOGO_OPTION_COUNT;
 const resultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), model: z.literal('codex-cli'), cost_usd: z.literal(0) }),
   z.object({ ok: z.literal(false), error: z.string().optional() }),
@@ -155,22 +155,28 @@ export async function enqueueLogoSheet(
   const upload = request.upload && join(await realpath(uploads), `${request.id}.png`);
   if (upload) await writeFile(upload, request.upload!, { mode: 0o600 });
   const path = join(directory, request.id);
-  await writeFile(
-    `${path}.tmp`,
-    JSON.stringify({
-      id: request.id,
-      kind: 'new-game-logo',
-      title: request.title,
-      direction: request.direction,
-      expiresAt: request.expiresAt,
-      refs: upload ? [upload, ...request.references.paths.slice(0, maxReferences - 1)] : request.references.paths,
-      referenceCards: request.references.cards,
-      out: output,
-      aspect: '3:2',
-    }),
-    { mode: 0o600 },
-  );
-  await rename(`${path}.tmp`, `${path}.json`);
+  try {
+    await writeFile(
+      `${path}.tmp`,
+      JSON.stringify({
+        id: request.id,
+        kind: 'new-game-logo',
+        title: request.title,
+        direction: request.direction,
+        expiresAt: request.expiresAt,
+        refs: upload ? [upload, ...request.references.paths.slice(0, maxReferences - 1)] : request.references.paths,
+        referenceCards: request.references.cards,
+        out: output,
+        aspect: '3:2',
+      }),
+      { mode: 0o600 },
+    );
+    await rename(`${path}.tmp`, `${path}.json`);
+  } catch (error) {
+    // An unqueued request leaves nothing behind for the broker to find.
+    await Promise.all([upload, `${path}.tmp`].map((file) => file && rm(file, { force: true })));
+    throw error;
+  }
 }
 
 export async function logoSubmissionExists(workspace: string, id: string): Promise<boolean> {
