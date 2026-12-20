@@ -12,7 +12,7 @@ import './controller-editor.css';
 const PRESET_NAMES: Record<PresetId, readonly [string, string]> = {
   game: ['Game', 'Game default'],
   diamond: ['Diamond', 'Diamond'],
-  dpad: ['D-pad', 'D-pad and buttons'],
+  dpad: ['D\u2011pad', 'D-pad and buttons'],
   stick: ['Stick', 'Stick and buttons'],
   aim: ['Aim', 'Stick and aim stick'],
 };
