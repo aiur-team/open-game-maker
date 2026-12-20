@@ -58,10 +58,53 @@
   }
 }
 
+.ogm-glass-chat-step-open {
+  display: inherit;
+  align-items: inherit;
+  gap: inherit;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ogm-glass-chat-step-open:focus-visible {
+  outline: 2px solid var(--ogm-role-chat);
+  outline-offset: 2px;
+  border-radius: var(--ogm-radius-md);
+}
+
+/* The working line breathes while work runs, like a coding agent's status line; the words stay flat ink. */
+.ogm-glass-chat-step-live .ogm-glass-chat-step-words {
+  animation: ogm-chat-step-breathe 1.6s ease-in-out infinite alternate;
+}
+
+.ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
+  animation: ogm-chat-step-breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-chat-step-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ogm-glass-working > i {
     animation: none;
     opacity: 0.7;
+  }
+
+  .ogm-glass-chat-step-live .ogm-glass-chat-step-words,
+  .ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
+    animation: none;
   }
 }
 

@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c908d471-8d91-4d12-a92a-dbd1bd1edcc0",
-  "prevId": "bb98cbe9-a5ba-440d-b944-50e453da3551",
+  "id": "3a8f8fc4-24ae-4d13-9ac1-a2c52d48e8bc",
+  "prevId": "9c764f0d-40c1-4b10-8403-2b575cdce1bf",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -9405,6 +9405,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "stop_job_id": {
+          "name": "stop_job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -9430,6 +9437,111 @@
           "tableFrom": "game_conversation_turns",
           "tableTo": "games",
           "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "game_conversation_uploads": {
+      "name": "game_conversation_uploads",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "blob_hash": {
+          "name": "blob_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "game_conversation_upload_turn": {
+          "name": "game_conversation_upload_turn",
+          "columns": ["turn_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "game_conversation_uploads_game_id_games_id_fk": {
+          "name": "game_conversation_uploads_game_id_games_id_fk",
+          "tableFrom": "game_conversation_uploads",
+          "tableTo": "games",
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "game_conversation_uploads_turn_id_game_conversation_turns_id_fk": {
+          "name": "game_conversation_uploads_turn_id_game_conversation_turns_id_fk",
+          "tableFrom": "game_conversation_uploads",
+          "tableTo": "game_conversation_turns",
+          "columnsFrom": ["turn_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"

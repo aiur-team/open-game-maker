@@ -2,31 +2,50 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { GlassPane } from './Glass';
 import './glass-feedback.css';
 
-type ChatStepProps = ComponentPropsWithRef<'div'> & { state: 'done' | 'working' };
+type ChatStepProps = ComponentPropsWithRef<'div'> & {
+  state: 'done' | 'working';
+  /** The step is happening now: its words shimmer and its dot pulses (still under reduced motion). */
+  live?: boolean;
+  /** Makes the step a button, such as one that opens the work it describes. */
+  onOpen?(): void;
+};
 
-export function GlassChatStep({ state, children, className, ...props }: ChatStepProps) {
+export function GlassChatStep({ state, live, onOpen, children, className, ...props }: ChatStepProps) {
+  const mark =
+    state === 'done' ? (
+      <svg
+        className="ogm-glass-chat-step-check"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        role="img"
+        aria-label="Completed"
+      >
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    ) : (
+      <span className="ogm-glass-chat-step-dot" role="img" aria-label="In progress" />
+    );
+  const names = ['ogm-glass-chat-step', live ? 'ogm-glass-chat-step-live' : undefined, className];
+  const words = live ? <span className="ogm-glass-chat-step-words">{children}</span> : children;
   return (
-    <div {...props} className={['ogm-glass-chat-step', className].filter(Boolean).join(' ')}>
-      {state === 'done' ? (
-        <svg
-          className="ogm-glass-chat-step-check"
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          role="img"
-          aria-label="Completed"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+    <div {...props} className={names.filter(Boolean).join(' ')}>
+      {onOpen ? (
+        <button type="button" className="ogm-glass-chat-step-open" onClick={onOpen}>
+          {mark}
+          {words}
+        </button>
       ) : (
-        <span className="ogm-glass-chat-step-dot" role="img" aria-label="In progress" />
+        <>
+          {mark}
+          {words}
+        </>
       )}
-      {children}
     </div>
   );
 }

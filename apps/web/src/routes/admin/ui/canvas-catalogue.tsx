@@ -632,7 +632,7 @@ export const WORK_CARD_ENTRY = entry(
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',
   ['GlassChatStep'],
-  'Show a short step from an agent while it works.',
+  'Show a short step from an agent while it works. `live` animates the one step happening now (still under reduced motion); `onOpen` makes it open the work.',
   'flat',
   () => (
     <div className="ui-demo-chat">

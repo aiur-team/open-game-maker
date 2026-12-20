@@ -226,7 +226,15 @@ export function GameEditWorkspace({
    */
   const [openedAt] = useState(() => Date.now());
   const [lastReply, setLastReply] = useState(0);
+  const noteReplyAt = useCallback(
+    (at: string) => {
+      const time = Date.parse(at);
+      if (time >= openedAt) setLastReply((last) => Math.max(last, time));
+    },
+    [openedAt],
+  );
   const [lastSent, setLastSent] = useState(0);
+  const noteSent = useCallback(() => setLastSent(Date.now()), []);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
       const newest = (actor: StreamedChatMessage['actor']) =>
@@ -252,7 +260,13 @@ export function GameEditWorkspace({
       lastSent={lastSent}
       chat={
         chatDisabledReason ? null : (
-          <EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />
+          <EditConversation
+            {...conversation}
+            onMessages={noteReplies}
+            onReply={noteReplyAt}
+            onSent={noteSent}
+            suspendEditorPortals={suspendEditorPortals}
+          />
         )
       }
     />
