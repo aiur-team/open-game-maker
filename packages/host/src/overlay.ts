@@ -1,4 +1,5 @@
-import type { GameManifest } from '@ogm/contracts/game';
+import { readControllerLayout, type ControllerLayout } from '@ogm/contracts/controller';
+import type { GameManifest, PlayerSettings } from '@ogm/contracts/game';
 import type {
   ActionFrame,
   ActionValue,
@@ -15,6 +16,7 @@ import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
 import { OverlayModality, watchTouch } from './overlay-modality.js';
+import { ControllerPlacement } from './overlay-placement.js';
 import * as style from './overlay-style.js';
 
 export { actionIcon, actionLabel };
@@ -55,6 +57,7 @@ export class TouchOverlay {
   private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
   private inputs: GameManifest['inputs'];
+  private readonly placement: ControllerPlacement;
   private touch: TouchMode;
   private enabled = true;
   private touchSide: 'left' | 'right' = 'right';
@@ -77,6 +80,7 @@ export class TouchOverlay {
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
+    this.placement = new ControllerPlacement(options.layer, options.inputs, () => this.render());
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;
@@ -100,10 +104,23 @@ export class TouchOverlay {
 
   setInputs(inputs: GameManifest['inputs'], touch: TouchMode): void {
     this.deactivate(true);
-    this.inputs = inputs;
+    this.inputs = this.placement.inputs(inputs);
     this.touch = touch;
     for (const action of Object.keys(this.actions)) delete this.actions[action];
     this.render();
+  }
+
+  /** A controller layout from the editor: its set replaces the gameplay set and its places pin controls anywhere. */
+  setControllerLayout(layout: ControllerLayout | undefined): void {
+    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs, this.touch);
+  }
+
+  /** The player's control settings, applied here; the rest go on to the game, which never sees the layout. */
+  applySettings({ controllerLayout, ...settings }: PlayerSettings): PlayerSettings {
+    this.setTouchSide(settings.touchSide ?? 'right');
+    this.setOnScreenControls(settings.onScreenControls ?? 'auto');
+    this.setControllerLayout(readControllerLayout(controllerLayout));
+    return settings;
   }
 
   setTouchSide(side: 'left' | 'right'): void {
@@ -204,6 +221,7 @@ export class TouchOverlay {
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
     this.stopTouch();
+    this.placement.dispose();
     this.modality.dispose();
     if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
     this.options.layer.replaceChildren();
@@ -813,27 +831,7 @@ export class TouchOverlay {
         badge?.remove();
         badge = undefined;
       } else {
-        if (!badge) {
-          badge = this.hostDocument.createElement('span');
-          badge.setAttribute('aria-hidden', 'true');
-          badge.dataset.badge = '';
-          Object.assign(badge.style, {
-            position: 'absolute',
-            top: '-4px',
-            right: '-4px',
-            boxSizing: 'border-box',
-            minWidth: '20px',
-            height: '20px',
-            padding: '0 5px',
-            borderRadius: '10px',
-            background: RIM,
-            color: INK,
-            font: '600 12px/20px system-ui, sans-serif',
-            textAlign: 'center',
-            pointerEvents: 'none',
-          });
-          button.append(badge);
-        }
+        if (!badge) button.append((badge = style.createBadge(this.hostDocument, RIM, INK)));
         badge.textContent = count > 99 ? '99+' : String(count);
       }
       button.setAttribute('aria-label', count === undefined ? label : `${label}, ${count}`);
@@ -871,6 +869,7 @@ export class TouchOverlay {
         : this.onScreenControls === 'hide' || (this.onScreenControls === 'auto' && this.modality.hidden()));
     this.options.layer.hidden = hidden;
     this.options.layer.setAttribute('aria-hidden', String(hidden));
+    if (!hidden) this.placement.place();
     this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
   }
