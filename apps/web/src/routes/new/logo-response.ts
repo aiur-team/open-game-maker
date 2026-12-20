@@ -71,3 +71,7 @@ export function logoImage(file: File): Promise<LogoImage> {
     reader.readAsDataURL(file);
   });
 }
+
+/** A turn still being taken or drawn. */
+export const inFlight = (turn: { status: string; batch?: { status: string } }) =>
+  turn.status === 'sending' || turn.batch?.status === 'pending';

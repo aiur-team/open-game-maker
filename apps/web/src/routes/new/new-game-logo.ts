@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
 import { withDeadline } from '../../lib/api/deadline';
-import { logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
+import { inFlight, logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
 
 export { logoImage, type LogoImage } from './logo-response';
 
@@ -134,7 +134,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const done = turns.filter(({ batch }) => batch?.options.length); // shown on publish, before the receipt
   const ready = done.at(-1);
   const latest = turns.at(-1)!;
-  const latestPending = latest.status === 'sending' || latest.batch?.status === 'pending';
+  const latestPending = inFlight(latest);
   const byRequest = (requestId: string) => turns.find(({ batch }) => batch?.id === requestId);
   const pick = thread.pick?.ready === undefined || thread.pick.ready === done.length ? thread.pick : undefined;
   const picked = pick && byRequest(pick.requestId)?.batch?.options.find(({ index }) => index === pick.index);
@@ -174,7 +174,6 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         const round = { id: previous.id + 1, requestKey, text, messages, image, base, logo };
         return {
           ...current,
-          // A kept pick gives way to the image this message makes (a confirmed pick was pinned until now).
           pick: current.pick?.explicit ? { ...current.pick, ready: current.pick.ready ?? done.length } : undefined,
           requests: [...current.requests, round],
         };
@@ -203,14 +202,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
     confirm: (action: 'skip' | 'next') => {
       const explicit = action === 'next' && thread.pick?.explicit === true;
       const chosen = action === 'next' ? selected : latestPending ? undefined : defaultPick;
-      const pending = [...turns]
-        .reverse()
-        .find((turn) => turn.batch?.status === 'pending' || turn.status === 'sending');
-      const turn = chosen ? byRequest(chosen.requestId)! : (pending ?? latest);
-      const earlier = turns.filter(
-        (candidate) =>
-          candidate.id < turn.id && (candidate.batch?.status === 'pending' || candidate.status === 'sending'),
-      );
+      const turn = chosen ? byRequest(chosen.requestId)! : ([...turns].reverse().find(inFlight) ?? latest);
+      const earlier = turns.filter((candidate) => candidate.id < turn.id && inFlight(candidate));
       const fallbackRequestIds = [
         defaultPick?.requestId,
         ...earlier.map(({ batch, requestKey }) => batch?.id ?? requestKey),
@@ -219,8 +212,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         .slice(0, LOGO_FALLBACK_LIMIT);
       setThread((current) => ({
         ...current,
-        // Pinned: an older request finishing later must not change the logo that Finish saves.
-        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
+        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit }, // pinned for Finish
         confirmed: {
           turnId: turn.id,
           index: chosen?.index,
