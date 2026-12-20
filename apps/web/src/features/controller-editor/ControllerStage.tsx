@@ -53,7 +53,9 @@ export function ControllerStage({
 }) {
   const outer = useRef<HTMLDivElement>(null);
   const overlay = useRef<TouchOverlay>(undefined);
-  const drag = useRef<{ id: ControlId; x: number; y: number; from: { x: number; y: number } }>(undefined);
+  const drag = useRef<{ id: ControlId; pointer: number; x: number; y: number; from: { x: number; y: number } }>(
+    undefined,
+  );
   const [scale, setScale] = useState(1);
   const [ring, setRing] = useState<Box>();
   const shape = shapeOf(frame);
@@ -115,13 +117,23 @@ export function ControllerStage({
     onSelect(id);
     if (!id) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { id, x: event.clientX, y: event.clientY, from: centreOf(layer.current, controls.get(id)!) };
+    drag.current = {
+      id,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      from: centreOf(layer.current, controls.get(id)!),
+    };
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
-    if (!start || !layer.current) return;
+    if (!start || start.pointer !== event.pointerId || !layer.current) return;
     const box = layer.current.getBoundingClientRect();
     place(start.id, moveBy(start.from, event.clientX - start.x, event.clientY - start.y, box));
+  };
+  /* Only the finger that picked a control up puts it down; a second touch neither moves nor drops it. */
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointer === event.pointerId) drag.current = undefined;
   };
   const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = NUDGE[event.key];
@@ -162,8 +174,8 @@ export function ControllerStage({
           tabIndex={0}
           onPointerDown={down}
           onPointerMove={move}
-          onPointerUp={() => (drag.current = undefined)}
-          onPointerCancel={() => (drag.current = undefined)}
+          onPointerUp={end}
+          onPointerCancel={end}
           onKeyDown={nudge}
         />
       </div>

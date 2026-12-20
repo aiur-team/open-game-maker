@@ -122,3 +122,54 @@ describe('controller layout placement', () => {
     expect(control('[data-action="block"]').style.getPropertyPriority('left')).toBe('');
   });
 });
+
+describe('controller layout on a turning screen', () => {
+  it('releases a held button when the screen turns, so a redraw never leaves the game holding it', () => {
+    let turn = () => undefined as void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          turn = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const size = { width: 390, height: 844 };
+    const layer = document.createElement('div');
+    Object.defineProperty(layer, 'clientWidth', { get: () => size.width });
+    Object.defineProperty(layer, 'clientHeight', { get: () => size.height });
+    document.body.append(layer);
+    const onFrame = vi.fn();
+    const overlay = new TouchOverlay({
+      layer,
+      inputs,
+      touch: 'stick',
+      playerIndex: 0,
+      onFrame,
+      coarsePointer: () => true,
+    });
+    overlay.setOnScreenControls('show');
+    overlay.setControllerLayout({ version: 1, landscape: { 'button:block': { x: 0.5, y: 0.5 } } });
+    turn();
+    const block = layer.querySelector<HTMLElement>('[data-action="block"]')!;
+    const down = Object.assign(new Event('pointerdown', { bubbles: true, cancelable: true }), {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+    });
+    block.dispatchEvent(down);
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ block: true }) }),
+    );
+    Object.assign(size, { width: 844, height: 390 });
+    turn();
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ block: false }) }),
+    );
+    expect(layer.querySelector<HTMLElement>('[data-action="block"]')!.style.getPropertyValue('left')).toBe('50%');
+    overlay.dispose();
+    vi.unstubAllGlobals();
+  });
+});

@@ -1,3 +1,4 @@
+import { controlKey } from '@gm/host';
 import type { ControllerLayout, ControlKey, ControlPlace } from '@ogm/contracts/browser';
 
 /** A control on the stage: `stick:<action>` for a stick or D-pad, `button:<action>` for a button. */
@@ -7,17 +8,11 @@ export type Shape = 'portrait' | 'landscape';
 export const shapeOf = (frame: { width: number; height: number }): Shape =>
   frame.width > frame.height ? 'landscape' : 'portrait';
 
-export function controlId(element: HTMLElement): ControlId | undefined {
-  if (element.dataset.stick) return `stick:${element.dataset.stick}`;
-  if (element.dataset.action) return `button:${element.dataset.action}`;
-  return undefined;
-}
-
-/** The host overlay's controls, keyed by id, as it drew them in `layer`. */
+/** The host overlay's controls, keyed by id (the host's own key, so places match), as it drew them in `layer`. */
 export function controlElements(layer: HTMLElement): Map<ControlId, HTMLElement> {
   const found = new Map<ControlId, HTMLElement>();
   for (const element of layer.querySelectorAll<HTMLElement>('[data-stick], [data-action]')) {
-    const id = controlId(element);
+    const id = controlKey(element);
     if (id && !found.has(id)) found.set(id, element);
   }
   return found;

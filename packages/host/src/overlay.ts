@@ -80,7 +80,7 @@ export class TouchOverlay {
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
-    this.placement = new ControllerPlacement(options.layer, options.inputs, () => this.render());
+    this.placement = new ControllerPlacement(options.layer, options.inputs, (game) => this.setInputs(game, this.touch));
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;

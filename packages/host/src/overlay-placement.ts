@@ -83,9 +83,10 @@ export class ControllerPlacement {
   constructor(
     private readonly layer: HTMLElement,
     private game: Inputs,
-    redraw: () => void,
+    /** Draws `game` again, releasing held input first; the overlay passes its own `setInputs`. */
+    redraw: (game: Inputs) => void,
   ) {
-    this.stopShape = watchShape(layer, () => this.layout && redraw());
+    this.stopShape = watchShape(layer, () => this.layout && redraw(this.game));
   }
 
   /** The inputs to draw for the game's own: its gameplay set swapped for the layout's. */

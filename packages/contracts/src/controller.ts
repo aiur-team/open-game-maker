@@ -4,9 +4,9 @@ import { controlSetSchema } from './input.js';
 
 /**
  * A control on screen: `stick:<action>` for a stick or D-pad, `button:<action>` for a button. The host overlay marks its
- * controls with the same action (`data-stick`, `data-action`).
+ * controls with the same action (`data-stick`, `data-action`). Any action name (1 to 32 characters) is allowed.
  */
-export const controlKeySchema = z.string().regex(/^(stick|button):[A-Za-z0-9_-]{1,32}$/u);
+export const controlKeySchema = z.string().regex(/^(stick|button):.{1,32}$/su);
 export type ControlKey = `stick:${string}` | `button:${string}`;
 
 /** Where one control sits: its centre as fractions of the screen, and its size against the host's default. */
