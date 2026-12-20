@@ -109,12 +109,16 @@ export function ReviewHistoryRow({
     <div className="history-part ogm-board">
       <Row className="worker-review-answered" onClick={onClick}>
         <strong>{title}</strong>
-        {choice && (
-          choice === 'Looks right' || choice === 'Approved' ? <GlassReviewOutcome verdict="up" />
-            : choice === 'Needs changes' || choice === 'Needs work' ? <GlassReviewOutcome verdict="changes" />
-            : choice === 'Thumbs down' || choice === 'Stopped' ? <GlassReviewOutcome verdict="down" />
-            : <span className="pill done">{choice}</span>
-        )}
+        {choice &&
+          (choice === 'Looks right' || choice === 'Approved' ? (
+            <GlassReviewOutcome verdict="up" />
+          ) : choice === 'Needs changes' || choice === 'Needs work' ? (
+            <GlassReviewOutcome verdict="changes" />
+          ) : choice === 'Thumbs down' || choice === 'Stopped' ? (
+            <GlassReviewOutcome verdict="down" />
+          ) : (
+            <span className="pill done">{choice}</span>
+          ))}
         {summary && summary !== choice && <span>{summary}</span>}
       </Row>
       {onReply && (
