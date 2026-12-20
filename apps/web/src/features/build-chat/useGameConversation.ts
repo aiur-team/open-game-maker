@@ -29,6 +29,8 @@ type ThreadState = {
   accessDenied: boolean;
 };
 const POLL_MS = 30_000;
+// An unsent echo sorts last until the server returns the stored turn.
+const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
 
 function threadPaths(gameId: string, branchId?: string) {
   const messages = `/games/${encodeURIComponent(gameId)}/conversation/messages`;
@@ -110,7 +112,7 @@ function historyReader(
 
 function optimisticTurn(requestId: string, message: string): GameConversationTurn {
   return {
-    seq: Number.MAX_SAFE_INTEGER,
+    seq: OPTIMISTIC_SEQ,
     id: requestId,
     requestId,
     message,
@@ -150,12 +152,15 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
         }),
       );
     } catch (error) {
-      // A refused send (owner-only, access lost) was never stored: drop its echo; the composer keeps the draft.
+      // A refused first send (owner-only, access lost) leaves only the local echo: drop it; the composer keeps the
+      // draft. A turn the server already returned stays, marked failed.
       const refused = lostGameConversationAccess(error);
+      const echoOnly = (turn: GameConversationTurn) =>
+        turn.requestId === requestId && !turn.reply && turn.seq === OPTIMISTIC_SEQ;
       store.setState(({ turns }) => ({
-        turns: refused
-          ? turns.filter((turn) => turn.requestId !== requestId || turn.reply)
-          : turns.map((turn) => (turn.requestId === requestId && !turn.reply ? { ...turn, delivery: 'failed' } : turn)),
+        turns: turns
+          .filter((turn) => !(refused && echoOnly(turn)))
+          .map((turn) => (turn.requestId === requestId && !turn.reply ? { ...turn, delivery: 'failed' } : turn)),
       }));
       throw error;
     } finally {

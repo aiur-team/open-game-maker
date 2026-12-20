@@ -126,3 +126,21 @@ it("tells a collaborator that only the game's owner can chat, and keeps their dr
   expect(screen.queryByRole('button', { name: 'Retry message' })).not.toBeInTheDocument();
   expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
 });
+
+it('keeps a stored turn visible when its retry is refused after the server saved it', async () => {
+  const stored: GameConversationTurn = { ...answer, reply: null, repliedAt: null };
+  api.mockImplementation((path, init) =>
+    init?.method === 'POST'
+      ? Promise.reject(new ApiError(409, { error: 'conversation_turn_in_progress' }))
+      : // Like the server, history after the cursor does not resend a turn already read.
+        Promise.resolve(
+          path.endsWith('after=0') ? { messages: [stored], nextAfter: 1 } : { messages: [], nextAfter: 1 },
+        ),
+  );
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Blobs" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry message' }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith(messages + '?branch=main', expect.anything()));
+  // The server holds this message; dropping it would hide it until a reload and invite a duplicate send.
+  expect(await screen.findByText('Hello')).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+});
