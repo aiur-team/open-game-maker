@@ -71,23 +71,21 @@ export function EditConversation({
   if (privateConversation) {
     const viewerId = session?.user?.id;
     return (
-      <div className="edit-conversation-settings-boundary">
-        {viewerId && (
-          <GameConversation
-            key={JSON.stringify([viewerId, gameId, branchId])}
-            gameId={gameId}
-            branchId={branchId}
-            viewerId={viewerId}
-            title={title}
-            active={chatOpen && !suspendEditorPortals}
-            composerReading={reading}
-            dictationTarget={dictationTarget}
-            onOpenJob={(id) => useDock.getState().openChat(id, [])}
-            onReply={onReply}
-            onSent={onSent}
-          />
-        )}
-      </div>
+      viewerId && (
+        <GameConversation
+          key={JSON.stringify([viewerId, gameId, branchId])}
+          gameId={gameId}
+          branchId={branchId}
+          viewerId={viewerId}
+          title={title}
+          active={chatOpen && !suspendEditorPortals}
+          composerReading={reading}
+          dictationTarget={dictationTarget}
+          onOpenJob={(id) => useDock.getState().openChat(id, [])}
+          onReply={onReply}
+          onSent={onSent}
+        />
+      )
     );
   }
   return (
