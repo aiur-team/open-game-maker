@@ -337,12 +337,14 @@ export function GameScreen({
     if (!release.modified || !release.value.buildId) throw new Error('not_published');
     return { snapshot: await getBuildDesign(gameId, publicPlay ? release.value : release.value.buildId), release };
   };
+  /* Set once the coming-soon decision is made below; only that page polls for the first build. */
+  const awaitingEditor = useRef(false);
   const design = useQuery({
     queryKey: designKey,
     queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
     /* An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
-    refetchInterval: (query) => untilFirstBuild(mode, query.state.data?.snapshot.buildId),
+    refetchInterval: (query) => untilFirstBuild(awaitingEditor.current, query.state.data?.snapshot.buildId),
     ...(publishedSlice ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
@@ -687,7 +689,8 @@ export function GameScreen({
       : undefined;
   /* Kevin 2026-12-20 (#3499): a game with nothing to edit yet (no build, preview, stage or scenery) shows coming soon. */
   const bareNoBuild = noBuild && !waitingForPreview && !activePreview && !waitingForStage && !activeStage;
-  const noEditor = uncreated || (mode === 'edit' && bareNoBuild && scenerySource.isSuccess && !hasScenery);
+  const noEditor = uncreated || (mode === 'edit' && bareNoBuild && scenerySource.data !== undefined && !hasScenery);
+  awaitingEditor.current = noEditor;
   const wasmRuntime = linkedSnapshot
     ? linkedSnapshot.wasmRuntime
     : activeStage

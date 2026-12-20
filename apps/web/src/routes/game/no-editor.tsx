@@ -5,8 +5,8 @@ import { LoadingLayer } from './LoadingLayer';
 
 /**
  * A game still being created, or one whose creation failed, has no repository to build an editor from, so its editor
- * view shows a coming-soon state (Kevin, 2026-12-20). A created game without a build keeps its scene editor: its owner
- * can already request terrain, lighting and placements there.
+ * view shows a coming-soon state (Kevin, 2026-12-20). So does a created game with nothing to edit yet (no build, preview,
+ * stage or scenery; GameScreen decides that); one with scenery keeps its scene editor.
  */
 export function gameUncreated(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): boolean {
   return game?.creationStatus === 'creating' || game?.creationStatus === 'failed';
@@ -17,9 +17,9 @@ export function whileCreating(game: (GameMetadata & Pick<GameSummary, 'creationS
   return game?.creationStatus === 'creating' ? 10_000 : false;
 }
 
-/** An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
-export function untilFirstBuild(mode: 'play' | 'edit', buildId: string | undefined): number | false {
-  return mode === 'edit' && buildId === NO_BUILD_ID ? 10_000 : false;
+/** The coming-soon page checks for its game's first build, so the editor opens by itself once the build lands. */
+export function untilFirstBuild(comingSoon: boolean, buildId: string | undefined): number | false {
+  return comingSoon && buildId === NO_BUILD_ID ? 10_000 : false;
 }
 
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
