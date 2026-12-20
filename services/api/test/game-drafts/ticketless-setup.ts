@@ -40,12 +40,14 @@ export async function setup(replies: DraftReply[] = []) {
   const close = vi.fn().mockResolvedValue(undefined);
   deps.registry.draftScopeAssistant = { close, transcript: vi.fn().mockResolvedValue([]) };
   const { app } = await makeApp(deps);
-  const start = async () => {
-    const response = await app.request('/api/v1/game-drafts', {
+  const requestStart = () =>
+    app.request('/api/v1/game-drafts', {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ choices }),
     });
+  const start = async () => {
+    const response = await requestStart();
     expect(response.status).toBe(201);
     return (await response.json()) as { draftId: string; jobId: string };
   };
@@ -59,5 +61,5 @@ export async function setup(replies: DraftReply[] = []) {
     listSince(deps.sqlite, jobId, 0)
       .filter((row) => row.actor === 'agent')
       .map((row) => row.text);
-  return { deps, app, answer, close, start, say, agentTexts };
+  return { deps, app, answer, close, requestStart, start, say, agentTexts };
 }

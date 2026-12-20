@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { APOLOGY } from '../../src/game-conversation/headless.js';
-import { BackendRefused, type Transport } from '../../src/game-conversation/transports.js';
+import { BackendFailed, BackendRefused, type Transport } from '../../src/game-conversation/transports.js';
 import {
   buildDraftPrompt,
   createHeadlessDraftConversation,
@@ -68,6 +68,35 @@ describe('New Game draft conversation', () => {
     expect(claude.run).toHaveBeenCalledTimes(2);
     expect(charge).toHaveBeenCalledTimes(2);
     expect(charge).toHaveBeenCalledWith(10_000);
+  });
+
+  it.each([
+    new Error('backend crashed'),
+    new DOMException('deadline', 'TimeoutError'),
+    new BackendFailed('invalid cost', -0.01),
+  ])('flags an unknown cost after an earlier measured retry attempt (%s)', async (failure) => {
+    const claude = transport('oops');
+    claude.run.mockImplementationOnce(async () => ({ text: 'oops', costUsd: 0.01 })).mockRejectedValueOnce(failure);
+    const charge = vi.fn();
+    const conversation = createHeadlessDraftConversation({ transports: [claude], log: vi.fn() });
+
+    await expect(conversation.answer({ choices, turns: [], signal: AbortSignal.timeout(5_000), charge })).rejects.toBe(
+      failure,
+    );
+    expect(charge).toHaveBeenNthCalledWith(1, 10_000);
+    expect(charge).toHaveBeenNthCalledWith(2, expect.any(Number), true);
+  });
+
+  it('flags an invalid reported cost on a successful reply', async () => {
+    const claude = transport();
+    claude.run.mockResolvedValueOnce({ text: '{"reply":"Hi!"}', costUsd: NaN });
+    const charge = vi.fn();
+    const conversation = createHeadlessDraftConversation({ transports: [claude], log: vi.fn() });
+
+    expect(await conversation.answer({ choices, turns: [], signal: AbortSignal.timeout(5_000), charge })).toEqual({
+      reply: 'Hi!',
+    });
+    expect(charge).toHaveBeenCalledExactlyOnceWith(expect.any(Number), true);
   });
 
   it('withholds an answer that spells out the backend login', async () => {
