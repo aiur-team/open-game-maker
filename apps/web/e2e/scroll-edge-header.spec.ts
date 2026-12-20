@@ -131,9 +131,10 @@ async function expectExternalHeaderSafe(page: Page, title: Locator, back: Locato
 }
 
 test('Talk keeps its pinned headings clear on opening, scrolling and returning', async ({ page }, testInfo) => {
+  testInfo.setTimeout(360_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
-  await installNewRoutes(page);
+  const routes = await installNewRoutes(page);
   await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: { source: 'off' } }));
   const conversation = await installTalkHeaderConversation(page);
   await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
@@ -141,11 +142,20 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
   await expect(adventure).toBeVisible();
   await adventure.dispatchEvent('click');
   await expect(adventure).toHaveAttribute('aria-pressed', 'true');
-  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=talk'));
+  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=family'));
+  for (const name of ['Pixel art', 'Pixel Town', 'Select Pixel Town']) {
+    const option = page.getByRole('button', { name, exact: true });
+    await expect(option).toBeVisible();
+    await option.dispatchEvent('click');
+  }
+  await expect(page.getByRole('button', { name: 'Pixel art', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=logo'));
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   const nav = page.locator('.new-game-screen > header');
   const title = nav.getByRole('heading', { name: 'Talk it through' });
   const back = nav.getByRole('button', { name: 'Back', exact: true });
   const log = page.getByRole('region', { name: 'Scope conversation' }).getByRole('log');
+  const picks = page.getByRole('group', { name: 'Your picks' });
   const checkHeader = async (state: string) => {
     await expect(title).toBeInViewport();
     await expect(nav).toHaveClass(/ogm-pinned-nav/);
@@ -161,6 +171,9 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
     await testInfo.attach(state, { path, contentType: 'image/png' });
   };
   await expect(log.getByText(conversation.opening)).toBeVisible();
+  await expect(picks.getByText('Pixel art', { exact: true })).toBeVisible();
+  expect(routes.scopeRequests).toHaveLength(1);
+  expect(routes.scopeRequests.at(-1)).toMatchObject({ choices: { family: 'pixel-town' } });
   await checkHeader('opening');
   conversation.replay();
   await expect(log.getByText(conversation.last)).toBeVisible();
@@ -177,21 +190,48 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
       }),
     )
     .toBeGreaterThanOrEqual(-1);
-  await log.evaluate((el) => (el.scrollTop = 150));
+  await log.evaluate((el) => (el.scrollTop = Math.max(150, el.scrollHeight - el.clientHeight - 120)));
   await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
   expect((await nav.boundingBox())!.y).toBeCloseTo(headerY, 0);
   await checkHeader('scrolled');
+  await expect(log.locator('.talk-message')).toHaveText(conversation.text);
   await back.click();
   await expect(page.getByRole('heading', { name: 'Logo', exact: true })).toBeVisible();
-  conversation.prepareReturn();
-  await page.goBack();
-  await expect(log.getByText(conversation.returned)).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(log.locator('.talk-message')).toHaveText(conversation.text);
+  await expect(picks.getByText('Pixel art', { exact: true })).toBeVisible();
+  expect(routes.scopeRequests).toHaveLength(1);
+  expect(conversation.abandons()).toBe(0);
+  // Show the returned conversation's most recent context in the review still.
+  await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(log.getByText(conversation.last)).toBeInViewport();
   await checkHeader('returned');
+  await expectTalkHeadingAlignment(page, title);
 });
+
+async function expectTalkHeadingAlignment(page: Page, title: Locator) {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 820, height: 1180 },
+    { width: 1180, height: 820 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const box = (await title.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-l', '48px');
+    document.documentElement.style.setProperty('--safe-r', '16px');
+  });
+  const box = (await title.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 422)).toBeLessThanOrEqual(1);
+}
 
 async function installTalkHeaderConversation(page: Page) {
   const text = [
-    'You picked Adventure. What will players explore or accomplish in the first few minutes?',
+    'You picked a pixel art adventure. What will players explore or accomplish in the first few minutes?',
     'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
     'I like the contrast between baking in daylight and defending the village at night. Should the fights be real-time or turn-based?',
     'Real-time. Players can swing a wooden spoon or throw a stale bread roll.',
@@ -207,11 +247,10 @@ async function installTalkHeaderConversation(page: Page) {
     'Yes, but give players a short break between waves to repair the bakery door.',
     'That sounds like a good first plan. We can build one village, two recipes, and three waves of goblins.',
   ];
-  const returned = 'Adventure is a good start. Tell me what your players do together and what they hope to discover.';
-  let returning = false;
   let turns = text.slice(0, 1);
-  await page.route('**/api/v1/game-drafts', (route) => {
-    turns = returning ? [returned] : text.slice(0, 1);
+  let abandons = 0;
+  await page.route('**/api/v1/game-drafts/*/abandon', (route) => {
+    abandons += 1;
     return route.fallback();
   });
   await page.route('**/api/v1/jobs/*/chat?*', (route) => {
@@ -233,9 +272,9 @@ async function installTalkHeaderConversation(page: Page) {
   return {
     opening: text[0]!,
     last: text.at(-1)!,
-    returned,
+    text,
     replay: () => (turns = text),
-    prepareReturn: () => (returning = true),
+    abandons: () => abandons,
   };
 }
 

@@ -99,7 +99,10 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     const read = () => refresh().catch(pollFailed);
     refreshRef.current = read;
     const reread = () => void read();
-    void create(0);
+    // StrictMode tears down its first effect before this microtask; avoid creating a draft for that probe.
+    void Promise.resolve().then(() => {
+      if (current) return create(0);
+    });
 
     function opened({ sessionId: createdSessionId, jobId: createdJobId }: { sessionId: string; jobId: string }) {
       if (!current) {

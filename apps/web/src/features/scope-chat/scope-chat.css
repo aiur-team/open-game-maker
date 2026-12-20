@@ -30,6 +30,7 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  transform: translateX(calc((var(--new-right-inset) - var(--new-left-inset)) / 2));
 }
 
 .new-game-screen[data-frame='canvas'][data-step='talk'] .sp .new-dots {

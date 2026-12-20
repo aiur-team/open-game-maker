@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
@@ -17,16 +17,11 @@ import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
 import { ScopeTranscript } from './ScopeTranscript';
+import { ScopeSessionContext } from './ScopeSessionContext';
 import { useScopeSession } from './useScopeSession';
 import './scope-chat.css';
 
-export function ScopeChat({
-  gameId,
-  choices,
-  canAnswerCommands = false,
-  onSession,
-  onFinish,
-}: {
+type ScopeChatProps = {
   gameId: string;
   choices: ScopeChoices;
   canAnswerCommands?: boolean;
@@ -39,10 +34,27 @@ export function ScopeChat({
     start: 'now' | 'at_reset';
     retainDraft(): void;
   }): Promise<AdmissionResult>;
-}) {
+};
+
+export function ScopeChat(props: ScopeChatProps) {
+  const session = useContext(ScopeSessionContext);
+  return session ? <ScopeChatView {...props} scopeSession={session} /> : <StandaloneScopeChat {...props} />;
+}
+
+function StandaloneScopeChat(props: ScopeChatProps) {
+  const scopeSession = useScopeSession(props.gameId, props.choices);
+  return <ScopeChatView {...props} scopeSession={scopeSession} />;
+}
+
+function ScopeChatView({
+  gameId,
+  canAnswerCommands = false,
+  onSession,
+  onFinish,
+  scopeSession,
+}: ScopeChatProps & { scopeSession: ReturnType<typeof useScopeSession> }) {
   const navigate = useNavigate();
   const { data: session } = useSession();
-  const scopeSession = useScopeSession(gameId, choices);
   const [refusal, setRefusal] = useState<Extract<AdmissionResult, { kind: 'refused' }>>();
   const [attempt, setAttempt] = useState(1);
   const [submitting, setSubmitting] = useState(false);
