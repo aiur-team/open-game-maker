@@ -3,17 +3,20 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AnimationPreview } from './AnimationPreview';
 
 const stages = vi.hoisted(() => ({
+  load: vi.fn<(...args: unknown[]) => Promise<string | undefined>>(),
   instances: [] as Array<{
     load: ReturnType<typeof vi.fn>;
     render: ReturnType<typeof vi.fn>;
     dispose: ReturnType<typeof vi.fn>;
+    capturePose: ReturnType<typeof vi.fn>;
   }>,
 }));
 vi.mock('./animation-stage', () => ({
   AnimationStage: class {
-    load = vi.fn().mockResolvedValue(undefined);
+    load = vi.fn((...args: unknown[]) => stages.load(...args) ?? Promise.resolve(undefined));
     render = vi.fn();
     dispose = vi.fn();
+    capturePose = vi.fn((name: string) => `data:image/webp,${name}`);
     constructor() {
       stages.instances.push(this);
     }
@@ -22,6 +25,7 @@ vi.mock('./animation-stage', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  stages.load.mockReset();
   stages.instances.length = 0;
   window.history.replaceState({}, '', '/');
 });
@@ -44,6 +48,94 @@ it('uses the supplied compatible stand-in as the default animation model', () =>
   );
   expect(stages.instances[0]!.load).toHaveBeenCalledWith('/motions.glb', 'Walk', '/knight.glb');
   view.unmount();
+});
+
+it.each(['default', 'compare', 'hero'])('uses the decoded stage to fill missing poses in %s mode', async (mode) => {
+  window.history.replaceState({}, '', '/?capture');
+  render(
+    <AnimationPreview
+      source="/motion.glb"
+      rigSource="/knight.glb"
+      compare={mode === 'compare'}
+      poseThumbnails
+      clips={[
+        { name: 'Idle', duration_s: 1, thumb: '/idle.webp' },
+        { name: 'Roll', duration_s: 1 },
+        { name: 'Attack', duration_s: 2 },
+      ]}
+    />,
+  );
+  if (mode === 'hero') fireEvent.click(screen.getByRole('button', { name: 'Game hero rig' }));
+  const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
+  await act(async () => target.__frame(0.75));
+  const stage = stages.instances[mode === 'hero' ? 1 : 0];
+  expect(stages.instances).toHaveLength(mode === 'default' ? 1 : 2);
+  expect(stage!.capturePose.mock.calls.map(([name]) => name)).toEqual(['Roll', 'Attack']);
+  for (const [name, src] of [
+    ['Idle', '/idle.webp'],
+    ['Roll', 'data:image/webp,Roll'],
+    ['Attack', 'data:image/webp,Attack'],
+  ] as const) {
+    expect(screen.getByRole('button', { name: new RegExp(name) }).querySelector('img')).toHaveAttribute('src', src);
+  }
+  expect(stage!.render).toHaveBeenLastCalledWith(0.75, true);
+});
+
+it('offers the embedded mannequin and an alternate rig without forcing a replacement in the default view', () => {
+  render(
+    <AnimationPreview
+      source="/motion.glb"
+      rigSource="/knight.glb"
+      fallbackRigSource="/stand-in.glb"
+      clips={[{ name: 'Walk', duration_s: 1 }]}
+    />,
+  );
+  expect(stages.instances[0]!.load).toHaveBeenCalledWith(
+    '/motion.glb',
+    'Walk',
+    undefined,
+    undefined,
+    undefined,
+    '/stand-in.glb',
+  );
+  const mannequin = screen.getByRole('button', { name: 'Mannequin' });
+  const hero = screen.getByRole('button', { name: 'Game hero rig' });
+  expect(mannequin).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(hero);
+  expect(hero).toHaveAttribute('aria-pressed', 'true');
+  expect(stages.instances.at(-1)!.load).toHaveBeenCalledWith('/motion.glb', 'Walk', '/knight.glb');
+  fireEvent.click(mannequin);
+  expect(mannequin).toHaveAttribute('aria-pressed', 'true');
+  expect(stages.instances.at(-1)!.load).toHaveBeenCalledWith(
+    '/motion.glb',
+    'Walk',
+    undefined,
+    undefined,
+    undefined,
+    '/stand-in.glb',
+  );
+});
+
+it('uses the primary stage for poses if the secondary comparison cannot load', async () => {
+  window.history.replaceState({}, '', '/?capture');
+  stages.load.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Secondary unavailable'));
+  render(
+    <AnimationPreview
+      source="/motion.glb"
+      compare
+      poseThumbnails
+      clips={[
+        { name: 'Walk', duration_s: 1 },
+        { name: 'Roll', duration_s: 1, source: '/other.glb' },
+      ]}
+    />,
+  );
+  const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
+  await act(async () => target.__frame(0.75));
+  expect(screen.getByRole('button', { name: /Walk/ }).querySelector('img')).toHaveAttribute(
+    'src',
+    'data:image/webp,Walk',
+  );
 });
 
 it('passes the default rig companions separately from animation companions', () => {

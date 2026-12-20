@@ -1,11 +1,13 @@
 import { constants } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { LIBRARY_INVENTORY_FILE } from '@ogm/asset-cards';
 import { AssetsLockSchema, lockEntrySchema, type AssetsLock, type LockEntry } from '@ogm/contracts';
 import { z } from 'zod';
+
+import { provenanceDestination, provenanceRefusals } from './provenance-refusals.js';
 
 // Special files must reach the descriptor's type check without blocking the worker on open.
 const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -92,4 +94,26 @@ export async function readPublishInventory(game: string, allowPrivateAudience = 
     gameAssetIds: lock?.assets.map((entry) => entry.id) ?? [],
     restricted: [...new Set(restricted)],
   };
+}
+
+/**
+ * Real publish refuses every agent-made asset whose provenance record no host grant clears for this game folder and
+ * its actual audience (#3215). Legacy compatibility exceptions apply to check reports only, never here. A caller
+ * staging from a snapshot names the snapshot directory after the game folder.
+ */
+export async function readCheckedPublishInventory(
+  inventoryRoot: string,
+  assetsRoot: string | null,
+  visibility: 'public' | 'private',
+  game: string,
+) {
+  const inventory = await readPublishInventory(inventoryRoot);
+  const { lock } = inventory;
+  if (!lock) return inventory;
+  const destination = provenanceDestination(lock, visibility, undefined);
+  const refusals = await provenanceRefusals(assetsRoot, basename(resolve(game)), lock, destination);
+  if (refusals.length) {
+    throw new Error(refusals.map(({ id, path, detail }) => `${path ?? id}: ${id} ${detail}`).join('; '));
+  }
+  return inventory;
 }
