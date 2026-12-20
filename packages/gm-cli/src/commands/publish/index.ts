@@ -26,7 +26,7 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
-import { request, RequestUncertain } from './request.js';
+import { REFUSED_WAIT_MS, request, RequestUncertain } from './request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';
@@ -866,18 +866,22 @@ export const command: GmCommand = {
       };
       let upload: { status: number; body: string };
       try {
-        upload = await request(uploadUrl, {
-          method: 'POST',
-          headers: {
-            'x-ogm-internal': token,
-            'x-gm-sha': commit,
-            'x-gm-check-id': checkId,
-            'x-gm-request-id': requestId,
-            'content-type': 'application/gzip',
+        upload = await request(
+          uploadUrl,
+          {
+            method: 'POST',
+            headers: {
+              'x-ogm-internal': token,
+              'x-gm-sha': commit,
+              'x-gm-check-id': checkId,
+              'x-gm-request-id': requestId,
+              'content-type': 'application/gzip',
+            },
+            body: readFileSync(archive),
+            signal: AbortSignal.timeout(300_000),
           },
-          body: readFileSync(archive),
-          signal: AbortSignal.timeout(300_000),
-        });
+          { refusedWaitMs: REFUSED_WAIT_MS, notify: ctx.err },
+        );
       } catch (error) {
         if (!(error instanceof RequestUncertain)) throw error;
         const recovered = await recover();

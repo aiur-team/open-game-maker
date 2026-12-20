@@ -7,7 +7,7 @@ export class RequestTimeout extends RequestUncertain {}
 export const REFUSED_WAIT_MS = 3 * 60_000;
 
 export interface RequestOptions {
-  /** Total time to keep trying while the connection is refused. */
+  /** Total time to keep trying while the connection is refused; 0 (the default) treats a refusal as any drop. */
   refusedWaitMs?: number;
   /** Pause between refused tries. */
   refusedPauseMs?: number;
@@ -52,8 +52,8 @@ function pause(ms: number, signal: AbortSignal | null | undefined): Promise<void
 
 /*
  * A refused connection (#3525: an app deploy restarted the API while an hour-long build uploaded) is tried again with
- * short pauses for up to REFUSED_WAIT_MS, or until the request's own signal ends: it never reached the API, so it
- * cannot publish a second build. A connection that drops before an answer (#646) is tried once more. A timeout is
+ * short pauses for up to `refusedWaitMs`, or until the request's own signal ends: it never reached the API, so it
+ * cannot publish a second build. Callers opt in, so a sweep over many requests is not held up by an API that is down. A connection that drops before an answer (#646) is tried once more. A timeout is
  * not, as the API may still be working on the request, and nor is an answer that breaks off: the API has acted by
  * then, and a second upload would publish a second build.
  */
@@ -62,7 +62,7 @@ export async function request(
   init: RequestInit,
   options: RequestOptions = {},
 ): Promise<{ status: number; body: string }> {
-  const waitMs = options.refusedWaitMs ?? REFUSED_WAIT_MS;
+  const waitMs = options.refusedWaitMs ?? 0;
   const pauseMs = options.refusedPauseMs ?? 2_000;
   const notify = options.notify ?? ((line: string) => process.stderr.write(`${line}\n`));
   let deadline: number | null = null;
@@ -74,7 +74,7 @@ export async function request(
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       if (timedOut) throw new RequestTimeout(`no answer from ${url}: ${reason(error)}`);
-      if (refused(error)) {
+      if (waitMs > 0 && refused(error)) {
         if (deadline === null) {
           deadline = Date.now() + waitMs;
           notify(`the API at ${new URL(url).origin} refused the connection; waiting up to ${waitMs / 1000} s for it`);
