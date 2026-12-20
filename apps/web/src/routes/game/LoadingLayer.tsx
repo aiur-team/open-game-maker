@@ -32,6 +32,7 @@ export function LoadingLayer({
   load,
   firstFrame,
   metadataReady = true,
+  comingSoon = false,
 }: {
   game: LoadingGame;
   gameId?: string;
@@ -39,6 +40,8 @@ export function LoadingLayer({
   load?: GameFrameState['load'];
   firstFrame?: boolean;
   metadataReady?: boolean;
+  /** The editor view of a game with no editor yet: the coming-soon look, held, with no progress bar. */
+  comingSoon?: boolean;
 }) {
   const done = load?.done === true && firstFrame === true;
   const [phase, setPhase] = useState<LayerPhase>('visible');
@@ -90,7 +93,7 @@ export function LoadingLayer({
   return (
     <div
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
-      data-coming-soon={game.releaseState === 'coming_soon' || undefined}
+      data-coming-soon={comingSoon || game.releaseState === 'coming_soon' || undefined}
     >
       <div className="game-loading-cover">
         <Cover game={game} />
@@ -113,7 +116,11 @@ export function LoadingLayer({
             />
           </div>
         ) : null}
-        <GlassProgress className="game-loading-progress" label="Loading" value={percent} />
+        {comingSoon ? (
+          <span className="game-new-badge game-loading-coming-soon">Coming soon</span>
+        ) : (
+          <GlassProgress className="game-loading-progress" label="Loading" value={percent} />
+        )}
       </div>
     </div>
   );

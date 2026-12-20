@@ -1,0 +1,23 @@
+import type { GameMetadata } from '../../features/editor/api';
+import type { GameSummary } from '../games/types';
+import { LoadingLayer } from './LoadingLayer';
+
+/**
+ * A game still being created, or one whose creation failed, has no repository to build an editor from, so its editor
+ * view shows a coming-soon state (Kevin, 2026-12-20). A created game without a build keeps its scene editor: its owner
+ * can already request terrain, lighting and placements there.
+ */
+export function gameUncreated(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): boolean {
+  return game?.creationStatus === 'creating' || game?.creationStatus === 'failed';
+}
+
+/** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
+export function NoEditorStage({ game, gameId }: { game: Parameters<typeof LoadingLayer>[0]['game']; gameId: string }) {
+  return (
+    <div className="game-stage-area">
+      <div className="game-stage">
+        <LoadingLayer comingSoon game={game} gameId={gameId} />
+      </div>
+    </div>
+  );
+}
