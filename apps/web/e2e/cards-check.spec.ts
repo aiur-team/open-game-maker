@@ -84,3 +84,18 @@ test('fails when a card logo disappears after it showed', async ({ page, baseURL
   expect(failures).toHaveLength(2);
   for (const title of ['Signed', 'Plain']) expect(failures.join('\n')).toMatch(`${title} logo: disappeared`);
 });
+
+test('fails when art the stored list keeps is not shown before the live list', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const games = await openCards(page, baseURL!);
+  // The plain art stays in the stored list, but loads slower than the check holds the live list.
+  await page.route('https://example.test/cover.png', async (route) => {
+    await new Promise((done) => setTimeout(done, 8_000));
+    await route.fulfill({ contentType: 'image/png', body: pixel });
+  });
+  const parts = await runCardsCheck(page, baseURL!, { body: JSON.stringify({ games }), games, loadMs, holdMs });
+  expect(cardFailures(parts, loadMs, games.length)).toEqual([
+    'Plain cover: cached art not shown before the live list arrived',
+    'Plain logo: cached art not shown before the live list arrived',
+  ]);
+});

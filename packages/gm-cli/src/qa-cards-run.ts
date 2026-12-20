@@ -7,7 +7,7 @@ type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPa
  * The app gives each games request 10 s (apps/web/src/lib/api/deadline.ts). The live list is held only this long after
  * the reload, so the app always gets it before it gives up and shows its retry line (#3504).
  */
-export const RELEASE_MS = 6_000;
+const RELEASE_MS = 6_000;
 
 export type CardsRun = {
   /** The live games list body the app gets after the reload. */
@@ -55,9 +55,19 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
   let first: CardPart[];
   for (;;) {
     first = [];
+    // One read of every card on screen: a per-card locator would wait for cards the cached list does not draw.
+    const onScreen = new Set(
+      await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-game-id]')]
+          .filter((cell) => {
+            const box = cell.getBoundingClientRect();
+            return box.height > 0 && box.top < 844 && box.bottom > 0;
+          })
+          .map((cell) => cell.dataset.gameId),
+      ),
+    );
     for (const item of expected) {
-      const box = await page.locator(`[data-game-id="${item.gameId}"]`).boundingBox();
-      if (box && box.y < 844 && box.y + box.height > 0)
+      if (onScreen.has(item.gameId))
         first.push({
           ...item,
           shownAt: null,
