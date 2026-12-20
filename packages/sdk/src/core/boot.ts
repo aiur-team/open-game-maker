@@ -934,6 +934,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           cancelPausePreparation?.();
           cancelPausePreparation = undefined;
           const { epoch, tick } = envelope.payload;
+          active.handleNet(envelope.t, envelope.payload);
           const stop = () => {
             cancelPausePreparation?.();
             cancelPausePreparation = undefined;

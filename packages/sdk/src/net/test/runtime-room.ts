@@ -140,15 +140,19 @@ function connect(seat: number, wire: Wire, time: { now: number; busy: number }, 
   });
   const client: Client = { game, runtime, controller, frame: () => undefined, nextFrameAt: time.now };
   withFrames(client, () => runtime.startLiveLoop());
+  startMatch(controller, 'epoch-1', START_LEAD_MS);
+  return client;
+}
+
+function startMatch(controller: NetController, epoch: string, startAt: number): void {
   controller.handleMessage('net.start', {
-    epoch: 'epoch-1',
+    epoch,
     mode: 'per-seat',
     seed: 7,
-    startAt: START_LEAD_MS,
+    startAt,
     primarySeat: 0,
     seats: seatTable(),
   });
-  return client;
 }
 
 export function createRuntimeRoom(options: RoomOptions) {
@@ -161,6 +165,8 @@ export function createRuntimeRoom(options: RoomOptions) {
   const join = (seat: number) => connect(seat, wire, time, options.stepCostMs?.[seat] ?? 0);
   const clients = [join(0), join(1)];
   let nextRoomTick = START_LEAD_MS;
+  let startedAt = START_LEAD_MS;
+  let epoch = 'epoch-1';
 
   function draw(seat: number): void {
     const client = clients[seat]!;
@@ -174,8 +180,8 @@ export function createRuntimeRoom(options: RoomOptions) {
   function deliver(): void {
     if (time.now >= nextRoomTick) {
       nextRoomTick += 1_000;
-      const tick = Math.floor((time.now - START_LEAD_MS) / STEP_MS);
-      for (const seat of [0, 1]) wire.relay(2, seat, 'net.tick', { epoch: 'epoch-1', serverTime: time.now, tick });
+      const tick = Math.floor((time.now - startedAt) / STEP_MS);
+      for (const seat of [0, 1]) wire.relay(2, seat, 'net.tick', { epoch, serverTime: time.now, tick });
     }
     for (const { to, type, payload } of wire.due()) clients[to]!.controller.handleMessage(type, payload);
   }
@@ -202,6 +208,20 @@ export function createRuntimeRoom(options: RoomOptions) {
     /** The room's last word once a seat's rejoin window ran out. */
     forfeit(seat: number): void {
       for (const { controller } of clients) controller.handleMessage('net.seats', { seats: seatTable([seat]) });
+    },
+    /** The room closes the match and starts the next one with the same seats. */
+    rematch(): void {
+      for (const { controller } of clients) controller.handleMessage('net.epoch.end', { epoch, tick: 0 });
+      epoch = 'epoch-2';
+      startedAt = nextRoomTick = time.now + START_LEAD_MS;
+      for (const client of clients) {
+        client.game.restart();
+        startMatch(client.controller, epoch, startedAt);
+      }
+    },
+    /** The room stops every seat at `tick`. */
+    preparePause(tick: number): void {
+      for (const { controller } of clients) controller.handleMessage('net.pause.prepare', { epoch, tick });
     },
     /** A page reload: the client comes back with nothing but the room's `net.start`. */
     reload(seat: number): void {

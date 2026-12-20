@@ -22,7 +22,7 @@ afterEach(() => {
 /** Seat 0 clears more often than seat 1, and both clear often enough for garbage to cross each way. */
 const press = (seat: number, nowMs: number) => nowMs % (seat === 0 ? 2_300 : 2_900) < 400;
 
-function play(options: Omit<RoomOptions, 'press'>) {
+function play(options: Omit<RoomOptions, 'press'> & Partial<Pick<RoomOptions, 'press'>>) {
   room = createRuntimeRoom({ press, ...options });
   return room;
 }
@@ -91,6 +91,44 @@ describe('a per-seat match between two browsers', () => {
 });
 
 describe('a per-seat match that is interrupted', () => {
+  it('plays the same when both press on the same tick', () => {
+    // Every press of seat 1 falls together with one of seat 0, which presses twice as often: equal play only ever draws.
+    const together = (seat: number, nowMs: number) => nowMs % (seat === 0 ? 2_300 : 4_600) < 400;
+    const match = play({ fps: [60, 60], link: HOME, press: together });
+    finish(match);
+    expect(firstDifference(match)).toBeNull();
+    expectSameMatch(match);
+  });
+
+  it('plays a rematch from its own input, not from the last match', () => {
+    // Only the first match has any presses, so one that shows up in the second is left over.
+    const match = play({ fps: [60, 60], link: HOME, press: (seat, now) => now < 12_000 && press(seat, now) });
+    match.run(12_000);
+    match.rematch();
+    match.run(16_000);
+    for (const { runtime, game } of match.clients) {
+      expect(runtime.clock.tick).toBeGreaterThan(14 * 60);
+      expect([game.stack(0).clears, game.stack(1).clears]).toEqual([0, 0]);
+    }
+    expect(firstDifference(match)).toBeNull();
+  });
+
+  it('lets a player reach the tick of a pause although the other one is hidden', () => {
+    const match = play({ fps: [60, 60], link: HOME });
+    match.run(6_000);
+    match.freeze(1);
+    match.run(1_000);
+    const boundary = match.clients[0]!.runtime.clock.tick + 12;
+    match.preparePause(boundary);
+    match.run(1_000);
+    expect(match.clients[0]!.runtime.clock.tick).toBeGreaterThanOrEqual(boundary);
+
+    match.thaw(1);
+    finish(match);
+    expect(firstDifference(match)).toBeNull();
+    expectSameMatch(match);
+  });
+
   it.each([0, 1])('brings seat %i back into the same match after a page reload', (seat) => {
     const match = play({ fps: [60, 60], link: HOME });
     match.run(8_000);

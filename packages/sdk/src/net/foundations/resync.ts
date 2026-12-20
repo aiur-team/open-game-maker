@@ -1,8 +1,8 @@
-import type { Snapshot } from '@ogm/contracts';
+import type { MultiplayerHooksV2, Snapshot } from '@ogm/contracts';
 
 import type { RecoveryScope } from './recovery.js';
-import type { StreamsState } from './streams.js';
-import type { StampedFrame } from './tick-inputs.js';
+import type { Streams, StreamsState } from './streams.js';
+import type { InputRings, StampedFrame } from './tick-inputs.js';
 
 /**
  * The hold a seat keeps while it waits for a copy of the state it got wrong (#3379).
@@ -25,6 +25,30 @@ export type MatchSnapshot = Snapshot & {
     streams: StreamsState | undefined;
   };
 };
+
+/**
+ * The whole match after `tick`, for a seat that must take it over. A shared answer is the one state payload that is
+ * deliberately not filtered (D-N5-4): a filtered shared truth would give two recipients two different worlds while the
+ * checksum still compared them. The per-seat slices are other seats' owned state, so a game with `view` ships none and
+ * the requester keeps its own reconstruction (§3.9 limit 5); after a reload it has lost its own board for good.
+ */
+export function captureMatch(
+  hooks: MultiplayerHooksV2,
+  seats: readonly { seat: number }[],
+  rings: InputRings,
+  streams: Streams | undefined,
+  tick: number,
+): MatchSnapshot | undefined {
+  const shared = hooks.capture?.({});
+  if (!shared) return undefined;
+  const slices = (hooks.view ? [] : seats).flatMap(({ seat }) => {
+    const snapshot = hooks.capture?.({ seat });
+    return snapshot ? [{ seat, snapshot }] : [];
+  });
+  // A seat that left repeats its last frame, so that one belongs to the match as much as the frames still to come.
+  const last = seats.flatMap(({ seat }) => rings.lastAtOrBefore(seat, tick) ?? []);
+  return { ...shared, match: { seats: slices, inputs: [...last, ...rings.after(tick)], streams: streams?.snapshot() } };
+}
 
 export interface StateCopy {
   tick: number;
@@ -78,6 +102,8 @@ export class Resync {
   settle(scope: RecoveryScope, seat?: number): void {
     if (scope === 'shared') this.wanted.clear();
     else this.wanted.delete(key(scope, seat));
+    // Another copy of what was just restored would only be one more repair.
+    this.copies = scope === 'shared' ? [] : this.copies.filter((copy) => copy.scope !== scope || copy.seat !== seat);
   }
 
   clear(): void {

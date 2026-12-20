@@ -24,6 +24,7 @@ interface Peer {
   lag: number | undefined;
   /** The delay this peer asked of the local seat. */
   asks: number;
+  /** The newest input seen since this peer first told its delay; 0 until then, which says nothing about its link. */
   newest: number;
   /** The most its input needed here, per second. */
   needs: Map<number, number>;
@@ -52,6 +53,11 @@ export class InputTiming {
     }
   }
 
+  /** The seats this match still waits for; one that left asks for nothing. */
+  keep(seats: readonly number[]): void {
+    for (const seat of [...this.peers.keys()]) if (!seats.includes(seat)) this.peers.delete(seat);
+  }
+
   told(seat: number, message: NetTimingPayload, localSeat: number): void {
     const asks = message.needs.find((need) => need.seat === localSeat)?.ticks ?? 0;
     const peer = this.peers.get(seat) ?? { newest: 0, needs: new Map<number, number>() };
@@ -62,14 +68,17 @@ export class InputTiming {
   arrived(seat: number, newest: number, nowMs: number, nextTick: number, sinceMs: number | undefined): void {
     const peer = this.peers.get(seat);
     if (!peer) return;
-    const late = sinceMs !== undefined && peer.newest < nextTick && newest >= nextTick;
+    // Everyone waits one trip for tick 1, however early the input is sent after it.
+    const late = sinceMs !== undefined && nextTick > 1 && peer.newest < nextTick && newest >= nextTick;
     peer.newest = Math.max(peer.newest, newest);
     if (late) this.need(peer, peer.delay + Math.ceil((nowMs - sinceMs) / STEP_MS), nowMs);
   }
 
   /** Before `tick` runs. Returns the timing to send the other seats, when it is time to. */
   step(tick: number, nowMs: number, canShorten: () => boolean): Omit<NetTimingPayload, 'epoch' | 'seat'> | undefined {
-    for (const peer of this.peers.values()) this.need(peer, peer.delay - (peer.newest - tick), nowMs);
+    for (const peer of this.peers.values()) {
+      if (peer.newest > 0) this.need(peer, peer.delay - (peer.newest - tick), nowMs);
+    }
     if (this.tickZeroMs !== undefined) this.lag = Math.max(0, Math.round((nowMs - this.tickZeroMs) / STEP_MS) - tick);
     const asked = Math.max(this.minimum, ...[...this.peers.values()].map(({ asks }) => asks));
     const target = Math.min(MAX_ADAPTIVE_DELAY_TICKS, asked);

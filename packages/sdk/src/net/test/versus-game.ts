@@ -17,6 +17,8 @@ interface Stack {
   height: number;
   clears: number;
   landed: number;
+  /** Whether the seat's button was down on the last tick: part of its state, or a copy would see a second press. */
+  held: boolean;
 }
 
 interface Shared {
@@ -32,6 +34,8 @@ export interface VersusGame extends MultiplayerHooks, MultiplayerHooksV2 {
   shared(): Readonly<Shared>;
   /** Breaks one seat's copy without an input, as a game that is not deterministic would. */
   corrupt(seat: number, rows: number): void;
+  /** A new match on the same page. */
+  restart(): void;
   /** Digest after every tick this client simulated. */
   readonly history: ReadonlyMap<number, string>;
 }
@@ -40,7 +44,6 @@ export function createVersusGame(): VersusGame {
   let tick = 0;
   let stacks: [Stack, Stack] = [fresh(), fresh()];
   let shared: Shared = { round: 1, wins: [0, 0], winner: null, queue: [] };
-  const held = new Map<number, boolean>();
   const history = new Map<number, string>();
 
   function settleRound(): void {
@@ -72,10 +75,11 @@ export function createVersusGame(): VersusGame {
       tick = stepTick;
       for (const frame of frames) {
         const pressed = frame.actions.jump === true;
-        const edge = pressed && held.get(frame.playerIndex) !== true;
-        held.set(frame.playerIndex, pressed);
         const stack = stacks[frame.playerIndex];
-        if (shared.winner !== null || !edge || !stack || stack.height < CLEAR) continue;
+        if (!stack) continue;
+        const edge = pressed && !stack.held;
+        stack.held = pressed;
+        if (shared.winner !== null || !edge || stack.height < CLEAR) continue;
         stack.height -= CLEAR;
         stack.clears += 1;
         shared.queue.push({ to: 1 - frame.playerIndex, landAt: tick + WARNING_TICKS });
@@ -91,6 +95,12 @@ export function createVersusGame(): VersusGame {
       }
       history.set(tick, digest().join());
     },
+    restart() {
+      tick = 0;
+      stacks = [fresh(), fresh()];
+      shared = { round: 1, wins: [0, 0], winner: null, queue: [] };
+      history.clear();
+    },
     stack: (seat) => ({ ...stacks[seat]! }),
     shared: () => structuredClone(shared),
     corrupt(seat, rows) {
@@ -103,7 +113,13 @@ export function createVersusGame(): VersusGame {
     restore(snapshot) {
       const slice = snapshot.state as Partial<Shared & Stack & { seat: number }>;
       if (slice.seat === undefined) shared = structuredClone(snapshot.state) as Shared;
-      else stacks[slice.seat] = { height: slice.height!, clears: slice.clears!, landed: slice.landed! };
+      else
+        stacks[slice.seat] = {
+          height: slice.height!,
+          clears: slice.clears!,
+          landed: slice.landed!,
+          held: slice.held!,
+        };
     },
     digest,
     spawn() {},
@@ -115,5 +131,5 @@ export function createVersusGame(): VersusGame {
 }
 
 function fresh(): Stack {
-  return { height: 0, clears: 0, landed: 0 };
+  return { height: 0, clears: 0, landed: 0, held: false };
 }

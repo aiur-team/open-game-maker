@@ -9,9 +9,9 @@ import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../founda
 import { Reconstructions } from '../foundations/reconstructions.js';
 import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
 import { InputWait } from '../foundations/input-wait.js';
-import { type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
+import { captureMatch, type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
-import { encodeSeatState, payloadFor, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
+import { encodeSeatState, recoverySlice, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
 import { DEFAULT_INPUT_DELAY_TICKS, InputRings, type StampedFrame } from '../foundations/tick-inputs.js';
 
 import { clampDelay, repeats, seatRecord, stamped, type PerSeatModeOptions } from './per-seat-support.js';
@@ -35,6 +35,8 @@ export { SEAT_STATE_BUDGET };
 export const RECOVERY_BUDGET = 65_536;
 export const DEFAULT_SEAT_STATE_HZ = 10;
 export const CHECKSUM_EVERY_TICKS = 30;
+/** A pause is placed at most this far past a seat that is still in the match. */
+const MAX_PAUSE_LEAD_TICKS = 240;
 /** `LIMITS_V2.inputFramesPerMessage`. */
 const FRAMES_PER_MESSAGE = 8;
 
@@ -53,6 +55,8 @@ export class PerSeatMode {
   private lastOwnTick = 0;
   /** This client reloaded: the others hold input of its seat that it no longer has, so it must take their match over. */
   private lost = false;
+  /** The tick a prepared pause stops everyone at. */
+  private boundary = 0;
   private resyncedAt = 0;
   private readonly pendingStates = new Map<number, { tick: number; state: unknown }[]>();
   private readonly reconstructions = new Reconstructions((seat) => this.options.hooks.capture?.({ seat })?.state);
@@ -177,11 +181,12 @@ export class PerSeatMode {
     if (unanswered.length > 0) return false;
     const peers = this.peers();
     // Its input may still reach a few ticks on, but a game pauses itself while a seat is away and would waste them.
-    if (this.seats.some(({ seat, connected }) => !connected && peers.includes(seat))) return false;
+    const away = this.seats.some(({ seat, connected }) => !connected && peers.includes(seat));
+    if (away && tick > this.boundary) return false;
     const missing = peers.filter((seat) => !this.rings.frameFor(seat, tick));
     if (peers.length === 0 || (missing.length === 0 && !this.lost)) return true;
     const overdue = this.wait.blocked(nowMs);
-    if (this.lost) this.requestRecovery('seat', 0, peers[0]);
+    if (this.lost) for (const seat of peers) this.requestRecovery('seat', 0, seat);
     else if (overdue) for (const seat of missing) this.requestRecovery('seat', tick, seat);
     this.syncDiagnostics();
     return false;
@@ -226,7 +231,21 @@ export class PerSeatMode {
       frames.push(decodeInputFrame(stamped(collected.frame), this.options.manifest.inputs.actions));
     }
 
+    // Every client applies a tick's input in the same order: two presses on one tick may otherwise swap places.
+    frames.sort((left, right) => left.playerIndex - right.playerIndex);
     this.syncDiagnostics();
+  }
+
+  /**
+   * The room stops everyone at `boundary`. A hidden page draws no frame, so it sends what it holds up to there now, or
+   * the others could never reach it. A client that is further away has lost the match and takes a copy instead.
+   */
+  private fillTo(boundary: number): void {
+    if (!this.started || this.spectator || boundary > this.lastOwnTick + MAX_PAUSE_LEAD_TICKS) return;
+    this.boundary = boundary;
+    const from = this.lastOwnTick + 1;
+    for (let due = from; due <= boundary; due += 1) this.repeatLocal(due);
+    this.resendInputs(from);
   }
 
   private repeatLocal(tick: number): void {
@@ -289,6 +308,10 @@ export class PerSeatMode {
       this.timing.roomTick((payload as { tick: number }).tick, this.options.now());
       return;
     }
+    if (type === 'net.pause.prepare') {
+      this.fillTo((payload as { tick: number }).tick);
+      return;
+    }
     if (type === 'net.timing') {
       const told = payload as NetTimingPayload;
       return void (told.epoch === this.epoch && this.timing.told(told.seat, told, this.localSeat));
@@ -340,6 +363,8 @@ export class PerSeatMode {
     this.hasSeatTable = true;
     this.seats = [...start.seats];
     this.streams = createStreams(start.seed, start.privateSeed ?? 0);
+    // A rematch counts its ticks from 0 again, where the last match's input would pass for this one's.
+    this.rings.dispose();
     this.rings.setSeats(this.seats.map((seat) => seat.seat));
     this.recovery.reset();
     this.sums.clear();
@@ -351,6 +376,7 @@ export class PerSeatMode {
     this.currentTick = 0;
     this.lastOwnTick = 0;
     this.lost = false;
+    this.boundary = 0;
     this.resyncedAt = 0;
     this.pendingStates.clear();
     this.reconstructions.clear();
@@ -372,6 +398,7 @@ export class PerSeatMode {
     this.seats = [...seats];
     this.hasSeatTable = true;
     this.rings.setSeats(this.seats.map((seat) => seat.seat));
+    this.timing.keep(this.peers());
     this.options.emitSeats(this.seats);
   }
 
@@ -428,6 +455,11 @@ export class PerSeatMode {
       warn: (kind, message) => this.warnOnce(kind, message),
     };
   }
+
+  private readonly refuse = (message: string): void => {
+    this.options.diagnostics.dropped += 1;
+    this.warnOnce('view', message);
+  };
 
   private warnOnce(kind: string, message: string): void {
     if (this.warned.has(kind)) return;
@@ -535,7 +567,7 @@ export class PerSeatMode {
    * (D-N2-6) by every seat but the one that owns it (#3424). It waits for the asked tick, where the requester holds.
    */
   private answerRecovery(message: { scope: RecoveryScope; tick: number; seat?: number }, from?: number): void {
-    if (this.spectator) return;
+    if (this.spectator || this.lost) return;
     if (message.scope !== 'shared' && this.primarySeat() !== this.localSeat && message.seat !== this.localSeat) return;
     if (message.scope === 'shared' && this.primarySeat() !== this.localSeat) return;
 
@@ -548,21 +580,12 @@ export class PerSeatMode {
 
     let answer: { scope: RecoveryScope; seat?: number; snapshot?: MatchSnapshot; to?: number };
     if (rejoin || message.scope === 'shared') {
-      // A shared answer is the one state payload that is deliberately not filtered (D-N5-4): a filtered shared truth
-      // would give two recipients two different worlds while the checksum still compared them. The per-seat slices it
-      // bundles are another matter — they are other seats' owned state, so a game with `view` does not ship them and
-      // the requester keeps its own reconstruction instead (§3.9 limit 5).
-      const bundled = this.options.hooks.view ? [] : this.seats;
-      const seats = bundled.flatMap(({ seat }) => {
-        const snapshot = this.options.hooks.capture?.({ seat });
-        return snapshot ? [{ seat, snapshot }] : [];
-      });
-      const shared = this.options.hooks.capture?.({});
-      const match = { seats, inputs: this.rings.after(this.currentTick), streams: this.streams?.snapshot() };
-      answer = { scope: 'shared', snapshot: shared && { ...shared, match } };
+      const { hooks } = this.options;
+      const snapshot = captureMatch(hooks, this.seats, this.rings, this.streams, this.currentTick);
+      answer = { scope: 'shared', snapshot };
     } else {
       const seat = message.seat ?? this.localSeat;
-      answer = { scope: 'seat', seat, snapshot: this.recoverySlice(seat, from), to: from };
+      answer = { scope: 'seat', seat, snapshot: recoverySlice(this.visibility(), seat, from, this.refuse), to: from };
     }
     if (!answer.snapshot) return;
 
@@ -591,29 +614,6 @@ export class PerSeatMode {
     return true;
   }
 
-  /**
-   * A `seat`-scope snapshot as the requester may receive it (D-N5-4). A game without `view` gets the raw slice it
-   * always got; with `view`, only the slice's owner can say what a recipient may have, and it says it through
-   * `view(requester)` — an answer computed any other way would be exactly the copy `view` removed.
-   */
-  private recoverySlice(subject: number, requester: number | undefined): Snapshot | undefined {
-    if (typeof this.options.hooks.view !== 'function') return this.options.hooks.capture?.({ seat: subject });
-    if (subject !== this.localSeat) {
-      this.options.diagnostics.dropped += 1;
-      this.warnOnce('view', `gm.net refused a seat ${subject} recovery answer: only its owner can filter it`);
-      return undefined;
-    }
-    if (requester === undefined) {
-      this.options.diagnostics.dropped += 1;
-      this.warnOnce(
-        'view',
-        'gm.net refused a seat recovery answer: the requesting seat is unknown, so it cannot be filtered',
-      );
-      return undefined;
-    }
-    return payloadFor(this.visibility(), requester);
-  }
-
   private applyRecovery(message: RecoveryAnswer): void {
     if (message.to !== undefined && message.to !== this.localSeat) return;
     this.recovery.settle(message.scope, message.seat);
@@ -628,9 +628,10 @@ export class PerSeatMode {
     const { tick, scope, seat } = message;
     const copy: StateCopy = { tick, scope, seat, snapshot };
     // No seat runs past this one's newest input, so a copy from later belongs to a match this client has lost.
-    if (scope === 'shared' && tick > this.lastOwnTick) this.rejoin(copy);
-    else if (!this.resync.wants(scope, seat)) return;
-    else if (tick > this.currentTick) this.resync.keep(copy);
+    if (scope === 'shared' && tick > this.lastOwnTick) return this.rejoin(copy);
+    this.lost = false;
+    if (!this.resync.wants(scope, seat)) return;
+    if (tick > this.currentTick) this.resync.keep(copy);
     else this.restoreCopy(copy);
   }
 

@@ -391,12 +391,12 @@ describe('the loopback harness itself', () => {
       loopback.advance(200);
       return {
         seen: seen.join(','),
-        stalls: loopback.stats(0).stalls + loopback.stats(1).stalls,
+        arrived: loopback.messages().map(({ sender, type, payload }) => `${sender}:${type}:${JSON.stringify(payload)}`),
         digest: loopback.seat(0).net.digest().join(),
       };
     };
 
     expect(run(3)).toEqual(run(3));
-    expect(run(3).stalls).not.toBe(run(4).stalls);
+    expect(run(3).arrived).not.toEqual(run(4).arrived);
   });
 });

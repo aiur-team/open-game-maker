@@ -143,6 +143,7 @@ const V2_INBOUND = new Set([
   'net.recovery',
   'net.recovery.request',
   'net.tick',
+  'net.pause.prepare',
   'net.clock',
 ]);
 

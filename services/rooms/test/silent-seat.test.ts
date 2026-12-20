@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { type Harness, connect, newRoom, startHarness, waitFor } from './helpers.js';
+import { type Harness, connect, newRoom, sleep, startHarness, waitFor } from './helpers.js';
 
 /*
  * A per-seat match waits for every seat's input, so a page that froze with its socket still open would hold the other
@@ -39,7 +39,9 @@ describe('a connected seat that stopped playing', () => {
     const { owner, guest, play, seat } = await running('per-seat');
     const stopOwner = play(owner);
     const stopGuest = play(guest);
-    await waitFor(() => seat('guest').connected, 'guest plays');
+    // Past the time a page gets to load, so what counts from here is the silence after it played.
+    await sleep(2_500);
+    expect(seat('guest').connected).toBe(true);
     stopGuest();
 
     await waitFor(() => !seat('guest').connected, 'guest sent away', 6_000);

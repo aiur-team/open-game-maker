@@ -38,11 +38,26 @@ describe('input timing', () => {
     const timing = new InputTiming(3);
     timing.told(1, asked(3), 0);
     timing.arrived(1, 10, 1_000, 11, undefined);
-    timing.arrived(1, 12, 1_000 + 4 * STEP, 11, 1_000);
+    timing.arrived(1, 12, 1_000 + 3.5 * STEP, 11, 1_000);
     expect(timing.step(11, 1_100, () => true)?.needs).toEqual([{ seat: 1, ticks: 7 }]);
 
     timing.arrived(1, 14, 9_000, 13, 2_000);
     expect(timing.step(13, 9_000, () => true)?.needs).toEqual([{ seat: 1, ticks: 2 }]);
+  });
+
+  it('does not take a seat whose input it has not seen yet for a late one', () => {
+    const timing = new InputTiming(3);
+    timing.told(1, asked(0), 0);
+    expect(timing.step(3, 0, () => true)?.needs).toEqual([{ seat: 1, ticks: 0 }]);
+  });
+
+  it('forgets what a seat asked for once it has left', () => {
+    const timing = new InputTiming(3);
+    timing.told(1, asked(20), 0);
+    timing.step(1, 0, () => true);
+    timing.keep([]);
+    for (let at = 1; at <= 17; at += 1) timing.step(1 + at, at * 1_000, () => true);
+    expect(timing.delayTicks).toBe(3);
   });
 
   it('runs faster only while it is behind the seat that is furthest ahead', () => {
