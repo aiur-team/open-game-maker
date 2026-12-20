@@ -15,16 +15,19 @@ export function OnScreenControls({
   onChange,
   material,
   inputs,
+  groupClassName,
 }: {
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
   material?: 'card';
   /** The game's inputs; with them the player can lay out this game's on-screen controller (core #3402). */
   inputs?: GameManifest['inputs'];
+  /** Joins the rows into one box; the open editor sits below it, so the box keeps its rounded foot and gap. */
+  groupClassName?: string;
 }) {
   const hidden = settings.onScreenControls === 'hide';
   const [editing, setEditing] = useState(false);
-  return (
+  const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
         <span className="on-screen-controls-label lbl">On-screen</span>
@@ -85,6 +88,11 @@ export function OnScreenControls({
           </GlassButton>
         </GlassRow>
       )}
+    </>
+  );
+  return (
+    <>
+      {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
       {inputs && editing && !hidden && (
         <ControllerEditor
           inputs={inputs}

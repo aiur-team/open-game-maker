@@ -1,8 +1,8 @@
 import { touchIconSchema, type GameManifest, type TouchIcon } from '@ogm/contracts/browser';
-import { actionLabel } from '@ogm/contracts/touch-icons';
+import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 import { useId } from 'react';
 
-import { GlassRow, GlassSegmented, GlassSelect, GlassSlider } from '../../components/glass';
+import { GlassOrb, GlassRow, GlassSegmented, GlassSelect, GlassSlider } from '../../components/glass';
 import { isFloating, remap, setControls, setFloating, setIcon, setTap, type ControlEntry } from './edits';
 import type { ControlId } from './layout';
 import type { ControlSet } from './presets';
@@ -32,6 +32,34 @@ function SelectRow({
           </option>
         ))}
       </GlassSelect>
+    </GlassRow>
+  );
+}
+
+/** The host's own button icons to pick from; icons drawn the same appear once, unless one is the current pick. */
+function IconPicker({ value, onChange }: { value: TouchIcon; onChange(icon: TouchIcon): void }) {
+  const seen = new Set<string>();
+  const icons = touchIconSchema.options.filter((icon) => {
+    const fresh = !seen.has(TOUCH_ICON_SVG[icon]);
+    seen.add(TOUCH_ICON_SVG[icon]);
+    return fresh || icon === value;
+  });
+  return (
+    <GlassRow className="ogm-controller-row ogm-controller-icon-row">
+      <span>Icon</span>
+      <div className="ogm-controller-icons" role="group" aria-label="Icon">
+        {icons.map((icon) => (
+          <GlassOrb
+            key={icon}
+            size="sm"
+            aria-label={actionLabel(icon)}
+            pressed={icon === value}
+            onClick={() => onChange(icon)}
+          >
+            <span className="ogm-controller-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[icon] }} />
+          </GlassOrb>
+        ))}
+      </div>
     </GlassRow>
   );
 }
@@ -66,14 +94,7 @@ export function ControlInspector({
         options={free.map(words)}
         onChange={(action) => onSet(remap(set, entry, action), `${kind}:${action}`)}
       />
-      {button && (
-        <SelectRow
-          label="Icon"
-          value={button.icon}
-          options={touchIconSchema.options.map((icon) => [icon, actionLabel(icon)] as const)}
-          onChange={(icon) => onSet(setIcon(set, button.action, icon as TouchIcon))}
-        />
-      )}
+      {button && <IconPicker value={button.icon} onChange={(icon) => onSet(setIcon(set, button.action, icon))} />}
       {entry.kind === 'aim' && (
         <SelectRow
           label="Tap"

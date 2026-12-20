@@ -64,6 +64,16 @@
   align-self: center;
 }
 
+/* Layout diagrams are wide landscape phones, so their segments widen past the round icon size. */
+.ogm-controller-presets .ogm-segment-icons > button {
+  width: calc(var(--ogm-orb-sm) * 1.5);
+}
+
+.ogm-controller-presets .ogm-segment-icons > button svg.ogm-controller-preset-icon {
+  width: 32px;
+  height: 20px;
+}
+
 /* Rows keep a phone column on wide screens instead of stretching under a landscape stage. */
 .ogm-controller-editor > .ogm-controller-rows,
 .ogm-controller-editor > :last-child {
@@ -86,4 +96,24 @@
 .ogm-controller-row > :last-child {
   flex: 1;
   min-inline-size: 0;
+}
+
+.ogm-controller-icon-row {
+  align-items: flex-start;
+}
+
+.ogm-controller-icon-row > :first-child {
+  padding-block-start: var(--ogm-space-2);
+}
+
+.ogm-controller-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ogm-space-1);
+}
+
+.ogm-controller-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
 }

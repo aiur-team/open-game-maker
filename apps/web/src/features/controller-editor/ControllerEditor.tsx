@@ -6,15 +6,16 @@ import { ControlInspector } from './ControlInspector';
 import { ControllerStage } from './ControllerStage';
 import { rekey, setControls } from './edits';
 import { centreOf, controlElements, placeIn, shapeOf, type ControlId } from './layout';
+import { PresetIcon } from './preset-icons';
 import { PRESETS, presetSet, type PresetId } from './presets';
 import './controller-editor.css';
 
-const PRESET_NAMES: Record<PresetId, readonly [string, string]> = {
-  game: ['Game', 'Game default'],
-  diamond: ['Diamond', 'Diamond'],
-  dpad: ['D\u2011pad', 'D-pad and buttons'],
-  stick: ['Stick', 'Stick and buttons'],
-  aim: ['Aim', 'Stick and aim stick'],
+const PRESET_NAMES: Record<PresetId, string> = {
+  game: 'Game default',
+  diamond: 'Stick and diamond buttons',
+  dpad: 'D-pad and buttons',
+  stick: 'Stick and buttons',
+  aim: 'Stick and aim stick',
 };
 
 /** The preset a stored layout started from, matched by its set, else the game's own. */
@@ -74,11 +75,12 @@ export function ControllerEditor({
       <div className="ogm-controller-presets">
         <GlassSegmented
           label="Layout"
+          appearance="icons"
           value={preset}
           options={PRESETS.map((id) => ({
             value: id,
-            label: PRESET_NAMES[id][0],
-            ariaLabel: PRESET_NAMES[id][1],
+            label: <PresetIcon preset={id} inputs={inputs} />,
+            ariaLabel: PRESET_NAMES[id],
             disabled: !presetSet(inputs, id),
           }))}
           onValueChange={(next) => choose(next as PresetId)}
