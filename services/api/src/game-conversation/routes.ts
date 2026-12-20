@@ -27,7 +27,7 @@ import {
   claimAnswer,
   claimedSince,
   history,
-  latestStarted,
+  latestRunning,
   presentTurn,
   readTurn,
   recentTurns,
@@ -66,10 +66,13 @@ const DAY_MS = 24 * 60 * 60_000;
 // Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
 // waits for that reply instead of asking the model again.
 const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
+// Each thread's newest turn in this process, held until its answer is saved and its work started: the next turn waits
+// for it, so a quick "stop" sees the work the turn before it just started.
+const tailByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 const uploadRateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 // Job states in which "stop" still has something to stop.
-const RUNNING = ['queued', 'admitted', 'filed', 'running', 'paused_budget'];
+const RUNNING = ['queued', 'admitted', 'filed', 'running', 'paused_budget'] as const;
 
 function limited(store: typeof rateByApp, deps: AppDeps, perMinute: number, userId: string) {
   let limiter = store.get(deps);
@@ -145,14 +148,8 @@ const present = (deps: AppDeps, turn: Turn, origin: string) =>
 
 /** The work this thread's chat started that has not finished: what "stop" would stop. */
 function runningWork(deps: AppDeps, thread: ReturnType<typeof threadFor>['thread']) {
-  const turn = latestStarted(deps.db, thread);
+  const turn = latestRunning(deps.db, thread, RUNNING);
   if (!turn?.jobId || !turn.proposalJson) return undefined;
-  const job = deps.db
-    .select({ state: schema.jobs.state })
-    .from(schema.jobs)
-    .where(eq(schema.jobs.id, turn.jobId))
-    .get();
-  if (!job || !RUNNING.includes(job.state)) return undefined;
   return { jobId: turn.jobId, title: WorkProposal.parse(JSON.parse(turn.proposalJson)).plan.title };
 }
 
@@ -200,9 +197,10 @@ async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadF
       saveAdmissionError(deps.db, thread, turn.id, error.body.error);
       return readTurn(deps.db, thread, turn.id)!;
     }
-    // Nothing was refused: the reply stands and a resend of the message tries again on the same key.
+    // Anything else is said in the chat too: the reply alone would claim work that never started.
     deps.log({ event: 'conversation_start_error', gameId: thread.gameId, error: (error as Error).name });
-    return turn;
+    saveAdmissionError(deps.db, thread, turn.id, error instanceof HttpError ? error.code : 'start_failed');
+    return readTurn(deps.db, thread, turn.id)!;
   }
   const saved = saveJob(deps.db, thread, turn.id, jobId);
   carryChatImages(deps, {
@@ -326,14 +324,23 @@ export default new Hono<ApiBindings>()
     if (cap && claimedSince(deps.db, principal.userId, since, turn.id) >= cap)
       throw new HttpError(429, 'conversation_daily_limit');
     // Reserved before any model call: an answer another API process started may still be spending.
-    if (!claimAnswer(deps.db, thread, turn.id, TURN_TIMEOUT_MS + 15_000))
+    // The lease covers waiting for the thread's previous turn as well as this turn's own answer.
+    if (!claimAnswer(deps.db, thread, turn.id, 2 * TURN_TIMEOUT_MS + 15_000))
       throw new HttpError(409, 'conversation_turn_in_progress');
     let release!: () => void;
-    answering.set(turn.id, new Promise<void>((resolve) => (release = resolve)));
+    const done = new Promise<void>((resolve) => (release = resolve));
+    answering.set(turn.id, done);
+    let tails = tailByApp.get(deps);
+    if (!tails) tailByApp.set(deps, (tails = new Map()));
+    const key = threadKey(thread);
+    const before = tails.get(key);
+    tails.set(key, done);
     try {
+      await before;
       return await answerTurn();
     } finally {
       answering.delete(turn.id);
+      if (tails.get(key) === done) tails.delete(key);
       release();
     }
 
@@ -371,10 +378,9 @@ export default new Hono<ApiBindings>()
       const current = threadFor(c, branch);
       requireOwner(current);
       if (current.thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
-      // A stop answer never also starts work.
-      const stopping = answer.stop === true && running !== undefined;
-      let saved = saveAnswer(deps.db, thread, turn.id, stopping ? { reply: answer.reply } : answer);
-      if (stopping) saved = saveStop(deps.db, thread, turn.id, running.jobId);
+      // A stop answer never also starts work, whether or not anything was running.
+      let saved = saveAnswer(deps.db, thread, turn.id, answer.stop ? { reply: answer.reply } : answer);
+      if (answer.stop && running) saved = saveStop(deps.db, thread, turn.id, running.jobId);
       return c.json(present(deps, await settle(c, current, saved, view), origin));
     }
   });

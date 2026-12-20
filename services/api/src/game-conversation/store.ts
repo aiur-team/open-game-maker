@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { ChatAttachment } from '@ogm/contracts';
 import type { z } from 'zod';
 
@@ -151,15 +151,20 @@ export function saveStop(db: Db, thread: Thread, id: string, jobId: string): Tur
   return readTurn(db, thread, id)!;
 }
 
-/** The thread's latest turn that started a job, newest first: the work "stop" means. */
-export function latestStarted(db: Db, thread: Thread): Turn | undefined {
+/** The thread's newest turn whose job is still in one of `states`: the work "stop" means. */
+export function latestRunning(
+  db: Db,
+  thread: Thread,
+  states: readonly (typeof schema.jobs.$inferSelect)['state'][],
+): Turn | undefined {
   return db
-    .select()
+    .select({ turn: turns })
     .from(turns)
-    .where(and(inThread(thread), isNotNull(turns.jobId)))
+    .innerJoin(schema.jobs, eq(schema.jobs.id, turns.jobId))
+    .where(and(inThread(thread), inArray(schema.jobs.state, [...states])))
     .orderBy(desc(turns.seq))
     .limit(1)
-    .get();
+    .get()?.turn;
 }
 
 export function presentTurn(

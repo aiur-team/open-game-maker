@@ -45,7 +45,7 @@ type Props = {
   draftOnly?: boolean;
   placeholder?: string;
   initialDraft?: string;
-  attachmentsEnabled?: boolean | 'none';
+  attachmentsEnabled?: boolean;
   assetDraftKey?: string;
   assetGame?: ComposerAssetGame;
   taggedMessageLimit?: number;
@@ -264,11 +264,11 @@ export function AiurComposer({
     };
     element.addEventListener('keydown', draftKey, true);
     const disposeAttachments =
-      !draftOnly && attachmentsEnabled === true && input
+      !draftOnly && attachmentsEnabled && input
         ? bindComposerAttachments(element, input, pastedText.current)
         : undefined;
     element.adapters = {
-      ...(attachmentsEnabled === true && !draftOnly
+      ...(attachmentsEnabled && !draftOnly
         ? {
             upload: async (file: File) => {
               if (!attachmentType(file)) throw new Error('Unsupported attachment');
@@ -576,7 +576,7 @@ export function AiurComposer({
         callbacks.current;
       const hasPastedText =
         startJob && attachments.some(({ file }) => file instanceof File && pastedText.current.has(file));
-      const taggedAssets = attachmentsEnabled === 'none' ? [] : readChatAssets(assetsKey);
+      const taggedAssets = readChatAssets(assetsKey);
       const draftInstruction = text.trim() || (hasPastedText ? 'Pasted text attached.' : '');
       const instruction = withChatAssetIds(draftInstruction, taggedAssets, { instructionFirst: true });
       if (startJob && !instruction) throw codedError('instruction_required', 'Write a message to start the build.');

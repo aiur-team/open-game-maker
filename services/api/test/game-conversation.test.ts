@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { isAgentRoute } from '../src/app/agent-routes.js';
@@ -221,7 +222,7 @@ it('starts nothing for a greeting or a question, and nothing on a version other 
 it('stops only the work this chat started, and a stop answer never starts work', async () => {
   const answer = vi
     .fn()
-    .mockResolvedValueOnce({ reply: 'Nothing is running.', stop: true })
+    .mockResolvedValueOnce({ reply: 'Nothing is running.', stop: true, proposal })
     .mockResolvedValueOnce({ reply: 'On it.', proposal })
     .mockResolvedValueOnce({ reply: 'Stopping it.', stop: true, proposal });
   const { deps, post } = await setup({ answer });
@@ -233,6 +234,56 @@ it('stops only the work this chat started, and a stop answer never starts work',
   expect(answer.mock.calls[2]?.[0]).toMatchObject({ running: 'Forest road' });
   expect(stopped).toMatchObject({ stopJobId: started.jobId, jobId: null, proposal: null });
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
+});
+
+it('stops older work still running when the newer work finished, and has nothing to stop once all work ends', async () => {
+  const answer = vi
+    .fn()
+    .mockResolvedValueOnce({ reply: 'On it.', proposal })
+    .mockResolvedValueOnce({ reply: 'On it too.', proposal: { ...proposal, plan: { ...proposal.plan, title: 'Sky' } } })
+    .mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { deps, post } = await setup({ answer });
+  deps.config.creatorJobLimit = 2;
+  const older = await (await post(editPath, editor, { requestId: 'a', message: 'Widen the road' })).json();
+  const newer = await (await post(editPath, editor, { requestId: 'b', message: 'Blue sky' })).json();
+  expect(newer.jobId).toBeTruthy();
+  const finish = (id: string) => deps.db.update(schema.jobs).set({ state: 'done' }).where(eq(schema.jobs.id, id)).run();
+  finish(newer.jobId);
+  const stop = await (await post(editPath, editor, { requestId: 'c', message: 'stop' })).json();
+  expect(answer.mock.calls[2]?.[0]).toMatchObject({ running: 'Forest road' });
+  expect(stop.stopJobId).toBe(older.jobId);
+  finish(older.jobId);
+  const idle = await (await post(editPath, editor, { requestId: 'd', message: 'stop' })).json();
+  expect(answer.mock.calls[3]?.[0]).not.toHaveProperty('running');
+  expect(idle.stopJobId).toBeNull();
+});
+
+it('lets a quick "stop" see the work the message just before it is still starting', async () => {
+  let finishFirst!: () => void;
+  const answer = vi
+    .fn()
+    .mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = () => resolve({ reply: 'On it.', proposal }))),
+    )
+    .mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { post } = await setup({ answer });
+  const change = post(editPath, editor, { requestId: 'go', message: 'Widen the road' });
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
+  const stop = post(editPath, editor, { requestId: 'stop', message: 'stop' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  finishFirst();
+  const started = await (await change).json();
+  const stopped = await (await stop).json();
+  expect(answer.mock.calls[1]?.[0]).toMatchObject({ running: 'Forest road' });
+  expect(stopped.stopJobId).toBe(started.jobId);
+});
+
+it('says in the turn when its work could not start for a reason other than a refusal', async () => {
+  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
+  deps.db.delete(schema.sizeClasses).run();
+  const sent = await (await post(editPath, editor, request)).json();
+  expect(sent).toMatchObject({ reply: 'On it.', jobId: null, admissionError: 'start_failed' });
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });
 
 it('drops an agent proposal in player chat and never falls back to ticket creation when unavailable', async () => {

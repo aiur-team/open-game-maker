@@ -170,6 +170,7 @@ it('asks the job stop path once for a "stop" message, and again only after a fai
       cancelStatus = 409;
       return Response.json({ error: status === 409 ? 'job_not_active' : 'daemon_unavailable' }, { status });
     }
+    if (url.endsWith('/jobs/job-1')) return response({ id: 'job-1', state: 'running' });
     return history([stop], 43);
   });
   vi.stubGlobal('fetch', fetchChat);
@@ -181,4 +182,34 @@ it('asks the job stop path once for a "stop" message, and again only after a fai
   await act(() => result.current.reload());
   await act(() => result.current.reload());
   expect(cancels).toHaveLength(2);
+});
+
+it('never cancels an old stop whose job finished or that this sign-in cannot read, so opening the chat never redirects', async () => {
+  const finished = turn({ id: 'turn-2', requestId: 'message-2', seq: 43, message: 'stop', stopJobId: 'job-done' });
+  const unreadable = turn({ id: 'turn-3', requestId: 'message-3', seq: 44, message: 'stop', stopJobId: 'job-old' });
+  const cancels: string[] = [];
+  const reads: string[] = [];
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/cancel') && init?.method === 'POST') {
+      cancels.push(url);
+      return Response.json({}, { status: 202 });
+    }
+    if (url.endsWith('/jobs/job-done')) {
+      reads.push(url);
+      return response({ id: 'job-done', state: 'done' });
+    }
+    if (url.endsWith('/jobs/job-old')) {
+      reads.push(url);
+      return Response.json({ error: 'fresh_sign_in_required' }, { status: 401 });
+    }
+    return history([finished, unreadable], 44);
+  });
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(reads).toHaveLength(2));
+  await act(() => result.current.reload());
+  expect(reads).toHaveLength(2);
+  expect(cancels).toEqual([]);
+  expect(window.location.pathname).not.toBe('/signin');
 });

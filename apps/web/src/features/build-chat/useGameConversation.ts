@@ -1,10 +1,10 @@
-import type { ChatAttachment, JobPlan } from '@ogm/contracts';
+import type { ChatAttachment, JobPlan, MemberJob } from '@ogm/contracts';
 import { useEffect, useMemo } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
-import { cancelJob } from './jobs';
+import { cancelJob, isTerminal } from './jobs';
 
 /** An image in the thread: the server's blob URL, or the local preview until the message is stored. */
 export type ShownAttachment = ChatAttachment & { url: string };
@@ -63,7 +63,7 @@ function mergeTurns(
   const byRequest = new Map(current.map((turn) => [turn.requestId, turn]));
   for (const turn of incoming) {
     const previous = byRequest.get(turn.requestId);
-    // A history read can be in flight when a send or confirmation finishes.
+    // A history read can be in flight when a send finishes with the work it started.
     if (previous?.jobId && !turn.jobId) continue;
     if (previous?.reply && !turn.reply) continue;
     const delivery = turn.reply ? undefined : sending.has(turn.requestId) ? 'sending' : 'failed';
@@ -153,16 +153,27 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
   const accept = (turn: GameConversationTurn) =>
     store.setState((state) => (state.accessDenied ? state : { turns: mergeTurns(state.turns, [turn], pending) }));
 
-  // A stop that fails for any reason but "already finished" is tried again on the next read.
+  // A stop cancels only work still running: an old stop in the history whose job finished, or that this sign-in can't
+  // read, is left alone (no cancel, no sign-in redirect). A cancel that fails on the network or server is tried
+  // again on the next read.
   store.subscribe(({ turns }) => {
     for (const { stopJobId } of turns) {
       if (!stopJobId || stops.has(stopJobId)) continue;
       stops.add(stopJobId);
-      cancelJob(stopJobId).catch((error: unknown) => {
-        if (!(error instanceof ApiError && error.status === 409)) stops.delete(stopJobId);
+      void stopIfRunning(stopJobId).catch((error: unknown) => {
+        if (!(error instanceof ApiError) || error.status >= 500) stops.delete(stopJobId);
       });
     }
   });
+  async function stopIfRunning(jobId: string) {
+    const job = await api<MemberJob>(`/jobs/${encodeURIComponent(jobId)}`, { expectedUserId: viewerId }).catch(
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status < 500) return undefined;
+        throw error;
+      },
+    );
+    if (job && !isTerminal(job.state)) await cancelJob(jobId);
+  }
 
   async function deliver(message: string, requestId: string, attachments: ShownAttachment[]) {
     try {
@@ -172,7 +183,8 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
           reauthenticate,
           expectedUserId: viewerId,
           json: { requestId, message, ...(attachments.length ? { attachments: attachments.map(({ id }) => id) } : {}) },
-          signal: AbortSignal.timeout(45_000),
+          // Longer than the server's own turn budget (60 s) plus starting the work.
+          signal: AbortSignal.timeout(90_000),
         }),
       );
     } catch (error) {

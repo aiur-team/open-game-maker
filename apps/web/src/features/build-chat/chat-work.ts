@@ -18,11 +18,12 @@ export function useChatWork(turns: readonly GameConversationTurn[], viewerId: st
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         api<MemberJob>(`/jobs/${encodeURIComponent(id)}`, { expectedUserId: viewerId, signal }),
       retry: false,
-      refetchInterval: (query: { state: { data?: MemberJob } }) =>
-        query.state.data && isTerminal(query.state.data.state) ? false : POLL_MS,
+      // An unreadable job (gone, no longer this account's) stops polling; it shows no working line.
+      refetchInterval: (query: { state: { data?: MemberJob; status: string } }) =>
+        query.state.status === 'error' || (query.state.data && isTerminal(query.state.data.state)) ? false : POLL_MS,
     })),
   });
-  return new Map(ids.map((id, index) => [id, results[index]?.data]));
+  return new Map(ids.map((id, index) => [id, results[index]?.isError ? null : results[index]?.data]));
 }
 
 // A refusal said in the chat, in the agent's voice.
@@ -35,7 +36,7 @@ export function refusalLine(code: string): string {
 }
 
 /** The agent's closing message once the work ends; nothing while it runs. */
-export function resultLine(job: MemberJob | undefined, title: string): string | undefined {
+export function resultLine(job: MemberJob | null | undefined, title: string): string | undefined {
   if (!job || !isTerminal(job.state)) return undefined;
   if (job.state === 'done') return `Done: ${title}.`;
   if (job.state === 'cancelled') return `Stopped: ${title}.`;
@@ -45,18 +46,18 @@ export function resultLine(job: MemberJob | undefined, title: string): string | 
 export type WorkingLine = { text: string; jobId?: string; title?: string };
 
 /**
- * The one working line under the thread: the agent replying, else the newest started work that has not finished.
- * Its words are the job's own stage ("Building", "Running final tests").
+ * The one working line under the thread: the agent replying, else the newest started work that has not finished
+ * (an unreadable job, null, is skipped). Its words are the job's own stage ("Building", "Running final tests").
  */
 export function workingLine(
   turns: readonly GameConversationTurn[],
-  work: ReadonlyMap<string, MemberJob | undefined>,
+  work: ReadonlyMap<string, MemberJob | null | undefined>,
 ): WorkingLine | undefined {
   if (turns.some(({ delivery }) => delivery === 'sending')) return { text: 'Thinking…' };
   for (const turn of [...turns].reverse()) {
     if (!turn.jobId) continue;
     const job = work.get(turn.jobId);
-    if (job && isTerminal(job.state)) return undefined;
+    if (job === null || (job && isTerminal(job.state))) continue;
     const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
     const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
     return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };

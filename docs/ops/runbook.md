@@ -144,7 +144,9 @@ hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
-hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
+hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
+work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
 plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
 starting a New Game draft returns 503 `draft_scope_unavailable`.
