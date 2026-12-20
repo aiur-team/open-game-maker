@@ -229,6 +229,66 @@
             "type": "string",
             "minLength": 1
           },
+          "seat": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "delay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lag": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "needs": {
+            "maxItems": 128,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "seat",
+                "ticks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "t": {
+            "type": "string",
+            "const": "net.timing"
+          }
+        },
+        "required": [
+          "epoch",
+          "seat",
+          "delay",
+          "needs",
+          "t"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "string",
+            "minLength": 1
+          },
           "scope": {
             "type": "string",
             "enum": [

@@ -34,3 +34,35 @@ it('advertises multiplayer only when the Play frame supports room requests', () 
     ['scenes', 'events.achievement'],
   ]);
 });
+
+it('hands the room a game’s request to end its match', () => {
+  const listeners = new Map<string, (payload: never) => void>();
+  const onRoomMessage = vi.fn();
+  mountGameFrame({
+    container: document.createElement('div'),
+    gamesOrigin: 'http://127.0.0.1:10001',
+    gameId: 'game',
+    buildId: 'build',
+    mode: 'play',
+    build: 'published',
+    design: { rev: 1, doc: {} as DesignDoc },
+    onRoomMessage,
+    create: () => ({
+      bridge: { dropped: 0 },
+      on: (type: string, listener: (payload: never) => void) => {
+        listeners.set(type, listener);
+        return () => undefined;
+      },
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    }),
+  });
+
+  listeners.get('net.end.request')?.({ epoch: 'epoch-1' } as never);
+
+  expect(onRoomMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ t: 'net.end.request', payload: { epoch: 'epoch-1' } }),
+  );
+});

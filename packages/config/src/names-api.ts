@@ -37,4 +37,10 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     doc: 'answered chat turns per user per 24 hours (default 200)',
   },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
+  {
+    name: 'OGM_RUN_LOGS_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: "the worker launcher's per-ticket run log folder, read for task chat history (unset: none)",
+  },
 ];

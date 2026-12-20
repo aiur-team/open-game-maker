@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_REPLAY_TICKS, RECOVERY_PER_SEC, RecoveryBook } from './recovery.js';
+import { RECOVERY_PER_SEC, RecoveryBook } from './recovery.js';
 
 describe('recovery bookkeeping', () => {
   it('coalesces per scope and frees the slot when a response arrives', () => {
@@ -23,14 +23,11 @@ describe('recovery bookkeeping', () => {
     expect(book.request('shared', 99, 2_001)).toBeDefined();
   });
 
-  it('plans a replay inside the window and a hard resync beyond it', () => {
+  it('asks again when nobody answered in time', () => {
     const book = new RecoveryBook();
-    expect(book.plan(300, 310)).toEqual({ mode: 'replay', replayTicks: 10 });
-    expect(book.plan(300, 300)).toEqual({ mode: 'hard' });
-    expect(book.plan(1, 1 + MAX_REPLAY_TICKS + 1)).toEqual({
-      mode: 'hard',
-      replayTicks: MAX_REPLAY_TICKS + 1,
-    });
+    expect(book.request('seat', 10, 1_000, 1)).toBeDefined();
+    expect(book.request('seat', 10, 1_999, 1)).toBeUndefined();
+    expect(book.request('seat', 10, 2_000, 1)).toBeDefined();
   });
 
   it('trips the breaker on the fourth hard resync inside sixty seconds', () => {
@@ -43,6 +40,10 @@ describe('recovery bookkeeping', () => {
     expect(book.desynced).toBe(true);
     expect(book.hardResyncs).toBe(4);
     expect(book.request('shared', 1, 5_000)).toBeUndefined();
+    // Missing input can still be asked for: nothing steps without it.
+    expect(book.request('seat', 1, 5_000, 1)).toBeDefined();
+    // It closes again once the window has room: a seat left wrong for the whole match decides its own winner.
+    expect(book.request('shared', 1, 61_001)).toBeDefined();
   });
 
   it('forgets resyncs older than the window and resets per epoch', () => {
