@@ -37,6 +37,8 @@ describe('worker message words', () => {
       messageWords('- The swamp was approved.\n- **Labels:** I removed `agent:*` labels.\n- It is still a test build.'),
     ).toBe('The swamp was approved.\nIt is still a test build.');
     expect(messageWords('The issue has `look:approved`.')).toBe('The issue has an approved look.');
+    expect(messageWords('The task is `castle-run:todo`.')).toBe('The task is waiting to start.');
+    expect(messageWords('The task is `lantern-bay:error`.')).toBe('The task is stopped due to a problem.');
     expect(messageWords('The build passed. I added `role:qa`. The demo is ready.')).toBe(
       'The build passed. The demo is ready.',
     );

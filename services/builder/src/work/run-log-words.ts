@@ -113,13 +113,10 @@ const STATES: Record<string, string> = {
   cancelled: 'stopped',
   canceled: 'stopped',
 };
-const STATE_LABEL = new RegExp(
-  '(?<![\\w./-])(?:agent|pc|nuc|state|status|ticket):(' + Object.keys(STATES).join('|') + ')(?![\\w/-]|\\.\\w)',
-  'gi',
-);
+const STATE_LABEL = new RegExp('(?<![\\w./-])[\\w-]+:(' + Object.keys(STATES).join('|') + ')(?![\\w/-]|\\.\\w)', 'gi');
 const STATE_WORD = /(?<![\w./:-])(?:ci[-_]wait|human[-_]review|in[-_]progress)(?![\w/-]|\.\w)/gi;
 const INTERNAL_LABEL =
-  /(?<![\w./-])(?:(?:agent|game|role|priority|phase|feature|lane|look|design|hold|build-lane|pc|nuc|source|slot|complexity|model):[\w*.-]+|[\w-]+:(?:ci-wait|human-review|in-progress)\b)/i;
+  /(?<![\w./-])(?:agent|game|role|priority|phase|feature|lane|look|design|hold|build-lane|pc|nuc|source|slot|complexity|model):[\w*.-]+/i;
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 
 function ticketWords(text: string): string {
