@@ -244,7 +244,8 @@ export async function updateAssetAllowlist(
       repository,
       sha: base,
       files,
-      gamePath: folder,
+      // The gate checks the game's own folder and admits its `docs/<slug>/assets.*.json` selection files by name.
+      gamePath: repository.path,
     });
     if (!verdict.allowed) return { ok: false, verdict };
     try {
