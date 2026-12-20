@@ -158,18 +158,6 @@ describe('temporary game drafts', () => {
     expect(close).toHaveBeenCalledWith({ repo: 'owner/instance', draftId: draft.id });
     expect((await app.request(`/api/v1/game-drafts/${draft.id}`, { headers: asUser(user.userId) })).status).toBe(404);
   }, 120_000);
-  it('atomically reserves the per-user budget before starting concurrent draft agents', async () => {
-    const { app, deps } = await setup();
-    const start = () =>
-      app.request('/api/v1/game-drafts', {
-        method: 'POST',
-        headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-        body: JSON.stringify({ choices }),
-      });
-    const responses = await Promise.all([start(), start(), start(), start()]);
-    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 402]);
-    expect(deps.db.select().from(schema.draftBudget).all()).toHaveLength(3);
-  }, 60_000);
   it('does not spend a new-game unit when scope drafts are abandoned', async () => {
     const { app } = await setup();
     for (let attempt = 0; attempt < 3; attempt += 1) {

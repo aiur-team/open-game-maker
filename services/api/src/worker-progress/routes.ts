@@ -2,7 +2,7 @@ import { resourceOrigin } from '../app/browser-origins.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
-import { and, eq, inArray, isNull, like } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { listGameCommands } from '../commands/list.js';
 import { toGameCommand } from '../commands/aiur.js';
@@ -44,9 +44,7 @@ import {
   toChatAttachment,
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
-import { listTicketReviews } from '../reviews/store.js';
-import { ticketReplies } from './ticket-replies.js';
-import { orderConversation, sentMessages } from './creator-messages.js';
+import { readTicketConversation } from './ticket-conversation.js';
 import { completedOutcomes, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
@@ -303,99 +301,10 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
   return { ticket, key: ticketChatKey(game.id, repo, ticket), repo: { ...repo, scope, read } };
 }
 
+// The ticket's conversation, a page at a time (#3518): see `readTicketConversation`.
 routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
   const game = authorizedReviewGame(c);
-  const deps = c.get('deps');
-  const { ticket: ticketId, key, repo: real } = await chatTicket(c, game);
-  const ledger = listTicketReviews(deps.db, game.id, ticketId);
-  const reviews = ledger
-    .map((review) => ({
-      text: [
-        ...review.likes.map(({ label, note }) => `Liked ${label}${note ? `: ${note}` : ''}`),
-        ...review.dislikes.map(({ label, reason }) => `Disliked ${label}${reason ? `: ${reason}` : ''}`),
-        review.notes,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      at: review.at,
-      actor: 'creator' as const,
-    }))
-    .filter((review) => review.text);
-  const rounds = deps.db
-    .select()
-    .from(schema.reviewRounds)
-    .where(and(eq(schema.reviewRounds.gameId, game.id), eq(schema.reviewRounds.ticket, ticketId)))
-    .all()
-    .filter(
-      (round) =>
-        round.verdict &&
-        round.verdictAt &&
-        !ledger.some((review) => {
-          try {
-            return (JSON.parse(round.decisionIds) as string[]).includes(review.decision_id);
-          } catch {
-            return false;
-          }
-        }),
-    )
-    .map((round) => ({
-      text: [
-        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs work' : 'Stop',
-        round.notes,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      at: round.verdictAt!,
-      actor: 'creator' as const,
-    }));
-  const sent = await sentMessages(deps, key, game.id, resourceOrigin(deps.config, c.req.raw));
-  const previews = deps.db
-    .select()
-    .from(schema.appMeta)
-    .where(like(schema.appMeta.key, 'review:preview-verdict:%'))
-    .all()
-    .flatMap((row) => {
-      try {
-        const value = JSON.parse(row.value) as { gameId?: string; ticket?: string; message?: string; at?: string };
-        return value.gameId === game.id && value.ticket === ticketId && value.message
-          ? [{ text: value.message, at: value.at, actor: 'creator' as const }]
-          : [];
-      } catch {
-        return [];
-      }
-    });
-  if (!real)
-    return c.json({
-      messages: orderConversation([...sent, ...reviews, ...rounds, ...previews]),
-      workerUnavailable: false,
-    });
-  const { scope, read, ...repo } = real;
-  const comments = await read(repo, ticketId, [...scope.slugs], scope.owned.has(ticketId));
-  const known = [...comments, ...sent, ...reviews, ...rounds, ...previews];
-  // With aiur off there is no worker feed to read: the ticket's own discussion is the whole conversation.
-  if (aiurOff(deps)) return c.json({ messages: orderConversation(known), workerUnavailable: false });
-  try {
-    const client = await deps.aiurClientForGame(game.id);
-    const [progress, transcript, issue] = await Promise.allSettled([
-      client.progress(ticketId, 20, AbortSignal.timeout(10000)),
-      client.ticketTranscript(ticketId),
-      Promise.resolve().then(() => client.issue(ticketId)),
-    ]);
-    const updates = (progress.status === 'fulfilled' ? progress.value.events : []).flatMap((event) => {
-      const text = [event.label, event.summary].find(
-        (value): value is string => typeof value === 'string' && !!value.trim(),
-      );
-      return text ? [{ text, ...(typeof event.at === 'string' ? { at: event.at } : {}) }] : [];
-    });
-    const replies = ticketReplies(transcript.status === 'fulfilled' ? transcript.value.events : []);
-    return c.json({
-      messages: orderConversation([...known, ...updates, ...replies]),
-      workerUnavailable: progress.status === 'rejected' || transcript.status === 'rejected',
-      ...(issue.status === 'fulfilled' ? { workerState: issue.value.status } : {}),
-    });
-  } catch {
-    return c.json({ messages: orderConversation(known), workerUnavailable: true });
-  }
+  return c.json(await readTicketConversation(c, game, await chatTicket(c, game)));
 });
 // An image the creator attaches to a ticket message (#1417): re-encoded and stored like a build chat upload, then
 // claimed by the message that sends it.

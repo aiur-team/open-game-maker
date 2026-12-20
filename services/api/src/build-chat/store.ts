@@ -180,6 +180,13 @@ export function listSince(sqlite: Sqlite, jobId: string, since: number, limit = 
     .all(jobId, since, limit) as ChatRow[];
 }
 
+export function listRecent(sqlite: Sqlite, jobId: string, limit = 200): ChatRow[] {
+  const rows = sqlite
+    .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? ORDER BY seq DESC LIMIT ?`)
+    .all(jobId, limit) as ChatRow[];
+  return rows.reverse();
+}
+
 export function latestSequence(sqlite: Sqlite, jobId: string): number {
   const row = sqlite.prepare('SELECT MAX(seq) AS seq FROM build_chat_messages WHERE job_id = ?').get(jobId) as {
     seq: number | null;

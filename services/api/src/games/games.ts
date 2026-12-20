@@ -10,7 +10,6 @@ import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
 import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
-import { readQaState } from '../qa/state.js';
 import { installStarterBuild } from './starter-build.js';
 import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
@@ -88,11 +87,16 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
 
 const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
+export function mayReachTestGame(game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
+  return !game.test || game.ownerId === actor.userId || isAdmin(actor) || actor.platformRole === 'qa';
+}
+
 // The game as the caller may reach it: every account reaches a listed game; a private one needs ownership, admin or
 // per-game access; a delisted one only its owner and admin. Access is per game (core#2270). A game the caller
 // cannot reach answers 404; a listed coming soon card is reachable and play stays gated by policy.
 export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
+  if (!mayReachTestGame(game, actor)) throw new HttpError(404, 'game_not_found');
   if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
   if (game.ownerId === actor.userId || isAdmin(actor)) return game;
   const access = getGameAccess(db, id, actor.userId);
@@ -104,12 +108,12 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
 }
 
 export function requireGameVisibility(game: GameRow, actor: Actor): void {
-  if (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor))
+  if (!mayReachTestGame(game, actor) || (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor)))
     throw new HttpError(404, 'game_not_found');
 }
 
 // Whether a list built for the caller may name the game: a test game (one a QA account made, flagged by the
-// `games_test_flag` trigger) shows only to its owner and QA, admins included (#2950). Reaching one by id is unchanged.
+// `games_test_flag` trigger) shows only to its owner and QA, admins included (#2950). Direct access also allows administrators.
 export const listsGame =
   (actor: Actor) =>
   (game: { test: boolean; ownerId: string }): boolean =>
@@ -240,15 +244,6 @@ export function isGameProvisioning(id: string): boolean {
 
 export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameRow> {
   if (game.repoUrl) return game;
-  const qa = readQaState(deps.db);
-  const isQaCreator = qa?.userId === game.ownerId;
-  if (isQaCreator) {
-    const repo = game.githubOwner && game.githubRepo ? `${game.githubOwner}/${game.githubRepo}`.toLowerCase() : '';
-    const instance = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase();
-    const qaRepo = deps.config.qaInstanceRepo;
-    const expected = qaRepo ? `${qaRepo.owner}/${qaRepo.name}`.toLowerCase() : '';
-    if (!repo || repo === instance || repo !== expected) throw new HttpError(503, 'qa_repository_not_configured');
-  }
   const provisioner = deps.registry.repoProvisioner;
   if (!provisioner) throw new HttpError(503, 'repo_provisioner_unavailable');
   const slug = game.slug;
@@ -261,9 +256,6 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
       title: game.title,
       slug,
       visibility: game.repoVisibility,
-      ...(isQaCreator && game.githubOwner && game.githubRepo
-        ? { repository: { owner: game.githubOwner, name: game.githubRepo } }
-        : {}),
     });
     try {
       deps.db

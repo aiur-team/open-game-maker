@@ -1,4 +1,4 @@
-import { SeededRng, type Rng } from '../../core/rng.js';
+import { SeededRng, type Rng, type RngState } from '../../core/rng.js';
 import { fold } from './checksum.js';
 
 /**
@@ -20,6 +20,14 @@ export interface Streams {
   private(): Rng;
   /** Whether this epoch carries a private seed at all, so a caller can ask before it throws. */
   hasPrivate(): boolean;
+  /** Where every public stream stands, so a seat that rejoins draws the same next number. Never the private one. */
+  snapshot(): StreamsState;
+  restore(state: StreamsState): void;
+}
+
+export interface StreamsState {
+  shared: RngState;
+  seats: [number, RngState][];
 }
 
 export function hash32(seed: number, salt: number): number {
@@ -30,7 +38,7 @@ export function hash32(seed: number, salt: number): number {
 
 export function createStreams(seed: number, privateSeed?: number): Streams {
   const shared = new SeededRng(seed);
-  const seats = new Map<number, Rng>();
+  const seats = new Map<number, SeededRng>();
   // Seeded lazily so a repeated ask returns the same stream rather than advancing it, and so the missing-seed throw
   // happens at the ask rather than at `net.start`.
   let secret: Rng | undefined;
@@ -53,5 +61,17 @@ export function createStreams(seed: number, privateSeed?: number): Streams {
       return secret;
     },
     hasPrivate,
+    snapshot: () => ({
+      shared: shared.snapshot(),
+      seats: [...seats].map(([seat, stream]) => [seat, stream.snapshot()]),
+    }),
+    restore(state) {
+      shared.restore(state.shared);
+      for (const [seat, saved] of state.seats) {
+        const stream = seats.get(seat) ?? new SeededRng();
+        stream.restore(saved);
+        seats.set(seat, stream);
+      }
+    },
   };
 }

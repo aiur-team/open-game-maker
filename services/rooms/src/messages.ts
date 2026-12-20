@@ -5,6 +5,7 @@ export function restamp(message: NetClientMessage, seat: number): NetClientMessa
   switch (message.t) {
     case 'net.inputs':
     case 'net.state':
+    case 'net.timing':
       return { ...message, seat };
     case 'net.event':
       return { ...message, from: seat };

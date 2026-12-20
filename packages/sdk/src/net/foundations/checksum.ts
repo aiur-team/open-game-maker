@@ -44,3 +44,35 @@ export function sameWords(left: readonly number[], right: readonly number[]): bo
 export function sortedIds(ids: Iterable<string>): string[] {
   return [...ids].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
+
+const KEPT_TICKS = 120;
+
+/** This seat's sums and the ones it received, compared whichever arrives first. Both calls return true on a difference. */
+export class ChecksumLedger {
+  private readonly local = new Map<number, number>();
+  private readonly remote = new Map<number, number[]>();
+
+  own(tick: number, sum: number): boolean {
+    this.local.set(tick, sum);
+    this.prune(tick);
+    return (this.remote.get(tick) ?? []).some((other) => other !== sum);
+  }
+
+  received(tick: number, sum: number): boolean {
+    const local = this.local.get(tick);
+    if (local !== undefined) return local !== sum;
+    this.remote.set(tick, [...(this.remote.get(tick) ?? []), sum]);
+    return false;
+  }
+
+  clear(): void {
+    this.local.clear();
+    this.remote.clear();
+  }
+
+  private prune(newest: number): void {
+    for (const sums of [this.local, this.remote]) {
+      for (const tick of sums.keys()) if (tick < newest - KEPT_TICKS) sums.delete(tick);
+    }
+  }
+}

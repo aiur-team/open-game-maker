@@ -7,7 +7,8 @@
 
 export const RECOVERY_PER_SEC = 4;
 export const RECOVERY_WINDOW_MS = 1_000;
-export const MAX_REPLAY_TICKS = 120;
+/** A request nobody answered may be sent again after this long. */
+export const REQUEST_RETRY_MS = 1_000;
 export const MAX_RESYNCS = 3;
 export const RESYNC_WINDOW_MS = 60_000;
 
@@ -25,14 +26,8 @@ export interface RecoveryAnswer extends RecoveryRequest {
   snapshot?: string;
 }
 
-export interface RecoveryPlan {
-  mode: 'replay' | 'hard';
-  /** Ticks the local buffer has to replay; `undefined` means the snapshot is already at the current tick. */
-  replayTicks?: number;
-}
-
 export class RecoveryBook {
-  private readonly outstanding = new Map<RecoveryScope, RecoveryRequest>();
+  private readonly outstanding = new Map<string, { request: RecoveryRequest; sentAt: number }>();
   private readonly sentAt: number[] = [];
   private readonly resyncsAt: number[] = [];
   private recoveryCount = 0;
@@ -52,43 +47,46 @@ export class RecoveryBook {
   }
 
   get pending(): readonly RecoveryRequest[] {
-    return [...this.outstanding.values()];
+    return [...this.outstanding.values()].map(({ request }) => request);
   }
 
   /**
-   * One request per scope: the oldest outstanding request wins, and a full per-second window drops the request
-   * entirely. `undefined` means nothing was sent.
+   * One request per scope and seat: the oldest outstanding request wins until it is overdue, and a full per-second
+   * window drops the request entirely. `undefined` means nothing was sent.
    */
   request(scope: RecoveryScope, tick: number, nowMs: number, seat?: number): RecoveryRequest | undefined {
-    if (this.desyncFlag || this.outstanding.has(scope) || !this.takeRateSlot(nowMs)) return undefined;
+    const key = `${scope}:${seat ?? ''}`;
+    const asked = this.outstanding.get(key);
+    // A seat request is also how missing input is asked for, and the match stands still until it comes.
+    if (scope !== 'seat' && this.tripped(nowMs)) return undefined;
+    if (asked && nowMs - asked.sentAt < REQUEST_RETRY_MS) return undefined;
+    if (!this.takeRateSlot(nowMs)) return undefined;
     const request: RecoveryRequest = seat === undefined ? { scope, tick } : { scope, tick, seat };
-    this.outstanding.set(scope, request);
+    this.outstanding.set(key, { request, sentAt: nowMs });
     this.recoveryCount += 1;
     return request;
   }
 
   /** A response arrived: the scope's slot frees immediately rather than waiting out the window. */
-  settle(scope: RecoveryScope): void {
-    this.outstanding.delete(scope);
-  }
-
-  /** Replay the local buffer when the gap is short enough; otherwise continue from the snapshot. */
-  plan(snapshotTick: number, currentTick: number): RecoveryPlan {
-    const replayTicks = currentTick - snapshotTick;
-    if (replayTicks <= 0) return { mode: 'hard' };
-    if (replayTicks > MAX_REPLAY_TICKS) return { mode: 'hard', replayTicks };
-    return { mode: 'replay', replayTicks };
+  settle(scope: RecoveryScope, seat?: number): void {
+    this.outstanding.delete(`${scope}:${seat ?? ''}`);
   }
 
   /**
-   * Records a hard resync and trips the breaker on the fourth one inside sixty seconds. A tripped breaker stops
-   * requesting recoveries and reports the seat desynced.
+   * Records a restored recovery, `hard` when it missed the tick it was taken on. The fourth inside sixty seconds
+   * trips the breaker: the seat reports itself desynced and asks for no state until the window has room again.
    */
-  recordResync(nowMs: number): void {
-    this.hardResyncCount += 1;
+  recordResync(nowMs: number, hard = true): void {
+    if (hard) this.hardResyncCount += 1;
     this.resyncsAt.push(nowMs);
+    this.tripped(nowMs);
+  }
+
+  /** Whether the breaker is open now. It closes by itself: a seat left wrong for good decides its own winner. */
+  tripped(nowMs: number): boolean {
     while (this.resyncsAt.length > 0 && this.resyncsAt[0]! < nowMs - RESYNC_WINDOW_MS) this.resyncsAt.shift();
-    if (this.resyncsAt.length > MAX_RESYNCS) this.desyncFlag = true;
+    this.desyncFlag = this.resyncsAt.length > MAX_RESYNCS;
+    return this.desyncFlag;
   }
 
   /** A new epoch starts clean: recovery state never spans a match. */

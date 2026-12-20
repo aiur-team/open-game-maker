@@ -222,9 +222,8 @@ describe('resumable game creation: retries, operators and old games', { timeout:
     expect((await t.listed()).find(({ id }) => id === legacy.id)).toMatchObject({ creationStatus: 'ready' });
   });
 
-  it("puts the QA account's own game in the QA repository when it is resumed", async () => {
+  it("puts the QA account's own game in the instance repository when it is resumed", async () => {
     const t = await setup();
-    t.deps.config.qaInstanceRepo = { owner: 'instance', name: 'qa-games' };
     const qaGame = createGameRow(t.deps.db, { ownerId: owner.userId, title: 'QA Review', repoVisibility: 'private' });
     writeQaState(t.deps.db, {
       userId: owner.userId,
@@ -233,11 +232,14 @@ describe('resumable game creation: retries, operators and old games', { timeout:
       decisions: [],
       received: [],
     });
+    t.deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, qaGame.id)).run();
     expect((await t.resume(qaGame.id)).status).toBe(200);
     expect(t.state().games.find(({ id }) => id === qaGame.id)).toMatchObject({
       githubOwner: 'instance',
-      githubRepo: 'qa-games',
-      repoUrl: 'https://github.com/instance/qa-games',
+      githubRepo: 'games',
+      githubPath: 'games/qa-review',
+      repoUrl: 'https://github.com/instance/games',
+      test: true,
     });
   });
 

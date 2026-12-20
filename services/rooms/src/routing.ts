@@ -50,6 +50,7 @@ export function recipientsFor(input: RoutingInput): RoutingResult {
   switch (message.t) {
     case 'net.inputs':
     case 'net.checksum':
+    case 'net.timing':
       return { sessions: others(seated, senderSeat, senderSessionId) };
     case 'net.state':
     case 'net.recovery':

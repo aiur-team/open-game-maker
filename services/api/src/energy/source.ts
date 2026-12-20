@@ -1,8 +1,9 @@
 import type { EnergyCap, EnergyLimits, EnergyResource, EnergyWindowName } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq, gte, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 
 import { netCharges } from '../budget/allowance.js';
+import { draftChargesInWindow } from '../budget/draft-charges.js';
 import { dayKey, nextReset } from '../budget/reset.js';
 import { BUDGET_SETTINGS_ID } from '../budget/settings.js';
 import { netlifyDeploysSince } from './netlify.js';
@@ -112,32 +113,13 @@ function ledgerUsage(db: Db, now: Date, zone: string): Record<EnergyWindowName, 
   const placed = rows.map((row) => ({ row, windows: ledgerWindows }));
   const sum = (inWindow: (key: string, windows: Windows) => boolean) =>
     netCharges(placed.filter(({ row, windows }) => inWindow(row.dayKey, windows)).map(({ row }) => row));
-  const drafts = db
-    .select()
-    .from(schema.draftBudget)
-    .where(
-      and(
-        lte(schema.draftBudget.startedAt, `${to}T23:59:59.999Z`),
-        or(isNull(schema.draftBudget.settledAt), gte(schema.draftBudget.settledAt, `${from}T00:00:00.000Z`)),
-      ),
-    )
-    .all()
-    .map((row) => ({
-      cap: row.capMicroUsd,
-      start: dayKey(new Date(row.startedAt), ledgerZone),
-      end: row.settledAt === null ? null : dayKey(new Date(row.settledAt), ledgerZone),
-      windows: ledgerWindows,
-    }));
-  const draftSum = (intersects: (start: string, end: string | null, windows: Windows) => boolean) =>
-    drafts.reduce((total, draft) => total + (intersects(draft.start, draft.end, draft.windows) ? draft.cap : 0), 0);
+  const draftSum = (fromDay: string, toDay: string) => draftChargesInWindow(db, ledgerZone, fromDay, toDay);
   return {
-    day: sum((key, w) => key === w.day) + draftSum((start, end, w) => start <= w.day && (end === null || end >= w.day)),
-    week:
-      sum((key, w) => key >= w.week && key < w.weekEnd) +
-      draftSum((start, end, w) => start < w.weekEnd && (end === null || end >= w.week)),
+    day: sum((key, w) => key === w.day) + draftSum(ledgerWindows.day, addDays(ledgerWindows.day, 1)),
+    week: sum((key, w) => key >= w.week && key < w.weekEnd) + draftSum(ledgerWindows.week, ledgerWindows.weekEnd),
     month:
       sum((key, w) => key.startsWith(`${w.month}-`)) +
-      draftSum((start, end, w) => start < nextMonthStart(w.day) && (end === null || end >= `${w.month}-01`)),
+      draftSum(`${ledgerWindows.month}-01`, nextMonthStart(ledgerWindows.day)),
   };
 }
 

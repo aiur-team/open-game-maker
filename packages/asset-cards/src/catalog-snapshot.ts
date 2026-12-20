@@ -20,7 +20,7 @@ import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
 import {
   browserPathsMeta,
-  restrictAllowedRows,
+  restrictRows,
   smallAllowedQuery,
   currentBrowserPaths,
   savedBrowserPage,
@@ -89,7 +89,7 @@ export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard; recoveredTo
 type Page = ReturnType<typeof searchCatalogPage>;
 type Scope = ReturnType<typeof catalogScopeDetails>;
 type SavedScope = { [K in keyof Scope]: Scope[K] extends Map<infer A, infer B> ? [A, B][] : never };
-type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats };
+type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats; paths?: SavedBrowserPaths };
 export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snapshot'>>;
 export type PublishedCatalog = CatalogIndex & {
   snapshot: {
@@ -412,8 +412,8 @@ function openCatalogPublication(root: string) {
     const extra = db.prepare('SELECT rest FROM assets WHERE position = ?');
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
     const { previews, subpackAssets, audioArt } = JSON.parse(meta.scope!) as SavedScope;
-    const browse = JSON.parse(meta.browse!) as SavedBrowse;
     const paths = meta.browserPaths ? (JSON.parse(meta.browserPaths) as SavedBrowserPaths) : undefined;
+    const browse: SavedBrowse = { ...(JSON.parse(meta.browse!) as SavedBrowse), paths };
     const source = catalogShell(root, meta);
     const connection = db;
     const usedIn = (asset: CatalogAsset) => {
@@ -515,7 +515,7 @@ async function searchPublishedCatalog(
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
   if (query.modelRig) whereIn("json_extract(rows.lean, '$.asset.rigId')", [query.modelRig]);
-  restrictAllowedRows(query, conditions, parameters);
+  restrictRows(query, browse.paths, conditions, parameters);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
   const sortedPositions = !tokens.length && !stats && !smallAllowedQuery(query, browse.all.matches);
   const statement = db.prepare(

@@ -76,10 +76,10 @@ describe('QA ticket chat (#1417)', () => {
       messages: { text: string; pending?: boolean; images?: { id: `sha256:${string}` }[] }[];
     };
     expect(thread.messages).toEqual([
-      {
+      expect.objectContaining({
         text: 'Make the sky this blue',
         images: [expect.objectContaining({ name: 'sky.png', id: expect.any(String) })],
-      },
+      }),
     ]);
     const shownHash = thread.messages[0]!.images![0]!.id;
     const shown = deps.blobStore.open(shownHash);

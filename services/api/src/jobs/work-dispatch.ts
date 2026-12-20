@@ -1,5 +1,6 @@
 import {
   createGitHubWorkRunner,
+  createRunLogHistory,
   createWorkEventLog,
   githubRequest,
   workRunnerIntake,
@@ -15,7 +16,11 @@ import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
 import { startWorkPoller } from './work-poller.js';
 
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
-const workEnvSpec = { OGM_WORK_RUNNER: { kind: 'string', default: 'github' } } as const;
+// `OGM_RUN_LOGS_DIR`: the launcher's per-ticket run logs, which the runner reads back as each task's history (#3518).
+const workEnvSpec = {
+  OGM_WORK_RUNNER: { kind: 'string', default: 'github' },
+  OGM_RUN_LOGS_DIR: { kind: 'path', required: false },
+} as const;
 
 type Loop = { start(): void; stop(): void };
 
@@ -39,7 +44,7 @@ export function createWorkDispatch(
   intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>;
   start: (intake: Loop, aiurOn: boolean) => () => void;
 } {
-  const { OGM_WORK_RUNNER: mode } = loadEnv('api', workEnvSpec);
+  const { OGM_WORK_RUNNER: mode, OGM_RUN_LOGS_DIR: runLogs } = loadEnv('api', workEnvSpec);
   if (mode !== 'github' && mode !== 'aiur')
     throw new ConfigError('api', [], [{ name: 'OGM_WORK_RUNNER', reason: 'must be github or aiur' }]);
   if (mode === 'aiur') {
@@ -58,7 +63,12 @@ export function createWorkDispatch(
     };
   }
   const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
-  const runner = createGitHubWorkRunner({ issues: input.issues, request, events: createWorkEventLog(deps.db) });
+  const runner = createGitHubWorkRunner({
+    issues: input.issues,
+    request,
+    events: createWorkEventLog(deps.db),
+    ...(runLogs ? { history: createRunLogHistory(runLogs) } : {}),
+  });
   deps.registry.workRunner = runner;
   return {
     intake: workRunnerIntake(

@@ -1,0 +1,32 @@
+import { LIMITS, LIMITS_V2, type RoomClientMessage } from '@ogm/contracts';
+
+/** Messages of each kind a client may send in a second. */
+export const RATE_LIMITS = {
+  input: 60,
+  snapshot: LIMITS.snapshotPerSec,
+  event: LIMITS.eventPerSec,
+  'design.tx': LIMITS.designTxPerSec,
+  presence: LIMITS.presencePerSec,
+  phase: 10,
+  'draft.load': 5,
+  'draft.ready': 10,
+  kick: 10,
+  ping: 10,
+  'net.inputs': LIMITS_V2.inputsPerSec,
+  'net.state': LIMITS_V2.statePerSec,
+  'net.event': LIMITS.eventPerSec,
+  'net.checksum': LIMITS_V2.checksumPerSec,
+  'net.timing': LIMITS_V2.timingPerSec,
+  'net.recovery.request': LIMITS_V2.recoveryPerSec,
+  'net.recovery': LIMITS_V2.recoveryPerSec,
+  'net.ready': LIMITS_V2.readyPerSec,
+  'net.start.request': LIMITS_V2.startRequestPerSec,
+  'net.end.request': LIMITS_V2.endRequestPerSec,
+  'net.signal': LIMITS_V2.signalPerSec,
+  'net.seat.request': LIMITS_V2.seatRequestPerSec,
+  'net.pause.ack': 2,
+  'net.pause.late': 2,
+  'net.pause.position': 2,
+  'match.pause.request': 2,
+  'match.resume.request': 2,
+} satisfies Record<RoomClientMessage['t'], number>;

@@ -105,7 +105,11 @@ export async function assertNoQaIssues(repo: string, slug: string, request: GitH
   for (let page = 1; page <= 20; page += 1) {
     const list = await request('GET', `/repos/${repo}/issues?state=open&per_page=100&page=${page}`);
     if (!Array.isArray(list) || list.length > 100) throw new Error('invalid GitHub issue list');
-    if (list.some((item) => labels(object(item).labels).some((label) => label.startsWith(`${slug}:`))))
+    if (
+      list.some((item) =>
+        labels(object(item).labels).some((label) => label === `game:${slug}` || label.startsWith(`${slug}:`)),
+      )
+    )
       throw new Error('open QA issue still targets the game daemon');
     if (list.length < 100) return;
   }
