@@ -52,7 +52,14 @@ export function qaAppOrigin(env: Record<string, string | undefined> = process.en
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    console.log(qaAppOrigin(process.env, process.argv[2]));
+    if (process.argv[2] === '--preview') {
+      const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config', 'ogm', 'env');
+      const preview = envFile(join(dir, 'web.env')).OGM_WEB_PREVIEW_ORIGIN;
+      if (!preview) throw new Error('no QA preview origin: set OGM_WEB_PREVIEW_ORIGIN in web.env');
+      console.log(qaAppOrigin({ ...process.env, OGM_QA_ALLOW_PUBLIC: undefined }, preview));
+    } else {
+      console.log(qaAppOrigin(process.env, process.argv[2]));
+    }
   } catch (error) {
     console.error(`qa-app-origin: ${(error as Error).message}`);
     process.exitCode = 65;
