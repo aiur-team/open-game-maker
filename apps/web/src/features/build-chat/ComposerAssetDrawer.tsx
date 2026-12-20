@@ -40,7 +40,12 @@ export function ComposerAssetDrawer({
         </GlassOrb>
       </div>
       <div className="composer-asset-drawer-browser">
-        <AssetBrowser surface="drawer" game={game} reviewDraftKey={draftKey} onAttach={onAttach} />
+        <AssetBrowser
+          surface="drawer"
+          game={game}
+          reviewDraftKey={JSON.stringify([draftKey, game?.id ?? null])}
+          onAttach={onAttach}
+        />
       </div>
     </GlassDialog>
   );

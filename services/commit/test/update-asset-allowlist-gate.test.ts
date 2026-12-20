@@ -112,3 +112,24 @@ describe('update asset allowlist through the publish gate', () => {
     });
   });
 });
+
+describe('publish gate for selection files', () => {
+  it('admits only the game’s own selection files outside its folder', async () => {
+    const { context } = gameRepository();
+    const verdict = await context.gate.evaluate({
+      kind: 'update_asset_allowlist',
+      gameId: 'game-1',
+      repository: { owner: 'alice', name: 'instance', visibility: 'private' },
+      sha: 'main-sha',
+      gamePath: 'games/castle-game',
+      files: [
+        { path: 'docs/castle-game/assets.allow.json', content: '{"version":1,"assets":[]}\n' },
+        { path: 'docs/castle-game/notes.md', content: 'notes\n' },
+        { path: 'docs/other-game/assets.allow.json', content: '{"version":1,"assets":[]}\n' },
+      ],
+    });
+    expect(verdict.allowed).toBe(false);
+    const refused = verdict.reasons.filter(({ code }) => code === 'path').map(({ path }) => path);
+    expect(refused.sort()).toEqual(['docs/castle-game/notes.md', 'docs/other-game/assets.allow.json']);
+  });
+});

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ComposerAssetDrawer } from '../../features/build-chat/ComposerAssetDrawer';
 import { AssetBrowser } from './AssetBrowser';
 import { resetLocalReviewDrafts } from './local-reviews';
 
@@ -112,4 +113,36 @@ it('keeps the reviews unsent when saving them fails', { timeout: 30_000 }, async
   fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
   expect(screen.getByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Send 1 review to the agent' })).toBeVisible();
+});
+
+it('does not carry an already sent review into a later message', { timeout: 30_000 }, async () => {
+  stubApi();
+  const onAttach = vi.fn();
+  openDrawer(onAttach);
+  await review('Knight', 'Thumbs up');
+  fireEvent.click(await screen.findByRole('button', { name: 'Send 1 review to the agent' }));
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
+  expect(onAttach.mock.calls[0]![0]).toEqual([expect.objectContaining({ id: 'knight', review: 'want' })]);
+
+  fireEvent.click(screen.getByRole('button', { name: /^Knight,/u }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
+  expect(onAttach.mock.calls[1]![0]).toEqual([expect.not.objectContaining({ review: 'want' })]);
+});
+
+it('keeps a chat draft’s unsent reviews with the game they were made for', { timeout: 30_000 }, async () => {
+  stubApi();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const drawer = (game: string) => (
+    <QueryClientProvider client={client}>
+      <ComposerAssetDrawer game={{ id: game, name: game }} draftKey="thread" onAttach={vi.fn()} onClose={vi.fn()} />
+    </QueryClientProvider>
+  );
+  const view = render(drawer('castle'));
+  await review('Knight', 'Thumbs up');
+  view.rerender(drawer('forest'));
+  expect(await screen.findByRole('button', { name: 'Review Knight' }, { timeout: 5000 })).toBeVisible();
+  view.rerender(drawer('castle'));
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { create } from 'zustand';
 
 import { api } from '../../lib/api/client';
@@ -10,6 +10,8 @@ type Reviews = Readonly<Record<string, LocalReview>>;
 const none: Reviews = {};
 // Unsent thumbs and notes outlive the drawer that shows the browser; each lives under its chat draft's key.
 const drafts = create<Record<string, Reviews>>()(() => ({}));
+// Sends in flight, by draft: two mounted browsers on one draft, or a double tap, must not send one batch twice.
+const sendingDrafts = new Set<string>();
 
 export function resetLocalReviewDrafts(): void {
   drafts.setState({}, true);
@@ -31,6 +33,8 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
   const stored = drafts((state) => (draftKey ? state[draftKey] : undefined));
   const reviews = draftKey ? (stored ?? none) : own;
   const [sending, setSending] = useState(false);
+  const instance = useId();
+  const lock = draftKey ?? instance;
   const update = (change: (previous: Reviews) => Reviews) => {
     if (draftKey) drafts.setState((state) => ({ [draftKey]: change(state[draftKey] ?? none) }));
     else setOwn(change);
@@ -55,13 +59,18 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
 
   const withReview = (item: AssetBrowserItem): AssetBrowserItem => {
     const review = reviews[item.id];
-    return review ? { ...item, review: review.vote, note: review.note } : item;
+    if (!review) return item;
+    // A sent review already reached the agent; a later pick of the same asset goes without it.
+    return review.pending
+      ? { ...item, review: review.vote, note: review.note }
+      : { ...item, review: undefined, note: undefined };
   };
 
   /** Save the unsent reviews to the game, then attach them with any picks as one message. */
   async function send({ allowlistPath, source, picks = [], attach, saved }: SendOptions) {
-    if (sending || !pending.length) return 'idle' as const;
+    if (sendingDrafts.has(lock) || !pending.length) return 'idle' as const;
     const batch = pending;
+    sendingDrafts.add(lock);
     setSending(true);
     try {
       if (allowlistPath) await save(allowlistPath, source, batch, saved);
@@ -70,6 +79,7 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
         ...batch.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
         ...picks.filter(({ id }) => !reviewed.has(id)).map(withReview),
       ]);
+      // Sent reviews stay for display and totals, but only pending ones ride along with later picks.
       update((current) => {
         const next = { ...current };
         for (const review of batch) {
@@ -81,6 +91,7 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
     } catch {
       return 'failed' as const;
     } finally {
+      sendingDrafts.delete(lock);
       setSending(false);
     }
   }
