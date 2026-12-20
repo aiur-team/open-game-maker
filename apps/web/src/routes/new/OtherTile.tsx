@@ -3,7 +3,15 @@ import { useEffect, useState } from 'react';
 import { BrowserDictation, type DictationTranscript } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassEditButton, GlassOption, GlassOrb, GlassPane, GlassTextarea } from '../../components/glass';
+import {
+  GlassBoardOption,
+  GlassButton,
+  GlassEditButton,
+  GlassOrb,
+  GlassPane,
+  GlassTextarea,
+  LookTile,
+} from '../../components/glass';
 
 type Mode = 'face' | 'pick' | 'type';
 type OtherDictation = {
@@ -21,7 +29,6 @@ export function OtherTile({
   tall = false,
   look = false,
   disabled = false,
-  glossy = false,
   limitFeedback = 0,
   onChange,
   onFull,
@@ -35,7 +42,6 @@ export function OtherTile({
   tall?: boolean;
   look?: boolean;
   disabled?: boolean;
-  glossy?: boolean;
   limitFeedback?: number;
   onChange(value?: string): void;
   onFull?(): void;
@@ -148,23 +154,31 @@ export function OtherTile({
     );
   }
 
+  const pick = () => {
+    if (full) onFull?.();
+    else setMode('pick');
+  };
+  if (look)
+    return (
+      <LookTile
+        aria-label="Other"
+        label="Other"
+        art={<Icon name="ng-other" />}
+        other
+        selected={false}
+        aria-disabled={atLimit || undefined}
+        disabled={disabled}
+        onClick={pick}
+      />
+    );
   return (
-    <GlassOption
-      className="new-glass-option"
-      aria-label="Other"
+    <GlassBoardOption
       label="Other"
-      icon={<Icon name="ng-other" />}
-      selected={false}
-      accent="info"
-      material={look ? 'look' : 'catalogue'}
-      catalogueSize={tall ? 'tall' : undefined}
+      icon="ng-other"
+      tall={tall}
       aria-disabled={atLimit || undefined}
-      glossy={glossy}
       disabled={disabled}
-      onClick={() => {
-        if (full) onFull?.();
-        else setMode('pick');
-      }}
+      onClick={pick}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import type { GameManifest, PlayerSettings } from '@ogm/contracts/browser';
 
@@ -7,43 +7,52 @@ import { GlassButton, GlassRow, GlassSegmented } from '../../components/glass';
 import { ControllerEditor } from '../controller-editor/ControllerEditor';
 import './on-screen-controls.css';
 
+/* The On-screen and Buttons rows of the GameControls and SettingsControls boards
+   (GameControls.dc.html:37-38, SettingsControls.dc.html:53-54). The game board's frame is .rim, so its rows are rim
+   cards and its segments carry the glass rim (glass.css:237-243); Settings rows and segments are plain. */
 export function OnScreenControls({
   settings,
   onChange,
+  material,
   inputs,
-  children,
 }: {
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
-  /** The game's inputs; with them the player can lay out this game's on-screen controller. */
+  material?: 'card';
+  /** The game's inputs; with them the player can lay out this game's on-screen controller (core #3402). */
   inputs?: GameManifest['inputs'];
-  children?: ReactNode;
 }) {
+  const hidden = settings.onScreenControls === 'hide';
   const [editing, setEditing] = useState(false);
-  const shown = settings.onScreenControls !== 'hide';
   return (
     <>
-      {children}
-      <GlassRow className="settings-row on-screen-controls-row">
-        <span>On-screen controls</span>
+      <GlassRow material={material} className="settings-row on-screen-controls-row row">
+        <span className="on-screen-controls-label lbl">On-screen</span>
         <GlassSegmented
-          label="On-screen controls"
-          appearance="touch-icons"
+          label="On-screen"
+          className="seg"
+          rim={material === 'card' ? 'glass' : 'line'}
           value={settings.onScreenControls ?? 'auto'}
           options={[
-            { value: 'auto', label: <Icon name="sparkle" />, ariaLabel: 'Automatic' },
-            { value: 'show', label: <Icon name="eye" />, ariaLabel: 'Show' },
-            { value: 'hide', label: <Icon name="eyeOff" />, ariaLabel: 'Hide' },
+            { value: 'auto', label: 'Auto' },
+            { value: 'show', label: 'Show' },
+            { value: 'hide', label: 'Hide' },
           ]}
           onValueChange={(value) => onChange({ onScreenControls: value as 'auto' | 'show' | 'hide' })}
         />
       </GlassRow>
-      <GlassRow className="settings-row on-screen-controls-row">
-        <span>Touch buttons</span>
+      <GlassRow
+        material={material}
+        className="settings-row on-screen-controls-row row"
+        data-disabled={hidden || undefined}
+      >
+        <span className="on-screen-controls-label lbl">Buttons</span>
         <GlassSegmented
-          label="Touch buttons side"
+          label="Touch button side"
+          className="seg"
+          rim={material === 'card' ? 'glass' : 'line'}
           value={settings.touchSide ?? 'right'}
-          disabled={settings.onScreenControls === 'hide'}
+          disabled={hidden}
           options={[
             {
               value: 'left',
@@ -60,19 +69,23 @@ export function OnScreenControls({
         />
       </GlassRow>
       {inputs && (
-        <GlassRow className="settings-row on-screen-controls-row">
-          <span>Controller layout</span>
+        <GlassRow
+          material={material}
+          className="settings-row on-screen-controls-row row"
+          data-disabled={hidden || undefined}
+        >
+          <span className="on-screen-controls-label lbl">Layout</span>
           <GlassButton
             size="sm"
-            disabled={!shown}
-            aria-expanded={editing && shown}
+            disabled={hidden}
+            aria-expanded={editing && !hidden}
             onClick={() => setEditing(!editing)}
           >
-            {editing && shown ? 'Done' : 'Edit'}
+            {editing && !hidden ? 'Done' : 'Edit'}
           </GlassButton>
         </GlassRow>
       )}
-      {inputs && editing && shown && (
+      {inputs && editing && !hidden && (
         <ControllerEditor
           inputs={inputs}
           frame={{ width: window.innerWidth, height: window.innerHeight }}

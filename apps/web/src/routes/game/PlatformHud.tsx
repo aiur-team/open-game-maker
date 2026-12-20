@@ -7,7 +7,6 @@ import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { useGameSettings } from '../../features/settings/useGameSettings';
-import { OnScreenControls } from '../../features/settings/OnScreenControls';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
@@ -19,16 +18,12 @@ import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
+import { GameControlsSheet } from './GameControlsSheet';
 import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
-import {
-  AccessibilityPage,
-  ControlsPage,
-  GameOptionsPage,
-  RunOptionsPage,
-} from '../../features/game-menu/family/SettingsPages';
+import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
@@ -41,7 +36,7 @@ type PlatformHudProps = {
   frame: GameFrameController;
   gameId: string;
   gameTitle?: string;
-  inputs?: GameManifest['inputs'];
+  actions?: GameManifest['inputs']['actions'];
   controlBindings?: GameManifest['controlBindings'];
   controlReservedKeys?: GameManifest['controlReservedKeys'];
   gameOptions?: GameManifest['gameOptions'];
@@ -104,7 +99,7 @@ export function PlatformHud({
   frame,
   gameId,
   gameTitle,
-  inputs,
+  actions,
   controlBindings,
   controlReservedKeys,
   gameOptions,
@@ -172,7 +167,7 @@ export function PlatformHud({
     loadGameOptions(gameId, gameOptions ?? []),
   );
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
-    loadBindings(gameId, controlBindings, inputs?.actions, controlReservedKeys),
+    loadBindings(gameId, controlBindings, actions, controlReservedKeys),
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
@@ -228,8 +223,8 @@ export function PlatformHud({
   }, [gameId, gameOptions]);
 
   useEffect(() => {
-    setBindings(loadBindings(gameId, controlBindings, inputs?.actions, controlReservedKeys));
-  }, [gameId, controlBindings, inputs?.actions, controlReservedKeys]);
+    setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
+  }, [gameId, controlBindings, actions, controlReservedKeys]);
 
   useEffect(() => {
     frame.setSettings({
@@ -245,7 +240,7 @@ export function PlatformHud({
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
     const target = page === 'pause' ? pauseTarget : backRef.current;
     if (!target) return;
-    if (page !== 'pause') {
+    if (page !== 'pause' && page !== 'controls') {
       target.focus();
       return;
     }
@@ -395,25 +390,6 @@ export function PlatformHud({
         {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
       </>
     );
-  else if (page === 'controls')
-    body = (
-      <OnScreenControls settings={settings} onChange={update} inputs={inputs}>
-        <ControlsPage
-          actions={inputs?.actions ?? {}}
-          defaults={controlBindings}
-          bindings={controlBindings ? bindings : undefined}
-          reservedKeys={controlReservedKeys}
-          onChange={(next) => {
-            setBindings(next);
-            storeGamePreference(`ogm.controls.${gameId}`, next);
-          }}
-          onReset={() => {
-            setBindings({ ...controlBindings });
-            storeGamePreference(`ogm.controls.${gameId}`, null);
-          }}
-        />
-      </OnScreenControls>
-    );
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
     body = (
@@ -489,6 +465,24 @@ export function PlatformHud({
           onBack={back}
           onClose={() => setPage('pause')}
           onResume={onResume}
+        />
+      ) : visible && page === 'controls' ? (
+        <GameControlsSheet
+          frame={frame}
+          settings={settings}
+          onChange={update}
+          actions={actions ?? {}}
+          defaults={controlBindings}
+          bindings={controlBindings ? bindings : undefined}
+          reservedKeys={controlReservedKeys}
+          onBindings={(next) => {
+            setBindings(next ?? { ...controlBindings });
+            storeGamePreference(`ogm.controls.${gameId}`, next);
+          }}
+          backRef={backRef}
+          onBack={back}
+          onClose={onResume}
+          resumeDisabled={!!(resumeAt || resumeDisabled)}
         />
       ) : visible && page === 'download' ? (
         <div

@@ -96,10 +96,8 @@ async function openControls(page: Page) {
 async function backToGame(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Controls' });
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-  // Taps, like a player: a key press would hide the touch controls for a moment. Back to Paused, then Resume.
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume', exact: true }).click();
+  // A tap, like a player: a key press would hide the touch controls for a moment. Close resumes the game.
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 

@@ -1,0 +1,71 @@
+/* New Game option tiles (GlassBoardOption), copied from docs/design/ux-canvas/project: catalogue.css 75-78 (.qt),
+   118-123 (blended rim), glass.css 22 (svg), 234-235 and 244-245 (.rim edge and --card-gloss) and the boards' inline
+   <style> (.45 at the limit, .pickn). Colour literals live only in the token files, as in board-shell.css. */
+.cat .qt {
+  --card-fill: var(--ogm-glass-card-fill);
+  --card-fill-hi: var(--ogm-glass-card-fill-hi);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 92px;
+  padding: 1px 6px;
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background: var(--card-fill);
+  box-shadow: var(--soft);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  color: var(--ink);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The boards' inline style on the Players tiles. */
+.cat .qt[data-tall] {
+  height: 132px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+.cat .qt svg {
+  display: block;
+  flex: none;
+}
+.cat .qt::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--board-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+.cat.rim .qt {
+  background-image: var(--ogm-glass-card-gloss);
+}
+/* catalogue.css loads after glass.css on the boards, so a picked tile drops the gloss. */
+.cat .qt[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-hi));
+  color: var(--ogm-component-white);
+  box-shadow:
+    var(--soft),
+    inset 0 0 0 2px var(--acc);
+}
+.cat .qt[aria-pressed='true'] svg {
+  color: var(--acc);
+}
+.cat .qt:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.45;
+}
+.cat .qt:focus-visible {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: 2px;
+}

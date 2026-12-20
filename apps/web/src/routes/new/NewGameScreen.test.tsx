@@ -119,12 +119,12 @@ describe('NewGameScreen', () => {
     expect(container.querySelector('.new-game-head > .new-head-back')).toContainElement(
       screen.getByRole('button', { name: 'Back' }),
     );
-    expect(button('Back')).toHaveClass('ogm-glass-orb');
-    expect(button('Skip')).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
-    expect(button('Next')).toHaveClass('ogm-glass-button', 'ogm-tone-info');
+    expect(button('Back')).toHaveClass('gb', 'round');
+    expect(button('Skip')).toHaveClass('gb');
+    expect(button('Next')).toHaveClass('gb', 'acc');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
+    expect(container.querySelector('.new-game-head > .dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));
@@ -134,11 +134,11 @@ describe('NewGameScreen', () => {
     expect(button('Adventure')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('uses the shared blue Glass options for genre choices', () => {
+  it('draws genre choices as the board option tiles', () => {
     renderScreen();
-    expect(button('Shooter')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
-    expect(button('Adventure')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
-    expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 256 256');
+    expect(button('Shooter')).toHaveClass('qt');
+    expect(button('Adventure')).toHaveClass('qt');
+    expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 24 24');
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
   });
 
@@ -160,7 +160,7 @@ describe('NewGameScreen', () => {
     renderScreen();
 
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
-    expect(button('RPG').querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
+    expect(button('RPG').querySelector('svg')?.outerHTML).toBe(pencil);
   });
 
   it('reports an unavailable shared asset catalogue and retries it', async () => {

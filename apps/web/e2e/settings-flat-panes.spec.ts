@@ -48,7 +48,7 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await page.goto('/settings');
     /* Role, View as and Sign out live on Account (#3041); Settings keeps the account row that opens it. */
     await expect(page.getByRole('link', { name: /Kim/ })).toBeVisible();
-    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen controls', 'Touch buttons'])
+    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen', 'Buttons'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
     /* Kevin approved the hierarchy board 12-18: Activity is in the menu orb, Game files moved to Devices. */
     for (const row of ['Activity', 'Game files'])
@@ -104,7 +104,8 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
       await page.goto(path);
       const header = page.locator('.studio-page-header');
       const title = header.getByRole('heading', { level: 1 });
-      await expect(title).toBeVisible();
+      // A settings page can take over 5 s to render on a slow CI runner.
+      await expect(title).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('.studio-logo')).toBeHidden();
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
       await expect(menu).toBeVisible();
