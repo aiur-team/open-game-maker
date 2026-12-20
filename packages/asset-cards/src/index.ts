@@ -201,3 +201,4 @@ export {
   verifyLibraryHashes,
   type LibraryVerification,
 } from './vendored-inventory.js';
+export { loadPackCatalog } from './catalog-load.js';
