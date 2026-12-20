@@ -12,9 +12,9 @@ export function gameUncreated(game: (GameMetadata & Pick<GameSummary, 'creationS
   return game?.creationStatus === 'creating' || game?.creationStatus === 'failed';
 }
 
-/** A game being created is checked again until its editor can open. */
-export function whileCreating(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): number | false {
-  return game?.creationStatus === 'creating' ? 10_000 : false;
+/** A game being created, or whose creation failed and may be retried, is checked again until its editor can open. */
+export function untilCreated(game: (GameMetadata & Pick<GameSummary, 'creationStatus'>) | undefined): number | false {
+  return gameUncreated(game) ? 10_000 : false;
 }
 
 /** The coming-soon page checks for its game's first build, so the editor opens by itself once the build lands. */

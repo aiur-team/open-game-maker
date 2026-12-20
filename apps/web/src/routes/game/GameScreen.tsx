@@ -106,7 +106,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage, untilFirstBuild, whileCreating } from './no-editor';
+import { gameUncreated, NoEditorStage, untilFirstBuild, untilCreated } from './no-editor';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -227,7 +227,7 @@ export function GameScreen({
     enabled: gameId !== '',
     // Entry waits for fresh access data even when the last visit left a fresh cache entry.
     refetchOnMount: 'always',
-    refetchInterval: (query) => whileCreating(query.state.data),
+    refetchInterval: (query) => untilCreated(query.state.data),
   });
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';

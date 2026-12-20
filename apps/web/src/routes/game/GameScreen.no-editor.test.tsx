@@ -42,37 +42,40 @@ describe('GameScreen editor for a game with no editor yet', () => {
       expect(editorApi.getEditorStage).not.toHaveBeenCalled();
     });
   }
-  it('shows coming soon for a created game without a build, and opens the editor once its first build lands', async () => {
-    noBuildGame({ creationStatus: 'creating' });
-    editorApi.getScenerySource.mockResolvedValue({ scene: emptyScene, assets: [] });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const view = renderGame('/g/game?mode=edit');
-      await expectComingSoon(view.container);
-      /* Created, but nothing to edit yet: still coming soon. */
-      editorApi.getGame.mockResolvedValue({
-        id: 'game',
-        title: 'QA Review',
-        canEdit: true,
-        ownerId: 'owner',
-        creationStatus: 'ready',
-      });
-      await act(() => vi.advanceTimersByTimeAsync(10_000));
-      await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalled(), { timeout: 8_000 });
-      await expectComingSoon(view.container);
-      editorApi.getDesignSnapshot.mockResolvedValue({
-        rev: 1,
-        buildId: 'build',
-        doc: { schemaVersion: 1, globals: {}, entities: {} },
-      });
-      await act(() => vi.advanceTimersByTimeAsync(10_000));
-      await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
-      expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
-      expect(view.container.querySelector('[role="group"][aria-label="Mode"]')).not.toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  }, 30_000);
+  /* A failed creation may be retried, so it is checked again too. */
+  for (const creationStatus of ['creating', 'failed']) {
+    it(`shows coming soon after a ${creationStatus} game is created without a build, and opens the editor once its first build lands`, async () => {
+      noBuildGame({ creationStatus });
+      editorApi.getScenerySource.mockResolvedValue({ scene: emptyScene, assets: [] });
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const view = renderGame('/g/game?mode=edit');
+        await expectComingSoon(view.container);
+        /* Created, but nothing to edit yet: still coming soon. */
+        editorApi.getGame.mockResolvedValue({
+          id: 'game',
+          title: 'QA Review',
+          canEdit: true,
+          ownerId: 'owner',
+          creationStatus: 'ready',
+        });
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+        await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalled(), { timeout: 8_000 });
+        await expectComingSoon(view.container);
+        editorApi.getDesignSnapshot.mockResolvedValue({
+          rev: 1,
+          buildId: 'build',
+          doc: { schemaVersion: 1, globals: {}, entities: {} },
+        });
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+        await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
+        expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+        expect(view.container.querySelector('[role="group"][aria-label="Mode"]')).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    }, 30_000);
+  }
   it('opens the editor of a ready game with a build', async () => {
     editorApi.getGame.mockResolvedValue({
       id: 'game',
