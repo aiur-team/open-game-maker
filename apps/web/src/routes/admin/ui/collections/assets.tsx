@@ -144,7 +144,14 @@ export const ASSETS_COLLECTION: Collection = {
           <LicenceBadge kind="CC0" />
           <UsedInBadge count={2} />
           <div className="ui-demo-tile">
-            <AssetTile title="Dungeon" pack="Kenney Mini Dungeon" image="/proto/art/dungeon.png" licence="CC0" />
+            <AssetTile
+              title="Dungeon"
+              pack="Kenney Mini Dungeon"
+              image="/proto/art/dungeon.png"
+              licence="CC0"
+              usedInCount={3}
+              usedInUnit="pack"
+            />
           </div>
         </Row>
       ),
@@ -214,7 +221,7 @@ export const ASSETS_COLLECTION: Collection = {
       id: 'asset-previews',
       name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',
       status: 'use',
-      rule: 'Previews of one asset by kind.',
+      rule: 'Map previews include a minimap. Animation previews show clip poses and offer a rig switch when a compatible character is available.',
       importLine: lib('AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'),
       exports: ['AnimationPreview', 'AudioPreview', 'MapPreview', 'ModelPreview', 'SheetPreview'],
       material: 'flat',

@@ -15,12 +15,12 @@ export function useBrowserThumbnails({
   user?: string;
   scope: AssetBrowserScope;
   path: readonly string[];
-  surface: AssetBrowserSurface;
+  surface: AssetBrowserSurface | 'look';
   hasResults: boolean;
 }) {
   const client = useQueryClient();
   const enabled =
-    (Boolean(game) || surface === 'catalogue') &&
+    (Boolean(game) || surface === 'catalogue' || surface === 'look') &&
     !hasResults &&
     (path.length === 0 || thumbnailTaxonomyPath(path) !== undefined);
   const taxonomy = useQuery({

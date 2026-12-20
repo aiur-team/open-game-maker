@@ -53,6 +53,14 @@ export type StyleChoice = {
 
 export type PickerFamily = Pick<CatalogFamily, 'id' | 'label'> & { suggested: boolean };
 
+export function initialVisualPath(familyId?: string): string[] {
+  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
+  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
+  if (familyId === 'photoreal') return ['visual', 'hd'];
+  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
+  return ['visual'];
+}
+
 export function useCatalog() {
   return useQuery({
     queryKey: ['catalog', 'style-families'],

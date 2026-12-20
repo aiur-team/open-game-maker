@@ -4,6 +4,7 @@ import { AssetTile, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalo
 import { CatalogueIcon } from './CatalogueIcon';
 import { GlassButton, GlassRow } from './Glass';
 import { GlassOption } from './GlassMedia';
+import { GlassSelectionDots } from './GlassSelectionDots';
 import './new-game.css';
 import './summary-row.css';
 
@@ -237,11 +238,7 @@ export function GlassPickCapacity({ count, capacity }: { count: number; capacity
   return (
     <div className="ogm-pick-capacity">
       <span>Pick up to {capacity}</span>
-      <div role="img" aria-label={`${count} of ${capacity} picked`}>
-        {Array.from({ length: capacity }, (_, index) => (
-          <i key={index} data-filled={index < count} />
-        ))}
-      </div>
+      <GlassSelectionDots count={count} max={capacity} />
     </div>
   );
 }

@@ -39,28 +39,6 @@
   );
 }
 
-.new-back {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.new-back:not(.ogm-glass-orb)::before {
-  width: 0;
-  height: 0;
-  border: 6px solid transparent;
-  border-right: 8px solid var(--ink);
-  border-left: 0;
-  content: '';
-}
-
-.new-back:not(.ogm-glass-orb)::after {
-  position: absolute;
-  inset: -7px;
-  content: '';
-}
-
 .new-game-head > .new-dots {
   grid-column: 3;
   justify-self: end;
@@ -262,12 +240,6 @@
 .new-option-grid {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 16px;
-}
-
-.new-glass-option.ogm-option-catalogue:not([data-catalogue-size='tall']) .ogm-option-icon,
-.new-glass-option.ogm-option-catalogue:not([data-catalogue-size='tall']) .ogm-option-icon svg {
-  width: 30px;
-  height: 30px;
 }
 
 .new-game-screen .new-option {

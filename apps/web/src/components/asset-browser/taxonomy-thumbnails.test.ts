@@ -6,6 +6,25 @@ import {
   thumbnailTaxonomyPath,
 } from './taxonomy-thumbnails';
 
+it('requests catalogue thumbnails from the configured API origin', async () => {
+  vi.stubEnv('VITE_API_ORIGIN', 'http://127.0.0.1:9998');
+  vi.resetModules();
+  const fetchMock = vi.fn().mockResolvedValue(Response.json({ version: 1, thumbnails: {} }));
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    const { catalogueTaxonomyThumbnails: loadThumbnails } = await import('./taxonomy-thumbnails');
+    await loadThumbnails(new AbortController().signal);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:9998/api/catalog/taxonomy/thumbnails',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 it('aborts a stalled catalogue thumbnail request so sample art can load', async () => {
   vi.useFakeTimers();
   vi.stubGlobal(

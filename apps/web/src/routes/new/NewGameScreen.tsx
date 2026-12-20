@@ -6,12 +6,11 @@ import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
 import { AssetBrowser, type SoundRatings } from '../../components/asset-browser/AssetBrowser';
-import { Icon } from '../../components/Icon';
 import {
   CatalogueIcon,
   CatalogueSearch,
+  GlassBoardButton,
   GlassButton,
-  GlassOrb,
   GlassPickCapacity,
   GlassTag,
   type AssetBrowserItem,
@@ -26,8 +25,8 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, lookThumbnail, styleChoices, useCatalog } from './catalog';
-import { NewGameFrame } from './NewGameFrame';
+import { adjustStyleChoices, initialVisualPath, lookThumbnail, styleChoices, useCatalog } from './catalog';
+import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
@@ -357,43 +356,26 @@ export function NewGameScreen({
         ) : soundStep ? (
           !previewId && (
             <footer className="new-game-foot">
-              <GlassButton className="new-sound-skip" material="catalogue" size="lg" onClick={next}>
-                Skip
-              </GlassButton>
-              <GlassButton
-                className="new-sound-next"
-                tone="info"
-                size="lg"
-                shape="compact-orb"
-                aria-label="Next"
-                onClick={next}
-              >
-                <Icon name="arrowRight" />
-              </GlassButton>
+              <NewGameActions
+                onSkip={next}
+                onNext={next}
+                skipClassName="new-sound-skip"
+                nextClassName="new-sound-next"
+              />
             </footer>
           )
         ) : step !== 'talk' && !assetStep ? (
           <footer className="new-game-foot">
             {step === 'summary' && (
-              <GlassOrb className="new-adjust-action" size="lg" aria-label="Adjust" onClick={editAdjust}>
+              <GlassBoardButton className="gb round new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
                 <CatalogueIcon name="adjust" size={24} />
-              </GlassOrb>
+              </GlassBoardButton>
             )}
-            {showSkip && (
-              <GlassButton className="new-skip" size="lg" onClick={skip}>
-                Skip
-              </GlassButton>
-            )}
-            <GlassButton
-              className="new-next"
-              tone="info"
-              size="lg"
-              aria-label="Next"
-              disabled={step === 'summary' && !summaryReady}
-              onClick={next}
-            >
-              <CatalogueIcon name="forward" size={24} />
-            </GlassButton>
+            <NewGameActions
+              onSkip={showSkip ? skip : undefined}
+              onNext={next}
+              nextDisabled={step === 'summary' && !summaryReady}
+            />
           </footer>
         ) : undefined
       }
@@ -525,7 +507,6 @@ export function NewGameScreen({
                       pressed={pressed}
                       atLimit={!genre && !pressed && count >= current.max && current.max > 1}
                       tall={step === 'players'}
-                      glossy={genre}
                       disabled={item.disabled || (genreFull && !pressed)}
                       limitFeedback={limitFeedback}
                       onToggle={() => toggle(current.key, item.id, current.max)}
@@ -541,7 +522,6 @@ export function NewGameScreen({
                     full={current.max > 1 && count >= current.max}
                     atLimit={step !== 'genre' && current.max > 1 && count >= current.max}
                     tall={step === 'players'}
-                    glossy={genre}
                     disabled={genreFull && !selected?.other}
                     limitFeedback={limitFeedback}
                     onFull={rejectLimit}
@@ -572,14 +552,6 @@ function soundReviewNotes(ratings: SoundRatings): string[] {
     tracksByNote.set(note, names);
   }
   return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
-}
-
-function initialVisualPath(familyId?: string): string[] {
-  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
-  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
-  if (familyId === 'photoreal') return ['visual', 'hd'];
-  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
-  return ['visual'];
 }
 
 function validStep(value: string | null): StepKey {
