@@ -5,10 +5,13 @@ import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { asUser, installUsers, makeApp } from './helpers.js';
-import { ids, insertBuild, publish, setup } from './release-fixtures.js';
+import { createApp } from '../src/app/app.js';
+import routes from '../src/artifacts/routes.js';
+import { publish } from '../src/releases/service.js';
+import { ids, insertBuild, setup } from './release-fixtures.js';
 
 it('refuses ordinary viewers a published test build even if it is listed', async () => {
-  const { deps, source } = setup();
+  const { deps, source, runtime } = setup();
   const player = 'u_00000000-0000-4000-8000-000000000088';
   installUsers(deps, [
     {
@@ -21,9 +24,10 @@ it('refuses ordinary viewers a published test build even if it is listed', async
     },
   ]);
   const buildId = insertBuild(deps, source);
-  const { app } = await makeApp(deps);
+  const app = createApp(deps);
+  app.route('/api/v1/artifacts', routes);
   deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
-  expect((await publish(app, buildId)).status).toBe(201);
+  expect((await publish(deps, runtime, { gameId: ids.game, buildId, actor: ids.user })).buildId).toBe(buildId);
   const access = (userId: string) =>
     app.request('/api/v1/artifacts/access', {
       method: 'POST',
