@@ -146,7 +146,7 @@ test('WebKit phone: a long task history keeps its place through three older page
   test.skip(!isMobile, 'WebKit regression uses the 390x844 phone viewport');
   // The browser suite installs Chromium in CI; also exercise Safari's engine wherever installed.
   test.skip(!existsSync(webkit.executablePath()), 'WebKit is not installed');
-  const browser = await webkit.launch();
+  const browser = await webkit.launch({ args: [] });
   try {
     const context = await browser.newContext({
       ...devices['iPhone 13'],

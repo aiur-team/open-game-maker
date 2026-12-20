@@ -14,6 +14,10 @@ const report = [
 const expected = 'Progress\nTests pass.\nChanged src/load_game.ts.\nMoving to waiting for checks.\nThen needs review.';
 
 describe('worker message words', () => {
+  it('removes nested and multiline emphasis without joining lines', () => {
+    expect(messageWords('**Ready to *play***\n**The build\npassed**')).toBe('Ready to play\nThe build\npassed');
+  });
+
   it('reads Codex and Claude messages as plain words, keeping list items on their own lines', () => {
     const lines = [
       JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: report } }),

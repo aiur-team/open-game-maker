@@ -44,7 +44,7 @@
   gap: 8px;
 }
 
-/* Conversation keeps the reader's position itself when older messages are prepended. */
+/* Paged conversations keep the reader's position themselves when older messages are prepended. */
 .conversation-log {
   overflow-anchor: none;
 }

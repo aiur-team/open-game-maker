@@ -78,15 +78,22 @@ export function plainWords(text: string, root?: string): string {
 
 // The conversation renders text, so keep a heading or list item's words on its own line and the names of links.
 function markdownWords(text: string): string {
-  return text
+  let words = text
     .replace(/^[ \t]*(?:>[ \t]*)+/gm, '')
     .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$(?:\n|$)/gm, '')
     .replace(/^[ \t]*#{1,6}[ \t]+([^\n]*?)(?:[ \t]+#+[ \t]*)?$/gm, '$1')
     .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, '')
     .replace(/!?\[(?!hidden\])([^\]\n]+)\]\(([^)\n]+)\)/g, '$1 ($2)')
-    .replace(/`+/g, '')
-    .replace(/(\*{1,3}|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
-    .replace(/(?<![\w./-])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?![\w/-]|\.\w)/g, '$2');
+    .replace(/`+/g, '');
+  // Nested emphasis may expose another pair of delimiters when the outer pair is stripped.
+  let previous: string;
+  do {
+    previous = words;
+    words = words
+      .replace(/(\*{1,3}|~~)(?=\S)([\s\S]+?)(?<=\S)\1/g, '$2')
+      .replace(/(?<![\w./-])(_{1,3})(?=\S)([\s\S]+?)(?<=\S)\1(?![\w/-]|\.\w)/g, '$2');
+  } while (words !== previous);
+  return words;
 }
 
 // Ticket states that are useful to the creator, phrased as the task detail describes them.
