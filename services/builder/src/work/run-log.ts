@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile } from 'node:fs/promises';
+import { lstat, open, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { WorkLogEntry, WorkRef } from '@ogm/contracts';
@@ -14,10 +14,23 @@ import { commandStep, fileName, messageWords, plainWords, stepText, toolStep, ty
 
 type Item = { at?: string; kind: 'message' | 'step'; text?: string; step?: Step; id: string };
 type Run = { stamp: string; file: string; start: string; end?: string; exit?: number };
-type Parsed = { key: string; items: Item[]; root?: string };
+// A run file read so far: `offset` bytes up to the last complete line (`lines` of them), and the time first given to
+// each line that carries none, so a line keeps its place (and a page cursor its meaning) as the run grows.
+type Parsed = {
+  workspace?: string;
+  size: number;
+  mtimeMs: number;
+  offset: number;
+  lines: number;
+  items: Item[];
+  root?: string;
+  times: Map<string, string>;
+};
 
 const RUN_FILE = /^run-(\d{8}T\d{6}Z)\.jsonl$/;
 const MAX_RUN_BYTES = 64 * 1024 * 1024;
+// Parsed runs, newest use last; the oldest is dropped past this many files.
+const MAX_CACHED_RUNS = 256;
 const cache = new Map<string, Parsed>();
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -90,11 +103,16 @@ function claudeItem(event: Record<string, unknown>, id: string, root?: string): 
   });
 }
 
-/** One run file's items, in order; `at` is set where the log carries a time. */
-export function parseRun(text: string, prefix: string, workspace?: string): { items: Item[]; root?: string } {
+/** Items of a run's lines, numbered from `first`; `at` is set where the log carries a time. */
+export function parseLines(
+  lines: string[],
+  first: number,
+  prefix: string,
+  workspace?: string,
+): { items: Item[]; root?: string } {
   let root = workspace;
   const items: Item[] = [];
-  text.split('\n').forEach((line, number) => {
+  lines.forEach((line, index) => {
     if (!line.trim()) return;
     let event: Record<string, unknown>;
     try {
@@ -103,10 +121,62 @@ export function parseRun(text: string, prefix: string, workspace?: string): { it
       return;
     }
     if (!root && event.type === 'system' && event.subtype === 'init' && typeof event.cwd === 'string') root = event.cwd;
-    const id = `${prefix}:${number}`;
+    // Padded, so lines sharing a time still sort in log order by id.
+    const id = `${prefix}:${String(first + index).padStart(7, '0')}`;
     items.push(...(typeof event.type === 'string' && 'item' in event ? codexItem : claudeItem)(event, id, root));
   });
   return { items: items.filter((item) => item.kind === 'step' || item.text), root };
+}
+
+const whole = (line: string) => {
+  try {
+    JSON.parse(line);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Reads `path` from `from` to its current end; only whole lines are consumed, a line still being written waits.
+async function readAppended(path: string, from: number, size: number): Promise<{ lines: string[]; bytes: number }> {
+  const handle = await open(path, 'r');
+  try {
+    const buffer = Buffer.alloc(size - from);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, from);
+    const text = buffer.subarray(0, bytesRead).toString('utf8');
+    const end = text.lastIndexOf('\n');
+    // A last line with no newline is taken once it parses whole: a finished log need not end in one.
+    const tail = text.slice(end + 1);
+    if (tail.trim() && whole(tail)) return { lines: text.split('\n'), bytes: bytesRead };
+    if (end === -1) return { lines: [], bytes: 0 };
+    return { lines: text.slice(0, end).split('\n'), bytes: Buffer.byteLength(text.slice(0, end + 1)) };
+  } finally {
+    await handle.close();
+  }
+}
+
+// The run's parsed items, reading only what was appended since the last read; a shrunk or replaced file starts over.
+async function parsedRun(path: string, stamp: string, workspace?: string): Promise<Parsed | undefined> {
+  const info = await lstat(path).catch(() => undefined);
+  if (!info?.isFile()) return undefined;
+  let parsed = cache.get(path);
+  if (parsed && (parsed.workspace !== workspace || info.size < parsed.size || info.mtimeMs < parsed.mtimeMs))
+    parsed = undefined;
+  parsed ??= { workspace, size: 0, mtimeMs: 0, offset: 0, lines: 0, items: [], times: new Map() };
+  if (info.size > parsed.offset && info.size <= MAX_RUN_BYTES) {
+    const read = await readAppended(path, parsed.offset, info.size).catch(() => ({ lines: [], bytes: 0 }));
+    const more = parseLines(read.lines, parsed.lines, `run:${stamp}`, parsed.root ?? workspace);
+    parsed.items.push(...more.items);
+    parsed.root ??= more.root;
+    parsed.offset += read.bytes;
+    parsed.lines += read.lines.length;
+  }
+  parsed.size = info.size;
+  parsed.mtimeMs = info.mtimeMs;
+  cache.delete(path);
+  cache.set(path, parsed);
+  if (cache.size > MAX_CACHED_RUNS) cache.delete(cache.keys().next().value!);
+  return parsed;
 }
 
 function runsOf(names: string[], table: string): Run[] {
@@ -127,14 +197,22 @@ function runsOf(names: string[], table: string): Run[] {
     .sort((a, b) => a.stamp.localeCompare(b.stamp));
 }
 
-// Lines without a time of their own: the last time seen in the run, or a share of the run's span by position.
-function timed(items: Item[], run: Run, now: number): Item[] {
+// Lines without a time of their own: the last time seen in the run, or a share of the run's span by position. The
+// first time a line is given stays its time, never earlier than the line before it.
+function timed(items: Item[], run: Run, now: number, times: Map<string, string>): Item[] {
   const start = Date.parse(run.start);
   const end = Math.max(start, run.end ? Date.parse(run.end) : now);
   let last: string | undefined;
+  let previous = run.start;
   return items.map((item, index) => {
     if (item.at) last = item.at;
-    const at = item.at ?? last ?? new Date(start + ((end - start) * (index + 1)) / (items.length + 1)).toISOString();
+    let at = item.at ?? last ?? times.get(item.id);
+    if (!at) {
+      const share = new Date(start + ((end - start) * (index + 1)) / (items.length + 1)).toISOString();
+      at = share < previous ? previous : share;
+      times.set(item.id, at);
+    }
+    previous = at;
     return { ...item, at };
   });
 }
@@ -159,17 +237,8 @@ function grouped(items: Item[]): WorkLogEntry[] {
 }
 
 async function runEntries(folder: string, run: Run, first: boolean, workspace?: string): Promise<WorkLogEntry[]> {
-  const path = join(folder, run.file);
-  const info = await lstat(path).catch(() => undefined);
-  if (!info?.isFile()) return [];
-  const key = `${info.size}:${info.mtimeMs}:${workspace ?? ''}`;
-  let parsed = cache.get(path);
-  if (parsed?.key !== key) {
-    const text = await readText(path);
-    if (text === undefined) return [];
-    parsed = { key, ...parseRun(text, `run:${run.stamp}`, workspace) };
-    cache.set(path, parsed);
-  }
+  const parsed = await parsedRun(join(folder, run.file), run.stamp, workspace);
+  if (!parsed) return [];
   const begin: WorkLogEntry = {
     id: `run:${run.stamp}:start`,
     at: run.start,
@@ -187,7 +256,7 @@ async function runEntries(folder: string, run: Run, first: boolean, workspace?: 
           },
         ]
       : [];
-  return [begin, ...grouped(timed(parsed.items, run, Date.now())), ...finish];
+  return [begin, ...grouped(timed(parsed.items, run, Date.now(), parsed.times)), ...finish];
 }
 
 /**

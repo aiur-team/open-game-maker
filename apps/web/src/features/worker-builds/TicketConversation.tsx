@@ -162,7 +162,7 @@ export function TicketConversation({
           {reviewVoice}
           {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
           <Conversation
-            firstKey={tab === 'chat' ? history.messages[0]?.id : undefined}
+            firstKey={tab === 'chat' ? `${history.loadingOlder}:${history.messages[0]?.id}` : undefined}
             onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
             composerVisible={tab === 'chat'}
             composer={

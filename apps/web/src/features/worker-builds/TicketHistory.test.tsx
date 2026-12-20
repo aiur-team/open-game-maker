@@ -52,7 +52,7 @@ it('shows steps as done steps and loads earlier lines when the reader scrolls to
 it('merges each poll by id and reads back a gap when more arrived than one page', async () => {
   const fetcher = vi.fn(async (url: RequestInfo | URL) => {
     expect(String(url)).toBe('/api/v1/games/game/tickets/12/conversation?before=gap');
-    return json({ messages: [line(5), line(6)], older: 'older-than-5', workerUnavailable: false });
+    return json({ messages: [line(4), line(5), line(6)], older: 'older-than-4', workerUnavailable: false });
   });
   vi.stubGlobal('fetch', fetcher);
   const path = '/games/game/tickets/12/conversation';
@@ -79,5 +79,35 @@ it('merges each poll by id and reads back a gap when more arrived than one page'
     'Message 8',
   ]);
   // The cursor for scrolling back stays at the oldest line shown, not the gap's.
+  expect(result.current.hasOlder).toBe(true);
+});
+
+it('shows a route without ids whole, and starts over for another ticket', () => {
+  const legacy = { messages: [{ text: 'Old shape' }], workerUnavailable: false };
+  const { result, rerender } = renderHook(({ path, latest }) => useTicketHistory(path, latest), {
+    initialProps: { path: '/core/tickets/1/conversation', latest: legacy as TicketConversationPage },
+  });
+  expect(result.current.messages).toEqual([{ text: 'Old shape' }]);
+  expect(result.current.hasOlder).toBe(false);
+  rerender({ path: '/games/game/tickets/2/conversation', latest: { messages: [line(1)], workerUnavailable: false } });
+  rerender({ path: '/games/game/tickets/3/conversation', latest: { messages: [line(9)], workerUnavailable: false } });
+  expect(result.current.messages.map(({ text }) => text)).toEqual(['Message 9']);
+  rerender({
+    path: '/games/game/tickets/4/conversation',
+    latest: { messages: [line(5)], older: 'page-4', workerUnavailable: false },
+  });
+  expect(result.current.messages.map(({ text }) => text)).toEqual(['Message 5']);
+  expect(result.current.hasOlder).toBe(true);
+});
+
+it('waits before reading an earlier page again after a failed read', async () => {
+  const fetcher = vi.fn(async () => new Response('', { status: 503 }));
+  vi.stubGlobal('fetch', fetcher);
+  const latest = { messages: [line(3)], older: 'page-1', workerUnavailable: false };
+  const { result } = renderHook(() => useTicketHistory('/games/game/tickets/12/conversation', latest));
+  await result.current.loadOlder();
+  await result.current.loadOlder();
+  await result.current.loadOlder();
+  expect(fetcher).toHaveBeenCalledTimes(1);
   expect(result.current.hasOlder).toBe(true);
 });

@@ -197,6 +197,24 @@ describe("a task's chat history from its run logs", () => {
     expect(editor.body.messages).toEqual([]);
   });
 
+  it('says worker updates are unavailable when the run logs cannot be read, and still shows the rest', async () => {
+    const { deps, get } = await setup();
+    insertChatRow(deps.sqlite, {
+      id: 'msg-2',
+      jobId: `ticket:${ids.game}:fixture/shared:12`,
+      actor: 'creator',
+      kind: 'text',
+      text: 'Still there',
+    });
+    (deps.registry.workRunner as { history?: unknown }).history = async () => {
+      throw new Error('unreadable');
+    };
+    const { status, body } = await get();
+    expect(status).toBe(200);
+    expect(body.workerUnavailable).toBe(true);
+    expect(body.messages.map(({ text }) => text)).toEqual(['Still there']);
+  });
+
   it('refuses a malformed cursor or page size', async () => {
     const { get } = await setup();
     expect((await get('?before=not-a-cursor')).status).toBe(400);

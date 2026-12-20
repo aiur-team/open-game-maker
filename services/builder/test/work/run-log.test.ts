@@ -1,7 +1,7 @@
 import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createRunLogHistory } from '../../src/work/run-log.js';
 import { plainWords } from '../../src/work/run-log-words.js';
@@ -68,6 +68,29 @@ describe('run log history', () => {
     expect(after.some(({ text }) => text === 'Done.')).toBe(true);
   });
 
+  it('keeps the time it first gave a line in a run that is still going, so pages stay put', async () => {
+    const dir = fixture();
+    // The Codex run has no end yet: its lines are placed by position across a span that grows with the clock.
+    writeFileSync(
+      join(dir, 'core-12', 'runs.tsv'),
+      '20261218T100000Z\tcold\t2026-12-18T10:00:00Z\t2026-12-18T10:30:00Z\t0\tclaude:s\n',
+    );
+    const read = createRunLogHistory(dir);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-18T11:10:00Z'));
+    const first = new Map((await read(ref)).map(({ id, at }) => [id, at]));
+    clock.mockReturnValue(Date.parse('2026-12-18T13:00:00Z'));
+    appendFileSync(
+      join(dir, 'core-12', 'run-20261218T110000Z.jsonl'),
+      '\n' + JSON.stringify({ type: 'item.completed', item: { id: 'i9', type: 'agent_message', text: 'Later.' } }),
+    );
+    const second = await read(ref);
+    for (const { id, at } of second) if (first.has(id)) expect(at, id).toBe(first.get(id));
+    const times = second.map(({ at }) => at);
+    expect([...times].sort()).toEqual(times);
+    expect(second.at(-1)?.text).toBe('Later.');
+    clock.mockRestore();
+  });
+
   it('reads a run still going without an end line, and nothing for another ticket or a missing folder', async () => {
     const dir = fixture();
     writeFileSync(
@@ -107,6 +130,8 @@ describe('plain words', () => {
       'push https://github.com/o/r and [hidden]',
     );
     expect(plainWords('Authorization: Bearer abcdefghijklmnop123456')).not.toContain('abcdefghijklmnop123456');
+    expect(plainWords('open file:///home/someone/.ssh/id_rsa and file:///tmp/x.png')).toBe('open id_rsa and x.png');
+    expect(plainWords('cd /home/someone then /Users/someone/')).toBe('cd [hidden] then [hidden]');
     expect(plainWords('-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----')).toBe('[hidden]');
   });
 });

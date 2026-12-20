@@ -28,6 +28,8 @@ const IP = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g;
 // Absolute paths under a host's own roots, a home shorthand or a Windows profile: shown as their last segment.
 const HOST_PATH =
   /(?<![\w./~$-])(?:~(?=\/)|\$HOME|\/(?:home|Users|root|tmp|var|run|etc|opt|srv|mnt|private|proc|usr|nix|media|Volumes)\b)(?:\/[^\s'"`<>|;,)\]}]*)?|[A-Za-z]:\\(?:Users|Windows)\\[^\s'"`<>|;,)\]}]*/g;
+const FILE_URL = /\bfile:\/\/(?:localhost)?(?=\/|[A-Za-z]:)/gi;
+const HOME_ROOT = /^\/(?:home|Users)\/[^/]+\/?$|^[A-Za-z]:\\Users\\[^\\]+\\?$/;
 const FENCE = /```[\s\S]*?(?:```|$)/g;
 
 const lastSegment = (path: string) =>
@@ -65,7 +67,11 @@ export function plainWords(text: string, root?: string): string {
   out = out.replace(EMAIL, HIDDEN);
   out = out.replace(TAILNET, HIDDEN);
   out = out.replace(IP, HIDDEN);
-  out = out.replace(HOST_PATH, (path) => lastSegment(path.replace(/^~|^\$HOME/u, '')) || HIDDEN);
+  // A file URL is a host path too; a bare home folder is its owner's account name, so it is hidden, not shortened.
+  out = out.replace(FILE_URL, '');
+  out = out.replace(HOST_PATH, (path) =>
+    HOME_ROOT.test(path) ? HIDDEN : lastSegment(path.replace(/^~|^\$HOME/u, '')) || HIDDEN,
+  );
   out = out.replace(OPAQUE, opaque);
   return out;
 }
