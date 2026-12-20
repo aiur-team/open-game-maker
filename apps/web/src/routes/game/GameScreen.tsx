@@ -341,6 +341,9 @@ export function GameScreen({
     queryKey: designKey,
     queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
+    /* An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
+    refetchInterval: (query) =>
+      mode === 'edit' && query.state.data?.snapshot.buildId === NO_BUILD_ID ? 10_000 : false,
     ...(publishedSlice ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
@@ -638,11 +641,11 @@ export function GameScreen({
     setAutoRetried(true);
     setFrameAttempt((attempt) => attempt + 1);
   }, [autoRetrying]);
-  const noEditor = mode === 'edit' && gameUncreated(game.data);
+  const uncreated = mode === 'edit' && gameUncreated(game.data);
   const stage = useQuery({
     queryKey: ['editor-stage', gameId, jobBranch],
     queryFn: () => getEditorStage(gameId, jobBranch),
-    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview && !noEditor,
+    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview && !uncreated,
     refetchInterval: 60_000,
     retry: false,
   });
@@ -659,7 +662,7 @@ export function GameScreen({
       paletteBuildId ? getScenerySource(gameId, jobBranch, paletteBuildId) : getScenerySource(gameId, jobBranch),
     enabled:
       gameId !== '' &&
-      ((noBuild && !waitingForPreview && !waitingForStage && !activePreview) ||
+      ((noBuild && !waitingForPreview && !waitingForStage && !activePreview && !uncreated) ||
         (mode === 'edit' && (!!frameState.manifest?.capabilities.includes('scenery') || hasPaletteAssetIds))),
     retry: false,
     refetchInterval: noBuild && !activePreview ? 30_000 : false,
@@ -683,6 +686,17 @@ export function GameScreen({
     noBuild && !activePreview && !waitingForScenery && !(newerScenery && stage.data?.stage?.kind === 'image')
       ? (stage.data?.stage ?? undefined)
       : undefined;
+  /* Kevin 2026-12-20 (#3499): a game with nothing to edit yet (no build, preview, stage or scenery) shows coming soon. */
+  const noEditor =
+    uncreated ||
+    (mode === 'edit' &&
+      noBuild &&
+      !waitingForPreview &&
+      !activePreview &&
+      !waitingForStage &&
+      !activeStage &&
+      scenerySource.isSuccess &&
+      !hasScenery);
   const wasmRuntime = linkedSnapshot
     ? linkedSnapshot.wasmRuntime
     : activeStage

@@ -1,9 +1,9 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
-import { editorApi, preview, renderGame } from './GameScreen.preview.test.fixture';
+import { editorApi, host, preview, renderGame } from './GameScreen.preview.test.fixture';
 
-/* Kevin 2026-12-20 (#3499): a game still being created, or whose creation failed, shows a coming-soon state in the editor view, not an
+/* Kevin 2026-12-20 (#3499): a game still being created, whose creation failed, or created with nothing to edit yet shows a coming-soon state in the editor view, not an
    empty generated scene or a bare Try again, and its owner can still open the chat to say what the editor should do. */
 function noBuildGame(game: Record<string, unknown> = {}) {
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'QA Review', canEdit: true, ownerId: 'owner', ...game });
@@ -42,13 +42,14 @@ describe('GameScreen editor for a game with no editor yet', () => {
       expect(editorApi.getEditorStage).not.toHaveBeenCalled();
     });
   }
-  it('opens the editor once a game being created is ready', async () => {
+  it('shows coming soon for a created game without a build, and opens the editor once its first build lands', async () => {
     noBuildGame({ creationStatus: 'creating' });
     editorApi.getScenerySource.mockResolvedValue({ scene: emptyScene, assets: [] });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const view = renderGame('/g/game?mode=edit');
       await expectComingSoon(view.container);
+      /* Created, but nothing to edit yet: still coming soon. */
       editorApi.getGame.mockResolvedValue({
         id: 'game',
         title: 'QA Review',
@@ -57,12 +58,34 @@ describe('GameScreen editor for a game with no editor yet', () => {
         creationStatus: 'ready',
       });
       await act(() => vi.advanceTimersByTimeAsync(10_000));
-      await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
+      await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalled(), { timeout: 8_000 });
+      await expectComingSoon(view.container);
+      editorApi.getDesignSnapshot.mockResolvedValue({
+        rev: 1,
+        buildId: 'build',
+        doc: { schemaVersion: 1, globals: {}, entities: {} },
+      });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
       expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+      expect(view.container.querySelector('[role="group"][aria-label="Mode"]')).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
-  }, 20_000);
+  }, 30_000);
+  it('opens the editor of a ready game with a build', async () => {
+    editorApi.getGame.mockResolvedValue({
+      id: 'game',
+      title: 'QA Review',
+      canEdit: true,
+      ownerId: 'owner',
+      creationStatus: 'ready',
+    });
+    const view = renderGame('/g/game?mode=edit');
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
+    expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
+    expect(view.container.querySelector('[role="group"][aria-label="Mode"]')).not.toBeNull();
+  });
   /* Play has no coming-soon state: a game without a build still reports that it cannot load. */
   it('keeps the load error in play for a game whose creation failed', async () => {
     noBuildGame({ creationStatus: 'failed' });
@@ -71,10 +94,10 @@ describe('GameScreen editor for a game with no editor yet', () => {
     await waitFor(() => expect(view.container.querySelector('.screen-error')).not.toBeNull(), { timeout: 8_000 });
     expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
   });
-  /* An empty scene still takes terrain, lighting and placement requests, so a created game keeps its editor. */
-  it('still opens the scene editor for a created game without a build', async () => {
+  /* Scenery the owner already placed is something to edit, so a created game without a build keeps its scene editor. */
+  it('keeps the scene editor for a created game without a build that has scenery', async () => {
     noBuildGame({ creationStatus: 'ready' });
-    editorApi.getScenerySource.mockResolvedValue({ scene: emptyScene, assets: [] });
+    editorApi.getScenerySource.mockResolvedValue({ scene: { ...emptyScene, items: [{ id: 'tree' }] }, assets: [] });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
     expect(view.container.querySelector('.game-loading-coming-soon')).toBeNull();
