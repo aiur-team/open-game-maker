@@ -265,7 +265,8 @@
 
 /* Every lobby button is one size (Kevin, 2026-12-20); a third button wraps centred at the same width. */
 .room-lobby-actions > .ogm-glass-button {
-  flex: 0 0 9rem;
+  flex: 0 0 calc(9rem * var(--ogm-text-scale, 1));
+  max-width: 100%;
 }
 
 .game-frame {

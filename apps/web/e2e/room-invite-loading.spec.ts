@@ -54,11 +54,17 @@ for (const [role, labels] of [
       const lobby = page.locator('.room-lobby');
       await expect(lobby.getByRole('button', { name: 'Ready' })).toBeVisible({ timeout: 30_000 });
       await expect(lobby.getByRole('button', { name: 'Exit', exact: true })).toHaveClass(/ogm-tone-danger/);
-      for (const size of [
-        { width: 390, height: 844 },
-        { width: 844, height: 390 },
-        { width: 1280, height: 800 },
+      for (const { scale, ...size } of [
+        { width: 390, height: 844, scale: 1 },
+        { width: 844, height: 390, scale: 1 },
+        { width: 1280, height: 800, scale: 1 },
+        // The Text size setting scales every label; the buttons must stay matched at its largest step.
+        { width: 390, height: 844, scale: 2 },
       ]) {
+        await page.evaluate(
+          (value) => document.documentElement.style.setProperty('--ogm-text-scale', value),
+          String(scale),
+        );
         await page.setViewportSize(size);
         const boxes = await Promise.all(
           labels.map((name) => lobby.getByRole('button', { name, exact: true }).boundingBox()),
