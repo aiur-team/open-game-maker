@@ -44,6 +44,13 @@ export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 export type WorkReceipt = { ref: WorkRef; key: string; generation: number; applied: boolean; at: string };
 
 /**
+ * One plain-words line of what a worker did, read from its run logs: something it said (`message`) or a step it took
+ * (`step`: read, changed, tested, sent for review). `id` is stable across reads, so a reader can merge repeated reads.
+ * Never raw tool output, secrets, host paths or the worker's prompt: the runner filters before it returns a line.
+ */
+export type WorkLogEntry = { id: string; at: string; kind: 'message' | 'step'; text: string };
+
+/**
  * The one seam between OGM and whatever runs agent workers. The MVP implementation is the GitHub label queue that
  * the NUC fleet tick launches from; aiur V1 replaces it behind this same interface. Every write is idempotent: a
  * repeated call with the same `key` creates nothing new. Message text stays in OGM; GitHub only carries an opaque
@@ -55,6 +62,7 @@ export type WorkReceipt = { ref: WorkRef; key: string; generation: number; appli
  * - `message` → Message Delivery: an operator message the worker reads on its next turn.
  * - `cancel`  → Ticket Handling: authorized cancellation closes the ticket from either live state.
  * - `read`    → Ticket Handling: the lifecycle read (wire state, derived blocked/held, closure outcome, PR).
+ * - `history` → Agent Runner: the worker's run history, oldest first, across every run (absent when unavailable).
  */
 export interface WorkRunner {
   file(input: { repo: string; title: string; body: string; labels: string[]; key: string }): Promise<WorkRef>;
@@ -62,4 +70,5 @@ export interface WorkRunner {
   message(ref: WorkRef, text: string, key: string): Promise<WorkReceipt>;
   cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
   read(ref: WorkRef): Promise<WorkFacts>;
+  history?(ref: WorkRef): Promise<WorkLogEntry[]>;
 }

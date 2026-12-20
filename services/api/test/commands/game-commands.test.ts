@@ -977,8 +977,8 @@ describe('a registered game’s own Commands', () => {
     expect(await conversation.json()).toMatchObject({
       workerState: 'running',
       messages: expect.arrayContaining([
-        { actor: 'creator', text: 'Liked Round blobs\nMore contrast' },
-        { text: 'I will adjust it.' },
+        expect.objectContaining({ actor: 'creator', text: 'Liked Round blobs\nMore contrast' }),
+        expect.objectContaining({ text: 'I will adjust it.' }),
       ]),
     });
   }, 90000);

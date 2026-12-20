@@ -1,7 +1,7 @@
 import { STEP_MS } from '../../core/clock.js';
 
 /**
- * Clock sync, the start gate and drift resync (design §4.2).
+ * Clock sync and the start gate (design §4.4).
  *
  * Within an epoch tick `t` runs at `startAt + t × STEP_MS`; the local clock never decides *when* a tick is, it only
  * decides when to ask. The offset keeps the sample with the lowest RTT, because the fastest round trip carries the
@@ -10,7 +10,6 @@ import { STEP_MS } from '../../core/clock.js';
 
 export const CLOCK_SAMPLE_COUNT = 8;
 export const CLOCK_RESAMPLE_MS = 5_000;
-export const MAX_DRIFT_TICKS = 6;
 
 export interface ClockSample {
   /** The client's send time, echoed back in the pong. */
@@ -18,12 +17,6 @@ export interface ClockSample {
   /** The server's receive time. */
   serverMs: number;
   rttMs: number;
-}
-
-export interface DriftDecision {
-  resync: boolean;
-  roomTick: number;
-  difference: number;
 }
 
 export class ClockSync {
@@ -79,12 +72,6 @@ export class ClockSync {
   tickAt(serverMs: number, startAt: number): number {
     return Math.max(0, Math.floor((serverMs - startAt) / STEP_MS + 1e-9));
   }
-
-  /** A difference beyond `maxDriftTicks` is a resync; one exactly at the bound is not. */
-  drift(roomTick: number, localTick: number, maxDriftTicks = MAX_DRIFT_TICKS): DriftDecision {
-    const difference = Math.abs(localTick - roomTick);
-    return { resync: difference > maxDriftTicks, roomTick, difference };
-  }
 }
 
 /**
@@ -136,15 +123,6 @@ export class StartGate {
     this.releaseCount += 1;
     this.options.resumeClock();
     return true;
-  }
-
-  /** A late start: the room already began, so the match resumes at `tick` with no fast-forward. */
-  skipTo(tick: number): void {
-    this.startAt = undefined;
-    if (this.released) return;
-    this.released = true;
-    this.options.resetClock(tick);
-    this.options.resumeClock();
   }
 
   cancel(): void {

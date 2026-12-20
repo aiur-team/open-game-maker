@@ -134,7 +134,7 @@ export interface Registry {
         ticket: string,
         slugs: string[],
         owned: boolean,
-      ) => Promise<{ text: string; at?: string }[]>)
+      ) => Promise<{ id?: string; text: string; at?: string }[]>)
     | null;
   plannerBaseVerifier: import('../previews/planner-base.js').PlannerBaseVerifier | null;
   issueStateWriter: IssueStateWriter | null;

@@ -10,7 +10,8 @@ import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 import { TicketWorkflow } from './TicketWorkflow';
-import { TicketMessages, type TicketMessage } from './TicketMessages';
+import { TicketMessages } from './TicketMessages';
+import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketChatHeader } from './useTicketChatHeader';
 import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
@@ -65,15 +66,10 @@ export function TicketConversation({
       : `/games/${encodeURIComponent(ticket.gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/conversation`;
   const conversation = useQuery({
     queryKey: ['ticket-conversation', creatorId, source, ticket.ticket],
-    queryFn: () =>
-      api<{
-        messages: TicketMessage[];
-        workerUnavailable: boolean;
-        workerState?: string;
-      }>(path),
+    queryFn: () => api<TicketConversationPage>(path),
     retry: false,
     refetchOnMount: 'always',
-    refetchInterval: 30_000,
+    refetchInterval: 15_000, // a working agent's lines arrive without a reload (#3518)
   });
   const header = useTicketChatHeader(ticket, creatorId, showArtifacts);
   const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
@@ -88,8 +84,9 @@ export function TicketConversation({
   const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
   const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
+  const history = useTicketHistory(path, chat);
   const latestImage = blobUrl(
-    [...(chat?.messages ?? [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id,
+    [...(chat ? history.messages : [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id,
   );
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
@@ -165,6 +162,8 @@ export function TicketConversation({
           {reviewVoice}
           {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
           <Conversation
+            firstKey={tab === 'chat' ? `${history.loadingOlder}:${history.messages[0]?.id}` : undefined}
+            onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
             composerVisible={tab === 'chat'}
             composer={
               !conversation.isError
@@ -186,11 +185,12 @@ export function TicketConversation({
             {tab !== 'ticket' && ticket.decisionChoice && (
               <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>
             )}
-            {tab === 'chat' && chat && <TicketMessages messages={chat.messages} sending={sending} resend={resend} />}
+            {tab === 'chat' && history.loadingOlder && <p role="status">Loading earlier messages…</p>}
+            {tab === 'chat' && chat && <TicketMessages messages={history.messages} sending={sending} resend={resend} />}
             {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
             {tab !== 'ticket' && showConversationError && <p role="alert">Could not load this conversation.</p>}
             {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
-            {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
+            {tab === 'chat' && chat && history.messages.length === 0 && <p>No messages yet.</p>}
             {tab === 'reviews' && (
               <GlassButton size="sm" onClick={() => setTab('ticket')}>
                 Back to ticket
