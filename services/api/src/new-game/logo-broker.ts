@@ -142,6 +142,8 @@ export async function enqueueLogoRequest(
     direction: LogoDirection;
     references: LogoReferences;
     upload?: Buffer;
+    /** The current logo this message edits. */
+    base?: Buffer;
     expiresAt: number;
   },
 ): Promise<void> {
@@ -149,11 +151,15 @@ export async function enqueueLogoRequest(
   const uploads = join(workspace, inbox, 'uploads');
   const privateDirectory = { recursive: true, mode: 0o700 };
   await Promise.all([directory, join(workspace, inbox, 'done'), uploads].map((path) => mkdir(path, privateDirectory)));
-  // The broker accepts this one workspace file beside pack art, and deletes it after the render.
-  const upload = request.upload && join(await realpath(uploads), `${request.id}.png`);
+  // The broker accepts these two workspace files beside pack art, and deletes them after the render.
+  const dir = await realpath(uploads);
+  const own = [
+    request.base && { file: join(dir, `${request.id}-base.png`), data: request.base },
+    request.upload && { file: join(dir, `${request.id}.png`), data: request.upload },
+  ].filter((entry) => !!entry);
   const path = join(directory, request.id);
   try {
-    if (upload) await writeFile(upload, request.upload!, { mode: 0o600 });
+    for (const { file, data } of own) await writeFile(file, data, { mode: 0o600 });
     await writeFile(
       `${path}.tmp`,
       JSON.stringify({
@@ -161,18 +167,20 @@ export async function enqueueLogoRequest(
         kind: 'new-game-logo',
         title: request.title,
         direction: request.direction,
+        // The first reference is then the logo to edit.
+        ...(request.base ? { edit: true } : {}),
         expiresAt: request.expiresAt,
-        refs: upload ? [upload, ...request.references.paths.slice(0, maxReferences - 1)] : request.references.paths,
+        refs: [...own.map(({ file }) => file), ...request.references.paths].slice(0, maxReferences),
         referenceCards: request.references.cards,
         out: output,
-        aspect: '3:2',
+        aspect: '1:1',
       }),
       { mode: 0o600 },
     );
     await rename(`${path}.tmp`, `${path}.json`);
   } catch (error) {
     // An unqueued request leaves nothing behind for the broker to find.
-    await Promise.all([upload, `${path}.tmp`].map((file) => file && rm(file, { force: true })));
+    await Promise.all([...own.map(({ file }) => file), `${path}.tmp`].map((file) => rm(file, { force: true })));
     throw error;
   }
 }

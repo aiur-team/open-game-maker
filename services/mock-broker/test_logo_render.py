@@ -10,6 +10,7 @@ import textwrap
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('ogm_logo_render', Path(__file__).with_name('logo_render.py'))
 lr = importlib.util.module_from_spec(spec)
@@ -54,7 +55,8 @@ class LogoRender(unittest.TestCase):
             time.sleep(60)
         ''')
         start = time.time()
-        sent, published = self.render(codex, {'title': title, 'direction': direction})
+        with mock.patch.object(lr, 'COUNT', 2):  # the stream is the same for one logo per message
+            sent, published = self.render(codex, {'title': title, 'direction': direction})
         record = json.loads(self.record.read_text())
         self.assertEqual((sent, [(i, png) for i, png, _ in published]), (2, [(0, PNG), (1, PNG)]))
         self.assertLess(published[0][2], record['second'])  # the first logo did not wait for the second
@@ -63,7 +65,8 @@ class LogoRender(unittest.TestCase):
         self.assertIn('model_reasoning_effort="low"', argv)
         disabled = {argv[i + 1] for i, argument in enumerate(argv) if argument == '--disable'}
         self.assertTrue({'shell_tool', 'apps', 'plugins', 'computer_use', 'multi_agent'} <= disabled)
-        self.assertIn('2 separate times with transparent_background=true', prompt)
+        self.assertIn('Call native image generation once with transparent_background=true', prompt)
+        self.assertNotIn('current logo', prompt)
         self.assertIn(json.dumps(direction, ensure_ascii=False), prompt)
         self.assertTrue(prompt.endswith(json.dumps(title, ensure_ascii=False)))
 
@@ -80,13 +83,21 @@ class LogoRender(unittest.TestCase):
         def disk_full(index, png):
             if index:
                 raise OSError(28, 'No space left on device')
-        sent = lr.render({'title': 'Lantern Bay'}, [], 30, disk_full, codex_bin=two, codex_home=str(self.root),
-                         model='test-model', effort='low')
+        with mock.patch.object(lr, 'COUNT', 2):
+            sent = lr.render({'title': 'Lantern Bay'}, [], 30, disk_full, codex_bin=two, codex_home=str(self.root),
+                             model='test-model', effort='low')
         self.assertEqual(sent, 1)  # the first logo already reached the creator
         with self.assertRaisesRegex(RuntimeError, 'Codex logo render failed'):
             self.render(self.codex('sys.exit(1)\n'), {'title': 'Lantern Bay'})
         with self.assertRaisesRegex(RuntimeError, 'invalid logo title'):
             self.render(one, {'title': '\u200c \u200d'})
+
+
+    def test_a_follow_up_message_edits_the_current_logo(self):
+        # Kevin, 2026-12-20: the next message edits the current logo, which the API attaches first.
+        prompt = lr.logo_prompt({'title': 'Lantern Bay', 'edit': True}, 'Lantern Bay')
+        self.assertIn('The first attached image is the current logo', prompt)
+        self.assertNotIn('current logo', lr.logo_prompt({'title': 'Lantern Bay', 'edit': 'yes'}, 'Lantern Bay'))
 
 
 if __name__ == '__main__':

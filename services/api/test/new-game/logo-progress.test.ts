@@ -21,8 +21,9 @@ async function publish(workspace: string, id: string, index: number, background:
     .toFile(join(directory, `${id}-${index}.png`));
 }
 
-// Kevin, 2026-12-20: "shouldn't take 20 minutes just show". Each logo appears as soon as the broker has it.
-it('offers the first logo while the second is still rendering, and keeps its place when the round ends', async () => {
+// Kevin, 2026-12-20: "shouldn't take 20 minutes just show". The logo appears as soon as its file is whole, before the
+// broker's session and receipt finish.
+it('offers the logo before the receipt, and keeps it when a broker restart renders the round again', async () => {
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -56,12 +57,11 @@ it('offers the first logo while the second is still rendering, and keeps its pla
 
   // A broker restart renders the round again; the logo already shown keeps its place.
   await publish(workspace, id, 0, 'green');
-  await publish(workspace, id, 1, 'blue');
   await writeFile(
     join(workspace, '.gm-mock', 'done', `${id}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
   );
   const done = await (await request(`${wizard}/${id}`)).json();
-  expect(done).toMatchObject({ status: 'ready', options: [{ index: 0 }, { index: 1 }] });
+  expect(done).toMatchObject({ status: 'ready', options: [{ index: 0 }] });
   expect(Buffer.from(await (await request(done.options[0].url)).arrayBuffer())).toEqual(Buffer.from(first));
 });

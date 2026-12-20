@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { LOGO_OPTION_COUNT } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
@@ -119,8 +120,8 @@ describe('New Game logos', () => {
         { title, repoVisibility: 'private', logo: { requestId: id, ...(index === undefined ? {} : { index }) } },
         who,
       );
-    expect((await create(1, stranger)).status).toBe(404);
-    expect((await create(1)).status).toBe(409);
+    expect((await create(0, stranger)).status).toBe(404);
+    expect((await create(0)).status).toBe(409);
     const skipped = await create();
     expect(skipped.status).toBe(201);
     const skippedGame = await skipped.json();
@@ -130,19 +131,17 @@ describe('New Game logos', () => {
     const upgraded = await (await get(`${wizard}/${id}`)).json();
     expect(upgraded).toMatchObject({
       status: 'ready',
-      options: [
-        { index: 0, meta: generated },
-        { index: 1, meta: generated },
-      ],
+      // Kevin, 2026-12-20: one logo per chat message.
+      options: [{ index: 0, meta: generated }],
     });
-    expect((await get(upgraded.options[1].url, stranger)).status).toBe(404);
-    const pinned = await create(1);
+    expect((await get(upgraded.options[0].url, stranger)).status).toBe(404);
+    const pinned = await create(0);
     expect(pinned.status).toBe(201);
     const pinnedGame = await pinned.json();
     const pinnedDetail = await (await get(`${games}/${pinnedGame.id}`)).json();
     expect(pinnedDetail.logoMeta).toEqual(generated);
     const pinnedLogo = await get(pinnedDetail.logoUrl);
-    const selectedOption = await get(upgraded.options[1].url);
+    const selectedOption = await get(upgraded.options[0].url);
     expect(pinnedLogo.status).toBe(200);
     expect(Buffer.from(await pinnedLogo.arrayBuffer())).toEqual(Buffer.from(await selectedOption.arrayBuffer()));
 
@@ -442,7 +441,7 @@ describe('New Game logos', () => {
       const { id } = await (await post(wizard, { title })).json();
       await finishGeneration(workspace, id);
       await get(`${wizard}/${id}`);
-      expect((await post(games, { title, repoVisibility: 'private', logo: { requestId: id, index: 1 } })).status).toBe(
+      expect((await post(games, { title, repoVisibility: 'private', logo: { requestId: id, index: 0 } })).status).toBe(
         201,
       );
     }
@@ -473,7 +472,7 @@ describe('New Game logos', () => {
     const batch = await (await get(`${wizard}/${id}`)).json();
     expect(batch).toMatchObject({
       status: 'ready',
-      options: Array.from({ length: 2 }, (_, index) => ({ index, meta: generated })),
+      options: Array.from({ length: LOGO_OPTION_COUNT }, (_, index) => ({ index, meta: generated })),
     });
   });
 
@@ -492,7 +491,7 @@ describe('New Game logos', () => {
     await finishGeneration(workspace, id);
     expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({
       status: 'ready',
-      options: Array.from({ length: 2 }, (_, index) => ({ index, meta: generated })),
+      options: Array.from({ length: LOGO_OPTION_COUNT }, (_, index) => ({ index, meta: generated })),
     });
   });
 
@@ -518,7 +517,7 @@ describe('New Game logos', () => {
       status: 'failed',
       options: [],
     });
-    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenCalledTimes(LOGO_OPTION_COUNT);
     put.mockClear();
     expect((await get(`${wizard}/${id}`)).status).toBe(200);
     expect(put).not.toHaveBeenCalled();

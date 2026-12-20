@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { LOGO_IMAGE_TYPES, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
+import type { BlobHash } from '@ogm/blob-store';
 import { schema } from '@ogm/db';
 import { and, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
@@ -62,6 +63,8 @@ export const logoRequestBody = z
     requestKey: requestKey.optional(),
     messages: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
     image: logoImage.optional(),
+    // Kevin, 2026-12-20: the next message edits the current logo, one of this creator's generated options.
+    base: z.object({ requestId, index: optionIndex }).strict().optional(),
     ...look,
   })
   .strict();
@@ -147,6 +150,9 @@ function recentRequest(deps: AppDeps, ownerId: string, input: LogoInput): LogoRe
 
 export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoResult> {
   const { newGameLogoWorkspace, assetsRoot } = deps.config;
+  const baseHash =
+    input.base && ownedLogoRequest(deps, ownerId, input.base.requestId).generated?.hashes[input.base.index];
+  if (input.base && !baseHash) throw new HttpError(409, 'logo_base_unavailable');
   const configured = !!newGameLogoWorkspace;
   const request = deps.sqlite
     .transaction(() => {
@@ -162,7 +168,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             throw new HttpError(409, 'logo_request_key_used');
           return { request: existing, enqueue: false, recover: existing.status === 'pending' };
         }
-      } else if (!input.refresh && !input.messages?.length && !input.image) {
+      } else if (!input.refresh && !input.messages?.length && !input.image && !input.base) {
         const existing = recentRequest(deps, ownerId, input);
         if (existing) return { request: existing, enqueue: false };
       }
@@ -204,10 +210,12 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       (Date.now() >= generationDeadline(request.request) || (await logoSubmissionExists(newGameLogoWorkspace, id)))
     )
       return settleLogoOptions(deps, request.request);
-    const [references, upload] = await Promise.all([
+    const [references, upload, base] = await Promise.all([
       assetsRoot && input.lookId ? logoLookReferences(assetsRoot, input.lookId) : { paths: [], cards: [] },
       input.image && logoUploadPng(input.image.data),
+      baseHash && readBlob(deps.blobStore, baseHash as BlobHash),
     ]);
+    if (baseHash && !base) throw new HttpError(409, 'logo_base_unavailable');
     await enqueueLogoRequest(newGameLogoWorkspace, {
       id,
       title: input.title,
@@ -218,6 +226,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       },
       references,
       upload,
+      base: base || undefined,
       expiresAt: generationDeadline(request.request),
     });
     return request.request;

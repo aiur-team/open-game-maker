@@ -60,3 +60,60 @@ it("puts the creator's image first, before the look's rights-checked pack art", 
   );
   expect(queued.refs.length).toBeLessThanOrEqual(4);
 });
+
+// Kevin, 2026-12-20: "the user could go back and tell it to make some changes ... iteration over that image".
+it('sends the logo on screen as the one to edit, and only when it is the creator’s own finished logo', async () => {
+  const deps = makeDeps();
+  installUsers(
+    deps,
+    ['owner', 'stranger'].map((userId) => ({
+      kind: 'user' as const,
+      userId,
+      displayName: userId,
+      email: `${userId}@example.test`,
+      platformRole: 'none' as const,
+      capability: 'creator' as const,
+    })),
+  );
+  deps.registry.repoProvisioner = new NullRepoProvisioner();
+  const { app } = await makeApp(deps);
+  const post = (json: unknown, user = 'owner') =>
+    app.request('/api/v1/new-game/logos', {
+      method: 'POST',
+      headers: { ...asUser(user), 'Content-Type': 'application/json' },
+      body: JSON.stringify(json),
+    });
+  const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+  const first = (await (await post({ title: 'Lantern Bay', messages: ['a lantern'] })).json()).id;
+  const edit = { title: 'Lantern Bay', messages: ['a lantern', 'make it blue'], base: { requestId: first, index: 0 } };
+  expect((await post(edit)).status).toBe(409); // still rendering
+
+  const logo = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+    .composite([
+      {
+        input: await sharp({ create: { width: 100, height: 100, channels: 4, background: 'red' } })
+          .png()
+          .toBuffer(),
+        left: 14,
+        top: 14,
+      },
+    ])
+    .png()
+    .toBuffer();
+  await mkdir(join(workspace, '.gm-mock', 'new-game-logos'), { recursive: true });
+  await writeFile(join(workspace, '.gm-mock', 'new-game-logos', `${first}-0.png`), logo);
+  await writeFile(
+    join(workspace, '.gm-mock', 'done', `${first}.json`),
+    JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
+  );
+  const shown = await (await app.request(`/api/v1/new-game/logos/${first}`, { headers: asUser('owner') })).json();
+  expect(shown.status).toBe('ready');
+  expect((await post(edit, 'stranger')).status).toBe(404);
+
+  const { id } = await (await post(edit)).json();
+  const queued = JSON.parse(await readFile(join(workspace, '.gm-mock', 'requests', `${id}.json`), 'utf8'));
+  const base = join(await realpath(join(workspace, '.gm-mock', 'uploads')), `${id}-base.png`);
+  expect(queued).toMatchObject({ edit: true, refs: [base] });
+  const stored = await (await app.request(shown.options[0].url, { headers: asUser('owner') })).arrayBuffer();
+  expect(await readFile(base)).toEqual(Buffer.from(stored));
+});

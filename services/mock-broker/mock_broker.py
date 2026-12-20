@@ -345,9 +345,10 @@ def publish(out, name, data):  # whole files only: the API reads each logo as so
     with open(os.path.join(out, name + '.tmp'), 'wb') as image: image.write(data)
     os.replace(os.path.join(out, name + '.tmp'), os.path.join(out, name))
 
-def remove_logo_claim(claim):  # and the creator's upload for that request (core #3049)
+def remove_logo_claim(claim):  # and that request's uploads: the creator's image and the logo it edits (core #3049)
     rid = os.path.basename(claim).split('.', 1)[0]
-    for path in (claim, os.path.join(os.path.dirname(os.path.dirname(claim)), 'uploads', rid + '.png')):
+    uploads = os.path.join(os.path.dirname(os.path.dirname(claim)), 'uploads')
+    for path in (claim, os.path.join(uploads, rid + '.png'), os.path.join(uploads, rid + '-base.png')):
         try: os.unlink(path)
         except FileNotFoundError: pass
         except OSError as error: log('logo claim cleanup failed: errno=%s' % error.errno)
@@ -381,11 +382,11 @@ def handle(ws, f):
             if err: raise RuntimeError(err)
             if logo and p != rel: raise RuntimeError('logo reference path changed while queued')
             refs.append(p)
-        if logo:  # Rights-checked pack artwork, plus the creator's own image for this request (core #3049).
-            upload = os.path.join(ws, '.gm-mock', 'uploads', rid + '.png')
-            if any(p != upload and not p.startswith(os.path.realpath(PACKS) + '/') for p in refs):
+        if logo:  # Rights-checked pack art, plus this request's creator image and the logo it edits (core #3049).
+            own = {os.path.join(ws, '.gm-mock', 'uploads', rid + suffix) for suffix in ('.png', '-base.png')}
+            if any(p not in own and not p.startswith(os.path.realpath(PACKS) + '/') for p in refs):
                 raise RuntimeError('logo references must be rights-checked pack artwork or the creator upload')
-            if any(p != upload for p in refs): verify_logo_reference_cards(req.get('referenceCards'))
+            if any(p not in own for p in refs): verify_logo_reference_cards(req.get('referenceCards'))
         err = scope_refused(ws, req, refs) or (None if logo else kit_refs_missing(refs))
         if err: raise RuntimeError(err)
         out = os.path.realpath(os.path.join(ws, req['out']))
