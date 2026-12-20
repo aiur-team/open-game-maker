@@ -136,7 +136,7 @@ it('lets an invitee ready up in the room until the scheduled match takes over', 
   expect(ready).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(ready);
   expect(session.sent().at(-1)).toEqual({ t: 'net.ready', ready: false });
-  fireEvent.click(room.getByRole('button', { name: 'Leave room' }));
+  fireEvent.click(room.getByRole('button', { name: 'Exit' }));
   expect(leave).toHaveBeenCalledOnce();
 
   rerender(show(true, true));

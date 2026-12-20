@@ -258,10 +258,14 @@
 .room-lobby-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: center;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* Every lobby button is one size (Kevin, 2026-12-20); a third button wraps centred at the same width. */
+.room-lobby-actions > .ogm-glass-button {
+  flex: 0 0 9rem;
 }
 
 .game-frame {
