@@ -1,0 +1,218 @@
+import { lstat, readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import type { WorkLogEntry, WorkRef } from '@ogm/contracts';
+
+import { commandStep, fileName, messageWords, plainWords, stepText, toolStep, type Step } from './run-log-words.js';
+
+/**
+ * The worker run logs the host's launcher keeps, one folder per ticket (`<kind>-<issue>/`): `run-<stamp>.jsonl` per run
+ * (Codex `exec --json` events or Claude `stream-json`), `runs.tsv` with each finished run's times and exit, and
+ * `prepare.log` naming the ticket's workspace (`…/<owner>/<repo>/<issue>`). Only the agent's own messages and its tool
+ * calls are read; prompts, tool output and reasoning are skipped, and every line passes the plain-words filter.
+ */
+
+type Item = { at?: string; kind: 'message' | 'step'; text?: string; step?: Step; id: string };
+type Run = { stamp: string; file: string; start: string; end?: string; exit?: number };
+type Parsed = { key: string; items: Item[]; root?: string };
+
+const RUN_FILE = /^run-(\d{8}T\d{6}Z)\.jsonl$/;
+const MAX_RUN_BYTES = 64 * 1024 * 1024;
+const cache = new Map<string, Parsed>();
+
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+const stampTime = (stamp: string) =>
+  `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T${stamp.slice(9, 11)}:${stamp.slice(11, 13)}:${stamp.slice(13, 15)}Z`;
+
+const iso = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
+};
+
+async function readText(path: string): Promise<string | undefined> {
+  const info = await lstat(path).catch(() => undefined);
+  if (!info?.isFile() || info.size > MAX_RUN_BYTES) return undefined;
+  return readFile(path, 'utf8').catch(() => undefined);
+}
+
+// The ticket's workspace, when `prepare.log` names this repository's ticket; a folder for another repo is not ours.
+function workspaceOf(prepare: string, ref: WorkRef): string | undefined {
+  const tail = `/${ref.repo}/${ref.issue}`.toLowerCase();
+  for (const token of prepare.split(/\s+/)) {
+    const path = token.replace(/^[a-z_]+=/u, '').replace(/\/+$/u, '');
+    if (path.toLowerCase().endsWith(tail)) return path;
+  }
+  return undefined;
+}
+
+function codexItem(event: Record<string, unknown>, id: string, root?: string): Item[] {
+  if (event.type !== 'item.completed') return [];
+  const item = record(event.item);
+  switch (item.type) {
+    case 'agent_message':
+      return typeof item.text === 'string' ? [{ kind: 'message', text: messageWords(item.text, root), id }] : [];
+    case 'command_execution':
+      return [{ kind: 'step', step: commandStep(typeof item.command === 'string' ? item.command : ''), id }];
+    case 'file_change':
+      return (Array.isArray(item.changes) ? item.changes : []).map((change, index) => ({
+        kind: 'step' as const,
+        step: { verb: 'Changed', file: fileName(record(change).path, root) },
+        id: `${id}.${index}`,
+      }));
+    case 'web_search':
+      return [{ kind: 'step', step: { verb: 'Searched the web' }, id }];
+    case 'collab_tool_call':
+      return item.tool === 'spawn_agent' ? [{ kind: 'step', step: { verb: 'Asked a helper agent' }, id }] : [];
+    default:
+      return [];
+  }
+}
+
+function claudeItem(event: Record<string, unknown>, id: string, root?: string): Item[] {
+  const at = iso(event.timestamp ?? event.written_at);
+  if (event.type === 'system' && event.subtype === 'code_change_published' && event.action === 'created') {
+    const number = /^\d+$/.test(String(event.identifier)) ? ` #${String(event.identifier)}` : '';
+    return [{ at, kind: 'step', step: { verb: `Opened pull request${number}` }, id }];
+  }
+  // Only the agent's own turns: the prompt and every tool result arrive as `user` events and are never read.
+  if (event.type !== 'assistant' || event.parent_tool_use_id) return [];
+  const content = record(event.message).content;
+  return (Array.isArray(content) ? content : []).flatMap((value, index): Item[] => {
+    const block = record(value);
+    if (block.type === 'text' && typeof block.text === 'string')
+      return [{ at, kind: 'message', text: messageWords(block.text, root), id: `${id}.${index}` }];
+    if (block.type !== 'tool_use' || typeof block.name !== 'string') return [];
+    const step = toolStep(block.name, record(block.input), root);
+    return step ? [{ at, kind: 'step', step, id: `${id}.${index}` }] : [];
+  });
+}
+
+/** One run file's items, in order; `at` is set where the log carries a time. */
+export function parseRun(text: string, prefix: string, workspace?: string): { items: Item[]; root?: string } {
+  let root = workspace;
+  const items: Item[] = [];
+  text.split('\n').forEach((line, number) => {
+    if (!line.trim()) return;
+    let event: Record<string, unknown>;
+    try {
+      event = record(JSON.parse(line));
+    } catch {
+      return;
+    }
+    if (!root && event.type === 'system' && event.subtype === 'init' && typeof event.cwd === 'string') root = event.cwd;
+    const id = `${prefix}:${number}`;
+    items.push(...(typeof event.type === 'string' && 'item' in event ? codexItem : claudeItem)(event, id, root));
+  });
+  return { items: items.filter((item) => item.kind === 'step' || item.text), root };
+}
+
+function runsOf(names: string[], table: string): Run[] {
+  const done = new Map(
+    table
+      .split('\n')
+      .map((row) => row.split('\t'))
+      .filter((cells) => cells.length >= 5)
+      .map(([stamp, , start, end, exit]) => [stamp!, { start: iso(start), end: iso(end), exit: Number(exit) }]),
+  );
+  return names
+    .flatMap((name) => {
+      const stamp = RUN_FILE.exec(name)?.[1];
+      if (!stamp) return [];
+      const row = done.get(stamp);
+      return [{ stamp, file: name, start: row?.start ?? stampTime(stamp), end: row?.end, exit: row?.exit }];
+    })
+    .sort((a, b) => a.stamp.localeCompare(b.stamp));
+}
+
+// Lines without a time of their own: the last time seen in the run, or a share of the run's span by position.
+function timed(items: Item[], run: Run, now: number): Item[] {
+  const start = Date.parse(run.start);
+  const end = Math.max(start, run.end ? Date.parse(run.end) : now);
+  let last: string | undefined;
+  return items.map((item, index) => {
+    if (item.at) last = item.at;
+    const at = item.at ?? last ?? new Date(start + ((end - start) * (index + 1)) / (items.length + 1)).toISOString();
+    return { ...item, at };
+  });
+}
+
+// Consecutive steps with one verb collapse into one line that keeps the first step's id and time.
+function grouped(items: Item[]): WorkLogEntry[] {
+  const out: (WorkLogEntry & { verb?: string; files?: string[] })[] = [];
+  for (const item of items) {
+    const previous = out[out.length - 1];
+    if (item.kind === 'step' && item.step) {
+      const { verb, file } = item.step;
+      if (previous?.verb === verb) {
+        if (file && !previous.files!.includes(file)) previous.files!.push(file);
+        previous.text = stepText(verb, previous.files!);
+        continue;
+      }
+      const files = file ? [file] : [];
+      out.push({ id: item.id, at: item.at!, kind: 'step', text: stepText(verb, files), verb, files });
+    } else out.push({ id: item.id, at: item.at!, kind: 'message', text: item.text! });
+  }
+  return out.map(({ id, at, kind, text }) => ({ id, at, kind, text }));
+}
+
+async function runEntries(folder: string, run: Run, first: boolean, workspace?: string): Promise<WorkLogEntry[]> {
+  const path = join(folder, run.file);
+  const info = await lstat(path).catch(() => undefined);
+  if (!info?.isFile()) return [];
+  const key = `${info.size}:${info.mtimeMs}:${workspace ?? ''}`;
+  let parsed = cache.get(path);
+  if (parsed?.key !== key) {
+    const text = await readText(path);
+    if (text === undefined) return [];
+    parsed = { key, ...parseRun(text, `run:${run.stamp}`, workspace) };
+    cache.set(path, parsed);
+  }
+  const begin: WorkLogEntry = {
+    id: `run:${run.stamp}:start`,
+    at: run.start,
+    kind: 'step',
+    text: first ? 'Started work' : 'Picked up the work again',
+  };
+  const finish: WorkLogEntry[] =
+    run.end && run.exit !== undefined && !Number.isNaN(run.exit)
+      ? [
+          {
+            id: `run:${run.stamp}:end`,
+            at: run.end,
+            kind: 'step',
+            text: run.exit === 0 ? 'Finished this run' : 'This run stopped early',
+          },
+        ]
+      : [];
+  return [begin, ...grouped(timed(parsed.items, run, Date.now())), ...finish];
+}
+
+/**
+ * Reads a ticket's run history from `dir` (the launcher's state folder): every run of every folder whose workspace is
+ * this ticket, oldest first, in plain words. A missing or unreadable folder reads as no history.
+ */
+export function createRunLogHistory(dir: string): (ref: WorkRef) => Promise<WorkLogEntry[]> {
+  return async (ref) => {
+    if (!Number.isInteger(ref.issue) || ref.issue < 1) return [];
+    const folders = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
+      new RegExp(`^[a-z0-9]+-${ref.issue}$`, 'u').test(name),
+    );
+    const runs: { folder: string; run: Run; workspace?: string }[] = [];
+    for (const name of folders) {
+      const folder = join(dir, name);
+      const workspace = workspaceOf((await readText(join(folder, 'prepare.log'))) ?? '', ref);
+      if (!workspace) continue;
+      const files = await readdir(folder).catch(() => [] as string[]);
+      const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
+      for (const run of runsOf(files, table)) runs.push({ folder, run, workspace });
+    }
+    runs.sort((a, b) => a.run.start.localeCompare(b.run.start));
+    const entries: WorkLogEntry[] = [];
+    for (const [index, { folder, run, workspace }] of runs.entries())
+      entries.push(...(await runEntries(folder, run, index === 0, workspace)));
+    return entries.map((entry) => ({ ...entry, text: plainWords(entry.text) }));
+  };
+}
