@@ -24,6 +24,7 @@ describe('cards check verdict', () => {
         [part({ lostAt: 1_200, state: 'loading' }), part({ part: 'cover', shownAt: null, state: 'broken' })],
         30_000,
         1,
+        null,
       ),
     ).toEqual([
       'Dusk Helm logo: disappeared 1.2 s after it showed (loading)',

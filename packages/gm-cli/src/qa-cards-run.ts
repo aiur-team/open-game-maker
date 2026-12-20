@@ -136,7 +136,9 @@ async function cachedLook(
           ...(stored?.has(`${item.gameId} ${item.part}`) ? { cached: 'shown' as const } : {}),
         });
     }
-    if (first.every((part) => !part.cached || part.state === 'shown') || Date.now() >= releaseBy) break;
+    // An empty read is not done: the cached cards may not be laid out yet.
+    const looked = first.length > 0 || !expected.length;
+    if ((looked && first.every((part) => !part.cached || part.state === 'shown')) || Date.now() >= releaseBy) break;
     await page.waitForTimeout(200);
   }
   if (stored === null) return { first, inconclusive: 'the stored games list could not be read after the reload' };

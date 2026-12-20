@@ -135,3 +135,29 @@ test('still looks at the cached cards when the reload is slow', async ({ page, b
     'Plain logo: cached art not shown before the live list arrived',
   ]);
 });
+
+// #3511: a run that cannot look at any cached card before the live list is released says so; it never passes.
+test('reports inconclusive when no cached card is on screen before the live list', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const games = await openCards(page, baseURL!);
+  // On the revisit every card stays hidden until the live games list arrives.
+  await page.addInitScript(() => {
+    const visits = Number(sessionStorage.getItem('cards-check-visits') ?? '0') + 1;
+    sessionStorage.setItem('cards-check-visits', String(visits));
+    if (visits < 2) return;
+    // A document sheet: the init script runs before the page has an element to hold a <style>.
+    const hide = new CSSStyleSheet();
+    hide.replaceSync('[data-game-id] { display: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await fetch(...args);
+      if (new URL(response.url).pathname === '/api/v1/games')
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== hide);
+      return response;
+    };
+  });
+  expect((await checkCards(page, baseURL!, games)).failures).toEqual([
+    'inconclusive: no cached card was on screen 7 s after the games request',
+  ]);
+});
