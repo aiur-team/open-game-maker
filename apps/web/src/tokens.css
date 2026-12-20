@@ -94,7 +94,6 @@
     rgba(242, 234, 214, 0.42)
   );
   --catalogue-on-blue: #0f1a22;
-  --catalogue-white: #fff;
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
@@ -250,11 +249,6 @@
   --review-muted: var(--muted);
   --review-rule: var(--rule);
   --review-paper: var(--paper-2);
-  --review-input: var(--paper-3);
-  --review-header: rgba(30, 27, 40, 0.85);
-  --review-button: var(--yellow-b);
-  --review-button-text: var(--dark);
-  --review-button-alternate: var(--red-b);
   --glow-night: #0f0e16;
   --glow-1: radial-gradient(closest-side, rgb(214 93 14 / 0.32), rgb(214 93 14 / 0.14) 55%, transparent);
   --glow-2: radial-gradient(closest-side, rgb(177 98 134 / 0.3), rgb(177 98 134 / 0.14) 55%, transparent);
@@ -272,7 +266,11 @@
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);
   --button-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 55%);
-  /* The SignIn board's rim (docs/design/ux-canvas/project/glass.css:234), for components/glass/glass-board-controls.css. */
+  --board-glow-1: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  --board-glow-2: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  --board-glow-3: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  --board-glow-4: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  /* The boards' .rim (docs/design/ux-canvas/project/glass.css:234), for glass-board-controls.css and board-shell.css. */
   --board-rim: linear-gradient(180deg, #ffffff8c, #ffffff24 22%, #00000038 50%, #ffffff24 78%, #ffffff73);
   --rim-mask: linear-gradient(#000 0 0);
   /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */
@@ -340,7 +338,6 @@
   --glass-fill-strong: var(--ogm-glass-fill-strong);
   --glass-edge: rgb(255 255 255 / 0.8);
   --orb-fill: var(--ogm-component-orb-fill);
-  --review-header: var(--ogm-glass-fill-strong);
   --glow-night: var(--ogm-ground-night);
   --glow-sheen: linear-gradient(
     135deg,
@@ -360,7 +357,6 @@
 }
 
 /* Resolve the slider fill on the input where its current value is defined. */
-.ogm-animation-controls .ogm-glass-slider,
 .ogm-animation-preview.compact .ogm-glass-slider,
 .ogm-model-controls .ogm-glass-slider {
   --catalogue-slider-track: linear-gradient(

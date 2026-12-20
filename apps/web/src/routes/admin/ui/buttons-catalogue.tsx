@@ -4,6 +4,8 @@ import { Icon } from '../../../components/Icon';
 import {
   CatalogueIcon,
   GlassBoardButton,
+  GlassBoardDots,
+  GlassBoardOption,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -11,6 +13,7 @@ import {
   GlassPictureChoice,
   GlassPlayButton,
   GlassStatus,
+  LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
 import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
@@ -49,19 +52,19 @@ function OptionDemo() {
         label="Solo"
         icon={<Icon name="ng-single" />}
         material="catalogue"
-        catalogueSize="tall"
         accent="info"
         selected={picked === 'solo'}
         onClick={() => setPicked('solo')}
       />
-      <GlassOption
-        label="Other"
-        icon={<Icon name="ng-other" />}
-        material="look"
-        accent="info"
-        selected={picked === 'other'}
-        onClick={() => setPicked('other')}
-      />
+      <div className="cat">
+        <LookTile
+          label="Other"
+          art={<Icon name="ng-other" />}
+          other
+          selected={picked === 'other'}
+          onClick={() => setPicked('other')}
+        />
+      </div>
     </div>
   );
 }
@@ -240,7 +243,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-board-button',
       name: 'GlassBoardButton',
       status: 'use',
-      rule: 'Only in a screen copied from its Claude Design board, inside .ogm-board: a plain button styled by the board classes it carries (orb sm, row, rs-more). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
+      rule: 'Only in a screen copied from its Claude Design board, inside its board scope (.ogm-board, or .cat on New Game): a plain button styled by the board classes it carries (orb sm, row, rs-more, gb round). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
       importLine: "import { GlassBoardButton } from '../components/glass';",
       exports: ['GlassBoardButton'],
       material: 'glass',
@@ -253,12 +256,35 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     {
+      id: 'glass-board-dots',
+      name: 'GlassBoardDots',
+      status: 'use',
+      rule: 'The New Game step shell copied from the Ng* boards: .dots, beside GlassBoardButton carrying gb, gb round (Back) or gb acc (Next), and the option tiles (.qt), inside a .cat scope.',
+      importLine: "import { GlassBoardButton, GlassBoardDots, GlassBoardOption } from '../components/glass';",
+      exports: ['GlassBoardDots', 'GlassBoardOption'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-row cat">
+          <GlassBoardButton className="gb round" aria-label="Back">
+            <CatalogueIcon name="back" size={20} />
+          </GlassBoardButton>
+          <GlassBoardDots step={3} total={11} />
+          <GlassBoardButton className="gb">Skip</GlassBoardButton>
+          <GlassBoardButton className="gb acc" aria-label="Next">
+            <CatalogueIcon name="forward" size={24} />
+          </GlassBoardButton>
+          <GlassBoardOption label="Castle" icon="ng-castle" selected />
+          <GlassBoardOption label="Forest" icon="ng-forest" />
+        </div>
+      ),
+    },
+    {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
-      importLine: "import { GlassOption } from '../components/glass';",
-      exports: ['GlassOption'],
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope.',
+      importLine: "import { GlassOption, LookTile } from '../components/glass';",
+      exports: ['GlassOption', 'LookTile'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-stack">

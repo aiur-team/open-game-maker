@@ -136,11 +136,18 @@ reset zone; it defaults to 1. A provisioning retry uses its existing game record
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
-`OGM_GAME_CONVERSATION=on` lets the editor, game and player chats answer (studio API only; off by default). Each
+`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
+admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
-hands the turn to the next. `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
+hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
+at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
+~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
 hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
+The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
+plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
+starting a New Game draft returns 503 `draft_scope_unavailable`.
 
 While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
 each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
@@ -933,7 +940,8 @@ starts a call with Voice and Talk live, delivers a spoken turn to the Executor t
 speech synthesis completes the matching journal reply. It ends the call with Close voice.
 Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
 instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
-standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+standard QA-role session is limited to build fixtures: when the API refuses that session the Executor thread (403), the
+command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
 On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.

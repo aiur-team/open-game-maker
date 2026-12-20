@@ -159,13 +159,14 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
           ],
           {
             stdin: prompt,
-            env: cliEnv({ CLAUDE_CONFIG_DIR: backend.home }),
+            // No self-update mid-turn: an npm reinstall of the CLI can make the binary vanish under a running chat (#3500).
+            env: cliEnv({ CLAUDE_CONFIG_DIR: backend.home, DISABLE_AUTOUPDATER: '1' }),
             cwd,
             signal,
             done: parsesAsJson,
           },
         );
-        let out: { is_error?: boolean; result?: unknown; total_cost_usd?: unknown };
+        let out: { is_error?: boolean; subtype?: unknown; result?: unknown; total_cost_usd?: unknown };
         try {
           out = JSON.parse(stdout.trim()) as typeof out;
         } catch {
@@ -174,7 +175,8 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
         // A refusal such as a usage floor costs nothing; an error that spent (the budget fence) is no refusal.
         const cost = typeof out.total_cost_usd === 'number' ? out.total_cost_usd : 0;
         if (out.is_error && cost > 0) throw new BackendFailed('claude_turn_failed', cost);
-        if (out.is_error) throw new BackendRefused('claude_turn_refused');
+        if (out.is_error)
+          throw new BackendRefused(`claude_turn_refused${typeof out.subtype === 'string' ? ` ${out.subtype}` : ''}`);
         if (typeof out.result !== 'string') throw new Error('claude_turn_failed');
         return {
           text: out.result,
@@ -231,7 +233,7 @@ export function codexTransport(backend: Backend, bin = 'codex'): Transport {
           { stdin: prompt, env: cliEnv({ CODEX_HOME: backend.home }), cwd, signal },
         );
         const text = await readFile(out, 'utf8').catch(() => '');
-        if (code !== 0 || !text.trim()) throw new Error('codex_turn_failed');
+        if (code !== 0 || !text.trim()) throw new Error(`codex_turn_failed exit=${code}`);
         return { text };
       }),
   };

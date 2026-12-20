@@ -346,7 +346,6 @@ describe('POST /internal/new-game/requests/:requestId/token', () => {
     const { deps } = await setup();
     const close = vi.fn(async () => undefined);
     deps.registry.draftScopeAssistant = {
-      create: vi.fn(async () => ({ repo: 'owner/game', ticket: '42' })),
       close,
       transcript: vi.fn(async () => []),
     };

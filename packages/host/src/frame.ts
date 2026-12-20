@@ -39,7 +39,7 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-export type GameFrameOptions = GameFrameSource & {
+export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;

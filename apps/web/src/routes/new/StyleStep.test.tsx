@@ -164,7 +164,7 @@ describe('StyleStep', () => {
 
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
     const sketch = screen.getByRole('button', { name: 'Sketch' });
-    expect(sketch.querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
+    expect(sketch.querySelector('.im svg')?.outerHTML).toBe(pencil);
   });
 
   it('opens an aliased set from Pixel art and selects from detail without an extra back control', () => {
@@ -580,10 +580,10 @@ describe('StyleStep', () => {
 });
 
 describe('StyleStep library controls (core 2423)', () => {
-  it('draws the family tiles as glass options and the set grid back control as an orb', () => {
+  it('draws the family tiles as NgLook board tiles and the set grid back control as an orb', () => {
     renderStep();
     for (const label of ['Chunky low poly', 'Pixel art', 'Flat cartoon', 'Isometric', 'Sketch']) {
-      expect(screen.getByRole('button', { name: label })).toHaveClass('ogm-glass-option', 'ogm-option-look');
+      expect(screen.getByRole('button', { name: label })).toHaveClass('look');
     }
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     expect(screen.getByRole('button', { name: 'Back to styles' })).toHaveClass('ogm-glass-orb');

@@ -11,6 +11,7 @@ import { ConfigError, loadEnv } from '@ogm/config';
 
 import type { AppDeps } from '../app/types.js';
 import { markRunning, markTerminal, type LifecycleDeps } from './spend-cap.js';
+import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
 import { startWorkPoller } from './work-poller.js';
 
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
@@ -77,7 +78,15 @@ export function createWorkDispatch(
         markTerminal: (jobId, state) => void markTerminal(input.lifecycle, jobId, state),
         log: input.log,
       });
-      return () => (intake.stop(), stopPoller());
+      // Review verdicts on app-filed tickets: the aiur review sync runs only while aiur is on (#3432).
+      let delivering = false;
+      const verdicts = setInterval(() => {
+        if (delivering) return;
+        delivering = true;
+        void dispatchWorkVerdicts({ db: deps.db, runner, log: input.log }).finally(() => (delivering = false));
+      }, 60_000);
+      verdicts.unref();
+      return () => (intake.stop(), stopPoller(), clearInterval(verdicts));
     },
   };
 }

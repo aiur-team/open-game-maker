@@ -32,7 +32,7 @@ export const GLASS_ROW_ENTRY: Entry = {
   id: 'glass-row',
   name: 'GlassRow',
   status: 'preferred',
-  rule: 'A row in a list (settings, users, versions). Use the card surface for dark, glossy rows, or the card material for a rimmed guide or file row.',
+  rule: 'A row in a list (settings, users, versions). Use the card surface for dark rows, or the card material for a rimmed guide or file row.',
   importLine: "import { GlassRow } from '../components/glass';",
   exports: ['GlassRow'],
   material: 'glass',

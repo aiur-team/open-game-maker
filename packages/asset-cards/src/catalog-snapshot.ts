@@ -19,11 +19,11 @@ import { fileURLToPath } from 'node:url';
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
 import {
-  buildBrowserPaths,
+  browserPathsMeta,
   restrictAllowedRows,
   smallAllowedQuery,
-  restoreBrowserPath,
-  savedBrowserPath,
+  currentBrowserPaths,
+  savedBrowserPage,
   type SavedBrowserPaths,
 } from './catalog-browser-snapshot.js';
 import { catalogueFtsMatch } from './catalog-fts-query.js';
@@ -265,7 +265,7 @@ export async function writeCatalogSnapshot(
         audioArt: [...scope.audioArt],
       } satisfies SavedScope),
       browse: JSON.stringify({ all: all.stats, game: game.stats } satisfies SavedBrowse),
-      browserPaths: JSON.stringify(buildBrowserPaths(db, catalogue.assets, catalogue.packs)),
+      ...browserPathsMeta(db, catalogue.assets, catalogue.packs),
     };
     const put = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
@@ -456,32 +456,21 @@ function openCatalogPublication(root: string) {
         },
         scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets), audioArt: new Map(audioArt) },
         async search(query: CatalogQuery, limit: number, cursor?: string, includeFacets = true) {
-          const saved = !cursor && includeFacets ? savedBrowserPath(paths, query) : undefined;
-          if (saved) {
-            const browser = restoreBrowserPath(saved.browser, (position) => {
-              const row = byPosition.get(position) as { lean: string; rest: string };
-              const parsed = JSON.parse(row.lean) as Row;
-              return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
-            });
-            return searchCatalogPageAsync(
-              source,
-              query,
-              limit,
-              cursor,
-              true,
-              [],
-              true,
-              saved.stats,
-              undefined,
-              browser,
-            );
-          }
+          const saved =
+            !cursor && includeFacets
+              ? savedBrowserPage(paths, source, query, limit, (position) => {
+                  const row = byPosition.get(position) as { lean: string; rest: string };
+                  const parsed = JSON.parse(row.lean) as Row;
+                  return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
+                })
+              : undefined;
+          if (saved) return saved;
           const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor, includeFacets);
           return { ...page, assets: page.assets.map(usedIn) };
         },
       },
     });
-    return { db, catalogue, built, cardIdentity: meta.cardIdentity, hasBrowserPaths: Boolean(paths) };
+    return { db, catalogue, built, cardIdentity: meta.cardIdentity, hasBrowserPaths: currentBrowserPaths(meta) };
   } catch {
     db?.close();
     return undefined;
@@ -519,13 +508,13 @@ async function searchPublishedCatalog(
     conditions.push('words MATCH ?');
     parameters.push(catalogueFtsMatch(tokens, query));
   }
-  const packs = query.packs?.length ? query.packs : query.pack ? [query.pack] : [];
-  whereIn('rows.pack', packs);
-  const kinds: string[] = query.kinds?.length ? query.kinds : query.kind ? [query.kind] : [];
+  whereIn('rows.pack', query.packs?.length ? query.packs : query.pack ? [query.pack] : []);
+  const kinds = query.kinds?.length ? query.kinds : [query.kind ?? (query.modelRig ? 'model' : '')].filter(Boolean);
   if (kinds.length)
     whereIn('rows.kind', [...new Set([...kinds, '*', ...(kinds.includes('sprite') ? ['tile', 'sheet'] : [])])]);
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
+  if (query.modelRig) whereIn("json_extract(rows.lean, '$.asset.rigId')", [query.modelRig]);
   restrictAllowedRows(query, conditions, parameters);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
   const sortedPositions = !tokens.length && !stats && !smallAllowedQuery(query, browse.all.matches);
@@ -714,7 +703,7 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     open?.db.close();
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
     // Missing browser summaries are handled by the controlled host index rebuild, not by CLI searches.
-    if (open?.fresh && open.meta.browserPaths && Number(open.meta.built) >= requested) return;
+    if (open?.fresh && currentBrowserPaths(open.meta) && Number(open.meta.built) >= requested) return;
     const { index, catalogue, started } = await loadInputs(root);
     await writeCatalogSnapshot(root, catalogue, index, started);
     rmSync(log, { force: true });

@@ -11,12 +11,23 @@ export const estimateMicroUsd = (characters: number) => Math.ceil(characters / 4
 export function createModelCall(options: { transports: Transport[]; log: (line: LogLine) => void }) {
   return async function call(prompt: string, signal: AbortSignal, charge: (microUsd: number) => void) {
     let last: unknown = new Error('no_conversation_backend');
-    for (const transport of options.transports) {
+    for (const [index, transport] of options.transports.entries()) {
+      const started = Date.now();
       try {
         const { text, costUsd } = await transport.run(prompt, signal);
+        if (index > 0)
+          options.log({ event: 'conversation_backend_answered', backend: transport.name, ms: Date.now() - started });
         charge(costUsd === undefined ? estimateMicroUsd(prompt.length + text.length) : costUsd * 1_000_000);
         return text;
       } catch (error) {
+        // The message is the transport's own code, a CLI exit code or refusal subtype, or a spawn error: never model text.
+        options.log({
+          event: 'conversation_backend_failed',
+          backend: transport.name,
+          error: (error as Error).name,
+          message: (error as Error).message,
+          ms: Date.now() - started,
+        });
         // Only a certain refusal moves on: after a timeout or crash the call may have spent, so the turn fails instead,
         // charged what the CLI reported or, failing that, the prompt's estimate.
         if (signal.aborted || !(error instanceof BackendRefused)) {
@@ -28,7 +39,6 @@ export function createModelCall(options: { transports: Transport[]; log: (line: 
           throw error;
         }
         last = error;
-        options.log({ event: 'conversation_backend_failed', backend: transport.name, error: (error as Error).name });
       }
     }
     throw last;

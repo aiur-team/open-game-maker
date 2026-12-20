@@ -1,53 +1,44 @@
-/* Adapted from the shared header and content offsets in the catalogue artboards. */
-.ogm-catalogue-detail {
-  position: relative;
+/* The frame and header from CatMap.dc.html and CatAnim.dc.html line 18 (inline styles moved here). */
+.cat.ogm-catalogue-detail {
   min-height: 100dvh;
-  color: var(--ogm-ink-ink);
-  background: var(--catalogue-background);
+  /* clip, not the board's hidden: the page scrolls and the header stays sticky. */
+  overflow: clip;
 }
-.ogm-catalogue-detail-header {
+.cat.ogm-catalogue-detail > .glows {
+  position: fixed;
+}
+.cat .top.ogm-catalogue-detail-header {
   position: sticky;
-  top: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  height: calc(72px + var(--safe-t, 0px));
-  padding: calc(14px + var(--safe-t, 0px)) 14px 0;
-  display: flex;
   align-items: center;
-  gap: 8px;
+  height: calc(72px + var(--safe-t, 0px));
+  padding: calc(14px + var(--safe-t, 0px)) 14px 0 14px;
+  /* Pinned navigation lets taps reach the page behind it; only its controls take them. */
+  pointer-events: none;
+}
+.ogm-catalogue-detail-header > * {
+  pointer-events: auto;
 }
 .ogm-catalogue-detail-header > div {
   flex: 1;
   min-width: 0;
 }
-.ogm-catalogue-detail-header h1 {
-  margin: 0;
+.cat .ogm-catalogue-detail-header .h1 {
+  font-size: calc(24px * var(--ogm-text-scale, 1));
+  line-height: 1.1;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
 }
-.ogm-catalogue-detail-header p {
-  margin: -2px 0 0;
-  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-  color: var(--ogm-ink-muted);
-}
-.ogm-catalogue-detail-header button {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
+.cat .ogm-catalogue-detail-header .sub {
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  margin-top: -2px;
 }
 .ogm-catalogue-detail-content {
+  position: relative;
   padding: 8px 14px 0;
 }
-.ogm-catalogue-detail-overlay {
-  min-height: 100dvh;
-}
-.ogm-catalogue-detail-overlay .ogm-catalogue-detail-header {
+.cat.ogm-catalogue-detail-overlay .ogm-catalogue-detail-header {
   position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: calc(72px + var(--safe-t, 0px));
 }
 .ogm-catalogue-detail-overlay .ogm-catalogue-detail-content {
   padding: 0;

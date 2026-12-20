@@ -151,11 +151,11 @@ body:has(> .ogm-voice-scrim)
 
 /* Kevin 2026-12-18: "make sure transcript isn't transparent". Mixed from theme tokens, so it is opaque in every theme. */
 .ogm-voice-dialog .ogm-message-agent {
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-ground-night) 75%, var(--ogm-ink-ink));
+  background: color-mix(in srgb, var(--ogm-ground-night) 75%, var(--ogm-ink-ink));
 }
 
 .ogm-voice-dialog .ogm-message-self {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 
 .ogm-voice-interim {
