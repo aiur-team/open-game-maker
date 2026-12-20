@@ -52,7 +52,7 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
   await page.reload({ timeout: loadMs });
   await page.waitForSelector('[data-game-id]', { timeout: Math.max(1, releaseBy - Date.now()) }).catch(() => undefined);
   const stored = new Set(await page.evaluate(storedCardArt).catch(() => [] as string[]));
-  let first: CardPart[] = [];
+  let first: CardPart[];
   for (;;) {
     first = [];
     for (const item of expected) {
