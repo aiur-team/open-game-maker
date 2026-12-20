@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addOnce,
+  botControls,
   botKeys,
   botMoves,
   comparePlaytestBaseline,
@@ -59,6 +60,93 @@ describe('playtest bot', () => {
         expect(move.x).toBeLessThan(1);
       }
     }
+  });
+});
+
+/* Goblin Cellar's play set (#3514): an action game with a stick and buttons, no key bindings and no board. */
+const ACTION_INPUTS = {
+  actions: { move: 'stick', attack: 'button', block: 'button', confirm: 'button', potion: 'button' },
+  controls: {
+    menu: { stick: 'move', buttons: [{ action: 'confirm' }] },
+    gameplay: { stick: 'move', buttons: [{ action: 'attack' }, { action: 'block' }] },
+  },
+};
+
+/* Goblin Cellar on open-games main: attack is a tap on the floating aim stick, not a button. */
+const TWO_STICK_INPUTS = {
+  actions: { move: 'stick', aim: 'stick', attack: 'button', block: 'button', healthPotion: 'button' },
+  controls: {
+    gameplay: {
+      stick: 'move',
+      secondStick: 'aim',
+      secondStickTap: 'attack',
+      buttons: [{ action: 'block' }, { action: 'healthPotion' }],
+    },
+  },
+};
+
+describe('playtest bot on on-screen controls', () => {
+  it('reads the gameplay set and leaves out buttons that leave the match', () => {
+    expect(botControls(ACTION_INPUTS)).toEqual({ stick: 'move', buttons: ['attack', 'block'] });
+    expect(
+      botControls({
+        actions: { move: 'stick', pause: 'button' },
+        controls: { play: { stick: 'move', buttons: [{ action: 'pause' }] } },
+      }),
+    ).toEqual({ stick: 'move', buttons: [] });
+    expect(botControls({ actions: {}, controls: {} })).toBeUndefined();
+    expect(botControls(undefined)).toBeUndefined();
+  });
+
+  it('pushes the stick in eight directions and presses a button every third move, the same for the same seed', () => {
+    const controls = botControls(ACTION_INPUTS)!;
+    const moves = botMoves([], 1, 30, controls);
+    expect(moves).toEqual(botMoves([], 1, 30, controls));
+    expect(moves).not.toEqual(botMoves([], 2, 30, controls));
+    moves.forEach((move, index) => {
+      if (index % 3 === 2) expect(move.kind === 'button' && ['attack', 'block'].includes(move.action)).toBe(true);
+      else {
+        expect(move.kind).toBe('stick');
+        if (move.kind === 'stick') {
+          expect(move.stick).toBe('move');
+          expect(Math.hypot(move.dx, move.dy)).toBeCloseTo(1, 2);
+        }
+      }
+    });
+    expect(new Set(moves.filter((move) => move.kind === 'button').map((move) => move.action)).size).toBe(2);
+  });
+
+  it('attacks by tapping the aim stick of a two-stick game, and pushes both sticks', () => {
+    const controls = botControls(TWO_STICK_INPUTS)!;
+    expect(controls).toEqual({
+      stick: 'move',
+      secondStick: 'aim',
+      secondStickTap: 'attack',
+      buttons: ['block', 'healthPotion'],
+    });
+    const moves = botMoves([], 1, 60, controls);
+    expect(moves).toContainEqual({ kind: 'stick-tap', stick: 'aim', action: 'attack' });
+    const pushed = new Set(moves.flatMap((move) => (move.kind === 'stick' ? [move.stick] : [])));
+    expect(pushed).toEqual(new Set(['move', 'aim']));
+  });
+
+  it('keeps pressing keys for a game that binds them, even with on-screen controls', () => {
+    const keys = botKeys(BLOBS_BINDINGS);
+    expect(botMoves(keys, 1, 8, botControls(ACTION_INPUTS)).every((move) => move.kind === 'key')).toBe(true);
+  });
+
+  it('checks a board only when the game marks one', () => {
+    expect(judgeSample({ ...clean, boards: 0 }, { board: 'optional' })).toEqual({
+      failures: [],
+      unchecked: ['board: the game marks no [data-gm-play-area]; the bot played its on-screen controls'],
+    });
+    expect(judgeSample({ ...clean, boards: 2, playArea: 'overlap: HP' }, { board: 'optional' }).failures).toEqual([
+      '2 boards on screen, expected one',
+      'board: overlap: HP',
+    ]);
+    expect(judgeSample({ ...clean, boards: 0, callout: false }, { board: 'optional' }).failures).toEqual([
+      'no -webkit-touch-callout:none on the page',
+    ]);
   });
 });
 

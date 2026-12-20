@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type Frame, type Page } from 'playwright';
+import { type Frame } from 'playwright';
 import type { DesignDoc } from '@ogm/contracts/browser';
 import { captureFile } from '../../../apps/web/e2e/support/shell-capture-files';
 import { serveStatic } from '../src/server';
@@ -20,12 +20,14 @@ import {
   judgeSample,
   PLAYTEST_RESULT,
   PLAYTEST_SIZES,
+  type BotControls,
   type BotKey,
   type PlaytestRun,
 } from '../src/qa/playtest';
 
 import { gameFrame, openShell, type ShellOptions } from './open-shell';
 import { inspectPlayArea } from './play-area-dom';
+import { botHand } from './playtest-controls';
 import { inspectPlaytest } from './playtest-dom';
 import { captureStill, ScreenshotTimeout } from './still';
 
@@ -35,8 +37,13 @@ type Plan = {
   seconds: number;
   seed: number;
   keys: BotKey[];
-  /** False for a game whose manifest sets `playArea: false`: it has no board to count or overlap. */
-  board: boolean;
+  /** A game with no key bindings: the on-screen stick and buttons it declares, which the bot touches instead. */
+  controls?: BotControls;
+  /**
+   * False for a game whose manifest sets `playArea: false`: it has no board to count or overlap. `'optional'` for a
+   * game played through its on-screen controls: a board is checked only when the game marks one.
+   */
+  board: boolean | 'optional';
   software: boolean;
   /** Start every mode in this declared scenario (`?scenario=`) instead of the title. */
   scenario?: string;
@@ -79,25 +86,6 @@ const screenshotTimeout = plan.software ? 30_000 : 10_000;
 const ffmpeg = hasFfmpeg();
 const server = await serveStatic(web);
 const runs: PlaytestRun[] = [];
-
-/** The board rect in page pixels, or the whole game frame when the game declares none. */
-async function boardBox(page: Page, frame: Frame) {
-  const box = await (await frame.frameElement()).boundingBox();
-  if (!box) throw new Error('game frame is hidden');
-  const board = await frame.evaluate(() => {
-    const rect = document.querySelector('[data-gm-play-area]')?.getBoundingClientRect();
-    return rect && rect.width > 0 ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null;
-  });
-  const scale = box.width / (await frame.evaluate(() => innerWidth));
-  return board
-    ? {
-        x: box.x + board.x * scale,
-        y: box.y + board.y * scale,
-        width: board.width * scale,
-        height: board.height * scale,
-      }
-    : box;
-}
 
 /** Records the game's probes() every animation frame (at most ten minutes of them) into window.__gmFeel. */
 function startFeelSampler() {
@@ -199,15 +187,12 @@ async function playOne(
       clipStartS = Math.max(0, (Date.now() - shell.recordingStartedAt) / 1000);
       const inputsMs: number[] = [];
       if (plan.probe === 'feel') await frame.evaluate(startFeelSampler);
-      const moves = botMoves(plan.keys, seed, Math.max(1, Math.round((plan.seconds * 1000) / MOVE_MS)));
+      const moves = botMoves(plan.keys, seed, Math.max(1, Math.round((plan.seconds * 1000) / MOVE_MS)), plan.controls);
       const playUntil = Date.now() + plan.seconds * 1000;
+      const hand = botHand(page, frame);
       for (const [index, move] of moves.entries()) {
         if (plan.probe === 'feel') inputsMs.push(await frame.evaluate(() => performance.now()));
-        if (move.kind === 'key') await page.keyboard.press(move.key, { delay: 40 });
-        else {
-          const box = await boardBox(page, frame);
-          await page.touchscreen.tap(box.x + move.x * box.width, box.y + move.y * box.height);
-        }
+        await hand.play(move, MOVE_MS);
         await page.waitForTimeout(MOVE_MS);
         const last = index === moves.length - 1 || (plan.reviewClip === true && Date.now() >= playUntil);
         if (index % 4 === 3 || last) {
@@ -219,6 +204,7 @@ async function playOne(
         }
         if (last) break;
       }
+      if (plan.controls) hand.report(run);
       if (bot === 'candidate' && plan.compareBaseline && !run.metrics)
         run.unchecked.push('baseline: game exposes no numeric score or progress probes');
       if (plan.probe === 'feel') {

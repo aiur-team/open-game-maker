@@ -33,23 +33,91 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-export type BotMove = { kind: 'key'; key: string } | { kind: 'tap'; x: number; y: number };
+/**
+ * The on-screen controls a game declares for play (`inputs.controls`), which the host draws on a phone: the movement
+ * stick, a second (aim) stick, the action a tap on that second stick fires, and the buttons.
+ */
+export type BotControls = { stick?: string; secondStick?: string; secondStickTap?: string; buttons: string[] };
+
+type ControlSet = { stick?: string; secondStick?: string; secondStickTap?: string; buttons?: { action: string }[] };
+
+/**
+ * The sticks and buttons the bot may touch, from the manifest's `inputs`: the `gameplay` control set, or the first set
+ * that declares any. Buttons that leave the match are left out, like keys.
+ */
+export function botControls(
+  inputs: { actions?: Record<string, string>; controls?: Record<string, ControlSet> } | undefined,
+): BotControls | undefined {
+  const sets = inputs?.controls ?? {};
+  const set = sets.gameplay ?? Object.values(sets).find((item) => item.stick || item.buttons?.length);
+  if (!set) return undefined;
+  const kind = (action: string | undefined, want: string) =>
+    action && inputs?.actions?.[action] === want && !LEAVING.test(action) ? action : undefined;
+  const stick = kind(set.stick, 'stick');
+  const secondStick = kind(set.secondStick, 'stick');
+  const secondStickTap = secondStick ? kind(set.secondStickTap, 'button') : undefined;
+  const buttons = (set.buttons ?? []).map((button) => button.action).filter((action) => kind(action, 'button'));
+  if (!stick && !secondStick && !buttons.length) return undefined;
+  return {
+    ...(stick ? { stick } : {}),
+    ...(secondStick ? { secondStick } : {}),
+    ...(secondStickTap ? { secondStickTap } : {}),
+    buttons,
+  };
+}
+
+/** Names of the controls a bot plays, for the run's note: `move stick, attack (tap aim stick), block`. */
+export function controlNames(controls: BotControls): string[] {
+  return [
+    ...(controls.stick ? [`${controls.stick} stick`] : []),
+    ...(controls.secondStick ? [`${controls.secondStick} stick`] : []),
+    ...(controls.secondStickTap ? [`${controls.secondStickTap} (tap ${controls.secondStick} stick)`] : []),
+    ...controls.buttons,
+  ];
+}
+
+export type BotMove =
+  | { kind: 'key'; key: string }
+  | { kind: 'tap'; x: number; y: number }
+  /** Push a stick in a direction (unit vector, screen axes) and hold it. */
+  | { kind: 'stick'; stick: string; dx: number; dy: number }
+  /** A short tap on a stick: fires the stick's tap action (`secondStickTap`). */
+  | { kind: 'stick-tap'; stick: string; action: string }
+  | { kind: 'button'; action: string };
+
+/** One stick push or one action (a button, or a tap on the second stick) from the declared controls. */
+function controlMove(controls: BotControls, index: number, random: () => number): BotMove {
+  const actions: BotMove[] = [
+    ...(controls.secondStick && controls.secondStickTap
+      ? [{ kind: 'stick-tap' as const, stick: controls.secondStick, action: controls.secondStickTap }]
+      : []),
+    ...controls.buttons.map((action) => ({ kind: 'button' as const, action })),
+  ];
+  const sticks = [controls.stick, controls.secondStick].filter((stick): stick is string => !!stick);
+  if (actions.length && (!sticks.length || index % 3 === 2)) return actions[Math.floor(random() * actions.length)]!;
+  /* The movement stick does most of the pushing; an aim stick gets every fourth push. */
+  const stick = sticks.length > 1 && random() < 0.25 ? sticks[1]! : sticks[0]!;
+  const angle = (Math.floor(random() * 8) * Math.PI) / 4;
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  return { kind: 'stick', stick, dx: round(Math.cos(angle)), dy: round(Math.sin(angle)) };
+}
 
 /**
  * `count` moves: random legal keys with every fourth a drop, so pieces actually land and stack. A game with no key
- * bindings gets taps at random points of its board (fractions of the board rect).
+ * bindings but declared on-screen controls gets stick pushes in eight directions with every third move an action
+ * (attack, block...). A game with neither gets taps at random points of its board (fractions of the board rect).
  */
-export function botMoves(keys: BotKey[], seed: number, count: number): BotMove[] {
+export function botMoves(keys: BotKey[], seed: number, count: number, controls?: BotControls): BotMove[] {
   const random = seededRandom(seed);
   const drops = keys.filter((key) => key.drop);
   const moves: BotMove[] = [];
   for (let index = 0; index < count; index++) {
-    if (!keys.length) {
-      moves.push({ kind: 'tap', x: random(), y: random() });
-      continue;
+    if (!keys.length && controls) moves.push(controlMove(controls, index, random));
+    else if (!keys.length) moves.push({ kind: 'tap', x: random(), y: random() });
+    else {
+      const pool = drops.length && index % 4 === 3 ? drops : keys;
+      moves.push({ kind: 'key', key: pool[Math.floor(random() * pool.length)]!.key });
     }
-    const pool = drops.length && index % 4 === 3 ? drops : keys;
-    moves.push({ kind: 'key', key: pool[Math.floor(random() * pool.length)]!.key });
   }
   return moves;
 }
@@ -66,6 +134,8 @@ export type PlaytestRun = {
   metrics?: Record<string, number>;
   /** What the run could not check, reported but not failed. */
   unchecked: string[];
+  /** On-screen controls the bot touched, and how often (`move stick: 24`), for a game played through its controls. */
+  played?: Record<string, number>;
   still?: string;
   clip?: string;
   /** `--probe feel`: hit-stop windows and input latency read from the game's probes() during real play. */
@@ -112,14 +182,20 @@ export type PlaytestSample = {
   playArea?: string;
 };
 
-/** Turns one in-play sample into failure and unchecked lines; a game without a board skips the board checks. */
+/**
+ * Turns one in-play sample into failure and unchecked lines. `board: false` (the manifest's `playArea: false`) skips
+ * the board checks; `'optional'` (a game the bot plays through its on-screen controls, not by tapping a board) checks
+ * a board only when the game marks one.
+ */
 export function judgeSample(
   sample: PlaytestSample,
-  options: { board: boolean } = { board: true },
+  options: { board: boolean | 'optional' } = { board: true },
 ): { failures: string[]; unchecked: string[] } {
   const failures: string[] = [];
   const unchecked: string[] = [];
   if (!options.board) unchecked.push('board: the game has no play area (playArea: false)');
+  else if (options.board === 'optional' && sample.boards === 0)
+    unchecked.push('board: the game marks no [data-gm-play-area]; the bot played its on-screen controls');
   else if (sample.boards !== 1)
     failures.push(sample.boards === 0 ? 'no board on screen' : `${sample.boards} boards on screen, expected one`);
   if (options.board && sample.playArea) failures.push(`board: ${sample.playArea}`);
