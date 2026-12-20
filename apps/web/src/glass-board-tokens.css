@@ -21,4 +21,13 @@
   --resources-art-18: radial-gradient(120% 150% at 30% 70%,color-mix(in srgb,var(--gas-1) 82%,var(--night)) 0,color-mix(in srgb,var(--gas-2) 62%,var(--night)) 48%,color-mix(in srgb,var(--gas-3) 40%,var(--night)) 100%);
   --resources-art-19: linear-gradient(105deg,color-mix(in srgb,var(--red) 76%,var(--night)),color-mix(in srgb,var(--pink) 66%,var(--night)) 48%,color-mix(in srgb,var(--purple) 56%,var(--night)));
   --resources-art-20: radial-gradient(90% 120% at 18% 84%,color-mix(in srgb,var(--aqua) 84%,var(--night)),transparent 62%),radial-gradient(100% 130% at 86% 22%,color-mix(in srgb,var(--pink) 80%,var(--night)),transparent 66%),color-mix(in srgb,var(--purple) 34%,var(--night));
+  --catalogue-art-1: rgba(15,14,22,.28);
+  --catalogue-art-2: linear-gradient(rgba(15,14,22,.78),rgba(15,14,22,0));
+  --catalogue-art-3: radial-gradient(120% 90% at 50% 30%,#3a3e48,#1d1f26);
+  --catalogue-art-4: #20140c;
+  --catalogue-art-5: rgba(242,234,214,.16);
+  --catalogue-art-6: 0 2px 6px rgba(0,0,0,.4);
+  --catalogue-art-7: linear-gradient(to bottom,var(--lt),var(--dk) 50%,var(--dk) 50%,var(--lt));
+  --catalogue-art-8: linear-gradient(to bottom,var(--lt),var(--dk) 24px,var(--dk) calc(100% - 24px),var(--lt));
+  --catalogue-art-9: 0 6px 18px rgba(0,0,0,.3);
 }

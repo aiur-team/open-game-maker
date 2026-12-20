@@ -508,13 +508,13 @@ async function searchPublishedCatalog(
     conditions.push('words MATCH ?');
     parameters.push(catalogueFtsMatch(tokens, query));
   }
-  const packs = query.packs?.length ? query.packs : query.pack ? [query.pack] : [];
-  whereIn('rows.pack', packs);
-  const kinds: string[] = query.kinds?.length ? query.kinds : query.kind ? [query.kind] : [];
+  whereIn('rows.pack', query.packs?.length ? query.packs : query.pack ? [query.pack] : []);
+  const kinds = query.kinds?.length ? query.kinds : [query.kind ?? (query.modelRig ? 'model' : '')].filter(Boolean);
   if (kinds.length)
     whereIn('rows.kind', [...new Set([...kinds, '*', ...(kinds.includes('sprite') ? ['tile', 'sheet'] : [])])]);
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
+  if (query.modelRig) whereIn("json_extract(rows.lean, '$.asset.rigId')", [query.modelRig]);
   restrictAllowedRows(query, conditions, parameters);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
   const sortedPositions = !tokens.length && !stats && !smallAllowedQuery(query, browse.all.matches);
