@@ -136,6 +136,27 @@ reset zone; it defaults to 1. A provisioning retry uses its existing game record
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
+admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
+message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
+`claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
+hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
+at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
+~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
+hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
+The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
+plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
+starting a New Game draft returns 503 `draft_scope_unavailable`.
+
+While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
+each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
+`OGM_GAME_CONVERSATION_DAILY_TURNS` value, counted separately). A message a restart left unanswered is handed over at
+the next start. A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
+the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/state/ogm/scratch/exec-attention.txt`)
+as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
+The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
+`x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
 
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
@@ -179,7 +200,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -691,6 +712,23 @@ games, and archives the pending bug reports QA filed. It keeps maintainers, the 
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
+## MVP check after each preview deploy
+
+Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
+`ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
+session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
+Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
+online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+for the ticket chat item.
+
+It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
+take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
+`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
@@ -902,7 +940,8 @@ starts a call with Voice and Talk live, delivers a spoken turn to the Executor t
 speech synthesis completes the matching journal reply. It ends the call with Close voice.
 Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
 instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
-standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+standard QA-role session is limited to build fixtures: when the API refuses that session the Executor thread (403), the
+command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
 On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.

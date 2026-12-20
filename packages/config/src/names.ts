@@ -1,5 +1,6 @@
 import { publicApiNames } from './public-api-names.js';
 import { OGM_API_ENV_NAMES } from './names-api.js';
+import { OGM_AIUR_ENV_NAMES } from './names-aiur.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
@@ -215,8 +216,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'admitted-job recovery sweep period (default 60)',
   },
-  { name: 'AIUR_API_URL', unit: 'api', kind: 'url', doc: 'http://127.0.0.1:4001 (platform) or the daemon in question' },
-  { name: 'AIUR_API_TOKEN', unit: 'api', kind: 'secret', doc: 'one write token per daemon; never in the sandbox' },
+  ...OGM_AIUR_ENV_NAMES,
   { name: 'OGM_CORE_PC_AIUR_URL', unit: 'api', kind: 'url', doc: 'loopback URL for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_AIUR_TOKEN', unit: 'api', kind: 'secret', doc: 'write token for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_REPO', unit: 'api', kind: 'string', doc: 'owner/repository for PC core review tickets' },

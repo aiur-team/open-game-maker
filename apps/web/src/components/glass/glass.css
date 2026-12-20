@@ -67,7 +67,6 @@
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
 }
-
 .ogm-glass-button,
 .ogm-glass-orb {
   position: relative;
@@ -263,8 +262,10 @@
 .ogm-glass-play {
   text-decoration: none;
 }
-/* The light pill and active glass toggles use the same ink fill as the active segment. */
-.ogm-glass-button.ogm-tone-light,
+.ogm-glass-button.ogm-tone-light {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--access-art-9, var(--ogm-component-white));
+}
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
@@ -284,7 +285,6 @@
   background: var(--ogm-role-needs-you);
   font: var(--ogm-component-status-font);
 }
-
 .ogm-glass-pane {
   position: relative;
   border-radius: var(--ogm-radius-lg);
@@ -707,7 +707,7 @@ textarea.ogm-glass-input {
   background: transparent;
   font: var(--ogm-component-message-system-font);
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone),
+.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone, .ogm-shape-screenshot),
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
@@ -1036,7 +1036,7 @@ textarea.ogm-glass-input {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 700 15px/1.3 var(--ogm-font-body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
 }
 
 .ogm-glass-option {
@@ -1374,12 +1374,12 @@ div.ogm-choice-picture {
  * is brightest at the top and bottom and shades softly at the sides. It replaces the per-side border colours, which
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost),
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
 .ogm-glass-orb,
 .ogm-glass-select {
   border-color: transparent;
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,

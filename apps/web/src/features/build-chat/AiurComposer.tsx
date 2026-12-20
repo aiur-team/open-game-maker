@@ -26,7 +26,7 @@ import {
   type VoiceAvailability,
 } from './voice';
 import type { StreamedChatMessage } from './stream';
-
+import { stopComposerVoice } from './stop-composer-voice';
 type Props = {
   jobId: string;
   voiceTarget?: VoiceTarget;
@@ -55,9 +55,9 @@ type Props = {
   autoFocus?: boolean;
   /** The voice conversation's target is on its way: the switch to voice shows now and says so until it lands. */
   voicePending?: boolean;
+  isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
 };
-
 /** Host adapters for the pinned upstream composer; no provider credentials enter the component. */
 export function AiurComposer({
   jobId,
@@ -86,6 +86,7 @@ export function AiurComposer({
   sendDisabled = false,
   autoFocus = false,
   voicePending = false,
+  isVisible = true,
   openExecutorVoice,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
@@ -149,20 +150,15 @@ export function AiurComposer({
     returnVoiceFocus.current = false;
     (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
   }, [showVoice, voiceStartedAt]);
-  useEffect(
-    () => () => {
-      voiceRef.current?.end();
-      cancelDictation.current?.();
-    },
-    [],
-  );
+  useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
   useEffect(() => {
+    if (sendDisabled && voiceTarget?.kind !== 'executor') voiceRef.current?.end();
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
     }
     return keepVoiceProbed(voiceTarget, voiceAvailability);
-  }, [voiceTarget]);
+  }, [voiceTarget, sendDisabled]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -354,7 +350,7 @@ export function AiurComposer({
         ? {
             voice: {
               start: async ({ onEnd, initialText }) => {
-                if (!voiceTarget) throw codedError('starting', 'The builder is still joining');
+                if (!voiceTarget || callbacks.current.sendDisabled) throw codedError('starting', 'Builder is joining');
                 if (dictationFailed.current)
                   throw codedError('incomplete_transcript', 'Review the dictation before continuing');
                 if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');

@@ -130,8 +130,8 @@ it('retries a failed reply with the same turn receipt and protects the history f
     .mockRejectedValueOnce(new Error('daemon unavailable'))
     .mockResolvedValueOnce({ reply: 'Find the silver key.' });
   const { app, post } = await setup({ answer });
-  expect((await post(path, player, request)).status).toBe(502);
-  const recovered = await post(path, player, request);
+  expect((await post(path, editor, request)).status).toBe(502);
+  const recovered = await post(path, editor, request);
   expect(recovered.status).toBe(200);
   expect(answer.mock.calls[0]?.[0].turnId).toBe(answer.mock.calls[1]?.[0].turnId);
   const stranger = await app.request(path, { headers: asUser(guest) });
@@ -203,11 +203,11 @@ it('admits only an explicitly confirmed proposal and reuses its job on retry', a
 it('drops an agent proposal in player chat and never falls back to ticket creation when unavailable', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Find the silver key.', proposal });
   const { deps, post } = await setup({ answer });
-  const sent = await post(path, player, request);
+  const sent = await post(path, editor, request);
   expect(await sent.json()).toMatchObject({ reply: 'Find the silver key.', proposal: null });
   expect((await post(editPath, player, request)).status).toBe(403);
   deps.config.gameConversationEnabled = false;
-  expect((await post(path, player, { ...request, requestId: 'disabled' })).status).toBe(503);
+  expect((await post(path, editor, { ...request, requestId: 'disabled' })).status).toBe(503);
   expect(answer).toHaveBeenCalledOnce();
   const unavailable = await setup();
   unavailable.deps.config.gameConversationEnabled = true;
@@ -286,7 +286,7 @@ it('enforces the paid-provider switch before a gameplay conversation dispatch', 
   const send = () =>
     app.request(path, {
       method: 'POST',
-      headers: { ...asUser(player), 'content-type': 'application/json', origin: 'https://games.example.test' },
+      headers: { ...asUser(editor), 'content-type': 'application/json', origin: 'https://games.example.test' },
       body: JSON.stringify(request),
     });
   const blocked = await send();
@@ -336,7 +336,7 @@ it('does not return a reply if the account becomes read-only during the provider
     const principal = await resolve(c);
     return principal?.kind === 'user' && readOnly ? { ...principal, platformRole: 'qa' } : principal;
   };
-  const pending = post(path, player, request);
+  const pending = post(path, editor, request);
   await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
   readOnly = true;
   finish({ reply: 'Private reply' });

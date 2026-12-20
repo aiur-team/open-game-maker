@@ -11,6 +11,7 @@ import { registerServiceWorker } from './app/sw-register';
 import { installTestHook } from './app/testHook';
 import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
+import './features/settings/text-scale.css';
 import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
 import { refreshAssetPass } from './lib/api/asset-pass';
@@ -20,6 +21,7 @@ import { preparePlayDocument, watchPlayDocument } from './routes/game/play-docum
 import './tokens.css';
 import './coming-soon.css';
 import './app/chrome.css';
+import './app/menu-orb.css';
 import './app/pinned-chrome.css';
 import './app/reviews.css';
 

@@ -1,4 +1,5 @@
 export { GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassEditButton } from './GlassEditButton';
 export {
   GlassButton,
   GlassInput,
@@ -25,6 +26,7 @@ export {
   GlassTag,
   GlassToast,
 } from './GlassChrome';
+export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
@@ -38,6 +40,15 @@ export { GlassWorkCard } from './GlassWorkCard';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
+export {
+  FontsBoardPreview,
+  FontsBoardScreen,
+  FontsBoardSearch,
+  FontsBoardSection,
+  FontsBoardStyles,
+  FontsBoardTabs,
+  FontsBoardTile,
+} from './GlassFontsBoard';
 export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
@@ -50,7 +61,6 @@ export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
 export { GlassPinnedNav } from './GlassPinnedNav';
-export { GlassBoardButton } from './GlassBoard';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
 export { GlassLoadingRows } from './GlassLoadingRows';
 export {
@@ -90,3 +100,15 @@ export type {
   AssetBrowserWaveformLoader,
   GlassAssetBrowserProps,
 } from './asset-browser/types';
+export {
+  GlassTaskBack,
+  GlassTaskCard,
+  GlassTaskKindTile,
+  GlassTaskLoading,
+  GlassTaskMenu,
+  GlassTaskMessage,
+  GlassTaskPast,
+  GlassTaskScope,
+  GlassTaskToast,
+  type GlassTaskKind,
+} from './GlassTasks';

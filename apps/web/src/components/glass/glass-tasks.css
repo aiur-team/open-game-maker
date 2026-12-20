@@ -1,0 +1,315 @@
+/* Tasks screen, ported from docs/design/ux-canvas/project/AppTaskScopes.dc.html (CSS 23-74, markup 75-109, in-app
+   mode) and the glass.css rules it uses (17-41, 45-49, 53, 56-59, 66-67, 70-75, 87-90, 123-125, 132-140).
+   Raw colours, shadows and masks live in tokens.css (--task-art-*; most reuse shared tokens), as the UI lint requires. */
+.task-screen {
+  --night: var(--access-art-6);
+  --night-2: var(--access-art-7);
+  --ink: var(--access-art-9);
+  --ink-2: var(--access-art-10);
+  --muted: var(--access-art-11);
+  --rule: var(--access-art-13);
+  --dark: var(--access-art-14);
+  --green: var(--access-art-15);
+  --orange: var(--access-art-17);
+  --blue: var(--access-art-20);
+  --aqua: var(--access-art-21);
+  --purple: var(--access-art-22);
+  --glass-fill: var(--access-art-30);
+  --glass-fill-strong: var(--access-art-31);
+  --card-fill: var(--ogm-glass-card-fill);
+  --card-fill-hi: var(--ogm-glass-card-fill-hi);
+  --card-fill-strong: var(--ogm-component-voice-card-fill);
+  --glass-blur: blur(22px) saturate(1.4);
+  --edge-top: var(--access-art-32);
+  --edge-bottom: var(--access-art-33);
+  --gloss: var(--access-art-1);
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+}
+
+/* glass.css 17-24 */
+.task-screen * {
+  box-sizing: border-box;
+}
+.task-screen.g {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
+}
+.task-screen.g button,
+.task-screen.g input,
+.task-screen.g textarea,
+.task-screen.g select {
+  font: inherit;
+  color: inherit;
+}
+.task-screen.g button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.task-screen.g button:focus-visible,
+.task-screen.g a:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+.task-screen svg {
+  display: block;
+  flex: none;
+}
+
+/* AppTaskScopes 24: the board's in-app mode fills the viewport. */
+.task-screen.g {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* glass.css 28-34 */
+.task-screen .glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.task-screen .glows i {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+.task-screen .glows i:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: var(--access-art-43);
+}
+.task-screen .glows i:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: var(--access-art-44);
+}
+.task-screen .glows i:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: var(--access-art-45);
+}
+.task-screen .glows i:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: var(--access-art-46);
+}
+
+/* glass.css 38-41 */
+.task-screen .h2 {
+  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--display);
+  margin: 0;
+}
+.task-screen .h3 {
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
+  margin: 0;
+}
+.task-screen .cap {
+  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.task-screen .sub {
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
+  color: var(--muted);
+}
+
+/* glass.css 45-49 */
+.task-screen .pane {
+  --edge: var(--task-art-3);
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--ogm-component-pane-shadow);
+}
+.task-screen .pane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--edge);
+  -webkit-mask:
+    var(--rim-mask) content-box,
+    var(--rim-mask);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
+
+/* glass.css 53 */
+.task-screen .well {
+  border-radius: var(--r-md);
+  background: var(--card-fill);
+  border: 1px solid var(--access-art-51);
+}
+
+/* glass.css 56-59, 66-67 */
+.task-screen .orb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink);
+  border: 1px solid var(--access-art-34);
+  background: var(--gloss), var(--access-art-35);
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+}
+.task-screen .orb:disabled {
+  cursor: default;
+}
+.task-screen .dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  background: var(--orange);
+  color: var(--dark);
+  box-shadow: 0 0 0 2px var(--ogm-ground-night-2);
+}
+.task-screen .ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  -webkit-mask: var(--task-art-2);
+  mask: var(--task-art-2); /* its conic fill is in tokens.css (a gradient) */
+}
+
+/* glass.css 70-75 */
+.task-screen .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: var(--r-pill);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
+  color: var(--ink);
+  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--gloss), var(--card-fill-hi);
+  box-shadow: var(--ogm-component-button-shadow);
+  text-decoration: none;
+}
+.task-screen .btn.sm {
+  min-height: 44px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+  padding: 0 16px;
+}
+
+/* glass.css 87-90 */
+.task-screen .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  white-space: nowrap;
+  color: var(--dark);
+}
+.task-screen .pill.done {
+  background: var(--green);
+}
+.task-screen .cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--access-art-38);
+  color: var(--ink);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  letter-spacing: 0;
+}
+
+/* glass.css 123-125 */
+.task-screen .seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--access-art-39);
+  border: 1px solid var(--rule);
+}
+.task-screen .seg button {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
+}
+.task-screen .seg button[aria-pressed='true'] {
+  background: var(--gloss), var(--ink);
+  color: var(--dark);
+}
+.task-screen .seg button:disabled {
+  cursor: default;
+}
+
+/* glass.css 132-140 */
+.task-screen .top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 76px;
+  padding: 14px 14px 0 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  z-index: 5;
+  isolation: isolate;
+}
+.task-screen .top .sp {
+  flex: 1;
+}
+.task-screen .top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
+}

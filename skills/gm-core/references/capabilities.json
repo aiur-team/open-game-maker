@@ -168,7 +168,22 @@
     {
       "kind": "gameplay",
       "labels": ["role:gameplay"],
-      "match": ["controls", "movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+      "match": ["movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+    },
+    {
+      "kind": "controls",
+      "labels": ["role:controls"],
+      "match": [
+        "controls",
+        "controller",
+        "gamepad",
+        "remap",
+        "remapping",
+        "rebind",
+        "rebinding",
+        "key binding",
+        "keybinding"
+      ]
     },
     {
       "kind": "progression",

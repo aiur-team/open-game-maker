@@ -13,7 +13,7 @@ vi.mock('@ogm/gm-verify', () => ({
   launch: mocks.launch,
 }));
 
-it('passes the public DNS rule to Chromium and records the selected address', async () => {
+async function runAndroid(verifySoftwareGl: boolean) {
   const root = mkdtempSync(join(tmpdir(), 'health-dns-command-'));
   try {
     writeFileSync(
@@ -33,18 +33,33 @@ it('passes the public DNS rule to Chromium and records the selected address', as
     const ctx = {
       cwd: root,
       env: { OGM_ENV_DIR: root },
-      config: { verifySoftwareGl: true, runtimeDir: root },
+      config: { verifySoftwareGl, runtimeDir: root },
       out: () => {},
       err: () => {},
     } as unknown as GmContext;
     await command.run(ctx, ['g1', 'b1'], { role: 'player', device: 'android', out: 'out' });
-    expect(mocks.launch).toHaveBeenCalledWith(true, false, true, [
-      '--host-resolver-rules=MAP games.example.test 203.0.113.12',
-    ]);
-    const report = JSON.parse(readFileSync(join(root, 'out', 'health-check.json'), 'utf8'));
-    expect(report.gamesHostMapping).toEqual({ hostname: 'games.example.test', address: '203.0.113.12' });
-    expect(mocks.release).toHaveBeenCalled();
+    return JSON.parse(readFileSync(join(root, 'out', 'health-check.json'), 'utf8'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+it('passes the public DNS rule to Chromium and records the selected address', async () => {
+  const report = await runAndroid(true);
+  expect(mocks.launch).toHaveBeenCalledWith(true, false, true, [
+    '--host-resolver-rules=MAP games.example.test 203.0.113.12',
+  ]);
+  expect(report.gamesHostMapping).toEqual({ hostname: 'games.example.test', address: '203.0.113.12' });
+  expect(mocks.release).toHaveBeenCalled();
+});
+
+// The default gl-egl backend falls back to SwiftShader on the host's Intel GPU, where Goblin Cellar draws about one
+// frame a second and never reaches a checkable first frame (#3486); ANGLE on Vulkan reaches the GPU.
+it('asks Chromium for the GPU through ANGLE on Vulkan unless software GL is configured', async () => {
+  await runAndroid(false);
+  expect(mocks.launch).toHaveBeenLastCalledWith(false, false, true, [
+    '--use-angle=vulkan',
+    '--enable-features=Vulkan',
+    '--host-resolver-rules=MAP games.example.test 203.0.113.12',
+  ]);
 });

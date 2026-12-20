@@ -19,6 +19,7 @@ export function useActivity(gameId: string, enabled = true) {
   const { workers, loading, error } = useWorkers([{ id: gameId }], undefined, creatorId);
   const { jobs } = useMyJobs(enabled);
   const review = workers.filter((worker) => worker.state === 'human-review');
+  const reviewTickets = new Set(review.map((worker) => worker.ticket));
   const rows = [
     ...review.map((worker) => ({
       key: worker.ticket,
@@ -27,7 +28,7 @@ export function useActivity(gameId: string, enabled = true) {
       state: 'wait' as WorkState,
       jobId: undefined as string | undefined,
     })),
-    ...workRows(gameId, workers, jobs, waiting),
+    ...workRows(gameId, workers, jobs, waiting).filter((row) => !reviewTickets.has(row.key)),
   ];
   // Rows are keyed by worker ticket or, for a build with no worker yet, by job.
   const queued = new Set([

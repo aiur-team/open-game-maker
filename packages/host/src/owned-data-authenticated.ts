@@ -93,6 +93,7 @@ export function navigateAuthenticatedOwnedData(
     appOrigin: string;
     assetBase: string;
     assetApiUrl?: (path: string) => string;
+    assetCdnRoot?: string;
     onProgress(): void;
     onFailure(): void;
   },
@@ -102,6 +103,7 @@ export function navigateAuthenticatedOwnedData(
     frameBinding: true,
     onProgress: options.onProgress,
     ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
+    ...(options.assetCdnRoot ? { cdnRoot: options.assetCdnRoot } : {}),
   });
   const access = listenForOwnedData(iframe, launch, AUTHENTICATED_TIMEOUT_MS, options.onFailure);
   let disposed = false;
@@ -149,6 +151,7 @@ export function navigateFrameAssets(
         appOrigin,
         assetBase: new URL('.', source).href,
         assetApiUrl: options.assetApiUrl,
+        ...(options.assetCdnRoot ? { assetCdnRoot: options.assetCdnRoot } : {}),
         onProgress,
         onFailure,
       },
@@ -162,6 +165,7 @@ export function navigateFrameAssets(
     params: source.searchParams,
     onProgress,
     assetApiUrl: options.assetApiUrl,
+    ...(options.assetCdnRoot ? { assetCdnRoot: options.assetCdnRoot } : {}),
     ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
     ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
     ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),

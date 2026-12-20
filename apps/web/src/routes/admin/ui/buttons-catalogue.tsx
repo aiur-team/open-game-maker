@@ -112,7 +112,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
       importLine: "import { GlassButton } from '../components/glass';",
       exports: ['GlassButton'],
       material: 'glass',
@@ -121,6 +121,9 @@ export const BUTTONS_COLLECTION: Collection = {
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
             <GlassButton material="catalogue">Skip</GlassButton>
+            <GlassButton material="canvas" size="sm">
+              Decline
+            </GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
@@ -173,7 +176,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
       exports: ['GlassPlayButton'],
       material: 'glass',
@@ -190,7 +193,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-orb',
       name: 'GlassOrb',
       status: 'preferred',
-      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls and quiet for a secondary action inside a row. A toggle takes pressed.',
+      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls, material="canvas" for the UX canvas’s plain .orb on a screen ported from a canvas board, and quiet for a secondary action inside a row. A toggle takes pressed.',
       importLine: "import { GlassOrb } from '../components/glass';",
       exports: ['GlassOrb'],
       material: 'glass',
@@ -198,6 +201,12 @@ export const BUTTONS_COLLECTION: Collection = {
         <div className="ui-demo-row">
           <GlassOrb aria-label="Back" size="sm">
             <Icon name="arrowLeft" />
+          </GlassOrb>
+          <GlassOrb aria-label="Close" size="sm" material="canvas">
+            <Icon name="canvasClose" size={18} />
+          </GlassOrb>
+          <GlassOrb aria-label="Approve" material="canvas" tone="go">
+            <Icon name="canvasApprove" size={22} />
           </GlassOrb>
           <GlassOrb aria-label="Play menu" overArtwork>
             <CatalogueIcon name="menu" size={22} />

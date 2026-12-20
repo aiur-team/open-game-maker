@@ -134,6 +134,14 @@ the target and work side by side.
 separation from 0 to 10. It exits successfully only when all three scores are at least 7 and stores local results under
 `.gm-mock/readability/`.
 
+## Build a bake-off card
+
+`gm bakeoff table <folder> [--card <card.json>]` reads `<folder>/bakeoff.json` (`title`, `budget_usd`) and every
+`<folder>/<arm>/arm.json` ([arm record](../../skills/gm-bake-off/references/arm-record.md)), then prints one metrics row
+per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spend line. It exits 1 when an arm folder
+has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
+each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
+
 ## Publish a game
 
 ```text
@@ -326,6 +334,8 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
+gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -357,6 +367,13 @@ it reads the current body from GitHub, so re-run that job after editing the body
 changes and body edits; existing game repositories need their CI template updated to enable it.
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
+`gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
+open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
+it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
+The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
+them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.

@@ -2,12 +2,12 @@
   "id": "ReportNeedsInfoRetry.dc.html",
   "order": 339968,
   "board": {
-    "x": 4230,
-    "y": 1224,
+    "x": 940,
+    "y": 16674,
     "w": 390,
     "h": 844,
     "title": "Bug report: retry opening game",
-    "page": "review",
+    "page": "archive",
     "radius": 38,
     "is_interactive": true
   }

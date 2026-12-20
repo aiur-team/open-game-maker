@@ -12,7 +12,10 @@ import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
+import './glass-canvas-button.css';
 import './glass-quiet-orb.css';
+import './glass-progress-waiting.css';
+import './play-fill.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -35,8 +38,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
-  /** The catalogue's darker secondary button material. */
-  material?: 'catalogue';
+  /** The catalogue's darker secondary button material, or the UX canvas's plain `.btn` (screens ported from it). */
+  material?: 'catalogue' | 'canvas';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -76,6 +79,7 @@ export function GlassButton({
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
         material === 'catalogue' && 'ogm-button-catalogue',
+        material === 'canvas' && 'ogm-button-canvas',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
@@ -96,6 +100,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   glow?: boolean;
   /** A deeper translucent fill keeps glass orbs readable over game artwork. */
   overArtwork?: boolean;
+  /** The UX canvas's plain `.orb`, for screens ported from a canvas board. */
+  material?: 'canvas';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -109,6 +115,7 @@ export function GlassOrb({
   badge,
   glow,
   overArtwork,
+  material,
   pressed,
   className,
   type = 'button',
@@ -129,6 +136,7 @@ export function GlassOrb({
         classes(
           glow === false && 'ogm-no-action-glow',
           overArtwork && 'ogm-orb-over-artwork',
+          material === 'canvas' && 'ogm-orb-canvas',
           pressed !== undefined && 'ogm-toggle',
           className,
         ),
@@ -147,6 +155,8 @@ export function GlassOrb({
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
   'aria-label'?: string;
   wide?: boolean;
+  /** A wide pill (implies wide) that takes the rest of its row and keeps only the triangle when its label does not fit. */
+  fill?: boolean;
   label?: string;
   tone?: 'glass' | 'go';
   to?: never;
@@ -154,6 +164,7 @@ type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge'
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
   wide?: never;
+  fill?: never;
   label?: never;
   tone?: never;
 } & ((Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never });
@@ -163,6 +174,7 @@ export function GlassPlayButton({
   className,
   size = 'md',
   wide,
+  fill,
   label,
   tone,
   ...props
@@ -189,17 +201,19 @@ export function GlassPlayButton({
       </a>
     );
   }
-  if (wide) {
+  if (wide || fill) {
+    // A pill has room for the word: "▶ Play", or the action it names (Resume); a circle shows the triangle only (#3406).
+    const word = label ?? props['aria-label'] ?? 'Play';
     return (
       <GlassButton
         {...props}
-        className={playClass}
+        className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
-        aria-label={props['aria-label'] ?? label ?? 'Play'}
+        aria-label={props['aria-label'] ?? word}
       >
         {icon}
-        {label}
+        <span className="ogm-play-label">{word}</span>
       </GlassButton>
     );
   }
@@ -220,8 +234,10 @@ type PaneProps = ComponentPropsWithRef<'div'> & {
   strong?: boolean;
   tint?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   surface?: 'card' | 'well';
+  /** The UX canvas's flat card (`.rc-card`): card fill and a faint ink edge, no glass rim, blur or shadow. */
+  material?: 'canvas';
 };
-export function GlassPane({ strong, tint, surface, className, ...props }: PaneProps) {
+export function GlassPane({ strong, tint, surface, material, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
@@ -231,6 +247,7 @@ export function GlassPane({ strong, tint, surface, className, ...props }: PanePr
         surface !== undefined && `ogm-glass-${surface}`,
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
+        material === 'canvas' && 'ogm-pane-canvas',
         className,
       )}
     />
@@ -332,7 +349,7 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   value: number;
   label: string;
   as?: 'div' | 'span';
-  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
+  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas' | 'waiting';
   size?: 'md' | 'lg';
 };
 export function GlassProgress({

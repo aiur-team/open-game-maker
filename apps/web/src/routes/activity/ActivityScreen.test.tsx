@@ -165,7 +165,7 @@ vi.mock('@tanstack/react-query', () => ({
 describe('Activity', () => {
   it.each([
     { origin: 'the People directory', routeState: { fromAdmin: true }, back: '/admin' },
-    { origin: 'the Games tracker', routeState: { activityBack: 'games' }, back: '/all' },
+    { origin: 'the menu orb or the Games tracker', routeState: undefined, back: '/all' },
   ])('returns to $back when opened from $origin', ({ routeState, back }) => {
     function CurrentPath() {
       return <output aria-label="Current path">{useLocation().pathname}</output>;
@@ -182,15 +182,15 @@ describe('Activity', () => {
   });
 
   it.each([
-    { from: 'games', destination: 'Games' },
-    { from: undefined, destination: 'Settings' },
+    { from: { fromAdmin: true }, destination: 'People' },
+    { from: undefined, destination: 'Games' },
   ])('keeps Back pointed to $destination after changing views', ({ from, destination }) => {
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: { activityBack: from } }]}>
+      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: from }]}>
         <Routes>
           <Route path="/all/activity" element={<ActivityScreen />} />
           <Route path="/all" element={<h1>Games</h1>} />
-          <Route path="/settings" element={<h1>Settings</h1>} />
+          <Route path="/admin" element={<h1>People</h1>} />
         </Routes>
       </MemoryRouter>,
     );

@@ -26,7 +26,7 @@
 
 .job-conversation-dialog h2 {
   margin: 0 48px 12px 0;
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 
 .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog {
@@ -45,7 +45,7 @@
   border-radius: 50%;
   background: var(--paper-2);
   color: var(--ink);
-  font: 800 18px var(--display);
+  font: 800 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   cursor: pointer;
 }
 
@@ -110,6 +110,12 @@
 
 .ticket-conversation-dialog .conversation-dialog-head {
   flex: none;
+  background: var(--ogm-ground-night);
+}
+
+/* Kevin (ticket 2954, round 3): "Working" gets room below the Messages/Ticket switch and above the first message. */
+.conversation-dialog-head > .ogm-glass-chat-step {
+  padding: 10px 4px 12px;
 }
 
 .ogm-glass-sheet.conversation-dialog.job-conversation-models {

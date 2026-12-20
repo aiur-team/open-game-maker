@@ -23,7 +23,7 @@ import { markTerminal } from './spend-cap.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
 import { requireCommandOwner } from '../commands/owner.js';
 
-const messageBody = z
+export const messageBody = z
   .object({
     text: z.string().min(1).max(4_000),
     messageId: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/),
@@ -62,7 +62,7 @@ function defaults(deps: AppDeps) {
 }
 
 // The job's row and its game's row: the game carries the daemon's key (its slug) and the label prefix controls use.
-function loadAuthorized(
+export function loadAuthorized(
   c: Context<ApiBindings>,
   action: Action,
 ): { row: JobRow; game: typeof schema.games.$inferSelect } {
@@ -97,7 +97,7 @@ function ticket(row: JobRow): { repo: string; issue: number } {
   return { repo: row.aiurRepo, issue: row.aiurIssueNumber };
 }
 
-function active(row: JobRow): void {
+export function active(row: JobRow): void {
   if (!['filed', 'running', 'paused_budget'].includes(row.state)) throw new HttpError(409, 'job_not_active');
 }
 
