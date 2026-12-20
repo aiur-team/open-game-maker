@@ -18,7 +18,7 @@ import {
   previewUrl,
   type Asset,
 } from '../catalogue/api';
-import { gameRigSource } from './game-rig';
+import { useAnimationRigs } from './use-animation-rigs';
 import { FlagForGame } from './FlagForGame';
 
 const audioKinds = new Set(['music', 'sfx', 'voice']);
@@ -72,7 +72,7 @@ export function CatalogueDetailScreen({
   const models = useQuery({
     queryKey: ['catalogue-related-models', asset.data?.pack.id],
     queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: 'model', pack: asset.data!.pack.id }, null, signal),
-    enabled: (kind === 'model' || (kind === 'animation' && !!asset.data?.targetRigId)) && !!asset.data,
+    enabled: kind === 'model' && !!asset.data,
   });
   const animations = useQuery({
     queryKey: ['catalogue-related-animations', asset.data?.pack.id],
@@ -80,11 +80,7 @@ export function CatalogueDetailScreen({
       cataloguePage({ ...emptyFilters, kind: 'animation', pack: asset.data!.pack.id }, null, signal),
     enabled: kind === 'model' && !!asset.data?.rigId,
   });
-  const gameRig = useQuery({
-    queryKey: ['catalogue-asset', rigId],
-    queryFn: ({ signal }) => catalogueAsset(rigId, signal),
-    enabled: kind === 'animation' && !!rigId,
-  });
+  const previewRigs = useAnimationRigs(asset.data, rigId);
   const idle = useMemo(() => {
     if (!asset.data?.rigId || resources.length) return undefined;
     for (const entry of animations.data?.assets ?? []) {
@@ -95,6 +91,10 @@ export function CatalogueDetailScreen({
     }
     return undefined;
   }, [asset.data?.rigId, animations.data?.assets, resources]);
+  const clips = useMemo(
+    () => (asset.data?.clips ?? []).map((clip) => ({ ...clip, thumb: catalogueMediaUrl(clip.thumb) })),
+    [asset.data?.clips],
+  );
   if (asset.isPending) return <p>Loading…</p>;
   if (!asset.data) return <p role="alert">Could not load the asset.</p>;
   const item = asset.data;
@@ -115,13 +115,6 @@ export function CatalogueDetailScreen({
     license: assetLicence(entry),
     duration: entry.durationSeconds,
   });
-  const clips = (item.clips ?? []).map((clip) => ({ ...clip, thumb: catalogueMediaUrl(clip.thumb) }));
-  const rig = gameRig.data;
-  const rigSource = gameRigSource(rig);
-  const standIn =
-    kind === 'animation' && item.targetRigId
-      ? (models.data?.assets ?? []).find((entry) => entry.rigId === item.targetRigId && gameRigSource(entry))
-      : undefined;
   const sheet = item.sprite?.sheet;
   const screenshots = [
     ...new Set(
@@ -165,11 +158,10 @@ export function CatalogueDetailScreen({
         clips={clips}
         license={license}
         resources={resources}
-        rigSource={rigSource}
-        defaultRigSource={gameRigSource(standIn)}
+        {...previewRigs}
         mannequin={item.mannequin}
+        poseThumbnails
         onCompareChange={(enabled) => setCompareAsset(enabled ? assetId : undefined)}
-        rigThumbnail={rig ? previewUrl(rig) : undefined}
       />
     );
   else if (kind === 'model' && source)

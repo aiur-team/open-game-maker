@@ -17,7 +17,6 @@
   --aqua: var(--access-art-21);
   --purple: var(--access-art-22);
   --card-fill-strong: var(--ogm-component-voice-card-fill);
-  --card-gloss: var(--ogm-glass-card-gloss);
   --forks-line: color-mix(in srgb, var(--ink) 35%, transparent);
   --r-sm: 12px;
   --r-md: 16px;
@@ -192,7 +191,7 @@
   width: 100%;
   padding: 7px 12px;
   border-radius: var(--r-md);
-  background: var(--card-gloss), var(--card-fill-strong);
+  background: var(--card-fill-strong);
   border: 1px solid var(--rule);
 }
 /* The board's link is an <a>; here it is the library's menu-item button (it opens the fork in place), so it drops the
@@ -266,7 +265,7 @@
 .fd-summary {
   padding: 18px;
   border-radius: var(--r-lg);
-  background: var(--card-gloss), var(--card-fill-strong);
+  background: var(--card-fill-strong);
   border: 1px solid var(--rule);
 }
 .fd-summary h2 {
@@ -366,7 +365,7 @@
   padding: 26px;
   text-align: center;
   border-radius: var(--r-lg);
-  background: var(--card-gloss), var(--card-fill-strong);
+  background: var(--card-fill-strong);
   border: 1px solid var(--rule);
 }
 .fd-state h2 {

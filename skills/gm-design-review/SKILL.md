@@ -46,6 +46,8 @@ what OGM puts in it.
   short seamless MP4 or GIF that plays muted; sound is a playable audio file; a screen option is a rendered mock of the
   real screen in the game's look, never a bare layout sketch. Phone first; each item readable (at least 150 px); the
   pack original or approved target beside a recreation, with its metadata (kind, model, cost, skill).
+- **A trailer's first card is the finished cut, with sound**; audio questions wait until he has seen it
+  (preference `trailer-audio-after-cut`, `gm-trailer` step 8).
 - **About ten options** (at least eight) for a look or an inventory decision, except a mockup round: at most three
   (preference `mockup-options-max-3`; `--phase mock`), each a visible step toward the concept,
   never a near-copy of the current screen. For a look he dislikes, about ten options rendered in the real game.
@@ -115,7 +117,8 @@ what OGM puts in it.
 - **Needs changes with Re-review ticked:** another round on the same step.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add
-  `Changed per notes: <round-id>` to its body. Ambiguous notes get another round instead.
+  `Changed per notes: <round-id>` to its body. Ambiguous notes get another round instead. A mixed card (approvals
+  plus a small note) is the same: fix the note and ship, no new card (preference `mixed-card-no-rereview`).
 - **An answer** arrives as a `gm-decision-answer` (use its exact `option_label`); record it with
   `gm decisions answer <id> <label> [--note <text>]` before changing the build, plus `--reuse <path>
   --generator <script>` when the approved work is something later tickets should extend.
