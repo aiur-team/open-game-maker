@@ -26,7 +26,7 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
-import { REFUSED_WAIT_MS, request, RequestUncertain } from './request.js';
+import { REFUSED_WAIT_MS, request, RequestUncertain } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';

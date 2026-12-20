@@ -1,4 +1,4 @@
-import { CommandError } from '../../command.js';
+import { CommandError } from './command.js';
 
 export class RequestUncertain extends CommandError {}
 export class RequestTimeout extends RequestUncertain {}

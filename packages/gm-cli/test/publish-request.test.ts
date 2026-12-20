@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { REFUSED_WAIT_MS, request, RequestTimeout, RequestUncertain } from '../src/commands/publish/request.js';
+import { REFUSED_WAIT_MS, request, RequestTimeout, RequestUncertain } from '../src/publish-request.js';
 
 const servers: Server[] = [];
 
