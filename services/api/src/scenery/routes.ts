@@ -20,7 +20,7 @@ import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
 import { listScenes } from '../scenes/store.js';
-import { creationFailed, sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
+import { sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
@@ -31,7 +31,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     if (!gameId) throw new HttpError(400, 'invalid_request');
     const game = authorizedGame(c, 'game.edit');
     const target = sceneCheckout(deps.db, game);
-    if (!target) throw new HttpError(404, creationFailed(game) ? 'game_not_created' : 'scenery_source_unavailable');
+    if (!target) throw new HttpError(404, 'scenery_source_unavailable');
     return { game, ...target };
   }
   async function source(

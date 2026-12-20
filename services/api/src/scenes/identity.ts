@@ -1,7 +1,7 @@
 import { schema, type Db } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
-import { isGameProvisioning, type GameRow } from '../games/games.js';
+import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 
 /** The game's registered checkout may still use a retired slug after a rename. */
@@ -9,11 +9,6 @@ export function sceneCheckout(db: Db, game: GameRow) {
   if (!game.slug || game.githubPath == null) return undefined;
   const daemon = daemonRowForGame(db, game.id);
   return daemon ? { checkout: daemon.checkoutPath, path: game.githubPath } : undefined;
-}
-
-/** A New Game whose creation failed has no repository, so it has no checkout or scenery yet (#3499). */
-export function creationFailed(game: GameRow): boolean {
-  return game.repoUrl === null && !isGameProvisioning(game.id);
 }
 
 /** Forked files retain their source identity; renamed games retain their retired slugs. */
