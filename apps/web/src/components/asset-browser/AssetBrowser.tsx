@@ -86,6 +86,10 @@ const icons: Record<string, string> = {
   hd: 'model',
   flat2d: 'sprite',
 };
+const reviewPreviews = (items: readonly AssetBrowserItem[]) =>
+  items.some((item) => item.image)
+    ? items.map((item) => ({ id: item.id, image: itemImage(item), icon: item.kind }))
+    : undefined;
 const sources = {
   catalogue: 'Catalogue',
   newgame: 'New Game',
@@ -320,9 +324,7 @@ export function AssetBrowser({
       note: first && current.every(({ note }) => note === first.note) ? first.note : undefined,
       canAllow: items.every((item) => item.canAllow !== false),
       readOnly: sendingReviews,
-      previews: items.some((item) => item.image)
-        ? items.map((item) => ({ id: item.id, image: itemImage(item), icon: item.kind }))
-        : undefined,
+      previews: reviewPreviews(items),
       onApply: async (vote, note) => applyLocalReview(items, vote, note),
     };
   }
@@ -791,6 +793,7 @@ export function AssetBrowser({
               title: `${items.length} selected`,
               canAllow: items.every((item) => item.canAllow !== false),
               readOnly: soundReviewsLocked,
+              previews: reviewPreviews(items),
               onApply: (kind, note) => {
                 if (onSoundRate(items, kind, note) === false) return false;
                 choose([]);

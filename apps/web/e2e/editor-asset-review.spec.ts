@@ -9,7 +9,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-// Seven stills of the editor on software GL take most of this budget.
+// Six stills of the editor on software GL take most of this budget.
 test.setTimeout(600_000);
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -52,9 +52,11 @@ async function installRoutes(page: Page) {
   await page.route('**/api/v1/games/game/branches', (route) => json(route, { branches: [] }));
   await page.route('**/api/v1/games', (route) => json(route, { games: [] }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
-  const saved: string[] = [];
+  const saved: Array<{ path: string; body: unknown }> = [];
   await page.route('**/api/v1/games/game/assets/allowlist**', (route) => {
-    if (route.request().method() === 'POST') saved.push(route.request().postData() ?? '');
+    const request = route.request();
+    if (request.method() === 'POST')
+      saved.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
     return json(route, { ok: true, assets: [] });
   });
   await page.route('**/api/catalog/style-families', (route) => json(route, []));
@@ -148,9 +150,14 @@ test('reviews one asset with its picture and a selection in one window from the 
   await expect(tags.locator('.ogm-glass-asset-chip')).toHaveCount(6);
   await expect(tags.getByRole('img', { name: 'Thumbs up' })).toHaveCount(4);
   await expect(tags.getByRole('img', { name: 'Thumbs down' })).toHaveCount(1);
-  expect(saved.length).toBeGreaterThan(0);
-  // The editor chat can be folded once the drawer closes; reopen it to show the message.
-  if (!(await composer.isVisible())) await page.getByRole('button', { name: 'Chat' }).click();
-  await expect(tags).toBeVisible();
-  await shot('message');
+  expect(saved).toEqual([
+    {
+      path: '/api/v1/games/game/assets/allowlist',
+      body: { ids: expect.arrayContaining(['knight', 'druid', 'mage', 'ranger']) },
+    },
+    {
+      path: '/api/v1/games/game/assets/allowlist/dislikes',
+      body: { ids: ['barbarian'], note: 'Too bulky for this game', source: 'Chat' },
+    },
+  ]);
 });
