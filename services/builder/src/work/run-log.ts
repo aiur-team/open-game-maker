@@ -245,18 +245,22 @@ async function runEntries(folder: string, run: Run, first: boolean, workspace?: 
     kind: 'step',
     text: first ? 'Started work' : 'Picked up the work again',
   };
+  const items = timed(parsed.items, run, Date.now(), parsed.times);
+  // The launcher's end time has whole-second precision, but log events carry milliseconds. Keep the end marker
+  // after every entry in this run when the server and client sort and page by time, including grouped steps.
+  const latest = items.reduce((time, item) => Math.max(time, Date.parse(item.at!)), Date.parse(begin.at));
   const finish: WorkLogEntry[] =
     run.end && run.exit !== undefined && !Number.isNaN(run.exit)
       ? [
           {
             id: `run:${run.stamp}:end`,
-            at: run.end,
+            at: new Date(Math.max(Date.parse(run.end), latest + 1)).toISOString(),
             kind: 'step',
             text: run.exit === 0 ? 'Finished this run' : 'This run stopped early',
           },
         ]
       : [];
-  return [begin, ...grouped(timed(parsed.items, run, Date.now(), parsed.times)), ...finish];
+  return [begin, ...grouped(items), ...finish];
 }
 
 /**
