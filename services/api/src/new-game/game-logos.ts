@@ -6,6 +6,7 @@ import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
 import type { GameRow } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
+import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
 import { backgroundFile } from './backgrounds.js';
 import { findRequest, logoMeta, settleLogoOptions, type LogoRequest } from './logos.js';
 
@@ -29,7 +30,7 @@ export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, L
           ? [
               newGameLogo.requestId,
               ...logoFallbacks(newGameLogo).map(({ requestId }) => requestId),
-              ...(newGameLogo.background ? [newGameLogo.background] : []),
+              ...(newGameLogo.background ? [newGameLogo.background, portraitVariantId(newGameLogo.background)] : []),
             ]
           : [],
       ),
@@ -85,13 +86,16 @@ function gameBackground(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<str
   const id = game.newGameLogo?.background;
   const row = id ? (requests?.get(id) ?? findRequest(deps, id)) : undefined;
   const hash = row?.kind === 'background' && row.ownerId === game.ownerId ? row.generated?.hashes[0] : undefined;
-  return row && hash ? { file: backgroundFile(row.id), hash } : undefined;
+  return row && hash ? { file: backgroundFile(row.id), hash, row } : undefined;
 }
 
 export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const media = `/api/v1/games/${encodeURIComponent(game.id)}/new-game-logo/`;
   const background = gameBackground(deps, game, requests);
-  const backdrop = background ? { backgroundUrl: media + background.file } : {};
+  const portrait = background && (await backgroundPortrait(deps, background.row, requests));
+  const backdrop: { backgroundUrl?: string; backgroundPortraitUrl?: string } = background
+    ? { backgroundUrl: media + background.file, ...(portrait ? { backgroundPortraitUrl: media + portrait.file } : {}) }
+    : {};
   const logo = await gameLogoSelection(deps, game, requests);
   if (!logo) return backdrop;
   if (logo.status !== 'ready') return { ...backdrop, logoStatus: logo.status };
@@ -104,8 +108,10 @@ export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: Rea
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {
   const background = gameBackground(deps, game);
-  if (background && path === background.file) {
-    const bytes = await readBlob(deps.blobStore, background.hash);
+  const portrait = background && path !== background.file && (await backgroundPortrait(deps, background.row));
+  const image = background && path === background.file ? background : portrait && path === portrait.file && portrait;
+  if (image) {
+    const bytes = await readBlob(deps.blobStore, image.hash);
     if (!bytes) throw new HttpError(404, 'logo_not_found');
     return bytes;
   }
@@ -119,10 +125,17 @@ export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string):
 
 export function withWizardLogo(media: GameMedia | undefined, wizard: Awaited<ReturnType<typeof gameLogoMedia>>) {
   // A build's own thumbnail wins; until then the New Game background is the cover, under the logo layer.
-  const { backgroundUrl, ...logo } = wizard;
+  const { backgroundUrl, backgroundPortraitUrl, ...logo } = wizard;
   const cover = backgroundUrl && !media?.coverUrl ? { coverUrl: backgroundUrl } : {};
-  if (!('logoUrl' in logo)) return { ...media, ...logo, ...cover };
-  const result = { ...media, ...logo, ...cover, logoImage: undefined };
+  // Both shapes of the background make the loading art until a build ships its own, the logo layered on top.
+  const loading =
+    backgroundUrl && backgroundPortraitUrl
+      ? { loadingUrls: { landscape: backgroundUrl, portrait: backgroundPortraitUrl } }
+      : undefined;
+  const wizardLoading =
+    loading && !media?.loadingUrls && !media?.loadingImages && !media?.slotImages?.loading ? loading : {};
+  if (!('logoUrl' in logo)) return { ...media, ...logo, ...cover, ...wizardLoading };
+  const result = { ...media, ...logo, ...cover, ...wizardLoading, logoImage: undefined };
   if (!media?.logoInArt) return result;
   // The shell can layer the wizard's logo only on title-free backgrounds. Keep the original build intact.
   const slotImages = { ...media.slotImages };
@@ -133,7 +146,7 @@ export function withWizardLogo(media: GameMedia | undefined, wizard: Awaited<Ret
     logoInArt: false,
     coverUrl: backgroundUrl,
     coverImage: undefined,
-    loadingUrls: undefined,
+    loadingUrls: loading?.loadingUrls,
     loadingImages: undefined,
     slotImages,
   };

@@ -3,9 +3,10 @@ import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import sharp from 'sharp';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
+import { portraitVariantId } from '../../src/new-game/background-portrait.js';
 import { calmRetryId, hasCalmMiddle } from '../../src/new-game/backgrounds.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
@@ -127,7 +128,7 @@ it('renders a busy background once more as a calm-middle edit, then saves it as 
   expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({ status: 'pending', options: [] });
   const retry = await queued(calmRetryId(id));
   expect(retry).toMatchObject({ plate: true, calm: true, edit: true, effort: 'low' });
-  expect(await readFile(retry.refs[0])).toEqual(busy);
+  expect((await readFile(retry.refs[0])).equals(busy)).toBe(true);
 
   // One retry only: its result is kept even if the middle is still busy.
   await finish(calmRetryId(id), busy);
@@ -164,4 +165,47 @@ it('passes a calm background straight away and refuses one that is not ready as 
   expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({ status: 'ready', options: [{ index: 0 }] });
   await expect(queued(calmRetryId(id))).rejects.toThrow();
   expect((await save()).status).toBe(201);
+});
+
+// Kevin, 2026-12-20: "once a horizontal image is generated let's just create a background job to generate the vertical
+// variant. so the user doesn't have to approve both".
+it('makes the vertical variant of the chosen background in the background and uses both as the loading art', async () => {
+  const { get, post, finish, queued } = await setup();
+  const { id } = await (await post(wizard, { title: 'Lantern Bay', kind: 'background' })).json();
+  const horizontal = await plate('calm');
+  await finish(id, horizontal);
+  await get(`${wizard}/${id}`);
+  const game = await (
+    await post('/api/v1/games', {
+      title: 'Lantern Bay',
+      repoVisibility: 'private',
+      logo: { requestKey: randomUUID(), background: id },
+    })
+  ).json();
+  const media = `/api/v1/games/${game.id}/new-game-logo/`;
+  const first = await (await get(`/api/v1/games/${game.id}`)).json();
+  expect(first.coverUrl).toBe(`${media}${id}-background.png`);
+  expect(first.loadingUrls).toBeUndefined();
+
+  // Reading the game starts the job once: an edit of the approved horizontal image, tall, at Low effort.
+  const variant = portraitVariantId(id);
+  const job = await vi.waitFor(() => queued(variant), { timeout: 10_000 });
+  expect(job).toMatchObject({ plate: true, portrait: true, edit: true, aspect: '2:3', effort: 'low' });
+  // The edit starts from the stored background, the bytes the game serves (a boolean: a Buffer diff would hang).
+  const stored = Buffer.from(await (await get(first.coverUrl)).arrayBuffer());
+  expect((await readFile(job.refs[0])).equals(stored)).toBe(true);
+  await get(`/api/v1/games/${game.id}`);
+  expect((await queued(variant)).expiresAt).toBe(job.expiresAt);
+
+  const tall = await sharp(horizontal).rotate(90).png().toBuffer();
+  await finish(variant, tall);
+  const detail = await (await get(`/api/v1/games/${game.id}`)).json();
+  expect(detail.loadingUrls).toEqual({
+    landscape: `${media}${id}-background.png`,
+    portrait: `${media}${id}-background-portrait.png`,
+  });
+  const image = await get(detail.loadingUrls.portrait);
+  expect(image.status).toBe(200);
+  expect(await sharp(Buffer.from(await image.arrayBuffer())).metadata()).toMatchObject({ width: 1024, height: 1536 });
+  expect((await get(detail.loadingUrls.portrait, 'stranger')).status).toBe(404);
 });

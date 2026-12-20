@@ -65,8 +65,9 @@ export const newGameLogoRequests = sqliteTable(
     title: text('title').notNull(),
     lookId: text('look_id'),
     vibe: text('vibe'),
-    // Kevin, 2026-12-20: the step's Logo and Background tabs each have their own conversation.
-    kind: text('kind', { enum: ['logo', 'background'] })
+    // Kevin, 2026-12-20: the step's Logo and Background tabs each have their own conversation. A chosen background
+    // gets a vertical variant made from it in the background, with no second approval.
+    kind: text('kind', { enum: ['logo', 'background', 'background-portrait'] })
       .notNull()
       .default('logo'),
     // A background whose middle is too busy is rendered once more (core #3049).

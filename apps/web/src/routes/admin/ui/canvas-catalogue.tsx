@@ -19,8 +19,6 @@ import {
   GlassFontStyles,
   GlassFontTile,
   GlassLogoOption,
-  GlassLogoPreview,
-  GlassLogoLoading,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
@@ -34,6 +32,7 @@ import {
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
+import { ImageWorkingDemo, LogoPreviewsDemo } from './logo-demos';
 import type { Collection, Entry } from './catalogue';
 
 const sampleAssets = {
@@ -548,20 +547,20 @@ export const NEW_GAME_COLLECTION: Collection = {
     )),
     entry(
       'glass-logo-preview',
-      ['GlassLogoPreview'],
-      'Preview the selected logo on a transparency grid.',
+      ['GlassLogoPreview', 'GlassBackgroundPreview'],
+      'Show the current logo on a transparency grid, or a background with the logo on top and an eye to hide it.',
       'flat',
-      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+      () => <LogoPreviewsDemo />,
     ),
     entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
       <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
     )),
     entry(
       'glass-logo-loading',
-      ['GlassLogoLoading'],
-      'Hold the place of a logo option while it generates.',
+      ['GlassLogoLoading', 'GlassWorkingLine'],
+      "Hold an image's place while it generates; the working line is the agent's chat reply meanwhile.",
       'flat',
-      () => <GlassLogoLoading />,
+      () => <ImageWorkingDemo />,
     ),
   ],
 };

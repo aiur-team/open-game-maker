@@ -98,6 +98,8 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |
 | Font style toggles | `GlassFontStyles` | Bold and italic controls beside a font-slot label. A face can disable a style it cannot supply. |
 | Logo preview | `GlassLogoPreview` | A centered game logo on a transparency grid. |
+| Background preview | `GlassBackgroundPreview` | A New Game background edge to edge, the current logo on top in its calm middle, and a small translucent eye (top right) that hides or shows the logo. |
+| Working line | `GlassWorkingLine` | The agent's reply while it works: three pulsing dots, words only in `aria-label` (New Game image chats; for the game chat too, #2973). |
 | Logo option | `GlassLogoOption` | A selectable generated logo image, with a blue selection border. |
 | Logo loading | `GlassLogoLoading` | Holds the place of a logo option while it generates, with a pulsing AI sparkle. |
 | Slider reset | `GlassSlider` | Editor setting sliders can show a changed marker and an accessible reset button. |

@@ -37,7 +37,14 @@ def logo_prompt(req, title):
 def plate_prompt(req):
     """A New Game background (Kevin, 2026-12-20): an opaque plate with a calm middle under the separate logo layer."""
     direction = json.dumps(req.get('direction') or {}, ensure_ascii=False)
-    if req.get('calm') is True:
+    size = '1536x1024'
+    if req.get('portrait') is True:
+        # Kevin, 2026-12-20: the vertical variant is made from the approved horizontal background, "in line with style".
+        size = '1024x1536'
+        edit = ('The first attached image is the approved horizontal background: make its vertical version, the same '
+                'scene, palette, light and style recomposed for a tall frame (extend the sky, ground or scenery above '
+                'and below; never stretch or squash it). ')
+    elif req.get('calm') is True:
         edit = ('The first attached image is this background: keep its scene, palette and framing, and change only its '
                 'middle so it is calm as described below. ')
     elif req.get('edit') is True:
@@ -46,7 +53,7 @@ def plate_prompt(req):
     else:
         edit = ''
     return (
-        'Call native image generation once to make one 1536x1024 opaque PNG background for a game\'s cover art. ' + edit +
+        'Call native image generation once to make one %s opaque PNG background for a game\'s cover art. ' % size + edit +
         'The game\'s separate logo is laid on top of its middle, so keep the middle half of the width and the middle 45%% '
         'of the height calm and low in detail (open sky, soft light, water or ground; no faces, characters, key props or '
         'busy texture there), with the scene and its play pieces framing that space from the edges and corners. Draw no '

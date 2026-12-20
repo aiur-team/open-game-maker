@@ -117,6 +117,13 @@ class LogoRender(unittest.TestCase):
         self.assertIn('change only its middle', lr.plate_prompt({'calm': True, 'edit': True}))
         self.assertIn('the current background', lr.plate_prompt({'edit': True}))
         self.assertNotIn('first attached image', lr.plate_prompt({'calm': 'yes', 'edit': 1}))
+        portrait = lr.plate_prompt({'portrait': True, 'edit': True})
+        self.assertIn('1024x1536', portrait)
+        self.assertIn('approved horizontal background', portrait)
+        self.assertIn('never stretch', portrait)
+        self.assertIn('middle half of the width', portrait)
+        self.assertIn('1536x1024', lr.plate_prompt({}))
+        self.assertNotIn('vertical version', lr.plate_prompt({'portrait': 'yes'}))
 
 
 if __name__ == '__main__':

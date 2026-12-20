@@ -182,8 +182,8 @@ export async function enqueueLogoRequest(
     upload?: Buffer;
     /** The current image this message edits. */
     base?: Buffer;
-    /** A background request: an opaque plate with a calm middle, drawn to sit under this logo. */
-    plate?: { logo?: Buffer; calm?: boolean };
+    /** A background request: an opaque plate with a calm middle, drawn to sit under this logo; `portrait` is its tall variant. */
+    plate?: { logo?: Buffer; calm?: boolean; portrait?: boolean };
     expiresAt: number;
   },
 ): Promise<void> {
@@ -210,14 +210,20 @@ export async function enqueueLogoRequest(
         direction: request.direction,
         // The first reference is then the image to edit.
         ...(request.base ? { edit: true } : {}),
-        ...(request.plate ? { plate: true, ...(request.plate.calm ? { calm: true } : {}) } : {}),
+        ...(request.plate
+          ? {
+              plate: true,
+              ...(request.plate.calm ? { calm: true } : {}),
+              ...(request.plate.portrait ? { portrait: true } : {}),
+            }
+          : {}),
         // Kevin, 2026-12-20: "Low" effort for New Game images, set per request; the broker default stays.
         effort: 'low',
         expiresAt: request.expiresAt,
         refs: [...own.map(({ file }) => file), ...request.references.paths].slice(0, maxReferences),
         referenceCards: request.references.cards,
         out: output,
-        aspect: request.plate ? '3:2' : '1:1',
+        aspect: request.plate?.portrait ? '2:3' : request.plate ? '3:2' : '1:1',
       }),
       { mode: 0o600 },
     );
@@ -302,8 +308,8 @@ async function readLogoImage(path: string): Promise<Buffer | null> {
   return left > 0 && top > 0 && right < width && bottom < height ? data : null;
 }
 
-/** A background plate: an opaque 3:2 image large enough to crop to every viewport around its middle. */
-async function readPlateImage(path: string): Promise<Buffer | null> {
+/** A background plate: an opaque 3:2 image (2:3 for the tall variant) large enough to crop to every viewport around its middle. */
+async function readPlateImage(path: string, portrait = false): Promise<Buffer | null> {
   let info;
   try {
     info = await stat(path);
@@ -314,24 +320,28 @@ async function readPlateImage(path: string): Promise<Buffer | null> {
   if (!info.isFile() || info.size > maxBytes) return null;
   const image = sharp(await readFile(path), { limitInputPixels: 4_194_304 });
   const { width = 0, height = 0, format } = await image.metadata();
-  if (format !== 'png' || width < 1024 || height < 640 || width / height < 1.3 || width / height > 1.7) return null;
+  const [long, short, ratio] = portrait ? [height, width, height / width] : [width, height, width / height];
+  if (format !== 'png' || long < 1024 || short < 640 || ratio < 1.3 || ratio > 1.7) return null;
   return image.flatten({ background: '#000000' }).png().toBuffer();
 }
 
 const source = 'mock-broker/codex-cli';
 
-export async function readLogoOptions(workspace: string, id: string, plate = false): Promise<LogoBrokerResult> {
+export async function readLogoOptions(
+  workspace: string,
+  id: string,
+  plate: false | 'landscape' | 'portrait' = false,
+): Promise<LogoBrokerResult> {
   const receipt = await readLogoReceipt(workspace, id);
   if (receipt.state === 'failed') return receipt;
   try {
     const images: Buffer[] = [];
     for (let index = 0; index < logoOptionCount; index++) {
-      const image = await (plate ? readPlateImage : readLogoImage)(join(workspace, output, `${id}-${index}.png`)).catch(
-        (error) => {
-          if ((error as NodeJS.ErrnoException).code) throw error;
-          return null;
-        },
-      );
+      const file = join(workspace, output, `${id}-${index}.png`);
+      const image = await (plate ? readPlateImage(file, plate === 'portrait') : readLogoImage(file)).catch((error) => {
+        if ((error as NodeJS.ErrnoException).code) throw error;
+        return null;
+      });
       if (image) images.push(image);
     }
     if (receipt.state === 'ready' && !images.length) return { state: 'failed', reason: 'invalid_image' };

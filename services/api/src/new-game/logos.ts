@@ -116,7 +116,7 @@ const reservationGraceMs = 5000;
 const ingestions = new WeakMap<AppDeps, Map<string, Promise<LogoRequest>>>();
 const submissions = new WeakMap<AppDeps, Set<string>>();
 
-function generationDeadline(request: LogoRequest): number {
+export function generationDeadline(request: LogoRequest): number {
   return Date.parse(request.createdAt) + generationTimeoutMs * (1 + request.attempt);
 }
 
@@ -150,7 +150,7 @@ function writeRequest(deps: AppDeps, ownerId: string, input: LogoInput, status: 
   return request;
 }
 
-function finishPendingRequest(deps: AppDeps, request: LogoRequest, status: 'failed' | 'fallback'): LogoRequest {
+export function finishPendingRequest(deps: AppDeps, request: LogoRequest, status: 'failed' | 'fallback'): LogoRequest {
   deps.db
     .update(table)
     .set({ status })
@@ -238,6 +238,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
                 eq(table.ownerId, ownerId),
                 gte(table.createdAt, new Date(Date.now() - hourMs).toISOString()),
                 ne(table.status, 'fallback'),
+                ne(table.kind, 'background-portrait'),
               ),
             )
             .get()?.value ?? 0)
@@ -372,11 +373,11 @@ async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<L
   if (!workspace) return { ...finishPendingRequest(deps, request, 'failed'), reason: 'not_configured' };
   const expiresAt = generationDeadline(request);
   // A creator can return after the deadline and still use work the broker already finished.
-  const plate = request.kind === 'background';
+  const plate = request.kind === 'background' ? 'landscape' : request.kind === 'background-portrait' && 'portrait';
   const result = await readLogoOptions(workspace, brokerId(request), plate);
   if (result.state === 'failed') return { ...finishPendingRequest(deps, request, 'failed'), reason: result.reason };
   const [first] = result.images;
-  if (plate && !request.attempt && first && !(await hasCalmMiddle(first))) {
+  if (plate === 'landscape' && !request.attempt && first && !(await hasCalmMiddle(first))) {
     const retried = await retryBusyBackground(deps, workspace, request, first);
     if (retried) return retried;
   }
