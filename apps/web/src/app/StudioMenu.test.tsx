@@ -1303,9 +1303,8 @@ describe('StudioMenu', () => {
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
 
-  // #2197: Reviews is Tasks, and the owner's Executor chat sits folded under the list; the bar opens the thread
-  // over the list without closing the menu, so closing the chat returns to the tasks.
-  it('folds the owner’s Executor chat under Tasks and opens the thread from it', () => {
+  // #3365 (Kevin 2026-12-20): Tasks no longer carries the Executor chat, not even for the instance owner.
+  it('shows Tasks without an Executor chat, even to the instance owner', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.threadAccess = true;
     state.newestThreadText = 'Moved the boss to the front';
@@ -1315,11 +1314,8 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tasks, 1 open' }));
     const list = screen.getByRole('dialog', { name: 'Tasks' });
-    const bar = within(list).getByRole('button', { name: 'Open the Executor chat' });
-    expect(bar).toHaveTextContent('Moved the boss to the front');
-    fireEvent.click(bar);
-    expect(thread.openThread).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('dialog', { name: 'Tasks' })).toBeVisible();
+    expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();
+    expect(list).not.toHaveTextContent('Moved the boss to the front');
   });
 
   // #2275: a review card links straight to the Tasks list, or to one card in it.
@@ -1364,18 +1360,6 @@ describe('StudioMenu', () => {
 
     expect(screen.getByRole('dialog', { name: 'Tasks' })).toBeVisible();
     expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
-  });
-
-  it('shows Tasks without the Executor bar to a creator who is not the instance owner', () => {
-    state.session = { data: { user: { id: 'user-1' } } };
-    state.newestThreadText = 'Moved the boss to the front';
-    state.decisions = [decision('d1')];
-    renderMenu('/games');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tasks, 1 open' }));
-    const list = screen.getByRole('dialog', { name: 'Tasks' });
-    expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();
   });
 
   // #854 Status: "is everything in prod?" answered per game at a glance, quiet games included.

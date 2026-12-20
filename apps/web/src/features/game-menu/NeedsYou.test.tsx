@@ -424,9 +424,8 @@ it('opens a text question omitted from the direct feed while keeping other games
   expect(onDecision).not.toHaveBeenCalled();
 });
 
-// Core #2197: Reviews is now Tasks, and the instance owner gets the Executor chat folded to one bar under the list.
-// Anyone else sees the list only, with no bar and no placeholder (the thread API answers only the owner).
-function tasks(executor?: { last?: string; onOpen(): void }) {
+// #3365 (Kevin 2026-12-20): Tasks shows the list only; the Executor chat is no longer folded under it.
+it('shows the tasks list without any Executor bar', () => {
   render(
     <NeedsYou
       workers={[]}
@@ -442,30 +441,11 @@ function tasks(executor?: { last?: string; onOpen(): void }) {
       incomplete={false}
       onDecision={vi.fn()}
       onQuestions={vi.fn()}
-      {...(executor ? { executor } : {})}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Tasks, 1 open' }));
-  return screen.getByRole('dialog', { name: 'Tasks' });
-}
-
-it('folds the owner’s Executor chat to one bar under the tasks that opens it with the newest message', () => {
-  const onOpen = vi.fn();
-  const list = tasks({ last: 'Done. Its first playable should reach you today.', onOpen });
-  expect(within(list).getByRole('heading', { name: 'Tasks' })).toBeVisible();
-  const bar = within(list).getByRole('button', { name: 'Open the Executor chat' });
-  expect(bar).toHaveTextContent('Executor');
-  expect(bar).toHaveTextContent('Done. Its first playable should reach you today.');
-  fireEvent.click(bar);
-  expect(onOpen).toHaveBeenCalledOnce();
-  // Opening the chat keeps the list underneath, so closing the chat returns to it.
-  expect(screen.getByRole('dialog', { name: 'Tasks' })).toBeVisible();
-});
-
-it('shows the tasks list without any Executor bar for someone who is not the instance owner', () => {
-  const list = tasks();
+  const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(within(list).getByRole('button', { name: /Menu prototype/ })).toBeVisible();
   expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();
   expect(list).not.toHaveTextContent('Executor');
-  expect(list).not.toHaveAttribute('data-executor');
 });

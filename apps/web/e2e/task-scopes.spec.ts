@@ -268,6 +268,14 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   // AppTaskScopes board, Desktop frame: the glows are 900px.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(list.locator('.glows i').first()).toHaveCSS('width', '900px');
+  // Kevin 2026-12-20: the header's faded band runs the full window width while Back and Menu stay in the column.
+  const band = await list.locator('.top').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const before = getComputedStyle(el, '::before');
+    return [Math.round(box.left + parseFloat(before.left)), Math.round(box.right - parseFloat(before.right))];
+  });
+  expect(band).toEqual([0, 1280]);
+  expect(await list.evaluate(measureEdges)).toEqual([true, true]);
 });
 
 test('shows the pending and answered states when a task decision is made', async ({ page }) => {

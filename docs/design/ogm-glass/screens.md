@@ -91,7 +91,8 @@ for a game marked Delisted in their Games library.
 and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat. The
 studio-wide edge appears only once something has scrolled and clears while a heading or Back control crosses it;
 `GlassPinnedNav` retains its own glass edge. On wide screens the Tasks bar shares the list's centred 760 px column
-(AppTaskScopes `.task-screen.wide .top`) unless a review is open.
+(AppTaskScopes `.task-screen.wide .top`) unless a review is open; its faded edge still runs the full window width
+(`ogm-pinned-nav-column`, Kevin 2026-12-20). Tasks no longer folds the Executor chat under its list (#3365).
 
 ## Layout rules for screens without their own landscape or desktop artboard
 
