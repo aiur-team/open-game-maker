@@ -5,6 +5,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
@@ -175,7 +176,7 @@ function Thumbnails({ attachments }: { attachments: readonly ShownAttachment[] }
   return (
     <ul className="build-chat-attachments build-chat-thumbnails">
       {attachments.map(({ id, name, url }) => (
-        <li key={id}>{url ? <img src={url} alt={name} loading="lazy" /> : <span>{name}</span>}</li>
+        <li key={id}>{url ? <img {...apiMediaProps(url)} alt={name} loading="lazy" /> : <span>{name}</span>}</li>
       ))}
     </ul>
   );
