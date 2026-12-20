@@ -24,6 +24,7 @@ export function EditConversation({
   suspendEditorPortals = false,
   onMessages,
   onReply,
+  onSent,
 }: {
   gameId: string;
   branchId: string;
@@ -40,6 +41,7 @@ export function EditConversation({
   suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   onReply?(at: string): void;
+  onSent?(): void;
 }) {
   const { data: session } = useSession();
   const { chatOpen } = usePanelNavigation();
@@ -82,6 +84,7 @@ export function EditConversation({
             dictationTarget={dictationTarget}
             onOpenJob={(id) => useDock.getState().openChat(id, [])}
             onReply={onReply}
+            onSent={onSent}
           />
         )}
       </div>

@@ -234,6 +234,7 @@ export function GameEditWorkspace({
     [openedAt],
   );
   const [lastSent, setLastSent] = useState(0);
+  const noteSent = useCallback(() => setLastSent(Date.now()), []);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
       const newest = (actor: StreamedChatMessage['actor']) =>
@@ -263,6 +264,7 @@ export function GameEditWorkspace({
             {...conversation}
             onMessages={noteReplies}
             onReply={noteReplyAt}
+            onSent={noteSent}
             suspendEditorPortals={suspendEditorPortals}
           />
         )

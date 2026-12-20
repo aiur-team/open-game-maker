@@ -3,6 +3,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
+import { ApiError } from '../../lib/api/client';
 import { GlassButton, GlassChatMessage } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { Conversation } from './Conversation';
@@ -21,6 +22,7 @@ type GameConversationProps = {
   dictationTarget?: VoiceTarget;
   onOpenJob?(jobId: string): void;
   onReply?(at: string): void;
+  onSent?(): void;
 };
 
 export function GameConversation({
@@ -35,9 +37,11 @@ export function GameConversation({
   dictationTarget,
   onOpenJob,
   onReply,
+  onSent,
 }: GameConversationProps) {
   const conversationId = useId();
   const draftRef = useRef<ComposerElement>(null);
+  const [ownerOnly, setOwnerOnly] = useState(false);
   const { turns, loading, historyError, accessDenied, reload, send, confirm } = useGameConversation({
     gameId,
     branchId,
@@ -51,8 +55,12 @@ export function GameConversation({
 
   const sendMessage = async (text: string, requestId: string) => {
     if (!text.trim()) return;
+    onSent?.();
     // Delivery errors leave a retry row. On access errors the composer keeps the unsent draft instead.
     await send(text, requestId).catch((error: unknown) => {
+      // Only the game's owner gets agent replies (#3488); everyone else keeps the server's refusal.
+      if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
+        setOwnerOnly(true);
       if (lostGameConversationAccess(error)) throw error;
     });
   };
@@ -95,6 +103,11 @@ export function GameConversation({
             <GlassButton size="sm" onClick={() => void reload()}>
               Retry history
             </GlassButton>
+          </GlassChatMessage>
+        )}
+        {ownerOnly && (
+          <GlassChatMessage tone="system" role="alert">
+            Only the game's owner can chat with its agent.
           </GlassChatMessage>
         )}
         {turns.map((turn) => (

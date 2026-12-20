@@ -109,3 +109,17 @@ it('offers no work control in a player conversation even if a proposal appears i
   expect(screen.queryByRole('button', { name: 'Queue change' })).toBeNull();
   await waitFor(() => expect(api).toHaveBeenCalledWith(`${messages}?after=0`, expect.any(Object)));
 });
+
+it("tells a collaborator that only the game's owner can chat, and keeps their draft", async () => {
+  api.mockImplementation((path, init) =>
+    init?.method === 'POST'
+      ? Promise.reject(new ApiError(403, { error: 'conversation_owner_only' }))
+      : Promise.resolve({ messages: [], nextAfter: 0 }),
+  );
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="collaborator" title="Blobs" />);
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  await expect(composer.onSend!('hi', [])).rejects.toBeInstanceOf(ApiError);
+  expect(await screen.findByText("Only the game's owner can chat with its agent.")).toHaveAttribute('role', 'alert');
+  expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
+});
