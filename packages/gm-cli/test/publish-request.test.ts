@@ -34,7 +34,7 @@ const upload = (signalMs = 10_000): RequestInit => ({
   signal: AbortSignal.timeout(signalMs),
 });
 
-describe('publish request (#3525)', () => {
+describe('publish request waits out an API restart (#3525)', () => {
   it('waits out an API restart and sends the build exactly once', async () => {
     const port = await freePort();
     const builds: string[] = [];
@@ -102,7 +102,9 @@ describe('publish request (#3525)', () => {
     ).rejects.toThrow(/ECONNREFUSED/);
     expect(Date.now() - started).toBeLessThan(3_000);
   });
+});
 
+describe('publish request never re-sends what the API may have acted on (#3525)', () => {
   it('never sends a timed-out request twice', async () => {
     let received = 0;
     const port = await listen(() => {

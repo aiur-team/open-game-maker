@@ -101,3 +101,8 @@ export async function request(
     }
   }
 }
+
+/** `request` for a send that must survive an API restart, such as a build upload (#3525). */
+export function waitingOutRestarts(notify: (line: string) => void): typeof request {
+  return (url, init) => request(url, init, { refusedWaitMs: REFUSED_WAIT_MS, notify });
+}
