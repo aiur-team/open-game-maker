@@ -96,6 +96,8 @@ export interface Registry {
   principalResolvers: Resolver[];
   gameResolver: GameResolver | null;
   repoProvisioner: RepoProvisioner | null;
+  // Pauses between New Game provisioning retries; tests shorten them.
+  creationRetryDelaysMs: number[] | null;
   draftScopeAssistant: DraftScopeAssistant | null;
   githubInstallations: GitHubInstallationLookup | null;
   mailSender: MailSender | null;
@@ -155,6 +157,7 @@ export function createRegistry(): Registry {
     principalResolvers: [],
     gameResolver: null,
     repoProvisioner: null,
+    creationRetryDelaysMs: null,
     draftScopeAssistant: null,
     githubInstallations: null,
     mailSender: null,

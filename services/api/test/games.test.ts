@@ -1166,13 +1166,14 @@ describe('games routes', () => {
             init?.signal?.addEventListener('abort', () => reject(new Error('timed out'))),
           ),
       });
+      deps.registry.creationRetryDelaysMs = [0, 0];
       const { app } = await makeApp(deps);
       const response = await createGame(app);
       expect(timeout).toHaveBeenCalledWith(20_000);
       expect(response.status).toBe(502);
       expect(await response.json()).toEqual({
         error: 'repo_provisioning_failed',
-        details: { gameId: expect.any(String) },
+        details: { gameId: expect.any(String), retryable: true },
       });
       expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
       const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
@@ -1201,12 +1202,14 @@ describe('games routes', () => {
     expect(await response.json()).toEqual({
       error: 'repo_provisioning_failed',
       message: 'GitHub is busy. Please try again later.',
+      details: { gameId: expect.any(String), retryable: false, operator: 'quota' },
     });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
+    expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
   });
 
   it('retains the game row when the commit service reports an ambiguous server error', async () => {
     const deps = makeDeps();
+    deps.registry.creationRetryDelaysMs = [0, 0];
     seedUsers(deps);
     deps.registry.repoProvisioner = new CommitServiceRepoProvisioner({
       baseUrl: 'http://127.0.0.1:4301',
@@ -1229,6 +1232,7 @@ describe('games routes', () => {
 
   it('retains the game row when remote provisioning succeeds but local metadata cannot be recorded', async () => {
     const deps = makeDeps();
+    deps.registry.creationRetryDelaysMs = [0, 0];
     seedUsers(deps);
     deps.registry.repoProvisioner = {
       provision: async () => ({
@@ -1252,23 +1256,6 @@ describe('games routes', () => {
     expect(deps.db.select().from(schema.games).all()).toMatchObject([
       { id: body.details.gameId, repoUrl: null, ownerId: creator.userId },
     ]);
-  });
-
-  it('removes a failed create row so it cannot appear in the games list', async () => {
-    const deps = makeDeps();
-    seedUsers(deps);
-    deps.registry.repoProvisioner = {
-      provision: async () => {
-        throw new Error('commit service unavailable');
-      },
-    };
-    const { app } = await makeApp(deps);
-    const failed = await createGame(app);
-    expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: 'repo_provisioning_failed' });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
-    const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
-    expect(await listed.json()).toEqual({ games: [] });
   });
 
   it('shows a creating state while a repository is being created', async () => {
