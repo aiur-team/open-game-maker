@@ -32,15 +32,15 @@
   overflow-wrap: anywhere;
 }
 
-/* The image area's own progress: a soft sheen across the card and a pulsing sparkle. */
+/* The image area's own progress: a flat glass fill that breathes, and a pulsing sparkle. */
 .ogm-image-working {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   color: var(--ogm-ink-ink);
-  background: linear-gradient(100deg, transparent 30%, var(--ogm-glass-fill) 50%, transparent 70%) 0 0 / 250% 100%;
-  animation: ogm-image-working 1.6s linear infinite;
+  background: var(--ogm-glass-fill);
+  animation: ogm-image-working 1.6s ease-in-out infinite alternate;
 }
 
 .ogm-image-working > svg {
@@ -49,10 +49,10 @@
 
 @keyframes ogm-image-working {
   from {
-    background-position: 100% 0;
+    opacity: 0.35;
   }
   to {
-    background-position: -150% 0;
+    opacity: 1;
   }
 }
 
