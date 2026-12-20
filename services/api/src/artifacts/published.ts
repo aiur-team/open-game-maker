@@ -13,7 +13,7 @@ export function publishedBuilds(deps: AppDeps): PublishedBuild[] {
   return deps.sqlite
     .prepare<[string], PublishedBuild>(
       `
-    SELECT g.id AS game_id, b.id AS build_id, g.visibility FROM games g
+    SELECT g.id AS game_id, b.id AS build_id, CASE WHEN g.test = 1 THEN 'private' ELSE g.visibility END AS visibility FROM games g
     JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
     JOIN builds b ON b.id = r.build_id AND b.game_id = g.id
     JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = b.id

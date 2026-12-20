@@ -8,7 +8,7 @@ import { printJson } from '../../context.js';
 import { webDeploymentSha } from '../../qa-deployment.js';
 import { NewGameQaApi } from '../../qa-new-game-api.js';
 import { cleanupQaGame } from '../../qa-new-game-cleanup.js';
-import { assertQaRepositories, qaCleanupRepository } from '../../qa-new-game-checks.js';
+import { assertQaRepository } from '../../qa-new-game-checks.js';
 import { hostQaCleanup } from '../../qa-new-game-cleanup-host.js';
 import { qaGitHubRequest } from '../../qa-new-game-gh-request.js';
 import { QaCreateFenceClient } from '../../qa-new-game-fence.js';
@@ -97,7 +97,7 @@ export const command: GmCommand = {
       if (typeof flags.origin === 'string' && qaAppOrigin(env, flags.origin) !== origin)
         throw new Error('--origin must match the configured QA app origin');
       const config = newGameQaConfig(apiEnv, qa, origin, apiUrl);
-      const { repo, instanceRepo, cookie, token } = config;
+      const { repo, cookie, token } = config;
       const addresses = urls(origin, apiUrl);
       if (!preflight) {
         const { acquireSlot } = await import('@ogm/gm-verify');
@@ -128,23 +128,19 @@ export const command: GmCommand = {
       await fence.acquire(probe, run);
       await fence.release(probe, run);
       const result = await runNewGameQa(
-        { out, repo, run, legacyRepo: instanceRepo, legacyIds: LEGACY_QA_GAMES },
+        { out, repo, run, legacyIds: LEGACY_QA_GAMES },
         {
           inventory: async () => {
             const inventory = await api.games();
-            assertQaRepositories(inventory, repo, instanceRepo);
+            assertQaRepository(inventory, repo);
             return inventory.games.map((game) => game.id);
           },
           cleanup: async (id, cleanupRun, ready) => {
             await fence.acquire(id, cleanupRun);
-            const report = await api.report(id);
-            const cleanupRepo = qaCleanupRepository(report.game.repository, repo, instanceRepo);
             await cleanupQaGame(
               id,
-              cleanupRepo,
-              hostQaCleanup(api, cleanupRepo, cookie, cleanupRun, request, ctx.env, ready, (gameId) =>
-                fence.terminal(gameId),
-              ),
+              repo,
+              hostQaCleanup(api, repo, cookie, cleanupRun, request, ctx.env, ready, (gameId) => fence.terminal(gameId)),
             );
             await fence.release(id, cleanupRun);
           },

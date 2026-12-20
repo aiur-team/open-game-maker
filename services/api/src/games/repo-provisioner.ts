@@ -20,8 +20,8 @@ export class NullRepoProvisioner implements RepoProvisioner {
   async provision(game: ProvisionInput): Promise<ProvisionedRepo> {
     this.calls.push(game);
     const path = gameFolder(game.slug);
-    const owner = game.repository?.owner ?? this.#owner;
-    const repo = game.repository?.name ?? this.#repo;
+    const owner = this.#owner;
+    const repo = this.#repo;
     return {
       owner,
       repo,
@@ -102,7 +102,7 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
     if (typeof result.sha !== 'string' || !/^[0-9a-f]{40}$/.test(result.sha)) {
       throw new ProvisioningOutcomeUnknownError('commit service returned an invalid create commit');
     }
-    const { owner, name } = game.repository ?? this.#instanceRepo;
+    const { owner, name } = this.#instanceRepo;
     return {
       owner,
       repo: name,

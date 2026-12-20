@@ -38,7 +38,6 @@ export interface AppDeps {
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
-    qaInstanceRepo?: { owner: string; name: string };
     qaAiurReleaseDir?: string;
     coreRepo?: { owner: string; name: string };
     pcCoreRepo?: { owner: string; name: string };

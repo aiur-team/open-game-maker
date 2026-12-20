@@ -8,7 +8,7 @@ import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
-import { findGame, findVisibleGame } from './games.js';
+import { findGame, findVisibleGame, mayReachTestGame } from './games.js';
 import { restrictedAssets } from './listing.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
 
@@ -138,7 +138,8 @@ export async function isSelectedCardImage(
 ): Promise<boolean> {
   const selection = () => {
     const game = findGame(deps.db, gameId);
-    if (game.delistedAt !== null || game.releaseState !== 'coming_soon') return undefined;
+    if (game.delistedAt !== null || game.releaseState !== 'coming_soon' || !canViewTestCard(game, principal))
+      return undefined;
     const [selected] = gameMediaBuilds(deps, [gameId]);
     return selected?.buildId === buildId ? selected : undefined;
   };
@@ -177,6 +178,10 @@ export function publicCardMedia(gameId: string, media: Media | undefined, apiOri
   };
 }
 
+function canViewTestCard(game: ReturnType<typeof findGame>, principal: Principal): boolean {
+  return !game.test || (principal.kind === 'user' && mayReachTestGame(game, actorFromPrincipal(principal)));
+}
+
 function canViewRestrictedCard(deps: AppDeps, gameId: string, principal: Principal): boolean {
   if (principal.kind !== 'user') return false;
   try {
@@ -195,7 +200,12 @@ export async function readPublicCardImage(
   principal: Principal,
 ): Promise<{ bytes: Buffer; type: string }> {
   const game = findGame(deps.db, gameId);
-  if (game.delistedAt !== null || game.releaseState !== 'coming_soon' || !/^[A-Za-z0-9_-]{1,2048}$/u.test(token))
+  if (
+    game.delistedAt !== null ||
+    game.releaseState !== 'coming_soon' ||
+    !canViewTestCard(game, principal) ||
+    !/^[A-Za-z0-9_-]{1,2048}$/u.test(token)
+  )
     throw new HttpError(404, 'image_not_found');
   const [selected] = gameMediaBuilds(deps, [gameId]);
   if (!selected?.buildId) throw new HttpError(404, 'image_not_found');
