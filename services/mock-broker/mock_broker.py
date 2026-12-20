@@ -345,10 +345,12 @@ def publish(out, name, data):  # whole files only: the API reads each logo as so
     with open(os.path.join(out, name + '.tmp'), 'wb') as image: image.write(data)
     os.replace(os.path.join(out, name + '.tmp'), os.path.join(out, name))
 
-def remove_logo_claim(claim):  # and that request's uploads: the creator's image and the logo it edits (core #3049)
+LOGO_UPLOADS = ('.png', '-base.png', '-logo.png')  # the creator's image, the image it edits, a background's logo
+
+def remove_logo_claim(claim):  # and that request's uploads (core #3049)
     rid = os.path.basename(claim).split('.', 1)[0]
     uploads = os.path.join(os.path.dirname(os.path.dirname(claim)), 'uploads')
-    for path in (claim, os.path.join(uploads, rid + '.png'), os.path.join(uploads, rid + '-base.png')):
+    for path in [claim] + [os.path.join(uploads, rid + suffix) for suffix in LOGO_UPLOADS]:
         try: os.unlink(path)
         except FileNotFoundError: pass
         except OSError as error: log('logo claim cleanup failed: errno=%s' % error.errno)
@@ -383,7 +385,7 @@ def handle(ws, f):
             if logo and p != rel: raise RuntimeError('logo reference path changed while queued')
             refs.append(p)
         if logo:  # Rights-checked pack art, plus this request's creator image and the logo it edits (core #3049).
-            own = {os.path.join(ws, '.gm-mock', 'uploads', rid + suffix) for suffix in ('.png', '-base.png')}
+            own = {os.path.join(ws, '.gm-mock', 'uploads', rid + suffix) for suffix in LOGO_UPLOADS}
             if any(p not in own and not p.startswith(os.path.realpath(PACKS) + '/') for p in refs):
                 raise RuntimeError('logo references must be rights-checked pack artwork or the creator upload')
             if any(p not in own for p in refs): verify_logo_reference_cards(req.get('referenceCards'))

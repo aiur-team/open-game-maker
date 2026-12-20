@@ -99,6 +99,25 @@ class LogoRender(unittest.TestCase):
         self.assertIn('The first attached image is the current logo', prompt)
         self.assertNotIn('current logo', lr.logo_prompt({'title': 'Lantern Bay', 'edit': 'yes'}, 'Lantern Bay'))
 
+    def test_an_attached_image_is_an_idea_not_a_tracing(self):
+        # Kevin, 2026-12-20: "An attached sketch/image is an idea to work from, not something to trace".
+        for prompt in (lr.logo_prompt({'title': 'Lantern Bay'}, 'Lantern Bay'), lr.plate_prompt({})):
+            self.assertIn('an idea to work from, not something to trace or copy', prompt)
+
+    def test_a_background_keeps_its_middle_calm_for_the_logo_and_draws_no_text(self):
+        # Kevin, 2026-12-20: "The background prompt always asks for a calm middle ... No text or logo drawn into the
+        # background." The middle is the Thumbnail rule's open centre (skills/gm-new-game/references/game-media.md).
+        plate = lr.plate_prompt({'title': 'Lantern Bay', 'direction': {'genre': 'Puzzle'}})
+        self.assertIn('middle half of the width and the middle 45% of the height calm', plate)
+        self.assertIn('Draw no text, letters, title, logo', plate)
+        self.assertIn('never draw it', plate)
+        self.assertNotIn('Lantern Bay', plate)
+        self.assertNotIn('transparent_background', plate)
+        self.assertIn('"genre": "Puzzle"', plate)
+        self.assertIn('change only its middle', lr.plate_prompt({'calm': True, 'edit': True}))
+        self.assertIn('the current background', lr.plate_prompt({'edit': True}))
+        self.assertNotIn('first attached image', lr.plate_prompt({'calm': 'yes', 'edit': 1}))
+
 
 if __name__ == '__main__':
     unittest.main()

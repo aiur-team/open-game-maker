@@ -1,0 +1,140 @@
+import { schema } from '@ogm/db';
+import { inArray } from 'drizzle-orm';
+
+import { HttpError } from '../app/errors.js';
+import type { AppDeps } from '../app/types.js';
+import { readBlob } from '../build-chat/attachments.js';
+import type { GameRow } from '../games/games.js';
+import type { GameMedia } from '../games/media.js';
+import { backgroundFile } from './backgrounds.js';
+import { findRequest, logoMeta, settleLogoOptions, type LogoRequest } from './logos.js';
+
+const table = schema.newGameLogoRequests;
+type LogoSelection = NonNullable<GameRow['newGameLogo']>;
+
+const gameLogoFile = (id: string, index: number) => `${id}-${index}.png`;
+
+function logoFallbacks(choice: LogoSelection): NonNullable<LogoSelection['fallbacks']> {
+  return (
+    choice.fallbacks ??
+    (choice.fallbackRequestId ? [{ requestId: choice.fallbackRequestId, awaiting: choice.awaitingFallback }] : [])
+  );
+}
+
+export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, LogoRequest> {
+  const ids = [
+    ...new Set(
+      games.flatMap(({ newGameLogo }) =>
+        newGameLogo
+          ? [
+              newGameLogo.requestId,
+              ...logoFallbacks(newGameLogo).map(({ requestId }) => requestId),
+              ...(newGameLogo.background ? [newGameLogo.background] : []),
+            ]
+          : [],
+      ),
+    ),
+  ];
+  if (!ids.length) return new Map();
+  const rows = deps.db.select().from(table).where(inArray(table.id, ids)).all();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+function readyGameLogo(request: LogoRequest | undefined, index: number) {
+  const generated = request?.generated;
+  const hash = generated?.hashes[index];
+  if (request && generated && hash)
+    return { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source };
+}
+
+export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
+  const choice = game.newGameLogo;
+  if (!choice) return undefined;
+  const lookup = (id: string) => (requests ? requests.get(id) : findRequest(deps, id));
+  async function resolve(id: string, index: number | null, awaiting: LogoSelection['awaitingRequest']) {
+    const row = lookup(id);
+    if (!row) {
+      if (awaiting && Date.now() < awaiting.expiresAt) return { status: 'pending' as const };
+      return undefined;
+    }
+    if (
+      row.ownerId !== game.ownerId ||
+      (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
+    )
+      return undefined;
+    const request =
+      index === null && row.status === 'pending' ? await settleLogoOptions(deps, row).catch(() => row) : row;
+    return (
+      readyGameLogo(request, index ?? 0) ?? (request.status === 'pending' ? { status: 'pending' as const } : undefined)
+    );
+  }
+  const primary = await resolve(choice.requestId, choice.index, choice.awaitingRequest);
+  if (primary) return primary;
+  if (choice.index === null) {
+    for (const { requestId, awaiting } of logoFallbacks(choice)) {
+      if (requestId === choice.requestId) continue;
+      const fallback = await resolve(requestId, null, awaiting);
+      if (fallback) return fallback;
+    }
+  }
+  return { status: 'failed' as const };
+}
+
+/** The Background tab's pick: the game's thumbnail background until a build ships its own, under the logo layer. */
+function gameBackground(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
+  const id = game.newGameLogo?.background;
+  const row = id ? (requests?.get(id) ?? findRequest(deps, id)) : undefined;
+  const hash = row?.kind === 'background' && row.ownerId === game.ownerId ? row.generated?.hashes[0] : undefined;
+  return row && hash ? { file: backgroundFile(row.id), hash } : undefined;
+}
+
+export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
+  const media = `/api/v1/games/${encodeURIComponent(game.id)}/new-game-logo/`;
+  const background = gameBackground(deps, game, requests);
+  const backdrop = background ? { backgroundUrl: media + background.file } : {};
+  const logo = await gameLogoSelection(deps, game, requests);
+  if (!logo) return backdrop;
+  if (logo.status !== 'ready') return { ...backdrop, logoStatus: logo.status };
+  return {
+    ...backdrop,
+    logoUrl: media + gameLogoFile(logo.requestId, logo.index),
+    logoMeta: logoMeta(logo.source),
+  };
+}
+
+export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {
+  const background = gameBackground(deps, game);
+  if (background && path === background.file) {
+    const bytes = await readBlob(deps.blobStore, background.hash);
+    if (!bytes) throw new HttpError(404, 'logo_not_found');
+    return bytes;
+  }
+  const selected = await gameLogoSelection(deps, game);
+  if (selected?.status !== 'ready' || path !== gameLogoFile(selected.requestId, selected.index))
+    throw new HttpError(404, 'logo_not_found');
+  const bytes = await readBlob(deps.blobStore, selected.hash);
+  if (!bytes) throw new HttpError(404, 'logo_not_found');
+  return bytes;
+}
+
+export function withWizardLogo(media: GameMedia | undefined, wizard: Awaited<ReturnType<typeof gameLogoMedia>>) {
+  // A build's own thumbnail wins; until then the New Game background is the cover, under the logo layer.
+  const { backgroundUrl, ...logo } = wizard;
+  const cover = backgroundUrl && !media?.coverUrl ? { coverUrl: backgroundUrl } : {};
+  if (!('logoUrl' in logo)) return { ...media, ...logo, ...cover };
+  const result = { ...media, ...logo, ...cover, logoImage: undefined };
+  if (!media?.logoInArt) return result;
+  // The shell can layer the wizard's logo only on title-free backgrounds. Keep the original build intact.
+  const slotImages = { ...media.slotImages };
+  delete slotImages.tile;
+  delete slotImages.loading;
+  return {
+    ...result,
+    logoInArt: false,
+    coverUrl: backgroundUrl,
+    coverImage: undefined,
+    loadingUrls: undefined,
+    loadingImages: undefined,
+    slotImages,
+  };
+}

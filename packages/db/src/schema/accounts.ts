@@ -17,6 +17,8 @@ export const games = sqliteTable(
       awaitingRequest?: LogoReservation;
       awaitingFallback?: LogoReservation;
       fallbacks?: { requestId: string; awaiting?: LogoReservation }[];
+      /** The Background tab's pick, a separate layer under the logo. */
+      background?: string;
     }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
@@ -63,6 +65,12 @@ export const newGameLogoRequests = sqliteTable(
     title: text('title').notNull(),
     lookId: text('look_id'),
     vibe: text('vibe'),
+    // Kevin, 2026-12-20: the step's Logo and Background tabs each have their own conversation.
+    kind: text('kind', { enum: ['logo', 'background'] })
+      .notNull()
+      .default('logo'),
+    // A background whose middle is too busy is rendered once more (core #3049).
+    attempt: integer('attempt').notNull().default(0),
     createdAt: createdAt(),
     status: text('status', { enum: ['pending', 'ready', 'failed', 'fallback'] }).notNull(),
     generated: text('generated', { mode: 'json' }).$type<{

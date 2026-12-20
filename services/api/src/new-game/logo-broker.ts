@@ -53,7 +53,7 @@ export type LogoFailureReason =
 export type LogoBrokerResult =
   { state: 'pending' | 'ready'; images: Buffer[]; source: string } | { state: 'failed'; reason: LogoFailureReason };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
-type LogoDirection = { look?: string; vibe?: string; messages?: string[] };
+type LogoDirection = { look?: string; vibe?: string; messages?: string[]; [choice: string]: unknown };
 
 export function logoLookDirection(lookId: string): string | undefined {
   for (const family of loadFamilies()) {
@@ -68,15 +68,48 @@ function allowsRemoteProcessing(card: ResolvedCard): boolean {
   return card.rights?.processing !== 'local-only' && defaultProcessing(card.resolved.license, card.status) === 'any';
 }
 
-/** Use thumbnails with style-reference rights and permission for hosted processing. */
-export async function logoLookReferences(assetsRoot: string, lookId: string): Promise<LogoReferences> {
-  const families = loadFamilies();
-  const set = families.flatMap(({ sets }) => sets).find(({ id }) => id === lookId);
-  const family = families.find(({ id, creation_choice }) => id === lookId && creation_choice);
-  const packs = set?.packs.map(({ id }) => id) ?? (family ? packsOfFamily(family) : []);
-  if (packs.length === 0) return { paths: [], cards: [] };
+type PackIndex = Awaited<ReturnType<typeof buildPackIndex>>;
+
+/** A card's thumbnail when its rights allow style-reference and hosted processing (the broker checks again). */
+async function referenceFile(
+  root: string,
+  index: PackIndex,
+  card: ResolvedCard,
+  sources: Map<ResolvedCard, CardSource>,
+) {
+  if (!card.resolved.rights.uses.includes('style-reference')) return undefined;
+  const collection = card.collection ? index.collections[card.collection] : undefined;
+  if (
+    !allowsRemoteProcessing(card) ||
+    card.status === 'rejected' ||
+    (collection && (!allowsRemoteProcessing(collection) || collection.status === 'rejected'))
+  )
+    return undefined;
+  const thumb = card.previews?.thumb;
+  const pack = packOf(card.id);
+  if (!pack || typeof thumb !== 'string' || !thumb.startsWith(`packs/${pack}/`)) return undefined;
+  const cardSource = sources.get(card);
+  const collectionSource = collection ? sources.get(collection) : cardSource;
+  if (!cardSource?.path.startsWith('packs/') || !collectionSource?.path.startsWith('packs/')) return undefined;
+  const file = await safeMediaFile(root, thumb.slice(6));
+  if (
+    file &&
+    file.path.startsWith(join(root, pack) + sep) &&
+    file.bytes <= maxBytes &&
+    ['image/png', 'image/jpeg', 'image/webp'].includes(file.mime)
+  )
+    return { path: file.path, cards: [cardSource, collectionSource] };
+  return undefined;
+}
+
+async function packReferences(
+  assetsRoot: string,
+  packs: string[],
+  pick: (index: PackIndex) => ResolvedCard[],
+  enough: number,
+): Promise<LogoReferences> {
   const root = await realpath(join(assetsRoot, 'packs')).catch(() => undefined);
-  if (!root) return { paths: [], cards: [] };
+  if (!root || packs.length === 0) return { paths: [], cards: [] };
   const references = new Set<string>();
   const referenceCards = new Map<string, CardSource>();
   for (let start = 0; start < packs.length; start += packBatchSize) {
@@ -85,39 +118,44 @@ export async function logoLookReferences(assetsRoot: string, lookId: string): Pr
       sources,
     }).catch(() => undefined);
     if (!index) continue;
-    const { cards, collections } = index;
-    for (const card of [...Object.values(collections), ...cards.filter(({ card_type }) => card_type === 'asset')]) {
-      if (!card.resolved.rights.uses.includes('style-reference')) continue;
-      const collection = card.collection ? collections[card.collection] : undefined;
-      if (
-        !allowsRemoteProcessing(card) ||
-        card.status === 'rejected' ||
-        (collection && (!allowsRemoteProcessing(collection) || collection.status === 'rejected'))
-      )
-        continue;
-      const thumb = card.previews?.thumb;
-      const pack = packOf(card.id);
-      if (!pack || typeof thumb !== 'string' || !thumb.startsWith(`packs/${pack}/`)) continue;
-      const cardSource = sources.get(card);
-      const collectionSource = collection ? sources.get(collection) : cardSource;
-      if (!cardSource?.path.startsWith('packs/') || !collectionSource?.path.startsWith('packs/')) continue;
-      const file = await safeMediaFile(root, thumb.slice(6));
-      if (
-        file &&
-        !references.has(file.path) &&
-        file.path.startsWith(join(root, pack) + sep) &&
-        file.bytes <= maxBytes &&
-        ['image/png', 'image/jpeg', 'image/webp'].includes(file.mime)
-      ) {
-        references.add(file.path);
-        referenceCards.set(cardSource.path, cardSource);
-        referenceCards.set(collectionSource.path, collectionSource);
+    for (const card of pick(index)) {
+      const reference = await referenceFile(root, index, card, sources);
+      if (reference && !references.has(reference.path)) {
+        references.add(reference.path);
+        for (const source of reference.cards) referenceCards.set(source.path, source);
       }
       if (references.size === maxReferences) break;
     }
-    if (references.size >= minReferences) break;
+    if (references.size >= enough) break;
   }
   return { paths: [...references], cards: [...referenceCards.values()] };
+}
+
+/** Use thumbnails with style-reference rights and permission for hosted processing. */
+export async function logoLookReferences(assetsRoot: string, lookId: string): Promise<LogoReferences> {
+  const families = loadFamilies();
+  const set = families.flatMap(({ sets }) => sets).find(({ id }) => id === lookId);
+  const family = families.find(({ id, creation_choice }) => id === lookId && creation_choice);
+  const packs = set?.packs.map(({ id }) => id) ?? (family ? packsOfFamily(family) : []);
+  return packReferences(
+    assetsRoot,
+    packs,
+    ({ cards, collections }) => [
+      ...Object.values(collections),
+      ...cards.filter(({ card_type }) => card_type === 'asset'),
+    ],
+    minReferences,
+  );
+}
+
+/**
+ * Kevin, 2026-12-20: the prompt carries "pictures of the chosen catalogue assets"; a pack picture goes only when the
+ * pack's rights include style-reference, and the others are described in words.
+ */
+export async function logoAssetReferences(assetsRoot: string, assetIds: string[]): Promise<LogoReferences> {
+  const wanted = new Set(assetIds);
+  const packs = [...new Set(assetIds.map((id) => packOf(id)).filter((pack) => !!pack))] as string[];
+  return packReferences(assetsRoot, packs, ({ cards }) => cards.filter(({ id }) => wanted.has(id)), maxReferences);
 }
 
 /** Re-encode the creator's image as a bounded PNG without metadata before it leaves the API. */
@@ -142,8 +180,10 @@ export async function enqueueLogoRequest(
     direction: LogoDirection;
     references: LogoReferences;
     upload?: Buffer;
-    /** The current logo this message edits. */
+    /** The current image this message edits. */
     base?: Buffer;
+    /** A background request: an opaque plate with a calm middle, drawn to sit under this logo. */
+    plate?: { logo?: Buffer; calm?: boolean };
     expiresAt: number;
   },
 ): Promise<void> {
@@ -151,11 +191,12 @@ export async function enqueueLogoRequest(
   const uploads = join(workspace, inbox, 'uploads');
   const privateDirectory = { recursive: true, mode: 0o700 };
   await Promise.all([directory, join(workspace, inbox, 'done'), uploads].map((path) => mkdir(path, privateDirectory)));
-  // The broker accepts these two workspace files beside pack art, and deletes them after the render.
+  // The broker accepts these workspace files beside pack art, and deletes them after the render.
   const dir = await realpath(uploads);
   const own = [
     request.base && { file: join(dir, `${request.id}-base.png`), data: request.base },
     request.upload && { file: join(dir, `${request.id}.png`), data: request.upload },
+    request.plate?.logo && { file: join(dir, `${request.id}-logo.png`), data: request.plate.logo },
   ].filter((entry) => !!entry);
   const path = join(directory, request.id);
   try {
@@ -167,13 +208,16 @@ export async function enqueueLogoRequest(
         kind: 'new-game-logo',
         title: request.title,
         direction: request.direction,
-        // The first reference is then the logo to edit.
+        // The first reference is then the image to edit.
         ...(request.base ? { edit: true } : {}),
+        ...(request.plate ? { plate: true, ...(request.plate.calm ? { calm: true } : {}) } : {}),
+        // Kevin, 2026-12-20: "Low" effort for New Game images, set per request; the broker default stays.
+        effort: 'low',
         expiresAt: request.expiresAt,
         refs: [...own.map(({ file }) => file), ...request.references.paths].slice(0, maxReferences),
         referenceCards: request.references.cards,
         out: output,
-        aspect: '1:1',
+        aspect: request.plate ? '3:2' : '1:1',
       }),
       { mode: 0o600 },
     );
@@ -258,18 +302,36 @@ async function readLogoImage(path: string): Promise<Buffer | null> {
   return left > 0 && top > 0 && right < width && bottom < height ? data : null;
 }
 
+/** A background plate: an opaque 3:2 image large enough to crop to every viewport around its middle. */
+async function readPlateImage(path: string): Promise<Buffer | null> {
+  let info;
+  try {
+    info = await stat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  if (!info.isFile() || info.size > maxBytes) return null;
+  const image = sharp(await readFile(path), { limitInputPixels: 4_194_304 });
+  const { width = 0, height = 0, format } = await image.metadata();
+  if (format !== 'png' || width < 1024 || height < 640 || width / height < 1.3 || width / height > 1.7) return null;
+  return image.flatten({ background: '#000000' }).png().toBuffer();
+}
+
 const source = 'mock-broker/codex-cli';
 
-export async function readLogoOptions(workspace: string, id: string): Promise<LogoBrokerResult> {
+export async function readLogoOptions(workspace: string, id: string, plate = false): Promise<LogoBrokerResult> {
   const receipt = await readLogoReceipt(workspace, id);
   if (receipt.state === 'failed') return receipt;
   try {
     const images: Buffer[] = [];
     for (let index = 0; index < logoOptionCount; index++) {
-      const image = await readLogoImage(join(workspace, output, `${id}-${index}.png`)).catch((error) => {
-        if ((error as NodeJS.ErrnoException).code) throw error;
-        return null;
-      });
+      const image = await (plate ? readPlateImage : readLogoImage)(join(workspace, output, `${id}-${index}.png`)).catch(
+        (error) => {
+          if ((error as NodeJS.ErrnoException).code) throw error;
+          return null;
+        },
+      );
       if (image) images.push(image);
     }
     if (receipt.state === 'ready' && !images.length) return { state: 'failed', reason: 'invalid_image' };
