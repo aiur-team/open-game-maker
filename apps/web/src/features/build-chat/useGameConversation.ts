@@ -1,9 +1,13 @@
-import type { JobPlan } from '@ogm/contracts';
+import type { ChatAttachment, JobPlan } from '@ogm/contracts';
 import { useEffect, useMemo } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
+import { cancelJob } from './jobs';
+
+/** An image in the thread: the server's blob URL, or the local preview until the message is stored. */
+export type ShownAttachment = ChatAttachment & { url: string };
 
 export type GameConversationTurn = {
   seq: number;
@@ -16,6 +20,9 @@ export type GameConversationTurn = {
   proposal: { kind: 'feature' | 'repair'; complexity: number; plan: JobPlan } | null;
   jobId: string | null;
   admissionError: string | null;
+  /** The chat-started job this message asked to stop. */
+  stopJobId: string | null;
+  attachments: ShownAttachment[];
   delivery?: 'sending' | 'failed';
 };
 
@@ -44,7 +51,7 @@ function threadPaths(gameId: string, branchId?: string) {
       return `${messages}?${params}`;
     },
     send: `${messages}${suffix}`,
-    confirm: (turnId: string) => `${messages}/${encodeURIComponent(turnId)}/confirm${suffix}`,
+    upload: `/games/${encodeURIComponent(gameId)}/conversation/uploads${suffix}`,
   };
 }
 
@@ -110,7 +117,7 @@ function historyReader(
     }));
 }
 
-function optimisticTurn(requestId: string, message: string): GameConversationTurn {
+function optimisticTurn(requestId: string, message: string, attachments: ShownAttachment[]): GameConversationTurn {
   return {
     seq: OPTIMISTIC_SEQ,
     id: requestId,
@@ -122,6 +129,8 @@ function optimisticTurn(requestId: string, message: string): GameConversationTur
     proposal: null,
     jobId: null,
     admissionError: null,
+    stopJobId: null,
+    attachments,
     delivery: 'sending',
   };
 }
@@ -129,7 +138,10 @@ function optimisticTurn(requestId: string, message: string): GameConversationTur
 function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
   const paths = threadPaths(gameId, branchId);
   const pending = new Map<string, { message: string; promise: Promise<void> }>();
-  const confirmations = new Map<string, Promise<void>>();
+  // An editor message can start work, so it takes the fresh sign-in the job routes take.
+  const reauthenticate = branchId !== undefined;
+  // Stops asked for in this thread, by job: "stop" goes through the job's own stop path once.
+  const stops = new Set<string>();
   const store = createStore<ThreadState>()(() => ({
     turns: [],
     after: 0,
@@ -141,13 +153,25 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
   const accept = (turn: GameConversationTurn) =>
     store.setState((state) => (state.accessDenied ? state : { turns: mergeTurns(state.turns, [turn], pending) }));
 
-  async function deliver(message: string, requestId: string) {
+  // A stop that fails for any reason but "already finished" is tried again on the next read.
+  store.subscribe(({ turns }) => {
+    for (const { stopJobId } of turns) {
+      if (!stopJobId || stops.has(stopJobId)) continue;
+      stops.add(stopJobId);
+      cancelJob(stopJobId).catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.status === 409)) stops.delete(stopJobId);
+      });
+    }
+  });
+
+  async function deliver(message: string, requestId: string, attachments: ShownAttachment[]) {
     try {
       accept(
         await api<GameConversationTurn>(paths.send, {
           method: 'POST',
+          reauthenticate,
           expectedUserId: viewerId,
-          json: { requestId, message },
+          json: { requestId, message, ...(attachments.length ? { attachments: attachments.map(({ id }) => id) } : {}) },
           signal: AbortSignal.timeout(45_000),
         }),
       );
@@ -169,7 +193,7 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
     }
   }
 
-  function send(message: string, requestId: string): Promise<void> {
+  function send(message: string, requestId: string, attachments: ShownAttachment[] = []): Promise<void> {
     const { turns, accessDenied } = store.getState();
     if (accessDenied) return Promise.reject(new ApiError(403, { error: 'forbidden' }));
     const current = turns.find((turn) => turn.requestId === requestId);
@@ -178,33 +202,23 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply) return Promise.resolve();
     if (existing) return existing.promise;
-    const promise = deliver(message, requestId);
+    const promise = deliver(message, requestId, current?.attachments ?? attachments);
     pending.set(requestId, { message, promise });
-    accept(current ?? optimisticTurn(requestId, message));
+    accept(current ?? optimisticTurn(requestId, message, attachments));
     return promise;
   }
 
-  function confirm(turnId: string): Promise<void> {
-    const turn = store.getState().turns.find(({ id }) => id === turnId);
-    if (turn?.jobId) return Promise.resolve();
-    if (!turn?.proposal || branchId !== 'main')
-      return Promise.reject(new ApiError(403, { error: 'conversation_work_forbidden' }));
-    const existing = confirmations.get(turnId);
-    if (existing) return existing;
-    const promise = api<GameConversationTurn>(paths.confirm(turnId), {
+  function upload(file: File, type: string): Promise<ChatAttachment> {
+    return api<ChatAttachment>(paths.upload, {
       method: 'POST',
-      reauthenticate: true,
+      reauthenticate,
       expectedUserId: viewerId,
-      signal: AbortSignal.timeout(45_000),
-    })
-      .then(accept)
-      .finally(reload)
-      .finally(() => confirmations.delete(turnId));
-    confirmations.set(turnId, promise);
-    return promise;
+      headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
+      body: file,
+    });
   }
 
-  return { store, reload, send, confirm };
+  return { store, reload, send, upload };
 }
 
 export function useGameConversation({
@@ -234,6 +248,6 @@ export function useGameConversation({
     accessDenied,
     reload: thread.reload,
     send: thread.send,
-    confirm: thread.confirm,
+    upload: thread.upload,
   };
 }

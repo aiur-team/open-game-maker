@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
+import { queryClient } from '../../app/query';
+import { chatWorkQueryKey } from './chat-work';
 import { GameConversation } from './GameConversation';
 import { enterComposerText } from './composer.testing';
 import { buildChatJob } from './test-fixtures';
@@ -15,6 +19,13 @@ vi.mock('../../lib/api/client', async (importOriginal) => ({
 }));
 
 const messages = '/games/g_1/conversation/messages';
+const render = (ui: ReactElement) =>
+  renderUi(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+beforeEach(() => queryClient.clear());
 const at = '2026-12-16T21:00:00.000Z';
 const answer: GameConversationTurn = {
   seq: 1,
@@ -27,13 +38,18 @@ const answer: GameConversationTurn = {
   proposal: null,
   jobId: null,
   admissionError: null,
+  stopJobId: null,
+  attachments: [],
 };
-const proposal: GameConversationTurn = {
+// The agent took "Add a door" as a change request: the server started the work as it saved the reply.
+const started: GameConversationTurn = {
   ...answer,
   message: 'Add a door',
-  reply: 'I can add a door. Should I queue that change?',
+  reply: 'On it: adding a moonlit door.',
   proposal: { kind: 'feature', complexity: 2, plan: buildChatJob().plan },
+  jobId: 'j_1',
 };
+const job = (state: string, stageText?: string) => ({ ...buildChatJob(), id: 'j_1', state, stageText });
 
 it('keeps failed text in chat and retries its exact draft with the original request ID', async () => {
   const posts: Array<{ requestId: string; message: string }> = [];
@@ -47,12 +63,7 @@ it('keeps failed text in chat and retries its exact draft with the original requ
     if (posts.length === 1) throw new ApiError(503, { error: 'conversation_unavailable' });
     return { ...answer, ...body };
   });
-  const { container } = render(
-    <GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" onReply={onReply} />,
-  );
-  const composer = container.querySelector('aiur-composer') as ComposerElement;
-  expect(composer.shadowRoot?.querySelector('[part="attach"]')).toHaveAttribute('hidden');
-  expect(composer.adapters.upload).toBeUndefined();
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" onReply={onReply} />);
   fireEvent.click(enterComposerText(original));
 
   const retry = await screen.findByRole('button', { name: 'Retry message' });
@@ -66,48 +77,82 @@ it('keeps failed text in chat and retries its exact draft with the original requ
   expect(onReply).toHaveBeenCalledWith(at);
 });
 
-it('shows a queue action for a proposal and opens the existing job only after confirmation', async () => {
-  let current = proposal;
-  let attempts = 0;
+it('starts no work and offers no queue button: the working line shows the real stage and opens the work', async () => {
+  let state = job('running', 'Building');
   const onOpenJob = vi.fn();
-  api.mockReset().mockImplementation(async (path, init) => {
-    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [current], nextAfter: 1 };
-    if (path !== `${messages}/${proposal.id}/confirm?branch=main` || init?.method !== 'POST')
-      throw new Error(`Unexpected request ${path}`);
-    attempts += 1;
-    if (attempts === 1) {
-      current = { ...proposal, admissionError: 'allowance_exceeded' };
-      throw new ApiError(402, { error: 'allowance_exceeded' });
-    }
-    current = { ...proposal, jobId: 'j_queued' };
-    return current;
+  api.mockReset().mockImplementation(async (path) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+    if (path === '/jobs/j_1') return state;
+    throw new Error(`Unexpected request ${path}`);
   });
-  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" onOpenJob={onOpenJob} />);
-  const queue = await screen.findByRole('button', { name: 'Queue change' });
-  const queued = { name: 'Open queued work: Add the moonlit door' };
-  expect(screen.queryByRole('button', queued)).toBeNull();
-  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  const { rerender } = render(
+    <GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" onOpenJob={onOpenJob} />,
+  );
+  expect(await screen.findByText(started.reply!)).toBeVisible();
+  const line = await screen.findByRole('button', { name: /Building/u });
+  expect(screen.queryByRole('button', { name: /Queue/u })).toBeNull();
+  fireEvent.click(line);
+  expect(onOpenJob).toHaveBeenCalledWith('j_1');
+  // Nothing in the chat itself ever asks the server for a job: the server started it.
+  expect(api.mock.calls.filter(([path, init]) => init?.method === 'POST' || path.includes('confirm'))).toEqual([]);
 
-  fireEvent.click(queue);
-  expect(await screen.findByText('The change could not be queued.')).toBeVisible();
-  expect(screen.queryByRole('button', queued)).toBeNull();
-  await waitFor(() => expect(queue).not.toBeDisabled());
-  fireEvent.click(queue);
-  fireEvent.click(await screen.findByRole('button', queued));
-  expect(onOpenJob).toHaveBeenCalledWith('j_queued');
-  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([
-    [`${messages}/${proposal.id}/confirm?branch=main`, expect.objectContaining({ reauthenticate: true })],
-    [`${messages}/${proposal.id}/confirm?branch=main`, expect.objectContaining({ reauthenticate: true })],
-  ]);
+  state = job('done');
+  await queryClient.invalidateQueries({ queryKey: chatWorkQueryKey('j_1') });
+  rerender(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" onOpenJob={onOpenJob} />);
+  expect(await screen.findByText(`Done: ${buildChatJob().plan.title}.`)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Building/u })).toBeNull();
 });
 
-it('offers no work control in a player conversation even if a proposal appears in history', async () => {
-  api.mockReset().mockResolvedValue({ messages: [proposal], nextAfter: 1 });
-  render(<GameConversation gameId="g_1" viewerId="player" title="Forest" />);
+it('says a refused start in the chat', async () => {
+  const refused = { ...started, jobId: null, admissionError: 'allowance_exceeded' };
+  api.mockReset().mockResolvedValue({ messages: [refused], nextAfter: 1 });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByText("I couldn't start that: today's allowance is used up.")).toBeVisible();
+  expect(screen.queryByRole('status', { name: /…/u })).toBeNull();
+});
 
-  expect(await screen.findByText(proposal.reply!)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Queue change' })).toBeNull();
-  await waitFor(() => expect(api).toHaveBeenCalledWith(`${messages}?after=0`, expect.any(Object)));
+it('stops the started work through the job stop path when the agent took the message as "stop"', async () => {
+  const stop = { ...answer, seq: 2, id: 'turn_2', requestId: 'stop', message: 'never mind', stopJobId: 'j_1' };
+  api.mockReset().mockImplementation(async (path, init) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started, stop], nextAfter: 2 };
+    if (path === '/jobs/j_1') return job('running', 'Building');
+    if (path === '/jobs/j_1/cancel' && init?.method === 'POST') return job('cancelled');
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: /Stopping/u })).toBeVisible();
+  await waitFor(() =>
+    expect(api.mock.calls.filter(([path]) => path === '/jobs/j_1/cancel')).toEqual([
+      ['/jobs/j_1/cancel', expect.objectContaining({ method: 'POST' })],
+    ]),
+  );
+});
+
+it('sends an attached image with the message and shows it as a thumbnail', async () => {
+  URL.createObjectURL = vi.fn(() => 'blob:local-preview');
+  const image = { id: 'a_1', kind: 'image', name: 'shot.png', mime: 'image/webp', bytes: 10 };
+  let sent: unknown;
+  api.mockReset().mockImplementation(async (path, init) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [], nextAfter: 0 };
+    if (path === '/games/g_1/conversation/uploads?branch=main') return image;
+    if (path === `${messages}?branch=main` && init?.method === 'POST') {
+      sent = init.json;
+      return new Promise(() => undefined);
+    }
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  const file = new File(['png'], 'shot.png', { type: 'image/png' });
+  void composer.onSend!('Like this', [{ name: file.name, file }]);
+  expect(await screen.findByRole('img', { name: 'shot.png' })).toHaveAttribute('src', 'blob:local-preview');
+  expect(sent).toMatchObject({ message: 'Like this', attachments: ['a_1'] });
+  expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
+  expect(api).toHaveBeenCalledWith(
+    '/games/g_1/conversation/uploads?branch=main',
+    expect.objectContaining({ method: 'POST', reauthenticate: true, body: file }),
+  );
 });
 
 it("tells a collaborator that only the game's owner can chat, and keeps their draft", async () => {

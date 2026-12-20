@@ -22,6 +22,69 @@
   background: var(--ogm-role-chat);
 }
 
+.ogm-glass-chat-step-open {
+  display: inherit;
+  align-items: inherit;
+  gap: inherit;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ogm-glass-chat-step-open:focus-visible {
+  outline: 2px solid var(--ogm-role-chat);
+  outline-offset: 2px;
+  border-radius: var(--ogm-radius-md);
+}
+
+/* The working line's words: a light band sweeps across them, like a coding agent's status line. */
+.ogm-glass-chat-step-live .ogm-glass-chat-step-words {
+  background: linear-gradient(90deg, var(--ogm-ink-muted) 35%, var(--ogm-ink-ink) 50%, var(--ogm-ink-muted) 65%) 0 0 /
+    300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: ogm-chat-step-sweep 2.4s linear infinite;
+}
+
+.ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
+  animation: ogm-chat-step-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-chat-step-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes ogm-chat-step-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-glass-chat-step-live .ogm-glass-chat-step-words {
+    background: none;
+    color: inherit;
+    animation: none;
+  }
+
+  .ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
+    animation: none;
+  }
+}
+
 .ogm-glass-empty-state {
   display: flex;
   flex-direction: column;

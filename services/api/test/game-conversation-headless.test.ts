@@ -329,6 +329,29 @@ describe('CLI transports', () => {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
   });
 
+  it('kills a hung CLI at the deadline', async () => {
+    const { bin } = await fakeBin('sleep 30');
+    const started = Date.now();
+    await expect(claudeTransport({ kind: 'claude' }, bin).run('p', AbortSignal.timeout(100))).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+});
+
+describe('CLI transports with images', () => {
+  const dirs: string[] = [];
+  afterAll(async () => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
+
+  async function fakeBin(script: string) {
+    const dir = await mkdtemp(join(tmpdir(), 'conversation-bin-'));
+    dirs.push(dir);
+    const bin = join(dir, 'cli');
+    await writeFile(bin, `#!/bin/sh\n${script}\n`);
+    await chmod(bin, 0o755);
+    return { dir, bin };
+  }
+
   // An attached image must reach the model itself, not only a note that one exists (#2973).
   it('shows claude an image as a content block and codex as an attached file', async () => {
     const image = { mime: 'image/webp', bytes: new Uint8Array([1, 2, 3]) };
@@ -357,14 +380,5 @@ describe('CLI transports', () => {
     expect([...(await readFile(join(codex.dir, 'seen')))]).toEqual([1, 2, 3]);
     const codexArgs = (await readFile(join(codex.dir, 'args'), 'utf8')).split('\n');
     expect(codexArgs[codexArgs.indexOf('view_image') - 1]).toBe('--disable');
-  });
-
-  it('kills a hung CLI at the deadline', async () => {
-    const { bin } = await fakeBin('sleep 30');
-    const started = Date.now();
-    await expect(claudeTransport({ kind: 'claude' }, bin).run('p', AbortSignal.timeout(100))).rejects.toMatchObject({
-      name: 'TimeoutError',
-    });
-    expect(Date.now() - started).toBeLessThan(5_000);
   });
 });

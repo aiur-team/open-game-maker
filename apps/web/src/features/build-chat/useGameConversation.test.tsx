@@ -17,6 +17,8 @@ function turn(overrides: Partial<GameConversationTurn> = {}): GameConversationTu
     proposal: null,
     jobId: null,
     admissionError: null,
+    stopJobId: null,
+    attachments: [],
     ...overrides,
   };
 }
@@ -156,41 +158,27 @@ it('isolates account and branch changes, and clears history when current access 
   expect(fetchChat).toHaveBeenCalledTimes(5);
 });
 
-it('coalesces confirmation and keeps its receipt across a late history read', async () => {
-  const proposal: NonNullable<GameConversationTurn['proposal']> = {
-    kind: 'feature',
-    complexity: 2,
-    plan: {
-      title: 'Add a red door',
-      summary: 'Add a red door',
-      scope: { included: ['Add a red door'], excluded: [] },
-      tickets: [{ key: 'door', skills: [], dependsOn: [], acceptanceCriteria: ['A red door'] }],
-    },
-  };
-  const proposed = turn({ proposal });
-  const queued = turn({ proposal, jobId: 'job-1' });
-  const confirmation = deferred<Response>();
-  const fetchChat = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(history([proposed], 42))
-    .mockResolvedValueOnce(history([], 42))
-    .mockReturnValueOnce(confirmation.promise)
-    .mockResolvedValueOnce(history([proposed], 43))
-    .mockResolvedValueOnce(history([], 43));
+it('asks the job stop path once for a "stop" message, and again only after a failure other than finished', async () => {
+  const stop = turn({ id: 'turn-2', requestId: 'message-2', seq: 43, message: 'never mind', stopJobId: 'job-1' });
+  const cancels: string[] = [];
+  let cancelStatus = 503;
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/jobs/job-1/cancel') && init?.method === 'POST') {
+      cancels.push(url);
+      const status = cancelStatus;
+      cancelStatus = 409;
+      return Response.json({ error: status === 409 ? 'job_not_active' : 'daemon_unavailable' }, { status });
+    }
+    return history([stop], 43);
+  });
   vi.stubGlobal('fetch', fetchChat);
   const { result } = renderHook(() => useGameConversation(scope));
-  await waitFor(() => expect(result.current.loading).toBe(false));
-  expect(result.current.turns[0]?.proposal).toEqual(proposal);
-
-  await act(async () => {
-    const first = result.current.confirm(proposed.id);
-    const duplicate = result.current.confirm(proposed.id);
-    expect(first).toBe(duplicate);
-    confirmation.resolve(response(queued));
-    await first;
-  });
-  expect(result.current.turns).toEqual([queued]);
-  const posts = fetchChat.mock.calls.filter(([, init]) => init?.method === 'POST');
-  expect(posts).toHaveLength(1);
-  expect(String(posts[0]?.[0])).toMatch(/\/conversation\/messages\/turn-1\/confirm\?branch=main$/u);
+  await waitFor(() => expect(cancels).toHaveLength(1));
+  // The daemon was down: the next read asks again; once the job reports finished, no read asks a third time.
+  await act(() => result.current.reload());
+  await waitFor(() => expect(cancels).toHaveLength(2));
+  await act(() => result.current.reload());
+  await act(() => result.current.reload());
+  expect(cancels).toHaveLength(2);
 });

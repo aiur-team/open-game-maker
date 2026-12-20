@@ -102,6 +102,8 @@ it.each(['editor', 'dock'] as const)(
               proposal: null,
               jobId: null,
               admissionError: null,
+              stopJobId: null,
+              attachments: [],
             };
             resolve(stored);
           };
@@ -159,14 +161,18 @@ it('does not expose a legacy composer while an opted-in draft has no viewer', ()
   expect(api).not.toHaveBeenCalled();
 });
 
-it('opens a confirmed build by ID when it has not appeared in the list', async () => {
+it('opens started work from its working line by ID when it has not appeared in the list', async () => {
   const queued = buildChatJob({ id: 'j_queued', gameId: 'g_1', branchId: 'main' });
   const at = '2026-12-16T11:00:00Z';
   let lookups = 0;
+  // The working line polls the job too; only the lookup a test step arms fails.
+  let failNext = false;
   api.mockImplementation((path: string) => {
     if (path === '/jobs/j_queued') {
       lookups++;
-      return lookups === 1 ? Promise.reject(new ApiError(503, {})) : Promise.resolve(queued);
+      if (!failNext) return Promise.resolve(queued);
+      failNext = false;
+      return Promise.reject(new ApiError(503, {}));
     }
     if (path === `${scope}&after=1`) return Promise.resolve({ messages: [], nextAfter: 1 });
     if (path === `${scope}&after=0`) {
@@ -181,6 +187,8 @@ it('opens a confirmed build by ID when it has not appeared in the list', async (
         proposal: { kind: 'feature', complexity: 2, plan: queued.plan },
         jobId: queued.id,
         admissionError: null,
+        stopJobId: null,
+        attachments: [],
       };
       return Promise.resolve({ messages: [receipt], nextAfter: 1 });
     }
@@ -193,7 +201,9 @@ it('opens a confirmed build by ID when it has not appeared in the list', async (
     queryFn: () => new Promise<typeof queued>((resolve) => (finishModalLookup = resolve)),
   });
   openChat('dock', queryClient);
-  fireEvent.click(await screen.findByRole('button', { name: `Open queued work: ${queued.plan.title}` }));
+  const line = await screen.findByRole('button', { name: /In progress/u });
+  failNext = true;
+  fireEvent.click(line);
   expect(await screen.findByText('The build conversation could not load.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
@@ -202,6 +212,7 @@ it('opens a confirmed build by ID when it has not appeared in the list', async (
 
   // A later background refetch that fails transiently must not tear down the loaded build chat.
   lookups = 0;
+  failNext = true;
   await act(() => queryClient.refetchQueries({ queryKey: conversationJobQueryKey(queued.id) }));
   expect(lookups).toBe(1);
   const dockKey = [...conversationJobQueryKey(queued.id), 'creator', undefined, 'dock'];

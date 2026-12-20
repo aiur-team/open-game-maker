@@ -2,14 +2,15 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 
-import { queryClient } from '../../app/query';
+import type { ChatAttachment } from '@ogm/contracts';
+
 import { ApiError } from '../../lib/api/client';
-import { GlassButton, GlassChatMessage } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
+import { refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
-import { gameJobsQueryKey, myJobsQueryKey } from './jobs';
-import { lostGameConversationAccess, useGameConversation, type GameConversationTurn } from './useGameConversation';
+import { lostGameConversationAccess, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;
@@ -43,32 +44,41 @@ export function GameConversation({
   const conversationId = useId();
   const draftRef = useRef<ComposerElement>(null);
   const [ownerOnly, setOwnerOnly] = useState(false);
-  const { turns, loading, historyError, accessDenied, reload, send, confirm } = useGameConversation({
+  const { turns, loading, historyError, accessDenied, reload, send, upload } = useGameConversation({
     gameId,
     branchId,
     viewerId,
     active,
   });
+  // Local previews of the images being sent, by upload id, until the stored message brings its own.
+  const previews = useRef(new Map<string, string>());
+  const work = useChatWork(turns, viewerId);
+  const working = workingLine(turns, work);
   const lastReply = turns.reduce((latest, { repliedAt }) => (repliedAt && repliedAt > latest ? repliedAt : latest), '');
   useEffect(() => {
     if (lastReply) onReply?.(lastReply);
   }, [lastReply, onReply]);
 
-  const sendMessage = async (text: string, requestId: string) => {
-    if (!text.trim()) return;
+  const uploaded = useRef(new Map<string, ChatAttachment>()).current;
+  const uploadImage = async (_: string, file: File, type: string): Promise<ChatAttachment> => {
+    if (!type.startsWith('image/')) throw new Error('Only images can be attached here');
+    const attachment = await upload(file, type);
+    uploaded.set(attachment.id, attachment);
+    previews.current.set(attachment.id, URL.createObjectURL(file));
+    return attachment;
+  };
+
+  const sendMessage = async (text: string, requestId: string, attachmentIds: readonly string[] = []) => {
+    if (!text.trim() && !attachmentIds.length) return;
     onSent?.();
+    const shown = attachmentIds.map((id) => ({ ...uploaded.get(id)!, url: previews.current.get(id) ?? '' }));
     // Delivery errors leave a retry row. On access errors the composer keeps the unsent draft instead.
-    await send(text, requestId).catch((error: unknown) => {
+    await send(text, requestId, shown).catch((error: unknown) => {
       // Only the game's owner gets agent replies (#3488); everyone else keeps the server's refusal.
       if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
         setOwnerOnly(true);
       if (lostGameConversationAccess(error)) throw error;
     });
-  };
-  const confirmWork = async (turnId: string) => {
-    await confirm(turnId);
-    void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
-    void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(gameId) });
   };
 
   return (
@@ -84,12 +94,11 @@ export function GameConversation({
           maxLength: 16_000,
           draftRef,
           sendDisabled: accessDenied,
-          attachmentsEnabled: 'none',
-          uploadAttachment: () => Promise.reject(new Error('Attachments are unavailable in this conversation')),
-          postText: (_, text) => {
+          uploadAttachment: uploadImage,
+          postText: (_, text, attachmentIds) => {
             // The composer trims its callback value but retains the exact draft until delivery finishes.
             const original = draftRef.current?.value;
-            return sendMessage(original?.trim() === text ? original : text, crypto.randomUUID());
+            return sendMessage(original?.trim() === text ? original : text, crypto.randomUUID(), attachmentIds);
           },
         }}
       >
@@ -111,89 +120,63 @@ export function GameConversation({
             {OWNER_ONLY_CHAT}
           </GlassChatMessage>
         )}
-        {turns.map((turn) => (
-          <Fragment key={turn.requestId}>
-            <GlassChatMessage tone="self" className="build-chat-row text creator">
-              <p>{turn.message}</p>
-            </GlassChatMessage>
-            {turn.delivery === 'sending' && (
-              <p className="build-chat-row progress" role="status">
-                Sending message…
-              </p>
-            )}
-            {turn.delivery === 'failed' && (
-              <GlassChatMessage tone="agent" role="alert">
-                No reply yet.{' '}
-                <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
-                  Retry message
-                </GlassButton>
+        {turns.map((turn) => {
+          const title = turn.proposal?.plan.title ?? '';
+          const result = turn.jobId ? resultLine(work.get(turn.jobId), title) : undefined;
+          return (
+            <Fragment key={turn.requestId}>
+              <GlassChatMessage tone="self" className="build-chat-row text creator">
+                {turn.message.trim() && <p>{turn.message}</p>}
+                {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
               </GlassChatMessage>
-            )}
-            {turn.reply && (
-              <GlassChatMessage tone="agent" className="build-chat-row text agent">
-                <p>{turn.reply}</p>
-              </GlassChatMessage>
-            )}
-            {branchId === 'main' && turn.proposal && (
-              <WorkDecision turn={turn} onConfirm={confirmWork} onOpenJob={onOpenJob} />
-            )}
-          </Fragment>
-        ))}
+              {turn.delivery === 'failed' && (
+                <GlassChatMessage tone="agent" role="alert">
+                  No reply yet.{' '}
+                  <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
+                    Retry message
+                  </GlassButton>
+                </GlassChatMessage>
+              )}
+              {turn.reply && (
+                <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                  <p>{turn.reply}</p>
+                </GlassChatMessage>
+              )}
+              {turn.admissionError && (
+                <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
+                  <p>{refusalLine(turn.admissionError)}</p>
+                </GlassChatMessage>
+              )}
+              {result && (
+                <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                  <p>{result}</p>
+                </GlassChatMessage>
+              )}
+            </Fragment>
+          );
+        })}
+        {working && (
+          <GlassChatStep
+            state="working"
+            live
+            role="status"
+            aria-label={working.title ? `${working.text} ${working.title}` : working.text}
+            onOpen={working.jobId && onOpenJob ? () => onOpenJob(working.jobId!) : undefined}
+          >
+            {working.text}
+          </GlassChatStep>
+        )}
       </Conversation>
     </section>
   );
 }
 
-function WorkDecision({
-  turn,
-  onConfirm,
-  onOpenJob,
-}: {
-  turn: GameConversationTurn;
-  onConfirm(turnId: string): Promise<void>;
-  onOpenJob?(jobId: string): void;
-}) {
-  const [submitting, setSubmitting] = useState(false);
-  const [confirmationError, setConfirmationError] = useState(false);
-  const { id, jobId, proposal, admissionError } = turn;
-  if (!proposal) return null;
-  const title = proposal.plan.title;
-
-  const confirm = async () => {
-    setSubmitting(true);
-    setConfirmationError(false);
-    try {
-      await onConfirm(id);
-    } catch {
-      setConfirmationError(true);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+function Thumbnails({ attachments }: { attachments: readonly ShownAttachment[] }) {
   return (
-    <GlassChatMessage tone="agent" className="build-chat-row text agent">
-      {jobId ? (
-        onOpenJob ? (
-          <GlassButton size="sm" aria-label={`Open queued work: ${title}`} onClick={() => onOpenJob(jobId)}>
-            Queued · {title}
-          </GlassButton>
-        ) : (
-          <p>Queued · {title}</p>
-        )
-      ) : (
-        <>
-          <p>{title}</p>
-          {admissionError ? (
-            <p role="alert">The change could not be queued.</p>
-          ) : (
-            confirmationError && <p role="alert">Queue status is unavailable. Try again.</p>
-          )}
-          <GlassButton size="sm" tone="info" disabled={submitting} onClick={() => void confirm()}>
-            {submitting ? 'Queueing change…' : 'Queue change'}
-          </GlassButton>
-        </>
-      )}
-    </GlassChatMessage>
+    <ul className="build-chat-attachments build-chat-thumbnails">
+      {attachments.map(({ id, name, url }) => (
+        <li key={id}>{url ? <img src={url} alt={name} loading="lazy" /> : <span>{name}</span>}</li>
+      ))}
+    </ul>
   );
 }
