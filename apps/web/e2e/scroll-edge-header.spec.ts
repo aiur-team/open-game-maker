@@ -10,7 +10,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 for (const { name, path, header } of [
   { name: 'New Game Look', path: '/new?test&step=family', header: '.new-game-head' },
-  { name: 'Fonts', path: '/new?test&step=fonts', header: '.new-game-head' },
+  { name: 'Fonts', path: '/new?test&step=fonts', header: '.ngf .top' },
   { name: 'external game', path: '/all/game/g1/source', header: '.external-head' },
 ]) {
   test(`${name} keeps the title and Back above the studio blur`, async ({ page }) => {
@@ -84,7 +84,7 @@ for (const { name, path, header } of [
         await expect(page.locator('.studio-logo')).toBeHidden();
         await page.evaluate(() => window.scrollTo(0, 18));
       } else {
-        const scroll = page.locator(name === 'Fonts' ? '.new-font-sections' : '.new-game-body');
+        const scroll = page.locator(name === 'Fonts' ? '.ngf-body' : '.new-game-body');
         await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
         await scroll.evaluate((el) => (el.scrollTop = 200));
         await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
