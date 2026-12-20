@@ -1,0 +1,239 @@
+import { useEffect, useRef, useState } from 'react';
+import { GlassButton } from '../../components/glass/Glass';
+import {
+  GlassReviewFrame,
+  GlassReviewOrb,
+  GlassReviewOutcome,
+  ReviewGlyph,
+  type ReviewVerdict,
+} from '../../components/glass/GlassReviewCard';
+import { ReviewCardGrid, ReviewPlay } from './ReviewCardMedia';
+import { ReviewCardNote } from './ReviewCardNote';
+import { ReviewCardViewer } from './ReviewCardViewer';
+import {
+  initialReviewDraft,
+  letter,
+  reviewDraftReady,
+  reviewOutcome,
+  type ReviewCardItem,
+  type ReviewCardProps,
+} from './review-card-model';
+export type { ReviewCardDraft, ReviewCardItem, ReviewCardProps } from './review-card-model';
+
+export function ReviewCard(props: ReviewCardProps) {
+  const {
+    title,
+    items,
+    round,
+    answer,
+    onSubmit,
+    collapsed,
+    onToggleCollapsed,
+    pendingCount,
+    actions,
+    onReply,
+    disabled,
+    dictationTarget,
+    playUrl,
+    onPlay,
+    advanceLabel,
+    version,
+  } = props;
+  const [draft, setDraft] = useState(() => initialReviewDraft(props.initialDraft));
+  const dirty = useRef(false);
+  const incomingDraft = JSON.stringify(props.initialDraft);
+  useEffect(() => {
+    if (!dirty.current) setDraft(initialReviewDraft(props.initialDraft));
+  }, [incomingDraft]);
+  const draftChanged = useRef(props.onDraftChange);
+  draftChanged.current = props.onDraftChange;
+  useEffect(() => {
+    if (dirty.current) draftChanged.current?.(draft);
+  }, [draft]);
+  const [viewer, setViewer] = useState<number>();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const active = useRef(false);
+  const currentVersion = useRef(version);
+  currentVersion.current = version;
+  const previousVersion = useRef(version);
+  useEffect(() => {
+    if (previousVersion.current === version) return;
+    previousVersion.current = version;
+    setDraft((current) => ({ ...initialReviewDraft(props.initialDraft), note: current.note }));
+    setViewer(undefined);
+    setError('');
+  }, [version]);
+  const shown = answer ?? draft;
+  const ready = reviewDraftReady(draft);
+  const locked = sending || disabled;
+  const onVote = (id: string, vote: ReviewVerdict) => {
+    if (locked || answer) return;
+    dirty.current = true;
+    setDraft((current) => {
+      const votes = { ...current.votes };
+      if (votes[id] === vote) delete votes[id];
+      else votes[id] = vote;
+      return { ...current, votes };
+    });
+  };
+  const onAgain = () => {
+    dirty.current = true;
+    setDraft((current) => ({ ...current, again: !current.again }));
+  };
+  const onNote = (id: string, note: string) => {
+    dirty.current = true;
+    setDraft((current) => ({ ...current, notes: { ...current.notes, [id]: note } }));
+  };
+  const onRoundNote = (note: string) => {
+    dirty.current = true;
+    setDraft((current) => ({ ...current, note }));
+  };
+  const send = async (advance = false) => {
+    if (active.current || !onSubmit || disabled || answer || (!ready && !advance)) return;
+    const submittedVersion = version;
+    active.current = true;
+    setSending(true);
+    setError('');
+    try {
+      await onSubmit(draft, advance);
+      if (currentVersion.current === submittedVersion) setViewer(undefined);
+    } catch {
+      if (currentVersion.current === submittedVersion) setError('That answer did not send. Try again.');
+    } finally {
+      active.current = false;
+      setSending(false);
+    }
+  };
+  const groups = new Map<string, { items: ReviewCardItem[]; indexes: number[] }>();
+  items.forEach((item, index) => {
+    const key = item.group ?? '';
+    const group = groups.get(key) ?? { items: [], indexes: [] };
+    group.items.push(item);
+    group.indexes.push(index);
+    groups.set(key, group);
+  });
+  const footer =
+    answer || !onSubmit ? null : (
+      <ReviewCardNote
+        label="Review note"
+        value={draft.note}
+        onChange={onRoundNote}
+        dictationTarget={collapsed || viewer !== undefined ? undefined : dictationTarget}
+        again={draft.again}
+        onAgain={onAgain}
+        ready={ready}
+        onSend={() => void send()}
+        disabled={locked || !onSubmit}
+      />
+    );
+  const canAdvance =
+    !draft.again &&
+    !draft.note.trim() &&
+    Object.values(draft.votes).every((vote) => vote === 'up') &&
+    !Object.values(draft.notes).some((note) => note.trim());
+  const headerActions = (
+    <>
+      {actions}
+      {answer && onReply && (
+        <GlassReviewOrb aria-label="Reply to this review" onClick={() => onReply()}>
+          <ReviewGlyph name="reply" />
+        </GlassReviewOrb>
+      )}
+      {onToggleCollapsed && (
+        <GlassReviewOrb
+          className="fold"
+          aria-label={collapsed ? 'Open review' : 'Collapse review'}
+          aria-expanded={!collapsed}
+          onClick={onToggleCollapsed}
+        >
+          <ReviewGlyph name="fold" />
+          {pendingCount !== undefined && pendingCount > 1 && (
+            <span className="dot" role="img" aria-label={`${pendingCount} requests`}>
+              {pendingCount}
+            </span>
+          )}
+        </GlassReviewOrb>
+      )}
+    </>
+  );
+  return (
+    <>
+      <GlassReviewFrame
+        title={title}
+        heading={
+          answer ? (
+            <>
+              <GlassReviewOutcome verdict={props.outcome ?? reviewOutcome(answer)} />
+              {answer.again && (
+                <span className="pill you" role="img" aria-label="Another round asked for">
+                  <ReviewGlyph name="recycle" size={14} />
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="pill you">{round ? `Round ${round}` : 'Needs you'}</span>
+          )
+        }
+        actions={headerActions}
+        covered={viewer !== undefined}
+        collapsed={collapsed}
+        answered={!!answer}
+      >
+        {[...groups.entries()].map(([group, contents]) => (
+          <section key={group} aria-label={group || 'Review options'}>
+            <ReviewCardGrid
+              {...contents}
+              draft={shown}
+              answered={!!answer || !onSubmit}
+              disabled={locked}
+              onOpen={setViewer}
+              onPick={(id) => onVote(id, 'up')}
+            />
+          </section>
+        ))}
+        {answer && (
+          <>
+            {items.map(
+              (item, index) =>
+                answer.notes[item.id] && (
+                  <div className="rv-said" key={item.id}>
+                    <span className="k">{letter(index)}</span>
+                    {answer.notes[item.id]}
+                  </div>
+                ),
+            )}
+            {answer.note && <div className="rv-said">{answer.note}</div>}
+          </>
+        )}
+        {(footer || playUrl || onPlay) && (
+          <div className="rv-bt">
+            {(playUrl || onPlay) && <ReviewPlay url={playUrl} onPlay={onPlay} />} {footer}
+          </div>
+        )}
+        {!answer && advanceLabel && (
+          <GlassButton size="sm" disabled={locked || !canAdvance} onClick={() => void send(true)}>
+            {advanceLabel}
+          </GlassButton>
+        )}
+        {props.children}
+        {(props.error || error) && <p role="alert">{props.error || error}</p>}
+      </GlassReviewFrame>
+      {viewer !== undefined && items[viewer] && (
+        <ReviewCardViewer
+          index={viewer}
+          props={{ ...props, error: props.error || error }}
+          draft={shown}
+          locked={!!locked || !onSubmit}
+          ready={ready}
+          onClose={() => setViewer(undefined)}
+          onStep={setViewer}
+          onVote={onVote}
+          onNote={onNote}
+          onAgain={onAgain}
+          onSend={() => void send()}
+        />
+      )}
+    </>
+  );
+}

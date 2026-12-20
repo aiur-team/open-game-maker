@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import { GlassOrb, GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
+import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
 import { Icon } from '../../components/Icon';
 import './ticket-chat.css';
 
@@ -11,21 +12,25 @@ import './ticket-chat.css';
 export function TicketChatHeader({
   title,
   titleId,
+  accessibleTitle,
   percent,
   image,
   conversationUrl,
   conversationSlot = false,
   issueUrl,
+  requestsElsewhere,
   onBack,
 }: {
   title: string;
   titleId?: string;
+  accessibleTitle?: string;
   percent?: number;
   image?: string;
   conversationUrl?: string;
   /** Keep the conversation orb's place with nothing in it: the Edit pane is that conversation. */
   conversationSlot?: boolean;
   issueUrl?: string;
+  requestsElsewhere?: number;
   onBack(): void;
 }) {
   const issue = issueUrl && /^https?:\/\//iu.test(issueUrl) ? issueUrl : undefined;
@@ -40,13 +45,14 @@ export function TicketChatHeader({
       </GlassOrb>
       <div className="ticket-chat-title ticket-title request-card">
         <div className="wk-t">
-          <h2 id={titleId} className="h3 t">
+          <h2 id={titleId} className="h3 t" aria-label={accessibleTitle}>
             {title}
           </h2>
           {percent !== undefined && <b className="num">{percent}%</b>}
         </div>
         {percent !== undefined && <GlassProgress className="bar thin" value={percent} label="Ticket progress" />}
       </div>
+      {requestsElsewhere !== undefined && <GlassReviewMenuLink count={requestsElsewhere} compact />}
       {conversationUrl && (
         <a
           className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm"

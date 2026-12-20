@@ -15,6 +15,7 @@ import { Link, matchPath, useLocation, useNavigate } from 'react-router';
 import { JOB_STAGE_WORDS, type MemberJob, type QuestionSession as QueuedSession } from '@ogm/contracts/browser';
 
 import { Icon } from '../components/Icon';
+import { editorRequestEntry } from '../features/game-menu/EditorRequestEntry';
 import {
   CatalogueIcon,
   GlassActivityBanner,
@@ -245,7 +246,7 @@ export function StudioMenu() {
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
   const menuBadge = gameId
-    ? taskFeed.tasks.filter(({ identity }) => identity.source === 'game' && identity.game_id === gameId).length
+    ? taskFeed.tasks.filter(({ identity }) => identity.source !== 'game' || identity.game_id !== gameId).length
     : taskFeed.tasks.length;
   const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
@@ -270,9 +271,8 @@ export function StudioMenu() {
   const taskReviews = taskRows.reviews.filter((review) => !gameId || review.gameId === gameId);
   const editCards = reviewCards(taskReviews, taskCommands, []);
   const editDecisions = taskDecisions;
-  const editBadge = editCards.length + editDecisions.length;
   // Play mode carries no tickets or agent context, so the button shows no count over a game.
-  const badge = canCreate ? (isEdit ? editBadge : isGameView ? 0 : menuBadge) : 0;
+  const badge = canCreate ? (isGameView && !isEdit ? 0 : menuBadge) : 0;
   const menuProgress = canCreate && (!isGameView || isEdit) ? menuBuildProgress(workers, visibleBuilds) : undefined;
   const threadCommands = useMemo(
     // In a game, that game's Commands and the core's; on the library, all of them.
@@ -896,7 +896,7 @@ export function StudioMenu() {
       {badge > 0 || menuProgress !== undefined ? (
         <span id="studio-menu-requests" className="sr">
           {[
-            badge > 0 ? `${badge} ${badge === 1 ? 'task' : 'tasks'} open` : '',
+            badge > 0 ? `${badge} ${badge === 1 ? 'request' : 'requests'} open` : '',
             menuProgress !== undefined ? `${menuProgress}% build progress` : '',
           ]
             .filter(Boolean)
@@ -978,7 +978,7 @@ export function StudioMenu() {
           open={open || suspendEditorMenu}
           suspended={suspendEditorMenu}
           onClose={close}
-          reviewsEntry={open && canCreate ? reviewEntry : undefined}
+          reviewsEntry={editorRequestEntry(open && canCreate, badge, close, reviewEntry)}
           cards={editCards}
           sessions={[]}
           decisions={editDecisions}

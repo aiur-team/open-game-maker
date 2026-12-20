@@ -53,6 +53,15 @@ export function TaskReviewRow({
   const swiping = shared.swipe?.key === card.key;
   return (
     <GlassTaskCard
+      optionCount={
+        'command' in card && !('source' in card.command) && card.command.report
+          ? undefined
+          : 'command' in card
+            ? card.command.options.length
+            : 'review' in card
+              ? 1
+              : 0
+      }
       selected={selected || shared.scope === 'chat'}
       data-decision-pending={!shared.readOnlyReviewGames.includes(gameId) ? '' : undefined}
       data-task-row-key={card.key}

@@ -132,8 +132,9 @@ it('opens a game ticket in the board’s desktop window with its phases and neig
   expect(await within(dialog).findByText('Working')).toHaveClass('pill', 'work');
   expect(await within(dialog).findByText('Wave 2')).toBeVisible();
   expect(within(dialog).getByText('~4 h')).toBeVisible();
-  expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
   expect(within(dialog).getByRole('link', { name: 'Pull request 2168' })).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Forest road/ }));
+  expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
   const phases = within(within(dialog).getByRole('list', { name: 'Work phases' })).getAllByRole('listitem');
   expect(phases.map((phase) => [phase.className, phase.textContent])).toEqual([
     ['done', 'Mock'],
@@ -155,10 +156,13 @@ it('asks the open decision last in the thread and carries its note into the revi
     screen.getByText('Round 2 is up.').compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   fireEvent.change(within(ask).getByRole('textbox', { name: 'Review note' }), { target: { value: 'More trees' } });
-  fireEvent.click(within(ask).getByRole('button', { name: 'Choose B: Tight' }));
-  expect(within(ask).getByRole('button', { name: 'Choose B: Tight' })).toHaveAttribute('aria-pressed', 'true');
-  const review = screen.getByRole('dialog', { name: 'Needs Review' });
-  expect(within(review).getByDisplayValue('More trees')).toBeVisible();
+  fireEvent.click(within(ask).getByRole('button', { name: 'B, thumbs up' }));
+  expect(within(ask).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(ask).getByDisplayValue('More trees')).toBeVisible();
+  fireEvent.click(within(ask).getByRole('button', { name: 'Collapse review' }));
+  expect(within(ask).getByRole('button', { name: 'Open review' })).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(within(ask).getByRole('button', { name: 'Open review' }));
+  expect(within(ask).getByDisplayValue('More trees')).toBeVisible();
 });
 
 it('keeps the thread and a half-written note when a chat refresh fails', async () => {

@@ -46,7 +46,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
 | Workflow progress: one request's stages and parallel lanes | [WorkflowProgress](../ux-canvas/project/WorkflowProgress.dc.html) | partial | Ticket tab reads scoped Aiur workflow state; review-gate links await an authoritative card association. | #2954; with #2159 |
 | Visual updates with capture time (pass 2, awaiting review) | [VisualUpdates](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VisualUpdates) | future | none | #1663 |
-| Chat with an embedded review (pass 2, awaiting review) | [ChatReviews](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ChatReviews) | future | TicketConversation, review sheet | #1663; #1426 |
+| Review in every location | #2956 round 2, approved 2026-12-20 | shared | TicketConversation, ticket tab, Requests across games and in the editor | #2956 |
 | Tasks scopes: this chat, one game, all games by section (pass 2, awaiting review) | [TasksScopeChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeChat), [TasksScopeGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeGame), [TasksScopeAll](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeAll) | future | NeedsYou (one list today) | #1663; #1426, #2191 |
 | Settings | [Settings](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Settings) | existing | `/settings` | #1421 |
 | Minerals + Gas | [Resources](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Resources) | Monday | `/settings/energy` EnergyScreen | #1421, #1429, #1414 |
@@ -127,11 +127,11 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 
 **Dusk Helm Arena.** Hero in the centre at the isometric camera. Spawn palette (goblin, skeleton, cave goblin, boss; real SmallScaleInt sprites from the game's packs) with a placed-count badge, count (1/3/5) and placement (near hero / ring), Clear all, enemy AI on/off, class swap (knight, archer, wizard) and weapon, combat sliders (damage, knockback, hit-stop, attack speed, aggression), quick look (HD-2D preset; pixel filter and 2D/3D mix in Visuals).
 
-## Chat pane: Reviews tab (Kevin 2026-11-27)
-The agent chat pane has two tabs, **Chat** and **Reviews**.
-- **Reviews** shows only that conversation's or agent's review cards, using the same card component as the cross-ticket review index.
-- It orders newest at the bottom and scrolls up for history, like the chat.
-- Review decisions also stay inline in the chat log.
+## Chat and Requests (Kevin 2026-12-20)
+
+The ticket pane has Messages and Ticket tabs. An open request stays fixed at the bottom of Messages. Collapse it to reveal the composer. The Ticket tab lists the task and its requests, including past answers with a Show in chat action. Replies to requests and agent messages retain a quoted source.
+
+The game editor shows requests for the game. The game-select menu gives access to all requests, grouped by game. Both share the expanded review card and show waiting counts. Requests outside the current context contribute to the menu count. An open request does not pause agent work unless the agent is blocked on it.
 
 ## Approved and pending designs (2026-12-08)
 

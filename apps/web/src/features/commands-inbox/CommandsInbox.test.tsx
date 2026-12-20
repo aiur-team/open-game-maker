@@ -108,11 +108,11 @@ describe('CommandsInbox', () => {
     commands = [review];
     const { client } = renderInbox();
     fireEvent.change(await screen.findByLabelText('Note (optional)'), { target: { value: 'First note' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for another round' }));
     const next = { commands: [{ ...review, version: review.version + 1 }] };
     act(() => client.setQueryData(['game-commands', 'g_1', 'u_1', 's_1'], next));
     await waitFor(() => expect(screen.getByLabelText('Note (optional)')).toHaveValue(''));
-    expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Ask for another round' })).toHaveAttribute('aria-pressed', 'false');
   });
   it('shows nothing when the game has no open Commands', async () => {
     commands = [];

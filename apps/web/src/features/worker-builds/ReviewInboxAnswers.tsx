@@ -1,4 +1,4 @@
-import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { ReviewHistoryRow } from './ReviewCommandCard';
 import {
   choiceLabel,
   commandChoice,
@@ -137,7 +137,7 @@ export function ReviewInboxAnswers({
                 ? commandChoice(sent.command, sent.review.likes, sent.review.likes[0]!)
                 : undefined);
         return (
-          <AnsweredReviewCard
+          <ReviewHistoryRow
             key={entry.key}
             title={title}
             summary={answer}

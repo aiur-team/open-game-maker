@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import {
   commandSource,
   liveCommandForLedger,
@@ -11,7 +11,9 @@ import {
 } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { InboxCommand } from './InboxCommand';
-import type { CommandReviewCard } from './CommandReviewCard';
+import { ReviewDialog } from './ReviewDialog';
+import { requestRowActions } from './request-row-actions';
+import type { ReviewCommandCard } from './ReviewCommandCard';
 import { sameDecisionLineage } from './useHistorySending';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
@@ -25,7 +27,7 @@ import {
   sentSummary,
 } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
-import { commandMediaPath, roundMediaPath } from './task-media-path';
+import { commandMediaPath, roundMediaPath, missingReviewPaths } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
 import { linkedReviewProps, type WorkerReview } from './useWorkerReviews';
@@ -59,6 +61,8 @@ export function ReviewInbox({
   initialChoice,
   initialTarget,
   embedded = false,
+  inline = false,
+  allGames = false,
   onBusyChange,
   onCurrentChange,
   creatorId,
@@ -76,14 +80,16 @@ export function ReviewInbox({
   incomplete?: boolean;
   initialReview?: WorkerReview;
   initialCommand?: ReviewCommand;
-  initialChoice?: ComponentProps<typeof CommandReviewCard>['initialChoice'];
+  initialChoice?: ComponentProps<typeof ReviewCommandCard>['initialChoice'];
   initialTarget?: ReviewTarget;
   embedded?: boolean;
+  inline?: boolean;
+  allGames?: boolean;
   onBusyChange?(busy: boolean): void;
   onCurrentChange?(review?: WorkerReview, command?: ReviewCommand, target?: ReviewTarget): void;
   creatorId?: string;
   answerScope?: AnsweredScope;
-  onCommandSend?(command: ReviewCommand): ComponentProps<typeof CommandReviewCard>['onSend'];
+  onCommandSend?(command: ReviewCommand): ComponentProps<typeof ReviewCommandCard>['onSend'];
   onHistoryAnswered?(review: SentReview): void;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
@@ -122,22 +128,7 @@ export function ReviewInbox({
     })),
   ];
   const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
-  const missingPaths = [
-    ...pendingReviews.flatMap((review) =>
-      !readOnlyReviewGames.includes(review.gameId) &&
-      review.kind === 'round' &&
-      review.round.track !== 'prototype-publish' &&
-      review.round.buildId !== `live-${review.round.id}` &&
-      ((!review.round.media.some((item) => item.role !== 'target') && !review.round.buildId) ||
-        Boolean(review.round.buildId))
-        ? [roundMediaPath(review, Boolean(review.round.buildId))]
-        : [],
-    ),
-    ...pendingCommands.flatMap((item) =>
-      readOnlyReviewGames.includes(commandSource(item)) || hasReviewMedia(item) ? [] : [commandMediaPath(item)],
-    ),
-    ...pendingTargets.map(targetPath),
-  ];
+  const missingPaths = missingReviewPaths(pendingReviews, pendingCommands, pendingTargets, readOnlyReviewGames);
   const missing = useMissingMedia(missingPaths);
   const missingStatus = (path: string) => (
     <MissingMediaStatus status={missing.statuses[path]} onRetry={() => missing.retry(path)} />
@@ -181,7 +172,7 @@ export function ReviewInbox({
   useEffect(() => {
     if (!activeKey && !savedCommand && !sessionSavedCommand && queue.length) show(queue[0]);
   });
-  const queueControls = (
+  const queueControls = inline ? null : (
     <div className="worker-review-queue">
       <p aria-live="polite">{queue.length} left</p>
       {(queue.length > 1 || (activeKey && !queue.some((entry) => entry.key === activeKey))) && (
@@ -191,7 +182,7 @@ export function ReviewInbox({
       )}
     </div>
   );
-  const collapsedAnswers = (
+  const collapsedAnswers = inline ? null : (
     <ReviewInboxAnswers answerRows={answerRows} sessionAnsweredCommands={sessionAnsweredCommands} onShow={show} />
   );
   useEffect(() => {
@@ -259,10 +250,20 @@ export function ReviewInbox({
       <TicketConversation ticket={conversation} creatorId={creatorId} onClose={() => setConversation(undefined)} />
     );
   }
+  const { actions, jumpBar } = requestRowActions({
+    inline,
+    allGames,
+    command,
+    current,
+    busy,
+    onClose,
+    setConversation,
+  });
   if (target) {
     return (
       <ReviewDialog
         embedded={embedded}
+        inline={inline}
         title="Needs Review"
         className="build-review-dialog"
         backdropClassName="job-conversation-backdrop"
@@ -285,6 +286,7 @@ export function ReviewInbox({
     return (
       <ReviewDialog
         embedded={embedded}
+        inline={inline}
         title="Bug report"
         className="build-review-dialog report-review-dialog"
         onClose={closeWhenIdle}
@@ -311,6 +313,7 @@ export function ReviewInbox({
     return (
       <ReviewDialog
         embedded={embedded}
+        inline={inline}
         title="Needs Review"
         className="build-review-dialog"
         backdropClassName="job-conversation-backdrop"
@@ -338,6 +341,7 @@ export function ReviewInbox({
     return (
       <ReviewDialog
         embedded={embedded}
+        inline={inline}
         title="Needs Review"
         className="decision-deck build-review-dialog"
         backdropClassName="job-conversation-backdrop"
@@ -345,9 +349,12 @@ export function ReviewInbox({
           if (!busy) onClose();
         }}
       >
-        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={busy} onClick={onClose}>
-          <Icon name="close" />
-        </GlassOrb>
+        {!inline && (
+          <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={busy} onClick={onClose}>
+            <Icon name="close" />
+          </GlassOrb>
+        )}
+        {jumpBar}
         <div className="decision-deck-body">
           {queueControls}
           {collapsedAnswers}
@@ -361,6 +368,7 @@ export function ReviewInbox({
             onLedgerPending={onHistoryAnswered ? undefined : (review) => rememberCommand(command, review, true)}
             key={commandLineageKey(command)}
             command={command}
+            actions={actions}
             initialChoice={initialChoice}
             onSend={onCommandSend?.(command)}
             keepCurrent={Boolean(onHistoryAnswered)}
@@ -380,7 +388,8 @@ export function ReviewInbox({
               } else {
                 rememberCommand(command, review);
                 const target = commandConversation(command, review, answerScope?.sessionId);
-                if (target) setConversation(target);
+                if (target && !inline) setConversation(target);
+                else if (inline) onClose();
               }
             }}
           />
@@ -392,6 +401,7 @@ export function ReviewInbox({
     return (
       <ReviewDialog
         embedded={embedded}
+        inline={inline}
         title="Needs Review"
         className="decision-deck build-review-dialog"
         backdropClassName="job-conversation-backdrop"
@@ -432,11 +442,13 @@ export function ReviewInbox({
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
     setAnsweredTickets((previous) => new Set(previous).add(`${current.gameId}:${ticket}`));
-    setConversation(reviewConversation(current, decisionChoice, answerScope?.sessionId, creatorId));
+    if (inline) onClose();
+    else setConversation(reviewConversation(current, decisionChoice, answerScope?.sessionId, creatorId));
   };
   return (
     <ReviewDialog
       embedded={embedded}
+      inline={inline}
       title="Needs Review"
       className="decision-deck build-review-dialog"
       backdropClassName="job-conversation-backdrop"
@@ -444,9 +456,12 @@ export function ReviewInbox({
         if (!sending) onClose();
       }}
     >
-      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={sending} onClick={onClose}>
-        <Icon name="close" />
-      </GlassOrb>
+      {!inline && (
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={sending} onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
+      )}
+      {jumpBar}
       <div className="decision-deck-body">
         {queueControls}
         {collapsedAnswers}
@@ -466,6 +481,7 @@ export function ReviewInbox({
               gameId={current.gameId}
               {...linkedReviewProps(current, creatorId)}
               round={current.round}
+              actions={actions}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
               swipe
@@ -484,6 +500,7 @@ export function ReviewInbox({
               gameId={current.gameId}
               {...linkedReviewProps(current, creatorId)}
               preview={current.preview}
+              actions={actions}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
               swipe
@@ -516,65 +533,5 @@ function ReportUnavailable({ onClose }: { onClose(): void }) {
       </GlassOrb>
       <p role="alert">This report could not be loaded.</p>
     </>
-  );
-}
-
-function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog> & { embedded: boolean }) {
-  const detail = useRef<HTMLElement>(null);
-  const wideViewport = () => window.innerWidth >= 900 && window.innerWidth > window.innerHeight;
-  const [wide, setWide] = useState(wideViewport);
-  useEffect(() => {
-    if (!embedded) return;
-    detail.current?.focus();
-  }, [embedded]);
-  useEffect(() => {
-    if (!embedded) return;
-    const resize = () => setWide(wideViewport());
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, [embedded]);
-  if (!embedded) return <GlassDialog {...props} className={`conversation-dialog ${props.className ?? ''}`} />;
-  return (
-    <section
-      ref={detail}
-      role="dialog"
-      aria-modal={!wide}
-      aria-label={typeof props.title === 'string' ? props.title : 'Review'}
-      className={`studio-review-detail job-conversation-dialog ${props.className ?? ''}`}
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          props.onClose();
-        } else if (event.key === 'Tab' && !wide) {
-          const focusable = [
-            ...(detail.current?.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-            ) ?? []),
-          ];
-          const first = focusable[0];
-          const last = focusable.at(-1);
-          if (!first || !last) {
-            event.preventDefault();
-            detail.current?.focus();
-          } else if (
-            event.shiftKey &&
-            (document.activeElement === first || document.activeElement === detail.current)
-          ) {
-            event.preventDefault();
-            last.focus();
-          } else if (
-            !event.shiftKey &&
-            (document.activeElement === last || document.activeElement === detail.current)
-          ) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
-      }}
-    >
-      {props.renderHeading ? null : <h2>{props.title}</h2>}
-      {props.children}
-    </section>
   );
 }

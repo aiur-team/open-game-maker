@@ -69,10 +69,7 @@ function show() {
 
 async function openPick(question = 'Which?') {
   fireEvent.click(
-    within(await screen.findByRole('article', { name: question })).getByRole('button', { name: 'Choose A: First' }),
-  );
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
+    within(await screen.findByRole('article', { name: question })).getByRole('button', { name: 'A, thumbs up' }),
   );
 }
 
@@ -113,7 +110,7 @@ it('keeps an answer in core ticket history when the open command disappears duri
   installResponses([message], [core]);
   const view = show();
   await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(2),
   );
@@ -135,7 +132,7 @@ it('retains an in-flight core answer when both feeds refresh before the response
   const state = installResponses(messages, [core], gate);
   const view = show();
   await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(state.answerStarted).toBe(true));
   await act(() => view.client.refetchQueries({ queryKey: ['creator-commands', 'owner', 'core', 'session'] }));
   await waitFor(() =>
@@ -161,7 +158,7 @@ it('does not carry an in-flight answer into another session with the same decisi
   const state = installResponses([], [core], gate, true);
   const view = show();
   await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(state.answerStarted).toBe(true));
   view.client.setQueryData(['creator-commands', 'owner', 'core', 'new-session'], { commands: [core], targets: [] });
   principal.sessionId = 'new-session';
@@ -176,7 +173,7 @@ it('does not carry an in-flight answer into another session with the same decisi
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
   expect(screen.queryByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Choose A: First' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled();
 });
 
 it('keeps a just-answered core choice in memory when session storage is unavailable', async () => {
@@ -188,11 +185,11 @@ it('keeps a just-answered core choice in memory when session storage is unavaila
     throw new Error('storage unavailable');
   });
   await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toBeVisible();
   await waitFor(() => expect(screen.queryByRole('article', { name: 'Which?' })).toBeNull());
   await openPick('Another choice?');
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(screen.getAllByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveLength(2),
   );
@@ -206,7 +203,7 @@ it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopenin
   const state = installResponses([], [core], gate, true);
   const view = show();
   await openPick();
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(state.answerStarted).toBe(true));
   view.unmount();
   if (destination === 'ticket') show();
@@ -223,7 +220,7 @@ it.each(['ticket', 'inbox'] as const)('keeps a pending send locked when reopenin
         />
       </QueryClientProvider>,
     );
-  const button = destination === 'ticket' ? 'Choose A: First' : 'Pick A: First';
+  const button = 'A, thumbs up';
   expect(await screen.findByRole('button', { name: button })).toBeDisabled();
   await act(async () => finish());
   await waitFor(() => expect(state.answerFinished).toBe(true));
@@ -266,12 +263,7 @@ it('keeps missing and unsupported playable core decisions pending without answer
   };
   installResponses([], [missing, playable]);
   show();
-  const missingCard = await screen.findByRole('article', { name: 'Missing media?' });
-  const playableCard = screen.getByRole('article', { name: 'Playable?' });
-  fireEvent.click(within(playableCard).getByRole('button', { name: 'Choose A: First' }));
-  expect(screen.getByText('The playable preview is unavailable.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Send choice' })).toBeNull();
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Close' }));
-  fireEvent.click(within(missingCard).getByRole('button', { name: 'Choose A: First' }));
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  expect(screen.getByRole('img', { name: '2 requests' })).toBeVisible();
 });

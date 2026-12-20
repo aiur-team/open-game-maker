@@ -81,11 +81,8 @@ it.each([false, true])(
   'does not reopen a just-answered decision while the command feed is stale (ledger pending: %s)',
   async (ledgerPending) => {
     const view = show({ commands: [command], ledgerPending });
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
     await waitFor(() =>
       expect(readSessionCommands(scopedAnswerKey('owner', 'session'))).toMatchObject([
         { command: { decision_id: 'd', version: 2 }, review: { choice: 'Picked First' } },
@@ -174,9 +171,9 @@ it.each([false, true])(
     await waitFor(() =>
       expect(client.getQueryState(['ticket-review-history', 'owner', 'g', '12'])?.status).toBe('success'),
     );
-    const picked = await screen.findByText('Looks right', { selector: '.pill.done' });
+    const picked = await screen.findByRole('img', { name: /thumbs up/i });
     expect(picked.closest('.past')).toHaveTextContent('Review the forest');
-    expect(screen.getAllByText('Looks right', { selector: '.pill.done' })).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: /thumbs up/i })).toHaveLength(1);
   },
 );
 
@@ -210,7 +207,7 @@ it('keeps an answered round after reopening when an older ledger entry reused it
     ],
   });
   expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
-  expect((await screen.findByText('Looks right', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+  expect((await screen.findByRole('img', { name: /thumbs up/i })).closest('.past')).toHaveTextContent(
     'Review the forest',
   );
 });
@@ -262,14 +259,14 @@ it('does not carry a recent round choice into a different session', async () => 
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Looks right', { selector: '.pill.done' })).toBeVisible();
+  expect(await screen.findByRole('img', { name: /thumbs up/i })).toBeVisible();
   principal.sessionId = 'new-session';
   view.rerender(
     <QueryClientProvider client={client}>
       <TicketConversation ticket={ticket} creatorId="owner" onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.queryByText('Looks right', { selector: '.pill.done' })).toBeNull();
+  expect(screen.queryByRole('img', { name: /thumbs up/i })).toBeNull();
 });
 
 it('shows a directly answered round in history while the history refresh catches up', async () => {
@@ -281,8 +278,9 @@ it('shows a directly answered round in history while the history refresh catches
     },
   ];
   show({});
-  fireEvent.click(await screen.findByRole('button', { name: 'Looks right' }));
-  expect((await screen.findByText('Looks right', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect((await screen.findByRole('img', { name: /thumbs up/i })).closest('.past')).toHaveTextContent(
     'Review the forest',
   );
 });
@@ -385,7 +383,7 @@ it('keeps a recent round choice when an older ledger row reused its decision ID'
     </QueryClientProvider>,
   );
   expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
-  expect((await screen.findByText('Looks right', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+  expect((await screen.findByRole('img', { name: /thumbs up/i })).closest('.past')).toHaveTextContent(
     'Review the forest',
   );
 });
@@ -419,15 +417,12 @@ it('does not hide an open decision because a different ticket used its ID', asyn
   expect(screen.queryByText('First', { selector: '.pill.done' })).toBeNull();
 });
 
-it('opens the existing review dialog on the option selected in the chat card', async () => {
+it('sends the option selected directly in the chat card', async () => {
   show({ commands: [command] });
-  const choice = await screen.findByRole('button', { name: 'Choose B: Second' });
-  expect(choice).toHaveClass('choice');
+  const choice = await screen.findByRole('button', { name: 'B, thumbs up' });
   fireEvent.click(choice);
-  const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
-  expect(within(dialog).getByRole('button', { name: 'Pick B: Second' })).toBeVisible();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Pick B: Second' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  expect(choice).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByText('Second', { selector: '.pill.done' })).toBeVisible();
 });
 

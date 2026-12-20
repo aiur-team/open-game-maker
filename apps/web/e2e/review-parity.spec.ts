@@ -454,3 +454,33 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 async function json(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
+
+test('library and editor requests expand the same review card on a phone', async ({ page }) => {
+  await install(page);
+  const menu = page.getByRole('button', { name: 'Menu', exact: true }).first();
+  await menu.click();
+  await page.getByRole('button', { name: /Requests, \d+ open/ }).click();
+  const list = page.getByRole('dialog', { name: 'Tasks' });
+  await expect(list.getByRole('region', { name: 'Moon Vault' })).toContainText('Which HUD font');
+  await list.getByRole('button', { name: /^Which HUD font/ }).click();
+  const card = list.locator('[data-review-card]');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('button', { name: 'Open A: Serif' })).toBeVisible();
+  const footprint = await card.locator('.rv-ab .cell').count();
+  expect(footprint).toBe(3);
+  await expect(card.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
+  await card.getByRole('button', { name: 'A, thumbs up' }).click();
+  await expect(card.getByRole('button', { name: 'Send review' })).toBeVisible();
+  expect((await card.getByRole('button', { name: 'A, thumbs up' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await card.getByRole('button', { name: 'Collapse' }).click();
+  await expect(card).toHaveCount(0);
+  await page.goto(`/g/${gameId}?mode=edit`);
+  await menu.click();
+  await page.getByRole('button', { name: /Requests, \d+ open/ }).click();
+  await expect(list.getByText('Which clone variants keep the pack look?')).toHaveCount(0);
+  await list.getByRole('button', { name: /^Which HUD font/ }).click();
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('.rv-ab .cell')).toHaveCount(footprint);
+  await expect(card.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Show in chat' })).toBeVisible();
+});

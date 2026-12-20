@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
@@ -8,10 +8,9 @@ import { answerCommand } from '../../features/commands-inbox/commands';
 import { queryClient } from '../../app/query';
 import { mountGameFrame } from '../../features/editor/frame';
 import { api } from '../../lib/api/client';
-import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton, GlassStatus } from '../../components/glass';
-import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
-import { RoundMedia } from './RoundMedia';
+import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
+import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
+import { legacyRoundAnswer, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
 import type { Round } from './RoundReviews';
 
@@ -82,6 +81,10 @@ export function PreviewCard({
   readOnly = false,
   creatorId,
   taskCommand,
+  actions,
+  collapsed,
+  onToggleCollapsed,
+  pendingCount,
 }: {
   gameId: string;
   preview: Preview;
@@ -93,17 +96,21 @@ export function PreviewCard({
   readOnly?: boolean;
   creatorId?: string;
   taskCommand?: CreatorCommand;
+  actions?: ReactNode;
+  collapsed?: boolean;
+  onToggleCollapsed?(): void;
+  pendingCount?: number;
 }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [note, setNote] = useState('');
-  const [reReview, setReReview] = useState(false);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [saved, setSaved] = useState<ReviewCardDraft>();
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
     taskCommand ? '' : (preview.pendingMessage ?? ''),
   );
   const pendingNote = pending?.[2] ?? '';
   const suffix = /\n?Re-review: (required|unchecked; use discretion)\.$/u.exec(pendingNote);
-  const actualNote = pending ? (suffix ? pendingNote.slice(0, suffix.index) : pendingNote) : note;
-  const actualReReview = pending ? suffix?.[1] === 'required' : reReview;
+  const actualNote = suffix ? pendingNote.slice(0, suffix.index) : pendingNote;
+  const actualReReview = suffix?.[1] === 'required';
   const swipeControls = swipe && !pending;
   const [frameError, setFrameError] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -165,7 +172,7 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: key(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
-      onAnswered?.(variables.verdict === 'looks right' ? 'Looks right' : 'Needs work');
+      onAnswered?.(variables.verdict === 'looks right' ? 'Approved' : 'Needs changes');
     },
     onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
   });
@@ -180,11 +187,11 @@ export function PreviewCard({
     retry: false,
   });
   useEffect(() => {
-    if (!container.current || !design.data || !gate.checked) return;
+    if (!container || !design.data || !gate.checked) return;
     setFrameReady(false);
     setFrameError(false);
     const frame = mountGameFrame({
-      container: container.current,
+      container,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId,
       buildId: preview.buildId,
@@ -199,34 +206,47 @@ export function PreviewCard({
       },
     });
     return () => frame.dispose();
-  }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
-  const content = (
-    <>
-      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
-      <RoundMedia
-        media={media}
-        playable={
-          <div
-            className="review-deck-playable"
-            data-qa-preview-state={
-              design.isError || gate.failed || frameError
-                ? 'error'
-                : gate.pending || (gate.checked && !frameReady)
-                  ? 'loading'
-                  : gate.checked
-                    ? 'ready'
-                    : 'unchecked'
-            }
-          >
-            <div className="review-deck-playable-frame" ref={container} />
-            {!gate.checked && !design.isError ? <p role="status">Not checked on iPhone</p> : null}
-            {frameError || design.isError ? <p role="status">The game did not load.</p> : null}
-          </div>
-        }
-      />
-      {preview.question ? <p>{preview.question}</p> : null}
-    </>
+  }, [container, design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
+  const playable = (
+    <div
+      className="review-deck-playable"
+      data-qa-preview-state={
+        design.isError || gate.failed || frameError
+          ? 'error'
+          : gate.pending || (gate.checked && !frameReady)
+            ? 'loading'
+            : gate.checked
+              ? 'ready'
+              : 'unchecked'
+      }
+    >
+      <div className="review-deck-playable-frame" ref={setContainer} />
+      {!gate.checked && !design.isError ? <p role="status">Not checked on iPhone</p> : null}
+      {frameError || design.isError ? <p role="status">The game did not load.</p> : null}
+    </div>
   );
+  const items = roundCardItems(media);
+  if (!items.length) items.push({ id: 'preview', label: 'Playable build' });
+  const submit = async (draft: ReviewCardDraft) => {
+    const data = legacyRoundAnswer(draft, items);
+    if (data.verdict === 'kill' && !pending) throw new Error('This legacy preview does not support rejection.');
+    const verdict = pending
+      ? (pending[1] as 'looks right' | 'needs work')
+      : data.verdict === 'approved'
+        ? 'looks right'
+        : 'needs work';
+    onPendingChange?.(true);
+    try {
+      await answer.mutateAsync({
+        verdict,
+        answerNote: pending ? actualNote : data.note,
+        reReview: pending ? actualReReview : data.reReview,
+      });
+      setSaved(draft);
+    } finally {
+      onPendingChange?.(false);
+    }
+  };
   return (
     <section
       id={`preview-${preview.buildId}`}
@@ -234,60 +254,34 @@ export function PreviewCard({
       aria-label={`Preview for ticket ${preview.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
     >
-      {readOnly ? (
-        content
-      ) : swipeControls ? (
-        <SwipeVerdict
-          disabled={answer.isPending || answer.isSuccess}
-          onPendingChange={onPendingChange}
-          onSend={async (verdict, answerNote, requested) => {
-            await answer.mutateAsync({
-              verdict: verdict === 'approved' ? 'looks right' : 'needs work',
-              answerNote,
-              reReview: requested,
-            });
-          }}
-        >
-          {content}
-        </SwipeVerdict>
-      ) : (
-        <>
-          {content}
-          <ReviewNoteField
-            value={actualNote}
-            readOnly={pending !== null}
-            disabled={answer.isPending || answer.isSuccess}
-            maxLength={3900}
-            onChange={setNote}
-          >
-            <ReReviewCheckbox
-              checked={actualReReview}
-              onChange={setReReview}
-              disabled={pending !== null || answer.isPending || answer.isSuccess}
-            />
-          </ReviewNoteField>
-          <div className="review-deck-actions">
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || (pending !== null && pending[1] !== 'looks right')}
-              onClick={() => answer.mutate({ verdict: 'looks right', answerNote: actualNote, reReview })}
-            >
-              Looks right
-            </GlassButton>
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || (pending !== null && pending[1] !== 'needs work')}
-              onClick={() => answer.mutate({ verdict: 'needs work', answerNote: actualNote, reReview })}
-            >
-              Needs work
-            </GlassButton>
-          </div>
-        </>
-      )}
+      <ReviewCard
+        title={preview.question || preview.title || `Preview for ticket ${preview.ticket}`}
+        items={items}
+        actions={actions}
+        collapsed={collapsed}
+        onToggleCollapsed={onToggleCollapsed}
+        pendingCount={pendingCount}
+        answer={saved}
+        onSubmit={readOnly ? undefined : submit}
+        disabled={answer.isPending}
+        onPlay={gate.checked ? () => setPlaying(true) : undefined}
+        version={pending ? 2 : 1}
+        initialDraft={
+          pending
+            ? {
+                note: actualNote,
+                again: actualReReview,
+                votes: { [items[0]!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
+              }
+            : undefined
+        }
+      >
+        {playing ? playable : !gate.checked ? <p role="status">Not checked on iPhone</p> : null}
+      </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
-          <GlassStatus tone="done">
-            {answer.variables.verdict === 'looks right' ? 'Looks right' : 'Needs work'}
-          </GlassStatus>{' '}
-          Saved · {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
+          <GlassReviewOutcome verdict={answer.variables.verdict === 'looks right' ? 'up' : 'changes'} /> Saved ·{' '}
+          {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
             ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`

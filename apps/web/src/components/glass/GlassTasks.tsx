@@ -8,6 +8,8 @@ import {
 } from 'react';
 import './glass-tasks.css';
 import './glass-task-list.css';
+import './glass-request-list.css';
+import { Icon } from '../Icon';
 
 /* The Tasks screen's parts, copied from docs/design/ux-canvas/project/AppTaskScopes.dc.html (markup 75-109). */
 
@@ -79,7 +81,7 @@ export function GlassTaskScope<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  options: readonly { value: T; label: ReactNode; disabled?: boolean }[];
   onValueChange(value: T): void;
 }) {
   return (
@@ -150,6 +152,7 @@ function KindIcon({ kind }: { kind: GlassTaskKind }) {
 /** AppTaskScopes 89: a task card. `media` fills the preview tile; without it the tile shows the kind. */
 export function GlassTaskCard({
   selected,
+  optionCount,
   kind,
   media,
   question,
@@ -170,6 +173,8 @@ export function GlassTaskCard({
   ...props
 }: HTMLAttributes<HTMLElement> & {
   selected?: boolean;
+  /** The round-two request row uses Activity-style art and letter pills. */
+  optionCount?: number;
   kind: GlassTaskKind;
   media?: ReactNode;
   question: ReactNode;
@@ -190,7 +195,11 @@ export function GlassTaskCard({
 }) {
   const style = shift === undefined ? undefined : { transform: `translateX(${shift}px)` };
   return (
-    <article {...props} className={join('task-card', selected && 'selected', className)} data-task-card>
+    <article
+      {...props}
+      className={join('task-card', optionCount !== undefined && 'request-card', selected && 'selected', className)}
+      data-task-card
+    >
       <button
         ref={openRef}
         className="task-open"
@@ -216,6 +225,17 @@ export function GlassTaskCard({
             {meta ? <span>{meta}</span> : null}
           </span>
         </span>
+        {optionCount !== undefined && optionCount > 0 && (
+          <span className="request-options" aria-hidden="true">
+            {optionCount === 1 ? (
+              <span>
+                <Icon name="thumbsUp" />
+              </span>
+            ) : (
+              Array.from({ length: optionCount }, (_, i) => <span key={i}>{String.fromCharCode(65 + i)}</span>)
+            )}
+          </span>
+        )}
       </button>
       {onDismiss ? (
         <button
@@ -250,15 +270,19 @@ export function GlassTaskPast({
   verdict,
   when,
   image,
+  onOpen,
+  expanded,
 }: {
   question: ReactNode;
-  verdict?: string;
+  verdict?: ReactNode;
   when?: string;
   /** The picked still (TicketChatHistory.dc.html lines 60 and 62) in place of the tick. */
   image?: string;
+  onOpen?(): void;
+  expanded?: boolean;
 }) {
-  return (
-    <div className="past well">
+  const content = (
+    <>
       <span className="past-icon" aria-hidden="true">
         {image ? (
           <img src={image} alt="" />
@@ -284,7 +308,14 @@ export function GlassTaskPast({
           {when ? <span>{when}</span> : null}
         </span>
       </span>
-    </div>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className="past well" aria-expanded={Boolean(expanded)} onClick={onOpen}>
+      {content}
+    </button>
+  ) : (
+    <div className="past well">{content}</div>
   );
 }
 

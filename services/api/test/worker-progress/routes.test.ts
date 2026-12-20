@@ -531,7 +531,6 @@ describe('worker progress route', () => {
       .run();
     expect((await app.request(missing, { method: 'POST', headers: asUser(user) })).status).toBe(409);
     expect(message).toHaveBeenCalledOnce();
-    // Restore the tracker snapshot for the unavailable-daemon check below.
     tracker.mockImplementation(async () => ({
       stale: false,
       tickets: [

@@ -26,12 +26,14 @@ afterEach(() => {
 it('keeps the other ticket in the review queue after answering a reused decision ID', async () => {
   const first = { ...command, ticket: '1', title: 'First ticket' };
   const second = { ...command, ticket: '2', title: 'Second ticket' };
+  const onCurrentChange = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ReviewInbox
         commands={[first, second]}
         reviews={[]}
         initialCommand={first}
+        onCurrentChange={onCurrentChange}
         creatorId="owner"
         answerScope={{ scope: 'all', games: ['g'], creatorId: 'owner', sessionId: 'session', includeLedger: true }}
         onClose={() => {}}
@@ -39,12 +41,12 @@ it('keeps the other ticket in the review queue after answering a reused decision
     </QueryClientProvider>,
   );
   expect(await screen.findByText('2 left')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Close conversation' }));
   expect(await screen.findByText('1 left')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Second ticket' })).toBeVisible());
+  await waitFor(() => expect(onCurrentChange).toHaveBeenCalledWith(undefined, second, undefined));
 });
 
 it.each(['session', 'ledger'])('opens the correct answered ticket from a %s row', async (source) => {
@@ -87,5 +89,5 @@ it.each(['session', 'ledger'])('opens the correct answered ticket from a %s row'
   );
   fireEvent.click(await screen.findByRole('button', { name: /Second ticket/ }));
   expect(await screen.findByText('The worker already has this answer.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Pick A: First' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
 });

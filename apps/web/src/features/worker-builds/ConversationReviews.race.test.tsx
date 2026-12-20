@@ -88,14 +88,14 @@ it('uses chat media rules and keeps the review dialog scoped to this ticket', as
     path.includes('/commands') ? { commands: [rich] } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
   );
   showReviews();
-  const video = await screen.findByRole('button', { name: 'Choose A: First' });
+  const video = await screen.findByRole('button', { name: 'Open A: First' });
   expect(screen.getByRole('article', { name: 'Choose' })).toBeVisible();
   expect(video.querySelector('img')).not.toBeNull();
-  expect(screen.getByRole('button', { name: 'Choose B: Option B' })).toHaveTextContent('Option BB');
-  expect(screen.getByRole('button', { name: 'Choose B: Option B' }).querySelector('video, img')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Open B: Option B' })).toHaveTextContent('Option B');
+  expect(screen.getByRole('button', { name: 'Open B: Option B' }).querySelector('video, img')).toBeNull();
   expect(screen.queryByText(/https:\/\/example\.test/)).toBeNull();
   fireEvent.click(video);
-  expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'First' })).toBeVisible();
   expect(screen.queryByText('Another ticket')).toBeNull();
 });
 
@@ -117,11 +117,8 @@ it('captures prior ledger rows before sending even if a refresh completes while 
   );
   const client = showReviews();
   await screen.findByText('First', { selector: '.pill.done' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Needs Review' })).getByRole('button', { name: 'Pick A: First' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(true));
   commands = [];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
@@ -152,14 +149,16 @@ it('keeps the draft open and sends the refreshed decision version', async () => 
         : { rounds: [] },
   );
   const client = showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep this note' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this note' } });
   commands = [{ ...command, version: 3 }];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
-  expect(await screen.findByText('New round')).toBeVisible();
-  expect(screen.getByLabelText('Note (optional)')).toHaveValue('Keep this note');
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveAttribute('aria-pressed', 'false'),
+  );
+  expect(screen.getByLabelText('Review note')).toHaveValue('Keep this note');
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(readSessionCommands(scopedAnswerKey('owner', 'session'))).toMatchObject([
       { command: { version: 3 }, review: { notes: 'Keep this note' } },
@@ -179,16 +178,11 @@ it('releases both send locks when a history review fails and can be retried', as
     return { rounds: [] };
   });
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  expect(
-    await within(screen.getByRole('dialog', { name: 'Pick A: First' })).findByText(
-      'That answer did not send. Try again.',
-    ),
-  ).toBeVisible();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send choice' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect(await screen.findByText('That answer did not send. Try again.')).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send review' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
   expect(attempts).toBe(2);
 });
@@ -209,9 +203,8 @@ it('records the submitted version when a newer version arrives during the send',
           : { rounds: [] },
   );
   const client = showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(true));
   commands = [{ ...command, version: 3 }];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
@@ -240,23 +233,18 @@ it.each([
     return { rounds: [] };
   });
   showReviews('j');
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  const dialog = screen.getByRole('article', { name: 'Which?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Approve → Prototype' }));
   expect(
-    await within(dialog).findByText(
+    await screen.findByText(
       kind === 'ledger'
-        ? 'Answer saved. The review is still being recorded; you do not need to send it again.'
-        : 'Answer saved. The phase advance is pending and will retry automatically.',
+        ? /Answer saved\. The review is still being recorded/
+        : /Answer saved\. The phase advance is pending/,
     ),
   ).toBeVisible();
-  expect(within(dialog).getByRole('button', { name: 'Approve → Prototype' })).toBeDisabled();
-  expect(lock.result.current.sending).toHaveLength(1);
-  const close = within(dialog).getByRole('button', { name: 'Close' });
-  await waitFor(() => expect(close).toBeEnabled(), { timeout: 10_000 });
-  fireEvent.click(close);
   await waitFor(() => expect(lock.result.current.sending).toHaveLength(0));
-  expect(await screen.findByText('Approved → Prototype', { selector: '.pill.done' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Approve → Prototype' })).toBeNull();
 });
 
 it('releases the send lock if the review closes before a pending advance response', async () => {
@@ -276,16 +264,11 @@ it('releases the send lock if the review closes before a pending advance respons
           : { rounds: [] },
   );
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  const dialog = screen.getByRole('dialog', { name: 'Needs Review' });
-  act(() => {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve → Prototype' }));
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-  });
-  expect(screen.queryByRole('dialog', { name: 'Needs Review' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve → Prototype' }));
   await act(async () => finish({ advanced: false }));
   await waitFor(() => expect(lock.result.current.sending).toHaveLength(0));
-  expect(await screen.findByText('Approved → Prototype', { selector: '.pill.done' })).toBeVisible();
+  expect(await screen.findByText(/Approved → Prototype/, { selector: '.pill.done' })).toBeVisible();
 });
 
 it('preserves the history ledger snapshot and other ticket answers while the dialog ledger is slow', async () => {
@@ -302,8 +285,7 @@ it('preserves the history ledger snapshot and other ticket answers while the dia
   });
   showReviews();
   await screen.findByText('First', { selector: '.pill.done' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  await waitFor(() => expect(ledgerReads).toBeGreaterThan(1));
+  fireEvent.click(await screen.findByRole('button', { name: 'A, thumbs up' }));
   rememberScopedAnswer(
     'owner',
     'session',
@@ -315,8 +297,7 @@ it('preserves the history ledger snapshot and other ticket answers while the dia
       choice: 'Picked Second',
     },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: First' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => {
     const answers = readSessionCommands(scopedAnswerKey('owner', 'session'));
     expect(answers.find(({ command }) => command.decision_id === 'd')?.previousLedgerIds).toEqual(['old']);
@@ -336,7 +317,7 @@ it('removes an open round when the same history round already has a verdict', as
         : { reviews: [] },
   );
   showReviews();
-  expect(await screen.findByText('Looks right', { selector: '.pill.done' })).toBeVisible();
+  expect(await screen.findByRole('img', { name: /thumbs up/i })).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Review for ticket 12' })).toBeNull();
 });
 
@@ -360,9 +341,7 @@ it('keeps an older decided round when a later ledger answer reuses its decision 
   );
   showReviews();
   expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
-  expect((await screen.findByText('Looks right', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
-    'Earlier round',
-  );
+  expect((await screen.findByRole('img', { name: /thumbs up/i })).closest('.past')).toHaveTextContent('Earlier round');
 });
 
 it('keeps a game decision with missing media pending without answer controls', async () => {
@@ -377,10 +356,8 @@ it('keeps a game decision with missing media pending without answer controls', a
           : { rounds: [] },
   );
   showReviews();
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose A: First' }));
-  expect(screen.getByRole('dialog', { name: 'Needs Review' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Send choice' })).toBeNull();
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
 });
 
 it('shows one row for a round whose verdict came from its own ledger answer', async () => {

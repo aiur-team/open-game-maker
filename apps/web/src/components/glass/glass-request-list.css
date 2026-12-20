@@ -1,0 +1,121 @@
+/* Approved review-everywhere R2: the Activity row art fades in from the right,
+   with option letters in place of its progress metric. */
+.task-screen .request-card {
+  min-height: 76px;
+}
+.task-screen .request-card .task-open {
+  min-height: 76px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.task-screen .request-card .task-preview {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46%;
+  height: 100%;
+  border-radius: 0;
+  background: none;
+  mask-image: var(--ogm-component-work-card-image-mask);
+  transform: scaleX(-1);
+}
+.task-screen .request-card .task-preview > * {
+  transform: scaleX(-1);
+}
+.task-screen .request-card .task-copy {
+  position: relative;
+  max-width: calc(100% - 84px);
+  flex: 1;
+}
+.task-screen .request-card .task-question {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ink);
+  text-shadow: 0 1px 2px var(--shadow-color-strong);
+}
+.task-screen .request-card .request-options {
+  position: relative;
+  margin-inline-start: auto;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 24px);
+  gap: 4px;
+  justify-content: end;
+}
+.task-screen .request-card .request-options:has(> :only-child) {
+  grid-template-columns: 24px;
+}
+.task-screen .request-card .request-options:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(2, 24px);
+}
+.task-screen .request-options > span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 var(--display);
+  color: var(--dark);
+  background: var(--ink);
+}
+.task-screen .request-options .icon {
+  width: 14px;
+  height: 14px;
+}
+.task-screen .request-card .task-dismiss {
+  align-self: center;
+}
+.task-screen .request-card .task-meta {
+  color: var(--ink-2);
+}
+.task-screen .request-list-switch {
+  flex: 1;
+  min-width: 0;
+}
+.task-screen .request-list-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* The editor keeps its game visible behind the existing request sheet. */
+.request-screen[data-task-scope='game'] {
+  inset: max(76px, var(--safe-t)) 0 0;
+  border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
+  background: var(--surface-card);
+}
+.request-screen[data-task-scope='game'] .task-content {
+  top: 66px;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .request-screen[data-task-scope='game'] {
+    inset: max(84px, var(--safe-t)) 16px 84px auto;
+    width: min(392px, calc(100vw - 32px));
+    border-radius: var(--ogm-radius-lg);
+  }
+}
+.request-screen.g[data-task-scope='game'] {
+  width: auto;
+  height: auto;
+}
+.request-screen.g[data-task-scope='game'] .top {
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 66px;
+  transform: none;
+  padding-top: 10px;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .request-screen.g[data-task-scope='game'] {
+    width: min(392px, calc(100vw - 32px));
+  }
+  body:not(:has(.studio-review-detail)) .request-screen.g[data-task-scope='game'] .top {
+    left: 0;
+    right: 0;
+    width: auto;
+    transform: none;
+  }
+}

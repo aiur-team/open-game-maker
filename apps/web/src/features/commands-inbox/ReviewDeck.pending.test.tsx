@@ -6,12 +6,14 @@ import { markSent, reopenDraft, resetReviewDrafts, useIsSent, usePictureChoiceDr
 import { deckCommand } from './review-deck-fixture';
 import { readSessionCommands, scopedAnswerKey } from '../worker-builds/useAnsweredReviews';
 import { renderHook } from '@testing-library/react';
+import { ApiError } from '../../lib/api/client';
 
 const answer = vi.hoisted(() => vi.fn());
-vi.mock('./commands', () => ({ answerCommand: answer }));
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
-  api: vi.fn(async () => ({ drafts: [] })),
+  api: vi.fn(async (path: string, options: unknown) =>
+    path.endsWith('/answer') ? answer(path, options) : { drafts: [] },
+  ),
 }));
 
 const command = deckCommand({
@@ -38,11 +40,15 @@ afterEach(() => {
 });
 
 it('keeps a delayed ledger answer in this session and binds the request to the creator', async () => {
-  answer.mockResolvedValue('ledger-pending');
+  answer.mockRejectedValue(new ApiError(503, { error: 'review_ledger_pending' }));
   renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  await screen.findByText('Voice one', { selector: '.ogm-status-done' });
-  expect(answer).toHaveBeenCalledWith('g', command, 'v1', expect.any(Object), 'u1');
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await waitFor(() => expect(readSessionCommands(scopedAnswerKey('u1', 's1'))).toHaveLength(1));
+  expect(answer).toHaveBeenCalledWith(
+    '/games/g/commands/d_1/answer',
+    expect.objectContaining({ expectedUserId: 'u1' }),
+  );
   expect(readSessionCommands(scopedAnswerKey('u1', 's1'))).toMatchObject([
     {
       command: { decision_id: command.decision_id },
@@ -62,7 +68,8 @@ it('keeps one pending request across reopening and shows its accepted result', a
       }),
   );
   const first = renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
   first.unmount();
   const second = renderDeck();
@@ -70,7 +77,7 @@ it('keeps one pending request across reopening and shows its accepted result', a
   await act(async () => finish('sent'));
   expect(first.onAnswered).not.toHaveBeenCalled();
   await waitFor(() => expect(second.onAnswered).toHaveBeenCalledWith('Picked Voice one'));
-  expect(screen.getByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
   expect(answer).toHaveBeenCalledTimes(1);
   expect(renderHook(() => useIsSent(command)).result.current).toBe(true);
 });
@@ -85,7 +92,8 @@ it('opens a saved answer for correction without reporting the old answer as new'
   expect(renderHook(() => useSentChoice(command)).result.current).toBe('None of these');
   expect(answer).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(view.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
   expect(renderHook(() => useSentChoice(command)).result.current).toBe('Picked Voice one');
   expect(answer).toHaveBeenCalledTimes(1);
@@ -97,13 +105,14 @@ it('keeps a correction pending across another reopen without sending twice', asy
   markSent(command, 'None of these');
   reopenDraft(command);
   const first = renderDeck(vi.fn(), true);
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
   first.unmount();
 
   expect(reopenDraft(command)).toBe(false);
   const second = renderDeck(vi.fn(), true);
-  expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
   expect(second.onAnswered).not.toHaveBeenCalled();
   await act(async () => finish('sent'));
   await waitFor(() => expect(second.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
@@ -115,14 +124,16 @@ it('allows a fresh correction after a previous correction failed', async () => {
   markSent(command, 'None of these');
   reopenDraft(command);
   const first = renderDeck(vi.fn(), true);
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('did not send');
   first.unmount();
 
   reopenDraft(command);
   const second = renderDeck(vi.fn(), true);
   expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(second.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
   expect(answer).toHaveBeenCalledTimes(2);
 });
@@ -130,7 +141,8 @@ it('allows a fresh correction after a previous correction failed', async () => {
 it('does not save a choice when the expected creator is rejected', async () => {
   answer.mockRejectedValue(new Error('account changed'));
   const view = renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('did not send');
   expect(view.onAnswered).not.toHaveBeenCalled();
   expect(readSessionCommands(scopedAnswerKey('u1', 's1'))).toEqual([]);
@@ -141,8 +153,9 @@ it('keeps the submitted deck choice instead of an earlier skipped picture', asyn
   const picture = renderHook(() => usePictureChoiceDraft(command));
   act(() => picture.result.current[1]('different-picture'));
   renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  await screen.findByText('Voice one', { selector: '.ogm-status-done' });
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await waitFor(() => expect(renderHook(() => useIsSent(command)).result.current).toBe(true));
   expect(renderHook(() => useSentChoice(command)).result.current).toBe('Picked Voice one');
 });
 
@@ -155,14 +168,15 @@ it('ignores a late response after the draft store has been reset', async () => {
       }),
   );
   const first = renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
   first.unmount();
   resetReviewDrafts();
   renderDeck();
   await act(async () => finish('sent'));
   expect(renderHook(() => useIsSent(command)).result.current).toBe(false);
-  expect(screen.getByRole('button', { name: 'Like' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled();
 });
 
 it('shows a retry explanation when a closed pending review fails', async () => {
@@ -174,11 +188,12 @@ it('shows a retry explanation when a closed pending review fails', async () => {
       }),
   );
   const first = renderDeck();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
   first.unmount();
   await act(async () => fail(new Error('offline')));
   renderDeck();
-  expect(screen.getByRole('alert')).toHaveTextContent('Undo a vote');
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled();
   expect(answer).toHaveBeenCalledTimes(1);
 });

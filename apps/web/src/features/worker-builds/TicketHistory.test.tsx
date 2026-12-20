@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TicketConversation } from './TicketConversation';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
-vi.mock('./CommandReviewCard', () => ({ CommandReviewCard: () => null }));
+vi.mock('./ReviewCommandCard', () => ({ ReviewCommandCard: () => null }));
 
 afterEach(() => {
   cleanup();

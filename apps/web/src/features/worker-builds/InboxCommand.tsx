@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
-import { AnsweredReviewCard } from './AnsweredReviewCard';
-import { CommandReviewCard } from './CommandReviewCard';
+import { ReviewHistoryRow, ReviewCommandCard } from './ReviewCommandCard';
 import { commandSource } from './review-command';
 import { historySendScope, sameDecision, useHistorySending } from './useHistorySending';
 
@@ -10,7 +9,7 @@ export function InboxCommand({
   onSend,
   keepCurrent,
   ...props
-}: ComponentProps<typeof CommandReviewCard> & { sessionId?: string; keepCurrent?: boolean; onSendStart(): void }) {
+}: ComponentProps<typeof ReviewCommandCard> & { sessionId?: string; keepCurrent?: boolean; onSendStart(): void }) {
   const { command, creatorId } = props;
   const scope = historySendScope(creatorId, sessionId, commandSource(command), command.ticket, command.job_id);
   const { sending, answers, retain, release, complete } = useHistorySending(scope);
@@ -19,18 +18,14 @@ export function InboxCommand({
   const answer = answers.find((item) => sameDecision(item.command, command));
   if (answer && !keepCurrent)
     return (
-      <AnsweredReviewCard
-        title={command.question}
-        choice={answer.review?.choice}
-        summary={answer.review?.notes ?? ''}
-      />
+      <ReviewHistoryRow title={command.question} choice={answer.review?.choice} summary={answer.review?.notes ?? ''} />
     );
   return (
     <fieldset
       disabled={sending.some((item) => sameDecision(item, command))}
       style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
     >
-      <CommandReviewCard
+      <ReviewCommandCard
         {...props}
         onSend={{
           start: (review) => {

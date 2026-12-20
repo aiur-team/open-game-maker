@@ -1,6 +1,11 @@
 import { Icon } from '../../../../components/Icon';
 import {
-  GlassDecision,
+  GlassReviewFrame,
+  GlassReviewChoice,
+  GlassReviewOutcome,
+  GlassReviewOrb,
+  ReviewGlyph,
+  GlassReplyButton,
   GlassTicketWindowHeader,
   GlassTicketWindowSide,
   GlassActivityBanner,
@@ -155,28 +160,76 @@ export const CARDS_COLLECTION: Collection = {
       ),
     },
     {
+      id: 'glass-review-parts',
+      name: 'Review card',
+      status: 'preferred',
+      rule: 'One review frame and option layout for every request context. The viewer, verdict pills and reply controls use the same visual language in the chat and request list.',
+      importLine: lib(
+        'GlassReviewFrame',
+        'GlassReviewChoice',
+        'GlassReviewOutcome',
+        'GlassReviewOrb',
+        'GlassReviewViewer',
+        'GlassReviewDetail',
+        'ReviewGlyph',
+        'GlassReviewDock',
+        'GlassReplyButton',
+        'GlassReplyDraft',
+        'GlassReplyMessage',
+      ),
+      exports: [
+        'GlassReviewFrame',
+        'GlassReviewChoice',
+        'GlassReviewOutcome',
+        'GlassReviewOrb',
+        'GlassReviewViewer',
+        'GlassReviewDetail',
+        'ReviewGlyph',
+        'GlassReviewDock',
+        'GlassReplyButton',
+        'GlassReplyDraft',
+        'GlassReplyMessage',
+      ],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board">
+          <GlassReviewFrame
+            title="Which bend reads better?"
+            heading={<span className="pill you">Round 3</span>}
+            actions={
+              <GlassReviewOrb aria-label="Collapse review">
+                <ReviewGlyph name="fold" />
+              </GlassReviewOrb>
+            }
+          >
+            <div className="rv-ab">
+              <GlassReviewChoice letter="A" label="Wide bend" onOpen={() => {}} onPick={() => {}}>
+                <span>Wide bend</span>
+              </GlassReviewChoice>
+              <GlassReviewChoice letter="B" label="Tight bend" verdict="up" onOpen={() => {}} onPick={() => {}}>
+                <span>Tight bend</span>
+              </GlassReviewChoice>
+            </div>
+          </GlassReviewFrame>
+          <div className="ui-demo-row">
+            <GlassReviewOutcome verdict="up" />
+            <GlassReviewOutcome verdict="down" />
+            <GlassReviewOutcome verdict="changes" />
+            <GlassReplyButton review onReply={() => {}} />
+          </div>
+        </div>
+      ),
+    },
+    {
       id: 'glass-ticket-parts',
-      name: 'Ticket decisions and window',
+      name: 'Ticket window',
       status: 'use',
-      rule: 'Only for the ticket chat (TicketChatHistory boards): the open decision in its thread, and the desktop window’s header and side column. Wrap them in .ogm-board.',
-      importLine: lib('GlassDecision', 'GlassTicketWindowHeader', 'GlassTicketWindowSide'),
-      exports: ['GlassDecision', 'GlassTicketWindowHeader', 'GlassTicketWindowSide'],
+      rule: 'The ticket window header and side column. Wrap them in .ogm-board.',
+      importLine: lib('GlassTicketWindowHeader', 'GlassTicketWindowSide'),
+      exports: ['GlassTicketWindowHeader', 'GlassTicketWindowSide'],
       material: 'glass',
       demo: () => (
         <div className="ogm-board ui-demo-row">
-          <div className="ogm-board task-screen history-part">
-            <GlassDecision
-              round="Round 3"
-              question="Which bend reads better?"
-              options={[
-                { id: 'a', label: 'Wide bend' },
-                { id: 'b', label: 'Tight bend' },
-              ]}
-              note={{}}
-              onChoose={() => {}}
-              onDictate={() => {}}
-            />
-          </div>
           <GlassTicketWindowHeader
             ticket="41"
             title="Forest road"

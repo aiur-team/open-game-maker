@@ -61,14 +61,14 @@ describe('DecisionDeck', () => {
     const commands = [review('d1'), review('d2')];
     render(<DecisionDeck commands={commands} first={commands[0]!} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'First note' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for another round' }));
     fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
     expect(await screen.findByRole('button', { name: 'Next decision' })).toHaveClass('ogm-glass-button');
     expect(screen.getByRole('dialog')).toHaveClass('ogm-glass-sheet', 'conversation-dialog', 'decision-deck');
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
     fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
     expect(screen.getByLabelText('Note (optional)')).toHaveValue('');
-    expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Ask for another round' })).toHaveAttribute('aria-pressed', 'false');
   });
   // Two games' aiur instances can hold the same decision id; the next game's review must not start with the last one's
   // likes and notes.

@@ -37,9 +37,11 @@ it('answers the real linked Command when a creator gives a round verdict', async
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByText('Ticket 42')).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Review for ticket 42' })).toBeVisible();
   expect(document.body).not.toHaveTextContent(command.decision_id);
-  fireEvent.click(screen.getByRole('button', { name: 'Needs work' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Review this round' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
+  fireEvent.click(screen.getByRole('dialog').querySelector<HTMLButtonElement>('[aria-label="Send review"]')!);
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(
       '/games/g1/commands/dec_0000000000000001/answer',

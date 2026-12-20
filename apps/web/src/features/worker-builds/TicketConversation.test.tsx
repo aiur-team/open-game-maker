@@ -218,6 +218,7 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
   expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   expect(within(sections).getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(sections).getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: /Build/ }));
   expect(await screen.findByText('Ticket timeline')).toBeVisible();
   // Kevin (#2954 r3): "remove reviews". The Ticket tab is the board's, with no Reviews control.
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();

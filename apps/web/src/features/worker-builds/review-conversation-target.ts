@@ -10,7 +10,7 @@ export type RecentTicketAnswer = (
 
 export type ConversationTarget = (
   { gameId: string; ticket: string; title: string } | { source: 'core'; daemon?: 'pc'; ticket: string; title: string }
-) & { recentAnswer?: RecentTicketAnswer };
+) & { recentAnswer?: RecentTicketAnswer; reviewKey?: string };
 
 export function commandConversation(
   command: ReviewCommand,

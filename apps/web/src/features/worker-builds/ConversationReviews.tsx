@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { TicketRequestList } from './TicketRequestList';
+import { commandReviewKey, isOpenReview, reviewRowKey } from './review-row-key';
+import { useReviewLayout } from './TicketReviewLayout';
 import { useQuery } from '@tanstack/react-query';
 import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import type { Round } from '../../routes/review/RoundReviews';
+import { pairLedgerAnswers } from './decision-choice';
 import { taskHistory } from '../game-menu/taskHistory';
 import {
   addCompletedAnswers,
@@ -59,31 +64,7 @@ export function ConversationReviews({
   onAnswered?(): void;
 }) {
   const { data: session } = useSession();
-  const commands = useQuery({
-    queryKey: ['conversation-commands', creatorId, gameId],
-    enabled: Boolean(creatorId),
-    queryFn: () => api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`),
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const reviews = useWorkerReviews([{ id: gameId }], creatorId);
-  const ledger = useQuery({
-    queryKey: ['game-review-ledger', creatorId, gameId],
-    enabled: Boolean(creatorId),
-    queryFn: () => api<{ reviews: CommandReviewEntry[] }>(`/games/${encodeURIComponent(gameId)}/reviews`),
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const history = useQuery({
-    queryKey: ['ticket-review-history', creatorId, gameId, ticket],
-    enabled: Boolean(creatorId),
-    queryFn: () =>
-      api<{ rounds: Round[]; previewChanges?: { id: string; postedAt: string; sha: string }[] }>(
-        `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&historyTicket=${encodeURIComponent(ticket)}`,
-      ),
-    refetchInterval: 30_000,
-    retry: false,
-  });
+  const { commands, reviews, ledger, history } = useConversationReviewQueries(gameId, ticket, creatorId);
   const scopeKey = JSON.stringify(['game', creatorId, session?.user?.id, session?.session?.id, gameId, ticket, jobId]);
   const currentScope = useRef(scopeKey);
   currentScope.current = scopeKey;
@@ -180,6 +161,7 @@ export function ConversationReviews({
     ...commandEntries.map(({ item }) => item),
     ...sessionAnswers.map(({ command, at }) => ({ ...command, answeredAt: at })),
   ];
+  const paired = pairLedgerAnswers(answered, sessionAnswers);
   const entries = orderThread(messages, [
     ...commandEntries,
     ...reviews.reviews
@@ -206,7 +188,22 @@ export function ConversationReviews({
         at: item.kind === 'standalone-preview' ? item.preview.createdAt : (item.round.postedAt ?? ''),
         item,
       })),
-    ...pastAnswers.map((item) => ({ kind: 'answered' as const, at: item.at, item })),
+    ...pastAnswers.map((item) => {
+      const saved = item.id.startsWith('answer:')
+        ? paired.get(item.id.slice('answer:'.length))
+        : sessionAnswers.find(
+            ({ command }) =>
+              commandSource(command) === gameId &&
+              (command.ticket === ticket || (!command.ticket && jobId && command.job_id === jobId)) &&
+              item.id === `session:${command.decision_id}:${command.version}`,
+          );
+      return {
+        kind: 'answered' as const,
+        at: item.at,
+        item,
+        reviewKey: saved ? commandReviewKey(saved.command) : undefined,
+      };
+    }),
     ...(recentReview && !recorded
       ? [
           {
@@ -238,6 +235,25 @@ export function ConversationReviews({
   useEffect(() => {
     if (visible && list.current && pinned.current) list.current.scrollTop = list.current.scrollHeight;
   }, [entrySignature, visible]);
+  const rows = {
+    entries,
+    messages,
+    renderMessage,
+    rounds: history.data?.rounds ?? [],
+    sessionAnswers,
+    ledgerEntries: answered,
+    scopeKey,
+    gameId,
+    ticket,
+    creatorId,
+    recentReview,
+    savedPreviews,
+    onCommandStart: snapshotCommand,
+    onCommandFinish: release,
+    onCommandAnswer: rememberCommand,
+    onReviewAnswer: rememberReview,
+    onAnswered,
+  };
   return (
     <div
       className={inline ? 'conversation-inline-reviews' : 'build-chat-messages'}
@@ -248,24 +264,7 @@ export function ConversationReviews({
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
       }}
     >
-      <ConversationReviewRows
-        entries={entries}
-        messages={messages}
-        renderMessage={renderMessage}
-        rounds={history.data?.rounds ?? []}
-        sessionAnswers={sessionAnswers}
-        scopeKey={scopeKey}
-        gameId={gameId}
-        ticket={ticket}
-        creatorId={creatorId}
-        recentReview={recentReview}
-        savedPreviews={savedPreviews}
-        onCommandStart={snapshotCommand}
-        onCommandFinish={release}
-        onCommandAnswer={rememberCommand}
-        onReviewAnswer={rememberReview}
-        onAnswered={onAnswered}
-      />
+      <ReviewRowsDisplay rows={rows} />
       {(!inline || showEmpty) &&
         !entries.length &&
         !commands.isLoading &&
@@ -323,4 +322,61 @@ function showsRound(
     Boolean(round.verdict) ||
     (reviewsKnown && !open.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id))
   );
+}
+
+function ReviewRowsDisplay({ rows }: { rows: Parameters<typeof ConversationReviewRows>[0] }) {
+  const layout = useReviewLayout();
+  const entries = rows.entries.filter((entry) => entry.kind !== 'command' || !entry.hidden);
+  const visibleOpen = entries.filter(isOpenReview);
+  const active = visibleOpen.find((entry) => reviewRowKey(entry) === layout?.activeKey) ?? visibleOpen[0];
+  const setCount = layout?.setRequestCount;
+  useEffect(() => {
+    setCount?.(visibleOpen.length);
+    return () => setCount?.(0);
+  }, [setCount, visibleOpen.length]);
+  if (!layout) return <ConversationReviewRows {...rows} />;
+  return (
+    <>
+      {layout.tab === 'chat' && (
+        <ConversationReviewRows {...rows} entries={entries.filter((entry) => !isOpenReview(entry))} />
+      )}
+      {layout.dock &&
+        active &&
+        layout.tab === 'chat' &&
+        createPortal(
+          <ConversationReviewRows {...rows} entries={[active]} mode="dock" pendingCount={visibleOpen.length} />,
+          layout.dock,
+        )}
+      {layout.list && createPortal(<TicketRequestList {...rows} />, layout.list)}
+    </>
+  );
+}
+
+function useConversationReviewQueries(gameId: string, ticket: string, creatorId?: string) {
+  const commands = useQuery({
+    queryKey: ['conversation-commands', creatorId, gameId],
+    enabled: Boolean(creatorId),
+    queryFn: () => api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const reviews = useWorkerReviews([{ id: gameId }], creatorId);
+  const ledger = useQuery({
+    queryKey: ['game-review-ledger', creatorId, gameId],
+    enabled: Boolean(creatorId),
+    queryFn: () => api<{ reviews: CommandReviewEntry[] }>(`/games/${encodeURIComponent(gameId)}/reviews`),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const history = useQuery({
+    queryKey: ['ticket-review-history', creatorId, gameId, ticket],
+    enabled: Boolean(creatorId),
+    queryFn: () =>
+      api<{ rounds: Round[]; previewChanges?: { id: string; postedAt: string; sha: string }[] }>(
+        `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&historyTicket=${encodeURIComponent(ticket)}`,
+      ),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  return { commands, reviews, ledger, history };
 }

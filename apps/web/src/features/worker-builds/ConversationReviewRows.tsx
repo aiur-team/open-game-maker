@@ -1,25 +1,31 @@
 import { Fragment, type ReactNode } from 'react';
-import type { GameCommand } from '@ogm/contracts';
-import { GlassTaskPast } from '../../components/glass';
+import type { CommandReviewEntry, GameCommand } from '@ogm/contracts';
+import { GlassTaskPast, GlassOrb, GlassButton } from '../../components/glass';
+import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
+import { Icon } from '../../components/Icon';
+import { GlassReplyButton } from '../../components/glass/GlassReviewThread';
+import { useReviewLayout } from './TicketReviewLayout';
+import { reviewRowKey } from './review-row-key';
 import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
 import { reviewAge } from '../game-menu/review-age';
-import { choiceLabel } from './decision-choice';
+import { choiceLabel, pairLedgerAnswers } from './decision-choice';
+import { HistoricalReviewCard } from './HistoricalReviewCard';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import type { RecentTicketAnswer } from './review-conversation-target';
-import { decisionImage, roundImage, type MessageEntry } from './ticket-thread';
+import { decisionImage, optionImage, roundImage, type MessageEntry } from './ticket-thread';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
 import type { WorkerReview } from './useWorkerReviews';
 import { decisionIdentity } from './useHistorySending';
 
 type RecentReview = Extract<RecentTicketAnswer, { kind: 'round' | 'preview' }>;
-type Entry =
+export type ConversationReviewEntry =
   | MessageEntry
   | { kind: 'command'; at: string; item: GameCommand; hidden: boolean; sending: boolean }
   | { kind: 'review'; at: string; item: WorkerReview }
-  | { kind: 'answered'; at: string; item: TaskHistoryItem }
+  | { kind: 'answered'; at: string; item: TaskHistoryItem; reviewKey?: string }
   | { kind: 'recent-answer'; at: string; item: RecentReview }
   | { kind: 'changed-preview'; at: string; item: PreviewChange }
   | { kind: 'answered-round'; at: string; item: Round };
@@ -31,48 +37,79 @@ export function DecisionRow({
   facts = [],
   at,
   image,
+  rowKey,
+  expanded,
+  onToggle,
+  inList,
+  round,
+  ledgerEntry,
 }: {
   title: string;
   choice?: string;
   facts?: (string | undefined | false)[];
   at?: string;
   image?: string;
+  rowKey?: string;
+  expanded?: boolean;
+  onToggle?(): void;
+  inList?: boolean;
+  round?: Round;
+  ledgerEntry?: CommandReviewEntry;
 }) {
+  const layout = useReviewLayout();
+  const quote = rowKey ? { key: rowKey, text: title, image } : undefined;
+  const verdict =
+    choice === 'Looks right' || choice === 'Approved' ? (
+      <span role="img" aria-label="Thumbs up" className="review-outcome-icon">
+        <ReviewGlyph name="up" size={14} />
+      </span>
+    ) : (
+      choice
+    );
+  if (expanded && rowKey)
+    return (
+      <HistoricalReviewCard
+        title={title}
+        rowKey={rowKey}
+        choice={choice}
+        image={image}
+        note={facts.filter(Boolean).join(' · ')}
+        round={round}
+        entry={ledgerEntry}
+        inList={inList}
+        onToggle={onToggle}
+      />
+    );
   return (
-    <div className="history-part task-screen ogm-board">
+    <div
+      className="history-part task-screen ogm-board past-w"
+      id={!inList && rowKey && layout ? layout.sourceId(rowKey) : undefined}
+    >
       <GlassTaskPast
         question={title}
-        verdict={choice}
+        verdict={verdict}
+        onOpen={onToggle}
+        expanded={expanded}
         when={[...facts, reviewAge(at)].filter(Boolean).join(' · ') || undefined}
         image={image}
       />
+      {quote && layout && <GlassReplyButton review onReply={() => layout.beginReply(quote)} />}
+      {expanded && inList && rowKey && layout && (
+        <GlassButton size="sm" onClick={() => layout.showInChat(rowKey)}>
+          <Icon name="chat" /> Show in chat
+        </GlassButton>
+      )}
     </div>
   );
 }
 
-export function ConversationReviewRows({
-  entries,
-  messages,
-  renderMessage,
-  rounds,
-  sessionAnswers,
-  scopeKey,
-  gameId,
-  ticket,
-  creatorId,
-  recentReview,
-  savedPreviews,
-  onCommandStart,
-  onCommandFinish,
-  onCommandAnswer,
-  onReviewAnswer,
-  onAnswered,
-}: {
-  entries: Entry[];
+type RowProps = {
+  entries: ConversationReviewEntry[];
   messages: readonly TicketMessage[];
   renderMessage?(message: TicketMessage): ReactNode;
   rounds: readonly Round[];
   sessionAnswers: readonly SessionAnsweredCommand[];
+  ledgerEntries?: readonly CommandReviewEntry[];
   scopeKey: string;
   gameId: string;
   ticket: string;
@@ -84,98 +121,243 @@ export function ConversationReviewRows({
   onCommandAnswer(command: GameCommand, review: SentReview, pending: boolean): void;
   onReviewAnswer(review: WorkerReview, choice?: string): void;
   onAnswered?(): void;
-}) {
-  const roundOf = (decisionId?: string) =>
-    decisionId ? rounds.find((round) => round.decisionIds?.includes(decisionId)) : undefined;
-  return entries.map((entry) => {
-    if (entry.kind === 'message')
-      return <Fragment key={`message:${entry.key}`}>{renderMessage?.(entry.item)}</Fragment>;
-    if (entry.kind === 'recent-answer')
-      return (
-        <DecisionRow
-          key={`recent:${entry.item.kind}:${entry.item.id}`}
-          title={entry.item.title}
-          choice={choiceLabel(entry.item.choice)}
-          facts={['You']}
-          at={entry.item.at}
-        />
-      );
-    if (entry.kind === 'changed-preview') {
-      const choice =
-        recentReview?.kind === 'preview' && recentReview.id === entry.item.id
-          ? recentReview.choice
-          : savedPreviews.find((answer) => answer.id === entry.item.id)?.choice;
-      return (
-        <DecisionRow
-          key={`changed-preview:${entry.item.id}`}
-          title={`Ticket ${ticket}`}
-          choice={choice && choiceLabel(choice)}
-          facts={['Changed per notes']}
-          at={entry.at}
-        />
-      );
-    }
-    if (entry.kind === 'command')
-      return (
-        <div key={JSON.stringify([scopeKey, ...decisionIdentity(entry.item).slice(0, -1)])} hidden={entry.hidden}>
-          <fieldset disabled={entry.sending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-            <HistoryCommandCard
-              command={{ ...entry.item, game_id: gameId, game_title: '' }}
-              round={
-                (rounds.find(({ id }) => id === entry.item.review_round_id) ?? roundOf(entry.item.decision_id))?.round
-              }
-              creatorId={creatorId}
-              onSend={(current) => ({
-                start: (review) => onCommandStart(current, review),
-                settled: () => onCommandFinish(current),
-                result: (review, pending) => onCommandAnswer(current, review, pending),
-              })}
-              onAnswered={() => onAnswered?.()}
-            />
-          </fieldset>
-        </div>
-      );
-    if (entry.kind === 'answered') {
-      const { item } = entry;
-      const round = roundOf(item.decisionId);
-      const said = messages.some(({ decision }) => item.id === `answer:${decision?.id}`);
-      // ponytail: "You" is any answer on the creator's side, as the chat bubbles read; the ledger stores no name.
-      return (
-        <DecisionRow
-          key={`answered:${item.id}`}
-          title={item.title}
-          choice={item.choice && choiceLabel(item.choice)}
-          facts={[round?.round ? `Round ${round.round}` : undefined, 'You', !said && item.summary]}
-          at={item.at}
-          image={item.decisionId ? decisionImage(item.decisionId, sessionAnswers, round) : undefined}
-        />
-      );
-    }
-    if (entry.kind === 'answered-round')
-      return <AnsweredRound key={`answered-round:${entry.item.id}`} round={entry.item} ticket={ticket} />;
-    const review = entry.item;
-    return review.kind === 'round' ? (
-      <RoundCard
-        key={`round:${review.round.id}`}
-        gameId={gameId}
-        round={review.round}
-        creatorId={creatorId}
-        onAnswered={(choice) => onReviewAnswer(review, choice)}
-      />
-    ) : (
-      <PreviewCard
-        key={`preview:${review.preview.buildId}`}
-        gameId={gameId}
-        creatorId={creatorId}
-        preview={review.preview}
-        onAnswered={(choice) => onReviewAnswer(review, choice)}
-        {...(review.kind === 'preview' ? { roundId: review.round.id, media: review.round.media } : {})}
-      />
-    );
-  });
+  mode?: 'chat' | 'dock' | 'list';
+  pendingCount?: number;
+};
+
+export function ConversationReviewRows({ entries, ...props }: RowProps) {
+  return entries.map((entry) => (
+    <ConversationReviewRow
+      key={
+        entry.kind === 'command'
+          ? JSON.stringify([props.scopeKey, ...decisionIdentity(entry.item).slice(0, -1)])
+          : reviewRowKey(entry)
+      }
+      entry={entry}
+      {...props}
+    />
+  ));
 }
 
-function AnsweredRound({ round, ticket }: { round: Round; ticket: string }) {
+function ConversationReviewRow({
+  entry,
+  messages,
+  renderMessage,
+  rounds,
+  sessionAnswers,
+  ledgerEntries = [],
+  scopeKey,
+  gameId,
+  ticket,
+  creatorId,
+  recentReview,
+  savedPreviews,
+  onCommandStart,
+  onCommandFinish,
+  onCommandAnswer,
+  onReviewAnswer,
+  onAnswered,
+  mode = 'chat',
+  pendingCount,
+}: Omit<RowProps, 'entries'> & { entry: ConversationReviewEntry }) {
+  const layout = useReviewLayout();
+  const roundOf = (decisionId?: string) =>
+    decisionId ? rounds.find((round) => round.decisionIds?.includes(decisionId)) : undefined;
+  const rowKey = reviewRowKey(entry);
+  const inList = mode === 'list';
+  const expanded = layout && (inList ? layout.expandedList : layout.expandedPast) === rowKey;
+  const toggle =
+    layout && mode !== 'dock'
+      ? () => {
+          const set = inList ? layout.setExpandedList : layout.setExpandedPast;
+          set(expanded ? undefined : rowKey);
+        }
+      : undefined;
+  const historyProps = { rowKey, expanded, onToggle: toggle, inList };
+  const source = layout && mode !== 'list' ? layout.sourceId(rowKey) : undefined;
+  if (entry.kind === 'message') return <Fragment key={`message:${entry.key}`}>{renderMessage?.(entry.item)}</Fragment>;
+  if (entry.kind === 'recent-answer')
+    return (
+      <DecisionRow
+        {...historyProps}
+        key={`recent:${entry.item.kind}:${entry.item.id}`}
+        title={entry.item.title}
+        choice={choiceLabel(entry.item.choice)}
+        facts={['You']}
+        at={entry.item.at}
+      />
+    );
+  if (entry.kind === 'changed-preview') {
+    const choice =
+      recentReview?.kind === 'preview' && recentReview.id === entry.item.id
+        ? recentReview.choice
+        : savedPreviews.find((answer) => answer.id === entry.item.id)?.choice;
+    return (
+      <DecisionRow
+        {...historyProps}
+        key={`changed-preview:${entry.item.id}`}
+        title={`Ticket ${ticket}`}
+        choice={choice && choiceLabel(choice)}
+        facts={['Changed per notes']}
+        at={entry.at}
+      />
+    );
+  }
+  if (entry.kind === 'command')
+    return (
+      <div
+        id={source}
+        key={JSON.stringify([scopeKey, ...decisionIdentity(entry.item).slice(0, -1)])}
+        hidden={entry.hidden}
+      >
+        <fieldset disabled={entry.sending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <HistoryCommandCard
+            command={{ ...entry.item, game_id: gameId, game_title: '' }}
+            round={
+              (rounds.find(({ id }) => id === entry.item.review_round_id) ?? roundOf(entry.item.decision_id))?.round
+            }
+            creatorId={creatorId}
+            collapsed={mode === 'dock' ? layout?.collapsed : false}
+            onToggleCollapsed={
+              layout
+                ? mode === 'dock'
+                  ? () => layout.setCollapsed(!layout.collapsed)
+                  : inList
+                    ? toggle
+                    : undefined
+                : undefined
+            }
+            pendingCount={pendingCount}
+            actions={
+              inList && layout ? (
+                <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey, true)}>
+                  <Icon name="chat" />
+                </GlassOrb>
+              ) : undefined
+            }
+            onSend={(current) => ({
+              start: (review) => onCommandStart(current, review),
+              settled: () => onCommandFinish(current),
+              result: (review, pending) => onCommandAnswer(current, review, pending),
+            })}
+            onAnswered={() => onAnswered?.()}
+          />
+        </fieldset>
+      </div>
+    );
+  if (entry.kind === 'answered') {
+    const { item } = entry;
+    const round = roundOf(item.decisionId);
+    const said = messages.some(({ decision }) => item.id === `answer:${decision?.id}`);
+    // ponytail: "You" is any answer on the creator's side, as the chat bubbles read; the ledger stores no name.
+    const ledgerEntry = ledgerEntries.find(({ id }) => item.id === `answer:${id}`);
+    const saved =
+      (ledgerEntry ? pairLedgerAnswers([ledgerEntry], sessionAnswers).get(ledgerEntry.id) : undefined) ??
+      sessionAnswers.find(({ command, at }) => command.decision_id === item.decisionId && at === item.at);
+    if (expanded && saved?.review)
+      return (
+        <div id={source} key={rowKey}>
+          <HistoryCommandCard
+            command={saved.command}
+            creatorId={creatorId}
+            answer={saved.review}
+            readOnly
+            onAnswered={() => {}}
+            onSend={() => undefined}
+            onToggleCollapsed={toggle}
+            onReply={(itemId) => {
+              const option = saved.command.options.find((item) => item.id === itemId);
+              layout?.beginReply({
+                key: rowKey,
+                text: item.title,
+                image: optionImage(option) ?? decisionImage(saved.command.decision_id, sessionAnswers, round),
+              });
+            }}
+            actions={
+              inList && layout ? (
+                <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey)}>
+                  <Icon name="chat" />
+                </GlassOrb>
+              ) : undefined
+            }
+          />
+        </div>
+      );
+    return (
+      <DecisionRow
+        {...historyProps}
+        key={`answered:${item.id}`}
+        title={item.title}
+        choice={item.choice && choiceLabel(item.choice)}
+        facts={[
+          round?.round ? `Round ${round.round}` : undefined,
+          'You',
+          !said && item.summary,
+          saved?.review?.pendingMessage,
+        ]}
+        at={item.at}
+        round={round}
+        ledgerEntry={ledgerEntry}
+        image={item.decisionId ? decisionImage(item.decisionId, sessionAnswers, round) : undefined}
+      />
+    );
+  }
+  if (entry.kind === 'answered-round')
+    return (
+      <AnsweredRound key={`answered-round:${entry.item.id}`} round={entry.item} ticket={ticket} {...historyProps} />
+    );
+  const review = entry.item;
+  const controls = {
+    collapsed: mode === 'dock' ? layout?.collapsed : false,
+    onToggleCollapsed: layout
+      ? mode === 'dock'
+        ? () => layout.setCollapsed(!layout.collapsed)
+        : inList
+          ? toggle
+          : undefined
+      : undefined,
+    pendingCount,
+    actions:
+      inList && layout ? (
+        <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey, true)}>
+          <Icon name="chat" />
+        </GlassOrb>
+      ) : undefined,
+  };
+  return (
+    <div id={source} key={rowKey}>
+      {review.kind === 'round' ? (
+        <RoundCard
+          key={`round:${review.round.id}`}
+          gameId={gameId}
+          round={review.round}
+          {...controls}
+          creatorId={creatorId}
+          onAnswered={(choice) => onReviewAnswer(review, choice)}
+        />
+      ) : (
+        <PreviewCard
+          key={`preview:${review.preview.buildId}`}
+          gameId={gameId}
+          creatorId={creatorId}
+          preview={review.preview}
+          {...controls}
+          onAnswered={(choice) => onReviewAnswer(review, choice)}
+          {...(review.kind === 'preview' ? { roundId: review.round.id, media: review.round.media } : {})}
+        />
+      )}
+    </div>
+  );
+}
+
+function AnsweredRound({
+  round,
+  ticket,
+  ...props
+}: { round: Round; ticket: string } & Pick<
+  Parameters<typeof DecisionRow>[0],
+  'rowKey' | 'expanded' | 'onToggle' | 'inList'
+>) {
   const choice =
     round.verdict === 'approved'
       ? 'Looks right'
@@ -192,6 +374,7 @@ function AnsweredRound({ round, ticket }: { round: Round; ticket: string }) {
         : (choice ?? (round.verdict === 'dismissed' ? 'Dismissed' : 'Superseded'));
   return (
     <DecisionRow
+      {...props}
       title={round.question ?? `Ticket ${ticket}`}
       choice={choice}
       facts={[
@@ -201,6 +384,7 @@ function AnsweredRound({ round, ticket }: { round: Round; ticket: string }) {
       ]}
       at={round.verdictAt ?? round.postedAt}
       image={roundImage(round)}
+      round={round}
     />
   );
 }

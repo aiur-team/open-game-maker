@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useRef } from 'react';
 import { GlassButton, GlassChatMessage, GlassChatStep, GlassStatus } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
@@ -11,6 +12,10 @@ import { commandSource, type CoreReviewCommand, type ReviewCommand } from './rev
 import type { ConversationTarget } from './review-conversation-target';
 import { decisionImage } from './ticket-thread';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentReview } from './useAnsweredReviews';
+import { GlassReplyButton, GlassReplyMessage } from '../../components/glass/GlassReviewThread';
+import { useReviewLayout } from './TicketReviewLayout';
+import { decodeReply } from './ticket-reply';
+import { commandReviewKey } from './review-row-key';
 import { decisionIdentity, historySendScope, sameDecision, useHistorySending, withSending } from './useHistorySending';
 
 export type TicketMessage = {
@@ -39,6 +44,7 @@ export function CoreMessages({
   onAnswered,
   ...props
 }: MessageProps & { ticket: CoreTicket; creatorId?: string; onAnswered(): void }) {
+  const layout = useReviewLayout();
   const { data: session } = useSession();
   const allowed = Boolean(creatorId && session?.user?.id === creatorId);
   const sessionId = session?.session?.id;
@@ -73,6 +79,13 @@ export function CoreMessages({
   const pending = withSending(commands.filter(scoped), sending).filter(
     (command) => sending.some((held) => sameDecision(held, command)) || !isAnswered(command),
   );
+  const visible = pending.filter((command) => !isAnswered(command));
+  const active = visible.find((command) => commandReviewKey(command) === layout?.activeKey) ?? visible[0];
+  const setCount = layout?.setRequestCount;
+  useEffect(() => {
+    setCount?.(visible.length);
+    return () => setCount?.(0);
+  }, [setCount, visible.length]);
   const remember = (command: CoreReviewCommand, review: SentReview, ledgerPending = false) => {
     if (!allowed) return;
     rememberScopedAnswer(creatorId!, sessionId, command, review, ledgerPending);
@@ -102,6 +115,7 @@ export function CoreMessages({
         .map(({ command, review, at }) => (
           <DecisionRow
             key={`${command.decision_id}:${command.version}`}
+            rowKey={commandReviewKey(command)}
             title={command.question}
             choice={review?.choice && choiceLabel(review.choice)}
             facts={['You', review?.notes]}
@@ -109,25 +123,35 @@ export function CoreMessages({
             image={decisionImage(command.decision_id, answers, undefined)}
           />
         ))}
-      {pending.map((command) => (
-        <div key={JSON.stringify([scope, ...decisionIdentity(command).slice(0, -1)])} hidden={isAnswered(command)}>
-          <fieldset
-            disabled={sending.some((held) => sameDecision(held, command))}
-            style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+      {(layout ? (active ? [active] : []) : pending).map((command) => {
+        const card = (
+          <div
+            id={layout?.sourceId(commandReviewKey(command))}
+            key={JSON.stringify([scope, ...decisionIdentity(command).slice(0, -1)])}
+            hidden={isAnswered(command)}
           >
-            <HistoryCommandCard
-              command={command}
-              creatorId={creatorId}
-              onSend={(current) => ({
-                start: () => retain(current as CoreReviewCommand),
-                settled: () => release(current as CoreReviewCommand),
-                result: (review, pending) => remember(current as CoreReviewCommand, review, pending),
-              })}
-              onAnswered={() => {}}
-            />
-          </fieldset>
-        </div>
-      ))}
+            <fieldset
+              disabled={sending.some((held) => sameDecision(held, command))}
+              style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+            >
+              <HistoryCommandCard
+                command={command}
+                creatorId={creatorId}
+                collapsed={layout?.collapsed}
+                onToggleCollapsed={layout ? () => layout.setCollapsed(!layout.collapsed) : undefined}
+                pendingCount={visible.length}
+                onSend={(current) => ({
+                  start: () => retain(current as CoreReviewCommand),
+                  settled: () => release(current as CoreReviewCommand),
+                  result: (review, pending) => remember(current as CoreReviewCommand, review, pending),
+                })}
+                onAnswered={() => {}}
+              />
+            </fieldset>
+          </div>
+        );
+        return layout?.dock ? createPortal(card, layout.dock) : card;
+      })}
     </>
   );
 }
@@ -142,18 +166,21 @@ export function Message({
   sending,
   onRetry,
 }: Omit<MessageProps, 'messages'> & { message: TicketMessage; choice?: string }) {
+  const layout = useReviewLayout();
+  const reply = message.actor === 'creator' ? decodeReply(message.text) : undefined;
+  const key = `message:${message.id ?? message.at ?? message.text}`;
   if (message.kind === 'step')
     return (
       <GlassChatStep state="done" className="build-chat-row step">
         {message.text}
       </GlassChatStep>
     );
-  return (
+  const bubble = (
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : 'agent'}
       className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
     >
-      {message.text}
+      {reply?.text ?? message.text}
       {choice && (
         <GlassStatus tone="done" title={choiceLabel(choice)}>
           {choiceLabel(choice)}
@@ -174,5 +201,22 @@ export function Message({
         </>
       )}
     </GlassChatMessage>
+  );
+  if (!layout) return bubble;
+  if (message.actor === 'creator')
+    return reply ? (
+      <GlassReplyMessage quote={reply.quote} onSource={() => layout.showInChat(reply.quote.key)}>
+        {bubble}
+      </GlassReplyMessage>
+    ) : (
+      bubble
+    );
+  return (
+    <div className="mrow" id={layout.sourceId(key)}>
+      {bubble}
+      <GlassReplyButton
+        onReply={() => layout.beginReply({ key, text: message.text, image: blobUrl(message.images?.[0]?.id) })}
+      />
+    </div>
   );
 }

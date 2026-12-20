@@ -8,22 +8,21 @@ import {
   GlassTaskLoading,
   GlassTaskMenu,
   GlassTaskMessage,
-  GlassTaskScope,
   GlassTaskToast,
 } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { openTaskDecision, taskCardMatches, taskDecisionMatches } from './taskFeedRows';
+import { openTaskDecision, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
-import { TaskReviewRow } from './TaskReviewRow';
-import { TaskDecisionRow, TaskSessionRow } from './TaskOtherRows';
-import { groupReviews } from './groupReviews';
+import { RequestListRows } from './RequestListRows';
+import { RequestListHeading } from './RequestListHeading';
+import { RequestHistoryList } from './RequestHistoryList';
 import {
-  groupTasks,
+  groupRequests,
   taskCardContext,
   taskCardGame,
   taskCardTicket,
@@ -33,10 +32,11 @@ import {
 } from './taskScopes';
 import { TaskHistoryRow } from './TaskHistoryRow';
 import type { Ticket } from './useTaskImages';
-import { useTaskFocus } from './useTaskFocus';
+import { useTaskFocus, restoreRequestFocus } from './useTaskFocus';
 import type { TaskImage } from './taskImages';
 import type { TaskHistoryItem } from './taskHistory';
 import './game-menu.css';
+import { RequestWorkRows } from './RequestWorkRows';
 export function NeedsYou({
   workers,
   reviews,
@@ -59,7 +59,6 @@ export function NeedsYou({
   onOpenChange,
   onCardLinked,
   scopeContext,
-  sections = new Map(),
   taskImages = new Map(),
   history = [],
   historyLoading = false,
@@ -130,6 +129,7 @@ export function NeedsYou({
     if ((scope === 'chat' && !scopeContext?.ticket && !scopeContext?.jobId) || (scope === 'game' && !scopeContext))
       setScope('all');
   }, [scope, scopeContext]);
+  const [listKind, setListKind] = useState<'tasks' | 'requests'>('requests');
   const [selected, setSelected] = useState<ReviewCard>();
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -141,7 +141,6 @@ export function NeedsYou({
   const back = useRef<HTMLButtonElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
-  const selectedOpener = useRef<HTMLButtonElement>(null);
   const swipeStart = useRef<{ key: string; x: number; y: number } | undefined>(undefined);
   useEffect(() => {
     if (open) back.current?.focus();
@@ -177,7 +176,7 @@ export function NeedsYou({
       visibleDecisions.filter((item) => item.game_id === entryGameId).length +
       visibleSessions.filter((item) => item.game_id === entryGameId).length
     : cards.length + visibleDecisions.length + visibleSessions.length;
-  const groups = groupTasks(scope, scopeContext, cards, visibleDecisions, visibleSessions, sections);
+  const groups = groupRequests(scope, scopeContext, cards, visibleDecisions, visibleSessions, gameTitles);
   const scopedCards = groups.flatMap((group) => group.cards);
   const scopedKeys = [
     ...scopedCards.flatMap((card) =>
@@ -241,7 +240,7 @@ export function NeedsYou({
       );
     }
   };
-  const openCard = (card: ReviewCard, opener?: HTMLButtonElement) => {
+  const openCard = (card: ReviewCard) => {
     const context = taskCardContext(card, scopeContext);
     if (context) onContextChange?.(context);
     const reviewCommand = 'command' in card ? card.command : undefined;
@@ -262,14 +261,17 @@ export function NeedsYou({
     const hasMedia = eligible?.options.some(
       (option) => option.media || option.playable || option.audio || option.audioClips?.length,
     );
-    if (eligible && !hasMedia) onDecision(eligible, scopedKeys);
+    const questionSession = eligible && !hasMedia ? taskQuestionSession(eligible) : undefined;
+    if (questionSession) onQuestions(questionSession);
     else {
-      selectedOpener.current = opener ?? null;
       setSelected(card);
     }
   };
-  const openDecision = (command: CreatorCommand) =>
-    openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
+  const openDecision = (command: CreatorCommand) => {
+    const session = taskQuestionSession(command);
+    if (session) openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
+    else openCard(reviewCards([], [command], [])[0]!);
+  };
   // A link followed while the list is already mounted opens it too.
   useEffect(() => {
     if (initialOpen) setOpenState(true);
@@ -368,18 +370,80 @@ export function NeedsYou({
     swipe,
     inboxSwipe,
   };
+  const workRows = (
+    <RequestWorkRows
+      workers={workers}
+      cards={cards}
+      scope={scope}
+      context={scopeContext}
+      gameTitles={gameTitles}
+      gameCovers={gameCovers}
+      creatorId={creatorId}
+    />
+  );
+  const historyScope = {
+    scope,
+    context: scopeContext,
+    games: authorizedGames,
+    creatorId,
+    sessionId,
+    includeLedger: canReadLedger,
+  };
+  const selectedStillVisible =
+    selected && (scopedCards.some((card) => card.key === selected.key) || scopedKeys.includes(selected.key));
+  useEffect(() => {
+    if (!selected || selectedStillVisible || busy || incomplete || error) return;
+    setSelected(undefined);
+    back.current?.focus();
+  }, [selected, selectedStillVisible, busy, incomplete, error]);
+  const isReport =
+    selected && 'command' in selected && !('source' in selected.command) && Boolean(selected.command.report);
+  const detail = selected && (
+    <ReviewInbox
+      embedded
+      inline={!isReport}
+      allGames={scope === 'all'}
+      creatorId={creatorId}
+      answerScope={historyScope}
+      onBusyChange={setBusy}
+      onCurrentChange={(review, command, target) => {
+        const card = reviewCards(review ? [review] : [], command ? [command] : [], target ? [target] : [])[0];
+        if (!card) return;
+        const context = taskCardContext(card, scopeContext);
+        if (context) onContextChange?.(context);
+      }}
+      key={selected.key}
+      workers={workers}
+      reviews={scopedCards.flatMap((card) => ('review' in card ? [card.review] : []))}
+      commands={[
+        ...scopedCards.flatMap((card) => ('command' in card ? [card.command] : [])),
+        ...groups.flatMap((group) => group.decisions),
+      ]}
+      targets={scopedCards.flatMap((card) => ('target' in card ? [card.target] : []))}
+      readOnlyReviewGames={readOnlyReviewGames}
+      error={error}
+      incomplete={incomplete}
+      initialReview={'review' in selected ? selected.review : undefined}
+      initialCommand={'command' in selected ? selected.command : undefined}
+      initialTarget={'target' in selected ? selected.target : undefined}
+      onClose={() => {
+        setSelected(undefined);
+        restoreRequestFocus(page.current, selected.key, back.current);
+      }}
+    />
+  );
   return (
     <section className="game-menu-sec studio-needs-you" aria-label="Tasks">
       <GlassMenuItem
         ref={entry}
         className="studio-reviews-entry"
-        aria-label={`Tasks, ${totalCount} open`}
+        aria-label={`Requests, ${totalCount} open`}
         onClick={() => setOpen(true)}
       >
         <span className="studio-reviews-entry-icon">
           <Icon name="reviews" />
         </span>
-        <strong>Tasks</strong>
+        <strong>Requests</strong>
         <GlassStatus tone="you">{totalCount}</GlassStatus>
         <Icon name="caretRight" />
       </GlassMenuItem>
@@ -387,11 +451,11 @@ export function NeedsYou({
         createPortal(
           <div
             ref={page}
-            className="studio-reviews-page g task-screen"
+            className="studio-reviews-page g task-screen request-screen"
             role="dialog"
             aria-modal="true"
             aria-label="Tasks"
-            data-executor={executor ? '' : undefined}
+            data-executor={executor && listKind === 'tasks' ? '' : undefined}
             data-task-scope={scope}
             data-studio-menu-boundary
             data-gm-overlay-allowed
@@ -437,14 +501,13 @@ export function NeedsYou({
                   entry.current?.focus();
                 }}
               />
-              <div className="sp task-head">
-                <h1 className="h2">Tasks</h1>
-                {!error && !incomplete ? (
-                  <span className="cnt" aria-label={`${count} open`}>
-                    {count}
-                  </span>
-                ) : null}
-              </div>
+              <RequestListHeading
+                scope={scope}
+                gameName={gameName}
+                count={count}
+                listKind={listKind}
+                onChange={setListKind}
+              />
               <GlassTaskMenu
                 aria-label="Menu"
                 badge={menuBadge || undefined}
@@ -458,16 +521,6 @@ export function NeedsYou({
               />
             </header>
             <main className="task-content">
-              <GlassTaskScope
-                label="Tasks scope"
-                value={scope}
-                options={[
-                  { value: 'chat', label: 'This chat', disabled: !scopeContext?.ticket && !scopeContext?.jobId },
-                  { value: 'game', label: gameName, disabled: !scopeContext },
-                  { value: 'all', label: 'All games' },
-                ]}
-                onValueChange={(value) => setScope(value)}
-              />
               <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
                 {error ? (
                   <GlassTaskMessage
@@ -479,47 +532,27 @@ export function NeedsYou({
                 ) : incomplete ? (
                   <GlassTaskLoading label="Loading tasks…" />
                 ) : null}
-                {groups.map((items) => (
-                  <section key={items.title} className="task-section" aria-label={items.title}>
-                    <h2 className="cap">
-                      {items.title}{' '}
-                      {scope === 'chat' ? null : (
-                        <span className="cnt">
-                          {items.cards.length + items.decisions.length + items.sessions.length}
-                        </span>
-                      )}
-                    </h2>
-                    {groupReviews(items.cards).map(({ card, position }) => (
-                      <TaskReviewRow
-                        key={card.key}
-                        {...rowShared}
-                        card={card}
-                        position={position}
-                        selected={selected?.key === card.key}
-                        onOpen={openCard}
-                        onDismiss={dismissCard}
-                      />
-                    ))}
-                    {items.decisions.map((command) => (
-                      <TaskDecisionRow
-                        key={`${command.game_id}:${command.decision_id}`}
-                        {...rowShared}
-                        command={command}
-                        onOpen={openDecision}
-                        onDismiss={dismissDecision}
-                      />
-                    ))}
-                    {items.sessions.map((session) => (
-                      <TaskSessionRow
-                        key={session.game_id}
-                        {...rowShared}
-                        session={session}
-                        onOpen={onQuestions}
-                        onDismiss={dismissSession}
-                      />
-                    ))}
-                  </section>
-                ))}
+                {scope === 'chat' && workRows}
+                {listKind === 'requests' && (
+                  <RequestListRows
+                    groups={groups}
+                    scope={scope}
+                    selected={selected}
+                    isReport={!!isReport}
+                    detail={detail}
+                    rowShared={rowShared}
+                    openCard={openCard}
+                    dismissCard={dismissCard}
+                    openDecision={openDecision}
+                    dismissDecision={dismissDecision}
+                    onQuestions={onQuestions}
+                    dismissSession={dismissSession}
+                  />
+                )}
+                {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && workRows}
+                {scope !== 'chat' && listKind === 'requests' && (
+                  <RequestHistoryList scope={historyScope} gameTitles={gameTitles} />
+                )}
                 {scope === 'chat' && historyLoading && (
                   <p className="sub" role="status">
                     Loading earlier rounds…
@@ -545,6 +578,7 @@ export function NeedsYou({
                 )}
                 {!error &&
                   !incomplete &&
+                  listKind === 'requests' &&
                   count === 0 &&
                   earlier.length === 0 &&
                   (scope !== 'chat' || !historyLoading) && (
@@ -574,7 +608,7 @@ export function NeedsYou({
                 )}
               </div>
             </main>
-            {executor && !selected ? (
+            {executor && !selected && listKind === 'tasks' ? (
               <button
                 type="button"
                 className="ogm-glass-pane ogm-strong studio-tasks-executor"
@@ -601,42 +635,7 @@ export function NeedsYou({
                 }}
               />
             )}
-            {selected && (
-              <ReviewInbox
-                embedded
-                creatorId={creatorId}
-                answerScope={{
-                  scope,
-                  context: scopeContext,
-                  games: authorizedGames,
-                  creatorId,
-                  sessionId,
-                  includeLedger: canReadLedger,
-                }}
-                onBusyChange={setBusy}
-                onCurrentChange={(review, command, target) => {
-                  const card = reviewCards(review ? [review] : [], command ? [command] : [], target ? [target] : [])[0];
-                  if (!card) return;
-                  const context = taskCardContext(card, scopeContext);
-                  if (context) onContextChange?.(context);
-                }}
-                key={selected.key}
-                workers={workers}
-                reviews={scopedCards.flatMap((card) => ('review' in card ? [card.review] : []))}
-                commands={scopedCards.flatMap((card) => ('command' in card ? [card.command] : []))}
-                targets={scopedCards.flatMap((card) => ('target' in card ? [card.target] : []))}
-                readOnlyReviewGames={readOnlyReviewGames}
-                error={error}
-                incomplete={incomplete}
-                initialReview={'review' in selected ? selected.review : undefined}
-                initialCommand={'command' in selected ? selected.command : undefined}
-                initialTarget={'target' in selected ? selected.target : undefined}
-                onClose={() => {
-                  setSelected(undefined);
-                  (selectedOpener.current?.isConnected ? selectedOpener.current : back.current)?.focus();
-                }}
-              />
-            )}
+            {isReport && detail}
           </div>,
           document.body,
         )}

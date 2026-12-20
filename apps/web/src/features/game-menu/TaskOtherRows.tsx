@@ -28,6 +28,7 @@ export function TaskDecisionRow({
   const work = shared.taskImages.get(`${command.game_id}:${command.ticket}`);
   return (
     <GlassTaskCard
+      optionCount={command.report ? undefined : command.options.length}
       selected={shared.scope === 'chat'}
       data-decision-pending={!shared.readOnlyReviewGames.includes(command.game_id) ? '' : undefined}
       data-task-row-key={key}

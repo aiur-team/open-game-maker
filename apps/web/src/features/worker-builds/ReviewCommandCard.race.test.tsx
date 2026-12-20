@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts';
 import { queryClient } from '../../app/query';
-import { CommandReviewCard } from './CommandReviewCard';
+import { ReviewCommandCard } from './ReviewCommandCard';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', async (original) => ({
@@ -42,17 +42,17 @@ it('does not mark a newer version answered when an older request completes late'
   const onAnswered = vi.fn();
   const card = (version: number) => (
     <QueryClientProvider client={queryClient}>
-      <CommandReviewCard command={{ ...command, version }} onAnswered={onAnswered} />
+      <ReviewCommandCard command={{ ...command, version }} onAnswered={onAnswered} />
     </QueryClientProvider>
   );
   const view = render(card(1));
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep this note' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this note' } });
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   view.rerender(card(2));
   await act(async () => finish({ advanced: false }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Like' })).toBeEnabled());
-  expect(screen.getByLabelText('Note (optional)')).toHaveValue('Keep this note');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled());
+  expect(screen.getByLabelText('Review note')).toHaveValue('Keep this note');
   expect(screen.queryByText('Picked Blue')).toBeNull();
   expect(screen.queryByText(/phase advance is pending/)).toBeNull();
   expect(onAnswered).not.toHaveBeenCalled();

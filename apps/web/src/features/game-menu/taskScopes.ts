@@ -85,3 +85,39 @@ export function groupTasks(
   for (const session of sessions) if (scope !== 'chat') group(session.game_id, null)?.sessions.push(session);
   return [...groups.values()];
 }
+
+/** Requests use the containing conversation/game as their scope and group by game in the library. */
+export function groupRequests(
+  scope: TaskScope,
+  context: TaskContext | undefined,
+  cards: readonly ReviewCard[],
+  decisions: readonly CreatorCommand[],
+  sessions: readonly QuestionSession[],
+  gameTitles: ReadonlyMap<string, string | undefined>,
+): TaskGroup[] {
+  const groups = new Map<string, TaskGroup>();
+  const get = (gameId: string, ticket?: string | null, jobId?: string | null) => {
+    if (scope !== 'all' && context?.gameId !== gameId) return undefined;
+    if (scope === 'chat' && !((ticket && ticket === context?.ticket) || (!ticket && jobId && jobId === context?.jobId)))
+      return undefined;
+    const key = scope === 'all' ? gameId : 'requests';
+    if (!groups.has(key))
+      groups.set(key, {
+        title:
+          scope === 'all'
+            ? gameTitles.get(gameId) || (gameId.startsWith('core') ? 'Open Game Maker' : gameId)
+            : 'Requests',
+        cards: [],
+        decisions: [],
+        sessions: [],
+      });
+    return groups.get(key)!;
+  };
+  for (const card of cards)
+    get(taskCardGame(card), taskCardTicket(card), 'command' in card ? card.command.job_id : undefined)?.cards.push(
+      card,
+    );
+  for (const decision of decisions) get(decision.game_id, decision.ticket, decision.job_id)?.decisions.push(decision);
+  for (const session of sessions) if (scope !== 'chat') get(session.game_id)?.sessions.push(session);
+  return [...groups.values()];
+}

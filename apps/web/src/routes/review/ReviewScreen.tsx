@@ -32,7 +32,6 @@ import { GlassButton, GlassOrb, GlassPinnedNav, GlassStatus } from '../../compon
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
-import { isPictureReview, PictureReview } from './PictureReview';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
@@ -427,31 +426,6 @@ function ReviewScreen({
     setSaved(`${shown.decision_id}:${shown.version}`);
     setCorrecting(0);
   };
-  if (isPictureReview(shown)) {
-    const position = order.filter((other) => other.review_number! < here!).length + 1;
-    const total = order.length + (order.includes(shown) ? 0 : 1);
-    const next = stepTo(after);
-    const useFocusedVoice =
-      voiceController.target &&
-      (voiceController.checkingAvailability || voiceController.available || voiceController.live);
-    return (
-      <ReviewFrame>
-        <PictureReview
-          key={`${shown.version}:${correcting}`}
-          gameId={gameId}
-          command={shown}
-          position={position}
-          total={total}
-          voice={useFocusedVoice ? voice : undefined}
-          onClose={back}
-          onSkip={() => (next ? navigate(next, { replace: true }) : back())}
-          onAnswered={onAnswered}
-          onSendingChange={setReviewSending}
-          onCloseConversation={voiceController.end}
-        />
-      </ReviewFrame>
-    );
-  }
 
   return (
     <ReviewFrame

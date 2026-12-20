@@ -14,6 +14,11 @@ export type SentReview = {
   likes: string[];
   dislikes: { option_id: string; reason?: string }[];
   notes?: string;
+  liked_notes?: { option_id: string; reason: string }[];
+  reReview?: boolean;
+  pendingMessage?: string;
+  advancePending?: boolean;
+  votes?: Record<string, 'up' | 'down' | 'changes'>;
   advance?: 'prototype' | 'build' | 'ship';
   choice?: string;
   optionId?: string;
@@ -65,6 +70,7 @@ export type AnsweredScope = {
   creatorId?: string;
   sessionId?: string;
   includeLedger: boolean;
+  includeAllGames?: boolean;
 };
 
 export function ownerAnswerScope(
@@ -109,6 +115,7 @@ export function useAnsweredReviews(
         .filter(({ command }) => !('source' in command))
         .map(({ command }) => commandSource(command)),
       ...(scope?.context ? [scope.context.gameId] : []),
+      ...(scope?.includeAllGames && scope.scope === 'all' ? scope.games : []),
     ]),
   ).filter(
     (gameId) =>

@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import './glass-board.css';
 import './glass-tasks.css';
 import './glass-task-list.css';
@@ -23,67 +23,6 @@ const stroke = (size: number, width: number, body: ReactNode) => (
   </svg>
 );
 const TICK = <path d="M5 12.5l4.5 4.5L19 7.5" />;
-
-export type GlassDecisionOption = { id: string; label: string; image?: string };
-
-/** The open decision: the round, the question, lettered choices and a note. */
-export function GlassDecision({
-  round,
-  question,
-  options,
-  selected,
-  note,
-  onChoose,
-  onDictate,
-}: {
-  round: string;
-  question: string;
-  options: readonly GlassDecisionOption[];
-  selected?: string;
-  note: InputHTMLAttributes<HTMLInputElement>;
-  onChoose(id: string): void;
-  onDictate(): void;
-}) {
-  return (
-    <article className="rv pane strong" aria-label={question}>
-      <div className="rv-hd">
-        <span className="pill you">{round}</span>
-        <b>{question}</b>
-      </div>
-      <div className="rv-ab">
-        {options.map((option, index) => {
-          const letter = String.fromCharCode(65 + index);
-          return (
-            <button
-              key={option.id}
-              className="choice"
-              type="button"
-              aria-label={`Choose ${letter}: ${option.label}`}
-              aria-pressed={option.id === selected}
-              onClick={() => onChoose(option.id)}
-            >
-              {option.image ? <img src={option.image} alt="" /> : <span className="choice-label">{option.label}</span>}
-              <span className="k">{letter}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="rv-ft">
-        <input type="text" aria-label="Review note" placeholder="Add a note" {...note} />
-        <button className="orb sm" type="button" aria-label="Dictate" onClick={onDictate}>
-          {stroke(
-            18,
-            2,
-            <>
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-            </>,
-          )}
-        </button>
-      </div>
-    </article>
-  );
-}
 
 export type GlassTicketTone = 'work' | 'you' | 'done' | 'fail' | 'wait';
 
