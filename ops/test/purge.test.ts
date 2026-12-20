@@ -50,6 +50,8 @@ beforeEach(() => {
   git(seed, 'init', '-q', '-b', 'main');
   writeFileSync(join(seed, 'README.md'), 'hello\n');
   writeFileSync(join(seed, 'pushed.png'), 'pushed image bytes');
+  mkdirSync(join(seed, 'build'));
+  writeFileSync(join(seed, 'build', 'tool.ts'), 'export {};\n');
   git(seed, 'add', '.');
   git(seed, 'commit', '-qm', 'seed');
   git(seed, 'push', '-q', origin, 'main');
@@ -64,7 +66,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  chmodSync(saved, 0o755);
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -122,9 +123,10 @@ test('an unsaved image is saved and verified, then the workspace is deleted', ()
 
 test('a failed copy keeps the workspace and logs why', () => {
   writeFileSync(join(ws, 'art.webp'), 'unsaved art');
-  chmodSync(saved, 0o555);
+  rmSync(saved, { recursive: true });
+  writeFileSync(saved, 'a file where the saved-files folder should be'); /* fails for root too, unlike chmod */
   const log = runPurge('run');
-  assert.match(log, /^KEEP .*\/101 save failed: .*EACCES/mu);
+  assert.match(log, /^KEEP .*\/101 save failed: .*(ENOTDIR|EEXIST)/mu);
   assert.doesNotMatch(log, /^DEL /mu);
   assert.equal(existsSync(join(ws, 'art.webp')), true, 'workspace kept');
 });
@@ -140,7 +142,7 @@ test('a dry run lists what it would save and delete and changes nothing', () => 
 
 test('the keep label and open tickets are never judged', () => {
   writeFileSync(join(ws, 'take.wav'), 'unsaved audio');
-  const log = runPurge('run', { GH_LABELS: 'priority:1,keep' });
+  const log = runPurge('run', { GH_LABELS: 'help wanted,keep' });
   assert.doesNotMatch(log, /^(SAVE|OK|DEL) /mu);
   assert.equal(existsSync(ws), true);
 });
@@ -154,6 +156,9 @@ test('content already in pushed git, the library or a saved copy is not copied a
   writeFileSync(join(ws, 'notes.md'), 'unsaved notes');
   assert.match(runCli('run'), /^OK .* files=1 bytes=13 patches=0$/mu, 'only notes.md is saved');
   assert.match(runCli('dry'), /^OK .* files=0 bytes=0 patches=0$/mu, 'the saved copy now counts');
+  const [, , , , copy] = (copies()[0] as string).split('\t');
+  writeFileSync(join(saved, readdirSync(saved)[0] as string, copy as string), 'corrupted');
+  assert.match(runCli('dry'), /^OK .* files=1 bytes=13 patches=0$/mu, 'a corrupted saved copy does not count');
 });
 
 test('commits only the workspace knows are saved as patches', () => {
@@ -171,7 +176,10 @@ test('commits only the workspace knows are saved as patches', () => {
 
 test('a nested repository, a changed tracked file and an unreadable git keep or save correctly', () => {
   writeFileSync(join(ws, 'README.md'), 'uncommitted edit\n');
-  assert.match(runCli('dry'), /^SAVE 17 .*\/README\.md$/mu, 'changed tracked file is saved');
+  writeFileSync(join(ws, 'build', 'tool.ts'), 'export const x = 1;\n');
+  const changed = runCli('dry');
+  assert.match(changed, /^SAVE 17 .*\/README\.md$/mu, 'changed tracked file is saved');
+  assert.match(changed, /^SAVE 20 .*\/build\/tool\.ts$/mu, 'changed tracked file under build/ is saved');
   mkdirSync(join(ws, 'stage', '.git'), { recursive: true });
   assert.match(runCli('dry'), /^KEEP .* holds another git repository: stage\/\.git$/mu);
   rmSync(join(ws, 'stage'), { recursive: true });
@@ -184,7 +192,7 @@ test('a nested repository, a changed tracked file and an unreadable git keep or 
     /^SAVE 13 .*\/\.aiur-runtime\/tmp\/mock\.png$/mu,
     'scratch media is saved, scratch repos do not block',
   );
-  assert.match(scratch, /^OK .* files=2 /mu);
+  assert.match(scratch, /^OK .* files=3 /mu);
   rmSync(join(ws, '.git'), { recursive: true });
   assert.match(runCli('dry'), /^KEEP .* (git cannot check it|git top level is)/mu);
 });

@@ -67,18 +67,25 @@ const ext = (rel: string): string => {
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
 };
 
-/** Paths git vouches for: tracked, unchanged in the work tree, and not hidden with assume-unchanged/skip-worktree. */
-function vouched(ws: string): Set<string> | string {
+type Vouched = { ok: Set<string>; tracked: Set<string> };
+
+/** Tracked paths, and the ones git vouches for: unchanged and not hidden with assume-unchanged/skip-worktree. */
+function vouched(ws: string): Vouched | string {
   const top = git(ws, ['rev-parse', '--show-toplevel']);
   if (!top.ok) return `git cannot check it: ${top.err.split('\n')[0]}`;
   if (top.out.trim() !== ws) return `git top level is ${top.out.trim()}, not the workspace`;
   const files = git(ws, ['ls-files', '-v', '-z']);
   const status = git(ws, ['status', '--porcelain=v1', '-z', '--untracked-files=no', '--no-renames']);
   if (!files.ok || !status.ok) return `git cannot check it: ${(files.err || status.err).split('\n')[0]}`;
-  const out = new Set<string>();
-  for (const e of files.out.split('\0')) if (e && e[0] === 'H') out.add(e.slice(2));
-  for (const e of status.out.split('\0')) if (e) out.delete(e.slice(3));
-  return out;
+  const ok = new Set<string>();
+  const tracked = new Set<string>();
+  for (const e of files.out.split('\0')) {
+    if (!e) continue;
+    tracked.add(e.slice(2));
+    if (e[0] === 'H') ok.add(e.slice(2));
+  }
+  for (const e of status.out.split('\0')) if (e) ok.delete(e.slice(3));
+  return { ok, tracked };
 }
 
 type Walked = { rel: string; bytes: number; dev: number; ino: number };
@@ -112,15 +119,16 @@ function walk(ws: string): Walked[] | string {
 }
 
 export function scan(ws: string): Scan {
-  const ok = vouched(ws);
-  if (typeof ok === 'string') return { keep: ok };
+  const v = vouched(ws);
+  if (typeof v === 'string') return { keep: v };
   const files = walk(ws);
   if (typeof files === 'string') return { keep: files };
   const candidates: Candidate[] = [];
   for (const f of files) {
-    if (ok.has(f.rel) || f.bytes === 0 || SKIP.test(f.rel)) continue;
+    if (v.ok.has(f.rel) || f.bytes === 0) continue;
     const media = MEDIA.has(ext(f.rel));
-    if (!media && REGEN.test(f.rel)) continue;
+    // A changed tracked file is always judged, even under a build-like folder name.
+    if (!v.tracked.has(f.rel) && (SKIP.test(f.rel) || (!media && REGEN.test(f.rel)))) continue;
     try {
       const h = hashFile(join(ws, f.rel));
       candidates.push({ ...f, ...h, media });

@@ -7,11 +7,11 @@ import { realpathSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { Library, localCommits, pushedBlobs, savedHashes } from './known.ts';
+import { Library, localCommits, pushedBlobs, SavedCopies } from './known.ts';
 import { scan, type Candidate } from './scan.ts';
 import { SaveRun } from './save.ts';
 
-type Opts = { mode: 'dry' | 'run'; library: Library; saved: Set<string>; run: SaveRun; maxBytes: number };
+type Opts = { mode: 'dry' | 'run'; library: Library; saved: SavedCopies; run: SaveRun; maxBytes: number };
 const say = (line: string): void => void process.stdout.write(`${line.replace(/[\r\n\t]+/gu, ' ')}\n`);
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -31,7 +31,7 @@ function unsaved(ws: string, o: Opts): Candidate[] | string {
   return out;
 }
 
-export function judge(ws: string, o: Opts): string {
+function judge(ws: string, o: Opts): string {
   const files = unsaved(ws, o);
   if (typeof files === 'string') return `KEEP ${ws} ${files}`;
   const commits = localCommits(ws);
@@ -76,7 +76,7 @@ function main(): void {
   const o: Opts = {
     mode: values.mode,
     library: new Library(values.library),
-    saved: savedHashes(values.saved),
+    saved: new SavedCopies(values.saved),
     run: new SaveRun(`${values.saved}/purge-${stamp}`),
     maxBytes,
   };

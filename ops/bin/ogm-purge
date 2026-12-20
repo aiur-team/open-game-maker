@@ -41,7 +41,7 @@ if only workspaces; then
     closed=()
     for d in "$WS/$repo"/*/; do n=$(basename "$d"); [[ $n =~ ^[0-9]+$ ]] || continue
       [ -L "${d%/}" ] && { say "KEEP ${d%/} symlink"; continue; }
-      line=$(echo "$st" | awk -v n="$n" '$1==n'); state=$(echo "$line" | awk '{print $2}'); lab=$(echo "$line" | awk '{print $3}')
+      line=$(echo "$st" | awk -v n="$n" '$1==n'); state=$(echo "$line" | awk '{print $2}'); lab=$(echo "$line" | cut -d' ' -f3-)
       m=$(stat -c %Y "$d/.git/index" 2>/dev/null || stat -c %Y "$d"); age=$(( ($(date +%s)-m)/86400 ))
       if [ "$state" = CLOSED ] && [ $age -ge 3 ] && ! echo "$lab" | grep -q keep; then
         closed+=("$(realpath -e "${d%/}")")
@@ -57,7 +57,8 @@ if only workspaces; then
       ok=$(printf '%s\n' "$out" | awk -v p="$p" '$1=="OK" && $2==p')
       [ -n "$ok" ] || continue   # a KEEP line, or no verdict at all, keeps the folder
       if [ "$MODE" = run ] && arcok && [ -d "$p/logs" ]; then
-        a="$AR/ws/$repo-$(basename "$p")"; mkdir -p "$a"; cp -a "$p/logs" "$a/" 2>/dev/null
+        a="$AR/ws/$repo-$(basename "$p")"
+        mkdir -p "$a" && cp -a "$p/logs" "$a/" 2>>"$L" || { say "KEEP $p logs/ archive failed"; continue; }
       fi
       del "$p" "closed saved: ${ok#OK "$p" }"
     done

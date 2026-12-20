@@ -1335,11 +1335,11 @@ logs, and, on Sundays, the npm and pnpm caches. Old release copies and executor 
 
 A closed workspace is deleted only after `ops/purge/cli.ts` clears it. Every file git does not vouch for (untracked,
 ignored, changed, or hidden from git) must have its content in pushed git (a blob reachable from a remote-tracking ref),
-in the asset library (a hard link, or the same sha256), or in a verified copy listed in a `manifest.tsv` under the
-saved-files folder. Media is judged everywhere; other files are skipped in build output, `node_modules`, agent scratch
+in the asset library (a hard link, or the same sha256 for files of 1 MiB and up), or in a copy listed as verified in a
+`manifest.tsv` under the saved-files folder that still matches when re-read. A changed tracked file is always judged. Media is judged everywhere; other files are skipped in build output, `node_modules`, agent scratch
 and `logs/`. The rest is copied to `<saved>/purge-<UTC stamp>/<repo>-<ticket>/files/`, and commits that no remote ref
 reaches (branches, stashes, reflog) are written as patches to `commits/`. Each copy is re-read and its sha256 checked.
-The folder is kept, with the reason on a `KEEP` line, when git cannot read it, it holds another git repository outside
+The folder is kept, with the reason on a `KEEP` line, when its `logs/` cannot be archived, git cannot read it, it holds another git repository outside
 agent scratch, a mount is under it, more than `OGM_PURGE_MAX_SAVE_GB` (default 5) would be saved, or any copy fails.
 The log lists `SAVE <bytes> <file>`, `PATCH <workspace> <commit>`, then `OK` or `KEEP` per workspace.
 

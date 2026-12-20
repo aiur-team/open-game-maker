@@ -88,10 +88,16 @@ export class Library {
   }
 }
 
-/** sha256 of every verified copy listed in a manifest.tsv up to three levels under the saved-files folder. */
-export function savedHashes(root: string): Set<string> {
-  const out = new Set<string>();
-  const visit = (dir: string, depth: number): void => {
+/** Copies listed as verified in a manifest.tsv up to three levels under the saved-files folder. A copy counts only
+ * after it is re-read and still matches, so a corrupted or truncated earlier copy never stands in for the original. */
+export class SavedCopies {
+  private listed = new Map<string, string>(); // sha256 -> copy path
+  private checked = new Map<string, boolean>();
+  constructor(root: string) {
+    this.visit(root, 0);
+  }
+
+  private visit(dir: string, depth: number): void {
     let names: string[] = [];
     try {
       names = readdirSync(dir);
@@ -103,12 +109,29 @@ export function savedHashes(root: string): Set<string> {
       if (name === 'manifest.tsv') {
         for (const line of readFileSync(path, 'utf8').split('\n').slice(1)) {
           const [sha, , verified, , copy] = line.split('\t');
-          if (sha && verified === 'ok' && copy && existsSync(join(dir, copy))) out.add(sha);
+          if (sha && verified === 'ok' && copy && !this.listed.has(sha)) this.listed.set(sha, join(dir, copy));
         }
       } else if (depth < 3 && name !== 'files' && name !== 'commits' && lstatSync(path).isDirectory())
-        visit(path, depth + 1);
+        this.visit(path, depth + 1);
     }
-  };
-  visit(root, 0);
-  return out;
+  }
+
+  /** Record a copy this run just verified. */
+  add(sha256: string): void {
+    this.checked.set(sha256, true);
+  }
+
+  has(sha256: string): boolean {
+    let ok = this.checked.get(sha256);
+    if (ok === undefined) {
+      const path = this.listed.get(sha256);
+      try {
+        ok = path !== undefined && existsSync(path) && hashFile(path).sha256 === sha256;
+      } catch {
+        ok = false;
+      }
+      this.checked.set(sha256, ok);
+    }
+    return ok;
+  }
 }
