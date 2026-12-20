@@ -1,6 +1,6 @@
 .ogm-glass-pane:is(.ogm-glass-card, .ogm-glass-well),
 .ogm-glass-menu-item.ogm-menu-glossy.ogm-glass-card {
-  background: var(--card-gloss, var(--ogm-glass-card-gloss)), var(--card-fill, var(--ogm-glass-card-fill));
+  background: var(--card-fill, var(--ogm-glass-card-fill));
 }
 
 .ogm-glass-pane.ogm-glass-well {

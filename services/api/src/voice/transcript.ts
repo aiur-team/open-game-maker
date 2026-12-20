@@ -14,6 +14,7 @@ import { jobFor } from './briefing-push.js';
 import { deliverInstruction } from './instruct.js';
 import { voiceActor } from './access.js';
 import { deliverExecutorTurn } from './executor.js';
+import { isSpokenQuestion } from './spoken-question.js';
 
 function stableUuid(value: string): string {
   const digest = createHash('sha256').update(value).digest('hex');
@@ -74,6 +75,8 @@ export async function appendVoiceTranscript(
     return { message_id: id, inserted, executor_delivery: receipt };
   }
   if (request.target.kind === 'edit' && request.actor === 'creator' && !jobFor(deps.db, request.target)) {
+    // A question is answered by the edit agent; only a change opens the job.
+    if (isSpokenQuestion(request.text)) return { message_id: id, inserted: false };
     const result = await deliverInstruction(deps, {
       target: request.target,
       text: request.text.slice(0, 4000),

@@ -4,13 +4,16 @@ The key is read in-process from ~/.config/ogm/env/fal.env (FAL_KEY=...); it is n
 command line. Every call is booked in the ledger at OGM_FAL_LEDGER (default ~/.local/share/ogm/fal-ledger.json, the
 path the API's Energy reads) before its result is fetched, and a call that would take the ledger total past
 OGM_FAL_STOP_USD (default 9.00, the creator's cap) is refused before anything is sent. Use one ledger for every fal call
-on the host, so the cap covers all of them.
+on the host, so the cap covers all of them. With OGM_BAKEOFF=<bake-off dir> set, a call is also refused before sending
+when it would take that bake-off's booked spend past the `budget_usd` in its bakeoff.json (default 0; gm-bake-off).
 
   fal3d.py price <endpoint>...                      listed unit price per endpoint
   fal3d.py run <endpoint> <out_dir> <usd> key=value...   value @path.png uploads that file; JSON values are parsed
   fal3d.py fetch <app> <request_id> <out_dir>       download a result that was already paid for
   fal3d.py total
 """
+import contextlib
+import fcntl
 import json
 import os
 import sys
@@ -59,6 +62,15 @@ def total(lg):
 def write(lg):
     os.makedirs(os.path.dirname(ledger_path()) or '.', exist_ok=True)
     json.dump(lg, open(ledger_path(), 'w'), indent=2)
+
+
+@contextlib.contextmanager
+def ledger_lock():
+    """One writer at a time across processes: parallel arms must not both pass a cap or overwrite each other's calls."""
+    os.makedirs(os.path.dirname(ledger_path()) or '.', exist_ok=True)
+    with open(ledger_path() + '.lock', 'a') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
 
 
 def upload(path):
@@ -123,21 +135,40 @@ def build_job():
     return job or None
 
 
+def bakeoff_budget():
+    """(bake-off id, budget USD) for OGM_BAKEOFF, or None outside a bake-off."""
+    path = os.environ.get('OGM_BAKEOFF')
+    if not path:
+        return None
+    spec = os.path.join(path, 'bakeoff.json')
+    if not os.path.exists(spec):
+        raise SystemExit(f'STOP: {spec} is missing; a bake-off declares its budget_usd first')
+    return os.path.realpath(path), float(json.load(open(spec)).get('budget_usd', 0))
+
+
 def run(ep, out, kvs, usd):
-    lg = ledger()
-    if total(lg) + usd > STOP_USD:
-        raise SystemExit(f'STOP: {total(lg)} + {usd} would pass {STOP_USD} USD')
-    body = body_from(kvs)
-    t0 = time.time()
-    sub = call(f'https://queue.fal.run/{ep}', body)
-    entry = {'endpoint': ep, 'usd': usd, 'request_id': sub.get('request_id'),
-             'when': time.strftime('%Y-%m-%dT%H:%M:%S'), 'params': kvs, 'out': out}
-    job = build_job()
-    if job:
-        entry['job_id'] = job
-    lg['stop_usd'] = STOP_USD  # the cap enforced here, which the Energy menu reads
-    lg['calls'].append(entry)  # booked at submit: a failure after submit may still bill
-    write(lg)
+    bake = bakeoff_budget()
+    with ledger_lock():  # check and book under one lock, so a parallel arm sees this call before its own check
+        lg = ledger()
+        if total(lg) + usd > STOP_USD:
+            raise SystemExit(f'STOP: {total(lg)} + {usd} would pass {STOP_USD} USD')
+        if bake:
+            spent = round(sum(c['usd'] for c in lg['calls'] if c.get('bakeoff') == bake[0]), 4)
+            if round(spent + usd, 4) > bake[1]:
+                raise SystemExit(f'STOP: bake-off spend {spent} + {usd} would pass its budget {bake[1]} USD')
+        body = body_from(kvs)
+        t0 = time.time()
+        sub = call(f'https://queue.fal.run/{ep}', body)
+        entry = {'endpoint': ep, 'usd': usd, 'request_id': sub.get('request_id'),
+                 'when': time.strftime('%Y-%m-%dT%H:%M:%S'), 'params': kvs, 'out': out}
+        job = build_job()
+        if job:
+            entry['job_id'] = job
+        if bake:
+            entry['bakeoff'] = bake[0]
+        lg['stop_usd'] = STOP_USD  # the cap enforced here, which the Energy menu reads
+        lg['calls'].append(entry)  # booked at submit: a failure after submit may still bill
+        write(lg)
     while True:
         st = call(sub['status_url'])
         if st['status'] == 'COMPLETED':
@@ -146,11 +177,15 @@ def run(ep, out, kvs, usd):
             raise SystemExit(f'fal status {st}')
         time.sleep(4)
     res = call(sub['response_url'])
-    entry['seconds'] = round(time.time() - t0)
-    write(lg)
+    seconds = round(time.time() - t0)
+    with ledger_lock():  # re-read: other calls were booked while this one ran
+        lg = ledger()
+        for booked in lg['calls']:
+            if booked.get('request_id') == entry['request_id'] and booked.get('when') == entry['when']:
+                booked['seconds'] = seconds
+        write(lg)
     files = save(res, out)
-    print(f'FAL_DONE {ep} usd={usd} total={total(lg)} seconds={entry["seconds"]} files={files}')
-
+    print(f'FAL_DONE {ep} usd={usd} total={total(lg)} seconds={seconds} files={files}')
 
 if __name__ == '__main__':
     cmd, *a = sys.argv[1:]

@@ -4,6 +4,7 @@ import { streamSSE } from 'hono/streaming';
 import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { principalMiddleware, requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
@@ -35,6 +36,7 @@ import {
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
+import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { guardExternalChat } from '../external-games/admission.js';
@@ -65,14 +67,20 @@ export function setup(deps: AppDeps): void {
   const publish = (jobId: string) => hub.publish(jobId);
   const jobs = () => deps.registry.chatJobs;
   const clientFor = () => deps.registry.aiurClientFor;
-  const mirror = createMirror({
+  const toAiur = createMirror({
     sqlite: deps.sqlite,
     jobs,
     clientFor,
+    runner: () => deps.registry.workRunner,
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
   });
+  // A New Game draft's message is answered here, not sent to a ticket (#3435).
+  const mirror: Mirror = {
+    mirror: (id) => (acceptDraftMessage(deps, id) ? Promise.resolve() : toAiur.mirror(id)),
+    flushPending: toAiur.flushPending,
+  };
   runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 
   const flush = (jobId: string) =>
@@ -81,7 +89,7 @@ export function setup(deps: AppDeps): void {
     });
   deps.events.on('job.changed', ({ jobId }) => void flush(jobId));
 
-  if (deps.config.chatPollMs !== undefined) {
+  if (deps.config.chatPollMs !== undefined && !aiurOff(deps)) {
     createProgressPoller({ sqlite: deps.sqlite, jobs, clientFor, publish, log: deps.log, flushPending: flush }).start(
       deps.config.chatPollMs,
     );

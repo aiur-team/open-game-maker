@@ -1,6 +1,8 @@
 import { JobPlan } from '@ogm/contracts';
 import { z } from 'zod';
 
+import type { EditorView } from './creator-edit.js';
+
 export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
@@ -28,6 +30,9 @@ export interface GameConversationAdapter {
     scope: GameConversationScope;
     message: string;
     sentAt: string;
+    /** The thread's last answered turns before this one, oldest first. */
+    recent: { message: string; reply: string }[];
+    view?: EditorView;
     signal: AbortSignal;
   }): Promise<z.output<typeof ConversationAnswer>>;
 }

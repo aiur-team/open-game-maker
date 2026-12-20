@@ -570,40 +570,16 @@
    "route": "/:slug/review"
   },
   {
-   "board": "ReportReview",
-   "name": "Bug report review",
+   "board": "ReportReviewCard",
+   "name": "Bug report",
    "group": "Review & activity",
    "route": "/:slug/review/:number"
   },
   {
-   "board": "ReportReviewText",
-   "name": "Bug report review: text only",
+   "board": "ReportReviewCardDone",
+   "name": "Bug report: answered",
    "group": "Review & activity",
    "route": "/:slug/review/:number"
-  },
-  {
-   "board": "ReportReviewNext",
-   "name": "Bug report: next decision",
-   "group": "Review & activity",
-   "route": "/:slug/review/:number"
-  },
-  {
-   "board": "ReportReviewSent",
-   "name": "Bug report: needs info sent",
-   "group": "Review & activity",
-   "route": "/:slug/review/:number"
-  },
-  {
-   "board": "ReportNeedsInfoPlayer",
-   "name": "Player: more details needed",
-   "group": "Review & activity",
-   "route": "notification (player)"
-  },
-  {
-   "board": "ReportNeedsInfoRetry",
-   "name": "Bug report: retry opening game",
-   "group": "Review & activity",
-   "route": "notification (player)"
   },
   {
    "board": "Activity",
@@ -1043,7 +1019,11 @@
   "NgAdjustLandscape": "ProdNgAdjust",
   "NgAdjustDesktop": "ProdNgAdjust",
   "Settings": "ProdSettings",
-  "SettingsGithubOff": "ProdSettings"
+  "SettingsGithubOff": "ProdSettings",
+  "ReportReview": "ReportReviewCard",
+  "ReportReviewText": "ReportReviewCard",
+  "ReportReviewLong": "ReportReviewCard",
+  "ReportReviewNext": "ReportReviewCard"
  },
  "links": {
   "Main": [
@@ -1681,78 +1661,48 @@
     "to": "EditMenu"
    }
   ],
-  "ReportReview": [
+  "ReportReviewCard": [
    {
     "sel": "[aria-label=Close]",
     "to": "ReportReviewList"
    },
    {
-    "sel": "button",
-    "text": "Approve",
-    "to": "ReportReviewNext"
+    "sel": "[aria-label=\"Play the reported moment\"]",
+    "to": "PlayView"
    },
    {
-    "sel": "button",
-    "text": "Decline",
-    "to": "ReportReviewNext"
+    "sel": "[aria-label=\"Approve, start a fix\"]",
+    "to": "ReportReviewCardDone"
    },
    {
-    "sel": "button",
-    "text": "Needs info",
-    "to": "ReportReviewSent"
-   }
-  ],
-  "ReportReviewText": [
-   {
-    "sel": "[aria-label=Close]",
-    "to": "ReportReviewList"
+    "sel": "[aria-label=\"Archive, no fix\"]",
+    "to": "ReportReviewCardDone"
    },
    {
-    "sel": "button",
-    "text": "Approve",
-    "to": "ReportReviewNext"
-   },
-   {
-    "sel": "button",
-    "text": "Decline",
-    "to": "ReportReviewNext"
-   },
-   {
-    "sel": "button",
-    "text": "Needs info",
-    "to": "ReportReviewSent"
-   }
-  ],
-  "ReportReviewNext": [
-   {
-    "sel": "[aria-label=Close]",
-    "to": "ReportReviewList"
-   },
-   {
-    "sel": "[aria-label='Next decision']",
+    "sel": "[aria-label=\"Next decision\"]",
     "to": "Review"
    }
   ],
-  "ReportReviewSent": [
+  "ReportReviewCardDone": [
    {
     "sel": "[aria-label=Close]",
     "to": "ReportReviewList"
-   }
-  ],
-  "ReportNeedsInfoPlayer": [
-   {
-    "sel": "[aria-label='Open Goblin Cellar']",
-    "to": "BugReport"
    },
    {
-    "sel": "[aria-label='Dismiss notification']",
-    "to": "GamesOpenPlayer"
-   }
-  ],
-  "ReportNeedsInfoRetry": [
-   {
-    "sel": "[aria-label='Retry opening game']",
+    "sel": "[aria-label=\"Play the reported moment\"]",
     "to": "PlayView"
+   },
+   {
+    "sel": "[aria-label=\"Open task #212\"]",
+    "to": "TicketChat"
+   },
+   {
+    "sel": "[aria-label=\"Open the agent chat\"]",
+    "to": "AgentChat"
+   },
+   {
+    "sel": "[aria-label=\"Next decision\"]",
+    "to": "Review"
    }
   ],
   "SettingsControls": [

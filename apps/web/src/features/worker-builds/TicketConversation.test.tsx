@@ -52,7 +52,7 @@ it('opens as a library dialog sheet', () => {
       <TicketConversation ticket={{ gameId: 'game', ticket: '12', title: 'Build' }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('dialog', { name: 'Main version · Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
+  expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
 const composer = async () => {
@@ -114,7 +114,7 @@ it('names the main version when sending to a game ticket and displays the worker
       <TicketConversation ticket={{ gameId: 'game', ticket: '12', title: 'Build' }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Main version · Build' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Build' })).toBeVisible();
   const input = await composer();
   input.value = 'Hello worker';
   await input.send();
@@ -208,38 +208,41 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
       />
     </QueryClientProvider>,
   );
-  // The Chat and Reviews sections are the UI library's segmented control.
+  // Messages and Ticket use the UI library's segmented control.
   const sections = screen.getByRole('group', { name: 'Conversation' });
   expect(sections).toHaveClass('ogm-glass-segmented');
   if (initialTab === 'reviews') {
-    expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(sections).getByRole('button', { name: 'Chat' }));
+    expect(within(sections).getByRole('button', { name: 'Ticket' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   }
   expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
-  expect(within(sections).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(within(sections).getByRole('button', { name: 'Reviews' }));
-  expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
-  expect(await screen.findByText('Past review', {}, { timeout: 30000 })).toBeVisible();
+  expect(within(sections).getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(sections).getByRole('button', { name: 'Ticket' }));
+  expect(await screen.findByText('Ticket timeline')).toBeVisible();
+  // Kevin (#2954 r3): "remove reviews". The Ticket tab is the board's, with no Reviews control.
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   expect(screen.queryByText('Chat message')).toBeNull();
-  fireEvent.click(within(sections).getByRole('button', { name: 'Chat' }));
+  fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('Chat message')).toBeVisible();
 });
 
-it('keeps an unfinished review when switching tabs', async () => {
+it('opens on a review from Activity', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
       const body = path.includes('/conversation')
         ? { messages: [] }
-        : path.includes('/commands')
-          ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
-          : path.includes('/reviews')
-            ? { reviews: [] }
-            : path.includes('/previews')
-              ? { previews: [] }
-              : { rounds: [] };
-      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+        : path.includes('/reviews')
+          ? {
+              reviews: [
+                { id: 'r1', ticket: '12', title: 'Past review', notes: '', likes: [], dislikes: [], at: '2026-01-01' },
+              ],
+            }
+          : path.includes('/commands')
+            ? { commands: [] }
+            : { rounds: [], previews: [] };
+      return Response.json(body);
     }),
   );
   render(
@@ -247,14 +250,12 @@ it('keeps an unfinished review when switching tabs', async () => {
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
         creatorId="owner"
+        initialTab="reviews"
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  const note = await screen.findByLabelText('Review note', {}, { timeout: 30000 });
-  fireEvent.change(note, { target: { value: 'Keep this' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
-  expect(screen.getByLabelText('Review note')).toHaveValue('Keep this');
+  expect(await screen.findByText('Past review', {}, { timeout: 30000 })).toBeVisible();
 });
 
 it('opens Reviews when the conversation service is unavailable', async () => {
@@ -281,11 +282,10 @@ it('opens Reviews when the conversation service is unavailable', async () => {
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
-  expect(await screen.findByLabelText('Review note')).toBeVisible();
+  expect(await screen.findByLabelText('Review note', {}, { timeout: 30000 })).toBeVisible();
   expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
 });
 
 it.each([
@@ -332,20 +332,15 @@ it.each([
   );
   expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
   expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-  expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
-  expect(screen.queryByText('Working')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
 
   finishConversation(Response.json({ error }, { status }));
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
   expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Could not load this conversation.');
-  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
 });
 
 it("gives the composer two-way voice with the ticket's Conversation", async () => {
@@ -381,4 +376,29 @@ it("gives the composer two-way voice with the ticket's Conversation", async () =
   const element = await composer();
   expect(element.adapters.voice).toBeDefined();
   expectNoStandingSoundControl();
+});
+
+it('keeps an unsent message when switching to Ticket and back', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(String(url).includes('/conversation') ? { messages: [] } : { workflow: null, timeline: [] }),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+        creatorId="owner"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  const draft = await composer();
+  draft.value = 'Do not lose this';
+  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  expect(draft).not.toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  expect(document.querySelector('aiur-composer')).toBe(draft);
+  expect(draft.value).toBe('Do not lose this');
 });

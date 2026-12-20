@@ -85,3 +85,54 @@ it('keeps retired pencil drawings, Unicode substitutes, and inline pencil SVGs o
   }
   expect(violations).toEqual([]);
 });
+
+it('fills the play triangle, so play buttons, chips and counters never show an outline (#3406)', () => {
+  const svg = new DOMParser().parseFromString(ICONS.play!, 'image/svg+xml');
+  expect(svg.querySelector('path')?.getAttribute('fill')).toBe('currentColor');
+});
+
+/** A JSX attribute's static text: "Edit", {'Edit'} and {`Edit`} all read as Edit. */
+function staticText(value: ts.JsxAttributeValue | undefined): string | undefined {
+  const node = value && ts.isJsxExpression(value) ? value.expression : value;
+  return node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined;
+}
+
+/** An Edit control drawn as a raw GlassOrb or GlassButton instead of the shared yellow GlassEditButton. */
+function rawEditControls(source: string): number {
+  if (!/["'`]Edit["'`]/.test(source)) return 0;
+  let count = 0;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isJsxOpeningLikeElement(node) &&
+      ts.isIdentifier(node.tagName) &&
+      /^Glass(?:Orb|Button)$/.test(node.tagName.text) &&
+      node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) &&
+          ts.isIdentifier(attribute.name) &&
+          attribute.name.text === 'aria-label' &&
+          staticText(attribute.initializer) === 'Edit',
+      )
+    )
+      count += 1;
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('source.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  return count;
+}
+
+it('detects an Edit control that skips the shared yellow Edit button', () => {
+  expect(rawEditControls('<GlassOrb aria-label="Edit" onClick={() => edit()}><Icon name="edit" /></GlassOrb>')).toBe(1);
+  expect(rawEditControls('<GlassButton aria-label={\'Edit\'}><Icon name="edit" /></GlassButton>')).toBe(1);
+  expect(rawEditControls('<GlassOrb aria-label={`Edit`} />')).toBe(1);
+  expect(rawEditControls('<GlassEditButton onClick={() => edit()} />')).toBe(0);
+});
+
+it('draws every Edit control with GlassEditButton, so Edit is the one yellow everywhere (#3406)', () => {
+  const src = resolve(process.cwd(), 'src');
+  const violations = readdirSync(src, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith('.tsx') && !/\.test\./.test(file.name))
+    .map((file) => `${file.parentPath}/${file.name}`)
+    .filter((path) => rawEditControls(readFileSync(path, 'utf8')) > 0);
+  expect(violations).toEqual([]);
+});

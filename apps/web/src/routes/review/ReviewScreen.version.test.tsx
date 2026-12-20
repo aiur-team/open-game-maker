@@ -67,15 +67,15 @@ it('opens a new version instead of displaying the previous saved choice', () => 
   const client = new QueryClient();
   const view = render(<QueryClientProvider client={client}>{route()}</QueryClientProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
-  expect(screen.getByText('Picked Blue')).toBeVisible();
+  expect(screen.getByText('Blue', { selector: '.ogm-status-done' })).toBeVisible();
   state.commands = [{ ...command, version: 2 }];
   view.rerender(<QueryClientProvider client={client}>{route()}</QueryClientProvider>);
-  expect(screen.queryByText('Picked Blue')).toBeNull();
+  expect(screen.queryByText('Blue', { selector: '.ogm-status-done' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Choose' })).toBeVisible();
   state.commands = [];
   view.rerender(<QueryClientProvider client={client}>{route()}</QueryClientProvider>);
   expect(screen.getByText('Saved')).toBeVisible();
-  expect(screen.queryByText('Picked Blue')).toBeNull();
+  expect(screen.queryByText('Blue', { selector: '.ogm-status-done' })).toBeNull();
 });
 
 it('disables Change until an in-flight correction finishes', () => {

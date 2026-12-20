@@ -40,7 +40,7 @@ beforeAll(async () => {
     jsx: 'automatic',
     loader: { '.woff2': 'empty', '.png': 'empty', '.webp': 'empty' },
     define: { 'process.env.NODE_ENV': '"production"' },
-    external: ['/proto/*', '/fonts/*', '/assets/*'],
+    external: ['/proto/*', '/fonts/*', '/assets/*', '/ui/*'],
     logLevel: 'silent',
   });
   script = bundle.outputFiles.find((file) => file.path.endsWith('.js'))!.text;

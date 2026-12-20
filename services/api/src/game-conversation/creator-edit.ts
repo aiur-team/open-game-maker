@@ -109,17 +109,26 @@ export async function fileCreatorEdit(
   origin: string,
 ): Promise<boolean> {
   const issues = deps.registry.issueStateWriter;
-  if (!issues?.create || !game.slug || !game.githubOwner || !game.githubRepo) return false;
+  const runner = deps.registry.workRunner;
+  if ((!runner && !issues?.create) || !game.slug || !game.githubOwner || !game.githubRepo) return false;
   if (readRecord(deps.db, turn.id)?.state === 'filed' || !claim(deps.db, turn.id, game.id)) return true;
   if (view?.still && !(await isReviewStill(deps.blobStore, view.still).catch(() => false)))
     view = { ...view, still: undefined };
   const repo = `${game.githubOwner}/${game.githubRepo}`;
+  let issue: { number: number; url: string };
   try {
-    const issue = await issues.create(repo, {
+    const filing = {
       title: title.slice(0, 200),
       body: issueBody(turn, view, origin),
       labels: [`game:${game.slug}`, ...LABELS],
-    });
+    };
+    // The runner files once per turn: a create whose acknowledgment was lost is found by its marker on the retry,
+    // never posted twice (#3432).
+    issue = runner
+      ? await runner
+          .file({ repo, ...filing, key: `creator-edit-${turn.id}` })
+          .then((ref) => ({ number: ref.issue, url: `https://github.com/${repo}/issues/${ref.issue}` }))
+      : await issues!.create!(repo, filing);
     writeRecord(deps.db, turn.id, {
       state: 'filed',
       gameId: game.id,
@@ -134,7 +143,12 @@ export async function fileCreatorEdit(
       .where(eq(schema.appMeta.key, PREFIX + turn.id))
       .run();
     deps.log({ event: 'creator_edit_file_error', gameId: game.id, error: (error as Error).name });
+    return true;
   }
+  // Queue it for a worker (#3428). A failure leaves the filed ticket for the Executor rather than filing it twice.
+  await runner?.start({ repo, issue: issue.number }, `creator-edit-${turn.id}`).catch((error: unknown) => {
+    deps.log({ event: 'creator_edit_start_error', gameId: game.id, error: (error as Error).name });
+  });
   return true;
 }
 

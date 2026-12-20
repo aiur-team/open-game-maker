@@ -56,12 +56,13 @@ export const TicketDetailSchema = z
 
 export type TicketDetail = z.output<typeof TicketDetailSchema>;
 export type TicketDetailMedia = z.output<typeof TicketDetailMediaSchema>;
-export type TicketDetailQuery = { timelineLimit?: number; cursor?: string };
+export type TicketDetailQuery = { timelineLimit?: number; cursor?: string; project?: string };
 
 export function ticketDetailPath(id: string, query: TicketDetailQuery = {}): string {
   const params = new URLSearchParams();
   if (query.timelineLimit !== undefined) params.set('timeline_limit', String(query.timelineLimit));
   if (query.cursor !== undefined) params.set('cursor', query.cursor);
+  if (query.project !== undefined) params.set('project', query.project);
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return `/api/v1/tickets/${encodeURIComponent(id)}/detail${suffix}`;
 }

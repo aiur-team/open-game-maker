@@ -71,7 +71,7 @@
   border-radius: 50%;
   color: var(--ogm-ink-ink);
   background: var(--ogm-glass-gloss), var(--ogm-ink-rule);
-  font: 700 17px var(--ogm-font-display);
+  font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 
 .ogm-user-avatar:is([data-role='admin'], [data-role='maker'], [data-role='player'], [data-role='owner']) {

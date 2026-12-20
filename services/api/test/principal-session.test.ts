@@ -49,11 +49,11 @@ describe('session principal resolver', () => {
   });
 
   it('lets a promoted account start a game and edit it, then denies edits after demotion', async () => {
-    // The admin switch alone moves an account between player and maker (core#2272: no family to join).
+    // The admin switch alone moves an account between player and maker (core#2272).
     const { app, deps, outbox } = await setup();
     deps.registry.repoProvisioner = new NullRepoProvisioner();
-    const startDraft = vi.fn().mockResolvedValue({ repo: 'instance/games', ticket: '42' });
-    deps.registry.draftScopeAssistant = { create: startDraft, close: vi.fn(), transcript: vi.fn() };
+    const startDraft = vi.fn().mockResolvedValue({ reply: 'Tell me about the game.' });
+    deps.draftConversation = { answer: startDraft };
     const { session } = await signIn(app, outbox, 'kim@example.com');
     deps.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run('admin', 'sam@example.com');
     const { session: adminSession } = await signIn(app, outbox, 'sam@example.com');
@@ -106,7 +106,7 @@ describe('session principal resolver', () => {
   it('resolves the session cookie and the bearer session token to the same familyless maker', async () => {
     const { app, outbox, userId } = await setup();
     const { session, token } = await signIn(app, outbox, 'kim@example.com');
-    // Seeded from `OGM_ALLOWED_EMAILS`, so this address is a maker with no family yet.
+    // Seeded from `OGM_ALLOWED_EMAILS`, so this address is a maker.
     const expected = {
       kind: 'user',
       userId: userId('kim@example.com'),

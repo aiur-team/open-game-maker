@@ -6,6 +6,8 @@ import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { qaWorkers } from '../qa/tickets.js';
 
+export { aiurOff } from '../app/aiur-switch.js';
+
 // A shared daemon can carry decisions from several games. Tracker state is the authority for unowned tickets.
 export async function gameTicketFilter(
   deps: AppDeps,
@@ -52,4 +54,10 @@ export async function hasOpenGameTickets(deps: AppDeps, game: GameRow): Promise<
   if (snapshot.stale) throw new HttpError(503, 'ticket_scope_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
   return snapshot.tickets.some((ticket) => belongsToGame(ticket, scope));
+}
+
+// No game reads a daemon with aiur off (#3427), nor does an unlinked one; the QA game always reads its synthetic one.
+export function readsNoDaemon(deps: AppDeps, game: GameRow): boolean {
+  const off = deps.config.aiurEnabled === false || (!game.githubOwner && !game.githubRepo);
+  return off && !isQaGame(deps.db, game.id);
 }

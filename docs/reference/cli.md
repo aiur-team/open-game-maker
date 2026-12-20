@@ -134,6 +134,14 @@ the target and work side by side.
 separation from 0 to 10. It exits successfully only when all three scores are at least 7 and stores local results under
 `.gm-mock/readability/`.
 
+## Build a bake-off card
+
+`gm bakeoff table <folder> [--card <card.json>]` reads `<folder>/bakeoff.json` (`title`, `budget_usd`) and every
+`<folder>/<arm>/arm.json` ([arm record](../../skills/gm-bake-off/references/arm-record.md)), then prints one metrics row
+per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spend line. It exits 1 when an arm folder
+has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
+each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
+
 ## Publish a game
 
 ```text
@@ -326,6 +334,8 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
+gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -357,6 +367,13 @@ it reads the current body from GitHub, so re-run that job after editing the body
 changes and body edits; existing game repositories need their CI template updated to enable it.
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
+`gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
+open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
+it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
+The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
+them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.
@@ -1231,6 +1248,45 @@ with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, pri
 draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
 `provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
 and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
+
+A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
+`--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset
+library. The record digest must match its receipt, and the output SHA-256 and path must match the entry. Each input
+must resolve with a current pin: a card through the library, including every ancestor and a Sprite Forge render's
+recipe lineage, and a `t3:` input through its own lock record. Contributing inputs must allow derivatives and in-game
+use for the audience, and keep their required credit; so must every library ancestor behind them. Reference inputs
+need `style-reference`; on a model route other than the `mock-broker` exception they also need `vision-input`, and a
+local-only licence passes only when the receipt names the `local` provider. A rights
+grant must then name this game folder, the asset id, its output SHA-256, the record digest, the operation (`embed`,
+`export` or `catalogue`) and an audience covering the actual one (`public` covers both). An instance rights reviewer
+writes it on the host, never in the game, to `<assets-root>/provenance-grants/<game-folder>.json`:
+
+```json
+{
+  "schema": "ogm.asset-rights-grants/1",
+  "grants": [
+    {
+      "game": "<game-folder>",
+      "asset": "t3:<game>/<path>",
+      "output_sha256": "<64 hex>",
+      "record_digest": "<provenance.digest>",
+      "operations": ["embed"],
+      "audience": "private",
+      "evidence": "rights-review:<id>"
+    }
+  ]
+}
+```
+
+An empty input list, a blob SHA or a declared licence never clears a record by itself. A grant from another game,
+another record or other bytes fails. So do a changed destination without a grant covering it, unknown, stale or cyclic
+lineage, and a lock `derived_from` id the receipt does not record. Without the host library every record fails. Each
+failure prints the entry, its path, the reason and the recovery step. For example, a hand-edited digest prints
+`t3:<game>/art/token  provenance  provenance record digest <recorded> does not match its receipt (<actual>). Try: ...`.
+To recover, re-register a changed file and ask the reviewer for a grant covering the new scope. `gm build assets` skips
+this check so a draft still builds, and a draft pull request may carry a placeholder-only record. While Blobs and
+RestoreBound migrate, compatibility CI reports these findings against their migration issue; `gm publish` and the
+hosted gate still refuse them.
 
 ## Export and import asset libraries
 

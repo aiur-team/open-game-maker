@@ -25,11 +25,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 24px/1.1 var(--ogm-font-display);
+  font: 600 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
 }
 .ogm-catalogue-detail-header p {
   margin: -2px 0 0;
-  font: 700 13px var(--ogm-font-body);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   color: var(--ogm-ink-muted);
 }
 .ogm-catalogue-detail-header button {

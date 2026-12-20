@@ -1,0 +1,175 @@
+/*
+ * Claude Design board controls (docs/design/ux-canvas/project/glass.css:4-21, 45-49, 66-77, 115-118, 234-242), copied
+ * for screens ported 1:1 from a board. A board root carries class "g" ("g rim" for the prod rim); GlassBoardButton and
+ * GlassBoardInput render the board's .btn and .input inside it. The board's values are the app's glass tokens, so
+ * Sunrise and Prism swap them like every other glass surface.
+ */
+
+.g {
+  --night: var(--ogm-ground-night);
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --dark: var(--ogm-ink-dark);
+  --green: var(--ogm-role-go);
+  --aqua: var(--ogm-role-focus);
+  --card-fill-hi: var(--ogm-glass-card-fill-hi);
+  --glass-fill: var(--ogm-glass-fill);
+  --glass-fill-strong: var(--ogm-glass-fill-strong);
+  --glass-blur: var(--ogm-glass-blur);
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif;
+  --field-fill: var(--ogm-component-field-fill);
+  --pane-shadow: var(--ogm-component-pane-shadow);
+  /* The passkey pill stays cream in every theme (Kevin 2026-12-11: dark text on a light fill). */
+  --light-fill: var(--access-art-9);
+  --btn-shadow: var(--ogm-component-button-shadow);
+  --btn-action-highlight: var(--ogm-component-composer-glow-rim);
+  --input-edge: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  --input-shadow: var(--ogm-component-shadow-soft);
+}
+
+.g.rim {
+  --rim-grad: var(--board-rim);
+  --gloss: var(--ogm-glass-gloss);
+}
+
+.g * {
+  box-sizing: border-box;
+}
+
+.g {
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
+}
+
+.g button,
+.g input {
+  font: inherit;
+  color: inherit;
+}
+
+.g button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.g button:focus-visible,
+.g input:focus-visible {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+
+.g .pane {
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--pane-shadow);
+}
+
+.g .pane::before,
+.g .btn:not(.ghost)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--rim-grad);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+
+.g .btn:not(.ghost)::after {
+  inset: -1px;
+}
+
+.g .pane.strong {
+  background: var(--glass-fill-strong);
+}
+
+.g .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: var(--r-pill);
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
+  color: var(--ink);
+  border: 1px solid transparent;
+  background: var(--gloss), var(--card-fill-hi);
+  box-shadow: var(--btn-shadow);
+  text-decoration: none;
+}
+
+.g .btn.block {
+  display: flex;
+  width: 100%;
+}
+
+.g .btn.lg {
+  min-height: 68px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
+  padding: 0 32px;
+}
+
+.g .btn.go {
+  --c: var(--green);
+  color: var(--dark);
+  background: var(--gloss), var(--green);
+  box-shadow:
+    var(--btn-action-highlight),
+    0 12px 30px -10px var(--c);
+}
+
+.g .btn:disabled {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+
+.g .field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.g .field label {
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.g .input {
+  height: 52px;
+  border-radius: var(--r-md);
+  padding: 0 16px;
+  border: 1px solid;
+  border-color: var(--input-edge);
+  box-shadow: var(--input-shadow);
+  background: var(--field-fill);
+  color: var(--ink);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);
+  outline: none;
+  width: 100%;
+}

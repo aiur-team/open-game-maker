@@ -40,7 +40,7 @@ function requireRoomOwner(room: RoomRow, principal: UserPrincipal): void {
 type GameRow = typeof schema.games.$inferSelect;
 
 /** The right to play a game, shared by hosting and joining its rooms. */
-// A room is open to anyone who may play its game: no family or friends gate (core#2270).
+// A room is open to anyone who may play its game: no other gate (core#2270).
 function requirePlayAccess(deps: AppDeps, principal: RoomPrincipal, game: GameRow): void {
   const actor = actorFromPrincipal(principal);
   requireGameVisibility(game, actor);

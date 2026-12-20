@@ -59,7 +59,15 @@ export interface AppDeps {
     builderWorkspacesRoot?: string;
     chatPollMs?: number;
     gameConversationEnabled?: boolean;
+    // Answered conversation turns one user may have in any 24 hours; unset is no cap.
+    gameConversationDailyTurns?: number;
+    // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
+    chatFilesEdits?: boolean;
+    // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
+    executorInbox?: string;
     commandPollMs?: number;
+    // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
+    aiurEnabled?: boolean;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
     // How many queued product questions put a voice-session entry in the creator's inbox (#612); 5 when unset.
@@ -92,6 +100,10 @@ export interface AppDeps {
   aiurClientForGame: (gameId: string) => Promise<AiurClient>;
   /** Configured only for a verified ticketless answer transport. */
   gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
+  /** The aiur-off Executor thread's answers, on the same transports as `gameConversation`. */
+  executorConversation?: import('../executor-thread/answer.js').ExecutorConversation;
+  /** The New Game talk step's ticketless answers; set with `gameConversation` from the same backends. */
+  draftConversation?: import('../new-game/draft-conversation.js').DraftConversation;
   version: string;
   startedAtMs: number;
   log: (line: LogLine) => void;
