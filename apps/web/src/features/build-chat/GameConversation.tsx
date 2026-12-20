@@ -6,6 +6,7 @@ import { queryClient } from '../../app/query';
 import { ApiError } from '../../lib/api/client';
 import { GlassButton, GlassChatMessage } from '../../components/glass';
 import { ChatHead } from './ChatHead';
+import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { gameJobsQueryKey, myJobsQueryKey } from './jobs';
 import { lostGameConversationAccess, useGameConversation, type GameConversationTurn } from './useGameConversation';
@@ -107,7 +108,7 @@ export function GameConversation({
         )}
         {ownerOnly && (
           <GlassChatMessage tone="system" role="alert">
-            Only the game's owner can chat with its agent.
+            {OWNER_ONLY_CHAT}
           </GlassChatMessage>
         )}
         {turns.map((turn) => (

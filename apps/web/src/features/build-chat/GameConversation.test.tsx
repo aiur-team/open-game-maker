@@ -121,5 +121,8 @@ it("tells a collaborator that only the game's owner can chat, and keeps their dr
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
   await expect(composer.onSend!('hi', [])).rejects.toBeInstanceOf(ApiError);
   expect(await screen.findByText("Only the game's owner can chat with its agent.")).toHaveAttribute('role', 'alert');
+  // The refused message was never stored, so it leaves no bubble and no dead retry.
+  expect(screen.queryByText('hi')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).not.toBeInTheDocument();
   expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
 });

@@ -2,7 +2,8 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useDock } from '../../features/build-chat/dock';
-import { OWNER_ONLY_CHAT, useAskForChange } from './ask-for-change';
+import { OWNER_ONLY_CHAT } from '../../features/build-chat/game-conversation-flag';
+import { useAskForChange } from './ask-for-change';
 
 const base = {
   peer: false,

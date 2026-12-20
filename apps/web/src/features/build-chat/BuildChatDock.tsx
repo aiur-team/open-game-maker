@@ -18,6 +18,7 @@ import { conversationJobQueryKey } from './conversation';
 import { useDock } from './dock';
 import { buildChatTitle } from './edit';
 import { privateGameConversationEnabled } from './game-conversation-flag';
+import { lostGameConversationAccess } from './useGameConversation';
 import { JobList } from './JobList';
 import { isTerminal, useBudgetUnitLabel, useMyJobs } from './jobs';
 import type { StreamedChatMessage } from './stream';
@@ -55,8 +56,12 @@ export function BuildChatDock() {
       api<MemberJob>(`/jobs/${encodeURIComponent(openJobId!)}`, { expectedUserId: viewerId, signal }),
     retry: false,
   });
+  // A failed background refetch keeps the loaded chat; only a lost-access answer hides it.
   const selected =
-    listed ?? (privateConversation && opened.isFetchedAfterMount && !opened.isError ? opened.data : undefined);
+    listed ??
+    (privateConversation && opened.isFetchedAfterMount && !lostGameConversationAccess(opened.error)
+      ? opened.data
+      : undefined);
   const waitingForJob = privateConversation && viewerId && openJobId && !selected;
   const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
     dock.view === 'chat' ? selected : undefined,

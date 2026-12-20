@@ -199,6 +199,15 @@ it('opens a confirmed build by ID when it has not appeared in the list', async (
   expect(await screen.findByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
   expect(api).toHaveBeenCalledWith('/jobs/j_queued', expect.objectContaining({ expectedUserId: 'creator' }));
   expect(subscribeChat).toHaveBeenCalledWith('j_queued', 0, expect.any(Function));
+
+  // A later background refetch that fails transiently must not tear down the loaded build chat.
+  lookups = 0;
+  await act(() => queryClient.refetchQueries({ queryKey: conversationJobQueryKey(queued.id) }));
+  expect(lookups).toBe(1);
+  const dockKey = [...conversationJobQueryKey(queued.id), 'creator', undefined, 'dock'];
+  await waitFor(() => expect(queryClient.getQueryState(dockKey)?.status).toBe('error'));
+  expect(screen.getByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
+  expect(screen.queryByText('The build conversation could not load.')).not.toBeInTheDocument();
   await act(async () => {
     finishModalLookup(queued);
     await modalLookup;

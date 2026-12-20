@@ -150,10 +150,12 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
         }),
       );
     } catch (error) {
+      // A refused send (owner-only, access lost) was never stored: drop its echo; the composer keeps the draft.
+      const refused = lostGameConversationAccess(error);
       store.setState(({ turns }) => ({
-        turns: turns.map((turn) =>
-          turn.requestId === requestId && !turn.reply ? { ...turn, delivery: 'failed' } : turn,
-        ),
+        turns: refused
+          ? turns.filter((turn) => turn.requestId !== requestId || turn.reply)
+          : turns.map((turn) => (turn.requestId === requestId && !turn.reply ? { ...turn, delivery: 'failed' } : turn)),
       }));
       throw error;
     } finally {

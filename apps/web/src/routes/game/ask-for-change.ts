@@ -1,9 +1,7 @@
 import { useCallback } from 'react';
 
 import { useDock } from '../../features/build-chat/dock';
-import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
-
-export const OWNER_ONLY_CHAT = "Only the game's owner can chat with its agent.";
+import { OWNER_ONLY_CHAT, privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 
 /**
  * The game menu's "Ask for a change". With the private conversation on, only the game's owner gets agent replies
@@ -32,7 +30,7 @@ export function useAskForChange({
 }) {
   const privateChat = privateGameConversationEnabled();
   const reason = disabledReason ?? (privateChat && canEdit && !ownsGame ? OWNER_ONLY_CHAT : undefined);
-  const disabled = peer || !canEdit || (privateChat && !ownsGame) || Boolean(reason);
+  const disabled = peer || !canEdit || Boolean(reason);
   const ask = useCallback(() => {
     if (disabled) return;
     const draft = { gameId, branchId, title };
