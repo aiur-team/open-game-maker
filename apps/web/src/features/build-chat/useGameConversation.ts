@@ -76,6 +76,15 @@ export function lostGameConversationAccess(error: unknown): boolean {
   return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
 }
 
+export function refusedGameConversationMessage(error: unknown): boolean {
+  return (
+    lostGameConversationAccess(error) ||
+    (error instanceof ApiError &&
+      error.status === 422 &&
+      (error.body as { error?: unknown } | null)?.error === 'attachment_not_found')
+  );
+}
+
 function historyReader(
   store: StoreApi<ThreadState>,
   path: (after: number) => string,
@@ -175,7 +184,7 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
     if (job && !isTerminal(job.state)) await cancelJob(jobId);
   }
 
-  async function deliver(message: string, requestId: string, attachments: ShownAttachment[]) {
+  async function deliver(message: string, requestId: string, attachments: ShownAttachment[], firstSend: boolean) {
     try {
       accept(
         await api<GameConversationTurn>(paths.send, {
@@ -188,9 +197,8 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
         }),
       );
     } catch (error) {
-      // A refused first send (owner-only, access lost) leaves only the local echo: drop it; the composer keeps the
-      // draft. A turn the server already returned stays, marked failed.
-      const refused = lostGameConversationAccess(error);
+      // Only a refused first send can return to the composer. A retry must keep its row and attachment IDs.
+      const refused = firstSend && refusedGameConversationMessage(error);
       const echoOnly = (turn: GameConversationTurn) =>
         turn.requestId === requestId && !turn.reply && turn.seq === OPTIMISTIC_SEQ;
       store.setState(({ turns }) => ({
@@ -214,7 +222,7 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply) return Promise.resolve();
     if (existing) return existing.promise;
-    const promise = deliver(message, requestId, current?.attachments ?? attachments);
+    const promise = deliver(message, requestId, current?.attachments ?? attachments, !current);
     pending.set(requestId, { message, promise });
     accept(current ?? optimisticTurn(requestId, message, attachments));
     return promise;
