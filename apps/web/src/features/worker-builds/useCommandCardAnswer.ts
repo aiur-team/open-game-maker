@@ -145,7 +145,11 @@ function useReviewTicketState(command: ReviewCommand, answered: boolean) {
 // Phase advance still uses the direct route, which owns the versioned phase-transition guard.
 async function deliverCommandAnswer(
   command: ReviewCommand,
-  { review, optionId, changeRequest }: ReturnType<typeof commandCardAnswer>,
+  {
+    review,
+    optionId,
+    changeRequest,
+  }: Pick<ReturnType<typeof commandCardAnswer>, 'review' | 'optionId' | 'changeRequest'>,
   { creatorId, useJobEndpoint }: CommandAnswerCallbacks,
   advance?: CommandAdvance,
 ): Promise<{ advanced?: boolean } | undefined> {

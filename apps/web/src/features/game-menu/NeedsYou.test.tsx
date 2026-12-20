@@ -447,7 +447,7 @@ function tasks(executor?: { last?: string; onOpen(): void }) {
 it('folds the owner’s Executor chat to one bar under the tasks that opens it with the newest message', () => {
   const onOpen = vi.fn();
   const list = tasks({ last: 'Done. Its first playable should reach you today.', onOpen });
-  fireEvent.click(within(list).getByRole('button', { name: 'Tasks', exact: true }));
+  fireEvent.click(within(list).getByRole('button', { name: 'Tasks' }));
   const bar = within(list).getByRole('button', { name: 'Open the Executor chat' });
   expect(bar).toHaveTextContent('Executor');
   expect(bar).toHaveTextContent('Done. Its first playable should reach you today.');
