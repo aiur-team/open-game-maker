@@ -1,0 +1,83 @@
+"""New Game logos arrive one at a time (core #3049): Kevin, 2026-12-20, "shouldn't take 20 minutes". The creator sees the
+first logo while the second renders, and the session ends as soon as both exist."""
+import base64
+import importlib.util
+import json
+import os
+import shutil
+import tempfile
+import textwrap
+import time
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('ogm_logo_render', Path(__file__).with_name('logo_render.py'))
+lr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lr)
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+
+
+class LogoRender(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        (self.root / 'auth.json').write_text(json.dumps({'tokens': {'example': 'test'}}))
+        self.record = self.root / 'record.json'
+
+    def codex(self, body):
+        fake = self.root / 'codex'
+        fake.write_text('#!/usr/bin/env python3\nimport json, os, sys, time\n'
+                        'images = os.path.join(os.environ["CODEX_HOME"], "generated_images", "thread")\n'
+                        'os.makedirs(images)\nrecord = {"argv": sys.argv, "prompt": sys.stdin.read()}\n'
+                        + textwrap.dedent(body) % {'record': str(self.record), 'png': PNG})
+        fake.chmod(0o755)
+        return str(fake)
+
+    def render(self, codex, req, timeout=30):
+        published = []
+        sent = lr.render(req, [], timeout, lambda i, png: published.append((i, png, time.time())), codex_bin=codex,
+                         codex_home=str(self.root), model='test-model', effort='low')
+        return sent, published
+
+    def test_publishes_each_logo_once_it_is_whole_and_stops_the_session_after_both(self):
+        title = 'نیم\u200cفاصله 👩\u200d🚀'
+        direction = {'look': 'Pixel art', 'messages': ['Warm colors', 'Use gold instead']}
+        codex = self.codex('''
+            png = %(png)r
+            open(os.path.join(images, "a.png"), "wb").write(png[:20])
+            time.sleep(1.5)
+            open(os.path.join(images, "a.png"), "wb").write(png)
+            time.sleep(2)
+            record["second"] = time.time()
+            json.dump(record, open(%(record)r, "w"))
+            open(os.path.join(images, "b.png"), "wb").write(png)
+            time.sleep(60)
+        ''')
+        start = time.time()
+        sent, published = self.render(codex, {'title': title, 'direction': direction})
+        record = json.loads(self.record.read_text())
+        self.assertEqual((sent, [(i, png) for i, png, _ in published]), (2, [(0, PNG), (1, PNG)]))
+        self.assertLess(published[0][2], record['second'])  # the first logo did not wait for the second
+        self.assertLess(time.time() - start, 30)  # nor for the session to wind down
+        argv, prompt = record['argv'], record['prompt']
+        self.assertIn('model_reasoning_effort="low"', argv)
+        disabled = {argv[i + 1] for i, argument in enumerate(argv) if argument == '--disable'}
+        self.assertTrue({'shell_tool', 'apps', 'plugins', 'computer_use', 'multi_agent'} <= disabled)
+        self.assertIn('2 separate times with transparent_background=true', prompt)
+        self.assertIn(json.dumps(direction, ensure_ascii=False), prompt)
+        self.assertTrue(prompt.endswith(json.dumps(title, ensure_ascii=False)))
+
+    def test_keeps_a_finished_logo_when_the_session_fails_and_fails_with_none(self):
+        one = self.codex('''
+            open(os.path.join(images, "a.png"), "wb").write(%(png)r)
+            sys.exit(1)
+        ''')
+        self.assertEqual(self.render(one, {'title': 'Lantern Bay'})[0], 1)
+        with self.assertRaisesRegex(RuntimeError, 'Codex logo render failed'):
+            self.render(self.codex('sys.exit(1)\n'), {'title': 'Lantern Bay'})
+        with self.assertRaisesRegex(RuntimeError, 'invalid logo title'):
+            self.render(one, {'title': '\u200c \u200d'})
+
+
+if __name__ == '__main__':
+    unittest.main()

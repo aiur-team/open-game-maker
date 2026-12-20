@@ -17,21 +17,18 @@ import { createLocalInstance } from './support/local-instance';
 const webOrigin = 'http://127.0.0.1:43179';
 
 async function completeLogoRequest(workspace: string, requestId: string) {
-  // The app and API exercise the normal queue, sheet validation, storage and serving paths.
-  const colors = await Promise.all(
-    ['red', 'blue'].map((background) =>
-      sharp({ create: { width: 102, height: 102, channels: 4, background } })
-        .png()
-        .toBuffer(),
-    ),
-  );
-  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
-    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
-    .png()
-    .toBuffer();
+  // The app and API exercise the normal queue, image validation, storage and serving paths.
   const output = join(workspace, '.gm-mock', 'new-game-logos');
   mkdirSync(output, { recursive: true });
-  writeFileSync(join(output, `${requestId}.png`), sheet);
+  for (const [index, background] of ['red', 'blue'].entries()) {
+    const input = await sharp({ create: { width: 102, height: 102, channels: 4, background } })
+      .png()
+      .toBuffer();
+    await sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+      .composite([{ input, left: 13, top: 13 }])
+      .png()
+      .toFile(join(output, `${requestId}-${index}.png`));
+  }
   writeFileSync(
     join(workspace, '.gm-mock', 'done', `${requestId}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),

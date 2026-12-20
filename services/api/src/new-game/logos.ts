@@ -10,14 +10,14 @@ import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
 import type { GameRow } from '../games/games.js';
 import {
-  enqueueLogoSheet,
+  enqueueLogoRequest,
   logoLookDirection,
   logoLookReferences,
   logoOptionCount,
   logoSubmissionExists,
   logoUploadPng,
   readLogoReceipt,
-  readLogoSheet,
+  readLogoOptions,
   type LogoFailureReason,
 } from './logo-broker.js';
 
@@ -208,7 +208,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       assetsRoot && input.lookId ? logoLookReferences(assetsRoot, input.lookId) : { paths: [], cards: [] },
       input.image && logoUploadPng(input.image.data),
     ]);
-    await enqueueLogoSheet(newGameLogoWorkspace, {
+    await enqueueLogoRequest(newGameLogoWorkspace, {
       id,
       title: input.title,
       direction: {
@@ -286,29 +286,32 @@ export async function settleLogoOptions(deps: AppDeps, request: LogoResult): Pro
   }
   const existing = active.get(request.id);
   if (existing) return existing;
-  const work = ingestLogoSheet(deps, request).finally(() => active.delete(request.id));
+  const work = ingestLogoOptions(deps, request).finally(() => active.delete(request.id));
   active.set(request.id, work);
   return work;
 }
 
-async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<LogoResult> {
+async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<LogoResult> {
   const workspace = deps.config.newGameLogoWorkspace;
   if (!workspace) return { ...finishPendingRequest(deps, request, 'failed'), reason: 'not_configured' };
   const expiresAt = generationDeadline(request);
   // A creator can return after the deadline and still use work the broker already finished.
-  const result = await readLogoSheet(workspace, request.id);
-  if (result.state === 'ready') {
+  const result = await readLogoOptions(workspace, request.id);
+  if (result.state === 'failed') return { ...finishPendingRequest(deps, request, 'failed'), reason: result.reason };
+  // Each logo shows as soon as the broker publishes it, while the rest of the round is still rendering.
+  if (result.state === 'ready' || result.images.length > (request.generated?.hashes.length ?? 0)) {
     const refs = await Promise.all(result.images.map((png) => deps.blobStore.put(png, 'image/png'))).catch(() => null);
     if (!refs)
-      return Date.now() >= expiresAt
+      return Date.now() >= expiresAt && result.state === 'ready'
         ? { ...finishPendingRequest(deps, request, 'failed'), reason: 'storage_unavailable' }
         : request;
     const generated = { hashes: refs.map(({ hash }) => hash), source: result.source };
-    deps.db.update(table).set({ status: 'ready', generated }).where(eq(table.id, request.id)).run();
-    return { ...request, status: 'ready', generated };
+    const status = result.state === 'ready' ? 'ready' : 'pending';
+    deps.db.update(table).set({ status, generated }).where(eq(table.id, request.id)).run();
+    if (status === 'ready') return { ...request, status, generated };
+    request = { ...request, generated };
   }
-  // The broker may still be publishing its image and receipt when the render deadline passes.
-  if (result.state === 'failed') return { ...finishPendingRequest(deps, request, 'failed'), reason: result.reason };
+  // The broker may still be publishing its images and receipt when the render deadline passes.
   if (Date.now() >= expiresAt + receiptGraceMs)
     return { ...finishPendingRequest(deps, request, 'failed'), reason: 'timed_out' };
   return request;
@@ -322,7 +325,7 @@ export function logoOptionsView(request: LogoResult) {
   const generated = request.generated;
   return {
     id: request.id,
-    status: generated ? 'ready' : request.status === 'pending' ? 'pending' : 'failed',
+    status: request.status === 'pending' ? 'pending' : generated ? 'ready' : 'failed',
     ...(!generated && request.status !== 'pending' ? { reason: request.reason ?? 'generation_failed' } : {}),
     options:
       generated?.hashes.map((_, index) => ({

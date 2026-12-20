@@ -59,7 +59,7 @@ it('reports the hourly quota and honestly describes a later replay', async () =>
   expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(6);
 });
 
-it('does not decode failed logo sheets on game or status reads', async () => {
+it('does not decode failed logo images on game or status reads', async () => {
   const { deps, get, post } = await setup();
   const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
   const title = 'Late logo';
@@ -74,7 +74,7 @@ it('does not decode failed logo sheets on game or status reads', async () => {
     .set({ status: 'failed' })
     .where(eq(schema.newGameLogoRequests.id, requestId))
     .run();
-  const read = vi.spyOn(logoBroker, 'readLogoSheet');
+  const read = vi.spyOn(logoBroker, 'readLogoOptions');
   try {
     expect((await (await get(games)).json()).games).toEqual([
       expect.objectContaining({ id: game.id, logoStatus: 'failed' }),

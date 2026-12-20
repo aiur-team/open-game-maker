@@ -51,9 +51,7 @@ export type LogoFailureReason =
   | 'invalid_response'
   | 'generation_failed';
 export type LogoBrokerResult =
-  | { state: 'pending' }
-  | { state: 'failed'; reason: LogoFailureReason }
-  | { state: 'ready'; images: Buffer[]; source: string };
+  { state: 'pending' | 'ready'; images: Buffer[]; source: string } | { state: 'failed'; reason: LogoFailureReason };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
 type LogoDirection = { look?: string; vibe?: string; messages?: string[] };
 
@@ -136,7 +134,7 @@ export async function logoUploadPng(data: string): Promise<Buffer> {
 }
 
 /** The broker calls the existing signed-in image generator, with its paid comparison disabled. */
-export async function enqueueLogoSheet(
+export async function enqueueLogoRequest(
   workspace: string,
   request: {
     id: string;
@@ -222,59 +220,55 @@ export async function readLogoReceipt(
   }
 }
 
-export async function readLogoSheet(workspace: string, id: string): Promise<LogoBrokerResult> {
-  const receipt = await readLogoReceipt(workspace, id);
-  if (receipt.state !== 'ready') return receipt;
+// Each option is its own image, `<id>-<index>.png`, published as the broker finishes it (core #3049).
+async function readLogoImage(path: string): Promise<Buffer | null> {
+  let info;
   try {
-    const imagePath = join(workspace, output, `${id}.png`);
-    const info = await stat(imagePath);
-    if (!info.isFile() || info.size > maxBytes) return { state: 'failed', reason: 'invalid_image' };
-    const image = sharp(await readFile(imagePath), { limitInputPixels: 4_194_304 });
-    const { width, height, format, hasAlpha } = await image.metadata();
-    if (format !== 'png' || !hasAlpha || width < 128 || height < 128)
-      return { state: 'failed', reason: 'invalid_image' };
-    if (width % logoOptionCount !== 0) return { state: 'failed', reason: 'invalid_image' };
-    const cellWidth = width / logoOptionCount;
-    const cellHeight = height;
-    const cells = await Promise.all(
-      Array.from({ length: logoOptionCount }, (_, index) =>
-        image
-          .clone()
-          .extract({
-            left: index * cellWidth,
-            top: 0,
-            width: cellWidth,
-            height: cellHeight,
-          })
-          .png()
-          .toBuffer(),
-      ),
-    );
-    const padding = 12;
-    const images = await Promise.all(
-      cells.map(async (cell) => {
-        const crop = sharp(cell);
-        const alpha = (await crop.stats()).channels[3];
-        // A stray pixel from a neighboring cell should not turn a missing logo into a selectable tile.
-        if (!alpha || alpha.min > 12 || alpha.max < 32 || alpha.mean < 255 * 0.005) return null;
-        const { data, info } = await crop
-          .trim({ background: '#00000000', threshold: 1 })
-          .extend({ top: padding, bottom: padding, left: padding, right: padding, background: '#00000000' })
-          .png()
-          .toBuffer({ resolveWithObject: true });
-        // If artwork reaches the edge, the cell may contain only part of a logo.
-        const left = -(info.trimOffsetLeft ?? 0);
-        const top = -(info.trimOffsetTop ?? 0);
-        const right = left + info.width - padding * 2;
-        const bottom = top + info.height - padding * 2;
-        return left > 0 && top > 0 && right < cellWidth && bottom < cellHeight ? data : null;
-      }),
-    );
-    if (images.some((image) => image === null)) return { state: 'failed', reason: 'invalid_image' };
-    return { state: 'ready', images: images.filter((image) => image !== null), source: 'mock-broker/codex-cli' };
+    info = await stat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  if (!info.isFile() || info.size > maxBytes) return null;
+  const image = sharp(await readFile(path), { limitInputPixels: 4_194_304 });
+  const { width, height, format, hasAlpha } = await image.metadata();
+  if (format !== 'png' || !hasAlpha || width < 128 || height < 128) return null;
+  const alpha = (await image.stats()).channels[3];
+  // A blank or speckled image should not become a selectable tile.
+  if (!alpha || alpha.min > 12 || alpha.max < 32 || alpha.mean < 255 * 0.005) return null;
+  const padding = 12;
+  const { data, info: trimmed } = await image
+    .trim({ background: '#00000000', threshold: 1 })
+    .extend({ top: padding, bottom: padding, left: padding, right: padding, background: '#00000000' })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  // Artwork that reaches the edge may be only part of a logo.
+  const left = -(trimmed.trimOffsetLeft ?? 0);
+  const top = -(trimmed.trimOffsetTop ?? 0);
+  const right = left + trimmed.width - padding * 2;
+  const bottom = top + trimmed.height - padding * 2;
+  return left > 0 && top > 0 && right < width && bottom < height ? data : null;
+}
+
+const source = 'mock-broker/codex-cli';
+
+export async function readLogoOptions(workspace: string, id: string): Promise<LogoBrokerResult> {
+  const receipt = await readLogoReceipt(workspace, id);
+  if (receipt.state === 'failed') return receipt;
+  try {
+    const images: Buffer[] = [];
+    for (let index = 0; index < logoOptionCount; index++) {
+      const image = await readLogoImage(join(workspace, output, `${id}-${index}.png`)).catch((error) => {
+        if ((error as NodeJS.ErrnoException).code) throw error;
+        return null;
+      });
+      if (image) images.push(image);
+    }
+    if (receipt.state === 'ready' && !images.length) return { state: 'failed', reason: 'invalid_image' };
+    return { state: receipt.state, images, source };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code && retryableReadErrors.has(code)) return { state: 'pending' };
+    if (code && retryableReadErrors.has(code)) return { state: 'pending', images: [], source };
     return { state: 'failed', reason: code ? 'service_unavailable' : 'invalid_image' };
   }
 }

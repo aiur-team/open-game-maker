@@ -59,19 +59,22 @@ async function finishGeneration(workspace: string, id: string, missing?: 'empty'
       .toBuffer();
   const colors = await Promise.all(
     ['red', 'blue']
-      .slice(0, missing === 'empty' ? 1 : 2)
+      .slice(0, missing === 'empty' ? 0 : 2)
       .map((background, index) => color(background, index === 1 && missing === 'sparse' ? 1 : 102)),
   );
-  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
-    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
-    .png()
-    .toBuffer();
   const directory = join(workspace, '.gm-mock', 'new-game-logos');
   await Promise.all([
     mkdir(directory, { recursive: true }),
     mkdir(join(workspace, '.gm-mock', 'done'), { recursive: true }),
   ]);
-  await writeFile(join(directory, `${id}.png`), sheet);
+  // The broker publishes each option as its own image, `<id>-<index>.png`.
+  for (const [index, input] of colors.entries()) {
+    const logo = sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } });
+    await logo
+      .composite([{ input, left: 13, top: 13 }])
+      .png()
+      .toFile(join(directory, `${id}-${index}.png`));
+  }
   await writeFile(
     join(workspace, '.gm-mock', 'done', `${id}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
@@ -521,12 +524,17 @@ describe('New Game logos', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it.each(['empty', 'sparse'] as const)('rejects a generated sheet with a(n) %s option', async (missing) => {
+  it('offers only the logos that came out, and fails a round with none', async () => {
     const { deps, get, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const sparse = (await (await post(wizard, { title: 'Sparse logo' })).json()).id;
+    await finishGeneration(workspace, sparse, 'sparse');
+    const batch = await (await get(`${wizard}/${sparse}`)).json();
+    expect(batch).toMatchObject({ status: 'ready', options: [{ index: 0 }] });
+    expect(batch.options).toHaveLength(1); // a speck is never a selectable tile
     const { id } = await (await post(wizard, { title: 'Empty logo' })).json();
-    await finishGeneration(workspace, id, missing);
-    const batch = await (await get(`${wizard}/${id}`)).json();
-    expect(batch).toMatchObject({ status: 'failed', reason: 'invalid_image', options: [] });
+    await finishGeneration(workspace, id, 'empty');
+    const empty = await (await get(`${wizard}/${id}`)).json();
+    expect(empty).toMatchObject({ status: 'failed', reason: 'invalid_image', options: [] });
   });
 });

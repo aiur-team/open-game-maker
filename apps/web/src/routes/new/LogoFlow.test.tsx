@@ -191,6 +191,16 @@ it('lets Skip continue immediately and keeps a pending logo request for the firs
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'pending-logo' });
 });
 
+it('shows each logo as soon as it is ready while the rest of its round renders', async () => {
+  const first = batch('partial-logo', 'ready');
+  visitLogo(() => Response.json({ ...first, status: 'pending', options: first.options.slice(0, 1) }));
+  const options = await screen.findByRole('group', { name: 'Generated logos' });
+  expect(await within(options).findByRole('button', { name: 'Logo option 1' })).toBeVisible();
+  expect(within(options).getAllByRole('button')).toHaveLength(1);
+  expect(options.querySelectorAll('.ogm-logo-loading')).toHaveLength(1);
+  expect(screen.getByRole('status')).toHaveTextContent('Generating logos…');
+});
+
 it.each([
   ['not_configured', /logo generation is not set up on this server/i],
   ['service_unavailable', /logo service is unavailable/i],

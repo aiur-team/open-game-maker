@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
-import { logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
+import { logoLookReferences, readLogoOptions } from '../../src/new-game/logo-broker.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
@@ -171,34 +171,31 @@ it('allows a symlinked packs root but keeps each reference in its own pack', asy
   }
 });
 
-it('accepts separated logos and rejects artwork crossing the cell boundaries', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-sheet-'));
+it('accepts whole logos one image at a time and rejects artwork cut off at the edge', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-options-'));
   try {
     const done = join(workspace, '.gm-mock', 'done');
     const output = join(workspace, '.gm-mock', 'new-game-logos');
     await Promise.all([mkdir(done, { recursive: true }), mkdir(output, { recursive: true })]);
-    await writeFile(join(done, 'logo.json'), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
     const logo = await sharp({ create: { width: 64, height: 64, channels: 4, background: 'red' } })
       .png()
       .toBuffer();
-    const writeSheet = (offset: number, stride: number) =>
-      sharp({ create: { width: 256, height: 256, channels: 4, background: '#00000000' } })
-        .composite(
-          Array.from({ length: 2 }, (_, index) => ({
-            input: logo,
-            left: offset + index * stride,
-            top: 64,
-          })),
-        )
+    const writeLogo = (index: number, left: number) =>
+      sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+        .composite([{ input: logo, left, top: 32 }])
         .png()
-        .toFile(join(output, 'logo.png'));
+        .toFile(join(output, `logo-${index}.png`));
 
-    await writeSheet(32, 128);
+    await writeLogo(0, 32);
+    expect(await readLogoOptions(workspace, 'logo')).toMatchObject({ state: 'pending', images: [expect.any(Buffer)] });
     vi.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error('Temporary I/O error'), { code: 'EIO' }));
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('pending');
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('ready');
-    await writeSheet(64, 64);
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('failed');
+    expect((await readLogoOptions(workspace, 'logo')).state).toBe('pending');
+    await writeLogo(1, 64);
+    await writeFile(join(done, 'logo.json'), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
+    const ready = await readLogoOptions(workspace, 'logo');
+    expect(ready.state === 'ready' && ready.images).toHaveLength(1);
+    await writeLogo(0, 64);
+    expect(await readLogoOptions(workspace, 'logo')).toEqual({ state: 'failed', reason: 'invalid_image' });
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

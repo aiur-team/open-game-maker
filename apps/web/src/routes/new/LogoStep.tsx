@@ -74,11 +74,15 @@ export function LogoStep({
   };
   // Newest generations first, as one grid of options.
   const turns = [...model.turns].reverse();
-  const options = turns.flatMap(({ batch }) =>
-    batch?.status === 'ready' ? batch.options.map((option) => ({ ...option, requestId: batch.id })) : [],
-  );
-  // Kevin, 2026-12-20: "just show. loading animation in it": each generating round holds its place in the grid.
+  // Kevin, 2026-12-20: "just show. loading animation in it": each logo shows as soon as it is ready, and the rest of
+  // its round holds its place with a loading tile.
+  const tiles = turns.flatMap(({ id, batch, status }) => {
+    const ready = (batch?.options ?? []).map((option) => ({ ...option, requestId: batch!.id }));
+    const loading = status === 'sending' || status === 'pending' ? Math.max(LOGO_OPTION_COUNT - ready.length, 0) : 0;
+    return [...ready, ...Array.from({ length: loading }, (_, index) => ({ loading: `${id}:${index}` }))];
+  });
   const generating = turns.filter(({ status }) => status === 'sending' || status === 'pending').length;
+  let position = 0;
 
   return (
     <section className="new-logo-step">
@@ -109,20 +113,21 @@ export function LogoStep({
                 Generating logos…
               </span>
             )}
-            {options.length + generating > 0 && (
+            {tiles.length > 0 && (
               <div className="new-logo-options" role="group" aria-label="Generated logos" data-part="logo-options">
-                {Array.from({ length: generating * LOGO_OPTION_COUNT }, (_, index) => (
-                  <GlassLogoLoading key={`loading:${index}`} />
-                ))}
-                {options.map(({ index, url, requestId }, position) => (
-                  <GlassLogoOption
-                    key={`${requestId}:${index}`}
-                    logo={url}
-                    label={`Logo option ${position + 1}`}
-                    selected={model.selected?.index === index && model.selected.requestId === requestId}
-                    onSelect={() => model.select(requestId, index)}
-                  />
-                ))}
+                {tiles.map((tile) =>
+                  'loading' in tile ? (
+                    <GlassLogoLoading key={`loading:${tile.loading}`} />
+                  ) : (
+                    <GlassLogoOption
+                      key={`${tile.requestId}:${tile.index}`}
+                      logo={tile.url}
+                      label={`Logo option ${++position}`}
+                      selected={model.selected?.index === tile.index && model.selected.requestId === tile.requestId}
+                      onSelect={() => model.select(tile.requestId, tile.index)}
+                    />
+                  ),
+                )}
               </div>
             )}
           </div>
