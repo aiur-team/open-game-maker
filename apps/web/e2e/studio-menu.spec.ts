@@ -348,7 +348,8 @@ test('opens the play route from a build toast', async ({ page, hasTouch }) => {
   await expect(page).toHaveURL(/\/g\/g_forest\?mode=play$/);
   await expect(page.locator('.game-screen.is-playing')).toBeVisible();
   expect((await playRecorded).ok()).toBe(true);
-  await expect(play).toHaveCount(0);
+  // Shorter than the toast's own 6 s life, so only the press can have dismissed it.
+  await expect(play).toHaveCount(0, { timeout: 5_000 });
 });
 
 test('updates the worker tracker without a reload', async ({ page }, testInfo) => {
