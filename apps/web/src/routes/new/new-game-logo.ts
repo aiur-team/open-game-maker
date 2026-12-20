@@ -174,7 +174,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         const round = { id: previous.id + 1, requestKey, text, messages, image, base, logo };
         return {
           ...current,
-          pick: current.pick?.explicit ? current.pick : undefined,
+          // A kept pick gives way to the image this message makes (a confirmed pick was pinned until now).
+          pick: current.pick?.explicit ? { ...current.pick, ready: current.pick.ready ?? done.length } : undefined,
           requests: [...current.requests, round],
         };
       });
@@ -218,7 +219,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         .slice(0, LOGO_FALLBACK_LIMIT);
       setThread((current) => ({
         ...current,
-        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit, ready: done.length },
+        // Pinned: an older request finishing later must not change the logo that Finish saves.
+        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
         confirmed: {
           turnId: turn.id,
           index: chosen?.index,

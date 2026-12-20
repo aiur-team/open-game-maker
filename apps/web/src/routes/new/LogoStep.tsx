@@ -51,6 +51,11 @@ export function LogoStep({
     thread.turns.some(({ id, status }) => id !== 0 && (status === 'sending' || status === 'pending'));
   const thread = tab === 'logo' ? model : model.background;
 
+  // Leaving the Logo tab by any route confirms the logo on screen, so Finish saves the one under the background.
+  const showTab = (next: Tab) => {
+    if (tab === 'logo' && next === 'background') model.confirm(model.selected ? 'next' : 'skip');
+    setTab(next);
+  };
   // Next on Logo moves to the Background tab; Next on Background goes on.
   const advance = (action: 'skip' | 'next') => {
     if (tab === 'logo') {
@@ -91,7 +96,12 @@ export function LogoStep({
         </div>
       </GlassPinnedNav>
       <div className="new-logo-tabs">
-        <GlassSegmented label="Logo or background" value={tab} options={tabs} onValueChange={(v) => setTab(v as Tab)} />
+        <GlassSegmented
+          label="Logo or background"
+          value={tab}
+          options={tabs}
+          onValueChange={(v) => showTab(v as Tab)}
+        />
       </div>
       <ImageChat
         kind="logo"

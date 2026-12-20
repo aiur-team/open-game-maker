@@ -45,8 +45,13 @@ export function ImageChat({
     return { id, kind: 'image', name: file.name || 'image', mime: 'image/webp', bytes: file.size } as ChatAttachment;
   };
   const post = (text: string, ids?: string[]) => {
-    if (ids && ids.length > 1) throw new Error('Attach one image.');
-    return model.send(text, ids?.[0] ? images.current.get(ids[0]) : undefined);
+    if (ids && ids.length > 1) {
+      for (const id of ids) images.current.delete(id);
+      throw new Error('Attach one image.');
+    }
+    const image = ids?.[0] ? images.current.get(ids[0]) : undefined;
+    for (const id of ids ?? []) images.current.delete(id);
+    return model.send(text, image);
   };
   // Hold Send until the service has taken the last message, so repeated taps cannot spend the hourly limit.
   const queuing = model.turns.at(-1)?.status === 'sending';

@@ -206,6 +206,48 @@ it('makes and edits the logo by chat, then a background under it, and saves both
   });
 });
 
+it('confirms the logo on screen when the Background tab is opened from the tabs, not Next', async () => {
+  const requests = visitLogo((_path, body) =>
+    Response.json(batch(`logo-${(body?.messages as string[]).length}`, 'ready')),
+  );
+  await sendMessage('A lantern');
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
+  await sendMessage('Rounder letters');
+  expect(await screen.findByRole('button', { name: 'Logo 2' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Background' }));
+  fireEvent.click(button('Skip'));
+  fireEvent.click(button('Finish'));
+  expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+  expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'logo-2', index: 0 });
+  expect(logoRequests(requests)).toHaveLength(2);
+});
+
+it('keeps the confirmed logo when an older request finishes afterwards', async () => {
+  let finish: () => void = () => undefined;
+  const second = new Promise<void>((resolve) => (finish = resolve));
+  const requests = visitLogo(async (path, body) => {
+    if (path.endsWith('/logos/logo-2')) {
+      await second;
+      return Response.json(batch('logo-2', 'ready'));
+    }
+    const round = (body?.messages as string[]).length;
+    return Response.json(batch(`logo-${round}`, round === 1 ? 'ready' : 'pending'));
+  });
+  await sendMessage('A lantern');
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
+  await sendMessage('Rounder letters');
+  await waitFor(() => expect(requests.some(({ path }) => path.endsWith('/logos/logo-2'))).toBe(true));
+  fireEvent.click(button('Logo 1'));
+  fireEvent.click(button('Next'));
+  act(() => finish());
+  expect(await screen.findByRole('button', { name: 'Logo 2', hidden: true })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
+  fireEvent.click(button('Skip'));
+  fireEvent.click(button('Finish'));
+  expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+  expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'logo-1', index: 0 });
+});
+
 it('lets Skip continue immediately and keeps a pending logo request for Finish', async () => {
   const requests = visitLogo(() => Response.json(batch('pending-logo', 'pending')));
   await sendMessage('A lantern');
