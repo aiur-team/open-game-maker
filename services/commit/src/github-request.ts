@@ -1,3 +1,4 @@
+import { withAbort } from './abort.js';
 import type { GitHubRequest, GitHubResponse } from './types.js';
 
 type Log = (entry: Record<string, unknown>) => void;
@@ -142,12 +143,15 @@ export function withSafeGitHubRequests(
   cooldown: RateLimitCooldown = { until: 0 },
 ): GitHubRequest {
   return async <T>(route: string, parameters: Record<string, unknown> = {}): Promise<GitHubResponse<T>> => {
+    const signal = (parameters.request as { signal?: AbortSignal } | undefined)?.signal;
     let serverRetries = 0;
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      signal?.throwIfAborted();
       if (now() < cooldown.until) throw new GitHubRateLimitError();
       try {
         return await request<T>(route, parameters);
       } catch (error) {
+        signal?.throwIfAborted();
         log?.({
           event: 'github-request-error',
           status: statusOf(error),
@@ -167,7 +171,7 @@ export function withSafeGitHubRequests(
           SERVER_ERRORS.has(statusOf(error) ?? 0) &&
           serverRetries < SERVER_RETRY_MS.length
         ) {
-          await delay(SERVER_RETRY_MS[serverRetries]!);
+          await withAbort(delay(SERVER_RETRY_MS[serverRetries]!), signal);
           serverRetries += 1;
           attempt -= 1;
           continue;
@@ -180,7 +184,7 @@ export function withSafeGitHubRequests(
         if (attempt === 1) throw new GitHubRateLimitError();
         // The API has a 30-second request budget; report a long backoff instead of timing out.
         if (wait > 5_000) throw new GitHubRateLimitError();
-        await delay(wait);
+        await withAbort(delay(wait), signal);
       }
     }
     throw new GitHubRateLimitError();

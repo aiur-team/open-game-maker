@@ -39,6 +39,15 @@ export function Conversation({
     last.current = { height: list.scrollHeight, first: firstKey };
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
+  useEffect(() => {
+    const list = log.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(() => {
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+    });
+    resize.observe(list);
+    return () => resize.disconnect();
+  }, []);
 
   return (
     <>
