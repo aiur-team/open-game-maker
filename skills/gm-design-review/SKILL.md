@@ -118,9 +118,7 @@ what OGM puts in it.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add
   `Changed per notes: <round-id>` to its body. Ambiguous notes get another round instead. A mixed card (approvals
-  plus a small note) is the same: fix the note and ship, no new card (Kevin, 2026-12-20: "I’m not expecting to get
-  that card again ... I always have the review check box that I can press if I really want to indicate that I want a
-  review.").
+  plus a small note) is the same: fix the note and ship, no new card (preference `mixed-card-no-rereview`).
 - **An answer** arrives as a `gm-decision-answer` (use its exact `option_label`); record it with
   `gm decisions answer <id> <label> [--note <text>]` before changing the build, plus `--reuse <path>
   --generator <script>` when the approved work is something later tickets should extend.
