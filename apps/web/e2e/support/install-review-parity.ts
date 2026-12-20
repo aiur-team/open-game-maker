@@ -29,17 +29,7 @@ export async function install(page: Page): Promise<Api> {
   const creator = [fontCommand(), inventoryCommand()];
   const core = [matrixCommand(), pcCommand()];
   const ledger: Record<string, unknown>[] = [];
-  await page.route('**/qa-media/*', (route) => {
-    const file = new URL(route.request().url()).pathname.split('/').pop()!;
-    return route.fulfill({
-      path: resolve(FIXTURES, file),
-      contentType: file.endsWith('.mp4') ? 'video/mp4' : 'audio/mpeg',
-    });
-  });
-  await page.route('**/media.example.test/*.svg', (route) => {
-    const name = new URL(route.request().url()).pathname.slice(1, -4);
-    return route.fulfill({ contentType: 'image/svg+xml', body: svg(name) });
-  });
+  await installReviewMedia(page);
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -129,6 +119,20 @@ export async function install(page: Page): Promise<Api> {
   await installFrameAssetApi(page);
   await page.goto('/all');
   return { answers, roundAnswers };
+}
+
+async function installReviewMedia(page: Page) {
+  await page.route('**/qa-media/*', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()!;
+    return route.fulfill({
+      path: resolve(FIXTURES, file),
+      contentType: file.endsWith('.mp4') ? 'video/mp4' : 'audio/mpeg',
+    });
+  });
+  await page.route('**/media.example.test/*.svg', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1, -4);
+    return route.fulfill({ contentType: 'image/svg+xml', body: svg(name) });
+  });
 }
 
 function svg(name: string): string {
