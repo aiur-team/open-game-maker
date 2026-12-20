@@ -25,12 +25,21 @@ export function untilFirstBuild(comingSoon: boolean, buildId: string | undefined
   return comingSoon && buildId === NO_BUILD_ID ? 10_000 : false;
 }
 
+/**
+ * Kevin 2026-12-20 (#3499): the coming-soon page shows the logo over the game's blurred thumbnail. A game still being
+ * created has its wizard logo before any thumbnail, so the logo itself becomes the blurred backdrop.
+ */
+export function withLogoBackdrop<T extends Parameters<typeof LoadingLayer>[0]['game']>(game: T): T {
+  if (game.coverUrl || game.coverImage || !game.logoUrl || game.logoInArt) return game;
+  return { ...game, coverUrl: game.logoUrl, coverImage: game.logoImage };
+}
+
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
 export function NoEditorStage({ game, gameId }: { game: Parameters<typeof LoadingLayer>[0]['game']; gameId: string }) {
   return (
     <div className="game-stage-area" data-edit-frame="">
       <div className="game-stage">
-        <LoadingLayer comingSoon game={game} gameId={gameId} />
+        <LoadingLayer comingSoon game={withLogoBackdrop(game)} gameId={gameId} />
       </div>
     </div>
   );

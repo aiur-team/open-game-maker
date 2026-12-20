@@ -102,7 +102,11 @@ export function EditConversation({
       ticketHeaderVisible={chatOpen}
       suspendLimitSheet={suspendEditorPortals}
       onBack={() => {}}
-      onAdmitted={onAdmitted}
+      onAdmitted={(id) => {
+        onAdmitted(id);
+        /* An admitted job means the creator just sent; the stream's copy of the message may come later. */
+        onSent?.();
+      }}
       onMessages={onMessages}
       showEditEstimate
       composerReading={reading}

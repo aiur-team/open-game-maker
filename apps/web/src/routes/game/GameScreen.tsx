@@ -2603,6 +2603,7 @@ export function GameScreen({
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
           panelChat={!!editorChrome && panelEditor}
+          barUntilSent={noEditor}
           game={
             noEditor ? <NoEditorStage game={game.data ?? listedGame ?? { title: '' }} gameId={gameId} /> : gameStage
           }

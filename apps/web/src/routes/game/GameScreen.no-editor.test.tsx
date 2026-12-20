@@ -26,7 +26,9 @@ async function expectComingSoon(container: HTMLElement) {
   expect(container.querySelector('.game-loading-layer')).toHaveAttribute('data-coming-soon');
   expect(container.querySelector('.game-loading-progress')).toBeNull();
   expect(container.querySelector('.screen-error')).toBeNull();
-  expect(container.querySelector('.edit-workspace-chat-bubble')).not.toBeNull();
+  /* No chat drawer until the creator's first message: only the message bar, no bubble. */
+  expect(container.querySelector('.edit-workspace-chat-bubble')).toBeNull();
+  expect(container.querySelector('#edit-chat')).toHaveClass('library-composer');
   expect(container.querySelector('[role="group"][aria-label="Mode"]')).toBeNull();
   expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
 }

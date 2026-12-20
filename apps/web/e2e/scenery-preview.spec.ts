@@ -42,8 +42,9 @@ test('shows coming soon with a working chat for a game with no build and an empt
   await expect(page.getByLabel('Game editor')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Mode' })).toHaveCount(0);
   await expect(page.locator('.game-frame canvas')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Chat' }).click();
-  const composer = page.locator('.edit-workspace-chat aiur-composer');
+  /* No chat drawer until the first message: only the message bar shows, and sending opens the drawer. */
+  await expect(page.getByRole('button', { name: 'Chat' })).toHaveCount(0);
+  const composer = page.locator('.edit-workspace-chat.library-composer aiur-composer');
   await expect(composer).toBeVisible();
   await composer.locator('textarea').fill('Let me paint paths in the editor');
   await composer.locator('textarea').press('Enter');
@@ -51,6 +52,8 @@ test('shows coming soon with a working chat for a game with no build and an empt
     .poll(() => JSON.stringify(request ?? null), { timeout: 30_000 })
     .toContain('Let me paint paths in the editor');
   await expect(page.locator('.edit-workspace-chat [role="alert"]')).toHaveCount(0);
+  await expect(page.locator('.edit-workspace-chat')).not.toHaveClass(/library-composer/);
+  await expect(page.getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.screen-error')).toHaveCount(0);
   expect(api.transactions).toHaveLength(0);
   await artifactShot(page, { path: testInfo.outputPath('scenery-coming-soon.png') });

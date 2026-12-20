@@ -84,3 +84,23 @@ it('opens the in-game chat without a model settings orb', () => {
   expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
   expect(chatProps.mock.lastCall![0].headerActions).toBeUndefined();
 });
+
+/* #3499: the coming-soon page opens its drawer on the creator's first message; admitting its job counts as that send. */
+it('reports a send when the first message admits a job', () => {
+  chatProps.mockClear();
+  const admitted = vi.fn();
+  const sent = vi.fn();
+  render(
+    <EditConversation
+      gameId="game"
+      branchId="main"
+      title="Game"
+      onAdmitted={admitted}
+      onSent={sent}
+      reading="inline"
+    />,
+  );
+  chatProps.mock.lastCall![0].onAdmitted('job');
+  expect(admitted).toHaveBeenCalledWith('job');
+  expect(sent).toHaveBeenCalledOnce();
+});
