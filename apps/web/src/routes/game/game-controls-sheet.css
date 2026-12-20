@@ -12,7 +12,10 @@
   z-index: auto;
 }
 
-.ogm-glass-sheet.game-controls-sheet {
+/* The frame's .g makes the sheet a board .pane, whose position: relative (glass-board-controls.css) would turn these
+   insets into a shift: a full-width sheet pushed 10px right and cut off. The frame prefix keeps it absolute. */
+.game-controls-frame > .ogm-glass-sheet.game-controls-sheet {
+  position: absolute;
   top: max(60px, var(--safe-t, 0px));
   right: max(10px, var(--safe-r, 0px));
   bottom: max(10px, var(--safe-b, 0px));
