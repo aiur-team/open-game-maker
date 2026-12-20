@@ -4,6 +4,7 @@ import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.
 import { repoVisibility } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { repoPaths, resolveEntry } from '../../resolve.js';
+import { assetCheckProvenance } from '../../provenance-refusals.js';
 import { refusalsForCheck, type Refusal } from '../../rules.js';
 import { createExportCheck, librarySourceIds } from './assets/export-check.js';
 import { includeRefusal, readAssetLibrary } from './assets/library.js';
@@ -118,9 +119,8 @@ export const command: GmCommand = {
         ).flatMap((item) => (includeRefusal(item, entry, offlineAtlas) ? [{ ...item, path: entry.path }] : [])),
       );
     }
-    if (exportCheck) {
-      for (const refusal of await exportCheck.finish()) refusals.push(refusal);
-    }
+    if (exportCheck) refusals.push(...(await exportCheck.finish()));
+    refusals.push(...(await assetCheckProvenance(ctx, lock, currentVisibility, exportMode, flags.skipFiles === true)));
 
     const lockedPaths = new Set(lock.assets.flatMap((entry) => repoPaths(entry, library.cachedCard(entry.id))));
     for (const refusal of untrackedFileRefusals(files, lockedPaths)) refusals.push(refusal);

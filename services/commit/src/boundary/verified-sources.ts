@@ -10,6 +10,7 @@ import {
 import { derivativeSourceIds } from '@ogm/game-repo-template';
 import type { BoundaryInput } from './types.js';
 import { libraryCandidates } from './library-candidates.js';
+import { withProvenanceEvidence } from './provenance-input.js';
 
 function libraryChanged(error: unknown): boolean {
   for (let depth = 0; depth < 5 && error instanceof Error; depth += 1, error = error.cause) {
@@ -65,7 +66,7 @@ export async function withVerifiedSources(
   assetsRoot?: string | null,
   options: { requireHost?: boolean } = {},
 ): Promise<BoundaryInput> {
-  input = { ...input, requireLibraryVerification: true };
+  input = { ...(await withProvenanceEvidence(input, assetsRoot)), requireLibraryVerification: true };
   const hasVendored = (input.lockfile?.assets ?? []).some((entry) => (entry.source ?? 'vendored') === 'vendored');
   if (!hasVendored && input.inventoryText == null) return input;
   if (!input.inventoryText) {

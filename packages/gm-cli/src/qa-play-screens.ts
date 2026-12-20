@@ -41,9 +41,29 @@ export function navigationAbort(message: string): boolean {
   return /due to access control checks\.?$/u.test(message.trim());
 }
 
-/** Whether a page error counts against the game: a navigation-cancelled fetch during the walk's own reload does not. */
-export function keepPageError(reloading: boolean, message: string): boolean {
-  return !(reloading && navigationAbort(message));
+/**
+ * Which page errors count against the game around the walk's own reloads. From a reload's start until the new document
+ * commits, every error comes from the document being left, whatever its text: the navigation cancels its fetches and
+ * the game rejects with its own error (#3506). The new document's errors count, boot included; only WebKit's late
+ * navigation-cancelled fetch error is dropped until the reload ends (#2213). Errors outside a reload always count.
+ */
+export function reloadFaults(page: Page) {
+  let reloading = false;
+  let leaving = false;
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) leaving = false;
+  });
+  return {
+    async reload(open: () => Promise<void>): Promise<void> {
+      reloading = leaving = true;
+      try {
+        await open();
+      } finally {
+        reloading = leaving = false;
+      }
+    },
+    keep: (message: string) => !leaving && !(reloading && navigationAbort(message)),
+  };
 }
 
 /** Reload to the title before each screen, tap its path and look for the host Back. */
