@@ -1,0 +1,14 @@
+# OGM daily purge. Install: docs/ops/runbook.md "Daily purge". Run log: ~/.local/state/ogm/purge/<date>.run.log
+[Unit]
+Description=OGM daily purge (unsaved files saved first, regenerable data deleted, old data archived)
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+OOMScoreAdjust=800
+Nice=19
+IOSchedulingClass=idle
+Environment=OGM_REPO=@REPO@
+EnvironmentFile=-%h/.config/ogm/env/purge.env
+ExecStart=@REPO@/ops/bin/ogm-purge run
+TimeoutStartSec=3h

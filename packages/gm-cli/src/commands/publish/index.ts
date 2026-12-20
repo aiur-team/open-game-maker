@@ -26,6 +26,7 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
+import { request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';
@@ -82,9 +83,6 @@ const ENV = {
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
 const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
-
-class RequestUncertain extends CommandError {}
-class RequestTimeout extends RequestUncertain {}
 
 /** `NAME=value` lines of one env file, read without sourcing it (the files also hold secrets). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -163,40 +161,8 @@ export function seedAssetCache(sourceGame: string, targetGame: string): void {
   copyRegularTree(source, join(targetGame, '.gm', 'cache', 'assets'));
 }
 
-/** fetch's own message is a bare "fetch failed"; the socket's reason sits on its cause. */
-function reason(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const cause = error.cause instanceof Error ? error.cause : null;
-  if (!cause) return error.message;
-  const code = (cause as { code?: unknown }).code;
-  return `${error.message} (${typeof code === 'string' ? `${code}: ` : ''}${cause.message})`;
-}
+export { request };
 
-/*
- * A connection that drops before an answer (#646: the first upload after a long build failed with "fetch failed" and
- * an immediate rerun published) is tried once more. A timeout is not, as the API may still be working on the request,
- * and nor is an answer that breaks off: the API has acted by then, and a second upload would publish a second build.
- */
-export async function request(url: string, init: RequestInit): Promise<{ status: number; body: string }> {
-  for (let attempt = 1; ; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(url, init);
-    } catch (error) {
-      const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-      if (attempt === 1 && !timedOut) continue;
-      if (timedOut) throw new RequestTimeout(`no answer from ${url}: ${reason(error)}`);
-      throw new RequestUncertain(`no answer from ${url}: ${reason(error)}`);
-    }
-    try {
-      return { status: response.status, body: await response.text() };
-    } catch (error) {
-      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-        throw new RequestTimeout(`the answer from ${url} timed out (HTTP ${response.status}): ${reason(error)}`);
-      throw new RequestUncertain(`the answer from ${url} broke off (HTTP ${response.status}): ${reason(error)}`);
-    }
-  }
-}
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
@@ -900,7 +866,7 @@ export const command: GmCommand = {
       };
       let upload: { status: number; body: string };
       try {
-        upload = await request(uploadUrl, {
+        upload = await waitingOutRestarts(ctx.err)(uploadUrl, {
           method: 'POST',
           headers: {
             'x-ogm-internal': token,

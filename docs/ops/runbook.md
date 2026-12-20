@@ -144,7 +144,9 @@ hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
-hours. A chat answer never files work; the turn's estimated cost is kept on the turn.
+hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
+work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur: each draft message gets one turn, the turn that agrees the
 plan stores the scope, and a draft stops answering after its reservation's worth of turns ($0.10 each). With it off,
 starting a New Game draft returns 503 `draft_scope_unavailable`.
@@ -1325,6 +1327,29 @@ ogm-retention-low-space.timer`. The units run dry: the creator allows no deletio
 `--apply` to both `ExecStart` lines only when he says so. The nightly timer runs at 03:30 Pacific. The hourly timer runs
 only when free space on the repo's filesystem is below 150 GB. Both run in `ogm-heavy.slice` at idle IO priority. Host
 setup renders the units but does not enable them.
+
+### Daily purge
+
+`ops/bin/ogm-purge [dry|run]` (default `dry`) frees disk space every night: aiur trash older than a day, workspaces of
+tickets closed 3+ days ago (`keep` label skips one), idle agent tmp, our `/tmp` scratch older than 3 days, old `~/.cache`
+logs, and, on Sundays, the npm and pnpm caches. Old release copies and executor logs are archived to
+`~/.local/share/ogm/archive`. Each run writes `~/.local/state/ogm/purge/<date>.<mode>.log`, last lines `TOTAL` and `DF`.
+
+A closed workspace is deleted only after `ops/purge/cli.ts` clears it. Every file git does not vouch for (untracked,
+ignored, changed, or hidden from git) must have its content in pushed git (a blob reachable from a remote-tracking ref),
+in the asset library (a hard link, or the same sha256 for files of 1 MiB and up), or in a copy listed as verified in a
+`manifest.tsv` under the saved-files folder that still matches when re-read. A changed tracked file is always judged. Media is judged everywhere; other files are skipped in build output, `node_modules`, agent scratch
+and `logs/`. The rest is copied to `<saved>/purge-<UTC stamp>/<repo>-<ticket>/files/`, and commits that no remote ref
+reaches (branches, stashes, reflog) are written as patches to `commits/`. Each copy is re-read and its sha256 checked.
+The folder is kept, with the reason on a `KEEP` line, when its `logs/` cannot be archived, git cannot read it, it holds another git repository outside
+agent scratch, a mount is under it, more than `OGM_PURGE_MAX_SAVE_GB` (default 5) would be saved, or any copy fails.
+The log lists `SAVE <bytes> <file>`, `PATCH <workspace> <commit>`, then `OK` or `KEEP` per workspace.
+
+Settings (in `~/.config/ogm/env/purge.env`): `OGM_PURGE_SAVED` (default `~/.local/state/ogm/cleanup-saved`),
+`OGM_ASSET_LIBRARY` (default the repo's resolved `assets-local`; set it when the library moves), `OGM_PURGE_MAX_SAVE_GB`.
+
+Install on the NUC only: run `ops/bin/ogm-purge dry`, read the log, then run `ops/bin/ogm-host-setup.sh` (it replaces the
+hand-made `ogm-purge.service`) and `systemctl --user enable --now ogm-purge.timer`. Tests: `ops/test/purge.sh`.
 
 ### Set the initial creator names
 

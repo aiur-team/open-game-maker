@@ -154,6 +154,19 @@
   white-space: nowrap;
 }
 
+.build-chat-thumbnails li {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-md);
+}
+
+.build-chat-thumbnails img {
+  display: block;
+  inline-size: 120px;
+  block-size: 120px;
+  object-fit: cover;
+}
+
 .build-chat-voice {
   width: 100%;
   min-height: 0;

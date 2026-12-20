@@ -338,3 +338,47 @@ describe('CLI transports', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 });
+
+describe('CLI transports with images', () => {
+  const dirs: string[] = [];
+  afterAll(async () => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
+
+  async function fakeBin(script: string) {
+    const dir = await mkdtemp(join(tmpdir(), 'conversation-bin-'));
+    dirs.push(dir);
+    const bin = join(dir, 'cli');
+    await writeFile(bin, `#!/bin/sh\n${script}\n`);
+    await chmod(bin, 0o755);
+    return { dir, bin };
+  }
+
+  // An attached image must reach the model itself, not only a note that one exists (#2973).
+  it('shows claude an image as a content block and codex as an attached file', async () => {
+    const image = { mime: 'image/webp', bytes: new Uint8Array([1, 2, 3]) };
+    const claude = await fakeBin(
+      `printf '%s\\n' "$@" > "${'$'}{0%/*}/args"; cat > "${'$'}{0%/*}/stdin"\n` +
+        `printf '{"type":"system"}\\n{"type":"result","is_error":false,"result":"{\\\\"reply\\\\":\\\\"red\\\\"}","total_cost_usd":0.003}\\n'`,
+    );
+    expect(
+      await claudeTransport({ kind: 'claude' }, claude.bin).run('what is this', AbortSignal.timeout(5_000), [image]),
+    ).toEqual({ text: '{"reply":"red"}', costUsd: 0.003 });
+    const args = (await readFile(join(claude.dir, 'args'), 'utf8')).split('\n');
+    expect(args[args.indexOf('--input-format') + 1]).toBe('stream-json');
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    const sent = JSON.parse(await readFile(join(claude.dir, 'stdin'), 'utf8'));
+    expect(sent.message.content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AQID' } },
+      { type: 'text', text: 'what is this' },
+    ]);
+
+    const codex = await fakeBin(
+      `printf '%s\\n' "$@" > "${'$'}{0%/*}/args"; cat > /dev/null\n` +
+        `for a in "$@"; do case "$a" in --image=*) cp "${'$'}{a#--image=}" "${'$'}{0%/*}/seen";; esac; done\n` +
+        `while [ "$1" != "-o" ]; do shift; done; printf '{"reply":"red"}' > "$2"`,
+    );
+    await codexTransport({ kind: 'codex' }, codex.bin).run('p', AbortSignal.timeout(5_000), [image]);
+    expect([...(await readFile(join(codex.dir, 'seen')))]).toEqual([1, 2, 3]);
+    const codexArgs = (await readFile(join(codex.dir, 'args'), 'utf8')).split('\n');
+    expect(codexArgs[codexArgs.indexOf('view_image') - 1]).toBe('--disable');
+  });
+});

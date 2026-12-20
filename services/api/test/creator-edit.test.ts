@@ -151,10 +151,9 @@ it("files one ticket for the owner's change request with his words, the view and
   expect(body).toContain('In view: scene `Camp`, category `art`');
   expect(body).toContain(`/blobs/sha256/${still.slice(7)}`);
 
-  // A retried request, a history read and a confirm all reuse the ticket: no second ticket and no job.
-  expect((await (await post(conversation, request)).json()).ticket.number).toBe(12);
-  const confirmed = await post(`${conversation.replace('?', `/${turn.id}/confirm?`)}`, {});
-  expect((await confirmed.json()).jobId).toBeNull();
+  // A retried request and a history read reuse the ticket: no second ticket and no job.
+  const retried = await (await post(conversation, request)).json();
+  expect(retried).toMatchObject({ ticket: { number: 12 }, jobId: null });
   const history = await (await app.request(conversation, { headers: asUser(owner) })).json();
   expect(history.messages).toMatchObject([{ id: turn.id, ticket: { state: 'working', number: 12 } }]);
   expect(create).toHaveBeenCalledOnce();
@@ -264,13 +263,17 @@ it('files nothing for a reply without a proposal or a turn on a draft branch', a
 });
 
 // A chat answer alone must never create work: filing waits for the work seam (#3432) to turn it on.
-it("files nothing for the owner's proposal unless chat filing is on", async () => {
+it("files no ticket for the owner's proposal unless chat filing is on, and starts its job instead", async () => {
   const { deps, post, create } = await setup();
   deps.config.chatFilesEdits = undefined;
   const sent = await (await post(conversation, { requestId: 'ask-1', message: 'Change this map' })).json();
-  expect(sent).toMatchObject({ proposal: { plan: { title: 'Wider camp road' } }, ticket: null });
+  expect(sent).toMatchObject({
+    proposal: { plan: { title: 'Wider camp road' } },
+    ticket: null,
+    jobId: expect.any(String),
+  });
   expect(create).not.toHaveBeenCalled();
-  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+  expect(deps.db.select().from(schema.jobs).all()).toMatchObject([{ id: sent.jobId }]);
 });
 
 it('files the ticket on a retry after the tracker refused it', async () => {
