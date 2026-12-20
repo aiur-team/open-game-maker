@@ -1,0 +1,104 @@
+#!/bin/bash
+# Daily OGM purge (Kevin 2026-12-02: "implement automated purging"). usage: ogm-purge [dry|run] (default dry).
+# Deletes only regenerable data past an age limit; anything else old and big is ARCHIVED to ~/.local/share/ogm/archive.
+# A closed ticket's workspace is deleted only after every file git does not vouch for is found in pushed git, the asset
+# library or a saved copy, or copied to the saved-files folder and verified, and its local-only commits are saved as
+# patches (ops/purge/cli.ts, #3526). Never touches: packs/sets/assets-local, repos, live or open-ticket workspaces,
+# Zomboid, the store-browser profile, git worktrees. Log: ~/.local/state/ogm/purge/<date>.<mode>.log, last line TOTAL.
+# Env: OGM_PURGE_WS_ROOT, OGM_PURGE_LOG_DIR, OGM_PURGE_SAVED, OGM_ASSET_LIBRARY, OGM_PURGE_MAX_SAVE_GB, OGM_PURGE_ONLY
+# (=workspaces runs step 2 alone), NOARC (no archiving).
+set -u
+MODE=${1:-dry}
+case $MODE in dry | run) ;; *) echo "usage: ogm-purge [dry|run]" >&2; exit 64 ;; esac
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+WS=${OGM_PURGE_WS_ROOT:-$HOME/.aiur/w/its-everdred}
+LD=${OGM_PURGE_LOG_DIR:-$HOME/.local/state/ogm/purge}
+SAVED=${OGM_PURGE_SAVED:-$HOME/.local/state/ogm/cleanup-saved}
+LIB=${OGM_ASSET_LIBRARY:-$(realpath -e "$here/../../assets-local" 2>/dev/null)}
+AR=$HOME/.local/share/ogm/archive
+D=$(date -u +%Y%m%d); L=$LD/$D.$MODE.log
+mkdir -p "$LD"; : > "$L"
+say(){ echo "$*" >> "$L"; }
+kb(){ du -sk --one-file-system "$1" 2>/dev/null | cut -f1; }
+del(){ local k; k=$(kb "$1"); say "DEL ${k:-0}K $2 $1"; [ "$MODE" = run ] && rm -rf --one-file-system "$1"; }
+arc(){ local k; k=$(kb "$1"); say "ARC ${k:-0}K $3 $1 -> $AR/$2/"; [ "$MODE" = run ] && mkdir -p "$AR/$2" && mv "$1" "$AR/$2/"; }
+arcok(){ [ -z "${NOARC:-}" ]; }
+only(){ [ -z "${OGM_PURGE_ONLY:-}" ] || [ "$OGM_PURGE_ONLY" = "$1" ]; }
+[ -n "$LIB" ] || say "WARN no asset library found: library copies are not counted as saved"
+
+# 1. aiur trash entries older than 1 day (the daemon's own trash of finished workspaces).
+if only trash; then
+  find ~/.aiur/trash -mindepth 2 -maxdepth 2 -type d -mtime +0 2>/dev/null | while read -r p; do del "$p" "aiur-trash>1d"; done
+fi
+
+# 2. Workspaces of tickets CLOSED 3+ days ago: save what exists nowhere else, archive logs/, delete the rest.
+# 3. Stale tmp (untouched 24 h) in open ones.
+if only workspaces; then
+  for repo in open-games open-game-maker; do
+    st=$(timeout 120 gh issue list -R "its-everdred/$repo" --state all --limit 3000 --json number,state,labels \
+         -q '.[]|"\(.number) \(.state) \([.labels[].name]|join(","))"' 2>/dev/null)
+    [ -z "$st" ] && { say "SKIP $repo workspaces: gh listing failed"; continue; }
+    closed=()
+    for d in "$WS/$repo"/*/; do n=$(basename "$d"); [[ $n =~ ^[0-9]+$ ]] || continue
+      [ -L "${d%/}" ] && { say "KEEP ${d%/} symlink"; continue; }
+      line=$(echo "$st" | awk -v n="$n" '$1==n'); state=$(echo "$line" | awk '{print $2}'); lab=$(echo "$line" | awk '{print $3}')
+      m=$(stat -c %Y "$d/.git/index" 2>/dev/null || stat -c %Y "$d"); age=$(( ($(date +%s)-m)/86400 ))
+      if [ "$state" = CLOSED ] && [ $age -ge 3 ] && ! echo "$lab" | grep -q keep; then
+        closed+=("$(realpath -e "${d%/}")")
+      elif [ -d "$d/.aiur-runtime/tmp" ] && [ -z "$(find "$d/.aiur-runtime/tmp" -mmin -1440 -print -quit 2>/dev/null)" ]; then
+        for t in "$d"/.aiur-runtime/tmp/*; do [ -e "$t" ] && del "$t" "idle-tmp state=$state"; done
+      fi
+    done
+    [ ${#closed[@]} -eq 0 ] && continue
+    out=$(node "$here/../purge/cli.ts" --mode "$MODE" --saved "$SAVED" --library "$LIB" \
+          --max-save-gb "${OGM_PURGE_MAX_SAVE_GB:-5}" "${closed[@]}" 2>>"$L") || say "WARN save check exited $?"
+    printf '%s\n' "$out" | grep -v '^$' >> "$L"
+    for p in "${closed[@]}"; do
+      ok=$(printf '%s\n' "$out" | awk -v p="$p" '$1=="OK" && $2==p')
+      [ -n "$ok" ] || continue   # a KEEP line, or no verdict at all, keeps the folder
+      if [ "$MODE" = run ] && arcok && [ -d "$p/logs" ]; then
+        a="$AR/ws/$repo-$(basename "$p")"; mkdir -p "$a"; cp -a "$p/logs" "$a/" 2>/dev/null
+      fi
+      del "$p" "closed saved: ${ok#OK "$p" }"
+    done
+  done
+fi
+
+# 4. Old aiur release copies (rollback snapshots and broken builds) older than 7 days: archive. Live ones stay.
+if only releases && arcok; then
+  for p in ~/.aiur/ogm-release-*; do [ -e "$p" ] || continue; b=$(basename "$p")
+    case $b in ogm-release-next|ogm-release-prev|ogm-release-src) continue;; esac
+    [ -n "$(find "$p" -maxdepth 0 -mtime -7)" ] && continue
+    arc "$p" aiur-releases "release>7d"
+  done
+fi
+
+# 5. /tmp scratch of ours older than 3 days (top level). Sockets, session dirs and live service dirs are kept.
+if only tmp; then
+  find /tmp -mindepth 1 -maxdepth 1 -user "$(id -u)" -mtime +3 2>/dev/null | while read -r p; do b=$(basename "$p")
+    case $b in claude-*|codex-daemon-*|mix_*|tmux-*|.X*|chrom*|systemd-*|ssh-*|*.sock) continue;; esac
+    [ -S "$p" ] && continue
+    del "$p" "tmp>3d"
+  done
+fi
+
+# 6. ~/.cache: old logs, editor backups and gh temp dirs (14+ days). Git worktrees and tool caches are left alone.
+if only cache; then
+  find ~/.cache -mindepth 1 -maxdepth 1 -mtime +14 \( -name '*.log' -o -name '*.bak-*' -o -name 'gh-*tmp*' -o -name 'ghtmp' -o -name 'gh-run-logs' \) 2>/dev/null |
+    while read -r p; do [ -e "$p/.git" ] && continue; del "$p" "cache>14d"; done
+fi
+
+# 7. Executor logs older than 14 days: archive.
+if only executor-logs && arcok; then
+  find ~/.aiur/repo/its-everdred/open-game-maker-2000/executor -maxdepth 1 -type f -name '*.log' -mtime +14 2>/dev/null |
+    while read -r p; do arc "$p" executor-logs "log>14d"; done
+fi
+
+# 8. Package caches (Sundays): npm verify + pnpm store prune (both safe: they keep what lockfiles reference).
+if only package-caches && [ "$MODE" = run ] && [ "$(date +%u)" = 7 ]; then
+  npm cache verify >> "$L" 2>&1; pnpm store prune >> "$L" 2>&1
+fi
+
+awk '/^DEL/{d+=$2+0} /^ARC/{a+=$2+0} END{printf "TOTAL deleted %.1f GB, archived %.1f GB\n", d/1048576, a/1048576}' "$L" >> "$L"
+df -h / | sed 's/^/DF /' >> "$L"
+echo "exit=0 ogm-purge $MODE"

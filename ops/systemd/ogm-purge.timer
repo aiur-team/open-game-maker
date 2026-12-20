@@ -1,0 +1,10 @@
+[Unit]
+Description=OGM daily purge at 11:30 UTC (03:30 Pacific, low load)
+
+[Timer]
+OnCalendar=*-*-* 11:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

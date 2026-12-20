@@ -1,0 +1,132 @@
+// Finds every file in a workspace whose content git does not vouch for, and hashes the ones worth keeping.
+// A file git tracks unchanged is vouched for (its blob is checked against the remote by the caller only when changed).
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstatSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+export type Candidate = {
+  rel: string;
+  bytes: number;
+  dev: number;
+  ino: number;
+  blob: string; // git blob id (sha1 of "blob <n>\0" + content)
+  sha256: string;
+  media: boolean;
+};
+
+export type Scan = { candidates: Candidate[] } | { keep: string };
+
+export const MEDIA = new Set(
+  `fbx obj glb gltf bin blend blend1 dae 3ds stl ply usd usdz usda usdc vrm bvh abc uasset umap ubulk uexp pak
+png jpg jpeg webp gif bmp tga tif tiff psd psb exr hdr dds ktx ktx2 basis svg ico avif ase aseprite kra xcf clip ai eps pdf
+wav mp3 ogg oga opus flac aif aiff m4a aac mid midi wem xm mod it s3m mp4 webm mov mkv avi
+zip 7z rar tar gz tgz bz2 xz zst ttf otf woff woff2 tmx tsx tsj tmj ldtk atlas skel`.split(/\s+/u),
+);
+
+// Build output and caches: only media files under these are kept, the rest is regenerable.
+const REGEN =
+  /(^|\/)(dist|dist-[a-z]+|build|\.turbo|\.vite|__pycache__|\.venv|coverage|\.cache|test-results|playwright-report|\.aiur|\.aiur-runtime)(\/|$)|\.tsbuildinfo$/u;
+// The API rewrites this token in every workspace; worker logs/ are archived by ogm-purge before deletion.
+const SKIP = /^(logs\/|\.gm\/context\/preview\.json$)/u;
+
+export const git = (cwd: string, args: string[]): { ok: boolean; out: string; err: string } => {
+  const r = spawnSync('git', ['-C', cwd, '-c', 'core.quotePath=false', '-c', 'core.fsmonitor=false', ...args], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 30,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' },
+  });
+  return { ok: r.status === 0, out: r.stdout ?? '', err: (r.stderr ?? r.error?.message ?? '').trim() };
+};
+
+// One read buffer for the whole run: a fresh 1 MiB buffer per file makes V8 run a full collection over the library index.
+const buf = Buffer.allocUnsafe(1 << 20);
+
+export function hashFile(path: string): { blob: string; sha256: string; bytes: number } {
+  const bytes = lstatSync(path).size;
+  const a = createHash('sha1').update(`blob ${bytes}\0`);
+  const b = createHash('sha256');
+  const fd = openSync(path, 'r');
+  let total = 0;
+  try {
+    for (let n = readSync(fd, buf); n > 0; n = readSync(fd, buf)) {
+      a.update(buf.subarray(0, n));
+      b.update(buf.subarray(0, n));
+      total += n;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  if (total !== bytes) throw new Error(`size changed while reading ${path}`);
+  return { blob: a.digest('hex'), sha256: b.digest('hex'), bytes };
+}
+
+const ext = (rel: string): string => {
+  const base = rel.slice(rel.lastIndexOf('/') + 1);
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+};
+
+/** Paths git vouches for: tracked, unchanged in the work tree, and not hidden with assume-unchanged/skip-worktree. */
+function vouched(ws: string): Set<string> | string {
+  const top = git(ws, ['rev-parse', '--show-toplevel']);
+  if (!top.ok) return `git cannot check it: ${top.err.split('\n')[0]}`;
+  if (top.out.trim() !== ws) return `git top level is ${top.out.trim()}, not the workspace`;
+  const files = git(ws, ['ls-files', '-v', '-z']);
+  const status = git(ws, ['status', '--porcelain=v1', '-z', '--untracked-files=no', '--no-renames']);
+  if (!files.ok || !status.ok) return `git cannot check it: ${(files.err || status.err).split('\n')[0]}`;
+  const out = new Set<string>();
+  for (const e of files.out.split('\0')) if (e && e[0] === 'H') out.add(e.slice(2));
+  for (const e of status.out.split('\0')) if (e) out.delete(e.slice(3));
+  return out;
+}
+
+type Walked = { rel: string; bytes: number; dev: number; ino: number };
+
+/** Every regular file outside .git and node_modules, or the reason the folder cannot be judged. */
+function walk(ws: string): Walked[] | string {
+  const dev = lstatSync(ws).dev;
+  const out: Walked[] = [];
+  const todo = [''];
+  while (todo.length) {
+    const dir = todo.pop() as string;
+    let names: string[];
+    try {
+      names = readdirSync(join(ws, dir));
+    } catch (e) {
+      return `cannot read ${dir || '.'}: ${(e as Error).message}`;
+    }
+    for (const name of names) {
+      const rel = dir ? `${dir}/${name}` : name;
+      if (rel === '.git' || name === 'node_modules') continue;
+      // Agent scratch (TMPDIR) often holds throwaway fixture repos: their files are judged like any other scratch file.
+      if (name === '.git' && !rel.startsWith('.aiur-runtime/')) return `holds another git repository: ${rel}`;
+      const s = lstatSync(join(ws, rel));
+      if (s.isDirectory()) {
+        if (s.dev !== dev) return `a mount is under it: ${rel}`;
+        todo.push(rel);
+      } else if (s.isFile()) out.push({ rel, bytes: s.size, dev: s.dev, ino: s.ino });
+    }
+  }
+  return out;
+}
+
+export function scan(ws: string): Scan {
+  const ok = vouched(ws);
+  if (typeof ok === 'string') return { keep: ok };
+  const files = walk(ws);
+  if (typeof files === 'string') return { keep: files };
+  const candidates: Candidate[] = [];
+  for (const f of files) {
+    if (ok.has(f.rel) || f.bytes === 0 || SKIP.test(f.rel)) continue;
+    const media = MEDIA.has(ext(f.rel));
+    if (!media && REGEN.test(f.rel)) continue;
+    try {
+      const h = hashFile(join(ws, f.rel));
+      candidates.push({ ...f, ...h, media });
+    } catch (e) {
+      return { keep: `cannot read ${f.rel}: ${(e as Error).message}` };
+    }
+  }
+  return { candidates };
+}
