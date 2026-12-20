@@ -177,9 +177,18 @@ it('makes and edits the logo by chat, then a background under it, and saves both
   // Next on Logo moves to the Background tab, where the current logo sits on top.
   fireEvent.click(button('Next'));
   expect(screen.getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true');
+  // The title follows the open tab.
+  expect(screen.getByRole('heading', { name: 'Background' })).toBeVisible();
   expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
   await sendMessage('A harbour at dusk', composers()[1]);
   expect(await screen.findByRole('button', { name: 'Background 1' })).toBeVisible();
+  // A background is opaque: its thumbnail has no checkerboard (logos keep theirs).
+  expect(button('Background 1')).toHaveClass('ogm-logo-option-background');
+  expect(screen.getAllByRole('button', { name: /^Logo \d$/, hidden: true })[0]).not.toHaveClass(
+    'ogm-logo-option-background',
+  );
+  // Kevin, 12-01: "those gone too": no AI-generated badge or label on the images (preference ai-asset-markers).
+  expect(screen.queryByLabelText('AI-generated')).toBeNull();
   expect(screen.getByRole('img', { name: 'New game background' })).toHaveAttribute('src', '/logos/bg-1/0.png');
   expect(logoRequests(requests).at(-1)?.body).toMatchObject({
     kind: 'background',

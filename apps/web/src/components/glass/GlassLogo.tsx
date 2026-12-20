@@ -20,7 +20,6 @@ export function GlassLogoPreview({ logo, title, working, className, ...props }: 
       ) : (
         <span className="ogm-logo-title">{title}</span>
       )}
-      {logo && <AiGenerated />}
       {working && <ImageWorking />}
     </GlassPane>
   );
@@ -53,7 +52,6 @@ export function GlassBackgroundPreview({
         <img className="ogm-logo-artwork ogm-background-logo" {...apiMediaProps(logo)} alt={`${title} logo`} />
       )}
       {!background && !logo && <span className="ogm-logo-title">{title}</span>}
-      {background && <AiGenerated />}
       {working && <ImageWorking />}
       {logo && (
         <button
@@ -85,26 +83,20 @@ export function GlassLogoOption({
   label,
   selected,
   onSelect,
+  kind = 'logo',
 }: {
   logo: string;
   label: string;
   selected: boolean;
   onSelect(): void;
+  /** A background is opaque: its thumbnail shows it edge to edge at its own shape, without the checkerboard. */
+  kind?: 'logo' | 'background';
 }) {
+  const className = kind === 'background' ? 'ogm-logo-option ogm-logo-option-background' : 'ogm-logo-option';
   return (
-    <GlassButton className="ogm-logo-option" shape="card" aria-label={label} aria-pressed={selected} onClick={onSelect}>
+    <GlassButton className={className} shape="card" aria-label={label} aria-pressed={selected} onClick={onSelect}>
       <img className="ogm-logo-artwork lgo" {...apiMediaProps(logo)} alt="" />
-      <AiGenerated />
     </GlassButton>
-  );
-}
-
-/** Every logo here comes from image generation; NgLogo marks each one with this badge. */
-function AiGenerated() {
-  return (
-    <span className="ogm-logo-ai" role="img" aria-label="AI-generated">
-      <CatalogueIcon name="ai" size={14} />
-    </span>
   );
 }
 

@@ -250,7 +250,7 @@
   }
 
   .new-logo-controls {
-    grid-template-columns: minmax(0, 1fr) 64px;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 8px;
   }
@@ -272,8 +272,10 @@
     height: 52px;
   }
 
-  .new-logo-actions > .ogm-logo-skip {
-    display: none;
+  /* Skip stays beside the arrow, as in portrait (Executor 2026-12-20). */
+  .new-logo-actions > .ogm-logo-advance {
+    flex: none;
+    width: 64px;
   }
 }
 

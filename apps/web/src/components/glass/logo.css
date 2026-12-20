@@ -101,25 +101,6 @@
   outline-offset: 2px;
 }
 
-/* NgLogo's .ai badge. */
-.ogm-logo-ai {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--catalogue-dark-overlay);
-  color: var(--ogm-ink-ink);
-}
-
-/* NgLogo draws this sparkle 2.5 viewBox units high (y 3-16); the shared icon is centred, so lift it to match. */
-.ogm-logo-ai > svg {
-  translate: 0 -1.46px;
-}
-
 .ogm-logo-option.ogm-glass-button {
   --ogm-logo-checker-size: 14px;
   --ogm-logo-image-inset: 6px;
@@ -140,6 +121,18 @@
 /* NgLogo's .lg-opt[aria-pressed="true"]: an inset ring under the artwork. */
 .ogm-logo-option.ogm-glass-button[aria-pressed='true'] {
   box-shadow: inset 0 0 0 3px var(--ogm-role-chat);
+}
+
+/* A background has no transparency: its thumbnail is the image itself at its own 3:2 shape, no checkerboard. */
+.ogm-logo-option.ogm-logo-option-background.ogm-glass-button {
+  --ogm-logo-image-inset: 0px;
+  width: auto;
+  aspect-ratio: 3 / 2;
+  background: none;
+}
+
+.ogm-logo-option-background .ogm-logo-artwork {
+  object-fit: cover;
 }
 
 .ogm-logo-skip.ogm-glass-button {

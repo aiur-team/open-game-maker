@@ -91,7 +91,7 @@ export function LogoStep({
           <CatalogueIcon name="logoBack" size={20} />
         </GlassOrb>
         <div className="new-logo-heading">
-          <h1>Logo</h1>
+          <h1>{tab === 'logo' ? 'Logo' : 'Background'}</h1>
           <GlassStepDots step={step} total={total} />
         </div>
       </GlassPinnedNav>

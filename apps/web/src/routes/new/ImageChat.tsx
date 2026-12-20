@@ -139,6 +139,7 @@ function ImageTurn({
         options.map(({ index, url }, position) => (
           <GlassChatMessage key={index} tone="agent" className="new-logo-response lg-a" data-part="logo-options">
             <GlassLogoOption
+              kind={kind}
               logo={url}
               label={`${noun[kind]} ${first + position}`}
               selected={model.selected?.index === index && model.selected.requestId === batch.id}
