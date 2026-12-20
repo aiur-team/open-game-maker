@@ -42,6 +42,17 @@
   padding: max(10px, var(--safe-t)) max(16px, var(--safe-r)) 10px max(16px, var(--safe-l));
 }
 
+/* The Reviews list's header (board ReportReviewList): a solid glass bar with an ink rule under it. */
+.review-screen-list-head {
+  border-bottom: 3px solid var(--ink);
+  background: var(--glass-fill-strong);
+}
+
+/* The board's header is the fill alone: no pinned-nav scrim over it. */
+.ogm-pinned-nav.review-screen-list-head::before {
+  content: none;
+}
+
 .review-screen-head h1 {
   flex: 1;
   min-width: 0;
@@ -50,6 +61,11 @@
   font: 700 calc(clamp(1.35rem, 4vw, 3.2rem) * var(--ogm-text-scale, 1)) / 1.1 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.review-screen-list-head h1 {
+  font: 700 calc(22px * var(--ogm-text-scale, 1))/1.1 var(--display);
+  text-shadow: none;
 }
 
 .review-screen-step {

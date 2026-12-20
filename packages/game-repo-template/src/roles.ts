@@ -59,5 +59,6 @@ export function skillsConfig(roles: Role[], games: GameSkills[] = []): SkillsCon
   byLabel['lane:creative'] = [...ladder];
   byLabel['lane:clone'] = ['gm-sprite-forge', 'gm-verify'];
   byLabel['build-lane:web'] = ['gm-glass'];
+  byLabel['bake-off'] = ['gm-bake-off', 'gm-design-review'];
   return { preload_max_bytes: PRELOAD_MAX_BYTES, by_label: byLabel };
 }

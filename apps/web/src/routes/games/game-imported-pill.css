@@ -1,0 +1,11 @@
+/* An imported game's card tag: the Demo pill's corner, stacked above it when a card has both. */
+.games-screen .game-imported-pill {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+}
+
+.games-screen .game-demo-pill ~ .game-imported-pill {
+  bottom: 44px;
+}

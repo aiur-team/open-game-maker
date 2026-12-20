@@ -2,12 +2,12 @@
   "id": "ReportReviewLong.dc.html",
   "order": 334848,
   "board": {
-    "x": 1880,
-    "y": 1224,
+    "x": 940,
+    "y": 17938,
     "w": 390,
     "h": 844,
     "title": "Bug report · long text",
-    "page": "review",
+    "page": "archive",
     "radius": 38
   }
 }

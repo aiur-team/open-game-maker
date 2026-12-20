@@ -2,12 +2,12 @@
   "id": "ReportNeedsInfoPlayer.dc.html",
   "order": 336896,
   "board": {
-    "x": 2820,
-    "y": 1224,
+    "x": 470,
+    "y": 16674,
     "w": 390,
     "h": 844,
     "title": "Player · more details needed",
-    "page": "review",
+    "page": "archive",
     "radius": 38,
     "is_interactive": true
   }

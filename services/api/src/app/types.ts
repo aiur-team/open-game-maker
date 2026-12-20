@@ -63,6 +63,8 @@ export interface AppDeps {
     gameConversationDailyTurns?: number;
     // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
     chatFilesEdits?: boolean;
+    // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
+    executorInbox?: string;
     commandPollMs?: number;
     // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
     aiurEnabled?: boolean;
@@ -98,6 +100,10 @@ export interface AppDeps {
   aiurClientForGame: (gameId: string) => Promise<AiurClient>;
   /** Configured only for a verified ticketless answer transport. */
   gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
+  /** The aiur-off Executor thread's answers, on the same transports as `gameConversation`. */
+  executorConversation?: import('../executor-thread/answer.js').ExecutorConversation;
+  /** The New Game talk step's ticketless answers; set with `gameConversation` from the same backends. */
+  draftConversation?: import('../new-game/draft-conversation.js').DraftConversation;
   version: string;
   startedAtMs: number;
   log: (line: LogLine) => void;

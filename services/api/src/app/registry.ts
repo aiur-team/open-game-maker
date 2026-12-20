@@ -28,17 +28,8 @@ export type RepoProvisioner = {
     repository?: { owner: string; name: string };
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
+// A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
 export type DraftScopeAssistant = {
-  create(input: {
-    draftId: string;
-    choices: import('@ogm/contracts').ScopeChoices;
-    hardCapMicroUsd: number;
-    offerQuickReplies?: boolean;
-    beforeDispatch?: () => void;
-  }): Promise<{
-    repo: string;
-    ticket: string;
-  }>;
   close(input: { repo: string; ticket?: string; draftId: string }): Promise<void>;
   usageAvailable?(input: { repo: string; ticket: string }): Promise<boolean>;
   transcript(input: {
@@ -65,6 +56,8 @@ export type ChatJob = {
   kind: JobKind;
   state: JobState;
   aiur: { daemonSlug: string; ticket: string } | null;
+  // Set when the work runner filed the job's ticket (#3432): its messages go there instead of to a daemon.
+  work?: import('@ogm/contracts').WorkRef;
 };
 export interface ChatJobDirectory {
   get(jobId: string): Promise<ChatJob | null>;
