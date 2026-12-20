@@ -17,8 +17,8 @@ addresses, private URLs, commit hashes and implementation details.
 ```
 
 `text` is at most 240 characters after trimming (`ReleaseNoteFileSchema`). Count it before committing, for
-example `jq -r .text release-notes/<ticket-number>.json | wc -m` (the count includes one newline); a longer note
-fails every publish.
+example `node -p "require('./release-notes/<ticket-number>.json').text.trim().length"` (the schema's own count); a
+longer note fails every publish.
 
 Choose the strongest impact in the ticket:
 
