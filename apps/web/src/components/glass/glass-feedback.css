@@ -42,44 +42,26 @@
   border-radius: var(--ogm-radius-md);
 }
 
-/* The working line's words: a light band sweeps across them, like a coding agent's status line. */
+/* The working line breathes while work runs, like a coding agent's status line; the words stay flat ink. */
 .ogm-glass-chat-step-live .ogm-glass-chat-step-words {
-  background: linear-gradient(90deg, var(--ogm-ink-muted) 35%, var(--ogm-ink-ink) 50%, var(--ogm-ink-muted) 65%) 0 0 /
-    300% 100%;
-  background-clip: text;
-  color: transparent;
-  animation: ogm-chat-step-sweep 2.4s linear infinite;
+  animation: ogm-chat-step-breathe 1.6s ease-in-out infinite alternate;
 }
 
 .ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
-  animation: ogm-chat-step-pulse 1.2s ease-in-out infinite alternate;
+  animation: ogm-chat-step-breathe 1.2s ease-in-out infinite alternate;
 }
 
-@keyframes ogm-chat-step-sweep {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-@keyframes ogm-chat-step-pulse {
+@keyframes ogm-chat-step-breathe {
   from {
     opacity: 1;
   }
   to {
-    opacity: 0.35;
+    opacity: 0.45;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ogm-glass-chat-step-live .ogm-glass-chat-step-words {
-    background: none;
-    color: inherit;
-    animation: none;
-  }
-
+  .ogm-glass-chat-step-live .ogm-glass-chat-step-words,
   .ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
     animation: none;
   }
