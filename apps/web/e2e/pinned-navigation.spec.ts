@@ -6,6 +6,7 @@ import { installVersioningRoutes } from './fixtures/versioning-routes';
 import { installGameApi } from './support/mock-game-api';
 import { taskCommandId, taskItem } from './support/task-fixtures';
 import { bridgeState } from './support/visibility';
+import { installExecutorAuth } from './support/executor-thread-routes';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -306,7 +307,7 @@ test('tasks keep their back control and title over a scrolling list', async ({ p
 });
 
 test('the executor chat header stays above scrolling messages and keeps Minimise usable', async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
+  await installExecutorAuth(page);
   await mockGamesRoutes(page);
   const messages = Array.from({ length: 18 }, (_, index) => ({
     id: `pos_${index + 1}`,

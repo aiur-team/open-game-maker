@@ -1,7 +1,6 @@
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
 import { resolve } from 'node:path';
-import { expectSquareMediaChoice } from './support/executor-thread-routes';
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { attachStill, expectSquareMediaChoice, installExecutorAuth } from './support/executor-thread-routes';
 
 // #854: the instance owner talks to the Executor inside the app. aiur's thread (aiur-team/aiur#8034) is mocked behind
 // the app's own `/api/v1/me/executor/thread/*` until it ships.
@@ -21,7 +20,7 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
-  await installAuthRoutes(page, { signedIn: true });
+  await installExecutorAuth(page);
   const journal: unknown[] = [
     { id: 'pos_1', pos: 1, role: 'executor', text: 'Live: Endless at Normal speed.', attachments: [], delivery: null },
   ];
@@ -165,7 +164,7 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   const thread = page.getByRole('dialog', { name: 'Executor' });
   await expect(thread.getByText('Live: Endless at Normal speed.')).toBeVisible();
   // Review: the Command waiting on the creator sits in the thread.
-  await expectSquareMediaChoice(thread.getByRole('button', { name: 'B' }));
+  await expectSquareMediaChoice(thread);
   await thread.getByRole('textbox').fill('Make Endless the big button, and put Mossbeard in front');
   await capture(page, testInfo, 'ask');
   await thread.getByRole('button', { name: 'Send' }).click();
@@ -221,9 +220,7 @@ async function openMenu(page: Page) {
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.waitForTimeout(300);
-  const path = testInfo.outputPath(`${name}.png`);
-  await page.screenshot({ path });
-  await testInfo.attach(name, { path, contentType: 'image/png' });
+  await attachStill(page, testInfo, name);
 }
 
 async function json(route: Route, body: unknown, status = 200) {

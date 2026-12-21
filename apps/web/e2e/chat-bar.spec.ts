@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { expectSendInsideComposer, installExecutorRoutes, json } from './support/executor-thread-routes';
+import { attachStill, expectSendInsideComposer, installExecutorRoutes, json } from './support/executor-thread-routes';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(90_000);
@@ -108,7 +108,7 @@ test('dictates a message and speaks the Executor reply to a pointed live voice t
   await expect(composer.getByRole('button', { name: 'Mute microphone', exact: true })).toBeVisible();
   await expect(composer.getByRole('button', { name: 'Close voice', exact: true })).toBeVisible();
   await expect(composer.locator('[part="voice-caption"]')).toHaveText('This message was dictated');
-  await testInfo.attach('voice recording', { body: await page.screenshot(), contentType: 'image/png' });
+  await attachStill(page, testInfo, 'voice recording');
   await expectSendInsideComposer(page);
   await activate(composer.getByRole('button', { name: 'Send', exact: true }));
   await expect.poll(() => sent[0]?.text).toBe('This message was dictated');

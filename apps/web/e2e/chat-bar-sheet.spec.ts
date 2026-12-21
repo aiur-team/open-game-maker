@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { expectSendInsideComposer, installExecutorRoutes, json } from './support/executor-thread-routes';
+import {
+  attachStill,
+  expectPointUpload,
+  expectSendInsideComposer,
+  installExecutorRoutes,
+  json,
+  readPointCrop,
+} from './support/executor-thread-routes';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(90_000);
@@ -12,12 +19,12 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   await page.goto('/all');
   await expect(point).toBeVisible();
   await page.getByRole('button', { name: 'New game', exact: true }).click({ trial: true });
-  await testInfo.attach('pinned bar', { body: await page.screenshot(), contentType: 'image/png' });
+  await attachStill(page, testInfo, 'pinned bar');
   const opener = page.locator('.executor-chat-bar').getByRole('button', { name: 'Open the Executor chat' }).first();
   await opener.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Executor' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByPlaceholder('Ask for a change', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Ask for a change', exact: true })).toBeVisible();
   await expect(dialog.getByLabel('All conversations', { exact: true })).toBeVisible();
   await expect(page.locator('.executor-thread-backdrop')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.executor-thread-backdrop')).toHaveCSS('backdrop-filter', 'none');
@@ -62,7 +69,7 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   await expect(dialog.getByText('Reply 1')).toBeVisible();
   expect(sent).toMatchObject([{ text: 'Hello Executor' }]);
   await expect(point).toHaveCount(0);
-  await testInfo.attach('expanded thread', { body: await page.screenshot(), contentType: 'image/png' });
+  await attachStill(page, testInfo, 'expanded thread');
   await dialog.getByRole('button', { name: 'Minimise', exact: true }).press('Escape');
   await expect(point).toBeVisible();
   await expect(opener).toBeFocused();
@@ -96,19 +103,16 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   await expect(outline).toBeVisible();
   await page.evaluate(() => window.scrollBy(0, 32));
   await expect.poll(async () => (await outline.boundingBox())?.y).toBeCloseTo(box.y - 32);
-  await testInfo.attach('pointed library component', { body: await page.screenshot(), contentType: 'image/png' });
+  await attachStill(page, testInfo, 'pointed library component');
   await page.getByRole('button', { name: 'Comment on this' }).click();
   await expect(dialog.getByText('GlassButton', { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.locator('.executor-thread-pointed img')).toBeVisible();
-  await testInfo.attach('crop chip', { body: await page.screenshot(), contentType: 'image/png' });
+  const crop = await readPointCrop(dialog.locator('.executor-thread-pointed img'));
+  await attachStill(page, testInfo, 'crop chip');
   await dialog.getByRole('textbox').fill('Change this');
   await expectSendInsideComposer(page);
   await dialog.getByRole('button', { name: 'Send' }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(uploads).toHaveLength(1);
-  expect(uploads[0]!.mime).toBe('image/webp');
-  expect(uploads[0]!.bytes?.toString('ascii', 0, 4)).toBe('RIFF');
-  expect(uploads[0]!.bytes?.toString('ascii', 8, 12)).toBe('WEBP');
+  expectPointUpload(uploads, crop);
   const viewport = await page.evaluate(
     () => `${innerWidth}x${innerHeight}@${Math.round(devicePixelRatio * 100) / 100}x`,
   );
@@ -149,7 +153,7 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
 test('keeps pointed dictation controls reachable after rotating to landscape', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'Phone rotation');
   await page.setViewportSize({ width: 390, height: 844 });
-  const { sent } = await installExecutorRoutes(page);
+  const { sent, uploads } = await installExecutorRoutes(page);
   await page.addInitScript(() => {
     const mic = new AudioContext();
     navigator.mediaDevices.getUserMedia = async () => {
@@ -182,15 +186,16 @@ test('keeps pointed dictation controls reachable after rotating to landscape', a
       }
     });
   });
-  await page.goto('/admin/ui');
-  const target = page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Off', exact: true });
-  await target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.goto('/all');
+  const target = page.getByRole('button', { name: 'New game', exact: true });
+  await expect(target).toBeVisible();
   const box = (await target.boundingBox())!;
   await page.getByRole('button', { name: 'Point at something' }).tap();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await page.getByRole('button', { name: 'Comment on this' }).tap();
   const dialog = page.getByRole('dialog', { name: 'Executor' });
   await expect(dialog.locator('.executor-thread-pointed img')).toBeVisible({ timeout: 20_000 });
+  const crop = await readPointCrop(dialog.locator('.executor-thread-pointed img'));
   await page.setViewportSize({ width: 844, height: 390 });
   await dialog.getByRole('button', { name: 'Voice', exact: true }).tap();
   await expect(dialog.locator('[part="voice-caption"]')).toHaveText(text);
@@ -206,9 +211,10 @@ test('keeps pointed dictation controls reachable after rotating to landscape', a
   }
   await dialog.getByRole('button', { name: 'Send', exact: true }).tap();
   await expect.poll(() => sent.length).toBe(1);
+  expectPointUpload(uploads, crop);
   expect(sent[0]).toMatchObject({
     text,
-    context: { screen: '/admin/ui', element: { component: 'GlassButton', label: 'Off' } },
+    context: { screen: '/all', element: { component: 'GlassOrb', label: 'New game' } },
     attachments: [{ upload_id: 'up_1', kind: 'screenshot' }],
   });
 });
