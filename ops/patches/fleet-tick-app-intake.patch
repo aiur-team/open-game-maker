@@ -1,0 +1,106 @@
+--- a/fleet-tick.py
++++ b/fleet-tick.py
+@@ -146,2 +146,59 @@
+
++def discover_app_work(units, skip):
++    try:
++        result = sh(["gm", "work", "ingest", "--ready-only", "--json"], timeout=300)
++    except OSError:
++        log("APP INTAKE failed: gm work ingest unavailable")
++        return []
++    if result.returncode:
++        log(f"APP INTAKE failed: gm work ingest exit={result.returncode}")
++        return []
++    try:
++        lines = json.loads(result.stdout)["lines"]
++        if not isinstance(lines, list):
++            raise ValueError("expected lines array")
++    except (ValueError, KeyError, TypeError):
++        log("APP INTAKE failed: invalid gm work ingest result")
++        return []
++    keys = []
++    for line in lines:
++        if not isinstance(line, str) or not re.fullmatch(r"(og|core) [1-9][0-9]*", line):
++            log("APP INTAKE ignored malformed queue line")
++            continue
++        kind, n = line.split()
++        key = (kind, n)
++        if key in units or (f"og{n}" if kind == "og" else n) in skip or f"{kind}{n}" in skip:
++            continue
++        if key not in keys:
++            keys.append(key)
++    return keys
++
++
++def prioritize_app_work(lines, keys):
++    # Existing manual rows keep their options. Discovery contributes at most one row per missing issue.
++    matches = {key: [] for key in keys}
++    fleet = []
++    for line in lines:
++        key = tuple(line.split()[:2])
++        if key in matches:
++            if line not in matches[key]:
++                matches[key].append(line)
++        else:
++            fleet.append(line)
++    priority = []
++    for key in keys:
++        # A marker belongs only to discovery-created rows. When a manual row also exists, use its options first.
++        generated = " ".join(key) + " --app-intake"
++        priority.extend(sorted(matches[key], key=lambda line: line == generated) or [generated])
++    return priority + fleet
++
++
++def ready_app(labels):
++    return "source:app" in labels and "agent:todo" in labels and not any(
++        label == "hold" or label.startswith(("hold:", "pc:"))
++        or (label.startswith("agent:") and label not in {"agent:todo", "agent:queued"})
++        for label in labels
++    )
++
++
+ def main():
+@@ -305,4 +362,9 @@
+
+-    # 4. Launch from the queue while the gate passes.
++    # 4. Launch from the queue while the gate passes. Intake is under the tick's existing lock,
++    # after requeues so they cannot displace creator work; the final queue writer persists held rows.
++    app_keys = discover_app_work(units, skip)
+     lines = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
++    lines = prioritize_app_work(lines, app_keys)
++    if app_keys:
++        log(f"APP INTAKE prioritized {len(app_keys)} issue(s)")
+     keep, launched = [], 0
+@@ -318,2 +380,5 @@
+         kind, n, opts = parts[0], parts[1], parts[2:]
++        app_intake = opts == ["--app-intake"]
++        if app_intake:
++            opts = []  # The fleet owns this marker; codex-launch never sees it.
+         if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING:
+@@ -333,2 +398,7 @@
+             log(f"QUEUE drop {kind}-{n}: closed"); continue
++        labels = {l["name"].lower() for l in info["labels"]}
++        app_ready = ready_app(labels)
++        # Recheck only rows created by discovery; an operator or PR requeue can target app rework.
++        if app_intake and not app_ready:
++            log(f"QUEUE drop {kind}-{n}: app work is no longer ready"); continue
+         if any("worker is on this ticket on the PC" in c["body"] and c.get("createdAt", "") > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 172800)) for c in info["comments"]):  # 12-21: only a claim from the last 2 days counts; old PC claims held 2882 after the PC stopped
+@@ -342,6 +412,8 @@
+         b = sh(["gh", "api", f"repos/{REPO[kind]}/issues/{n}/dependencies/blocked_by", "-q", '[.[]|select(.state=="open")|.number]|join(" ")'])
++        if b.returncode and app_ready:
++            keep.append(line); log(f"QUEUE keep {kind}-{n}: app dependency read failed"); continue
+         if b.stdout.strip():
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: blocked by {b.stdout.strip()}"); continue
+-        labels = {l["name"] for l in info["labels"]}
+-        threshold = 56 if kind == "og" and labels & {"priority:1", "priority:2"} else 52
++        # Creator work may launch up to the existing pause boundary; memory and Zomboid checks still apply.
++        threshold = 60 if app_ready else 56 if kind == "og" and labels & {"priority:1", "priority:2"} else 52
+         ok, why = gate(threshold)
+@@ -351,2 +423,3 @@
+         if DRY:
++            units[(kind, n)] = NOW
+             log(f"would launch {kind}-{n}: {' '.join(shlex.quote(x) for x in cmd)} ({why})"); launched += 1; continue
+@@ -359,2 +432,3 @@
+         if r.returncode == 0:
++            units[(kind, n)] = NOW
+             launched += 1

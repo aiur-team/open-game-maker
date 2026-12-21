@@ -53,12 +53,18 @@ export function history(db: Db, thread: Thread, after: number) {
     .all();
 }
 
-export function saveAnswer(db: Db, thread: Thread, id: string, answer: z.output<typeof ConversationAnswer>): Turn {
+export function saveAnswer(
+  db: Db,
+  thread: Thread,
+  id: string,
+  answer: z.output<typeof ConversationAnswer>,
+  canStartWork: boolean,
+): Turn {
   db.update(turns)
     .set({
       reply: answer.reply,
       repliedAt: new Date().toISOString(),
-      proposalJson: answer.proposal && thread.scope === 'edit:main' ? JSON.stringify(answer.proposal) : null,
+      proposalJson: answer.proposal && canStartWork ? JSON.stringify(answer.proposal) : null,
     })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.reply)))
     .run();

@@ -24,6 +24,12 @@ export const OGM_ASSET_ENV_NAMES: readonly EnvName[] = [
     prod: true,
     doc: 'public CDN URL ending in /: promotions read manifests and objects only under it',
   },
+  {
+    name: 'OGM_ASSET_CDN_R2_ANALYTICS_TOKEN',
+    unit: 'asset-cdn',
+    kind: 'secret',
+    doc: 'optional Account Analytics Read token for hourly R2 usage reports',
+  },
   { name: 'OGM_PUBLISH_STAGED_ASSETS', unit: 'gm', kind: 'path', doc: 'partial asset root for a publish build' },
   {
     name: 'OGM_FORK_ASSET_HISTORY_DIR',
