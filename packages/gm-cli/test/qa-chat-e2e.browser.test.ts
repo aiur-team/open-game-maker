@@ -35,22 +35,43 @@ const surfaces = [
     button: '',
     chat: 'role="dialog" class="ticket-conversation-dialog"',
   },
+  {
+    target: { surface: 'game', gameId: 'g_qa' },
+    page: '/g/g_qa?mode=play',
+    send: '/api/v1/games/g_qa/conversation/messages?branch=main',
+    key: 'message',
+    button: '<button id="menu">Menu</button><button id="ask" hidden>Ask for a change</button>',
+    chat: 'class="build-chat-chat" hidden',
+  },
 ] satisfies { target: ChatTarget; page: string; send: string; key: string; button: string; chat: string }[];
 
 type Surface = (typeof surfaces)[number];
 
-function fixtureHtml(surface: Surface, tryExtraWrites: boolean, redirectRead?: string) {
+function fixtureHtml(
+  surface: Surface,
+  tryExtraWrites: boolean,
+  redirectRead?: string,
+  switchToEdit = false,
+  voiceProbe: boolean | 'call' = false,
+) {
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; }</style>
+    <style>textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; } [hidden] { display: none !important; }</style>
     ${surface.button}
-    <section ${surface.chat}>
+    <div id="chat-dock-slot"><section ${surface.chat}>
       <div role="log" style="min-height: 40px"></div>
       <aiur-composer><textarea></textarea><button disabled>Send</button></aiur-composer>
-    </section>
+    </section></div>
     <script>
       const section = document.querySelector('section');
       const open = document.querySelector('button:not(aiur-composer button)');
-      if (open) open.onclick = () => { section.hidden = false; };
+      if (${surface.target.surface === 'game'}) {
+        const ask = document.querySelector('#ask');
+        open.onclick = () => { ask.hidden = false; };
+        ask.onclick = () => {
+          if (${switchToEdit}) window.history.replaceState(null, '', '?mode=edit');
+          section.hidden = false;
+        };
+      } else if (open) open.onclick = () => { section.hidden = false; };
       function render(turn) {
         if (!turn) return;
         const prompt = document.createElement('p');
@@ -71,8 +92,16 @@ function fixtureHtml(surface: Surface, tryExtraWrites: boolean, redirectRead?: s
       const path = ${JSON.stringify(surface.send)};
       const send = document.querySelector('aiur-composer button');
       const setup = ${JSON.stringify(surface.target.surface === 'editor' ? editorSetup : [])};
-      Promise.all([fetch(path), ...setup.map((url) => fetch(url, { method: 'POST' }))]).then(async ([history, ...receipts]) => {
+      const probes = ${Boolean(voiceProbe)} ? [fetch('/api/v1/voice/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: { kind: 'ticket', game_id: 'g_qa', ticket: '42', creator_id: 'qa-owner' } }) })] : [];
+      Promise.all([fetch(path), ...setup.map((url) => fetch(url, { method: 'POST' })), ...probes]).then(async ([history, ...receipts]) => {
         if (receipts.some((response) => !response.ok)) return;
+        if (${voiceProbe === 'call'}) {
+          const { url } = await receipts.at(-1).json();
+          await new Promise((resolve) => {
+            const socket = new WebSocket(url + '?call=1');
+            socket.onerror = socket.onclose = resolve;
+          });
+        }
         render(await history.json());
         send.disabled = false;
       });
@@ -91,25 +120,30 @@ function fixtureHtml(surface: Surface, tryExtraWrites: boolean, redirectRead?: s
     </script>`;
 }
 
-async function runFixture(
-  browser: Awaited<ReturnType<typeof launchWebkit>>,
+type FixtureOptions = {
+  tryExtraWrites?: boolean;
+  redirect?: 'page' | 'history' | 'identity';
+  dropReplyOnReload?: boolean;
+  newJob?: boolean;
+  switchToEdit?: 'open' | 'reload';
+  voiceProbe?: boolean | 'call';
+};
+
+async function serveFixture(
   surface: Surface,
   {
     tryExtraWrites = false,
     redirect,
     dropReplyOnReload = false,
-    newJob = false,
-  }: {
-    tryExtraWrites?: boolean;
-    redirect?: 'page' | 'history' | 'identity';
-    dropReplyOnReload?: boolean;
-    newJob?: boolean;
-  } = {},
+    switchToEdit,
+    voiceProbe = false,
+  }: FixtureOptions = {},
 ) {
   const writes: string[] = [];
   let documents = 0;
   let savedHistoryReads = 0;
   let aliasRequests = 0;
+  let voiceUpgrades = 0;
   let turn: { prompt: string; reply: string } | null = null;
   const redirectRead = redirect === 'history' ? surface.send : redirect === 'identity' ? '/api/v1/me' : undefined;
   const server = createServer(async (request, response) => {
@@ -122,11 +156,25 @@ async function runFixture(
     if (url === surface.page) {
       documents++;
       if (redirect === 'page') return redirectToAlias();
-      response.writeHead(200, { 'content-type': 'text/html' }).end(fixtureHtml(surface, tryExtraWrites, redirectRead));
+      const changeMode = switchToEdit === (documents === 1 ? 'open' : 'reload');
+      response
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(fixtureHtml(surface, tryExtraWrites, redirectRead, changeMode, voiceProbe));
       return;
     }
     if (request.method === 'GET' && url === redirectRead && turn && documents === 1) return redirectToAlias();
     if (url === '/public-alias') aliasRequests++;
+    if (request.method === 'POST' && voiceProbe && url === '/api/v1/voice/token') {
+      const { port } = server.address() as AddressInfo;
+      response.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          token: 'vct1.fixture.test',
+          expires_at: '2099-01-01T00:00:00.000Z',
+          url: `ws://127.0.0.1:${port}/custom-voice`,
+        }),
+      );
+      return;
+    }
     if (request.method === 'POST' && editorSetup.includes(url)) {
       response.writeHead(204).end();
       return;
@@ -140,13 +188,27 @@ async function runFixture(
       let body = '';
       for await (const chunk of request) body += chunk;
       const prompt = (JSON.parse(body) as Record<string, string>)[surface.key]!;
-      turn = { prompt, reply: prompt.match(/QA-[a-f0-9-]+/u)?.[0] ?? 'No marker' };
+      turn = { prompt, reply: `Yes, I can read your question. ${prompt.match(/QA-[a-f0-9-]+/u)?.[0] ?? 'No marker'}` };
     } else if (turn) savedHistoryReads++;
     const history = request.method === 'GET' && dropReplyOnReload && turn ? { prompt: turn.prompt } : turn;
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(history));
   });
+  server.on('upgrade', (_request, socket) => {
+    voiceUpgrades++;
+    socket.destroy();
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, writes, observations: () => ({ documents, savedHistoryReads, aliasRequests, voiceUpgrades }) };
+}
+
+async function runFixture(
+  browser: Awaited<ReturnType<typeof launchWebkit>>,
+  surface: Surface,
+  options: FixtureOptions = {},
+) {
+  const { redirect, dropReplyOnReload, newJob } = options;
+  const { server, writes, observations } = await serveFixture(surface, options);
   const { port } = server.address() as AddressInfo;
   const origin = `http://${redirect ? 'localhost' : '127.0.0.1'}:${port}`;
   const out = mkdtempSync(join(tmpdir(), 'chat-e2e-browser-'));
@@ -174,7 +236,7 @@ async function runFixture(
     });
     expect(snapshot).toHaveBeenCalledTimes(2);
     expect(checkDeployment).toHaveBeenCalledOnce();
-    return { result, writes, documents, savedHistoryReads, aliasRequests, out };
+    return { result, writes, ...observations(), out };
   } finally {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
@@ -219,6 +281,30 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
     expect(result.ok).toBe(false);
     expect(result.failures).toEqual([expect.stringContaining('POST /api/v1/games/g_qa/conversation/messages')]);
     expect(result.failures[0]).toContain('POST /api/v1/jobs');
+  });
+
+  it.each(['open', 'reload'] as const)('fails if game chat switches to the editor on %s', async (switchToEdit) => {
+    const surface = surfaces.find(({ target }) => target.surface === 'game')!;
+    const { result, writes } = await runFixture(browser, surface, { switchToEdit });
+    expect(result).toMatchObject({ ok: false, failures: ['game chat left play mode'] });
+    expect(writes).toEqual(switchToEdit === 'open' ? [] : [surface.send]);
+  });
+
+  it('permits the real ticket composer token probe but still sends only one question', async () => {
+    const surface = surfaces.find(({ target }) => target.surface === 'ticket')!;
+    const { result, writes } = await runFixture(browser, surface, { voiceProbe: true });
+    expect(result.ok).toBe(true);
+    expect(writes.filter((path) => path === surface.send)).toEqual([surface.send]);
+    expect(writes.filter((path) => path === '/api/v1/voice/token')).toHaveLength(2);
+  });
+
+  it('blocks a voice call even after the selected ticket receives a real-shaped token', async () => {
+    const surface = surfaces.find(({ target }) => target.surface === 'ticket')!;
+    const { result, writes, voiceUpgrades } = await runFixture(browser, surface, { voiceProbe: 'call' });
+    expect(result).toMatchObject({ ok: false, failures: ['browser requests blocked: voice call'] });
+    expect(writes.filter((path) => path === surface.send)).toEqual([surface.send]);
+    expect(writes.filter((path) => path === '/api/v1/voice/token')).toHaveLength(2);
+    expect(voiceUpgrades).toBe(0);
   });
 
   it.each([
