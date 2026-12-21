@@ -56,7 +56,7 @@ export function useActivityDesktop() {
   return useSyncExternalStore(watchDesktop, isActivityDesktop, () => false);
 }
 
-function ActivityStatus({ entry }: { entry: ActivityEntry }) {
+export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
 }
 

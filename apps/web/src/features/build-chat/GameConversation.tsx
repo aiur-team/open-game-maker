@@ -6,11 +6,13 @@ import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
+import { ChatSignIn } from './ChatSignIn';
 import { preflightFailureLine, refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
 import { attachmentType } from './attachments';
+import { useChatConfirmation } from './useChatConfirmation';
 import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
@@ -50,6 +52,7 @@ export function GameConversation({
     attachments: ComposerAttachment[];
   }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
+  const { confirming, finish, withConfirmation } = useChatConfirmation(JSON.stringify([viewerId, gameId, branchId]));
   const { turns, loading, historyError, accessDenied, reload, send, sendDraft } = useGameConversation({
     gameId,
     branchId,
@@ -71,10 +74,19 @@ export function GameConversation({
     });
     const element = draftRef.current;
     if (!element || (!text.trim() && !files.length)) return;
-    element.clear();
+    const requestId = crypto.randomUUID();
     onSent?.();
     try {
-      await sendDraft(text, crypto.randomUUID(), files);
+      await withConfirmation(
+        () => {
+          element.clear();
+          return sendDraft(text, requestId, files);
+        },
+        () => {
+          // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
+          if (element === draftRef.current) restoreComposerDraft(element, originalText, attachments);
+        },
+      );
     } catch (error) {
       // Access refusals never leave a retryable turn. Restore the draft once the composer unlocks.
       if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
@@ -88,6 +100,8 @@ export function GameConversation({
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
       {onBack && <ChatHead title={title} onBack={onBack} />}
       <Conversation
+        beforeComposer={confirming && <ChatSignIn viewerId={viewerId} onFinish={finish} />}
+        composerLocked={confirming}
         composer={{
           jobId: conversationId,
           placeholder: 'Message the agent',
@@ -96,7 +110,7 @@ export function GameConversation({
           dictationTarget,
           maxLength: 16_000,
           draftRef,
-          sendDisabled: accessDenied,
+          sendDisabled: accessDenied || confirming,
           submitDraft,
           onSendingChange: (sending) => {
             if (sending) return;
@@ -143,7 +157,11 @@ export function GameConversation({
               {(turn.delivery === 'failed' || retryStart) && (
                 <GlassChatMessage tone="agent" role="alert">
                   {retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.'}{' '}
-                  <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
+                  <GlassButton
+                    size="sm"
+                    disabled={confirming}
+                    onClick={() => void withConfirmation(() => send(turn.message, turn.requestId)).catch(() => {})}
+                  >
                     Retry message
                   </GlassButton>
                 </GlassChatMessage>

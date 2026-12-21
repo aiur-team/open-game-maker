@@ -12,7 +12,8 @@ spec["motion"]: {"kind": "own"|"copy"|"pose" (hand-keyed key poses, handpose.py)
                  action's range), "loop": bool,
                  "in_place": bool (hold a travelling clip in place), "sample": "even"|"keys"|"times", ...
                  copy: "path", "action", "map": {target bone: source bone}, "src_hips": bone, "rotz": deg (turn the
-                 source to face -Y)}
+                 source to face -Y), "reference_frame": frame (optional upright source pose for clips exported
+                 with a lying bind pose; also supplies the clip's facing)}
 """
 import math
 import os
@@ -77,15 +78,17 @@ def load(path, action=None, colour=None):
     return ob, rig
 
 
-def _dir(arm, b, mapped=None):
-    """World direction of a rest bone toward its (mapped) child joint, else along the bone."""
+def _dir(arm, b, mapped=None, posed=False):
+    """World direction of a bone toward its (mapped) child joint, else along the bone."""
     kids = [c for c in b.children if mapped is None or c.name in mapped] or list(b.children)
     M = arm.matrix_world
+    head = (lambda bone: bone.head) if posed else (lambda bone: bone.head_local)
     if kids:
-        d = (M @ kids[0].head_local) - (M @ b.head_local)
+        d = (M @ head(kids[0])) - (M @ head(b))
         if d.length > 1e-6:
             return d.normalized()
-    return (M.to_3x3() @ (b.matrix_local.to_3x3() @ Vector((0, 1, 0)))).normalized()
+    matrix = b.matrix if posed else b.matrix_local
+    return (M.to_3x3() @ (matrix.to_3x3() @ Vector((0, 1, 0)))).normalized()
 
 
 def _order(rig, names):
@@ -102,17 +105,23 @@ def _order(rig, names):
     return out
 
 
-def copy_rotations(src, rig, mapping, src_hips, hips, times):
+def copy_rotations(src, rig, mapping, src_hips, hips, times, reference_frame=None):
     """Key the target at frames 1..len(times) from the source at `times` (plain world-delta copy, see the module doc)."""
     sc = bpy.context.scene
     order = _order(rig, set(mapping))
     src_names = set(mapping.values())
+    posed = reference_frame is not None
+    if posed:
+        sc.frame_set(int(math.floor(reference_frame)), subframe=reference_frame - math.floor(reference_frame))
+        bpy.context.view_layer.update()
     Ms, Mt = src.matrix_world, rig.matrix_world
-    rest_s = {t: (Ms @ src.data.bones[s].matrix_local).to_3x3().normalized() for t, s in mapping.items()}
+    source_bones = src.pose.bones if posed else src.data.bones
+    rest_s = {t: (Ms @ (source_bones[s].matrix if posed else source_bones[s].matrix_local)).to_3x3().normalized()
+              for t, s in mapping.items()}
     rest_t = {t: (Mt @ rig.data.bones[t].matrix_local).to_3x3().normalized() for t in mapping}
     align = {t: _dir(rig, rig.data.bones[t], set(mapping)).rotation_difference(
-        _dir(src, src.data.bones[mapping[t]], src_names)).to_matrix() for t in mapping}
-    hs0 = Ms @ src.data.bones[src_hips].head_local
+        _dir(src, source_bones[mapping[t]], src_names, posed)).to_matrix() for t in mapping}
+    hs0 = Ms @ (source_bones[src_hips].head if posed else source_bones[src_hips].head_local)
     ht0 = Mt @ rig.data.bones[hips].head_local
     k = ht0.z / hs0.z if hs0.z > 1e-6 else 1.0
     act = bpy.data.actions.new('copy')
@@ -179,6 +188,16 @@ def ground(rig, ob):
     return -z
 
 
+def _reference_frame(motion, action_range):
+    frame = motion.get('reference_frame')
+    if frame is not None:
+        start, end = action_range
+        if (isinstance(frame, bool) or not isinstance(frame, (int, float)) or not math.isfinite(frame)
+                or not start <= frame <= end):
+            raise ValueError(f'reference_frame must be a finite frame in the source action range [{start}, {end}]')
+    return frame
+
+
 def setup(spec, n):
     """Load the rigged body and its motion. Returns (mesh, rig, sheet-frame times, per-frame (dx, dy) in-place offsets,
     report)."""
@@ -223,14 +242,20 @@ def setup(spec, n):
         src.rotation_mode = 'XYZ'
         act = src.animation_data.action
         f0, f1 = mo.get('frames') or act.frame_range
-        bpy.context.scene.frame_set(int(f0))
+        reference = _reference_frame(mo, act.frame_range)
+        if reference is None:
+            bpy.context.scene.frame_set(int(f0))
+        else:
+            bpy.context.scene.frame_set(int(math.floor(reference)), subframe=reference - math.floor(reference))
         src_feet = {k: [mo['map'][f], mo['map'][t]] for k, (f, t) in rg['feet'].items()}
         src.rotation_euler.z += facing_turn(src, src_feet, posed=True) + math.radians(mo.get('rotz', 0))
         bpy.context.view_layer.update()
         src_ts = sampling.frames(mo, n, f0, f1, loop)
-        ts = copy_rotations(src, rig, mo['map'], mo['src_hips'], rg['hips'], src_ts)
+        ts = copy_rotations(src, rig, mo['map'], mo['src_hips'], rg['hips'], src_ts, reference)
         rep |= {'source': os.path.basename(mo['path']), 'action': act.name, 'frames': [f0, f1], 'times': src_ts,
                 'map': mo['map']}
+        if reference is not None:
+            rep['reference_frame'] = reference
         driver = src
     offsets = [(0.0, 0.0)] * n
     if mo.get('in_place'):

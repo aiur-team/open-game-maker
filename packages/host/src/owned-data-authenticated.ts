@@ -1,9 +1,17 @@
 import { bindAssetFrame } from './asset-frame.js';
 import { navigateAssetFrame } from './asset-navigate.js';
+import { navigateCdnFrame } from './asset-navigate-cdn.js';
 import type { GameFrameOptions } from './frame.js';
 import { listenForOwnedData, type OwnedDataFrameLaunch } from './owned-data.js';
 
 const AUTHENTICATED_TIMEOUT_MS = 6 * 60_000;
+
+export type FrameCdnOptions = {
+  /** CDN root for hashed blobs (#3307) */
+  assetCdnRoot?: string;
+  /** Prod: a published build's frame and blobs come from this CDN games origin with a play token (#3324). */
+  gamesCdnOrigin?: string;
+};
 
 /** This document and its two capabilities are authored by the app, never the game host. */
 function privateDocument(options: {
@@ -157,6 +165,20 @@ export function navigateFrameAssets(
       },
       ownedData,
     );
+  }
+  // Prod plays a published build from the CDN games origin; previews, live builds and snapshots stay on the NUC.
+  const plain =
+    options.previewTicket === undefined && options.liveTicket === undefined && options.snapshotId === undefined;
+  if (options.gamesCdnOrigin && options.build === 'published' && plain) {
+    return navigateCdnFrame(iframe, {
+      gamesCdnOrigin: options.gamesCdnOrigin,
+      appOrigin,
+      gameId: options.gameId,
+      buildId: options.buildId,
+      params: source.searchParams,
+      onProgress,
+      ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
+    });
   }
   return navigateAssetFrame(iframe, {
     gamesOrigin: source.origin,

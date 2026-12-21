@@ -20,7 +20,7 @@ export interface AppDeps {
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
     internalToken: string;
-    // Prod checks it on /internal/sync; the studio sends it when it pulls identities from prodApiUrl (#3322).
+    // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;
     prodApiUrl?: string;
     // 'prod': the studio's accounts, allow list and grants are a copy of prod's; their write routes refuse.
@@ -35,6 +35,8 @@ export interface AppDeps {
     assetOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
+    /** Where clients open rooms WebSockets, e.g. the Railway rooms domain; unset means the Funnel /ws/rooms route. */
+    roomsPublicUrl?: string;
     roomsInternalSecret: string;
     roomGrantSecret: string;
     gamesOrigin: string;
@@ -79,6 +81,8 @@ export interface AppDeps {
     analyticsRetentionDays: number;
     // Both unset until the voice host is configured; the token route answers 503 meanwhile.
     voiceTokenSecret?: string;
+    /** HMAC key shared with the games Worker for CDN play tokens (#3324); unset means no tokens. */
+    playTokenSecret?: string;
     voiceWsUrl?: string;
     voiceHostInternalUrl?: string;
     voiceInternalSecret?: string;
@@ -92,8 +96,7 @@ export interface AppDeps {
     intakeDir?: string;
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
-    // Prod promotions (#3321): the studio's bearer, and the CDN URL every promoted manifest and object must sit under.
-    promotionToken?: string;
+    // Prod promotions (#3321): the CDN URL every promoted manifest and object must sit under.
     assetCdnRoot?: string;
   };
   /** Override the review feed log destination for an isolated host. */
@@ -101,6 +104,8 @@ export interface AppDeps {
   blobStore: BlobStore;
   /** Overrides the `OGM_ASSET_CDN_DIR` store that publish uploads to and HEAD-verifies before a build goes live. */
   assetCdn?: CdnTarget;
+  /** Overrides the @gm/host frame runtime bundle that publish uploads as the CDN frame runtime (#3324). */
+  frameRuntimeSource?: string;
   events: AppEvents;
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.

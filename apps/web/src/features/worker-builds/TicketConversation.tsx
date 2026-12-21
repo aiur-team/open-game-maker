@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
-import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
@@ -13,6 +12,7 @@ import { TicketWorkflow } from './TicketWorkflow';
 import { TicketMessages } from './TicketMessages';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketChatHeader } from './useTicketChatHeader';
+import { useTicketDictationTarget } from './useTicketDictationTarget';
 import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
@@ -26,6 +26,7 @@ export function TicketConversation({
   showArtifacts = false,
   initialTab = 'chat',
   reviewVoice,
+  modal,
   onClose,
 }: {
   ticket: ConversationTarget;
@@ -33,6 +34,8 @@ export function TicketConversation({
   showArtifacts?: boolean;
   initialTab?: 'chat' | 'reviews';
   reviewVoice?: ReactNode;
+  /** Activity's desktop ticket modal (Activity.dc.html lines 258-290): its header and side column beside the chat. */
+  modal?(titleId: string): ReactNode;
   onClose(): void;
 }) {
   const [sending, setSending] = useState(false);
@@ -44,21 +47,7 @@ export function TicketConversation({
   const retry = useRef<{ key: string; id: string }>(undefined);
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
   const gameId = 'source' in ticket ? 'core' : ticket.gameId;
-  const daemon = 'source' in ticket ? ticket.daemon : undefined;
-  // Two-way voice with this ticket (#2275): the composer's voice switch talks about it and sends what is agreed.
-  const dictationTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      creatorId
-        ? {
-            kind: 'ticket',
-            game_id: gameId,
-            ticket: ticket.ticket,
-            ...(daemon ? { daemon } : {}),
-            creator_id: creatorId,
-          }
-        : undefined,
-    [creatorId, daemon, gameId, ticket.ticket],
-  );
+  const dictationTarget = useTicketDictationTarget(ticket, creatorId);
   const voiceTarget = reviewVoice == null ? dictationTarget : undefined;
   const path =
     'source' in ticket
@@ -144,23 +133,30 @@ export function TicketConversation({
   return (
     <GlassDialog
       title={ticket.title}
-      className="conversation-dialog ticket-conversation-dialog ticket-chat"
-      backdropClassName="job-conversation-backdrop"
+      className={`conversation-dialog ${modal ? 'activity-ticket-modal' : 'ticket-conversation-dialog'} ticket-chat`}
+      backdropClassName={`job-conversation-backdrop${modal ? ' activity-ticket-scrim' : ''}`}
+      closeOnBackdrop={Boolean(modal)}
       onClose={onClose}
       renderHeading={(_heading, id) => (
         <>
-          <GlowBackdrop presentation="canvas" />
-          <TicketChatHeader
-            title={ticket.title}
-            titleId={id}
-            percent={header.percent}
-            image={latestImage}
-            conversationUrl={'source' in ticket ? undefined : `/g/${encodeURIComponent(ticket.gameId)}?mode=edit`}
-            issueUrl={header.issueUrl}
-            onBack={onClose}
-          />
-          {reviewVoice}
-          {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
+          {modal ? (
+            modal(id)
+          ) : (
+            <>
+              <GlowBackdrop presentation="canvas" />
+              <TicketChatHeader
+                title={ticket.title}
+                titleId={id}
+                percent={header.percent}
+                image={latestImage}
+                conversationUrl={'source' in ticket ? undefined : `/g/${encodeURIComponent(ticket.gameId)}?mode=edit`}
+                issueUrl={header.issueUrl}
+                onBack={onClose}
+              />
+              {reviewVoice}
+              {!('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
+            </>
+          )}
           <Conversation
             firstKey={tab === 'chat' ? `${history.loadingOlder}:${history.messages[0]?.id}` : undefined}
             onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
@@ -192,7 +188,7 @@ export function TicketConversation({
             {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
             {tab === 'chat' && chat && history.messages.length === 0 && <p>No messages yet.</p>}
             {tab === 'reviews' && (
-              <GlassButton size="sm" onClick={() => setTab('ticket')}>
+              <GlassButton size="sm" onClick={() => setTab(modal ? 'chat' : 'ticket')}>
                 Back to ticket
               </GlassButton>
             )}

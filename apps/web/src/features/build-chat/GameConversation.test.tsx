@@ -221,7 +221,10 @@ it('stops the started work through the job stop path when the agent took the mes
   expect(await screen.findByRole('status', { name: /Stopping/u })).toBeVisible();
   await waitFor(() =>
     expect(api.mock.calls.filter(([path]) => path === '/jobs/j_1/cancel')).toEqual([
-      ['/jobs/j_1/cancel', expect.objectContaining({ method: 'POST' })],
+      [
+        '/jobs/j_1/cancel',
+        expect.objectContaining({ method: 'POST', reauthenticate: false, expectedUserId: 'creator' }),
+      ],
     ]),
   );
 });

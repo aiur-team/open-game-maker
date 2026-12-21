@@ -6,7 +6,7 @@ import { createRoomsServer, type RoomsServerBundle } from './server.js';
 export async function main(): Promise<RoomsServerBundle> {
   const config = loadRoomsConfig();
   const bundle = createRoomsServer(config);
-  await bundle.gameServer.listen(config.port, '127.0.0.1');
+  await bundle.gameServer.listen(config.port, config.host);
 
   let stopping = false;
   const shutdown = () => {

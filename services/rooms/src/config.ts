@@ -1,9 +1,10 @@
-import { loadEnv } from '@ogm/config';
+import { loadEnv, withPlatformPort } from '@ogm/config';
 
 import { roomTimings, type RoomTimings } from './lifecycle.js';
 
 const SPEC = {
   OGM_ROOMS_PORT: { kind: 'port' },
+  OGM_LISTEN_HOST: { kind: 'string', default: '127.0.0.1' },
   OGM_ROOMS_SEAT_RECONNECT_SEC: { kind: 'int', default: '30' },
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_ROOMS_INTERNAL_SECRET: { kind: 'secret' },
@@ -22,8 +23,8 @@ export type RoomsServiceConfig = {
   endedFetch?: typeof fetch;
 };
 
-export function loadRoomsConfig(source?: Record<string, string | undefined>): RoomsServiceConfig {
-  const values = source === undefined ? loadEnv('rooms', SPEC) : loadEnv('rooms', SPEC, source);
+export function loadRoomsConfig(source?: Record<string, string | undefined>): RoomsServiceConfig & { host: string } {
+  const values = loadEnv('rooms', SPEC, withPlatformPort('OGM_ROOMS_PORT', source));
   if (Buffer.byteLength(values.OGM_WS_TOKEN_SECRET, 'utf8') < 32) {
     throw new Error('OGM_WS_TOKEN_SECRET must be at least 32 bytes');
   }
@@ -36,6 +37,7 @@ export function loadRoomsConfig(source?: Record<string, string | undefined>): Ro
 
   return {
     port: values.OGM_ROOMS_PORT,
+    host: values.OGM_LISTEN_HOST,
     grantSecret: values.OGM_WS_TOKEN_SECRET,
     internalSecret: values.OGM_ROOMS_INTERNAL_SECRET,
     apiInternalUrl: values.OGM_API_INTERNAL_URL,

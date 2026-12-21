@@ -146,7 +146,11 @@ async function sendImageWithReplyPending(retryError?: ApiError) {
   expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
   expect(api).toHaveBeenCalledWith(
     '/games/g_1/conversation/uploads?branch=main',
-    expect.objectContaining({ method: 'POST', reauthenticate: true, body: file }),
+    expect.objectContaining({ method: 'POST', body: file }),
+  );
+  expect(api).not.toHaveBeenCalledWith(
+    '/games/g_1/conversation/uploads?branch=main',
+    expect.objectContaining({ reauthenticate: true }),
   );
   // The server is still holding the POST open, but the draft has moved to the thread.
   expect(composer.value).toBe('');
