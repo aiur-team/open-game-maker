@@ -24,8 +24,9 @@ def kit_refs_missing(refs):
 
 
 def generate(req, refs):
-    subprocess.run([os.environ['MOCK_CODEX_BIN']], check=False)
-    raise RuntimeError('codex image failed')
+    if subprocess.run([os.environ['MOCK_CODEX_BIN']], check=False).returncode:
+        raise RuntimeError('codex image failed')
+    return b'\x89PNG\r\n\x1a\nfixture', 0.0, 'codex:test-model/low', ''
 
 
 def handle(ws, f):
@@ -40,7 +41,14 @@ def handle(ws, f):
         if err: raise RuntimeError(err)
         out = os.path.realpath(os.path.join(ws, req['out']))
         if not out.startswith(ws + '/'): raise RuntimeError('output outside the workspace')
-        generate(req, refs)
+        png, cost, model, _ = generate(req, refs)
+        name = rid + '.png'
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, name), 'wb') as image:
+            image.write(png)
+        with open(done, 'w') as output:
+            json.dump({'ok': True, 'file': name, 'model': model, 'cost_usd': cost, 'refs': req.get('refs', [])}, output)
+        log('ok %s' % rid)
     except Exception as e:
         with open(done, 'w') as output:
             json.dump({'ok': False, 'error': str(e)[:500]}, output)

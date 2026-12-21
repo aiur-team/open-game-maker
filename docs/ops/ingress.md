@@ -113,6 +113,8 @@ and move the services' mount prefix if it is stripped.
 - Funnel makes 8443 and 10000 reachable by anyone; sign-in and tokens (OGM-011, OGM-052) are the protection. Until they
   merge, run with `--tailnet-only`.
 - Funnel traffic is relayed and its bandwidth is limited; large game bundles load slower from outside the tailnet.
+- `/ws/rooms` on 8443 is the fallback once prod rooms run on Railway: grants use it only while `OGM_ROOMS_PUBLIC_URL`
+  is unset (runbook, "Rooms cutover"). Remove the mount after the cutover is verified.
 - Without an owned domain all games share the 10000 origin (no per-game subdomains, D-GAMES-ORIGIN).
 
 ## Tailnet-only alternative

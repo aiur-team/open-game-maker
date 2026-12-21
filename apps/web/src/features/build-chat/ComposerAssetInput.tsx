@@ -135,6 +135,8 @@ export function ComposerAssetInput({
                 key={asset.id}
                 label={asset.name}
                 image={asset.image}
+                review={asset.review ?? undefined}
+                note={asset.note}
                 onRemove={() => removeChatAssets(draftKey, [asset])}
               />
             ))}
@@ -149,13 +151,14 @@ export function ComposerAssetInput({
             disabled={sendingTagsOnly || sendDisabled}
             onClick={() => void sendTagsOnly()}
           >
-            <Icon name="send" />
+            <Icon name="arrowUp" />
           </GlassOrb>
         ),
       )}
       {open && !draftOnly && (
         <ComposerAssetDrawer
           game={game}
+          draftKey={draftKey}
           onAttach={(items) => {
             stageChatAssets(draftKey, items);
             setOpen(false);

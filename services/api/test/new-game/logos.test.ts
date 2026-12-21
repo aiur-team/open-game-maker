@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { LOGO_OPTION_COUNT } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
-import * as catalogue from '../../src/catalog/production.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from '../helpers.js';
 
 const creator = (userId: string): TestUser => ({
@@ -60,19 +60,22 @@ async function finishGeneration(workspace: string, id: string, missing?: 'empty'
       .toBuffer();
   const colors = await Promise.all(
     ['red', 'blue']
-      .slice(0, missing === 'empty' ? 1 : 2)
+      .slice(0, missing === 'empty' ? 0 : 2)
       .map((background, index) => color(background, index === 1 && missing === 'sparse' ? 1 : 102)),
   );
-  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
-    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
-    .png()
-    .toBuffer();
   const directory = join(workspace, '.gm-mock', 'new-game-logos');
   await Promise.all([
     mkdir(directory, { recursive: true }),
     mkdir(join(workspace, '.gm-mock', 'done'), { recursive: true }),
   ]);
-  await writeFile(join(directory, `${id}.png`), sheet);
+  // The broker publishes each option as its own image, `<id>-<index>.png`.
+  for (const [index, input] of colors.entries()) {
+    const logo = sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } });
+    await logo
+      .composite([{ input, left: 13, top: 13 }])
+      .png()
+      .toFile(join(directory, `${id}-${index}.png`));
+  }
   await writeFile(
     join(workspace, '.gm-mock', 'done', `${id}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
@@ -117,8 +120,8 @@ describe('New Game logos', () => {
         { title, repoVisibility: 'private', logo: { requestId: id, ...(index === undefined ? {} : { index }) } },
         who,
       );
-    expect((await create(1, stranger)).status).toBe(404);
-    expect((await create(1)).status).toBe(409);
+    expect((await create(0, stranger)).status).toBe(404);
+    expect((await create(0)).status).toBe(409);
     const skipped = await create();
     expect(skipped.status).toBe(201);
     const skippedGame = await skipped.json();
@@ -128,19 +131,17 @@ describe('New Game logos', () => {
     const upgraded = await (await get(`${wizard}/${id}`)).json();
     expect(upgraded).toMatchObject({
       status: 'ready',
-      options: [
-        { index: 0, meta: generated },
-        { index: 1, meta: generated },
-      ],
+      // Kevin, 2026-12-20: one logo per chat message.
+      options: [{ index: 0, meta: generated }],
     });
-    expect((await get(upgraded.options[1].url, stranger)).status).toBe(404);
-    const pinned = await create(1);
+    expect((await get(upgraded.options[0].url, stranger)).status).toBe(404);
+    const pinned = await create(0);
     expect(pinned.status).toBe(201);
     const pinnedGame = await pinned.json();
     const pinnedDetail = await (await get(`${games}/${pinnedGame.id}`)).json();
     expect(pinnedDetail.logoMeta).toEqual(generated);
     const pinnedLogo = await get(pinnedDetail.logoUrl);
-    const selectedOption = await get(upgraded.options[1].url);
+    const selectedOption = await get(upgraded.options[0].url);
     expect(pinnedLogo.status).toBe(200);
     expect(Buffer.from(await pinnedLogo.arrayBuffer())).toEqual(Buffer.from(await selectedOption.arrayBuffer()));
 
@@ -167,65 +168,67 @@ describe('New Game logos', () => {
     expect((await get(skippedDetail.logoUrl, stranger)).status).toBe(200);
   });
 
-  it('queues the selected catalogue font styles and conversation without sending any font files', async () => {
+  // Kevin, 2026-12-20: "logos generated via prompt text written or voice + optional image upload", no font choice.
+  it("queues the conversation and the creator's image, re-encoded as a bounded PNG, with no font choice", async () => {
     const { deps, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
-    const font = (id: string, family: string, categories: string[]) => ({
-      id,
-      title: family,
-      kind: 'font',
-      font: { family, categories },
-      previews: { source: '/api/catalog/assets/private/font.ttf' },
-      rights: { uses: ['in-game'] },
-    });
-    const loadCatalog = vi.spyOn(catalogue, 'productionCatalog').mockResolvedValue({
-      assets: [font('fonts/round@v1', 'Rounded', ['display']), font('fonts/thin@v1', 'Thin', ['serif'])],
-    } as Awaited<ReturnType<typeof catalogue.productionCatalog>>);
-    try {
-      const input = {
-        title: 'Lantern Bay',
-        vibe: 'cozy',
-        requestKey: randomUUID(),
-        messages: ['Warm orange', 'Use gold instead'],
-        fonts: { like: 'fonts/round@v1', dislike: 'fonts/thin@v1' },
-      };
-      const [first, duplicate] = await Promise.all([post(wizard, input), post(wizard, input)]);
-      expect([first.status, duplicate.status]).toEqual([202, 202]);
-      expect((await first.json()).id).toBe(input.requestKey);
-      expect((await duplicate.json()).id).toBe(input.requestKey);
-      expect((await post(wizard, input, stranger)).status).toBe(409);
-      expect((await post(wizard, { ...input, vibe: 'bright' })).status).toBe(409);
-      expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(1);
-      const queued = JSON.parse(
-        await readFile(join(workspace, '.gm-mock', 'requests', `${input.requestKey}.json`), 'utf8'),
-      );
-      expect(queued.direction).toEqual({
-        vibe: 'cozy',
-        messages: input.messages,
-        fonts: {
-          like: { family: 'Rounded', categories: ['display'] },
-          dislike: { family: 'Thin', categories: ['serif'] },
-        },
-      });
-      expect(queued.refs).toEqual([]);
-      expect(loadCatalog).toHaveBeenCalledOnce();
-      const retry = await post(wizard, { ...input, requestKey: randomUUID(), refresh: true });
-      expect(retry.status).toBe(202);
-      expect((await retry.json()).id).not.toBe(input.requestKey);
-      expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
-      const invalid = await post(wizard, { title: input.title, fonts: { like: 'font-that-is-not-in-the-catalogue' } });
-      expect(invalid.status).toBe(400);
-      expect(await invalid.json()).toMatchObject({ error: 'invalid_logo_font' });
-    } finally {
-      loadCatalog.mockRestore();
-    }
+    const photo = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: 'orange' } })
+      .jpeg()
+      .withMetadata({ exif: { IFD0: { Copyright: 'creator camera' } } })
+      .toBuffer();
+    const input = {
+      title: 'Lantern Bay',
+      vibe: 'cozy',
+      requestKey: randomUUID(),
+      messages: ['Warm orange', 'Use gold instead'],
+      image: { mime: 'image/jpeg', data: photo.toString('base64') },
+    };
+    const [first, duplicate] = await Promise.all([post(wizard, input), post(wizard, input)]);
+    expect([first.status, duplicate.status]).toEqual([202, 202]);
+    expect((await first.json()).id).toBe(input.requestKey);
+    expect((await duplicate.json()).id).toBe(input.requestKey);
+    expect((await post(wizard, input, stranger)).status).toBe(409);
+    expect((await post(wizard, { ...input, vibe: 'bright' })).status).toBe(409);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(1);
+    const queued = JSON.parse(
+      await readFile(join(workspace, '.gm-mock', 'requests', `${input.requestKey}.json`), 'utf8'),
+    );
+    expect(queued.direction).toEqual({ vibe: 'cozy', messages: input.messages });
+    // The broker accepts only this request's upload beside pack art, so the path must be exact.
+    const upload = join(await realpath(join(workspace, '.gm-mock', 'uploads')), `${input.requestKey}.png`);
+    expect(queued.refs).toEqual([upload]);
+    const sent = await sharp(await readFile(upload)).metadata();
+    expect(sent).toMatchObject({ format: 'png', width: 1024, height: 512 });
+    expect(sent.exif).toBeUndefined();
+
+    const retry = await post(wizard, { ...input, requestKey: randomUUID(), refresh: true });
+    expect(retry.status).toBe(202);
+    expect((await retry.json()).id).not.toBe(input.requestKey);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
+    const fonts = await post(wizard, { title: input.title, fonts: { like: 'fonts/round@v1' } });
+    expect(fonts.status).toBe(400);
+    const broken = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'bm90IGFuIGltYWdl' } });
+    expect(broken.status).toBe(400);
+    expect(await broken.json()).toMatchObject({ error: 'invalid_logo_image' });
+    // A refused image still uses one of the hourly requests, so bad uploads cannot be resent for free.
+    const statuses = deps.db
+      .select()
+      .from(schema.newGameLogoRequests)
+      .all()
+      .map(({ status }) => status);
+    expect(statuses.filter((status) => status === 'failed')).toHaveLength(1);
+    expect(await readdir(join(workspace, '.gm-mock', 'uploads'))).toHaveLength(2);
+    const huge = await post(wizard, { title: input.title, image: { mime: 'image/png', data: 'A'.repeat(15_000_000) } });
+    expect(huge.status).toBe(413);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(2);
   });
 
-  it('exposes an unavailable render and lets creation continue without synthetic logo artwork', async () => {
+  it('says logo generation is not set up when the workspace is unset, and lets creation continue', async () => {
     const { get, post } = await setup();
     const title = 'Lantern Bay';
     const batch = await (await post(wizard, { title })).json();
-    expect(batch).toMatchObject({ status: 'failed', options: [] });
+    expect(batch).toMatchObject({ status: 'failed', reason: 'not_configured', options: [] });
+    expect(await (await get(`${wizard}/${batch.id}`)).json()).toMatchObject({ reason: 'not_configured' });
     expect((await get(`${wizard}/${batch.id}/0.png`)).status).toBe(404);
     const { id } = await (
       await post(games, { title, repoVisibility: 'private', logo: { requestId: batch.id } })
@@ -438,7 +441,7 @@ describe('New Game logos', () => {
       const { id } = await (await post(wizard, { title })).json();
       await finishGeneration(workspace, id);
       await get(`${wizard}/${id}`);
-      expect((await post(games, { title, repoVisibility: 'private', logo: { requestId: id, index: 1 } })).status).toBe(
+      expect((await post(games, { title, repoVisibility: 'private', logo: { requestId: id, index: 0 } })).status).toBe(
         201,
       );
     }
@@ -469,7 +472,7 @@ describe('New Game logos', () => {
     const batch = await (await get(`${wizard}/${id}`)).json();
     expect(batch).toMatchObject({
       status: 'ready',
-      options: Array.from({ length: 2 }, (_, index) => ({ index, meta: generated })),
+      options: Array.from({ length: LOGO_OPTION_COUNT }, (_, index) => ({ index, meta: generated })),
     });
   });
 
@@ -488,7 +491,7 @@ describe('New Game logos', () => {
     await finishGeneration(workspace, id);
     expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({
       status: 'ready',
-      options: Array.from({ length: 2 }, (_, index) => ({ index, meta: generated })),
+      options: Array.from({ length: LOGO_OPTION_COUNT }, (_, index) => ({ index, meta: generated })),
     });
   });
 
@@ -514,35 +517,23 @@ describe('New Game logos', () => {
       status: 'failed',
       options: [],
     });
-    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenCalledTimes(LOGO_OPTION_COUNT);
     put.mockClear();
     expect((await get(`${wizard}/${id}`)).status).toBe(200);
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('reserves the generation quota for queued work without offering synthetic options after it is spent', async () => {
-    const { deps, post } = await setup();
-    const title = 'Lantern Bay';
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      expect((await post(wizard, { title, refresh: true })).status).toBe(200);
-    }
-    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
-    const request = { title, refresh: true };
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      expect((await post(wizard, request)).status).toBe(202);
-    }
-    const response = await post(wizard, request);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: 'failed', options: [] });
-    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toHaveLength(6);
-  });
-
-  it.each(['empty', 'sparse'] as const)('rejects a generated sheet with a(n) %s option', async (missing) => {
+  it('offers only the logos that came out, and fails a round with none', async () => {
     const { deps, get, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const sparse = (await (await post(wizard, { title: 'Sparse logo' })).json()).id;
+    await finishGeneration(workspace, sparse, 'sparse');
+    const batch = await (await get(`${wizard}/${sparse}`)).json();
+    expect(batch).toMatchObject({ status: 'ready', options: [{ index: 0 }] });
+    expect(batch.options).toHaveLength(1); // a speck is never a selectable tile
     const { id } = await (await post(wizard, { title: 'Empty logo' })).json();
-    await finishGeneration(workspace, id, missing);
-    const batch = await (await get(`${wizard}/${id}`)).json();
-    expect(batch).toMatchObject({ status: 'failed', options: [] });
+    await finishGeneration(workspace, id, 'empty');
+    const empty = await (await get(`${wizard}/${id}`)).json();
+    expect(empty).toMatchObject({ status: 'failed', reason: 'invalid_image', options: [] });
   });
 });

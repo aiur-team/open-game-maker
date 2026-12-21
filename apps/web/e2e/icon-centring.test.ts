@@ -19,6 +19,7 @@ body { margin: 0; background: #fff !important; width: 1680px; display: flex; fle
   height: 84px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; transform: translate(0);
   background: none !important; animation: none !important; translate: none !important; overflow: hidden; }
 .cell.host { height: 180px !important; width: 180px !important; }
+.cell.tall { height: 180px !important; }
 [data-probe] { background: #fff !important; color: #000 !important; border-color: transparent !important;
   box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important;
   opacity: 1 !important; animation: none !important; transition: none !important; outline: 0 !important; }

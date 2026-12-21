@@ -18,6 +18,7 @@
     },
     { "role": "reference", "id": "t3:example-game/art/palette" }
   ],
+  "actions": [{ "action": "recolour", "from": "bc492d755caf9e64924447f065681be0d5438a33cd0acddc72f3d00fd75893be" }],
   "lineage": "complete",
   "rights_evidence": "rights-review:example-0001"
 }

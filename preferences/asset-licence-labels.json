@@ -1,0 +1,15 @@
+{
+  "id": "asset-licence-labels",
+  "date": "2026-12-20",
+  "quote": "remove license labels from all Assets",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3523#issuecomment-7895662705",
+  "scope": "role:ui",
+  "topic": "asset-licence-labels",
+  "value": "no-licence-labels-on-asset-tiles",
+  "owner_ticket": 3523,
+  "check": {
+    "kind": "review-only",
+    "reason": "Asset tiles and rows (catalogue, editor drawer and picks, New Game assets, sound review, review and selection windows) show no licence label; the licence stays in the asset data and in the asset's own detail preview. Review app screens; the shared browser card test covers the tiles."
+  },
+  "status": "active"
+}

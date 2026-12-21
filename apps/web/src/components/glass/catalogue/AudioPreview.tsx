@@ -284,7 +284,6 @@ export function AudioPreview({
                   <strong>{candidate.title}</strong>
                   <small>{candidate.pack}</small>
                 </div>
-                <span className="ogm-audio-license">{candidate.license}</span>
                 {candidate.duration !== undefined && Number.isFinite(candidate.duration) && candidate.duration >= 0 && (
                   <span className="ogm-audio-times">{formatTime(candidate.duration)}</span>
                 )}

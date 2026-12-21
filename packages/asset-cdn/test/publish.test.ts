@@ -37,6 +37,18 @@ describe('publish upload and HEAD verification', () => {
     });
   });
 
+  it('refuses a plan entry whose file is missing even when the store already holds that hash (#3324)', async () => {
+    const dir = await scratch();
+    const build = join(dir, 'build');
+    const entries = await writeBuild(build, { asset: ['own'] });
+    const store = new FsCdnTarget(join(dir, 'cdn'));
+    const foreign = Buffer.from('another game private art');
+    await store.put(`${sha(foreign)}.png`, foreign);
+    entries.push({ sha256: sha(foreign), url: 'x.png', bytes: foreign.length });
+    await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries }));
+    await expect(publishBuildObjects(store, build)).rejects.toMatchObject({ code: 'object_file_missing' });
+  });
+
   it('reads public-build assets from the shared _a folder and relative plan URLs from the build', async () => {
     const dir = await scratch();
     const build = join(dir, 'g', 'b');

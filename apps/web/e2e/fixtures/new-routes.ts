@@ -118,15 +118,20 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
     return json(route, { games: [] });
   });
   await page.route('**/api/v1/new-game/logos', (route) => {
-    state.logoRequests.push(route.request().postDataJSON() as Record<string, unknown>);
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    state.logoRequests.push(body);
+    // One image per chat message (core #3049); the Background tab's requests name their kind.
+    const kind = body.kind === 'background' ? 'background' : 'logo';
     return json(route, {
-      id: `logo-batch-${state.logoRequests.length}`,
+      id: `${kind}-batch-${state.logoRequests.length}`,
       status: 'ready',
-      options: [0, 1].map((index) => ({
-        index,
-        url: `/e2e/logo-${state.logoRequests.length}-${index}.svg`,
-        meta: { aiGenerated: true, source: 'browser fixture' },
-      })),
+      options: [
+        {
+          index: 0,
+          url: `/e2e/${kind}-${state.logoRequests.length}-0.svg`,
+          meta: { aiGenerated: true, source: 'browser fixture' },
+        },
+      ],
     });
   });
   await page.route('**/api/v1/games/*/assets/allowlist', (route) => {

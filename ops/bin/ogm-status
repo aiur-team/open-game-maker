@@ -20,7 +20,7 @@ bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=${OGM_REPO:-$(dirname -- "$(dirname -- "$bin_dir")")}
 proc=${OGM_PROC:-/proc}
 backup_state=${OGM_BACKUP_STATE:-$HOME/.local/state/ogm/backup}
-sections=(units placeholders listeners disk sizes backup ingress review)
+sections=(units placeholders listeners disk sizes backup ingress review railway)
 declare -A out
 problems=()
 review_alert=$HOME/.local/state/ogm/review-watchdog.json
@@ -125,6 +125,13 @@ if systemctl --user is-active --quiet ogm-cloudflared.service 2> /dev/null; then
 elif systemctl --user is-enabled --quiet ogm-cloudflared.service 2> /dev/null; then
   out[ingress]+=$'\n'"tunnel: enabled but not running"
   problems+=('tunnel enabled but not running: ogm-cloudflared')
+fi
+
+# Railway prod (#3323): this month's usage and the live SHA, once Kevin's project token is installed.
+if [[ -f ${OGM_RAILWAY_TOKEN_FILE:-$HOME/.config/ogm/railway.token} ]]; then
+  out[railway]=$(timeout 30 "$bin_dir/ogm-railway-deploy" usage 2>&1 | grep -v '^exit=')
+else
+  out[railway]='not configured (no railway.token)'
 fi
 
 out[problems]=$(printf '%s\n' "${problems[@]}")

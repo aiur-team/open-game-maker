@@ -876,12 +876,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             if (liveEdit.rejectRoomAttach()) return;
             roomAttached = true;
             if (arena.active || arena.inputHeld) {
-              dispatchRuntime({
-                v: 1,
-                id: envelope.id,
-                t: 'editor.arena',
-                payload: { phase: 'close', layout: [] },
-              });
+              dispatchRuntime({ v: 1, id: envelope.id, t: 'editor.arena', payload: { phase: 'close', layout: [] } });
               send('editor.arenaInterrupted', { recovered: !arena.active });
               if (arena.active) {
                 deferredRoomMessages.push(envelope);
@@ -890,6 +885,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             }
           }
           active.handleNet(envelope.t, envelope.payload);
+          /* Tells the room this build answers pause probes, so a starved CPU's slow answer is waited for (#3352). */
+          if (envelope.t === 'net.start')
+            send('net.pause.position', { epoch: envelope.payload.epoch, tick: active.clock.tick });
           return;
         case 'net.recovery':
           if (active.clock.paused) {

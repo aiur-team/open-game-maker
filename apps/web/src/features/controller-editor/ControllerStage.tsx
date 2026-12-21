@@ -1,8 +1,8 @@
 import { TouchOverlay } from '@gm/host';
-import type { GameManifest } from '@ogm/contracts/browser';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import type { ControllerLayout, ControlPlace, GameManifest } from '@ogm/contracts/browser';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 
-import { applyAdjust, controlAt, controlElements, DEFAULT_ADJUST, type Adjust, type ControlId } from './layout';
+import { centreOf, controlAt, controlElements, moveBy, shapeOf, type ControlId } from './layout';
 import type { ControlSet } from './presets';
 
 type Zone = { side: 'left' | 'right'; width: number; height: number };
@@ -15,7 +15,7 @@ const NUDGE: Record<string, [number, number]> = {
 };
 
 /** Where floating sticks can land: half by half of the screen from their lower corner unless the set says otherwise. */
-function floatZones(set: ControlSet | undefined, buttonsFloat: boolean): Zone[] {
+function floatZones(set: ControlSet | undefined): Zone[] {
   if (!set) return [];
   const zones: Zone[] = [];
   const half = { width: 0.5, height: 0.5 };
@@ -23,44 +23,47 @@ function floatZones(set: ControlSet | undefined, buttonsFloat: boolean): Zone[] 
     zones.push({ side: 'left', ...(set.stickZone ?? half) });
   if (set.secondStick && set.secondStickMode === 'floating')
     zones.push({ side: 'right', ...(set.secondStickZone ?? half) });
-  else if (buttonsFloat && set.buttons.length) zones.push({ side: 'right', ...half });
   return zones;
 }
 
 /**
- * The game's controls as the host draws them in play, on a phone-sized frame scaled to fit, with an edit layer on top:
- * tap a control to select it, drag it to move it, and arrow keys nudge the selected one.
+ * The game's controls drawn by the host overlay exactly as in play, with the layout applied, on a phone-sized frame
+ * scaled to fit. An edit layer on top selects a control on tap, places it anywhere on drag, and arrow keys nudge it.
  */
 export function ControllerStage({
   inputs,
+  layout,
+  layer,
   frame,
   backdrop,
-  adjust,
   selected,
-  buttonsFloat,
   onSelect,
-  onMove,
+  onPlace,
 }: {
   inputs: GameManifest['inputs'];
+  layout: ControllerLayout | undefined;
+  /** The overlay's layer, where the editor measures where a control sits now. */
+  layer: RefObject<HTMLDivElement | null>;
   frame: { width: number; height: number };
   /** A still of the game behind the controls. */
   backdrop?: string;
-  adjust: Readonly<Record<string, Adjust>>;
   selected?: ControlId;
-  buttonsFloat: boolean;
   onSelect(id: ControlId | undefined): void;
-  onMove(id: ControlId, offset: Adjust['offset']): void;
+  onPlace(id: ControlId, place: ControlPlace): void;
 }) {
   const outer = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: ControlId; x: number; y: number; from: Adjust['offset'] }>(undefined);
+  const overlay = useRef<TouchOverlay>(undefined);
+  const drag = useRef<{ id: ControlId; pointer: number; x: number; y: number; from: { x: number; y: number } }>(
+    undefined,
+  );
   const [scale, setScale] = useState(1);
   const [ring, setRing] = useState<Box>();
+  const shape = shapeOf(frame);
 
-  /* A layout effect declared first, so a new set is drawn before the editor's moves and sizes are applied to it. */
+  /* Layout effects in draw order: the overlay, then the layout on it, then the ring around what it drew. */
   useLayoutEffect(() => {
     if (!layer.current) return;
-    const overlay = new TouchOverlay({
+    const drawn = new TouchOverlay({
       layer: layer.current,
       inputs,
       touch: 'stick',
@@ -68,9 +71,13 @@ export function ControllerStage({
       coarsePointer: () => true,
       onFrame: () => undefined,
     });
-    overlay.setOnScreenControls('show');
-    return () => overlay.dispose();
-  }, [inputs]);
+    drawn.setOnScreenControls('show');
+    overlay.current = drawn;
+    return () => drawn.dispose();
+  }, [inputs, layer]);
+
+  /* Also on a new overlay, which starts without a layout. */
+  useLayoutEffect(() => overlay.current?.setControllerLayout(layout), [inputs, layout]);
 
   useLayoutEffect(() => {
     const box = outer.current;
@@ -85,9 +92,7 @@ export function ControllerStage({
 
   useLayoutEffect(() => {
     if (!layer.current) return;
-    const controls = controlElements(layer.current);
-    for (const [id, element] of controls) applyAdjust(element, adjust[id] ?? DEFAULT_ADJUST);
-    const element = selected && controls.get(selected);
+    const element = selected && controlElements(layer.current).get(selected);
     const origin = layer.current.getBoundingClientRect();
     const box = element?.getBoundingClientRect();
     setRing(
@@ -98,34 +103,48 @@ export function ControllerStage({
         height: box.height / scale,
       },
     );
-  }, [inputs, adjust, selected, scale]);
+  }, [inputs, layer, layout, selected, scale]);
 
-  const controls = () => (layer.current ? controlElements(layer.current) : new Map<ControlId, HTMLElement>());
+  const sizeOf = (id: ControlId) => layout?.[shape]?.[id]?.size;
+  const place = (id: ControlId, at: { x: number; y: number }) => {
+    const size = sizeOf(id);
+    onPlace(id, size === undefined ? at : { ...at, size });
+  };
   const down = (event: PointerEvent<HTMLDivElement>) => {
-    if (drag.current || !event.isPrimary) return;
-    const id = controlAt(controls(), event.clientX, event.clientY);
+    if (drag.current || !event.isPrimary || !layer.current) return;
+    const controls = controlElements(layer.current);
+    const id = controlAt(controls, event.clientX, event.clientY);
     onSelect(id);
     if (!id) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { id, x: event.clientX, y: event.clientY, from: (adjust[id] ?? DEFAULT_ADJUST).offset };
+    drag.current = {
+      id,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      from: centreOf(layer.current, controls.get(id)!),
+    };
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
-    if (!start) return;
-    onMove(start.id, {
-      x: start.from.x + (event.clientX - start.x) / scale,
-      y: start.from.y + (event.clientY - start.y) / scale,
-    });
+    if (!start || start.pointer !== event.pointerId || !layer.current) return;
+    const box = layer.current.getBoundingClientRect();
+    place(start.id, moveBy(start.from, event.clientX - start.x, event.clientY - start.y, box));
+  };
+  /* Only the finger that picked a control up puts it down; a second touch neither moves nor drops it. */
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointer === event.pointerId) drag.current = undefined;
   };
   const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = NUDGE[event.key];
-    if (!step || !selected) return;
+    const element = selected && layer.current && controlElements(layer.current).get(selected);
+    if (!step || !selected || !element || !layer.current) return;
     event.preventDefault();
-    const { offset } = adjust[selected] ?? DEFAULT_ADJUST;
-    onMove(selected, { x: offset.x + step[0], y: offset.y + step[1] });
+    const box = layer.current.getBoundingClientRect();
+    place(selected, moveBy(centreOf(layer.current, element), step[0] * scale, step[1] * scale, box));
   };
 
-  const set = inputs.controls?.gameplay;
+  const set = layout?.set ?? inputs.controls?.gameplay;
   return (
     <div
       ref={outer}
@@ -135,11 +154,11 @@ export function ControllerStage({
         width: `min(100%, calc(56svh * ${frame.width / frame.height}))`,
         backgroundImage: backdrop ? `url(${JSON.stringify(backdrop)})` : undefined,
       }}
-      data-orientation={frame.width > frame.height ? 'landscape' : 'portrait'}
+      data-orientation={shape}
     >
       <div className="ogm-controller-frame" style={{ width: frame.width, height: frame.height, scale: String(scale) }}>
         <div ref={layer} />
-        {floatZones(set, buttonsFloat).map((zone) => (
+        {floatZones(set).map((zone) => (
           <span
             key={zone.side}
             className="ogm-controller-zone"
@@ -155,8 +174,8 @@ export function ControllerStage({
           tabIndex={0}
           onPointerDown={down}
           onPointerMove={move}
-          onPointerUp={() => (drag.current = undefined)}
-          onPointerCancel={() => (drag.current = undefined)}
+          onPointerUp={end}
+          onPointerCancel={end}
           onKeyDown={nudge}
         />
       </div>

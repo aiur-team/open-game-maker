@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import type { LockEntry } from '@ogm/contracts';
+import { INDEX_PATH } from '@ogm/asset-cards';
 
 import { checkedPublishInventory, hostCheckDigest, STAGED_INVENTORY_MARKER } from '../src/asset-inventory.js';
 import { vendoredFailures } from '../src/commands/build/assets/vendored.js';
-import { ORC, SYNTY, preparedLibrary } from './assets-fixture.js';
+import { ORC, SHEET_META, SYNTY, preparedLibrary } from './assets-fixture.js';
 import { tempDir } from './helpers.js';
 
 // Games publish without a committed assets.inventory.json (core #3407): the host library is checked directly, and
@@ -60,6 +61,30 @@ function addStalePack(root: string, id: string, file = 'a.txt', content = 'unrel
   writeFileSync(path, JSON.stringify(catalogue));
 }
 
+/** A card that records a file's hash although the file itself is not on disk. */
+function addCardOnly(root: string, name: string, content: string): void {
+  const sha256 = `sha256:${hash(content)}`;
+  const card = {
+    schema: 'ogm.asset-card/1.1',
+    vocab: '2026-10-26',
+    id: `t1:kenney-mini-dungeon/${name}@2.0`,
+    card_type: 'asset',
+    status: 'measured',
+    title: name,
+    kind: 'sprite',
+    subkind: 'character',
+    collection: 't1:kenney-mini-dungeon@2.0',
+    source: {
+      files: [{ path: 'Spritesheets/character-sheet.png', sha256, bytes: 11, format: 'png', role: 'primary' }],
+      content_hash: sha256,
+    },
+    image: { width_px: 16, height_px: 8, has_alpha: true, pixel_art: true },
+    ...SHEET_META,
+    provenance: { '*': { by: 'code', tool: 'gm-measure@0.1', at: '2026-11-01T12:00:00Z' } },
+  };
+  writeFileSync(join(root, `packs/kenney-mini-dungeon/cards/${name}.card.json`), `${JSON.stringify(card, null, 2)}\n`);
+}
+
 const check = (cwd: string, root: string | null, lock: { assets: LockEntry[] }, staged?: string) =>
   vendoredFailures(cwd, root, lock as Parameters<typeof vendoredFailures>[2], { stagedAssetsRoot: staged });
 
@@ -81,6 +106,24 @@ describe('game asset check without a committed snapshot', () => {
       'art/item.woff2 matches a library asset; reference it instead',
     );
     await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
+  });
+
+  it('refuses bytes recorded only in a card, through the reused card index', async () => {
+    const root = preparedLibrary();
+    addCardOnly(root, 'carded-only', 'carded');
+    const { cwd, lock } = writeGame(owned('carded'), 'carded');
+    await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
+    // Core #3417: the check keeps the card index warm instead of re-reading every card on each publish.
+    const indexed = statSync(join(root, INDEX_PATH)).mtimeMs;
+    await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
+    expect(statSync(join(root, INDEX_PATH)).mtimeMs).toBe(indexed);
+
+    // A card added after the index was written is still read.
+    addCardOnly(root, 'carded-later', 'later');
+    const later = writeGame(owned('later'), 'later');
+    await expect(checkedPublishInventory(later.cwd, root, later.lock.assets)).rejects.toThrow(
+      'matches a library asset',
+    );
   });
 
   it('requires a complete extraction for a pack the game ships', async () => {

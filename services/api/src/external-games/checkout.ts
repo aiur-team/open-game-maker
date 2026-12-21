@@ -4,17 +4,18 @@ import { open, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { normalizeImportUrl } from '@ogm/contracts';
+import { gameSourcePath, normalizeImportUrl, ROOT_GAME_PATH } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
 
 import type { GameRow } from '../games/games.js';
 import { HttpError } from '../app/errors.js';
 import { sceneCheckout } from '../scenes/identity.js';
-import { contained } from '../scenery/source.js';
 import { withCheckoutSlot } from './checkout-limit.js';
 
 const exec = promisify(execFile);
 const shaPattern = /^[a-f0-9]{40}$/u;
+const mainRef = 'refs/ogm/external-source/main';
+const mainFetches = new Map<string, Promise<string>>();
 
 async function git(root: string, ...args: string[]): Promise<string> {
   const result = await exec('git', ['-C', root, ...args], {
@@ -22,6 +23,41 @@ async function git(root: string, ...args: string[]): Promise<string> {
     maxBuffer: 256 * 1024,
   });
   return result.stdout.trim();
+}
+
+/** Refresh only our ref. The shared game checkout also serves builds and other Git readers. */
+async function fetchMainCommit(root: string): Promise<string> {
+  const pending = mainFetches.get(root);
+  if (pending) return pending;
+  const fetch = exec(
+    'env',
+    [
+      'GIT_TERMINAL_PROMPT=0',
+      'git',
+      '-C',
+      root,
+      '-c',
+      'credential.interactive=never',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'fetch',
+      '--no-tags',
+      '--no-prune',
+      '--no-write-fetch-head',
+      '--no-recurse-submodules',
+      '--no-auto-maintenance',
+      '--refmap=',
+      'origin',
+      `+refs/heads/main:${mainRef}`,
+    ],
+    { timeout: 15_000, maxBuffer: 256 * 1024 },
+  ).then(() => git(root, 'rev-parse', '--verify', '--end-of-options', `${mainRef}^{commit}`));
+  mainFetches.set(root, fetch);
+  try {
+    return await fetch;
+  } finally {
+    mainFetches.delete(root);
+  }
 }
 
 function exitCode(error: unknown, code: number): boolean {
@@ -75,19 +111,23 @@ export async function committedImportSource(
   return withCheckoutSlot(async () => {
     try {
       const base = await realpath(checkout.checkout);
-      const root = await contained(base, checkout.path);
       if ((await realpath(await git(base, 'rev-parse', '--show-toplevel'))) !== base) return undefined;
+      const standalone = checkout.path === ROOT_GAME_PATH;
+      if (!standalone && !/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/u.test(checkout.path)) return undefined;
       const origin = remoteRepository(await git(base, 'remote', 'get-url', 'origin'));
       const repository = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
       if (origin !== repository) return undefined;
-      const head = await git(root, 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}');
+      const head = standalone
+        ? await git(base, 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}')
+        : await fetchMainCommit(base);
       if (!shaPattern.test(head)) return undefined;
-      const prefix = await git(root, 'rev-parse', '--show-prefix');
-      const recipePath = `${prefix}ogm.import-recipe.json`;
+      const recipePath = gameSourcePath(checkout.path, 'ogm.import-recipe.json');
       const present = await git(base, 'ls-tree', '--name-only', '--full-tree', head, '--', recipePath);
       const recipe: unknown = present
-        ? JSON.parse(await git(root, 'show', `${head}:${recipePath}`))
-        : await localRecord(base, repository);
+        ? JSON.parse(await git(base, 'show', `${head}:${recipePath}`))
+        : standalone
+          ? await localRecord(base, repository)
+          : undefined;
       if (!recipe || typeof recipe !== 'object' || !('upstream' in recipe)) return undefined;
       const source = recipe.upstream;
       if (!source || typeof source !== 'object' || !('repository' in source) || !('revision' in source))
@@ -105,7 +145,7 @@ export async function committedImportSource(
         return undefined;
       }
       const upstream = new URL(url).pathname.split('/').slice(1, 3).join('/');
-      const ancestor = await git(root, 'merge-base', '--is-ancestor', source.revision, head)
+      const ancestor = await git(base, 'merge-base', '--is-ancestor', source.revision, head)
         .then(() => true)
         .catch((error: unknown) => {
           if (exitCode(error, 1)) return false;

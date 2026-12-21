@@ -4,6 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
 import { attachmentType, inlineTextAttachment, uploadChatAttachment, type UploadAttachment } from './attachments';
+import { optimisticMessage, uploadDraftAttachments } from './composer-send';
 import { readChatAssets, removeChatAssets, withChatAssetIds, type ChatAsset } from './asset-draft';
 import { bindComposerAttachments } from './composer-attachments';
 import type { ComposerAssetGame } from './ComposerAssetDrawer';
@@ -30,7 +31,6 @@ import { stopComposerVoice } from './stop-composer-voice';
 type Props = {
   jobId: string;
   voiceTarget?: VoiceTarget;
-  postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>;
   startJob?: (text: string, assets?: readonly ChatAsset[]) => Promise<string | undefined>;
   onPosted?: (message: StreamedChatMessage) => void;
   onSendingChange?: (sending: boolean) => void;
@@ -57,7 +57,13 @@ type Props = {
   voicePending?: boolean;
   isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
-};
+} & (
+  | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
+  | {
+      submitDraft: (text: string, attachments: ComposerAttachment[], originalText: string) => Promise<void>;
+      postText?: never;
+    }
+);
 /** Host adapters for the pinned upstream composer; no provider credentials enter the component. */
 export function AiurComposer({
   jobId,
@@ -65,6 +71,7 @@ export function AiurComposer({
   dictationTarget,
   wasAdmissionReused,
   postText,
+  submitDraft,
   startJob,
   onPosted,
   onSendingChange,
@@ -113,6 +120,7 @@ export function AiurComposer({
   const initialDraftApplied = useRef(false);
   const callbacks = useRef({
     postText,
+    submitDraft,
     startJob,
     onPosted,
     onSendingChange,
@@ -126,6 +134,7 @@ export function AiurComposer({
   });
   callbacks.current = {
     postText,
+    submitDraft,
     startJob,
     onPosted,
     onSendingChange,
@@ -572,6 +581,7 @@ export function AiurComposer({
     const postDraft: NonNullable<ComposerElement['onSend']> = async (text, attachments) => {
       if (dictationFailed.current) throw codedError('incomplete_transcript', 'Review the dictation before sending');
       if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
+      const { submitDraft } = callbacks.current;
       const { startJob, postText, onPosted, onOptimistic, onFailed, uploadAttachment, wasAdmissionReused } =
         callbacks.current;
       const hasPastedText =
@@ -594,6 +604,18 @@ export function AiurComposer({
           if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
         }
       }
+      if (submitDraft) {
+        const originalText = element.value.trim() === text ? element.value : text;
+        await submitDraft(
+          taggedAssets.length ? withChatAssetIds(text, taggedAssets) : originalText,
+          attachments,
+          originalText,
+        );
+        removeChatAssets(assetsKey, taggedAssets);
+        setError('');
+        return;
+      }
+      if (!postText) throw codedError('not_sent', 'Message not sent');
       const initial =
         startJob && instruction && attachments.length === 0 ? optimisticMessage(jobId, instruction, []) : undefined;
       const opening = initial ? { ...initial, job_id: `pending:${initial.id}`, awaitingAdmission: true } : undefined;
@@ -623,24 +645,7 @@ export function AiurComposer({
       const message = separateText ? withChatAssetIds(text, taggedAssets) : '';
       if (opening) onOptimistic?.({ ...opening, job_id: target, awaitingAdmission: !separateText });
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
-      // Keep the draft locked until every upload settles so a retry can reuse the successful uploads.
-      const uploads = await Promise.allSettled(
-        attachments.map(async (attachment) => {
-          const file = attachment.file;
-          if (!(file instanceof File)) throw new Error('Invalid attachment');
-          const type = attachmentType(file);
-          if (!type) throw new Error('Unsupported attachment');
-          const cached = uploadedFiles.current.get(attachment);
-          if (cached?.target === target) return cached.uploaded;
-          const uploaded = await uploadAttachment(target, file, type);
-          uploadedFiles.current.set(attachment, { target, uploaded });
-          return uploaded;
-        }),
-      );
-      const uploaded = uploads.map((result) => {
-        if (result.status === 'rejected') throw result.reason;
-        return result.value;
-      });
+      const uploaded = await uploadDraftAttachments(target, attachments, uploadAttachment, uploadedFiles.current);
       if (message || uploaded.length) {
         const optimistic =
           opening ??
@@ -790,35 +795,6 @@ export function AiurComposer({
   );
 }
 
-let optimisticCount = 0;
-
 function checkTaggedMessageLength(length: number, limit: number): void {
   if (length > limit) throw codedError('tagged_message_too_long', `Tagged message exceeds ${limit} characters`);
-}
-
-function optimisticMessage(jobId: string, text: string, files: File[]): StreamedChatMessage {
-  const count = (optimisticCount += 1);
-  return {
-    id: `optimistic-${Date.now()}-${count}`,
-    job_id: jobId,
-    at: new Date().toISOString(),
-    actor: 'creator',
-    kind: 'text',
-    ...(text ? { text } : {}),
-    ...(files.length === 0
-      ? {}
-      : {
-          attachments: files.map((file, index) => {
-            const type = attachmentType(file)!;
-            return {
-              id: `optimistic-${count}-${index}`,
-              kind: type.startsWith('image/') ? ('image' as const) : ('text' as const),
-              name: file.name,
-              mime: type.startsWith('image/') ? ('image/webp' as const) : (type as 'text/plain'),
-              bytes: file.size,
-            };
-          }),
-        }),
-    optimistic: true,
-  };
 }

@@ -1,14 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { copyFile, link, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 
 import { creditForCard, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { validateCard } from '@ogm/contracts';
-import { buildIndex, resolve as resolveCard } from '@ogm/asset-cards';
+import { buildIndex, resolve as resolveCard, rightsExceed } from '@ogm/asset-cards';
 import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
+import { cardTemplate, writeGeneratedAsset } from '../../generated-library.js';
 import { intersectLockRights } from '../../rules.js';
 import { containedFile, pixelSha256, readRecipe, sha256 } from '../../sprite-forge.js';
 
@@ -42,19 +42,6 @@ const capturedRecord = z.object({
     .optional(),
 });
 
-async function cardTemplate(path: string) {
-  let value: unknown;
-  try {
-    value = JSON.parse(await readFile(path, 'utf8'));
-  } catch {
-    throw new UsageError(`missing or invalid card template ${path}`, 'gm help sprite-forge promote');
-  }
-  const parsed = validateCard(value);
-  if (!parsed.ok)
-    throw new UsageError(`invalid card template: ${parsed.errors.join('; ')}`, 'gm help sprite-forge promote');
-  return parsed.card;
-}
-
 export const command: GmCommand = {
   name: 'sprite-forge promote',
   summary: 'promote an approved, recorded sprite into a shared generated set',
@@ -69,8 +56,8 @@ export const command: GmCommand = {
     if (!recipe.approved_by_creator || !recipe.verdict_quote)
       throw new UsageError('round has no creator approval', 'record the creator verdict in recipe.json');
     const [collection, template] = await Promise.all([
-      cardTemplate(join(round, 'collection.card.json')),
-      cardTemplate(join(round, 'asset.card.json')),
+      cardTemplate(join(round, 'collection.card.json'), 'gm help sprite-forge promote'),
+      cardTemplate(join(round, 'asset.card.json'), 'gm help sprite-forge promote'),
     ]);
     const collectionId = `t1:${recipe.set}@${recipe.version}`;
     const assetId = `t1:${recipe.set}/${recipe.slug}@${recipe.version}`;
@@ -120,13 +107,7 @@ export const command: GmCommand = {
     const allowed = intersectLockRights(sourceRights);
     if (allowed.redistribution === 'none')
       throw new UsageError('source rights prohibit redistribution', 'gm assets why <source-id>');
-    if (
-      outputRights.uses.some((use) => !allowed.uses.includes(use)) ||
-      (outputRights.audience === 'public' && allowed.audience === 'private') ||
-      ['none', 'in-build', 'free'].indexOf(outputRights.redistribution) >
-        ['none', 'in-build', 'free'].indexOf(allowed.redistribution) ||
-      (allowed.attribution !== null && !(outputRights.attribution ?? '').includes(allowed.attribution))
-    )
+    if (rightsExceed(outputRights, allowed))
       throw new UsageError(
         'output rights exceed source rights or omit source attribution',
         'restrict the generated card rights',
@@ -358,72 +339,50 @@ export const command: GmCommand = {
     const parsed = validateCard(card);
     if (!parsed.ok)
       throw new UsageError(`invalid promoted card: ${parsed.errors.join('; ')}`, 'gm help sprite-forge promote');
-    const sets = join(root, 'sets');
-    await mkdir(sets, { recursive: true });
-    const realSets = await realpath(sets);
-    if (realSets !== join(await realpath(root), 'sets')) throw new Error('sets directory escapes the library');
-    const setDir = join(realSets, recipe.set);
-    await mkdir(setDir, { recursive: true });
-    if ((await realpath(setDir)) !== setDir) throw new Error('generated set is a symbolic link');
-    const collectionPath = join(setDir, 'collection.card.json');
     const collectionText = `${JSON.stringify(collection, null, 2)}\n`;
-    try {
-      await writeFile(collectionPath, collectionText, { flag: 'wx' });
-    } catch (error) {
-      if (
-        (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
-        (await readFile(collectionPath, 'utf8')) !== collectionText
-      )
-        throw new Error('generated collection already exists with different metadata', { cause: error });
-    }
-    const extracted = join(setDir, recipe.version, 'extracted');
-    const cards = join(setDir, 'cards');
-    await mkdir(extracted, { recursive: true });
-    await mkdir(cards, { recursive: true });
-    const realSet = await realpath(setDir);
-    for (const directory of [extracted, cards]) {
-      if ((await realpath(directory)) !== directory || !directory.startsWith(`${realSet}${sep}`))
-        throw new Error('generated asset directory escapes its set');
-    }
-    const destination = join(extracted, recipe.slug);
-    const stagedCard = join(cards, `.sprite-forge-${randomUUID()}.tmp`);
-    await mkdir(destination); // exclusive; never replace an existing asset
-    try {
-      await copyFile(output, join(destination, recipe.output));
-      if ((await sha256(join(destination, recipe.output))) !== hash) throw new Error('sprite changed during promotion');
-      for (const file of companions) {
-        const target = join(destination, file.path);
-        await copyFile(file.absolute, target);
-        if ((await sha256(target)) !== file.sha256) throw new Error('historical companion changed during promotion');
-      }
-      await writeFile(join(destination, 'recipe.json'), `${JSON.stringify(recipe, null, 2)}\n`, { flag: 'wx' });
-      await writeFile(join(destination, 'collection.card.json'), collectionText, { flag: 'wx' });
-      await writeFile(join(destination, 'asset.card.json'), `${JSON.stringify(parsed.card, null, 2)}\n`, {
-        flag: 'wx',
-      });
-      if (historicalRecord && recipe.archive) {
-        const target = join(destination, recipe.archive.record);
-        await mkdir(dirname(target), { recursive: true });
-        await copyFile(historicalRecord, target);
-        if ((await sha256(target)) !== recipe.archive.record_sha256)
-          throw new Error('historical provenance record changed during promotion');
-      }
-      if (input && recipe.input) {
-        const target = join(destination, recipe.input);
-        await mkdir(dirname(target), { recursive: true });
-        await copyFile(input, target);
-        if ((await sha256(target)) !== recipe.input_sha256) throw new Error('recipe input changed during promotion');
-      }
-      await writeFile(stagedCard, `${JSON.stringify(parsed.card, null, 2)}\n`, {
-        flag: 'wx',
-      });
-      await link(stagedCard, join(cards, `${recipe.slug}.card.json`));
-    } catch (error) {
-      await rm(destination, { recursive: true, force: true });
-      throw error;
-    } finally {
-      await rm(stagedCard, { force: true });
-    }
+    const cardText = `${JSON.stringify(parsed.card, null, 2)}\n`;
+    await writeGeneratedAsset({
+      root,
+      set: recipe.set,
+      version: recipe.version,
+      slug: recipe.slug,
+      collectionText,
+      cardText,
+      copies: [
+        { from: output, to: recipe.output, sha256: hash, changed: 'sprite changed during promotion' },
+        ...companions.map((file) => ({
+          from: file.absolute,
+          to: file.path,
+          sha256: file.sha256,
+          changed: 'historical companion changed during promotion',
+        })),
+        ...(historicalRecord && recipe.archive
+          ? [
+              {
+                from: historicalRecord,
+                to: recipe.archive.record,
+                sha256: recipe.archive.record_sha256,
+                changed: 'historical provenance record changed during promotion',
+              },
+            ]
+          : []),
+        ...(input && recipe.input
+          ? [
+              {
+                from: input,
+                to: recipe.input,
+                sha256: recipe.input_sha256!,
+                changed: 'recipe input changed during promotion',
+              },
+            ]
+          : []),
+      ],
+      texts: [
+        { to: 'recipe.json', text: `${JSON.stringify(recipe, null, 2)}\n` },
+        { to: 'collection.card.json', text: collectionText },
+        { to: 'asset.card.json', text: cardText },
+      ],
+    });
     if (ctx.json) printJson(ctx, { id: assetId });
     else ctx.out(assetId);
     return EXIT.ok;

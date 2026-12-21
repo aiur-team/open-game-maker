@@ -57,6 +57,7 @@ opaque ref (never the prompt text), output path and SHA-256, and every input wit
 See the [receipt examples](references/provenance-receipt.md). Check it with `--dry-run`, then register; add `--vendored` for a small, freely redistributable file the game keeps in its
 repo. Originals default to MIT and stay private; derivatives inherit their sources' licence and limits; an unresolved
 record is placeholder-only until its evidence is found. Run `gm assets inventory` after registering library-derived files.
+To offer an approved one to other games, [catalogue it](references/provenance-receipt.md#catalogue-an-approved-asset-for-other-games) with `gm assets promote`.
 The older `--made-by-agent --from <id>` form still works for legacy derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
 
 ## Show a lineup

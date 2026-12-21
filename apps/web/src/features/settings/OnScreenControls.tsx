@@ -1,7 +1,14 @@
-import type { PlayerSettings } from '@ogm/contracts/browser';
+import { useState } from 'react';
+
+import type { GameManifest, PlayerSettings } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
-import { GlassRow, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassRow, GlassSegmented } from '../../components/glass';
+import { ControllerEditor } from '../controller-editor/ControllerEditor';
+import { ControllerDesignMock } from '../controller-editor/mock/ControllerDesignMock';
+import { cloneItemsFor } from '../controller-editor/mock/clones';
+import { CUSTOM, DesignSourceRow } from '../controller-editor/mock/DesignSourceRow';
+import { controllerDesignMock } from '../controller-editor/mock/flag';
 import './on-screen-controls.css';
 
 /* The On-screen and Buttons rows of the GameControls and SettingsControls boards
@@ -11,13 +18,22 @@ export function OnScreenControls({
   settings,
   onChange,
   material,
+  inputs,
+  groupClassName,
 }: {
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
   material?: 'card';
+  /** The game's inputs; with them the player can lay out this game's on-screen controller (core #3402). */
+  inputs?: GameManifest['inputs'];
+  /** Joins the rows into one box; the open editor sits below it, so the box keeps its rounded foot and gap. */
+  groupClassName?: string;
 }) {
   const hidden = settings.onScreenControls === 'hide';
-  return (
+  const [editing, setEditing] = useState(false);
+  const [designMock] = useState(controllerDesignMock);
+  const [source, setSource] = useState({ id: CUSTOM, title: '' });
+  const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
         <span className="on-screen-controls-label lbl">On-screen</span>
@@ -61,6 +77,53 @@ export function OnScreenControls({
           onValueChange={(value) => onChange({ touchSide: value === 'left' ? 'left' : 'right' })}
         />
       </GlassRow>
+      {inputs && designMock && (
+        <DesignSourceRow
+          material={material}
+          disabled={hidden}
+          value={source.id}
+          title={source.title}
+          onChange={(id, title) => setSource({ id, title })}
+        />
+      )}
+      {inputs && !designMock && (
+        <GlassRow
+          material={material}
+          className="settings-row on-screen-controls-row row"
+          data-disabled={hidden || undefined}
+        >
+          <span className="on-screen-controls-label lbl">Layout</span>
+          <GlassButton
+            size="sm"
+            disabled={hidden}
+            aria-expanded={editing && !hidden}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing && !hidden ? 'Done' : 'Edit'}
+          </GlassButton>
+        </GlassRow>
+      )}
+    </>
+  );
+  return (
+    <>
+      {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
+      {inputs && designMock && (
+        <ControllerDesignMock
+          key={source.id}
+          hidden={hidden}
+          inputs={inputs}
+          seed={source.id === CUSTOM ? [] : cloneItemsFor(source.title)}
+        />
+      )}
+      {inputs && editing && !hidden && !designMock && (
+        <ControllerEditor
+          inputs={inputs}
+          frame={{ width: window.innerWidth, height: window.innerHeight }}
+          value={settings.controllerLayout}
+          onChange={(controllerLayout) => onChange({ controllerLayout })}
+        />
+      )}
     </>
   );
 }
