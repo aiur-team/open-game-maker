@@ -68,6 +68,7 @@ function fixture() {
   return {
     root,
     game,
+    bin,
     output: join(game, '.gm', 'out'),
     env: { PATH: `${bin}:/usr/bin:/bin`, HOME: tempDir(), OGM_ASSETS_ROOT: emptyLibrary() },
   };
@@ -78,6 +79,29 @@ it('stages fork-relative assets and runs verification from the overlay package i
   await buildForkSnapshot(game, env, output, 30_000, 'pnpm', ['run', 'build']);
   expect(readFileSync(join(output, 'index.html'), 'utf8')).toBe('pinned asset');
   expect(readFileSync(join(root, 'game/item.woff2'), 'utf8')).toBe('pinned asset');
+}, 60_000);
+
+it('rejects an installer that replaces the overlay before the host clears its build output', async () => {
+  const { game, bin, env, output } = fixture();
+  const outside = tempDir('fork-overlay-outside-');
+  mkdirSync(join(outside, '.gm/out'), { recursive: true });
+  const sentinel = join(outside, '.gm/out/sentinel');
+  writeFileSync(sentinel, 'outside data');
+  writeFileSync(
+    join(bin, 'npm'),
+    [
+      '#!/bin/sh',
+      'set -eu',
+      'test "$1" = ci || exit 0',
+      'mv "$PWD" "$PWD.replaced"',
+      'ln -s "$BUILD_ARGS_LOG" "$PWD"',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  await expect(buildForkSnapshot(game, { ...env, BUILD_ARGS_LOG: outside }, output, 30_000, 'npm')).rejects.toThrow(
+    'fork build output must be a real directory inside its workspace',
+  );
+  expect(readFileSync(sentinel, 'utf8')).toBe('outside data');
 }, 60_000);
 
 it('protects tracked overlay asset files before starting fork verification', async () => {

@@ -110,13 +110,12 @@ async function diffFiles(
   return (
     await mapConcurrent(changed, 8, async (changedFile): Promise<BoundaryFile[]> => {
       const status = fileStatus(changedFile.status);
-      const removed = (path: string): BoundaryFile => ({
-        path,
-        status: 'removed',
-        bytes: 0,
-        sha256: '',
-        binary: false,
-      });
+      const removed = (path: string): BoundaryFile => {
+        const entry = headEntries?.get(path);
+        if (entry && entry.type !== 'tree')
+          throw new BoundaryInputError('removed file is still present in the pull request head tree');
+        return { path, status: 'removed', bytes: 0, sha256: '', binary: false };
+      };
       if (status === 'removed') {
         return [removed(changedFile.filename)];
       }
@@ -167,6 +166,15 @@ export async function buildDiffInput(options: {
   const tree =
     options.gamePath === '' ? await readCommitTree(options.request, options.repository, pull.headSha) : undefined;
   const ogmDir = tree && detectOverlay(tree, options.gamePath);
+  if (tree) {
+    const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+      ...options.repository,
+      repo: options.repository.name,
+      pull_number: options.prNumber,
+    });
+    if (response.data.head.sha !== pull.headSha) throw new BoundaryInputError('pull request head changed');
+    baseSha = response.data.base?.sha;
+  }
   const files = await diffFiles(options.request, options.repository, changed, tree);
   const lockfile = await readLockfile(options.request, options.repository, pull.headSha, options.gamePath, tree);
   const inventoryText = await selectedInventory({ ...options, files, ref: pull.headSha, ogmDir, tree });

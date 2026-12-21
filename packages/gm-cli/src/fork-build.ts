@@ -302,6 +302,13 @@ export async function buildForkSnapshot(
   const [lock, lockArgs] = forkLockCommand(gm, roots, hostPath);
   ensureForkDirectory(game, gm);
   const scratch = mkdtempSync(join(gm, 'fork-build-'));
+  const validateOverlayPaths = () => {
+    if (!overlay) return;
+    assertForkBuildOutput(repository, game);
+    assertForkBuildOutput(game, scratch);
+    const capture = lstatSync(output, { throwIfNoEntry: false }) ? output : dirname(output);
+    if (capture !== game && lstatSync(capture, { throwIfNoEntry: false })) assertForkBuildOutput(game, capture);
+  };
   const profile = join(scratch, 'profile');
   const runtime = join(scratch, 'runtime');
   const cache = join(gm, 'cache', 'npm');
@@ -592,8 +599,8 @@ export async function buildForkSnapshot(
             );
         });
       });
+      validateOverlayPaths();
     }
-    if (overlay) assertForkBuildOutput(repository, game);
     const newUnignored = unignoredGeneratedFiles(game, hostGit, hostPath, repository);
     if (newUnignored.length) throw unignoredAssetError(newUnignored);
     if (savedTracked.length) {
@@ -617,7 +624,7 @@ export async function buildForkSnapshot(
   }
   if (overlay) {
     try {
-      assertForkBuildOutput(repository, game);
+      validateOverlayPaths();
     } catch (error) {
       await releaseGuard();
       throw error;

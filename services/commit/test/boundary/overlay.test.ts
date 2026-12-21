@@ -57,6 +57,7 @@ async function fixture() {
     node('game/x.png', 'asset'),
     node('.github/workflows/ogm.yml', 'workflow'),
   ];
+  let pullHead = 'head';
   const { request } = fakeRequest(({ route, parameters }) => {
     if (route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: parameters.commit_sha } };
     if (route.endsWith('/git/trees/{tree_sha}'))
@@ -65,11 +66,20 @@ async function fixture() {
       const content = blobs.get(String(parameters.file_sha))!;
       return { content: content.toString('base64'), encoding: 'base64', size: content.length };
     }
-    if (route.endsWith('/pulls/{pull_number}')) return { head: { sha: 'head' }, base: { sha: 'base' }, draft: false };
+    if (route.endsWith('/pulls/{pull_number}')) return { head: { sha: pullHead }, base: { sha: 'base' }, draft: false };
     if (route.includes('/compare/')) return { merge_base_commit: { sha: 'base' } };
     throw new Error(`unexpected request ${route}`);
   });
-  return { root, inventory, request, head, node };
+  return {
+    root,
+    inventory,
+    request,
+    head,
+    node,
+    setPullHead: (sha: string) => {
+      pullHead = sha;
+    },
+  };
 }
 
 it('accepts a root-relative asset change using the overlay lock at head and merge base', async () => {
@@ -88,6 +98,33 @@ it('accepts a root-relative asset change using the overlay lock at head and merg
   expect(evaluateBoundary(await withVerifiedSources(built.input, root))).toEqual({ allowed: true, reasons: [] });
   const tree = await buildTreeInput({ ...options, request, sha: 'head' });
   expect(evaluateBoundary(await withVerifiedSources(tree, root))).toEqual({ allowed: true, reasons: [] });
+});
+
+it('rejects a removal or rename when the old file exists in the exact head tree', async () => {
+  const { request, head, node } = await fixture();
+  head.push(node('game/renamed.png', 'asset'));
+  const build = (changed: Parameters<typeof buildDiffInput>[0]['changed']) =>
+    buildDiffInput({ ...options, request, prNumber: 1, changed });
+  await expect(build([{ filename: 'game/x.png', status: 'removed', sha: '' }])).rejects.toThrow(
+    'removed file is still present in the pull request head tree',
+  );
+  await expect(
+    build([{ filename: 'game/renamed.png', previous_filename: 'game/x.png', status: 'renamed', sha: 'asset' }]),
+  ).rejects.toThrow('removed file is still present in the pull request head tree');
+});
+
+it('rejects a root PR file listing when its head changed', async () => {
+  const { request, setPullHead } = await fixture();
+  setPullHead('new-head');
+  await expect(
+    buildDiffInput({
+      ...options,
+      request,
+      prNumber: 1,
+      pull: { number: 1, headSha: 'head', draft: false },
+      changed: [{ filename: 'game/x.png', status: 'modified', sha: 'asset' }],
+    }),
+  ).rejects.toThrow('pull request head changed');
 });
 
 it('retains fork workflows in a release snapshot while blocking changes from an agent', async () => {
