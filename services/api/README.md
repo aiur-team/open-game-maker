@@ -22,6 +22,18 @@ never as hidden buttons.
 Agent-facing routes require a creator session authenticated by passkey or magic link within the past 24 hours.
 Commands and the Executor thread also require the configured instance owner. Players can still play and submit reports.
 The public listener rejects internal paths; only the private listener serves them. See `docs/ops/ingress.md` for rollout order.
+Both listeners bind `127.0.0.1` unless `OGM_LISTEN_HOST` is set; a `PORT` value replaces `OGM_PUBLIC_API_PORT`.
+On Railway (#3320) the prod role runs from `services/api/Dockerfile` with `services/api/railway.json` (set the service's
+config file path to it). The image sets `OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT`
+(8080) and keeps `OGM_API_PORT` private, reached by rooms at `http://api.railway.internal:<OGM_API_PORT>`. Mount a volume
+at `/data` (`OGM_DATA_DIR`; the blob root and VAPID key live there too) and set `OGM_ROOMS_INTERNAL_URL` to
+`http://rooms.railway.internal:8080`. The image starts as root only to hand the `/data` mount to `node`, then runs the
+API as `node`. The public listener 404s every `/internal/*` path, so the studio's calls to prod (`/internal/promotions`,
+`/internal/sync/identities`, #3321/#3322) go to the private listener: give the API service a second Railway domain
+whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` checks `x-ogm-internal` against
+`OGM_INTERNAL_TOKEN`). That domain is internet-reachable, unlike the loopback listener on the NUC, so the token is the
+only gate. Set `OGM_ASSET_CDN_ROOT` (#3584) in the prod service env once that change lands.
+`ops/railway/compose-test.sh` is the local two-container check.
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.

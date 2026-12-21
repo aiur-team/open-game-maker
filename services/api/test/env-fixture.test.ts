@@ -74,3 +74,15 @@ it('requires release-based serving when game release checks are enabled', () => 
     ).OGM_GAME_RELEASE_CHECK,
   ).toBe(true);
 });
+
+it('listens on loopback by default; a container PORT becomes the public listener', () => {
+  expect(loadApiEnv(makeApiEnv({ OGM_API_PORT: '4100', OGM_PUBLIC_API_PORT: '4106' }))).toMatchObject({
+    OGM_LISTEN_HOST: '127.0.0.1',
+    OGM_PUBLIC_API_PORT: 4106,
+  });
+  expect(
+    loadApiEnv(
+      makeApiEnv({ OGM_API_PORT: '4100', OGM_PUBLIC_API_PORT: undefined, PORT: '8080', OGM_LISTEN_HOST: '::' }),
+    ),
+  ).toMatchObject({ OGM_LISTEN_HOST: '::', OGM_PUBLIC_API_PORT: 8080 });
+});

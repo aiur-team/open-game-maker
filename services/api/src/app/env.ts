@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { ConfigError, loadEnv } from '@ogm/config';
+import { ConfigError, loadEnv, withPlatformPort } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
@@ -11,6 +11,7 @@ const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export const apiEnvSpec = {
   OGM_API_PORT: { kind: 'port' },
   OGM_PUBLIC_API_PORT: { kind: 'port' },
+  OGM_LISTEN_HOST: { kind: 'string', default: API_HOST },
   ...aiurEnvSpec,
   OGM_CORE_PC_AIUR_URL: { kind: 'url', required: false },
   OGM_CORE_PC_AIUR_TOKEN: { kind: 'secret', required: false },
@@ -81,7 +82,8 @@ export const apiEnvSpec = {
 } as const;
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
-  const env = loadRoleEnv(apiEnvSpec, source);
+  // Railway routes the public domain to PORT, so PORT is the public listener there.
+  const env = loadRoleEnv(apiEnvSpec, withPlatformPort('OGM_PUBLIC_API_PORT', source));
   if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
     throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
   }
