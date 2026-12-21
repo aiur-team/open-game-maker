@@ -51,6 +51,8 @@ export const shippedPrefixes = [
   '/',
   '/internal/operator',
   '/api/v1',
+  '/internal/operator',
+  '/',
   '/internal/qa',
   '/',
   '/api/v1/reports',
