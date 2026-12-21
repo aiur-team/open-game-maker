@@ -16,91 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_maps as V  # noqa: E402
 
-# Closed vocabularies: the asset-card schema's own enums where one exists, so a winning arm's tags drop into cards.
-VOCAB = {
-    "map_type": ["dungeon", "cave", "castle", "keep", "temple", "crypt", "building", "tavern", "town", "city", "ship",
-                 "sewer", "mine", "wilderness", "battlemap", "region"],
-    "settings": ["fantasy", "medieval", "sci-fi", "modern", "post-apocalyptic", "western", "pirate", "horror", "steampunk"],
-    "environments": ["dungeon", "crypt", "cave", "mine", "sewer", "castle", "temple", "ruins", "graveyard", "camp", "town",
-                     "village", "city", "interior", "tavern", "shop", "house", "farm", "forest", "jungle", "grassland",
-                     "mountain", "snow", "desert", "swamp", "beach", "ocean", "underwater", "sky", "industrial", "road",
-                     "arena"],
-    "interior": ["interior", "exterior", "mixed"],
-    "features": list(V.MAP_FEATURES),
-    "structures": ["bridge", "market", "street", "plaza", "harbour", "dock", "ship-deck", "engine-room", "machinery",
-                   "cannon", "canal", "river", "waterfall", "wall", "tower", "gate", "garden", "rooftops", "house",
-                   "shop", "warehouse", "throne-room", "hall", "corridor", "cell", "graveyard", "ruins", "cliff",
-                   "pipes", "boiler", "cargo", "aqueduct", "stall", "tree"],
-    "time_of_day": ["day", "dusk", "night", "dark"],
-    "weather": ["clear", "rain", "fog", "snow", "storm", "flood", "fire", "smoke"],
-    "season": ["spring", "summer", "autumn", "winter", "none"],
-    "light_sources": ["sunlight", "moonlight", "torch", "lantern", "candle", "fire", "furnace", "magic-glow", "lava",
-                      "none"],
-    "moods": ["dark", "tense", "eerie", "mysterious", "sad", "calm", "cozy", "cheerful", "playful", "energetic", "epic",
-              "triumphant", "neutral"],
-    "materials": ["wood", "stone", "metal", "cloth", "leather", "glass", "bone", "crystal", "plant", "earth", "water",
-                  "ice", "fire"],
-    "style": ["painted", "hand-drawn", "line-art", "pixel-art", "photoreal", "3d-render"],
-    "scale": ["battlemap", "building", "settlement", "region", "world"],
-    "flow": ["linear", "branching", "hub-and-spoke", "loop", "maze", "open"],
-    "genre_fit": ["rpg", "tactics", "roguelike", "action", "stealth", "survival", "exploration", "boss-fight", "heist",
-                  "naval", "city-builder", "puzzle", "horror"],
-}
-MULTI = {"settings": 2, "environments": 3, "features": 8, "structures": 8, "weather": 2, "light_sources": 3, "moods": 3,
-         "materials": 4, "genre_fit": 4}
-SINGLE = ["map_type", "interior", "time_of_day", "season", "style", "scale", "flow"]
-SYN = {  # caption words -> vocabulary values (Florence arm; also used to rescue near-misses from the VLM)
-    "boat": "ship", "vessel": "ship", "airship": "ship", "deck": "ship-deck", "engine": "engine-room", "gear": "machinery",
-    "gears": "machinery", "machine": "machinery", "machines": "machinery", "barrels": "barrel", "crates": "crate",
-    "boxes": "crate", "box": "crate", "tables": "table", "chairs": "table", "beds": "bed", "stairway": "stairs",
-    "staircase": "stairs", "steps": "stairs", "roofs": "rooftops", "rooftop": "rooftops", "roof": "rooftops",
-    "houses": "house", "buildings": "house", "building": "house", "trees": "tree", "pond": "water", "lake": "water",
-    "sea": "ocean", "river": "river", "canal": "canal", "snowy": "snow", "winter": "winter", "autumn": "autumn",
-    "fall": "autumn", "spring": "spring", "summer": "summer", "night": "night", "dark": "dark", "sunset": "dusk",
-    "dusk": "dusk", "flooded": "flood", "flood": "flood", "foggy": "fog", "fog": "fog", "rain": "rain", "rainy": "rain",
-    "torches": "torch", "lanterns": "lantern", "lamps": "lantern", "lamp": "lantern", "candles": "candle",
-    "village": "village", "town": "town", "city": "city", "street": "street", "streets": "street", "market": "market",
-    "stalls": "stall", "bridge": "bridge", "pipes": "pipes", "pipe": "pipes", "boiler": "boiler", "furnace": "furnace",
-    "cannons": "cannon", "cannon": "cannon", "grave": "graveyard", "graves": "graveyard", "tombstones": "graveyard",
-    "throne": "throne", "pillars": "pillar", "columns": "pillar", "statues": "statue", "fountain": "fountain",
-    "well": "well", "chest": "chest", "chests": "chest", "door": "door", "doors": "door", "cave": "cave",
-    "forest": "forest", "grass": "grassland", "desert": "desert", "sand": "desert", "swamp": "swamp", "beach": "beach",
-    "garden": "garden", "gardens": "garden", "courtyard": "plaza", "square": "plaza", "plaza": "plaza", "harbor": "harbour",
-    "dock": "dock", "docks": "dock", "pier": "dock", "wooden": "wood", "stone": "stone", "metal": "metal", "brick": "stone",
-    "cobblestone": "stone", "tower": "tower", "wall": "wall", "walls": "wall", "dungeon": "dungeon", "castle": "castle",
-    "temple": "temple", "tavern": "tavern", "ruins": "ruins", "rubble": "rubble", "cliff": "cliff", "waterfall": "waterfall",
-}
-
-
-def coerce(raw: dict) -> tuple[dict, list]:
-    """Keep only vocabulary values (lower-case, synonyms folded); report what was dropped so the card shows it."""
-    out, dropped = {}, []
-
-    def norm(x, k):
-        x = re.sub(r"[^a-z0-9]+", "-", str(x).lower()).strip("-")
-        return x if x in VOCAB[k] else SYN.get(x, x)
-
-    for k in SINGLE:
-        v = norm(raw.get(k, ""), k) if raw.get(k) is not None else ""
-        if v in VOCAB[k]:
-            out[k] = v
-        elif v:
-            dropped.append(f"{k}:{v}")
-    for k, n in MULTI.items():
-        vals = raw.get(k) or []
-        vals = [vals] if isinstance(vals, str) else vals
-        keep = []
-        for v in vals:
-            v = norm(v, k)
-            (keep if v in VOCAB[k] else dropped).append(v if v in VOCAB[k] else f"{k}:{v}")
-        out[k] = list(dict.fromkeys(keep))[:n]
-    for k in ("levels", "rooms_est"):
-        try:
-            out[k] = int(raw[k]) if raw.get(k) not in (None, "") else None
-        except (TypeError, ValueError):
-            out[k] = None
-    out["description"] = str(raw.get("description") or "")[:300]
-    return out, dropped
+from vtt_tag_fields import VOCAB, MULTI, SINGLE, SYN, coerce
+from vtt_qwen import QwenTagger, QwenTagError, complete_tags
 
 
 def apply_look(tags: dict, look_words) -> list:
@@ -130,8 +47,12 @@ def selected(select: str):
 def code_fields(r, v):
     """What code knows without a model: shared by every arm."""
     vtt = r["vtt"][0] if r["vtt"] else None
+    cells = r.get("cells")
+    cols = cells[0] if cells else None
+    width = v.get("width_px")
+    cell_px = round(width / cols) if isinstance(cols, int) and cols > 0 and isinstance(width, int) else None
     return {"grid": {"cells": r.get("cells"), "drawn": v["gridded"],
-                     "cell_px": (vtt or {}).get("grid", {}).get("cell_px") or (round(v["width_px"] / r["cells"][0]) if r.get("cells") else None)},
+                     "cell_px": (vtt or {}).get("grid", {}).get("cell_px") or cell_px},
             "size_px": [v.get("width_px"), v.get("height_px")], "look": v["look"], "opaque_share": v.get("opaque_share"),
             "palette": [p["hex"] for p in v.get("palette", [])],
             "vtt": {k: vtt[k] for k in ("walls", "doors", "lights", "ambient_light", "baked_lighting")} | {"platform": vtt["platform"], "variant": vtt["variant"]} if vtt else None,
@@ -254,42 +175,13 @@ def arm_florence(items):
 
 # ---------------------------------------------------------------- C: Qwen3-VL-2B (structured JSON)
 
-QWEN_PROMPT = """You tag a top-down tabletop battle map for a game-design search index. Look at the image and answer with ONE JSON object, no prose.
-Use only these values (lists may hold several; pick the closest, leave a list empty when nothing fits):
-{vocab}
-Also give: "levels" (floors shown, integer), "rooms_est" (distinct rooms or areas, integer), "description" (one sentence, at most 40 words: what the place is, its layout and what stands out).
-JSON keys: map_type, settings, environments, interior, features, structures, time_of_day, weather, season, light_sources, moods, materials, style, scale, flow, genre_fit, levels, rooms_est, description."""
-
-
 def arm_qwen(items):
-    torch = threads()
-    from transformers import AutoTokenizer, Qwen3VLForConditionalGeneration
-    from transformers.models.qwen2_vl.image_processing_qwen2_vl import Qwen2VLImageProcessor
-    mid = "Qwen/Qwen3-VL-2B-Instruct"
-    m = Qwen3VLForConditionalGeneration.from_pretrained(mid, local_files_only=True, torch_dtype=torch.bfloat16).eval()  # bf16: 4.3 GB, fits the heavy slice beside other jobs
-    # The bundled processor also builds a video processor that needs torchvision; images need only these two parts.
-    ip = Qwen2VLImageProcessor.from_pretrained(mid, local_files_only=True)
-    tok = AutoTokenizer.from_pretrained(mid, local_files_only=True)
-    prompt = QWEN_PROMPT.format(vocab="\n".join(f"{k}: {', '.join(v)}" for k, v in VOCAB.items()))
+    tagger = QwenTagger(threads())
     for r, v, stats in items:
         im = preview(v)
-        im.thumbnail((1024, 1024))
-        px = ip(images=[im], return_tensors="pt")
-        n_pad = int(px["image_grid_thw"].prod()) // (ip.merge_size ** 2)
-        text = ("<|im_start|>user\n<|vision_start|>" + "<|image_pad|>" * n_pad + "<|vision_end|>" + prompt +
-                "<|im_end|>\n<|im_start|>assistant\n")
-        inp = tok(text, return_tensors="pt")
-        with torch.no_grad():
-            ids = m.generate(**inp, pixel_values=px["pixel_values"].to(torch.bfloat16), image_grid_thw=px["image_grid_thw"],
-                             max_new_tokens=600, do_sample=False)
-        out = tok.batch_decode(ids[:, inp["input_ids"].shape[1]:], skip_special_tokens=True)[0]
-        stats["tokens"] = {"input": int(inp["input_ids"].shape[1]), "output": int(ids.shape[1] - inp["input_ids"].shape[1])}
-        js = re.search(r"\{.*\}", out, re.S)
-        try:
-            raw = json.loads(js.group(0)) if js else {}
-        except json.JSONDecodeError:
-            raw = {}
-        yield raw, {"raw_text": out[:4000], "parsed": bool(raw)}
+        tags, evidence = tagger.tag(im)
+        stats["tokens"] = {name: sum(a[name] for a in evidence["attempts"]) for name in ("input", "output")}
+        yield tags, evidence
 
 
 ARMS = {
@@ -299,9 +191,9 @@ ARMS = {
     "florence": (arm_florence, "florence-community/Florence-2-large (fp32, CPU, beams 3)",
                  [{"name": "Florence-2-large", "version": "florence-community/Florence-2-large", "source": "https://huggingface.co/florence-community/Florence-2-large",
                    "labels": {"where": "local", "price": "free", "licence": "MIT", "needs_account": "no", "needs_key": "no", "gpu": "none (NUC CPU)", "ai_generated_output": "no (tags only)"}}]),
-    "qwen": (arm_qwen, "Qwen/Qwen3-VL-2B-Instruct (bf16, CPU, greedy)",
+    "qwen": (arm_qwen, "Qwen/Qwen3-VL-2B-Instruct (bf16, local, validated JSON)",
              [{"name": "Qwen3-VL-2B-Instruct", "version": "Qwen/Qwen3-VL-2B-Instruct", "source": "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct",
-               "labels": {"where": "local", "price": "free", "licence": "Apache-2.0", "needs_account": "no", "needs_key": "no", "gpu": "none (NUC CPU)", "ai_generated_output": "no (tags only)"}}]),
+               "labels": {"where": "local", "price": "free", "licence": "Apache-2.0", "needs_account": "no", "needs_key": "no", "gpu": "optional CUDA", "ai_generated_output": "no (tags only)"}}]),
 }
 SHARED_TOOLS = [{"name": "vtt_maps.py (UVTT parse, variation grouping, palette)", "version": "0.1", "source": "scripts/py/maps/vtt_maps.py",
                  "labels": {"where": "local", "price": "free", "licence": "repo", "needs_account": "no", "needs_key": "no", "gpu": "none", "ai_generated_output": "no"}},
@@ -320,31 +212,56 @@ def main():
     fn, model, tools = ARMS[a.arm]
     t0 = time.time()
     items = [(r, v, {}) for r, v in selected(a.select)]
-    per, tin, tout = [], 0, 0
+    per, failed_per, tin, tout = [], [], 0, 0
     last = time.time()
+    failed = 0
     for (r, v, stats), (raw, extra) in zip(items, fn(items)):
         now = time.time()
-        tags, dropped = coerce(raw)
-        by_code = apply_look(tags, code_fields(r, v)["look_words"])
-        rec = {"map": r["id"], "variation": v["id"], "title": r["title"], "look": v["look"], "preview": v["preview"],
-               "arm": a.arm, "tags": tags, "dropped": dropped, "set_by_code": by_code, "code": code_fields(r, v), "evidence": extra,
-               "wall_s": round(now - last, 1), "tokens": stats.get("tokens")}
-        (out / f"{r['id']}__{v['id']}.tags.json").write_text(json.dumps(rec, indent=1))
-        per.append(rec["wall_s"])
+        basename = f"{r['id']}__{v['id']}"
+        dest = out / f"{basename}.tags.json"
+        failure = out / f"{basename}.failed.json"
         tok = stats.get("tokens") or {}
         tin += tok.get("input") or 0
         tout += tok.get("output") or 0
+        if a.arm == "qwen" and extra["status"] != "complete":
+            if dest.exists():
+                dest.replace(out / f"{basename}.previous.json")
+            staged = failure.with_suffix(".json.part")
+            staged.write_text(json.dumps(extra, indent=1))
+            staged.replace(failure)
+            failed += 1
+            failed_per.append(round(now - last, 1))
+            print(f"qwen {basename} failed: {extra['error']}", flush=True)
+            last = now
+            continue
+        tags, dropped = (raw, extra["dropped"]) if a.arm == "qwen" else coerce(raw)
+        by_code = apply_look(tags, code_fields(r, v)["look_words"])
+        if a.arm == "qwen":
+            for field in by_code:
+                extra["empty_reasons"].pop(field, None)
+            if not complete_tags(tags, extra["empty_reasons"]):
+                raise QwenTagError("inconsistent tags after filename look override")
+        rec = {"map": r["id"], "variation": v["id"], "title": r["title"], "look": v["look"], "preview": v["preview"],
+               "arm": a.arm, "tags": tags, "dropped": dropped, "set_by_code": by_code, "code": code_fields(r, v), "evidence": extra,
+               "wall_s": round(now - last, 1), "tokens": stats.get("tokens")}
+        staged = dest.with_suffix(".json.part")
+        staged.write_text(json.dumps(rec, indent=1))
+        staged.replace(dest)
+        failure.unlink(missing_ok=True)
+        per.append(rec["wall_s"])
         print(f"{a.arm} {r['id']}:{v['id']} {rec['wall_s']}s dropped={len(dropped)}", flush=True)
         last = now
     usage = resource.getrusage(resource.RUSAGE_SELF)
     arm = {"arm": a.arm, "model": model, "skills": ["gm-asset-intake", "gm-map-inspiration"], "tools": [*tools, *SHARED_TOOLS],
-           "images": len(per), "wall_time_s": round(time.time() - t0, 1), "per_image_s": per, "active_time_s": round(usage.ru_utime + usage.ru_stime, 1),
+           "images": len(per), "failed": failed, "wall_time_s": round(time.time() - t0, 1), "per_image_s": per, "failed_per_image_s": failed_per, "active_time_s": round(usage.ru_utime + usage.ru_stime, 1),
            "peak_rss_mb": round(usage.ru_maxrss / 1024), "tokens": {"input": tin or "n/a", "output": tout or "n/a", "cached": "n/a"},
-           "cost_usd": 0.0, "cost_note": "local CPU; no API, no subscription window", "host": "NUC i7-10710U, 6 threads, ogm-heavy.slice",
+           "cost_usd": 0.0, "cost_note": "local model; no API, no subscription window",
+           "host": f"local {os.environ.get('OGM_MAP_TAG_DEVICE', 'cpu') if a.arm == 'qwen' else 'cpu'}",
            "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     (out / "arm.json").write_text(json.dumps(arm, indent=1))
-    print(f"exit=0 arm {a.arm}", flush=True)
+    print(f"exit={int(bool(failed))} arm {a.arm}", flush=True)
+    return int(bool(failed))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

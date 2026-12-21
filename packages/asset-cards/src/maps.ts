@@ -1,11 +1,12 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { layoutMetrics, validateLayoutSpec, type MapLayoutSpec } from '@ogm/contracts';
 
 import { statusAllowed } from './search.js';
 import type { CardIndex, ResolvedCard } from './types.js';
+import { ensureIndexDirectory, lockFile } from './index-lock.js';
 
 /** The map-inspiration index: layout columns, kept beside `cards.index.json`. */
 export const MAP_INDEX_PATH = join('index', 'maps.index.json');
@@ -64,6 +65,8 @@ export type LayoutRow = {
   source_folder?: string;
   content_hash?: string;
   thumbnail?: string;
+  /** Vision-authorized descriptive words, including tags without dedicated map columns. */
+  search_text?: string[];
   /** `map` for an inspiration map, `tileset` for a tile card a map can be drawn with. */
   resource: 'map' | 'tileset';
   /** Map type for a map; the compatibility set (else the style family) for a tileset. */
@@ -148,6 +151,19 @@ function themesOf(card: ResolvedCard, spec: LayoutSpecRow | undefined): string[]
   return [...new Set([...judged, ...(card.resolved.environments ?? [])])];
 }
 
+function searchText(card: ResolvedCard): string[] {
+  const describe = card.describe ?? {};
+  return unique([
+    ...(describe.description ? [describe.description] : []),
+    ...(describe.objects ?? []),
+    ...(describe.keywords ?? []),
+    ...(describe.hints ?? []),
+    ...(card.resolved.settings ?? []),
+    ...(describe.moods ?? []),
+    ...(describe.materials ?? []),
+  ]);
+}
+
 /** Map types that are not themselves an environment word, so a card without judged environments still gets a place. */
 const BIOME_OF_TYPE: Record<string, string> = {
   keep: 'castle',
@@ -214,6 +230,7 @@ export function layoutRow(card: ResolvedCard, spec?: LayoutSpecRow): LayoutRow |
           source_folder: card.library_root,
           content_hash: card.source?.content_hash,
           thumbnail: card.previews?.thumb,
+          search_text: searchText(card),
         }
       : {}),
     resource: 'map',
@@ -244,7 +261,11 @@ export function layoutRow(card: ResolvedCard, spec?: LayoutSpecRow): LayoutRow |
 /**
  * Maps with vision-input can be discovered, but only derive-layout permits joining a graph. Tilesets need in-game.
  */
-export function buildMapIndex(index: CardIndex, specs: LayoutSpecRow[] = []): { maps: MapIndex; hidden: number } {
+export function buildMapIndex(
+  index: CardIndex,
+  specs: LayoutSpecRow[] = [],
+  started = Date.now(),
+): { maps: MapIndex; hidden: number } {
   const byCard = new Map<string, LayoutSpecRow[]>();
   for (const spec of specs) byCard.set(spec.source.card_id, [...(byCard.get(spec.source.card_id) ?? []), spec]);
   const rows: LayoutRow[] = [];
@@ -269,14 +290,40 @@ export function buildMapIndex(index: CardIndex, specs: LayoutSpecRow[] = []): { 
     rows.push(row);
   }
   rows.sort((a, b) => (a.id < b.id ? -1 : 1));
-  return { maps: { version: 1, built: new Date().toISOString(), vocab: index.vocab, rows }, hidden };
+  return { maps: { version: 1, built: new Date(started).toISOString(), vocab: index.vocab, rows }, hidden };
 }
 
 export async function writeMapIndex(root: string, maps: MapIndex): Promise<string> {
   const path = join(root, MAP_INDEX_PATH);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(maps)}\n`);
+  await writeMapFile(path, maps);
   return path;
+}
+
+async function writeMapFile(path: string, data: unknown): Promise<void> {
+  const temporary = `${path}.${randomUUID()}.part`;
+  try {
+    await writeFile(temporary, `${JSON.stringify(data)}\n`, { flag: 'wx' });
+    await rename(temporary, path);
+  } finally {
+    await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }
+}
+
+/** Publish the graph lookups and rows together; a late, older scan cannot replace a newer one. */
+export async function writeMapProjection(root: string, maps: MapIndex, specs: MapLayoutSpec[]): Promise<string> {
+  const release = await lockFile(join(ensureIndexDirectory(root), '.maps.index.lock'));
+  if (!release) throw new Error('could not acquire map index lock');
+  try {
+    const previous = await loadMapIndex(root);
+    if (previous.built > maps.built) return join(root, MAP_INDEX_PATH);
+    await writeMapLayouts(root, maps, specs);
+    return await writeMapIndex(root, maps);
+  } finally {
+    await release();
+  }
 }
 
 function mapLayoutPath(root: string, cardId: string): string {
@@ -298,9 +345,7 @@ export async function writeMapLayouts(root: string, maps: MapIndex, specs: MapLa
     return spec ? [{ cardId: row.id, spec }] : [];
   });
   await mkdir(join(root, MAP_LAYOUTS_DIR), { recursive: true });
-  await Promise.all(
-    selected.map(({ cardId, spec }) => writeFile(mapLayoutPath(root, cardId), `${JSON.stringify(spec)}\n`)),
-  );
+  await Promise.all(selected.map(({ cardId, spec }) => writeMapFile(mapLayoutPath(root, cardId), spec)));
   return selected.length;
 }
 

@@ -75,7 +75,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 ### Maps and levels
 
 - **Skills:** gm-level-design, gm-map-inspiration, gm-hd2d, gm-editor; Sprite Forge's generate2dmap.
-- **Reach for:** `gm maps search --maps` before designing. Use Tiled JSON for authored layouts, then Wave Function Collapse, simplex-noise or rot.js for procedural fill. Consider Konva for an editor canvas with draggable, transformable objects and app-defined snapping.
+- **Reach for:** `gm maps search --maps` before designing. Use Tiled JSON for authored layouts, then Wave Function Collapse, simplex-noise or rot.js for procedural fill. Consider Konva for an editor canvas with draggable, transformable objects and app-defined snapping. For private VTT map tagging, use Qwen3-VL-2B-Instruct locally, with CLIP ViT-L/14 as the quick, labelled fallback.
 - **Cost and rights:** all free and local; CC3+ is owned (layouts are inspiration, not shipped files).
 
 ### Audio
@@ -435,8 +435,11 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - Moli (lexmount/moli) — Browser agent · ? · **rejected (new and hyped; Playwright stays)** · 2026-10-21
 - [openai/skills playwright-interactive](https://github.com/openai/skills) — Interactive Playwright skill requiring sandbox disabled · Apache-2.0 · **rejected (requires sandbox disabled)** · 2026-10-24 · used by gm-verify, gm-sprites-2d, gm-dialogue-narration
 
-## Maps & levels (8)
+## Maps & levels (11)
 
+- [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) — Structured VTT map tags, local inference · Apache-2.0 · **preferred** · 2026-12-20 · #3493 arm C, approved; feedback: "much more details descriptions but viaduct exchange seems to have failed, didnt include any for many labels. best if we can figure out what happened and fix" (2026-12-20); 6 images, 4,550.7 s, 6,492 input / 2,379 output tokens, 4,523 MiB peak RSS, $0. Completion validation and retries in #3516.
+- [CLIP ViT-L/14](https://huggingface.co/openai/clip-vit-large-patch14) — Quick local VTT tag fallback · MIT · **preferred** · 2026-12-20 · #3493 arm A, approved (no note); 6 images, 125.0 s, 2,076 MiB peak RSS, $0.
+- [Florence-2-large](https://huggingface.co/florence-community/Florence-2-large) — Local map caption, OCR and detection · MIT · **deprioritized** · 2026-12-20 · #3493 arm B, needs changes; feedback: "mostly empty, bad." (2026-12-20); 6 images, 1,166.9 s, 20,994 input / 1,041 output tokens, 4,850 MiB peak RSS, $0.
 - [ProFantasy Campaign Cartographer 3+](https://www.profantasy.com) — Owned map tool; 2,117 CC3+ layouts searchable via gm maps · ? · **in-use** · 2026-11-24 · used by gm-map-inspiration
 - [simplex-noise](https://github.com/jwagner/simplex-noise.js) — Noise for terrain · MIT · **available** · 2026-10-24
 - [Tiled](https://www.mapeditor.org) — Map editor; Tiled JSON chosen as adapter map format · GPL editor / BSD-2 libtiled · **available** · 2026-10-24

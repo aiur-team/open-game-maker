@@ -121,6 +121,7 @@ export {
   loadMapIndex,
   writeMapLayouts,
   writeMapIndex,
+  writeMapProjection,
   type LayoutRow,
   type LayoutSpecRow,
   type MapFeature,
