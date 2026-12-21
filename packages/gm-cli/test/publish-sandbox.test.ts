@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 
 import {
   publishChildEnv,
+  publishProtectedRoots,
   publishSandboxEnv,
   registeredPublishRoots,
   writePublishSandbox,
@@ -56,6 +57,9 @@ it('resolves every registered checkout and the registry itself for sandbox masks
     insert.run(game);
     insert.run(alias);
     expect(registeredPublishRoots(data)).toEqual([data, game]);
+    expect(publishProtectedRoots([], game, { OGM_DATA_DIR: data })).toContain(data);
+    expect(publishProtectedRoots([], game, {})).toEqual([game]);
+    expect(() => publishProtectedRoots([], game, {}, true)).toThrow('host game registry is unavailable');
     insert.run('relative-checkout');
     expect(() => registeredPublishRoots(data)).toThrow('host game registry is unavailable');
   } finally {

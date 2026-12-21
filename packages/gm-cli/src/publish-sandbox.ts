@@ -112,13 +112,18 @@ export function registeredPublishRoots(data: string | undefined): string[] {
 
 export function publishProtectedRoots(
   assetRoots: (string | null | undefined)[],
-  checkout?: string,
-  data?: string,
+  checkout: string | false,
+  env: { OGM_DATA_DIR?: string | undefined },
+  requireRegistry = false,
 ): string[] {
   const roots = assetRoots
     .filter((root): root is string => !!root)
     .flatMap((root) => (existsSync(root) ? [root, realpathSync(root)] : [root]));
-  return checkout ? [...roots, realpathSync(checkout), ...registeredPublishRoots(data)] : roots;
+  if (checkout) {
+    roots.push(realpathSync(checkout));
+    if (env.OGM_DATA_DIR || requireRegistry) roots.push(...registeredPublishRoots(env.OGM_DATA_DIR));
+  }
+  return roots;
 }
 
 /**

@@ -85,3 +85,14 @@ export async function standaloneBlobGrants(
     closeSync(fd);
   }
 }
+
+/** A direct publish may stage granted inputs only when it can mask the host registry and neighbouring checkouts. */
+export async function standalonePublishGrants(
+  home: string,
+  game: Parameters<typeof standaloneBlobGrants>[1],
+  env: { OGM_DATA_DIR?: string | undefined },
+): Promise<Map<string, PublishBlobGrant>> {
+  const grants = await standaloneBlobGrants(home, game);
+  if (grants.size && !env.OGM_DATA_DIR) throw new Error('standalone blob grants require the host game registry');
+  return grants;
+}

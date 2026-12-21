@@ -46,7 +46,7 @@ import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
-import { standaloneBlobGrants } from '../../standalone-blob-grants.js';
+import { standalonePublishGrants } from '../../standalone-blob-grants.js';
 import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
 import {
   copyPublishNpmCache,
@@ -339,7 +339,7 @@ export const command: GmCommand = {
     say(`building ${facts.repoPath || '.'} at ${commit}`);
     const assetsRoot = ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (env.OGM_ASSETS_ROOT ?? ctx.assetsRoot);
     const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
-    const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], binding && checkout, env.OGM_DATA_DIR);
+    const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], standalone && checkout, env, !!binding);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
@@ -488,7 +488,7 @@ export const command: GmCommand = {
           assetsRoot ?? null,
           blobRoot ?? null,
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone ? await standaloneBlobGrants(home, facts) : await legacyBlobGrants(rightsSnapshot),
+          standalone ? await standalonePublishGrants(home, facts, env) : await legacyBlobGrants(rightsSnapshot),
           publishIndexCache,
           rightsSnapshot,
         );

@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { standaloneBlobGrants } from '../src/standalone-blob-grants.js';
+import { standaloneBlobGrants, standalonePublishGrants } from '../src/standalone-blob-grants.js';
 import { testTempDir as tempDir } from '../../../scripts/test/temp-directories.js';
 
 const repo = { owner: 'Example', name: 'Standalone' };
@@ -37,6 +37,16 @@ describe('standalone host blob grants', () => {
     expect(grants.size).toBe(1);
     await expect(standaloneBlobGrants(home, { ...game, slug: 'another' })).rejects.toThrow('identity');
     await expect(standaloneBlobGrants(home, { ...game, gameId: 'g_other' })).resolves.toEqual(new Map());
+  });
+
+  it('requires registry configuration before an operator publish can stage standalone grants', async () => {
+    const { home, save, document } = fixture();
+    await expect(standalonePublishGrants(home, game, {})).resolves.toEqual(new Map());
+    save(document);
+    await expect(standalonePublishGrants(home, game, {})).rejects.toThrow('host game registry');
+    await expect(standalonePublishGrants(home, game, { OGM_DATA_DIR: '/registry' })).resolves.toEqual(
+      await standaloneBlobGrants(home, game),
+    );
   });
 
   it('rejects a writable, linked, malformed, or conflicting grant', async () => {
