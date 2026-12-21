@@ -20,7 +20,7 @@ export interface AppDeps {
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
     internalToken: string;
-    // Prod checks it on /internal/sync; the studio sends it when it pulls identities from prodApiUrl (#3322).
+    // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;
     prodApiUrl?: string;
     // 'prod': the studio's accounts, allow list and grants are a copy of prod's; their write routes refuse.
@@ -94,8 +94,7 @@ export interface AppDeps {
     intakeDir?: string;
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
-    // Prod promotions (#3321): the studio's bearer, and the CDN URL every promoted manifest and object must sit under.
-    promotionToken?: string;
+    // Prod promotions (#3321): the CDN URL every promoted manifest and object must sit under.
     assetCdnRoot?: string;
   };
   /** Override the review feed log destination for an isolated host. */
