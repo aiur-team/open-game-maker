@@ -19,6 +19,10 @@ export const runMapImport: MapImportRunner = async ({ manifestPath, assetsRoot, 
   const { stdout } = await execFileAsync(
     heavy,
     [
+      'env',
+      `OGM_ASSETS_ROOT=${assetsRoot}`,
+      'HF_HUB_OFFLINE=1',
+      'TRANSFORMERS_OFFLINE=1',
       join(workers, 'audio/.venv/bin/python'),
       '-I',
       join(workers, 'maps/vtt_intake.py'),
@@ -27,7 +31,7 @@ export const runMapImport: MapImportRunner = async ({ manifestPath, assetsRoot, 
       '--gm-bin',
       gmBin,
     ],
-    { env: { ...process.env, OGM_ASSETS_ROOT: assetsRoot }, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
   );
   const result = JSON.parse(stdout.trim().split(/\r?\n/).at(-1) ?? '') as ImportResult;
   if (result.collection !== 't1:vtt-maps@v1' || result.status !== 'awaiting-license' || result.license !== null) {
