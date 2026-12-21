@@ -18,10 +18,30 @@ it('selects the same representative ids as the browser for every visual and anim
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs }));
     const cards = await loadIndex(root);
     const catalogue = await loadCatalog(root, cards);
+    const model = catalogue.assets.find((asset) => asset.kind === 'model' && asset.cardType !== 'collection')!;
+    const originalPack = catalogue.packs.find((pack) => pack.id === model.pack.id)!;
+    const mixed = { ...model.pack, id: 'mixed-look-pack', title: 'Mixed look' };
+    const lowPoly = { ...model.pack, id: 'low-poly-only-pack', title: 'Low poly only' };
+    catalogue.packs.push({ ...originalPack, ...mixed }, { ...originalPack, ...lowPoly });
+    const seed = { ...model, pack: mixed, type: 'character', previews: { thumb: '/preview' } };
+    // Aliased rows before and after the canonical row must retain their browse ordering.
+    catalogue.assets.push(
+      { ...seed, id: 'mixed-lowpoly-first', style: 'chunky-low-poly' },
+      { ...seed, id: 'mixed-hd-character', style: 'photoreal' },
+      { ...seed, id: 'mixed-lowpoly-last', style: 'chunky-low-poly' },
+      { ...seed, pack: lowPoly, id: 'lowpoly-only-character', style: 'chunky-low-poly' },
+    );
     await writeCatalogSnapshot(root, catalogue, cards, Date.now());
     const published = openPublishedCatalog(root)!;
     const groups = await browserThumbnailGroups(published);
     expect(groups.length).toBeGreaterThan(0);
+    const mixedHd = groups.find(({ path }) => path.join('/') === 'visual/hd/mixed-look-pack/characters');
+    expect(mixedHd?.samples.map(({ id }) => id)).toEqual([
+      'mixed-lowpoly-first',
+      'mixed-hd-character',
+      'mixed-lowpoly-last',
+    ]);
+    expect(groups.some(({ path }) => path.join('/').startsWith('visual/hd/low-poly-only-pack'))).toBe(false);
     const paths: string[][] = [[]];
     const seen: string[] = [];
     for (const path of paths) {
