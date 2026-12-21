@@ -37,7 +37,8 @@ export function recipeLineage(recipe: Recipe): Lineage {
   const references = recipe.reference_card_ids
     .filter((id) => !recipe.derived_from.includes(id))
     .map((id) => pinned(id, 'reference'));
-  /* A hull mesh is a local file with no card id, so a hull with no contributing card has an unnamed input. */
+  /* A hull mesh is a local file with no card id, so a hull with no contributing card has an unnamed input; an unpinned
+     card (every older recipe) is not an exact revision either. */
   const unnamedMesh = recipe.input !== undefined && contributing.length === 0;
   return {
     kind: contributing.length > 0 ? 'derivative' : 'generated',
@@ -50,7 +51,7 @@ export function recipeLineage(recipe: Recipe): Lineage {
         ? { status: 'not-applicable' }
         : promptRef(createHash('sha256').update(recipe.prompt).digest('hex')),
     inputs: [...contributing, ...references],
-    lineage: unnamedMesh ? 'unresolved' : 'complete',
+    lineage: unnamedMesh || [...contributing, ...references].some((input) => !input.pin) ? 'unresolved' : 'complete',
     actions: [{ action: 'render' }],
     selected: [recipe.output_sha256],
   };

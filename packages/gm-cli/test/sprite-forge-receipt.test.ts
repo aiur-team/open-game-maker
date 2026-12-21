@@ -132,6 +132,7 @@ describe('gm sprite-forge receipt reads recipes and generate2dsprite masters (#3
       { role: 'reference', id: WALL },
     ]);
     expect(old.prompt).toEqual({ status: 'not-applicable' });
+    expect(old.lineage).toBe('unresolved');
     const entry = await g.register('art/ui/rock.png', 'old.json');
     expect(entry).toMatchObject({ license: 'NOASSERTION', provenance: { status: 'unresolved' } });
     expect(entry.provenance?.gaps).toContain(`${SHEET} has no pin`);
