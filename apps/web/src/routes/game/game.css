@@ -391,12 +391,6 @@
   width: min(320px, calc(100% - 24px));
 }
 
-.game-loading-coming-soon {
-  position: static;
-  margin: auto 0 0;
-  color: var(--text);
-}
-
 .game-loading-progress span {
   transition: width 100ms linear;
 }

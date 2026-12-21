@@ -21,6 +21,13 @@ img[data-coming-soon-logo],
   visibility: hidden;
 }
 
+/* The editor's coming-soon page: the badge sits in the loading layer's column, not pinned like a library card's. */
+.game-loading-glass .game-loading-coming-soon {
+  position: static;
+  margin: auto 0 0;
+  color: var(--text);
+}
+
 /*
  * A game still being created: a hammer strikes an anvil above the badge (Kevin approved the mock, 2026-12-20, #3499).
  * The sheet is 24 frames of a 1.2 s loop, 6 across and 4 down, rendered from KayKit RPG Tools Bits (CC0).
@@ -35,7 +42,7 @@ img[data-coming-soon-logo],
     game-loading-forge-row 1.2s steps(4, jump-none) infinite;
 }
 
-.game-loading-forge + .game-loading-coming-soon {
+.game-loading-glass .game-loading-forge + .game-loading-coming-soon {
   margin-top: 8px;
 }
 
