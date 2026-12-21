@@ -3,6 +3,11 @@
   position: relative;
 }
 
+/* Hide keeps the designer mounted with its work; the editor's flex display would otherwise outrank [hidden]. */
+.ogm-controller-editor.ogm-design-mock[hidden] {
+  display: none;
+}
+
 /* Outranks the editor's `> :last-child` width rule, which the canvas is whenever nothing is selected. */
 .ogm-controller-editor.ogm-design-mock > .ogm-design-canvas {
   align-self: center;
@@ -129,9 +134,16 @@
   inset-inline-end: var(--ogm-space-2);
   z-index: 2;
   display: flex;
-  flex-direction: column;
+  /* The + comes first in tab order and its sets follow it, drawn above it. */
+  flex-direction: column-reverse;
   align-items: center;
   gap: var(--ogm-space-2);
+  pointer-events: none;
+}
+
+/* Only the + and its sets take presses; the space around them still reaches controls placed in that corner. */
+.ogm-design-add > * {
+  pointer-events: auto;
 }
 
 .ogm-glass-menu.ogm-design-add-menu {
@@ -159,11 +171,6 @@
 
 .ogm-design-list .ogm-glass-menu-item {
   gap: var(--ogm-space-3);
-}
-
-.ogm-design-list .ogm-glass-menu-item[aria-pressed='true'] {
-  outline: 2px solid var(--ogm-role-focus);
-  outline-offset: -2px;
 }
 
 .ogm-design-list-mark {

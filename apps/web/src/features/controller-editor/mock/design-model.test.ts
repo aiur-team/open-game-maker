@@ -97,3 +97,19 @@ it('names each placed control by type, in placing order', () => {
   const design = cloneDesign(cloneItemsFor('House of Loki'), phone);
   expect([...controlNames(design).values()]).toEqual(['Joystick 1', 'Button 1', 'Button 2', 'Button 3', 'Button 4']);
 });
+
+it('finds each migrated game by its title however it is written, and falls back for others', () => {
+  const shape = (title: string) => JSON.stringify(cloneItemsFor(title));
+  const fallback = shape('Something new');
+  const games = ['Blobs', 'Dusk Helm', 'Goblin Cellar', 'House of Loki', 'Restorebound'];
+  expect(new Set(games.map(shape)).size).toBe(5);
+  games.forEach((title) => expect(shape(title)).not.toBe(fallback));
+  expect(shape('Dusk-Helm')).toBe(shape('Dusk Helm'));
+  expect(shape('  goblin   CELLAR ')).toBe(shape('Goblin Cellar'));
+});
+
+it('renumbers the list after a control is removed', () => {
+  const design = cloneDesign(cloneItemsFor('Restorebound'), phone);
+  const trimmed = removeControl(design, design.controls[1]!.id);
+  expect([...controlNames(trimmed).values()]).toEqual(['Joystick 1', 'Button 1']);
+});

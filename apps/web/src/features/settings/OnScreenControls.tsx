@@ -82,6 +82,7 @@ export function OnScreenControls({
           material={material}
           disabled={hidden}
           value={source.id}
+          title={source.title}
           onChange={(id, title) => setSource({ id, title })}
         />
       )}
@@ -107,9 +108,10 @@ export function OnScreenControls({
   return (
     <>
       {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
-      {inputs && !hidden && designMock && (
+      {inputs && designMock && (
         <ControllerDesignMock
           key={source.id}
+          hidden={hidden}
           inputs={inputs}
           seed={source.id === CUSTOM ? [] : cloneItemsFor(source.title)}
         />

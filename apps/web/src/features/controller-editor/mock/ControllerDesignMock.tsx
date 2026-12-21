@@ -66,7 +66,16 @@ const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
  * placed button and stick is listed below the canvas; tap one there or on the canvas for its settings. Simulated:
  * the canvas is drawn here, not by the host overlay, and the design is neither saved nor played.
  */
-export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['inputs']; seed: CloneItem[] }) {
+export function ControllerDesignMock({
+  inputs,
+  seed,
+  hidden,
+}: {
+  inputs: GameManifest['inputs'];
+  seed: CloneItem[];
+  /** On-screen controls set to Hide: the designer stays mounted, so its work comes back with Show. */
+  hidden?: boolean;
+}) {
   const frame = useViewport();
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture>(undefined);
@@ -75,6 +84,12 @@ export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['i
   const [markRequest, setMarking] = useState(false);
   const [draft, setDraft] = useState<Zone>();
   const [adding, setAdding] = useState(false);
+  const addArea = useRef<HTMLDivElement>(null);
+  /* Closing the sets hands focus back to the +, so a keyboard or screen reader stays where it was. */
+  const closeAdd = () => {
+    setAdding(false);
+    addArea.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+  };
   const control = design.controls.find((item) => item.id === selected);
   const names = controlNames(design);
   /* Marking only lasts while the selected control is still a floating joystick. */
@@ -94,7 +109,7 @@ export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['i
     const next = addPreset(design, kind, 0.5, 0.5, frame);
     setDesign(next);
     select(next.controls[design.controls.length]?.id);
-    setAdding(false);
+    closeAdd();
   };
 
   const canvasDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -151,7 +166,7 @@ export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['i
 
   const ratio = frame.width / frame.height;
   return (
-    <div className="ogm-controller-editor ogm-design-mock">
+    <div className="ogm-controller-editor ogm-design-mock" hidden={hidden}>
       <div
         ref={canvas}
         className="ogm-design-canvas"
@@ -216,7 +231,21 @@ export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['i
             </svg>
           </span>
         ))}
-        <div className="ogm-design-add">
+        <div
+          ref={addArea}
+          className="ogm-design-add"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && adding) {
+              event.stopPropagation();
+              closeAdd();
+            }
+          }}
+        >
+          <GlassOrb aria-label="Add a control" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="ogm-design-plus">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </GlassOrb>
           {adding && (
             <GlassMenu label="Add a control" layout="list" className="ogm-design-add-menu">
               {PRESETS.map(({ kind, label, hint }) => (
@@ -228,16 +257,6 @@ export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['i
               ))}
             </GlassMenu>
           )}
-          <GlassOrb
-            aria-label="Add a control"
-            aria-expanded={adding}
-            pressed={adding}
-            onClick={() => setAdding(!adding)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="ogm-design-plus">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </GlassOrb>
         </div>
       </div>
       {design.controls.length > 0 && (

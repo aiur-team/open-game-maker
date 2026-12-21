@@ -42,10 +42,13 @@ const LAYOUTS: Record<string, CloneItem[]> = {
   ],
 };
 
+/* Case, accents, hyphens and spacing don't matter: "Dusk-Helm" and "dusk  helm" both find Dusk Helm. */
 const key = (title: string) =>
   title
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
 /** The layout a game's title names, or a stick and two buttons for a game the mock has no copy of. */

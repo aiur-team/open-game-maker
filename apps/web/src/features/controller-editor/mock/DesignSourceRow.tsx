@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
 import { GlassRow, GlassSelect } from '../../../components/glass';
+import { useSession } from '../../../lib/api/session';
 import { useGames } from '../../../routes/games/useGames';
 import './controller-design-mock.css';
 
@@ -12,17 +13,22 @@ export const CUSTOM = 'custom';
  */
 export function DesignSourceRow({
   value,
+  title,
   onChange,
   material,
   disabled,
 }: {
   value: string;
+  /** The chosen game's name, kept as an option if a later list no longer has it. */
+  title: string;
   onChange(value: string, title: string): void;
   material?: 'card';
   disabled?: boolean;
 }) {
   const id = useId();
-  const { data: games = [] } = useGames('player');
+  /* Signed out there is no list to ask for, and a refused request would mark the catalogue's cache as denied. */
+  const { data: session } = useSession();
+  const { data: games = [] } = useGames(session ? 'player' : undefined);
   const titled = [...new Map(games.map((game) => [game.id, game.title])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1]),
   );
@@ -43,6 +49,7 @@ export function DesignSourceRow({
         onChange={(event) => onChange(event.target.value, event.target.selectedOptions[0]?.text ?? '')}
       >
         <option value={CUSTOM}>Custom</option>
+        {value !== CUSTOM && !titled.some(([gameId]) => gameId === value) && <option value={value}>{title}</option>}
         {titled.map(([gameId, title]) => (
           <option key={gameId} value={gameId}>
             {title}
