@@ -65,13 +65,14 @@ export type FakeAiur = Pick<AiurClient, 'message' | 'progress' | 'decisions' | '
 
 function seedScopeDraft(deps: ReturnType<typeof makeDeps>, job: ChatJob): void {
   if (job.kind !== 'scope' || !job.jobId.startsWith('draft:')) return;
+  const draftId = job.jobId.slice('draft:'.length);
   const now = new Date();
   const { owner, name } = deps.config.instanceRepo;
   // The production directory resolves a draft job only while its backing draft exists.
   deps.db
     .insert(schema.gameDrafts)
     .values({
-      id: job.jobId.slice('draft:'.length),
+      id: draftId,
       creatorId: job.ownerId,
       choices: JSON.stringify({
         genre: 'Adventure',
@@ -87,6 +88,16 @@ function seedScopeDraft(deps: ReturnType<typeof makeDeps>, job: ChatJob): void {
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + DRAFT_TTL_MS).toISOString(),
+    })
+    .run();
+  deps.db
+    .insert(schema.draftBudget)
+    .values({
+      draftId,
+      userId: job.ownerId,
+      capMicroUsd: 1_000_000,
+      startedAt: now.toISOString(),
+      legacyAccounting: job.aiur !== null,
     })
     .run();
 }
