@@ -180,6 +180,16 @@ function optimisticTurn(requestId: string, message: string, attachments: ShownAt
   };
 }
 
+async function stopIfRunning(jobId: string, viewerId: string) {
+  const job = await api<MemberJob>(`/jobs/${encodeURIComponent(jobId)}`, { expectedUserId: viewerId }).catch(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status < 500) return undefined;
+      throw error;
+    },
+  );
+  if (job && !isTerminal(job.state)) await cancelJob(jobId);
+}
+
 function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
   const paths = threadPaths(gameId, branchId);
   const pending = new Map<string, { message: string; promise: Promise<void> }>();
@@ -205,20 +215,11 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
     for (const { stopJobId } of turns) {
       if (!stopJobId || stops.has(stopJobId)) continue;
       stops.add(stopJobId);
-      void stopIfRunning(stopJobId).catch((error: unknown) => {
+      void stopIfRunning(stopJobId, viewerId).catch((error: unknown) => {
         if (!(error instanceof ApiError) || error.status >= 500) stops.delete(stopJobId);
       });
     }
   });
-  async function stopIfRunning(jobId: string) {
-    const job = await api<MemberJob>(`/jobs/${encodeURIComponent(jobId)}`, { expectedUserId: viewerId }).catch(
-      (error: unknown) => {
-        if (error instanceof ApiError && error.status < 500) return undefined;
-        throw error;
-      },
-    );
-    if (job && !isTerminal(job.state)) await cancelJob(jobId);
-  }
 
   async function deliver(message: string, requestId: string, attachments: ShownAttachment[], firstSend: boolean) {
     try {
