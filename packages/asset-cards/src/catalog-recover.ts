@@ -56,7 +56,7 @@ const cameras = z
   .catch(undefined);
 const describe = z
   .object({
-    style_family: z.enum([...STYLE_FAMILY_IDS, 'photoreal', 'any']).optional(),
+    style_family: z.enum([...STYLE_FAMILY_IDS, 'simple-low-poly', 'any']).optional(),
     set: z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
@@ -123,7 +123,7 @@ const cardSchema = z.object({
       capabilities: z.array(z.string()).optional().catch(undefined),
       // Absent styles are allowed. Malformed styles leave compatibility unknown.
       styles: z
-        .array(z.enum([...STYLE_FAMILY_IDS, 'any']))
+        .array(z.enum([...STYLE_FAMILY_IDS, 'simple-low-poly', 'any']))
         .nullable()
         .default([])
         .catch(null),
