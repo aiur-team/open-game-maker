@@ -64,16 +64,17 @@ the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal
 under 32 KB/s overall) or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
 streamed by range still comes from the NUC.
 
-Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC) until the play-token Worker (#3324) serves the bucket. Then
-set it in the web build env to the Worker's https root ending in `/`, and allow the app origin to `GET` it with CORS.
+Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC). The play-token Worker (#3324) serves only build paths, so
+published builds read their blobs through `VITE_GAMES_CDN_ORIGIN` instead (below).
 
 ## Prod game frames from the CDN (#3324)
 
 Publish also uploads the frame runtime (`<sha256>.js`, the `@gm/host` frame bundle) and a static entry document
 (`<sha256>.html`) that pins the runtime by SRI, then a per-build ref `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`
 naming the build's manifest, entry and runtime and whether anyone may play it (listed, released, not a test game). The
-keys go in the build's `.ogm-cdn-frame`; GC keeps them while the build is kept. A host without the built bundle logs
-`cdn_frame_runtime_missing` and writes a ref with no entry.
+keys go in the build's `.ogm-cdn-frame`; GC keeps them while the build is kept. A host without the built bundle fails
+the publish with `cdn_frame_runtime_missing`. Publish also reads and hashes every object's local file, even when the
+store already holds it, because the Worker serves whatever a build's manifest names.
 
 The games Worker (`services/games-cdn`, on a makeopen.games subdomain, R2 binding `BUCKET`) serves:
 
@@ -87,7 +88,10 @@ secret `PLAY_TOKEN_SECRET`. A public build needs no token.
 
 The app takes this path for published builds when `VITE_GAMES_CDN_ORIGIN` is set: it gets a token, loads the entry with
 the token in the query and the bootstrap proof in the fragment, and reads hashed blobs from the build path with the
-token. Leave it unset (frames from the NUC games host) until the Worker is deployed with the bucket, secret and route.
+token. There is no NUC fallback on this path, and a build published before this change has no ref: leave it unset
+(frames from the NUC games host) until the Worker is deployed with the bucket, secret and route and every live build
+has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
+`<root><sha256>.<ext>`.
 
 ## Not built yet
 

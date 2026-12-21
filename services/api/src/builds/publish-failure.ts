@@ -49,7 +49,8 @@ export async function uploadBuildObjects(
     const { manifest } = await publishBuildObjects(target, files, join(deps.config.gamesRoot, '_a'));
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, build.gameId)).get();
     const runtimeSource = await frameRuntime(deps);
-    if (!runtimeSource) deps.log({ event: 'cdn_frame_runtime_missing', gameId: build.gameId });
+    // Without the runtime the ref has no entry and prod could not play this build: keep the old one live.
+    if (!runtimeSource) throw new CdnPublishError('frame_runtime_missing');
     await publishFrameObjects(target, files, {
       ...build,
       manifest,
@@ -60,7 +61,7 @@ export async function uploadBuildObjects(
         game.delistedAt === null &&
         game.visibility === 'listed' &&
         game.releaseState === 'released',
-      ...(runtimeSource ? { runtimeSource } : {}),
+      runtimeSource,
     });
   } catch (error) {
     throw new PublishFailure(`cdn_${error instanceof CdnPublishError ? error.code : 'upload_failed'}`);

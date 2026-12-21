@@ -1,7 +1,8 @@
 import { bindAssetFrame } from './asset-frame.js';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$/u;
-const TOKEN_TIMEOUT_MS = 15_000;
+// Under the frame binding's 10 s handshake timer, which runs until arm().
+const TOKEN_TIMEOUT_MS = 8_000;
 
 /** A play token for one build from the API (#3324), or undefined when the API refuses or fails. */
 export async function fetchPlayToken(

@@ -52,6 +52,7 @@ describe('publishing to the asset CDN', () => {
     const { deps, app } = world();
     const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
     deps.assetCdn = store;
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
     completeRun(deps);
 
     const response = await upload(app, archiveOf(builtFiles()));
@@ -76,6 +77,7 @@ describe('publishing to the asset CDN', () => {
     const { deps, app } = world();
     const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
     deps.assetCdn = store;
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
     completeRun(deps);
     const first = await upload(app, archiveOf(builtFiles()));
     expect(first.status).toBe(201);
@@ -152,5 +154,16 @@ describe('publishing the CDN game frame', () => {
       // The fixture game is private: the Worker asks for a play token.
       public: false,
     });
+  });
+
+  it('refuses the publish when the frame runtime is missing, keeping the old version live', async () => {
+    const { deps, app } = world();
+    deps.assetCdn = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    deps.frameRuntimeSource = '';
+    completeRun(deps);
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_frame_runtime_missing' });
+    expect(latestBuildId(deps)).toBeFalsy();
   });
 });

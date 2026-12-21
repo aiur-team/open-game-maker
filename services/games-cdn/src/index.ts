@@ -51,7 +51,12 @@ async function loadRef(bucket: Bucket, gameId: string, buildId: string): Promise
   if (cached) return cached;
   const object = await bucket.get(key);
   if (!object) return null;
-  const ref = JSON.parse(await object.text()) as BuildRef;
+  let ref: BuildRef;
+  try {
+    ref = JSON.parse(await object.text()) as BuildRef;
+  } catch {
+    return null;
+  }
   // A ref is only trusted for the build it names.
   if (ref.gameId !== gameId || ref.buildId !== buildId || typeof ref.manifest !== 'string') return null;
   return remember(refs, key, ref);
@@ -62,8 +67,12 @@ async function loadManifest(bucket: Bucket, key: string): Promise<ReadonlySet<st
   if (cached) return cached;
   const object = await bucket.get(key);
   if (!object) return new Set();
-  const { entries } = JSON.parse(await object.text()) as { entries: { key: string }[] };
-  return remember(manifests, key, new Set(entries.map((entry) => entry.key)));
+  try {
+    const { entries } = JSON.parse(await object.text()) as { entries: { key: string }[] };
+    return remember(manifests, key, new Set(entries.map((entry) => entry.key)));
+  } catch {
+    return new Set();
+  }
 }
 
 const refusal = (status: 403 | 404 | 405) =>
