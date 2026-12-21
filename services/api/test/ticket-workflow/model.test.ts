@@ -111,8 +111,8 @@ it('replaces the ticket model labels with the pick, and refuses one aiur does no
 
 it("keeps another maker out of the ticket's model", async () => {
   const { get, put, ticketModelWriter } = await setup(['model:claude']);
-  expect((await get(outsider)).status).toBe(403);
-  expect((await put({ backend: 'claude', model: null, effort: null }, outsider)).status).toBe(403);
+  expect((await get(outsider)).status).toBe(404);
+  expect((await put({ backend: 'claude', model: null, effort: null }, outsider)).status).toBe(404);
   expect((await get(owner, '99')).status).toBe(404);
   expect(ticketModelWriter).not.toHaveBeenCalled();
 });
