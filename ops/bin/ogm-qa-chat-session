@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Derive chat QA configuration from the shared preview and its dedicated QA Review game session.
+# Run ogm-qa-session first to renew qa.env. No account is signed in and no credentials are printed here.
+set -euo pipefail
+
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+origin=$(env -u OGM_QA_ALLOW_PUBLIC "$(dirname -- "${BASH_SOURCE[0]}")/ogm-qa-origin")
+umask 077
+# Do not race the QA session's atomic replacement of qa.env.
+exec 9> "$env_dir/qa.env.lock"
+flock -x 9
+OGM_CHAT_SETUP_ENV_DIR=$env_dir OGM_CHAT_SETUP_ORIGIN=$origin node --input-type=module - <<'NODE'
+import { randomUUID } from 'node:crypto';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+
+const dir = process.env.OGM_CHAT_SETUP_ENV_DIR;
+const origin = process.env.OGM_CHAT_SETUP_ORIGIN;
+class ConfigProblem extends Error {}
+function readEnv(file) {
+  const values = {};
+  for (const line of readFileSync(join(dir, file), 'utf8').split(/\r?\n/u)) {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/u.exec(line);
+    if (match) values[match[1]] = match[2].replace(/^"(.*)"$/u, '$1');
+  }
+  return values;
+}
+function configure() {
+  const api = readEnv('api.env');
+  const web = readEnv('web.env');
+  const qa = readEnv('qa.env');
+  const url = new URL(origin);
+  const host = url.hostname.toLowerCase().replace(/\.+$/u, '');
+  const publicOrigins = [web.OGM_PUBLIC_APP_ORIGIN, ...(web.OGM_APP_ALIAS_ORIGINS ?? '').split(/\s+/u)];
+  const publicHost = publicOrigins.some((value) =>
+    value && URL.canParse(value) && new URL(value).hostname.toLowerCase().replace(/\.+$/u, '') === host,
+  );
+  if (url.protocol !== 'https:' || publicHost || /(^|\.)(makeopen\.games|netlify\.app)$/u.test(host))
+    throw new ConfigProblem('a private HTTPS preview is required');
+  if (!api.OGM_APP_ORIGIN || !URL.canParse(api.OGM_APP_ORIGIN))
+    throw new ConfigProblem('set OGM_APP_ORIGIN in api.env');
+  const expectedEmail = `qa-health-maker@${new URL(api.OGM_APP_ORIGIN).hostname}`;
+  if (
+    qa.OGM_QA_EMAIL !== expectedEmail ||
+    !/^g_[A-Za-z0-9_-]+$/u.test(qa.OGM_QA_GAME_ID ?? '') ||
+    !qa.OGM_QA_SESSION_COOKIE_NAME ||
+    !qa.OGM_QA_SESSION_COOKIE ||
+    !(Date.parse(qa.OGM_QA_SESSION_EXPIRES) > Date.now())
+  ) throw new ConfigProblem('renew the fixed QA maker session with ogm-qa-session');
+  const data = (api.OGM_DATA_DIR ?? '').replace(/^~(?=\/|$)/u, () => homedir());
+  if (!isAbsolute(data)) throw new ConfigProblem('set an absolute OGM_DATA_DIR in api.env');
+  const repo = api.OGM_INSTANCE_REPO ?? '';
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]+$/u.test(repo) || /\/\.{1,2}$/u.test(repo))
+    throw new ConfigProblem('set OGM_INSTANCE_REPO in api.env');
+  // QA Review is provisioned in the instance repository, just like other test games (#3546).
+  const fields = {
+    OGM_QA_CHAT_ORIGIN: origin,
+    OGM_QA_CHAT_DB: join(data, 'ogm.sqlite3'),
+    OGM_QA_CHAT_REPOS: repo,
+    OGM_QA_EMAIL: qa.OGM_QA_EMAIL,
+    OGM_QA_GAME_ID: qa.OGM_QA_GAME_ID,
+    OGM_QA_SESSION_COOKIE_NAME: qa.OGM_QA_SESSION_COOKIE_NAME,
+    OGM_QA_SESSION_COOKIE: qa.OGM_QA_SESSION_COOKIE,
+    OGM_QA_SESSION_EXPIRES: qa.OGM_QA_SESSION_EXPIRES,
+  };
+  const out = join(dir, 'qa-chat.env');
+  const tmp = `${out}.tmp-${randomUUID()}`;
+  try {
+    const bytes = Object.entries(fields).map(([key, value]) => `${key}=${value}\n`).join('');
+    writeFileSync(tmp, bytes, { mode: 0o600, flag: 'wx' });
+    renameSync(tmp, out);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+try {
+  configure();
+  console.log('qa-chat.env refreshed from the QA maker session');
+} catch (error) {
+  // System exceptions can include paths or other environment data. Only our own checks are reported.
+  const message = error instanceof ConfigProblem ? error.message : 'could not read or write QA configuration';
+  console.error(`ogm-qa-chat-session: ${message}`);
+  process.exitCode = 1;
+}
+NODE
