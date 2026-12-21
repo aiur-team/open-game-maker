@@ -502,6 +502,7 @@
   width: min(280px, calc(100% - 16px));
   max-height: calc(100% - 16px);
   padding: 12px;
+  overflow-y: auto;
 }
 .asset-browser-review-dialog.ogm-dialog > h2 {
   padding: 0;

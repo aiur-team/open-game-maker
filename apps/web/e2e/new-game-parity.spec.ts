@@ -106,7 +106,15 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   await wizard.click();
   await page.getByRole('button', { name: 'Review Knight', exact: true }).click();
   await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Knight' });
+  await dialog.getByRole('textbox', { name: 'Note' }).fill('Keep this knight');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dialog.locator('.asset-browser-review-note')).toBeInViewport({ ratio: 1 });
+  const done = dialog.getByRole('button', { name: 'Done', exact: true });
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await done.click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: /Review Knight, thumbs up/ })).toBeVisible();
   await expect(wizard).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('group', { name: 'Asset selection' })).toContainText('1 selected');
@@ -115,8 +123,9 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   const totals = page.getByRole('group', { name: 'Asset reviews' });
   await expect(totals).toBeInViewport();
   const totalsBox = (await totals.boundingBox())!;
+  const browserBox = (await page.locator('.glass-asset-browser').boundingBox())!;
   expect(totalsBox.width).toBeLessThan(195);
-  expect(totalsBox.x).toBeLessThanOrEqual(24);
+  expect(totalsBox.x).toBeLessThanOrEqual(browserBox.x + 20);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await page.getByRole('button', { name: 'Review Rain', exact: true }).click();

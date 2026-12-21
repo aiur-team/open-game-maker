@@ -39,6 +39,7 @@ export function AssetBrowserReviewDialog({
       const rightEdge = Math.min(window.innerWidth, frame?.right ?? window.innerWidth) - 8;
       const topEdge = Math.max(8, frame?.top ?? 0);
       const bottomEdge = Math.min(window.innerHeight, frame?.bottom ?? window.innerHeight) - 8;
+      dialog.style.maxHeight = `${Math.max(0, bottomEdge - topEdge)}px`;
       const height = dialog.offsetHeight;
       const below = button.bottom + 6;
       const top = below + height <= bottomEdge ? below : button.top - height - 6;
