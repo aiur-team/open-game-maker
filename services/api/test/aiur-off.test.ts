@@ -4,6 +4,8 @@ import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aiurEndpoint, aiurFleet, startAiurLoops } from '../src/app/aiur-loops.js';
+import { createApp } from '../src/app/app.js';
+import buildOrder, { prefix as buildOrderPrefix } from '../src/build-order/routes.js';
 import { providerReadings } from '../src/energy/providers.js';
 import { hostProviderReadings } from '../src/energy/usage-watch.js';
 import { executorNotifyTick } from '../src/executor-thread/notify-loop.js';
@@ -86,6 +88,36 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     const { app } = await makeApp(offDeps());
     const view = await app.request('/api/v1/energy/agent-defaults', { headers: asUser(ids.owner) });
     expect([view.status, await view.json()]).toEqual([200, { value: null, options: null, source: 'off' }]);
+  });
+
+  it('a game with tickets has an empty build order while aiur is off', async () => {
+    const deps = offDeps();
+    const tracker = vi.fn(async () => ({
+      stale: false,
+      tickets: [
+        {
+          ticket: '12',
+          title: 'Bigger blobs',
+          labels: ['game:blobs', 'agent:todo'],
+          closedAt: null,
+          updatedAt: AT,
+          outcome: '',
+          url: 'https://github.com/fixture/blobs/issues/12',
+        },
+      ],
+    }));
+    deps.registry.trackerTickets = tracker;
+    const app = createApp(deps).route(buildOrderPrefix, buildOrder);
+    const url = `/api/v1/games/${ids.game}/build-order`;
+    expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(404);
+    const response = await app.request(url, { headers: asUser(ids.owner) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ features: [], source: 'off' });
+    const detail = await app.request(`${url}/blobs`, { headers: asUser(ids.owner) });
+    expect([detail.status, await detail.json()]).toEqual([404, { error: 'build_order_not_found' }]);
+    expect(tracker).not.toHaveBeenCalled();
+    expect(deps.aiurClientForGame).not.toHaveBeenCalled();
   });
 
   // The workers list mixes the tracker (GitHub) half with the aiur half: the aiur half is absent, not an outage.

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 // Kevin's iPhone showed only + and the field here: the design's composer also has Dictate and Talk live (#2964).
@@ -48,9 +49,9 @@ it('gives a chat with no live build the designed composer: Dictate, Talk live an
   expectNoStandingSoundControl();
 });
 
-// Sharing one `voice-edit:` key would fold the second request into the first one's job.
-it('admits each request from a finished build’s chat as its own job', async () => {
-  api.mockResolvedValue({ jobId: 'j_new', state: 'admitted' });
+it('does not admit a request or open live voice for a finished build when private chat is off', async () => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '0');
+  api.mockClear();
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -60,13 +61,6 @@ it('admits each request from a finished build’s chat as its own job', async ()
   );
   const composer = await waitFor(() => document.querySelector('aiur-composer') as ComposerElement);
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
-  for (const text of ['Add a boss', 'Change the music']) {
-    composer.value = text;
-    await act(async () => composer.send());
-  }
-  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
-  const [first, second] = api.mock.calls.map(
-    ([, init]) => (init as { json: { idempotencyKey: string } }).json.idempotencyKey,
-  );
-  expect(second).not.toBe(first);
+  await expect(composer.onSend!('Add a boss', [])).rejects.toThrow();
+  expect(api).not.toHaveBeenCalled();
 });
