@@ -1,0 +1,242 @@
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -3,5 +3,5 @@
+ # Usage: og-local-ci.sh <pr>. Prints "exit=<n> og-ci <pr>" as its last line.
+ set -uo pipefail
+-P=$1; OG=$HOME/games/open-games; W=$HOME/.aiur/w/og-ci-$P
++P=$1; OG=$HOME/games/open-games; W=$HOME/.cache/og-ci/og-ci-$P   # outside ~/.aiur/w: a daemon restart without --keep-agents TERMs every process whose cwd is under the workspace root (aiur reap_workspace_agents); og-merge 1395 died exit 143 at 21:09Z 2026-12-03
+ GH=(-c 'credential.helper=!gh auth git-credential'); U=https://github.com/its-everdred/Open-Games
+ # Batch mode (og-batch.sh): OG_CI_TREE is a worktree the caller already built (main + the batch's PRs merged in order) and
+@@ -11,7 +11,19 @@
+ git -C "$OG" "${GH[@]}" fetch -q $U "+refs/pull/$P/head:refs/remotes/pr/$P" "+main:refs/remotes/og/main" || { echo "exit=2 og-ci $P"; exit 2; }
+ rm -rf "$W"; git -C "$OG" worktree prune; git -C "$OG" worktree add -q --detach "$W" "pr/$P" || { echo "exit=2 og-ci $P"; exit 2; }
+-want=$(gh pr view $P -R its-everdred/open-games --json headRefOid -q .headRefOid); [ "$(git -C "$W" rev-parse HEAD)" = "$want" ] || { echo "stale pr ref; retry"; git -C "$OG" worktree remove --force "$W"; echo "exit=3 og-ci $P"; exit 3; }
++# Check the PR head before dependency install. Batch mode already checked each PR separately.
++pr_info=$(gh pr view "$P" -R its-everdred/open-games --json headRefOid,headRefName -q '[.headRefOid,.headRefName]|@tsv') || {
++  git -C "$OG" worktree remove --force "$W"; echo "PR head unavailable; retry"; echo "exit=2 og-ci $P"; exit 2
++}
++IFS=$'\t' read -r want pr_branch <<< "$pr_info"
++if [ "$(git -C "$W" rev-parse HEAD)" != "$want" ]; then
++  git -C "$OG" worktree remove --force "$W"; echo "stale pr ref; retry"; echo "exit=3 og-ci $P"; exit 3
++fi
+ git -C "$W" -c user.name=ci -c user.email=ci@local merge -q --no-edit og/main >/dev/null 2>&1 || { echo "conflicts with main"; git -C "$OG" worktree remove --force "$W"; echo "exit=4 og-ci $P"; exit 4; }   # test what GitHub would merge
+ base=$(git -C "$W" rev-parse og/main)
++"$(dirname "$(readlink -f "$0")")/og-release-note-guard.sh" "$W" "$base" "$(git -C "$W" rev-parse HEAD)" "$pr_branch"; note_rc=$?   # core #3409
++if [ "$note_rc" != 0 ]; then
++  git -C "$OG" worktree remove --force "$W"
++  echo "exit=$note_rc og-ci $P"; exit "$note_rc"
++fi
+ echo "$want" > "$(dirname "$(readlink -f "$0")")/.og-ci-$P.sha"   # og-merge merges only this tested head (2026-11-13)
+ fi
+@@ -31,9 +43,11 @@
+ run_step(){ # <game> <step>
+   local g=$1 s=$2 log=/tmp/og-ci-$P-$g-$s.log
+-  echo "== $g $s"; pnpm --filter "./games/$g" --if-present run "$s" > "$log" 2>&1 && { tail -3 "$log"; return 0; }
++  echo "== $g $s $(date -u +%TZ) load $(cut -d' ' -f1 /proc/loadavg)"; pnpm --filter "./games/$g" --if-present run "$s" > "$log" 2>&1 && { tail -3 "$log"; return 0; }
+   # Timing tests flake under host load (2026-11-19): retry the test step once, for this game only.
+   if [ "$s" = test ]; then echo "== $g test failed; retrying once (load $(cut -d' ' -f1 /proc/loadavg))"; grep -aE 'FAIL ' "$log" | head -5
+     pnpm --filter "./games/$g" --if-present run "$s" > "$log" 2>&1 && { tail -3 "$log"; return 0; }; fi
+   tail -25 "$log"; echo "== $g $s FAILED"; return 1; }
++# core #2407: review media committed under games/*/review/ fails the release gate after the merge; fail CI instead.
++if [ $r = 0 ]; then "$(dirname "$(readlink -f "$0")")/og-review-media-guard.sh" "$W" "$base" HEAD || r=1; fi
+ if [ $r = 0 ]; then
+   [ -n "$mine" ] || echo "no affected games: nothing to run"
+@@ -41,5 +55,20 @@
+     for s in typecheck test build; do run_step "$g" "$s" || { r=1; break; }; done; done
+ fi
+-# Blank-build gate (core #776/#779): every game whose build made a dist must boot to a non-blank, ready frame. Skipped until the vendored gm has `check boot`.
+-if [ $r = 0 ]; then for d in "$W"/games/*/dist; do g=$(dirname "$d"); [ -x "$g/node_modules/.bin/gm" ] || continue; grep -rqs "check boot\|'boot'" "$g/node_modules/@ogm/gm-cli/dist/commands/check" 2>/dev/null || { echo "gm check boot not vendored yet: skipped $(basename "$g")"; continue; }; echo "== boot $(basename "$g")"; (cd "$g" && ./node_modules/.bin/gm check boot --dist dist) > /tmp/og-ci-$P-boot.log 2>&1 || r=1; tail -8 /tmp/og-ci-$P-boot.log; done; fi
++# Approved rounds are compared against the prospective merge build and decisions at the trusted base.
++if [ $r = 0 ]; then
++  approval_gm="$HOME/ogm-stack/packages/gm-cli/dist/index.js"
++  if [ ! -f "${approval_gm%/index.js}/commands/check/approved-state.js" ]; then
++    echo "== approved-state: stack CLI needs rebuilding"
++    r=1
++  else
++    for g in $mine; do
++      (cd "$W" && node "$approval_gm" check approved-state --game "$g" --base "$base" --ci-built) || r=1
++    done
++  fi
++fi
++
++# Design-parity gate (core #2064): a screen with an approved design source that this PR touches must match its design. PRs that touch none run nothing extra.
++if [ $r = 0 ]; then bash "$(dirname "$(readlink -f "$0")")/og-design-parity.sh" "$W" "$base" "$P" $mine || r=1; fi
++# Blank-build gate (core #776/#779; og-boot-skip.tsv lists games skipped until core#2070, c34 2026-12-05): every game whose build made a dist must boot to a non-blank, ready frame. Skipped until the vendored gm has `check boot`.
++if [ $r = 0 ]; then for d in "$W"/games/*/dist; do g=$(dirname "$d"); [ -x "$g/node_modules/.bin/gm" ] || continue; grep -rqs "check boot\|'boot'" "$g/node_modules/@ogm/gm-cli/dist/commands/check" 2>/dev/null || { echo "gm check boot not vendored yet: skipped $(basename "$g")"; continue; }; sk=$(awk -F'\t' -v g="$(basename "$g")" '$1==g{print $2}' "$(dirname "$(readlink -f "$0")")/og-boot-skip.tsv" 2>/dev/null); [ -n "$sk" ] && { echo "boot skipped for $(basename "$g"): known gate false failure, $sk"; continue; }; echo "== boot $(basename "$g")"; (cd "$g" && ./node_modules/.bin/gm check boot --dist dist) > /tmp/og-ci-$P-boot.log 2>&1 || r=1; tail -8 /tmp/og-ci-$P-boot.log; done; fi
+ cd /; [ -n "${OG_CI_TREE:-}" ] || git -C "$OG" worktree remove --force "$W"; echo "exit=$r og-ci $P"; exit $r
+--- og-batch.sh
++++ og-batch.sh
+@@ -13,5 +13,7 @@
+ #     together only when they touch different games and no shared files; otherwise the later one retries on the new main.
+ #     Tickets close as og-merge.sh closed them, then each touched game publishes once for the whole batch.
+-# Holds .og-merge.lock for the whole batch: hand og-merge.sh runs and auto-update's core-bump deferral key off it.
++# Holds .og-merge.lock until its merges are done, then releases it before publishing (as og-merge.sh does since 12-02): a batch's
++# publishes (Dusk Helm ~35 min each) deferred core bump #1351 three times on 2026-12-03. host-steps starts no new batch while this
++# og-batch process runs, so the freed lock goes to a waiting bump. Publishes queue on .og-publish.lock.
+ # Logs: stdout (host-steps sends it to og-merge-batch-<id>.log) carries the "exit=<n> og-publish <slug>" lines prod-freshness.py reads.
+ # Each PR's og-merge-<pr>.log gets an appended section ending "exit=<n> og-merge <pr>":
+@@ -34,5 +36,5 @@
+   [ "$r" = 2 ] || echo "merge:$P@${SHA[$P]}" >> "$DONE"
+   echo "exit=$r og-merge $P" >> "$D/og-merge-$P.log"; echo "exit=$r host-steps merge $P" >> "$D/host-steps.log"; echo "#$P: exit=$r"; }
+-cleanup(){ cd /; for w in "$HOME"/.aiur/w/og-ci-b"$ID"-*; do [ -d "$w" ] && git -C "$OG" worktree remove --force "$w" 2>/dev/null; done; git -C "$OG" worktree prune; rm -rf "$T" /tmp/og-ci-"$ID"-*; }
++cleanup(){ cd /; for w in "$HOME"/.cache/og-ci/og-ci-b"$ID"-*; do [ -d "$w" ] && git -C "$OG" worktree remove --force "$w" 2>/dev/null; done; git -C "$OG" worktree prune; rm -rf "$T" /tmp/og-ci-"$ID"-*; }
+ trap cleanup EXIT
+
+@@ -43,5 +45,5 @@
+
+ # 1. Head check, then merge in order onto main.
+-W0=$HOME/.aiur/w/og-ci-b$ID-0; git -C "$OG" worktree prune; git -C "$OG" worktree add -q --detach "$W0" "$BASE" || { for P in "${order[@]}"; do fin "$P" 2; done; exit 2; }
++W0=$HOME/.cache/og-ci/og-ci-b$ID-0; git -C "$OG" worktree prune; git -C "$OG" worktree add -q --detach "$W0" "$BASE" || { for P in "${order[@]}"; do fin "$P" 2; done; exit 2; }
+ inb=()
+ for P in "${order[@]}"; do
+@@ -54,5 +56,39 @@
+     plog "$P" "selection failed; retry"; fin "$P" 2; continue
+   fi
+-  if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then inb+=("$P"); continue; fi
++  # core #2407: review media in a game folder fails the release gate after the merge; refuse it here, before it costs the batch a bisect.
++  rm_out=$("$D/og-review-media-guard.sh" "$OG" "$merge_base" "${SHA[$P]}"); rm_rc=$?
++  if [ $rm_rc = 2 ]; then plog "$P" "review-media check failed to read the diff; retry"; fin "$P" 2; continue; fi
++  if [ $rm_rc != 0 ]; then echo "$rm_out" >> "$D/og-merge-$P.log"; plog "$P" "review media committed under games/*/review/; not merged"
++    ct=$(ticket "$P")
++    if [ -n "$ct" ]; then
++      timeout 60 gh issue view "$ct" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null | grep -q true || "$D/og-rework.sh" "$ct" "Your PR #$P commits review media into the game folder, which the release gate refuses at publish (it would block every publish of the game). Move these files to assets-local/review/<game>/, link them from the PR, remove them from the branch with git rm --cached, push, and mark the PR ready: $(echo "$rm_out" | sed -n 's/^== review-media FAIL \([^ ]*\) .*/\1/p' | head -8 | xargs)"
++    fi
++    fin "$P" 1; continue; fi
++  candidate_base=$(git -C "$W0" rev-parse HEAD) || { fin "$P" 2; continue; }
++  if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then
++    # core #3409: the PR must classify its own diff. Bisection may remove earlier PRs with the same edits.
++    note_out=$("$D/og-release-note-guard.sh" "$OG" "$merge_base" "${SHA[$P]}" "${BR[$P]}"); note_rc=$?
++    if [ "$note_rc" = 0 ] && [ -z "$note_out" ] && [ "$candidate_base" != "$merge_base" ]; then
++      # An identical note already on main or in the batch cannot classify new changes.
++      note_out=$("$D/og-release-note-guard.sh" "$W0" "$candidate_base" "$(git -C "$W0" rev-parse HEAD)" "${BR[$P]}"); note_rc=$?
++    fi
++    if [ "$note_rc" = 0 ]; then plog "$P" "${note_out:-release note check passed}"; inb+=("$P"); continue; fi
++    if ! git -C "$W0" reset --hard "$candidate_base" >/dev/null; then
++      for Q in "${order[@]}"; do fin "$Q" 2; done
++      exit 2
++    fi
++    plog "$P" "$note_out"
++    if [ "$note_rc" != 1 ]; then plog "$P" "release note check unavailable; retry"; fin "$P" 2; continue; fi
++    plog "$P" "release note check failed; PR blocked before merge"
++    ct=$(ticket "$P")
++    if [ -n "$ct" ]; then
++      current=$(timeout 60 gh pr view "$P" -R "$R" --json headRefOid -q .headRefOid 2>/dev/null) || { fin "$P" 2; continue; }
++      if [ "$current" != "${SHA[$P]}" ]; then fin "$P" 5; continue; fi
++      held=$(timeout 60 gh issue view "$ct" -R "$R" --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null) || { fin "$P" 2; continue; }
++      if [ "$held" = false ]; then "$D/og-rework.sh" "$ct" "PR #$P failed the release note check. $note_out" || { fin "$P" 2; continue; }; fi
++    elif [ -n "${HS_ATTENTION:-}" ]; then echo "- $(date -u +%H:%MZ) og-batch: PR #$P (${BR[$P]}, no ticket to rework) held at ${SHA[$P]:0:9} by the release note check: $(head -1 <<< "$note_out")" >> "$HS_ATTENTION"
++    fi
++    fin "$P" 1; continue
++  fi
+   git -C "$W0" merge --abort 2>/dev/null
+   if git -C "$OG" merge-tree --write-tree "$BASE" "${SHA[$P]}" >/dev/null 2>&1; then plog "$P" "conflicts with an earlier PR of this batch; next batch"; fin "$P" 2; continue; fi
+@@ -60,5 +96,5 @@
+   ct=$(ticket "$P")
+   if [ -n "$ct" ] && ! grep -qx "conflict:$P@${SHA[$P]}" "$DONE"; then echo "conflict:$P@${SHA[$P]}" >> "$DONE"
+-    timeout 60 gh issue view "$ct" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked")' 2>/dev/null | grep -q true || "$D/og-rework.sh" "$ct" "Your PR #$P conflicts with main at ${SHA[$P]:0:9}. Merge origin/main into the branch, resolve the conflicts, rerun your game's typecheck, test and build, push, and mark the PR ready; it merges and publishes on green."
++    timeout 60 gh issue view "$ct" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null | grep -q true || "$D/og-rework.sh" "$ct" "Your PR #$P conflicts with main at ${SHA[$P]:0:9}. Merge origin/main into the branch, resolve the conflicts, rerun your game's typecheck, test and build, push, and mark the PR ready; it merges and publishes on green."
+   fi
+   fin "$P" 4
+@@ -68,5 +104,5 @@
+ # 2-3. CI on the whole set, then bisect red sets in halves. A set is a space-separated PR list; set k's tree is og-ci-b<id>-<k>.
+ build(){ # <k> <prs...>: worktree of main + these PRs in order; set 0 is the one built above
+-  local k=$1 w=$HOME/.aiur/w/og-ci-b$ID-$1 P; shift; [ "$k" = 0 ] && return 0
++  local k=$1 w=$HOME/.cache/og-ci/og-ci-b$ID-$1 P; shift; [ "$k" = 0 ] && return 0
+   git -C "$OG" worktree add -q --detach "$w" "$BASE" || return 1
+   for P in "$@"; do git -C "$w" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1 || { git -C "$w" merge --abort 2>/dev/null; return 1; }; done; }
+@@ -80,10 +116,10 @@
+     echo "$set" > "$T/$k.set"
+     echo "$(date -u +%FT%TZ) CI set $k [$set] (parallel $par, load $(cut -d' ' -f1 /proc/loadavg))"
+-    ( cd /; OG_CI_TREE=$HOME/.aiur/w/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
++    ( cd /; OG_CI_PRS="$set" OG_CI_TREE=$HOME/.cache/og-ci/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
+     labels+=("$k"); pids+=($!)
+   done
+   for p in "${pids[@]}"; do wait "$p"; done
+   for k2 in "${labels[@]}"; do
+-    set=$(cat "$T/$k2.set"); rc=$(cat "$T/$k2.rc" 2>/dev/null || echo 143); w=$HOME/.aiur/w/og-ci-b$ID-$k2
++    set=$(cat "$T/$k2.set"); rc=$(cat "$T/$k2.rc" 2>/dev/null || echo 143); w=$HOME/.cache/og-ci/og-ci-b$ID-$k2
+     git -C "$w" diff --name-only "$BASE" HEAD > "$T/$k2.files" 2>/dev/null
+     if ! NODE_PATH="$HOME/ogm-stack/packages/gm-cli/node_modules" node "$D/og-affected-games.ts" "$w" "$BASE" HEAD > "$T/$k2.selection"; then
+@@ -104,5 +140,7 @@
+         elif [ -n "$t" ] && [ "$(timeout 60 gh pr view "$P" -R $R --json state -q .state 2>/dev/null)" = OPEN ]; then
+           why=$(cat "$T/$k2.log" /tmp/og-ci-"$ID-$k2"-*.log 2>/dev/null | grep -aE ' FAIL |Error|error TS|✗|×|exit=[1-9]' | grep -av console | head -12 | cut -c1-220)
+-          "$D/og-rework.sh" "$t" "Local CI red at ${SHA[$P]:0:9} on main ${BASE:0:9} (executor/og-merge-$P.log): $why -- fix it, run the game's whole suite (pnpm --filter @game/<game> test) and its production build, then mark the PR ready again; it merges and publishes automatically on green."
++          # c35 2026-12-06: a held ticket (agent:paused or hold:*) is not reworked: og#1410, paused behind core#2110's parity harness gap, was resumed by this rework at ~09:48Z.
++          if timeout 60 gh issue view "$t" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null | grep -qx true; then echo "#$P: red, but ticket #$t is paused or on hold; not reworked"
++          else "$D/og-rework.sh" "$t" "Local CI red at ${SHA[$P]:0:9} on main ${BASE:0:9} (executor/og-merge-$P.log): $why -- fix it, run the game's whole suite (pnpm --filter @game/<game> test) and its production build, then mark the PR ready again; it merges and publishes automatically on green."; fi
+         fi
+         fin "$P" 1
+@@ -128,11 +166,24 @@
+   git -C "$OG" fetch -q origin 2>/dev/null   # the API rev-parses the merge sha in this checkout and 500s until it is fetched (#276/#413/#410, 2026-11-14)
+   for i in 1 2 3 4 5 6; do v=$(cd "$HOME/ogm-stack" && node packages/gm-cli/dist/index.js review close-check "$g" "$1" "$s" 2>>"$D/og-merge-$P.closecheck.log" | tail -1); [ -n "$v" ] && break; sleep 30; done; echo "$v"; }
+-merged=(); pubg=""
++prfiles(){ git -C "$OG" diff --name-only "$(git -C "$OG" merge-base "$BASE" "${SHA[$1]}")" "${SHA[$1]}" 2>/dev/null | sort -u; }
++indep(){ # <moved pr> <set>: true when the PR changed no shared files and no later PR of the set touches its files
++  local M=$1 Q after="" mf; [ "$(sed -n '1p' "$T/pr-$M.selection" 2>/dev/null)" = 0 ] || return 1
++  mf=$(prfiles "$M"); [ -n "$mf" ] || return 1
++  for Q in $(cat "$T/$2.set"); do [ "$Q" = "$M" ] && { after=1; continue; }; [ -n "$after" ] || continue
++    [ -z "$(comm -12 <(echo "$mf") <(prfiles "$Q"))" ] || return 1; done; return 0; }
++merged=(); pubg=""; pubfail=""
+ for g in "${chosen[@]}"; do stop=""
+   for P in $(cat "$T/$g.set"); do
+     [ -n "$stop" ] && { plog "$P" "an earlier PR of its tested set did not merge; retries next batch"; fin "$P" 2; continue; }
++    # Merged before this batch's CI gated it: the automerge sweep merged #1372 41 s into its batch (12-03, games-ops c22); fail loud.
++    ms=$(timeout 60 gh pr view "$P" -R $R --json state,mergedAt -q '"\(.state) \(.mergedAt)"' 2>/dev/null)
++    if [ "${ms%% *}" = MERGED ]; then plog "$P" "already merged outside og-batch at ${ms#* }: not gated by this batch"
++      [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) og-batch: PR #$P was merged outside og-batch at ${ms#* } (not gated by its batch CI); find the merger" >> "$HS_ATTENTION"; fi
+     if ! gh pr merge "$P" --merge --match-head-commit "${SHA[$P]}" -R $R >> "$D/og-merge-$P.log" 2>&1; then
+       want=$(timeout 60 gh pr view "$P" -R $R --json headRefOid -q .headRefOid 2>/dev/null)
+       if [ -n "$want" ] && [ "$want" != "${SHA[$P]}" ]; then plog "$P" "merge refused: head moved to ${want:0:9}"; fin "$P" 5
++        # c34 2026-12-05: a head move drops only this PR when it is independent of the rest of its tested set (no shared-file
++        # selection, no file in common); 154014Z merged nothing of a green [1462 1464 1465] after #1462 moved mid-run.
++        indep $P "$g" && { plog "$P" "the rest of its tested set touches none of its files; they still merge"; continue; }
+       else plog "$P" "merge refused at an unmoved head (conflict with a PR merged just before, or GitHub); retries next batch"; fin "$P" 2; fi
+       stop=1; continue; fi
+@@ -146,4 +197,5 @@
+   done
+ done
++exec 9>&-; echo "$(date -u +%FT%TZ) og-batch $ID: merges done; merge lock released before publishing"
+ # Publish the union of tested selections for sets that actually merged.
+ for P in "${merged[@]}"; do
+@@ -152,11 +204,22 @@
+ done
+ echo "selection: publish games=[$(echo "$pubg" | xargs)]"
++# core #2407: publish at the batch's last merge commit (it contains the earlier ones); og-publish.sh fetches until main has it.
++if [ ${#merged[@]} -gt 0 ]; then export OG_PUBLISH_SHA=$(timeout 60 gh pr view "${merged[-1]}" -R $R --json mergeCommit -q .mergeCommit.oid 2>/dev/null)
++  [ -n "$OG_PUBLISH_SHA" ] && echo "publish at merge ${OG_PUBLISH_SHA:0:9} or later" || echo "merge commit of #${merged[-1]} unknown: publishing whatever main is"; fi
+ # Every touched game publishes, deletions included: #948 (gm.manifest.json +0 -4) left Blobs unpublished for 5 h under select(.additions>0) (2026-11-23).
+ # Merged games go to prod at once (Kevin 2026-11-13), each game once per batch; a publish failure is reported, the merges stand.
+-for g in $pubg; do for try in 1 2 3; do o=$("$D/og-publish.sh" "$g" 2>&1 | tail -3); echo "$o" | tail -2; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done   # retry a dropped connection only (2026-11-16; enforced 2026-11-29)
+-  for P in "${merged[@]}"; do echo "publish $g: $(echo "$o" | tail -1 | sed 's/^exit=/rc=/') (og-merge-batch-$ID.log)" >> "$D/og-merge-$P.log"; done; done
++. "$D/og-publish-parallel.sh"   # core#1940: up to two games publish at once (ops/patches/og-parallel-publish.patch, merged with the c28 pubfail hold)
++og_publish_one() {
++  local g=$1 try pl o P
++  for try in 1 2 3; do pl=$(mktemp "$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log"); "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done
++  echo "$o" | grep -q "exit=0 og-publish" || echo "$g" >> "$T/pubfail"
++  for P in "${merged[@]}"; do echo "publish $g: $(echo "$o" | tail -1 | sed 's/^exit=/rc=/') (og-merge-batch-$ID.log)" >> "$D/og-merge-$P.log"; done
++}
++read -r -a publish_games <<< "$(echo "$pubg" | xargs)"
++og_publish_parallel "${publish_games[@]}"
++[ -s "$T/pubfail" ] && pubfail=" $(xargs < "$T/pubfail")"   # og#1389 18:48Z: a red publish still sent "merged and published, post the round" (ops c28); a file, since each publish runs in a subshell
+ # A merged round Kevin hasn't approved left its ticket open with no new round for him (#42, #836, 2026-11-22): ask for the review round.
+ for P in "${merged[@]}"; do rt=${RT[$P]:-}
+-  [ -n "$rt" ] && ! gh issue view "$rt" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked")' | grep -q true && "$D/decide.sh" og "$rt" "Executor: PR #$P merged and published. Post the review round for Kevin now from the live build: phone clip or stills, one line on what changed, known limitations, 3-6 decisions (only an Approve / Needs changes confirmation if Kevin supplied the asset himself). If a round for this head is already on his page, do nothing. Stay open for his verdict." 2>&1 | tail -1
++  [ -n "$rt" ] && ! gh issue view "$rt" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked")' | grep -q true && { [ -n "${pubfail:-}" ] && { echo "round request for #$rt held: publish failed for$pubfail"; [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) og-batch $ID: PR #$P merged but publish failed for$pubfail; republish, then ask #$rt for its round" >> "$HS_ATTENTION"; true; } || "$D/decide.sh" og "$rt" "Executor: PR #$P merged and published. Post the review round for Kevin now from the live build: phone clip or stills, one line on what changed, known limitations, 3-6 decisions (only an Approve / Needs changes confirmation if Kevin supplied the asset himself). If a round for this head is already on his page, do nothing. Stay open for his verdict." 2>&1 | tail -1; }
+   fin "$P" 0; done
+ for P in "${order[@]}"; do fin "$P" 2; done   # anything not decided above retries
+--- og-merge.sh
++++ og-merge.sh
+@@ -28,5 +28,12 @@
+ if [ $r = 0 ]; then
+   echo "selection: publish games=[$pg]"
+-  for g in $(echo "$pg" | sed '/^$/d' | sort -u); do for try in 1 2 3; do o=$("$D/og-publish.sh" "$g" 2>&1 | tail -3); echo "$o" | tail -2; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; done; fi   # retry a dropped connection only: on a client timeout the API still finishes (201 after 270-350 s, 2026-11-16) and a retry publishes a second build
++  # core #2407: publish the merge commit itself; og-publish.sh fetches until main contains it.
++  export OG_PUBLISH_SHA=$(gh pr view "$P" -R its-everdred/open-games --json mergeCommit -q .mergeCommit.oid 2>/dev/null)
++  [ -n "$OG_PUBLISH_SHA" ] && echo "publish at merge ${OG_PUBLISH_SHA:0:9} or later" || echo "merge commit unknown: publishing whatever main is"
++  . "$D/og-publish-parallel.sh"
++  og_publish_one() { local g=$1 try pl o; for try in 1 2 3; do pl=$(mktemp "$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log"); "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; }
++  mapfile -t publish_games < <(echo "$pg" | sed '/^$/d' | sort -u)
++  og_publish_parallel "${publish_games[@]}"
++fi
+ # A merged round Kevin hasn't approved left its ticket open with no new round for him (#42, #836, 2026-11-22): ask for the review round.
+ [ $r = 0 ] && [ -n "$rt" ] && ! gh issue view "$rt" -R its-everdred/open-games --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked")' | grep -q true && "$D/decide.sh" og "$rt" "Executor: PR #$P merged and published. Post the review round for Kevin now from the live build: phone clip or stills, one line on what changed, known limitations, 3-6 decisions (only an Approve / Needs changes confirmation if Kevin supplied the asset himself). If a round for this head is already on his page, do nothing. Stay open for his verdict." 2>&1 | tail -1
