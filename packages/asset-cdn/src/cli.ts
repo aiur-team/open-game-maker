@@ -6,7 +6,8 @@ import { FRAME_FILE } from './frame.js';
 import { collectObjects, DEFAULT_GRACE_DAYS, readLedger, writeLedger } from './ledger.js';
 import { CdnPublishError, MANIFEST_FILE, referencedObjects, type PlanEntry } from './publish.js';
 import { reportLines, storageReport, type Pricing, type ProviderUsage } from './report.js';
-import { cdnTargetFromEnv } from './r2.js';
+import { cdnTargetFromEnv, R2CdnTarget } from './r2.js';
+import { r2UsageFromEnv } from './r2-usage.js';
 import { FsCdnTarget, type CdnTarget } from './target.js';
 
 const HOUR_MS = 3_600_000;
@@ -146,12 +147,22 @@ async function reportCommand(values: Record<string, string | boolean | undefined
   const pricingText = (values.pricing as string | undefined) || undefined;
   const pricing = parsePricing(pricingText);
   const usagePath = values.usage as string | undefined;
-  const usage = usagePath ? (JSON.parse(await readFile(usagePath, 'utf8')) as ProviderUsage) : undefined;
+  let usage = usagePath ? (JSON.parse(await readFile(usagePath, 'utf8')) as ProviderUsage) : undefined;
   const capText = (values['cap-usd'] as string | undefined) || undefined;
   const capUsd = capText === undefined ? undefined : Number(capText);
   if (capUsd !== undefined && !Number.isFinite(capUsd)) throw new Error('--cap-usd must be a number');
   // Zero prices would keep the alarm green whatever the store costs.
   if (capUsd !== undefined && !pricingText) throw new Error('--cap-usd needs --pricing from the provider price page');
+  let usageFailed = false;
+  if (!usagePath && store instanceof R2CdnTarget) {
+    try {
+      usage = await r2UsageFromEnv(now);
+    } catch {
+      // Keep the storage estimate and budget alert available during an analytics outage.
+      console.error('ogm-asset-cdn: R2 analytics unavailable; check token permissions and connectivity');
+      usageFailed = true;
+    }
+  }
   const lines = reportLines(await storageReport({ target: store, pricing, usage, capUsd, now }));
   for (const line of lines) console.log(line);
   const attention = values.attention as string | undefined;
@@ -160,7 +171,7 @@ async function reportCommand(values: Record<string, string | boolean | undefined
     const time = now.toISOString().slice(11, 16);
     await appendFile(attention, alerts.map((line) => `- ${time}Z ${line}\n`).join(''), { mode: 0o600 });
   }
-  return 0;
+  return usageFailed ? 1 : 0;
 }
 
 export async function runAssetCdnCli(argv: string[], now = new Date()): Promise<number> {
