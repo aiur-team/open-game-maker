@@ -201,7 +201,8 @@ its budget prints as `OVERDUE`; a killed round opens no span.
 promoted fill in when the promotion work records them.
 
 `gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
-Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+Run it without `--preflight` to create two QA games at phone portrait and landscape sizes, verify their parked plan
+tickets without dispatching builds, and clean up only the games recorded by the run. It saves stills, clips and ticket receipts.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
 
 `gm qa voice-e2e --target build|executor` checks voice on the tailnet preview. The default `build` target exercises New

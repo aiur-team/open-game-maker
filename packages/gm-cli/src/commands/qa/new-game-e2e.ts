@@ -12,26 +12,10 @@ import { assertQaRepository } from '../../qa-new-game-checks.js';
 import { hostQaCleanup } from '../../qa-new-game-cleanup-host.js';
 import { qaGitHubRequest } from '../../qa-new-game-gh-request.js';
 import { QaCreateFenceClient } from '../../qa-new-game-fence.js';
-import { newGameParents } from '../../qa-new-game-github.js';
-import { readNewGameDecisionInventory } from '../../qa-new-game-decisions.js';
 import { checkNewGameQaHost, newGameQaConfig, verifyNewGameQaTarget } from '../../qa-new-game-preflight.js';
-import { runNewGameQa, type NewGameCaptureResult } from '../../qa-new-game-run.js';
-import { newGameViewport } from '../../qa-new-game-viewport.js';
-import { verifyNewGame } from '../../qa-new-game-verify.js';
-import { withBrowser } from '../../qa.js';
+import { captureNewGamePlans } from '../../qa-new-game-capture.js';
+import { runNewGameQa } from '../../qa-new-game-run.js';
 import { readEnvFile } from '../publish/index.js';
-
-const LEGACY_QA_GAMES = [
-  'g_46f6bd39-1167-4e4b-8381-ba7d80f31af1',
-  'g_e034df03-f865-417b-9b51-0b209987dc54',
-  'g_dd2c5ea5-1d9b-4a03-bfee-d4adab6f0d4a',
-  'g_291c020f-112e-4c5f-bb80-7c0098622fcb',
-  'g_e5502ee0-f570-4f91-93dc-6a47db61abb8',
-] as const;
-const VIEWPORTS = [
-  { width: 390, height: 844 },
-  { width: 844, height: 390 },
-] as const;
 
 function urls(origin: string, api: string): { origin: string; api: string } {
   const app = new URL(origin);
@@ -60,7 +44,7 @@ function urls(origin: string, api: string): { origin: string; api: string } {
 
 export const command: GmCommand = {
   name: 'qa new-game-e2e',
-  summary: 'create and clean up a QA game at phone portrait and landscape sizes',
+  summary: 'file and verify parked QA game plans at phone portrait and landscape sizes',
   usage: '[--sha <deployed sha>] [--origin <app origin>] [--api <loopback url>] [--out <dir>] [--preflight]',
   example: 'qa new-game-e2e --sha 56d3dc1a2',
   flags: {
@@ -128,7 +112,7 @@ export const command: GmCommand = {
       await fence.acquire(probe, run);
       await fence.release(probe, run);
       const result = await runNewGameQa(
-        { out, repo, run, legacyIds: LEGACY_QA_GAMES },
+        { out, repo, run },
         {
           inventory: async () => {
             const inventory = await api.games();
@@ -145,45 +129,13 @@ export const command: GmCommand = {
             await fence.release(id, cleanupRun);
           },
           release: (id, cleanupRun) => fence.release(id, cleanupRun),
-          capture: (created) =>
-            withBrowser(ctx, async (browser) => {
-              const rows: NewGameCaptureResult[] = [];
-              for (const viewport of VIEWPORTS) {
-                try {
-                  const row = await newGameViewport(browser, {
-                    origin: addresses.origin,
-                    cookie,
-                    out: captureOut,
-                    viewport,
-                    onCreated: created,
-                    verify: (page, gameId, requestId, finishedAt, still) =>
-                      verifyNewGame(
-                        page,
-                        gameId,
-                        requestId,
-                        repo,
-                        api,
-                        (r, id) => newGameParents(r, id, request),
-                        (r, slug) => readNewGameDecisionInventory(r, slug, request),
-                        finishedAt,
-                        still,
-                      ),
-                    // The durable manifest owns cleanup after the browser slot has been released.
-                    cleanup: async () => undefined,
-                  });
-                  rows.push(row);
-                } catch (error) {
-                  rows.push({
-                    viewport: `${viewport.width}x${viewport.height}`,
-                    ok: false,
-                    failures: [error instanceof Error ? error.message.split('\n')[0]! : 'browser setup failed'],
-                    stills: [],
-                    mp4: null,
-                  });
-                }
-              }
-              return rows;
-            }),
+          capture: (created, cleanCaptured) =>
+            captureNewGamePlans(
+              ctx,
+              { origin: addresses.origin, cookie, repo, out: captureOut, api, request },
+              created,
+              cleanCaptured,
+            ),
         },
       );
       const deploymentVerified = await webDeploymentSha(addresses.origin).then(

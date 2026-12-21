@@ -12,13 +12,26 @@ export type QaGameReport = {
   jobs: {
     id: string;
     kind: string;
+    complexity?: number;
     state: string;
     releasedAt: string | null;
     repo: string | null;
     issue: number | null;
+    idempotencyKey?: string | null;
+    aiurRunId?: string | null;
+    plannerBase?: { branch: string; sha: string } | null;
+    plannerRole?: string | null;
   }[];
   daemon: { status: string; repo: string } | null;
-  tickets: { jobId: string; key: string; repo: string; issue: number }[];
+  tickets: {
+    jobId: string;
+    key: string;
+    repo: string;
+    issue: number;
+    sig?: string;
+    filedAt?: string | null;
+    todoAt?: string | null;
+  }[];
   sessions: { id: string; jobId: string }[];
 };
 
@@ -43,7 +56,7 @@ export class NewGameQaApi {
     return this.get(`/internal/qa/new-games/${encodeURIComponent(gameId)}`);
   }
 
-  games(): Promise<{ games: { id: string }[]; instanceRepo: string }> {
+  games(): Promise<{ games: { id: string }[]; instanceRepo: string; plannerChildrenParked?: boolean }> {
     return this.get('/internal/qa/new-games');
   }
 
@@ -77,7 +90,7 @@ export class NewGameQaApi {
         folder,
         repo,
         jobs,
-        tickets,
+        tickets: tickets.map(({ jobId, key, repo, issue }) => ({ jobId, key, repo, issue })),
         sessions,
         remoteClean: true,
         daemonStopped: true,
