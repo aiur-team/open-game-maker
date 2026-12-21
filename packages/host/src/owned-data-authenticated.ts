@@ -1,5 +1,6 @@
 import { bindAssetFrame } from './asset-frame.js';
 import { navigateAssetFrame } from './asset-navigate.js';
+import { navigateCdnFrame } from './asset-navigate-cdn.js';
 import type { GameFrameOptions } from './frame.js';
 import { listenForOwnedData, type OwnedDataFrameLaunch } from './owned-data.js';
 
@@ -157,6 +158,20 @@ export function navigateFrameAssets(
       },
       ownedData,
     );
+  }
+  // Prod plays a published build from the CDN games origin; previews, live builds and snapshots stay on the NUC.
+  const plain =
+    options.previewTicket === undefined && options.liveTicket === undefined && options.snapshotId === undefined;
+  if (options.gamesCdnOrigin && options.build === 'published' && plain) {
+    return navigateCdnFrame(iframe, {
+      gamesCdnOrigin: options.gamesCdnOrigin,
+      appOrigin,
+      gameId: options.gameId,
+      buildId: options.buildId,
+      params: source.searchParams,
+      onProgress,
+      ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
+    });
   }
   return navigateAssetFrame(iframe, {
     gamesOrigin: source.origin,

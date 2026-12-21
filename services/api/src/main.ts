@@ -155,6 +155,7 @@ const deps: AppDeps = {
     voiceQuestionsAt: env.OGM_VOICE_QUESTIONS_AT,
     analyticsRetentionDays: env.OGM_ANALYTICS_RETENTION_DAYS,
     voiceTokenSecret: env.OGM_VOICE_TOKEN_SECRET,
+    playTokenSecret: env.OGM_PLAY_TOKEN_SECRET,
     voiceWsUrl: env.OGM_VOICE_WS_URL,
     voiceHostInternalUrl: env.OGM_VOICE_HOST_INTERNAL_URL,
     voiceInternalSecret: env.OGM_VOICE_INTERNAL_SECRET,

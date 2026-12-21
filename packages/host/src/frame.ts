@@ -40,6 +40,8 @@ type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
 export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
+  /** Prod: a published build's frame and blobs come from this CDN games origin with a play token (#3324). */
+  gamesCdnOrigin?: string;
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;

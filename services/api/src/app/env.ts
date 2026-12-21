@@ -65,6 +65,7 @@ export const apiEnvSpec = {
   OGM_VOICE_ENV_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'voice-host.env') },
   OGM_VAPID_SUBJECT: { kind: 'string' },
   OGM_VOICE_TOKEN_SECRET: { kind: 'secret', required: false },
+  OGM_PLAY_TOKEN_SECRET: { kind: 'secret', required: false },
   OGM_VOICE_WS_URL: { kind: 'string', required: false },
   OGM_VOICE_HOST_INTERNAL_URL: { kind: 'url', required: false },
   OGM_VOICE_INTERNAL_SECRET: { kind: 'secret', required: false },
@@ -104,6 +105,10 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   // The voice host's HMAC issuer refuses a shorter key, so tokens minted with one would never verify.
   if (env.OGM_VOICE_TOKEN_SECRET !== undefined && Buffer.byteLength(env.OGM_VOICE_TOKEN_SECRET) < 32) {
     throw new ConfigError('api', [], [{ name: 'OGM_VOICE_TOKEN_SECRET', reason: 'shorter than 32 bytes' }]);
+  }
+  // The games Worker shares this HMAC key; a short one is guessable offline from any token.
+  if (env.OGM_PLAY_TOKEN_SECRET !== undefined && Buffer.byteLength(env.OGM_PLAY_TOKEN_SECRET) < 32) {
+    throw new ConfigError('api', [], [{ name: 'OGM_PLAY_TOKEN_SECRET', reason: 'shorter than 32 bytes' }]);
   }
   if (env.OGM_VOICE_WS_URL !== undefined) {
     try {

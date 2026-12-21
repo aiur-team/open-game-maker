@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { FsCdnTarget } from '@ogm/asset-cdn';
+import { buildRefKey, frameObjects, FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,5 +114,43 @@ describe('publishing to the asset CDN', () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_config_invalid' });
     expect(latestBuildId(deps)).toBe(before);
+  });
+});
+
+describe('publishing the CDN game frame', () => {
+  it('uploads the frame runtime, entry and build ref the games Worker serves the build with (#3324)', async () => {
+    const { deps, app } = world();
+    const dir = mkdtempSync(join(tmpdir(), 'api-cdn-'));
+    const store = new FsCdnTarget(dir);
+    deps.assetCdn = store;
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    completeRun(deps);
+
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(201);
+    const { buildId } = (await response.json()) as { buildId: string };
+    const root = join(deps.config.gamesRoot, ids.game, buildId);
+    const { runtime, entry } = frameObjects('var OGMFrameRuntime = {};');
+    const refKey = buildRefKey(ids.game, buildId);
+    expect(readFileSync(join(root, '.ogm-cdn-frame'), 'utf8').trim().split('\n')).toEqual([
+      refKey,
+      entry.key,
+      runtime.key,
+    ]);
+    const stored = new Map<string, number>();
+    for await (const object of store.list()) stored.set(object.key, object.bytes);
+    expect(stored.get(entry.key)).toBe(entry.bytes.length);
+    expect(stored.get(runtime.key)).toBe(runtime.bytes.length);
+    const ref = JSON.parse(readFileSync(join(dir, refKey), 'utf8'));
+    expect(ref).toEqual({
+      version: 1,
+      gameId: ids.game,
+      buildId,
+      manifest: readFileSync(join(root, '.ogm-cdn-manifest'), 'utf8').trim(),
+      entry: entry.key,
+      runtime: runtime.key,
+      // The fixture game is private: the Worker asks for a play token.
+      public: false,
+    });
   });
 });

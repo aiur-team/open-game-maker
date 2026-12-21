@@ -193,7 +193,9 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files).then(() => rename(files, buildTarget));
+      await uploadBuildObjects(deps, files, { gameId: job.gameId, buildId: build.id }).then(() =>
+        rename(files, buildTarget),
+      );
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({
