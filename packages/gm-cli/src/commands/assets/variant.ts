@@ -1,19 +1,23 @@
+import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 
 import type { Document, Node } from '@gltf-transform/core';
 import { mergeDocuments, unpartition } from '@gltf-transform/functions';
 import { loadIndex } from '@ogm/asset-cards';
-import type { LockEntry } from '@ogm/contracts';
+import { assetProvenanceReceiptSchema, type AssetsLock, type LockEntry, type ProvenanceInput } from '@ogm/contracts';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { resolveEntry, type Locations } from '../../resolve.js';
 import { gltfIo, readyMeshopt } from '../build/assets/gltf.js';
+import { handoffRefusals, inputSpec, pinInputs } from '../sprite-forge/lineage/inputs.js';
+import { finish, sourceLineage } from '../sprite-forge/lineage/receipts.js';
 import { registerFile, repeated } from './register.js';
 
-const USAGE = 'gm assets variant <id> --name <slug> [--recolour <material>=#rrggbb] [--prop <id>@<slot|joint>]';
+const USAGE =
+  'gm assets variant <id> --name <slug> [--recolour <material>=#rrggbb] [--prop <id>@<slot|joint>] [--reference <id>]';
 
 type Recolour = { material: string; factor: [number, number, number, number] };
 type Prop = { id: string; at: string };
@@ -100,6 +104,53 @@ function attach(document: Document, prop: Document, joint: Node): void {
   }
 }
 
+/** The variant's receipt: the source recoloured, each prop attached, every pinned card with its role. */
+function variantReceipt(
+  inputs: ProvenanceInput[],
+  path: string,
+  sha256: string,
+  made: { recoloured: boolean; props: number },
+) {
+  const components = inputs.filter((input) => input.role === 'contributing');
+  const [source, ...rest] = components;
+  const actions = [
+    ...(made.recoloured ? [{ action: 'recolour', from: source!.pin! }] : []),
+    ...rest.slice(0, made.props).map((prop) => ({ action: 'attach', from: prop.pin! })),
+  ];
+  /* References join the inputs but are neither a component nor a selection the variant was cut from. */
+  const references = inputs.filter((input) => input.role === 'reference');
+  const base = sourceLineage(components);
+  const lineage = { ...base, inputs: [...base.inputs, ...references], actions, selected: [] };
+  const receipt = finish(lineage, { kind: 'model', path, sha256 }, undefined, {
+    type: 'tool',
+    name: 'gm assets variant',
+  });
+  return assetProvenanceReceiptSchema.parse(receipt);
+}
+
+/**
+ * Pin the exact source, prop and reference cards before anything is made (#3217): an unpinned component or a reference
+ * whose rights do not allow style-reference is refused here rather than registered as unresolved.
+ */
+async function variantInputs(
+  ctx: GmContext,
+  lock: AssetsLock,
+  components: string[],
+  references: string[],
+): Promise<ProvenanceInput[]> {
+  const refusals =
+    references.length > 0 ? await handoffRefusals(ctx, references, { route: 'local', model: false }) : [];
+  if (refusals.length > 0) throw new UsageError(refusals[0]!, 'gm assets why <id>');
+  const specs = [
+    ...components.map((id) => inputSpec(id, 'contributing')),
+    ...references.map((id) => inputSpec(id, 'reference')),
+  ];
+  const { inputs, missing } = await pinInputs(ctx, specs, lock);
+  if (missing.length > 0)
+    throw new UsageError(`${missing[0]} has no pinned source file`, `gm assets why ${missing[0]}`);
+  return inputs;
+}
+
 export const command: GmCommand = {
   name: 'assets variant',
   summary: 'clone a locked model, recolour its materials or attach props to its joints, and register it as t3',
@@ -110,6 +161,11 @@ export const command: GmCommand = {
     name: { type: 'string', help: 'variant slug; the file is assets/model/variants/<slug>.glb' },
     recolour: { type: 'string', multiple: true, help: 'multiply a material (or * for all) by an sRGB hex colour' },
     prop: { type: 'string', multiple: true, help: 'locked model to attach at a card attach slot or rig joint' },
+    reference: {
+      type: 'string',
+      multiple: true,
+      help: 'library card that only guided the look (a palette or art guide)',
+    },
     game: { type: 'string', help: 'game id when .gm/game.json does not exist' },
   },
   async run(ctx, args, flags) {
@@ -150,6 +206,12 @@ export const command: GmCommand = {
       }
     }
     const slots = index.cards.find((card) => card.id === sourceEntry.id)?.rig?.attach_points ?? [];
+    const inputs = await variantInputs(
+      ctx,
+      lock,
+      [sourceEntry.id, ...propEntries.map((entry) => entry.id)],
+      repeated(flags.reference),
+    );
 
     await readyMeshopt();
     /* The source is read into memory and only a new file is written: originals are never touched. */
@@ -178,7 +240,8 @@ export const command: GmCommand = {
     await document.transform(unpartition());
     const absolute = join(ctx.cwd, path);
     await mkdir(dirname(absolute), { recursive: true });
-    await writeFile(absolute, await gltfIo().writeBinary(document), { flag: 'wx' }).catch((error: unknown) => {
+    const bytes = await gltfIo().writeBinary(document);
+    await writeFile(absolute, bytes, { flag: 'wx' }).catch((error: unknown) => {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
         throw new UsageError(`${path} already exists; variants are never overwritten`, 'pick another --name');
       }
@@ -186,7 +249,16 @@ export const command: GmCommand = {
     });
     let id: string;
     try {
-      id = await registerFile(ctx, path, [sourceEntry.id, ...propEntries.map((entry) => entry.id)], flags.game);
+      const receipt = variantReceipt(inputs, path, createHash('sha256').update(bytes).digest('hex'), {
+        recoloured: recolours.length > 0,
+        props: props.length,
+      });
+      id = await registerFile(ctx, path, [], flags.game, undefined, {
+        file: receipt,
+        vendored: false,
+        dryRun: false,
+        resolved: true,
+      });
     } catch (error) {
       await rm(absolute, { force: true });
       throw error;
