@@ -37,7 +37,7 @@ function thumbnailUrl(id: string) {
   return `/api/catalog/style-families/${id}/thumbnail`;
 }
 
-/** Match the catalogue's actual family membership, even for the signed-out test API. */
+/** Use the registered pack classifications even when the test API is stubbed. */
 function familyRecords() {
   const families = JSON.parse(
     readFileSync(new URL('../../../packages/asset-cards/data/style-families.json', import.meta.url), 'utf8'),

@@ -221,7 +221,7 @@ describe('style-families.json', () => {
     expect(realistic.creation_choice).toBe(true);
   });
 
-  // The collection seeds predate curated family membership for the Kenney kits.
+  // The collection seeds predate curated look classifications for the Kenney kits.
   it('agrees with the collection_tags.jsonl seeds except the known Kenney 3D split', () => {
     const seeds = readFileSync(SEEDS, 'utf8')
       .trim()
