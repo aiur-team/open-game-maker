@@ -133,7 +133,11 @@ function mountTextField(page: Window, sink: TextSink) {
   };
   const focus = () => field.focus({ preventScroll: true });
   const touchFocus = (event: Event) => {
-    if (event.isTrusted) focus();
+    if (!event.isTrusted) return;
+    // A compatibility mouse click after touchend can shift focus back to the
+    // canvas. Keep native touch delivery, but prevent that default action.
+    if (event.cancelable) event.preventDefault();
+    focus();
   };
   const dispose = (restoreFocus = false) => {
     const ownedFocus = page.document.activeElement === field;
@@ -156,7 +160,7 @@ function mountTextField(page: Window, sink: TextSink) {
   try {
     // The game can request text from a later frame, outside the original tap's
     // user activation. Retry focus in a trusted touch gesture for mobile browsers.
-    page.addEventListener('touchend', touchFocus, { capture: true, signal });
+    page.addEventListener('touchend', touchFocus, { capture: true, passive: false, signal });
     page.visualViewport?.addEventListener('resize', position, { signal });
     page.visualViewport?.addEventListener('scroll', position, { signal });
     listenToText(field, sink, page, signal);
