@@ -82,6 +82,157 @@ turn = rigged.facing_turn(o, {'L': ['footL', 'toeL'], 'R': ['footR', 'toeR']})
 json.dump({'turn_deg': math.degrees(turn)}, open(out, 'w'))
 '''
 
+RECOVERY = '''
+import sys, json
+import bpy
+sys.path.insert(0, sys.argv[sys.argv.index('--') + 1])
+import rigged
+out = sys.argv[sys.argv.index('--') + 2]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def arm(name, z):
+    a = bpy.data.armatures.new(name)
+    rig = bpy.data.objects.new(name, a)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    b = a.edit_bones.new('hips')
+    b.head, b.tail = (0, 0, z), (0, 0, z + .1)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    rig.animation_data_create()
+    return rig
+
+src = arm('source', .2)   # the vendor's FBX bind pose is already down
+tgt = arm('target', 1.0)
+act = bpy.data.actions.new('recover')
+src.animation_data.action = act
+pb = src.pose.bones['hips']
+for f, z in ((1, 0.0), (11, 0.8)):
+    # The bone's local Y axis is aligned with world Z.
+    pb.location = (0.0, z, 0.0)
+    pb.keyframe_insert('location', frame=f)
+rigged.copy_rotations(src, tgt, {'hips': 'hips'}, 'hips', 'hips', [1.0, 11.0], reference_frame=11.0)
+heights = []
+for f in (1, 2):
+    bpy.context.scene.frame_set(f)
+    bpy.context.view_layer.update()
+    heights.append((tgt.matrix_world @ tgt.pose.bones['hips'].head).z)
+invalid = []
+for value in (float('nan'), float('inf'), True, '11', 0, 12):
+    try:
+        rigged._reference_frame({'reference_frame': value}, (1, 11))
+    except ValueError as e:
+        invalid.append(str(e))
+json.dump({'heights': heights, 'invalid': invalid,
+           'valid': rigged._reference_frame({'reference_frame': 11}, (1, 11)),
+           'omitted': rigged._reference_frame({}, (1, 11))}, open(out, 'w'))
+'''
+
+RECOVERY_SETUP = '''
+import sys, json, math
+import bpy
+from mathutils import Matrix, Vector
+sys.path.insert(0, sys.argv[sys.argv.index('--') + 1])
+import rigged
+out = sys.argv[sys.argv.index('--') + 2]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def arm(name, z, forward):
+    a = bpy.data.armatures.new(name)
+    rig = bpy.data.objects.new(name, a)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    def bone(name, head, tail, parent=None):
+        b = a.edit_bones.new(name)
+        b.head, b.tail = head, tail
+        if parent:
+            b.parent = a.edit_bones[parent]
+    hip = Vector((0, 0, z))
+    shoulder = hip + Vector((0, 0, .3))
+    bone('hips', hip, hip + Vector((0, 0, .1)))
+    bone('upper', shoulder, shoulder + .3 * forward)
+    bone('lower', shoulder + .3 * forward, shoulder + .6 * forward, 'upper')
+    for side, x in (('L', .1), ('R', -.1)):
+        heel = Vector((x, 0, .05))
+        ball = heel + .12 * forward
+        bone('foot' + side, heel, ball)
+        bone('toe' + side, ball, ball + .05 * forward, 'foot' + side)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    rig.animation_data_create()
+    return rig
+
+def rotate(rig, bone, frame, yaw, twist=0):
+    # Author a world yaw plus an axial twist relative to this bone's actual
+    # local axes. The upright source has a different roll from its bind pose.
+    pb = rig.pose.bones[bone]
+    rest = pb.bone.matrix_local.to_3x3()
+    turn = Matrix.Rotation(math.radians(yaw), 3, 'Z')
+    axial = Matrix.Rotation(math.radians(twist), 3, 'Y')
+    pb.rotation_mode = 'QUATERNION'
+    pb.rotation_quaternion = (rest.inverted() @ turn @ rest @ axial).to_quaternion()
+    pb.keyframe_insert('rotation_quaternion', frame=frame)
+
+def rotation(rig, bone):
+    return (rig.matrix_world @ rig.pose.bones[bone].matrix).to_3x3().normalized()
+
+def feet_direction(rig):
+    bones = rig.pose.bones
+    return sum((rig.matrix_world @ bones['toe' + side].head -
+                rig.matrix_world @ bones['foot' + side].head for side in ('L', 'R')), Vector()).normalized()
+
+src = arm('downed bind rig', .2, Vector((1, 0, 0)))
+tgt = arm('upright target rig', 1.0, Vector((0, -1, 0)))
+act = bpy.data.actions.new('getup')
+src.animation_data.action = act
+for frame, lift, yaw, twist in ((1, 0, 0, 0), (5, .35, 35, 15), (9, .65, 75, 40), (11, .8, 90, 60)):
+    src.pose.bones['hips'].location = (0, lift, 0)
+    src.pose.bones['hips'].keyframe_insert('location', frame=frame)
+    rotate(src, 'upper', frame, yaw, twist)
+    for side in ('L', 'R'):
+        rotate(src, 'foot' + side, frame, yaw)
+
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, .5))
+body = bpy.context.active_object
+body.modifiers.new('skin', 'ARMATURE').object = tgt
+sc = bpy.context.scene
+feet = {'L': ['footL', 'toeL'], 'R': ['footR', 'toeR']}
+mp = {b.name: b.name for b in tgt.data.bones}
+# The upright frame's feet face +Y, so a measured camera turn of pi sends
+# them to -Y. The bind frame's feet face +X and would give a different turn.
+camera = Matrix.Rotation(math.pi, 3, 'Z')
+sc.frame_set(11)
+bpy.context.view_layer.update()
+reference = camera @ rotation(src, 'upper')
+target_rest = rotation(tgt, 'upper')
+expected = []
+for frame in (1, 5, 9):
+    sc.frame_set(frame)
+    bpy.context.view_layer.update()
+    sample = camera @ rotation(src, 'upper')
+    # At the upright reference the arm points along the same direction as
+    # the target rest arm; only the source's relative rotation should copy.
+    expected.append((sample @ reference.inverted() @ target_rest,
+                     camera @ feet_direction(src)))
+
+# Stub file imports only. setup, load, grounding, reference resolution,
+# facing, retarget, and the original source sampling all run normally.
+rigged._import = lambda path: ([tgt, body], []) if path == 'target' else ([src], [act])
+spec = {'rigged': {'path': 'target', 'hips': 'hips', 'feet': feet},
+        'motion': {'kind': 'copy', 'path': 'source', 'action': 'getup', 'map': mp, 'src_hips': 'hips',
+                   'frames': [1, 9], 'reference_frame': 11, 'sample': 'even', 'loop': False}}
+_, rig, times, offsets, report = rigged.setup(spec, 3)
+checks = []
+base = rig.location.copy()
+for time, offset, (expected_arm, expected_feet) in zip(times, offsets, expected):
+    rigged.goto(rig, base, time, offset)
+    bpy.context.view_layer.update()
+    checks.append({'rotation_dot': abs(rotation(rig, 'upper').to_quaternion().dot(expected_arm.to_quaternion())),
+                   'facing_dot': feet_direction(rig).dot(expected_feet)})
+json.dump({'frames': report['frames'], 'source_times': report['times'],
+           'reference': report['reference_frame'], 'target_times': times, 'checks': checks}, open(out, 'w'))
+'''
+
 WEAPON = '''
 import sys, json, math
 import bpy
@@ -167,6 +318,26 @@ class CopyTest(unittest.TestCase):
             dot = sum(a * b for a, b in zip(d['src'], d['tgt']))
             self.assertGreater(dot, 0.999, (f, d))  # within ~2.5 degrees: the rest-pose gap is gone
         self.assertLess(sum(a * b for a, b in zip(got['1']['src'], got['11']['src'])), 0.95)  # the source did move
+
+    def test_getup_uses_the_standing_endpoint_for_hip_height(self):
+        got = run_blender(RECOVERY)
+        self.assertAlmostEqual(got['heights'][0], 0.2, places=4)
+        self.assertAlmostEqual(got['heights'][1], 1.0, places=4)
+        self.assertEqual(len(got['invalid']), 6)
+        self.assertTrue(all('reference_frame' in message for message in got['invalid']))
+        self.assertEqual(got['valid'], 11)
+        self.assertIsNone(got['omitted'])
+
+    def test_getup_setup_uses_upright_alignment_without_resampling_the_clip(self):
+        got = run_blender(RECOVERY_SETUP)
+        self.assertEqual(got['frames'], [1, 9])
+        self.assertEqual(got['source_times'], [1.0, 5.0, 9.0])
+        self.assertEqual(got['target_times'], [1.0, 2.0, 3.0])
+        self.assertEqual(got['reference'], 11)  # valid outside the sample window, inside the source action
+        self.assertEqual(len(got['checks']), 3)
+        for check in got['checks']:
+            self.assertGreater(check['facing_dot'], 0.999, check)
+            self.assertGreater(check['rotation_dot'], 0.999, check)
 
 
 @unittest.skipUnless(shutil.which('blender'), 'needs Blender 4.3')
