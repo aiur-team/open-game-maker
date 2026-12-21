@@ -28,7 +28,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3351, 3383]) expect(report).toContain(`#${issue}`);
+  expect(report).not.toContain('#3351');
+  expect(report).toContain('#3383');
   for (const title of pendingTickets) expect(report).toContain(`- desktop: ${title} (flake ticket pending)`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
@@ -36,14 +37,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     `--grep ${pattern} --pass-with-no-tests --global-timeout 300000 --output quarantine/test-results`,
   );
 
-  const expected = [
-    'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
-  ].sort();
-  for (const [spec, issue] of [['app-switch-pause', 3351]] as const) {
-    const entry = expected.find((item) => item.includes(`: ${spec}.spec.ts: `));
-    expect(entry).toBeDefined();
-    expect(report).toContain(`- ${entry!.replace(/: [^:]+\.spec\.ts:/, ':')} ([#${issue}](`);
-  }
   const list = (filter: string, shard = '') => {
     const output = execFileSync(
       'pnpm',
@@ -71,12 +64,13 @@ it('runs quarantine separately without masking failures in the blocking suite', 
       .filter((line) => /^\s*\[(desktop|phone)\] › /.test(line))
       .map((line) => line.replace(/^\s*\[(desktop|phone)\] › ([^:]+):\d+:\d+ › /, '$1: $2: '));
   };
-  expect(list('--grep').sort()).toEqual(expected);
-  expect([...list('--grep', '1/2'), ...list('--grep', '2/2')].sort()).toEqual(expected);
+  expect(list('--grep')).toEqual([]);
+  expect([...list('--grep', '1/2'), ...list('--grep', '2/2')]).toEqual([]);
   const blockingTests = list('--grep-invert');
   expect([...list('--grep-invert', '1/2'), ...list('--grep-invert', '2/2')].sort()).toEqual(blockingTests.sort());
   for (const entry of [
     'desktop: admin.spec.ts: persists confirmed admin changes, retries failures, and refetches their views',
+    'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
     'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
     'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
@@ -88,12 +82,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
   ])
     expect(blockingTests).toContain(entry);
-  for (const entry of expected) {
-    expect(blockingTests).not.toContain(entry);
-    expect(blockingTests).toContain(
-      entry.replace(/^(desktop|phone):/, (project) => (project === 'desktop:' ? 'phone:' : 'desktop:')),
-    );
-  }
   const failure = spawnSync(process.execPath, [runner], {
     env: { ...env, BLOCKING_STATUS: '3', QUARANTINE_STATUS: '0', GITHUB_STEP_SUMMARY: dir },
   });
