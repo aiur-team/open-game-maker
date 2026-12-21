@@ -488,7 +488,9 @@ export const command: GmCommand = {
           assetsRoot ?? null,
           blobRoot ?? null,
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone ? await standalonePublishGrants(home, facts, env) : await legacyBlobGrants(rightsSnapshot),
+          standalone
+            ? await standalonePublishGrants(home, facts, env, checkout, () => git(['remote', 'get-url', 'origin']).out)
+            : await legacyBlobGrants(rightsSnapshot),
           publishIndexCache,
           rightsSnapshot,
         );

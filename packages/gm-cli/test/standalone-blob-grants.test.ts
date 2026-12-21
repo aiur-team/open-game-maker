@@ -39,12 +39,25 @@ describe('standalone host blob grants', () => {
     await expect(standaloneBlobGrants(home, { ...game, gameId: 'g_other' })).resolves.toEqual(new Map());
   });
 
-  it('requires registry configuration before an operator publish can stage standalone grants', async () => {
+  it('requires the host registry and the registered checkout before an operator publish can stage grants', async () => {
     const { home, save, document } = fixture();
-    await expect(standalonePublishGrants(home, game, {})).resolves.toEqual(new Map());
+    const checkout = join(home, 'game');
+    const otherCheckout = join(home, 'other');
+    mkdirSync(checkout);
+    mkdirSync(otherCheckout);
+    const registered = { ...game, checkout };
+    const origin = () => 'https://github.com/Example/Standalone.git';
+    const env = { OGM_DATA_DIR: '/registry' };
+    await expect(standalonePublishGrants(home, registered, {}, otherCheckout, () => '')).resolves.toEqual(new Map());
     save(document);
-    await expect(standalonePublishGrants(home, game, {})).rejects.toThrow('host game registry');
-    await expect(standalonePublishGrants(home, game, { OGM_DATA_DIR: '/registry' })).resolves.toEqual(
+    await expect(standalonePublishGrants(home, registered, {}, checkout, origin)).rejects.toThrow('host game registry');
+    await expect(standalonePublishGrants(home, registered, env, otherCheckout, origin)).rejects.toThrow(
+      'registered checkout and repository origin',
+    );
+    await expect(
+      standalonePublishGrants(home, registered, env, checkout, () => 'https://github.com/Example/Other.git'),
+    ).rejects.toThrow('registered checkout and repository origin');
+    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual(
       await standaloneBlobGrants(home, game),
     );
   });

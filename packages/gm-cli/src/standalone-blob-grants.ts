@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, closeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { lockEntrySchema } from '@ogm/contracts/assets';
+import { githubCheckoutRepository } from '@ogm/contracts/repository-binding';
 import { z } from 'zod';
 import type { PublishBlobGrant } from './publish-assets.js';
 
@@ -86,13 +87,26 @@ export async function standaloneBlobGrants(
   }
 }
 
-/** A direct publish may stage granted inputs only when it can mask the host registry and neighbouring checkouts. */
+/** Granted inputs may be staged only from the registered checkout, with the host registry isolated. */
 export async function standalonePublishGrants(
   home: string,
-  game: Parameters<typeof standaloneBlobGrants>[1],
+  game: Parameters<typeof standaloneBlobGrants>[1] & { checkout: string },
   env: { OGM_DATA_DIR?: string | undefined },
+  checkout: string,
+  origin: () => string,
 ): Promise<Map<string, PublishBlobGrant>> {
   const grants = await standaloneBlobGrants(home, game);
-  if (grants.size && !env.OGM_DATA_DIR) throw new Error('standalone blob grants require the host game registry');
+  if (!grants.size) return grants;
+  if (!env.OGM_DATA_DIR) throw new Error('standalone blob grants require the host game registry');
+  try {
+    if (
+      !game.checkout ||
+      realpathSync(game.checkout) !== realpathSync(checkout) ||
+      githubCheckoutRepository(origin()) !== `${game.repo.owner}/${game.repo.name}`.toLowerCase()
+    )
+      throw new Error();
+  } catch {
+    throw new Error('standalone blob grants require the registered checkout and repository origin');
+  }
   return grants;
 }
