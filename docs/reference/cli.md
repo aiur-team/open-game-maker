@@ -1255,8 +1255,10 @@ game folder. The record must verify for the `catalogue` operation against a gran
 must be a library card, and the effective rights must allow in-game use and some redistribution. The card templates in
 `--cards` must name a generated set (`t1:<set>@<version>`, `t1:<set>/<slug>@<version>`) whose licence, rights, credit
 and AI flag match the record. It copies the verified bytes, writes the record as `provenance.json` and links a card with
-`generated.method: receipt`. `gm assets use` and the editor's library lock re-check that record on every use and
-refuse changed library bytes, revoked sources and withdrawn grants.
+`generated.method: receipt`. `gm assets use` (including `--refresh`), the editor's library lock, `gm check assets`
+and `gm publish` in every game that locks the card, and receipts that cite it as an input, re-check that record and
+refuse changed library bytes, revoked sources and withdrawn grants. The grant must cover the audience of the recorded
+rights.
 
 A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
 `--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset

@@ -60,4 +60,4 @@ the raw file is redistributable, and the card's licence, rights, credit and AI f
 the record (`provenance.json`) and the card under `sets/<set>/`; the card keeps the AI flag and never the prompt.
 
 Another game adopts it with `gm assets use t1:<set>/<slug>@<version>`, which locks the same SHA-256, rights and AI
-flag. Each use re-checks the record: changed library bytes, a revoked source or a withdrawn `catalogue` grant refuse it.
+flag. Each use, check and publish re-checks the record: changed library bytes, a revoked source or a withdrawn `catalogue` grant refuse it.

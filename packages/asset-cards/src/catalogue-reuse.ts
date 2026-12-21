@@ -6,6 +6,7 @@ import { readProvenanceGrants } from './provenance-grants.js';
 import { readBounded, verifiedProvenanceSources } from './provenance-sources.js';
 import { provenanceSourceIds, verifyProvenance } from './provenance-verify.js';
 import type { ResolvedCard } from './types.js';
+import { loadVerifiedCard } from './verified-sources.js';
 
 /**
  * Catalogue reuse of agent-made assets (#3220). `gm assets promote` copies a game's verified, granted output into the
@@ -42,7 +43,12 @@ export function rightsExceed(card: LockRights, allowed: LockRights): boolean {
  * must verify for the `catalogue` operation (bytes, digest, pins, source rights and lineage, and a host grant naming
  * `catalogue`), every input must be a library card another game can resolve, and the raw file must be redistributable.
  */
-export async function catalogueFindings(assetsRoot: string, game: string, entry: LockEntry): Promise<string[]> {
+export async function catalogueFindings(
+  assetsRoot: string,
+  game: string,
+  entry: LockEntry,
+  visiting: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
   const record = entry.provenance;
   if (record === undefined) return ['has no provenance record, so it cannot be catalogued'];
   const local = record.receipt.inputs.filter((input) => !/^t[12]:/.test(input.id)).map((input) => input.id);
@@ -54,7 +60,7 @@ export async function catalogueFindings(assetsRoot: string, game: string, entry:
     fails.push('its rights allow it only inside its own game build, not as a raw reusable file');
   }
   const [sources, grants] = await Promise.all([
-    verifiedProvenanceSources(assetsRoot, provenanceSourceIds([entry])),
+    verifiedProvenanceSources(assetsRoot, provenanceSourceIds([entry]), visiting),
     readProvenanceGrants(assetsRoot, game).catch(() => undefined),
   ]);
   const findings = verifyProvenance({
@@ -63,7 +69,8 @@ export async function catalogueFindings(assetsRoot: string, game: string, entry:
     sources,
     grants,
     operation: 'catalogue',
-    audience: 'private',
+    /* The grant must cover the audience the card hands on; card rights never exceed the entry's. */
+    audience: entry.rights.audience,
   });
   return [...fails, ...findings.map((finding) => finding.detail)];
 }
@@ -86,7 +93,9 @@ export async function catalogueReuseRefusal(
   card: ResolvedCard,
   collection: ResolvedCard,
   primarySha256: string,
+  visiting: ReadonlySet<string> = new Set(),
 ): Promise<string | undefined> {
+  if (visiting.has(card.id)) return `cyclic catalogue provenance at ${card.id}`;
   const promoted = await readRecord(assetsRoot, card, collection);
   if (!promoted) return 'its catalogue provenance record is missing or invalid';
   const { entry } = promoted;
@@ -103,6 +112,23 @@ export async function catalogueReuseRefusal(
   if ((card.generation?.method === 'ai') !== record.receipt.ai_generated) {
     return 'its card AI-generated flag differs from the receipt';
   }
-  const findings = await catalogueFindings(assetsRoot, promoted.game, entry);
+  const findings = await catalogueFindings(assetsRoot, promoted.game, entry, new Set(visiting).add(card.id));
   return findings.length ? `cannot be reused: ${findings.join('; ')}` : undefined;
+}
+
+/** Lock entries that reference a promoted agent-made card. */
+export function promotedEntries(entries: readonly LockEntry[]): LockEntry[] {
+  return entries.filter((entry) => /^t[12]:/.test(entry.id) && entry.meta?.generated?.method === 'receipt');
+}
+
+/**
+ * Re-check a game's lock entry for a promoted card (#3220): the card must still verify and pass the reuse gate for the
+ * locked bytes, so a withdrawn grant, a revoked source or a replaced revision fails check and publish too.
+ */
+export async function promotedEntryRefusal(assetsRoot: string, entry: LockEntry): Promise<string | undefined> {
+  const verified = await loadVerifiedCard(assetsRoot, new Map(), entry.id);
+  const collection = verified?.card.collection ? verified.index.collections[verified.card.collection] : undefined;
+  if (!verified || !collection) return 'the asset library cannot verify this promoted card';
+  if (verified.card.generated?.method !== 'receipt') return 'its card is no longer a promoted agent-made asset';
+  return catalogueReuseRefusal(assetsRoot, verified.card, collection, entry.sha256);
 }

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { collectionParts } from './lock-entry.js';
 import { packOf } from './families.js';
 import { cardSource, loadVerifiedCard, type IndexCache, type Source } from './verified-sources.js';
-import type { ResolvedCard } from './types.js';
+import type { CardIndex, ResolvedCard } from './types.js';
 
 /** A verified card source with the sha256 of each card file, so a receipt's input pin can be checked. */
 export type PinnedSource = Source & {
@@ -68,6 +68,21 @@ async function recipeAncestors(root: string, card: ResolvedCard): Promise<string
   }
 }
 
+/** A promoted agent-made card (#3220) counts as a source only while its catalogue record still passes reuse. */
+async function withdrawnPromotion(
+  root: string,
+  card: ResolvedCard,
+  index: CardIndex,
+  visiting: ReadonlySet<string>,
+): Promise<boolean> {
+  if (card.generated?.method !== 'receipt') return false;
+  const collection = card.collection ? index.collections[card.collection] : undefined;
+  const primary = card.source?.files.find((file) => file.role === 'primary')?.sha256.replace(/^sha256:/, '');
+  if (!collection || !primary) return true;
+  const { catalogueReuseRefusal } = await import('./catalogue-reuse.js');
+  return (await catalogueReuseRefusal(root, card, collection, primary, visiting)) !== undefined;
+}
+
 /**
  * Resolve receipt inputs from the host library's current cards, with their file pins and every recorded ancestor.
  * An id the library cannot verify, including a 3D render whose recipe lineage does not check out, is left out, so the
@@ -76,6 +91,7 @@ async function recipeAncestors(root: string, card: ResolvedCard): Promise<string
 export async function verifiedProvenanceSources(
   root: string,
   ids: Iterable<string>,
+  visiting: ReadonlySet<string> = new Set(),
 ): Promise<ReadonlyMap<string, PinnedSource>> {
   const indexes: IndexCache = new Map();
   const sources = new Map<string, PinnedSource>();
@@ -88,7 +104,7 @@ export async function verifiedProvenanceSources(
     const verified = await loadVerifiedCard(root, indexes, id);
     if (!verified) continue;
     const ancestors = await recipeAncestors(root, verified.card);
-    if (!ancestors) continue;
+    if (!ancestors || (await withdrawnPromotion(root, verified.card, verified.index, visiting))) continue;
     const files = (verified.card.source?.files ?? []).map((file) => ({
       path: file.path,
       sha256: file.sha256.replace(/^sha256:/, ''),

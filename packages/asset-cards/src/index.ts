@@ -159,6 +159,8 @@ export {
   catalogueFindings,
   catalogueProvenanceSchema,
   catalogueReuseRefusal,
+  promotedEntries,
+  promotedEntryRefusal,
   rightsExceed,
   type CatalogueProvenance,
 } from './catalogue-reuse.js';

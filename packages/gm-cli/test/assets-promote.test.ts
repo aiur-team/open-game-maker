@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildIndex, provenanceRecordDigest, toCatalogAsset } from '@ogm/asset-cards';
+import { buildIndex, provenanceRecordDigest, toCatalogAsset, verifiedProvenanceSources } from '@ogm/asset-cards';
 import type { AssetProvenanceReceipt, AssetsLock } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
@@ -189,7 +189,9 @@ describe('gm assets promote', () => {
     expect(refused.code).toBe(2);
     expect(refused.err.join('\n')).toContain('sha256 does not match the lock');
   });
+});
 
+describe('promoted asset reuse', () => {
   it('stops reuse once the catalogue grant is revoked or the library bytes change', async () => {
     const { root, promote, use } = setup();
     expect((await promote()).code).toBe(0);
@@ -203,5 +205,25 @@ describe('gm assets promote', () => {
     const swapped = await use();
     expect(swapped.code).toBe(2);
     expect(swapped.err.join('\n')).toContain('its library file is not the promoted revision');
+  });
+
+  it('fails a second game that already locked it, its refresh, and derivatives citing it, once the grant goes', async () => {
+    const { root, env, promote, use } = setup();
+    expect((await promote()).code).toBe(0);
+    const { cwd } = await use();
+    const check = () => gm(['check', 'assets', '--repo-visibility', 'private'], { cwd, env });
+    const passed = await check();
+    expect(passed.code, passed.err.join('\n')).toBe(0);
+    expect((await verifiedProvenanceSources(root, [CARD])).has(CARD)).toBe(true);
+
+    writeGrants(root, [grant(['embed'])]);
+    const failed = await check();
+    expect(failed.code).toBe(1);
+    expect(failed.err.join('\n')).toContain(`${CARD}  provenance  cannot be reused`);
+    const refresh = await gm(['assets', 'use', CARD, '--refresh'], { cwd, env });
+    expect(refresh.code).toBe(2);
+    expect(refresh.err.join('\n')).toContain('the rights grant does not cover catalogue');
+    // A derivative's receipt can no longer verify the withdrawn card as its source.
+    expect((await verifiedProvenanceSources(root, [CARD])).has(CARD)).toBe(false);
   });
 });
