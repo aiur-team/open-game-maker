@@ -17,6 +17,12 @@ export const OGM_ASSET_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_ASSET_CDN_R2_BUCKET', unit: 'api', kind: 'string', doc: 'R2 bucket that holds the CDN objects' },
   { name: 'OGM_ASSET_CDN_R2_ACCESS_KEY_ID', unit: 'api', kind: 'string', doc: 'R2 API token access key id' },
   { name: 'OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY', unit: 'api', kind: 'secret', doc: 'R2 API token secret access key' },
+  {
+    name: 'OGM_ASSET_CDN_ROOT',
+    unit: 'api',
+    kind: 'url',
+    doc: 'public CDN URL ending in /: promotions read manifests and objects only under it',
+  },
   { name: 'OGM_PUBLISH_STAGED_ASSETS', unit: 'gm', kind: 'path', doc: 'partial asset root for a publish build' },
   {
     name: 'OGM_FORK_ASSET_HISTORY_DIR',

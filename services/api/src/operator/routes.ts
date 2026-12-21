@@ -1,4 +1,5 @@
 import { changelogBackfillRoutes } from './changelog-routes.js';
+import { operatorPromotionRoutes } from './promotion-releases.js';
 import { facts } from './game-facts.js';
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
@@ -86,6 +87,7 @@ function releaseOutcome(deps: AppDeps, buildId: string) {
 const routes = new Hono<ApiBindings>()
   .route('/game-imports', operatorGameImportRoutes)
   .route('/', changelogBackfillRoutes)
+  .route('/', operatorPromotionRoutes)
   .route('/', operatorReviewCloseRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);

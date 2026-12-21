@@ -77,6 +77,7 @@ describe('API roles', () => {
       'health',
       'invites',
       'notify',
+      'promotions',
       'releases',
       'rooms',
       'saves',

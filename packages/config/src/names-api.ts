@@ -10,6 +10,13 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'studio (default) or prod (player routes only)',
   },
+  {
+    name: 'OGM_PROMOTION_TOKEN',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'bearer the studio sends and prod checks on /internal/promotions (unset: promotions refused)',
+  },
+  { name: 'OGM_PROD_API_URL', unit: 'api', kind: 'url', doc: 'the prod API base URL the studio calls' },
   { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
   {
     name: 'OGM_TESTER_NEW_GAMES_PER_DAY',

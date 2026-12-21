@@ -87,6 +87,9 @@ export interface AppDeps {
     intakeDir?: string;
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
+    // Prod promotions (#3321): the studio's bearer, and the CDN URL every promoted manifest and object must sit under.
+    promotionToken?: string;
+    assetCdnRoot?: string;
   };
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
