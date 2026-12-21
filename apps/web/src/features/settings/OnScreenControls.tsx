@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import type { GameManifest, PlayerSettings } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassRow, GlassSegmented } from '../../components/glass';
-import { ControllerEditor } from '../controller-editor/ControllerEditor';
-import { ControllerDesignMock } from '../controller-editor/mock/ControllerDesignMock';
-import { cloneItemsFor } from '../controller-editor/mock/clones';
-import { CUSTOM, DesignSourceRow } from '../controller-editor/mock/DesignSourceRow';
-import { controllerDesignMock } from '../controller-editor/mock/flag';
+import { GlassRow, GlassSegmented } from '../../components/glass';
+import { ControllerDesigner, useViewport } from '../controller-editor/designer/ControllerDesigner';
+import { DesignSourceRow } from '../controller-editor/designer/DesignSourceRow';
+import { useControllerDesign } from '../controller-editor/designer/useControllerDesign';
 import './on-screen-controls.css';
+
+type Game = { id: string; title: string };
 
 /* The On-screen and Buttons rows of the GameControls and SettingsControls boards
    (GameControls.dc.html:37-38, SettingsControls.dc.html:53-54). The game board's frame is .rim, so its rows are rim
@@ -19,20 +19,20 @@ export function OnScreenControls({
   onChange,
   material,
   inputs,
+  game,
   groupClassName,
 }: {
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
   material?: 'card';
-  /** The game's inputs; with them the player can lay out this game's on-screen controller (core #3402). */
+  /** The game's inputs; with them and the game the player designs this game's on-screen controller (core #3402). */
   inputs?: GameManifest['inputs'];
-  /** Joins the rows into one box; the open editor sits below it, so the box keeps its rounded foot and gap. */
+  game?: Game;
+  /** Joins the rows into one box; the designer sits below it, so the box keeps its rounded foot and gap. */
   groupClassName?: string;
 }) {
   const hidden = settings.onScreenControls === 'hide';
-  const [editing, setEditing] = useState(false);
-  const [designMock] = useState(controllerDesignMock);
-  const [source, setSource] = useState({ id: CUSTOM, title: '' });
+  const wrap = (rows: ReactNode) => (groupClassName ? <div className={groupClassName}>{rows}</div> : rows);
   const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
@@ -77,53 +77,72 @@ export function OnScreenControls({
           onValueChange={(value) => onChange({ touchSide: value === 'left' ? 'left' : 'right' })}
         />
       </GlassRow>
-      {inputs && designMock && (
-        <DesignSourceRow
-          material={material}
-          disabled={hidden}
-          value={source.id}
-          title={source.title}
-          onChange={(id, title) => setSource({ id, title })}
-        />
-      )}
-      {inputs && !designMock && (
-        <GlassRow
-          material={material}
-          className="settings-row on-screen-controls-row row"
-          data-disabled={hidden || undefined}
-        >
-          <span className="on-screen-controls-label lbl">Layout</span>
-          <GlassButton
-            size="sm"
-            disabled={hidden}
-            aria-expanded={editing && !hidden}
-            onClick={() => setEditing(!editing)}
-          >
-            {editing && !hidden ? 'Done' : 'Edit'}
-          </GlassButton>
-        </GlassRow>
-      )}
     </>
   );
+  if (!inputs || !game) return wrap(rows);
+  return (
+    <DesignedControls
+      inputs={inputs}
+      game={game}
+      settings={settings}
+      onChange={onChange}
+      material={material}
+      rows={rows}
+      wrap={wrap}
+    />
+  );
+}
+
+/* The rows box ends with Edit; the designer sits below it. */
+function DesignedControls({
+  inputs,
+  game,
+  settings,
+  onChange,
+  material,
+  rows,
+  wrap,
+}: {
+  inputs: GameManifest['inputs'];
+  game: Game;
+  settings: PlayerSettings;
+  onChange(patch: Partial<PlayerSettings>): void;
+  material?: 'card';
+  rows: ReactNode;
+  wrap(rows: ReactNode): ReactNode;
+}) {
+  const hidden = settings.onScreenControls === 'hide';
+  const frame = useViewport();
+  const design = useControllerDesign({
+    inputs,
+    gameId: game.id,
+    value: settings.controllerLayout,
+    onChange: (controllerLayout) => onChange({ controllerLayout }),
+    frame,
+  });
   return (
     <>
-      {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
-      {inputs && designMock && (
-        <ControllerDesignMock
-          key={source.id}
-          hidden={hidden}
-          inputs={inputs}
-          seed={source.id === CUSTOM ? [] : cloneItemsFor(source.title)}
-        />
+      {wrap(
+        <>
+          {rows}
+          <DesignSourceRow
+            material={material}
+            disabled={hidden}
+            value={design.source}
+            title={design.title}
+            game={game}
+            onChange={(source, title) => void design.choose(source, title)}
+          />
+        </>,
       )}
-      {inputs && editing && !hidden && !designMock && (
-        <ControllerEditor
-          inputs={inputs}
-          frame={{ width: window.innerWidth, height: window.innerHeight }}
-          value={settings.controllerLayout}
-          onChange={(controllerLayout) => onChange({ controllerLayout })}
-        />
-      )}
+      <ControllerDesigner
+        key={design.seedKey}
+        hidden={hidden}
+        inputs={inputs}
+        seed={design.seed}
+        frame={frame}
+        onSave={design.save}
+      />
     </>
   );
 }

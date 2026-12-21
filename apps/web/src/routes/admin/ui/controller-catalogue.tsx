@@ -1,7 +1,8 @@
-import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
+import type { GameManifest } from '@ogm/contracts/browser';
 import { useState } from 'react';
 
-import { ControllerEditor } from '../../../features/controller-editor/ControllerEditor';
+import { ControllerDesigner } from '../../../features/controller-editor/designer/ControllerDesigner';
+import { designFromHost } from '../../../features/controller-editor/designer/design-layout';
 import type { Entry } from './catalogue';
 
 /* Goblin Cellar's controls as published (open-games games/goblin-cellar/gm.manifest.json): its aim stick floats and attacks on a tap. */
@@ -44,26 +45,19 @@ const GOBLIN_CELLAR: GameManifest['inputs'] = {
 const phoneFrame = () =>
   window.innerWidth > window.innerHeight ? { width: 844, height: 390 } : { width: 390, height: 844 };
 
+/* The designer opens on Goblin Cellar's own controls, read from the host as play draws them. */
 function ControllerDemo() {
-  const [layout, setLayout] = useState<ControllerLayout>();
-  return (
-    <ControllerEditor
-      inputs={GOBLIN_CELLAR}
-      frame={phoneFrame()}
-      backdrop="/proto/art/goblin-play.webp"
-      value={layout}
-      onChange={setLayout}
-      initialSelected="stick:aim"
-    />
-  );
+  const [frame] = useState(phoneFrame);
+  const [seed] = useState(() => designFromHost(GOBLIN_CELLAR, undefined, frame, true));
+  return <ControllerDesigner inputs={GOBLIN_CELLAR} seed={seed} frame={frame} onSave={() => undefined} />;
 }
 
 export const CONTROLLER_ENTRY: Entry = {
   id: 'controller-editor',
   name: 'Controller editor',
   status: 'use',
-  rule: 'The one editor for on-screen controls, on the in-game Controls page and planned for the game editor. It edits a controller layout (a preset set plus each control placed anywhere); the host draws it.',
-  importLine: "import { ControllerEditor } from '../features/controller-editor/ControllerEditor';",
+  rule: 'The one editor for on-screen controls, on the in-game Controls page and planned for the game editor. Edit picks a start (Custom, or a game to copy); the + adds a single control or a set of four; every control is listed and set up one by one. It saves a controller layout the host draws.',
+  importLine: "import { ControllerDesigner } from '../features/controller-editor/designer/ControllerDesigner';",
   exports: [],
   material: 'glass',
   demo: () => <ControllerDemo />,

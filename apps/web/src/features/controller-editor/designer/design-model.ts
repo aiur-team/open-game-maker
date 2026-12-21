@@ -1,37 +1,39 @@
-import type { TouchIcon } from '@ogm/contracts/browser';
+import { DESIGN_LIMITS, type DesignControl, type DesignGroup, type ScreenArea } from '@ogm/contracts/browser';
 
 /*
- * The round-4 controller design mock (core #3402): the creator builds a controller from an empty canvas by dropping
- * presets on it, then edits each control. Positions are fractions of the phone frame; sizes are fractions of its
- * short side, so a design reads the same in portrait and landscape. Nothing here is saved or played yet.
+ * The controller designer's model (core #3402): the player builds a controller from presets dropped on a canvas,
+ * then edits each control. Positions are fractions of the phone screen, so a design reads the same in portrait and
+ * landscape; sizes are percent of the host's own size for each kind, so the canvas draws what play draws.
  */
 
-export type PresetKind = 'single' | 'diamond' | 'gamecube';
-export type Zone = { x: number; y: number; width: number; height: number };
-export type DesignControl = {
-  id: string;
-  type: 'button' | 'stick';
-  /** Empty by default, sticks included. */
-  icon?: TouchIcon;
-  /** Percent of the type's base size. */
-  size: number;
-  /** The game action it sends; none until the creator picks one. */
-  action?: string;
-  x: number;
-  y: number;
-  float?: boolean;
-  /** Where a floating stick may appear, as fractions of the frame. */
-  zone?: Zone;
-  group?: string;
-};
-export type DesignGroup = { id: string; kind: Exclude<PresetKind, 'single'>; x: number; y: number };
+export type { DesignControl, DesignGroup };
+export type PresetKind = 'single' | DesignGroup['kind'];
+export type Zone = ScreenArea;
 export type Design = { controls: DesignControl[]; groups: DesignGroup[]; next: number };
 export type Frame = { width: number; height: number };
 
 export const EMPTY_DESIGN: Design = { controls: [], groups: [], next: 1 };
 
-/** Base diameters as a fraction of the frame's short side, near the host's own button and stick sizes. */
-export const BASE = { button: 0.14, stick: 0.3 } as const;
+/** A size of 100 in screen pixels: the host's stick, and a button between its 64px first and 44px other slots. */
+export const BASE = { button: 56, stick: 100 } as const;
+
+/** How many of each kind a design has. */
+export function counts(design: Design): Record<DesignControl['type'], number> {
+  const count = { button: 0, stick: 0 };
+  for (const control of design.controls) count[control.type] += 1;
+  return count;
+}
+
+/** Whether a preset still fits in what the host draws: a single button, or a set of four. */
+export function canAdd(design: Design, kind: PresetKind): boolean {
+  return counts(design).button + (kind === 'single' ? 1 : 4) <= DESIGN_LIMITS.button;
+}
+
+/** Whether a control can become `type` without passing the host's limit for that kind. */
+export function canBecome(design: Design, id: string, type: DesignControl['type']): boolean {
+  const control = design.controls.find((item) => item.id === id);
+  return !!control && (control.type === type || counts(design)[type] < DESIGN_LIMITS[type]);
+}
 
 /* Member offsets from the set's centre, in short-side fractions, with each member's size. The GameCube set has one
    large button with three smaller around it, so its handle sits in the open space below and right of it. */
@@ -127,7 +129,8 @@ export function editControl(design: Design, id: string, patch: Partial<Omit<Desi
       if (control.id !== id) return control;
       const edited = { ...control, ...patch };
       if (patch.type && patch.type !== control.type) {
-        delete edited.action;
+        /* An action of the old kind can't play on the new one, unless the same change picks one. */
+        if (!('action' in patch)) delete edited.action;
         if (patch.type === 'button') {
           delete edited.float;
           delete edited.zone;
@@ -154,23 +157,6 @@ export function zoneFrom(a: { x: number; y: number }, b: { x: number; y: number 
   const x = clamp(Math.min(a.x, b.x));
   const y = clamp(Math.min(a.y, b.y));
   return { x, y, width: clamp(Math.max(a.x, b.x)) - x, height: clamp(Math.max(a.y, b.y)) - y };
-}
-
-/** One control of a layout to copy: a single button or stick, or a set of four, centred at (x, y). */
-export type CloneItem =
-  | { kind: 'single'; type: DesignControl['type']; x: number; y: number; size?: number; float?: boolean; zone?: Zone }
-  | { kind: Exclude<PresetKind, 'single'>; x: number; y: number };
-
-/** Builds a design from another game's layout: same controls in the same places and sizes, no actions or icons. */
-export function cloneDesign(items: CloneItem[], frame: Frame): Design {
-  return items.reduce((design, item) => {
-    const placed = addPreset(design, item.kind, item.x, item.y, frame);
-    if (item.kind !== 'single') return placed;
-    const id = placed.controls[placed.controls.length - 1]!.id;
-    const patch: Partial<DesignControl> = { type: item.type, size: item.size ?? 100 };
-    if (item.float) Object.assign(patch, { float: true, zone: item.zone });
-    return editControl(placed, id, patch);
-  }, EMPTY_DESIGN);
 }
 
 /** List names in placing order, counted per type: Joystick 1, Button 1, Button 2... */
