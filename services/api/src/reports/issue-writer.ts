@@ -4,6 +4,9 @@ import type { IssueWriter } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
 
+import { commitService } from '../app/commit-service.js';
+import type { AppDeps } from '../app/types.js';
+
 type IssueInput = Parameters<IssueWriter['file']>[0];
 
 // Platform issues never carry a label aiur acts on: user text must not drive a daemon with platform write access. A
@@ -71,4 +74,10 @@ export class CommitServiceIssueWriter implements IssueWriter {
     }
     return { ref: result.sha };
   }
+}
+
+/** Null without a commit service to file through; the caller then leaves its queue as it is. */
+export function commitIssueWriter(deps: AppDeps): IssueWriter | null {
+  const commit = commitService(deps);
+  return commit && new CommitServiceIssueWriter(commit);
 }

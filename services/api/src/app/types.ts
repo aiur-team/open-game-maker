@@ -40,8 +40,9 @@ export interface AppDeps {
     roomsInternalSecret: string;
     roomGrantSecret: string;
     gamesOrigin: string;
-    commitInternalUrl: string;
-    commitServiceToken: string;
+    // Both unset in the prod role, which reaches no commit service.
+    commitInternalUrl?: string;
+    commitServiceToken?: string;
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };

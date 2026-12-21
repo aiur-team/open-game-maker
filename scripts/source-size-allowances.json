@@ -4153,10 +4153,6 @@
       "function raiseCap > withJobMutationLock callback 2": 103
     }
   },
-  "services/api/src/main.ts": {
-    "lines": 511,
-    "spans": {}
-  },
   "services/api/src/operator/register.ts": {
     "lines": 131,
     "spans": {

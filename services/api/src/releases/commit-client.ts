@@ -35,14 +35,16 @@ const LONGEST_TIMEOUT_MS = Math.max(TIMEOUT_MS, ...Object.values(SLOW_TIMEOUTS_M
 const dispatcher = new Agent({ headersTimeout: LONGEST_TIMEOUT_MS, bodyTimeout: LONGEST_TIMEOUT_MS });
 
 export class HttpCommitClient implements CommitClient {
+  // Unset in the prod API role, which has no commit service: every operation is then unavailable.
   constructor(
-    private readonly baseUrl: string,
-    private readonly token: string,
+    private readonly baseUrl: string | undefined,
+    private readonly token: string | undefined,
     private readonly fetcher: typeof fetch = fetch,
     private readonly retryDelaysMs: readonly number[] = [2_000, 5_000],
   ) {}
 
   async execute(operation: CommitOp): Promise<CommitResult> {
+    if (!this.baseUrl || !this.token) throw new CommitUnavailable('commit service is not configured');
     const delays = operation.kind === 'create_game' ? [] : this.retryDelaysMs;
     for (let attempt = 0; ; attempt++) {
       let response: Response;
