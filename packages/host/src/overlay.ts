@@ -80,7 +80,8 @@ export class TouchOverlay {
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
-    this.placement = new ControllerPlacement(options.layer, options.inputs, (game) => this.setInputs(game, this.touch));
+    const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
+    this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;
@@ -302,7 +303,6 @@ export class TouchOverlay {
           .map(([action]) => [action, undefined] as const);
     const aboveStick =
       (selected?.layout === 'two-stick' || (!selected && this.touch === 'two-stick')) && sticks.length > 1;
-
     /* Both mid buttons clear the tallest floating zone, with CSS limiting that zone below the shell's top controls. */
     const midFloor = Math.max(0, ...floatingZones.map((zone) => zone.height));
     const base = style.EDGE + (aboveStick ? style.STICK_SIZE + 12 : 0);

@@ -28,4 +28,49 @@ describe('controller layout', () => {
     ])
       expect(readControllerLayout(bad)).toBeUndefined();
   });
+
+  it('reads an icon or a blank, a floating area, and the editor design that made the layout', () => {
+    const layout = {
+      version: 1,
+      portrait: {
+        'button:block': { x: 0.8, y: 0.8, icon: 'block' },
+        'button:jump': { x: 0.6, y: 0.8, icon: 'none' },
+        'stick:aim': { x: 0.8, y: 0.6, zone: { x: 0.5, y: 0.4, width: 0.5, height: 0.6 } },
+      },
+      design: {
+        source: 'custom',
+        next: 4,
+        groups: [],
+        controls: [
+          { id: 'c1', type: 'button', size: 100, x: 0.8, y: 0.8, action: 'block', icon: 'block' },
+          { id: 'c2', type: 'button', size: 90, x: 0.6, y: 0.8 },
+          {
+            id: 'c3',
+            type: 'stick',
+            size: 100,
+            x: 0.8,
+            y: 0.6,
+            float: true,
+            zone: { x: 0.5, y: 0.4, width: 0.5, height: 0.6 },
+          },
+        ],
+      },
+    };
+    expect(readControllerLayout(layout)).toEqual(layout);
+  });
+
+  it('ignores a design with more sticks or buttons than the host draws, or an unknown icon', () => {
+    const stick = { type: 'stick', size: 100, x: 0.5, y: 0.5 };
+    const button = { type: 'button', size: 100, x: 0.5, y: 0.5 };
+    const design = (controls: object[]) => ({
+      version: 1,
+      design: { source: 'custom', next: 9, groups: [], controls: controls.map((c, i) => ({ id: `c${i}`, ...c })) },
+    });
+    expect(readControllerLayout(design([stick, stick, button, button, button, button, button]))).toBeDefined();
+    expect(readControllerLayout(design([stick, stick, stick]))).toBeUndefined();
+    expect(readControllerLayout(design(Array.from({ length: 6 }, () => button)))).toBeUndefined();
+    expect(
+      readControllerLayout({ version: 1, portrait: { 'button:a': { x: 0, y: 0, icon: 'unicorn' } } }),
+    ).toBeUndefined();
+  });
 });
