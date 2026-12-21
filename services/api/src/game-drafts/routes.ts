@@ -30,7 +30,6 @@ import { sizeClassRow } from '../budget/estimate.js';
 import { getBudgetSettings } from '../budget/settings.js';
 
 export const prefix = '/api/v1/game-drafts';
-
 const attachGameBody = z.object({ gameId: z.string().min(1) }).strict();
 type UserPrincipal = Extract<ReturnType<typeof requirePrincipal>, { kind: 'user' }>;
 
@@ -47,7 +46,6 @@ function requireOwner(draft: ReturnType<typeof gameDrafts.get>, principal: UserP
 
 const createBody = z.object({ choices: ScopeChoices }).strict();
 const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: (c) => c.json({ error: 'invalid_request' }, 413) });
-
 const routes = new Hono<ApiBindings>()
   .post('/', createBodyLimit, async (c) => {
     const principal = requirePrincipal(c, ['user']);

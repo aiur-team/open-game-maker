@@ -21,42 +21,6 @@ describe('ticketless New Game drafts', () => {
     expect(deps.db.select().from(schema.gameDaemons).all()).toEqual([]);
   });
 
-  it('persists chosen font and asset preferences for the private designer', async () => {
-    const { app, deps, answer, agentTexts } = await setup();
-    const form = {
-      ...choices,
-      fonts: { gameText: { assetId: 'font:nunito', family: 'Nunito', bold: false, italic: false } },
-      assetPreferences: [
-        { id: 'category:props', name: 'Props', review: 'want', categoryPath: ['visual', 'props'] },
-        { id: 'track:waltz', name: 'Waltz', note: 'Only in menus' },
-      ],
-    };
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ choices: form }),
-    });
-    expect(response.status).toBe(201);
-    const { draftId, jobId } = (await response.json()) as { draftId: string; jobId: string };
-    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
-    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ choices: form }));
-    expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.choices)).toEqual(form);
-  });
-
-  it('rejects an oversized draft body before creating a draft or launching a model turn', async () => {
-    const { app, deps, answer } = await setup();
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        choices: { ...choices, assetPreferences: [{ id: 'track:waltz', name: 'Waltz', note: 'x'.repeat(1_110_000) }] },
-      }),
-    });
-    expect(response.status).toBe(413);
-    expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
-    expect(answer).not.toHaveBeenCalled();
-  });
-
   it('answers a typed message and agrees the scope from the final turn, surviving a reload', async () => {
     const { deps, app, answer, start, say, agentTexts } = await setup([
       { reply: 'Hi! What game do you imagine?' },
@@ -183,5 +147,43 @@ describe('ticketless New Game draft fences and cleanup', () => {
     });
     expect(response.status).toBe(503);
     expect(deps.db.select().from(schema.draftBudget).all()).toEqual([]);
+  });
+});
+
+describe('New Game draft creation preferences', () => {
+  it('persists chosen font and asset preferences for the private designer', async () => {
+    const { app, deps, answer, agentTexts } = await setup();
+    const form = {
+      ...choices,
+      fonts: { gameText: { assetId: 'font:nunito', family: 'Nunito', bold: false, italic: false } },
+      assetPreferences: [
+        { id: 'category:props', name: 'Props', review: 'want', categoryPath: ['visual', 'props'] },
+        { id: 'track:waltz', name: 'Waltz', note: 'Only in menus' },
+      ],
+    };
+    const response = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ choices: form }),
+    });
+    expect(response.status).toBe(201);
+    const { draftId, jobId } = (await response.json()) as { draftId: string; jobId: string };
+    await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
+    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ choices: form }));
+    expect(JSON.parse(gameDrafts.get(deps.db, draftId)!.choices)).toEqual(form);
+  });
+
+  it('rejects an oversized draft body before creating a draft or launching a model turn', async () => {
+    const { app, deps, answer } = await setup();
+    const response = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        choices: { ...choices, assetPreferences: [{ id: 'track:waltz', name: 'Waltz', note: 'x'.repeat(1_110_000) }] },
+      }),
+    });
+    expect(response.status).toBe(413);
+    expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
+    expect(answer).not.toHaveBeenCalled();
   });
 });
