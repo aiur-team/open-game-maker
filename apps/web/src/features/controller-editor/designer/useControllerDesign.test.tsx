@@ -87,3 +87,40 @@ it('keeps what the canvas shows when the other game cannot be read', async () =>
   expect(hook.result.current.source).toBe('g-here');
   expect(onChange).not.toHaveBeenCalled();
 });
+
+it('applies only the newest pick: a slow copy that lands after Custom is dropped', async () => {
+  let land: (value: GameManifest['inputs']) => void = () => undefined;
+  const { hook, onChange } = mount(
+    undefined,
+    vi.fn(() => new Promise<GameManifest['inputs']>((resolve) => (land = resolve))),
+  );
+  let copy: Promise<void> | undefined;
+  act(() => void (copy = hook.result.current.choose('g-other', 'Other game')));
+  expect(hook.result.current.source).toBe('g-other');
+  await act(() => hook.result.current.choose(CUSTOM, 'Custom'));
+  await act(async () => {
+    land(other);
+    await copy;
+  });
+  expect(hook.result.current.source).toBe(CUSTOM);
+  expect(hook.result.current.seed).toEqual(EMPTY_DESIGN);
+  expect((onChange.mock.lastCall![0] as ControllerLayout).design?.source).toBe(CUSTOM);
+});
+
+it('opens a layout saved elsewhere, and its own saves never reopen the canvas', async () => {
+  const onChange = vi.fn();
+  const hook = renderHook(
+    ({ value }: { value: ControllerLayout | undefined }) =>
+      useControllerDesign({ inputs, gameId: 'g-here', value, onChange, frame }),
+    { initialProps: { value: undefined as ControllerLayout | undefined } },
+  );
+  const key = hook.result.current.seedKey;
+  act(() => hook.result.current.save(addPreset(EMPTY_DESIGN, 'single', 0.5, 0.5, frame)));
+  hook.rerender({ value: onChange.mock.lastCall![0] as ControllerLayout });
+  expect(hook.result.current.seedKey).toBe(key);
+  const elsewhere = layoutFromDesign(addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, frame), CUSTOM, inputs);
+  hook.rerender({ value: elsewhere });
+  expect(hook.result.current.seedKey).not.toBe(key);
+  expect(hook.result.current.source).toBe(CUSTOM);
+  expect(hook.result.current.seed.controls).toHaveLength(4);
+});

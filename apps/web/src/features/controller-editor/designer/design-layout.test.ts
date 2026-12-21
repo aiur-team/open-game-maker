@@ -2,7 +2,15 @@ import { TouchOverlay } from '@gm/host';
 import { readControllerLayout, type GameManifest } from '@ogm/contracts/browser';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { CUSTOM, designFromDrawn, layoutFromDesign, playingControls, savedDesign } from './design-layout';
+import {
+  CUSTOM,
+  designerFits,
+  designFromDrawn,
+  designFromHost,
+  layoutFromDesign,
+  playingControls,
+  savedDesign,
+} from './design-layout';
 import { addPreset, editControl, EMPTY_DESIGN, type Design } from './design-model';
 
 /* Core #3402: the design the player builds saves as a layout the host plays, and opens again as it was left. */
@@ -140,4 +148,32 @@ it('plays back: the host draws a saved button where it was placed, blank, and it
     expect.objectContaining({ actions: expect.objectContaining({ block: true }) }),
   );
   overlay.dispose();
+});
+
+it("starts from the controls play draws: two sticks for a two-stick game, buttons on the player's side", () => {
+  const twin: GameManifest['inputs'] = { actions: { move: 'stick', aim: 'stick', jump: 'button' } };
+  expect(designFromHost(twin, undefined, phone, true).controls.map((control) => control.type)).toEqual([
+    'stick',
+    'stick',
+    'button',
+  ]);
+  const side = vi.spyOn(TouchOverlay.prototype, 'setTouchSide');
+  designFromHost(twin, undefined, phone, true, 'left');
+  expect(side).toHaveBeenCalledWith('left');
+  side.mockRestore();
+});
+
+it('leaves pointer and D-pad games to their own touch input', () => {
+  expect(designerFits(inputs)).toBe(true);
+  expect(designerFits({ actions: { move: 'stick' } })).toBe(true);
+  const dpad: GameManifest['inputs'] = {
+    actions: { move: 'stick' },
+    controls: { gameplay: { layout: 'dpad', stick: 'move', buttons: [] } },
+  };
+  expect(designerFits(dpad)).toBe(false);
+  const pointer = {
+    actions: { tap: 'button' },
+    controls: { gameplay: { layout: 'tap', kind: 'pointer', buttons: [] } },
+  } as unknown as GameManifest['inputs'];
+  expect(designerFits(pointer)).toBe(false);
 });

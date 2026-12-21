@@ -16,6 +16,10 @@ import { gameMediaBuilds, readDisplayFile } from '../games/media.js';
 
 const actionsSchema = z.record(z.string().min(1).max(32), z.enum(['button', 'axis', 'stick']));
 const iconsSchema = z.record(z.string().min(1).max(32), hostTouchIconSchema);
+const touchGroupsSchema = z.object({
+  left: z.array(z.string().min(1).max(32)).max(2),
+  right: z.array(z.string().min(1).max(32)).max(2),
+});
 /* The gameplay set must also name declared actions for its pointer fields, as the host checks a whole manifest. */
 const gameplaySchema = z
   .object({ actions: actionsSchema, controls: z.object({ gameplay: hostControlSetSchema }) })
@@ -24,6 +28,7 @@ const gameplaySchema = z
 export type GameControls = {
   actions: Record<string, 'button' | 'axis' | 'stick'>;
   icons?: Record<string, string>;
+  touchGroups?: z.infer<typeof touchGroupsSchema>;
   controls?: { gameplay?: HostControlSet };
 };
 
@@ -50,6 +55,7 @@ export async function gameControls(
   const actions = actionsSchema.safeParse(inputs.actions);
   if (!actions.success) return undefined;
   const icons = iconsSchema.safeParse(inputs.icons);
+  const touchGroups = touchGroupsSchema.safeParse(inputs.touchGroups);
   const controls = inputs.controls as Record<string, unknown> | null | undefined;
   const gameplay =
     controls && typeof controls === 'object' && controls.gameplay !== undefined
@@ -58,6 +64,12 @@ export async function gameControls(
   return {
     actions: actions.data,
     ...(icons.success ? { icons: icons.data } : {}),
-    ...(gameplay?.success ? { controls: { gameplay: gameplay.data.controls.gameplay } } : {}),
+    ...(touchGroups.success ? { touchGroups: touchGroups.data } : {}),
+    /* Declared sets without a usable gameplay set draw no gameplay controls; an empty record copies that as nothing. */
+    ...(gameplay?.success
+      ? { controls: { gameplay: gameplay.data.controls.gameplay } }
+      : controls && typeof controls === 'object' && controls.gameplay === undefined
+        ? { controls: {} }
+        : {}),
   };
 }

@@ -65,6 +65,9 @@ const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
  * lands in the middle to move and set up. Every placed button and stick is listed below the canvas; tap one there or
  * on the canvas for its settings. Each change is saved once it lands (a drag when the finger lifts).
  */
+/* A drag's moves stay on the canvas when it ends or is cancelled; a fresh design object makes the save effect store them. */
+const dragged = (now: Gesture) => now.kind === 'group' || (now.kind === 'control' && now.moving);
+
 export function ControllerDesigner({
   inputs,
   seed,
@@ -158,8 +161,7 @@ export function ControllerDesigner({
     const now = gesture.current;
     if (now?.pointer !== event.pointerId) return;
     gesture.current = undefined;
-    /* The drag's last move: save what it left. */
-    if (now.kind === 'group' || (now.kind === 'control' && now.moving)) setDesign((current) => ({ ...current }));
+    if (dragged(now)) setDesign((current) => ({ ...current }));
     if (now.kind === 'zone') {
       const { zone } = now;
       if (zone.width > 0.05 && zone.height > 0.05 && selected)
@@ -170,8 +172,10 @@ export function ControllerDesigner({
     else if (now.kind === 'canvas') select(undefined);
   };
   const canvasCancel = (event: PointerEvent<HTMLDivElement>) => {
-    if (gesture.current?.pointer !== event.pointerId) return;
+    const now = gesture.current;
+    if (now?.pointer !== event.pointerId) return;
     gesture.current = undefined;
+    if (dragged(now)) setDesign((current) => ({ ...current }));
     setDraft(undefined);
   };
 

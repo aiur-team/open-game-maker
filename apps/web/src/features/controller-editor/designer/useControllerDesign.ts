@@ -1,5 +1,5 @@
 import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../../../lib/api/client';
 import { CUSTOM, designFromHost, layoutFromDesign, savedDesign } from './design-layout';
@@ -25,6 +25,7 @@ export function useControllerDesign({
   value,
   onChange,
   frame,
+  side,
   loadControls = fetchGameControls,
 }: {
   inputs: Inputs;
@@ -32,43 +33,61 @@ export function useControllerDesign({
   value: ControllerLayout | undefined;
   onChange(layout: ControllerLayout | undefined): void;
   frame: Frame;
+  /** The player's Buttons side, so this game's own controls start where play draws them. */
+  side?: 'left' | 'right';
   loadControls?: (gameId: string) => Promise<Inputs>;
 }) {
-  const [state, setState] = useState(() => {
-    const saved = savedDesign(value);
+  const opened = (layout: ControllerLayout | undefined) => {
+    const saved = savedDesign(layout);
     return {
       source: saved?.source ?? gameId,
-      title: '',
-      seed: saved?.design ?? designFromHost(inputs, value, frame, true),
-      /* Bumped on every new seed, so the canvas starts again from it. */
-      version: 0,
+      seed: saved?.design ?? designFromHost(inputs, layout, frame, true, side),
     };
-  });
+  };
+  /* The version is bumped on every new seed, so the canvas starts again from it. */
+  const [state, setState] = useState(() => ({ ...opened(value), title: '', version: 0 }));
+  /* A layout saved elsewhere (another tab) opens in the canvas, so the next edit never overwrites it. */
+  const written = useRef(value);
+  const save = (layout: ControllerLayout | undefined) => {
+    written.current = layout;
+    onChange(layout);
+  };
+  useEffect(() => {
+    if (JSON.stringify(value) === JSON.stringify(written.current)) return;
+    written.current = value;
+    setState((current) => ({ ...opened(value), title: '', version: current.version + 1 }));
+  }, [value]);
   const [loading, setLoading] = useState<string>();
+  /* Only the newest pick applies: a slow copy that lands after a later pick is dropped. */
+  const picks = useRef(0);
 
   const start = (source: string, title: string, seed: Design) =>
     setState((current) => ({ source, title, seed, version: current.version + 1 }));
 
   const choose = async (source: string, title: string) => {
+    const pick = ++picks.current;
+    setLoading(undefined);
     if (source === gameId) {
-      start(source, title, designFromHost(inputs, undefined, frame, true));
-      onChange(undefined);
+      start(source, title, designFromHost(inputs, undefined, frame, true, side));
+      save(undefined);
       return;
     }
     if (source === CUSTOM) {
       start(source, title, EMPTY_DESIGN);
-      onChange(layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs));
+      save(layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs));
       return;
     }
     setLoading(source);
     try {
-      const copied = designFromHost(await loadControls(source), undefined, frame, false);
+      const controls = await loadControls(source);
+      if (pick !== picks.current) return;
+      const copied = designFromHost(controls, undefined, frame, false);
       start(source, title, copied);
-      onChange(layoutFromDesign(copied, source, inputs));
+      save(layoutFromDesign(copied, source, inputs));
     } catch {
       /* The game's controls could not be read; Edit stays on what the canvas shows. */
     } finally {
-      setLoading(undefined);
+      if (pick === picks.current) setLoading(undefined);
     }
   };
 
@@ -79,6 +98,6 @@ export function useControllerDesign({
     seed: state.seed,
     seedKey: `${state.source}:${state.version}`,
     choose,
-    save: (design: Design) => onChange(layoutFromDesign(design, state.source, inputs)),
+    save: (design: Design) => save(layoutFromDesign(design, state.source, inputs)),
   };
 }

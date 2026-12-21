@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { GlassRow, GlassSegmented } from '../../components/glass';
 import { ControllerDesigner, useViewport } from '../controller-editor/designer/ControllerDesigner';
 import { DesignSourceRow } from '../controller-editor/designer/DesignSourceRow';
+import { designerFits } from '../controller-editor/designer/design-layout';
 import { useControllerDesign } from '../controller-editor/designer/useControllerDesign';
 import './on-screen-controls.css';
 
@@ -79,7 +80,7 @@ export function OnScreenControls({
       </GlassRow>
     </>
   );
-  if (!inputs || !game) return wrap(rows);
+  if (!inputs || !game || !designerFits(inputs)) return wrap(rows);
   return (
     <DesignedControls
       inputs={inputs}
@@ -119,6 +120,7 @@ function DesignedControls({
     value: settings.controllerLayout,
     onChange: (controllerLayout) => onChange({ controllerLayout }),
     frame,
+    side: settings.touchSide,
   });
   return (
     <>

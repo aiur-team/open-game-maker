@@ -145,7 +145,22 @@ export function designFromDrawn(drawn: DrawnControl[], frame: Frame, keep: boole
  * A game's controls as the host draws them on a screen of this size, with a layout applied if one is given: the real
  * overlay is drawn once off screen and measured, so the editor starts from exactly what play shows.
  */
-export function designFromHost(inputs: Inputs, layout: ControllerLayout | undefined, frame: Frame, keep: boolean) {
+/**
+ * Whether the designer can draw this game's gameplay controls: a pointer set or a D-pad has no place in a design of
+ * sticks and buttons, so saving one would replace the game's own touch input.
+ */
+export function designerFits(inputs: Inputs): boolean {
+  const gameplay = inputs.controls?.gameplay;
+  return gameplay?.kind !== 'pointer' && gameplay?.layout !== 'dpad';
+}
+
+export function designFromHost(
+  inputs: Inputs,
+  layout: ControllerLayout | undefined,
+  frame: Frame,
+  keep: boolean,
+  side: 'left' | 'right' = 'right',
+) {
   const host = document.createElement('div');
   Object.assign(host.style, {
     position: 'fixed',
@@ -162,12 +177,14 @@ export function designFromHost(inputs: Inputs, layout: ControllerLayout | undefi
   const overlay = new TouchOverlay({
     layer,
     inputs,
-    touch: 'stick',
+    /* The touch mode play starts in (host frame.ts): two sticks once a game declares more than one. */
+    touch: Object.values(inputs.actions).filter((kind) => kind === 'stick').length > 1 ? 'two-stick' : 'stick',
     playerIndex: 0,
     coarsePointer: () => true,
     onFrame: () => undefined,
   });
   try {
+    overlay.setTouchSide(side);
     overlay.setOnScreenControls('show');
     overlay.setControllerLayout(layout);
     const origin = layer.getBoundingClientRect();

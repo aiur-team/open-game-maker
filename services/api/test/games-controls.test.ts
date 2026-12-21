@@ -97,6 +97,7 @@ it("gives a player the published build's actions, icons and gameplay set", async
     inputs: {
       actions: { move: 'stick', attack: 'button' },
       icons: { attack: 'attack', jump: 'action' },
+      touchGroups: { left: [], right: ['attack'] },
       controls: { gameplay },
     },
   });
@@ -109,6 +110,19 @@ it('drops a gameplay set that does not parse but keeps the actions', async () =>
   manifest(deps, buildId, { actions: { move: 'stick' }, controls: { gameplay: { layout: 'wobble', buttons: [] } } });
   const response = await app.request(`/api/v1/games/${ids.game}/controls`, { headers: asUser(player) });
   expect(await response.json()).toEqual({ inputs: { actions: { move: 'stick' } } });
+});
+
+it('copies declared sets without a gameplay set as no gameplay controls', async () => {
+  const { deps, app, buildId } = await released();
+  manifest(deps, buildId, { actions: { move: 'stick' }, controls: { menu: { layout: 'tap', buttons: [] } } });
+  const response = await app.request(`/api/v1/games/${ids.game}/controls`, { headers: asUser(player) });
+  expect(await response.json()).toEqual({ inputs: { actions: { move: 'stick' }, controls: {} } });
+});
+
+it('needs a signed-in viewer', async () => {
+  const { app } = await released();
+  const response = await app.request(`/api/v1/games/${ids.game}/controls`);
+  expect(response.status).toBe(401);
 });
 
 it('refuses a game the viewer cannot play with the same status as the game itself', async () => {
