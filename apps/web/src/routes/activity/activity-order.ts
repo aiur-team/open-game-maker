@@ -106,6 +106,13 @@ export function activityWithPlan(
   return merged;
 }
 
+/* The build-order wave a ticket is scheduled in (Activity.dc.html line 262, "Wave 2"). */
+export function activityWave(order: BuildOrderDocument | undefined, entry: ActivityEntry) {
+  if (!order || !entry.ticket) return undefined;
+  return order.waves.find((wave) => wave.tickets.some((id) => String(order.byId.get(id)?.number) === entry.ticket))
+    ?.index;
+}
+
 export function relatedEntries(
   order: BuildOrderDocument | undefined,
   entry: ActivityEntry,
