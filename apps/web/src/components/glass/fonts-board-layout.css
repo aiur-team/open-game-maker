@@ -39,12 +39,6 @@
   top: calc(96px + var(--safe-t, 0px));
   height: 188px;
 }
-.ngf.cat .fprev .ttl {
-  font-size: calc(44px * var(--ogm-text-scale, 1));
-}
-.ngf.cat .fprev .sb {
-  font-size: calc(16px * var(--ogm-text-scale, 1));
-}
 .ngf .ngf-body {
   position: absolute;
   left: 14px;
@@ -60,9 +54,6 @@
   padding-right: 14px;
   padding-bottom: 120px;
 }
-.ngf .seg {
-  display: none;
-}
 .ngf.cat .fsel > .lbl {
   display: flex;
   align-items: center;
@@ -72,13 +63,8 @@
 .ngf.cat .tiles {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-/* Keep the game-text picker reachable as more title fonts arrive: each phone grid scrolls past two rows. */
 .ngf.cat .ngf-body .tiles {
-  /* Two board rows (254.5625px at 390px): three 4:3 tiles across the 14px-inset grid, plus name, pack, gap and the 3px ring room. */
-  max-height: calc((100vw - 48px) / 2 + 86.5625px);
-  overflow-y: auto;
-  scrollbar-width: none;
-  /* Room for the picked tile's 3px ring, which the scroller would otherwise clip; the margins keep the board's layout. */
+  /* Allow the selected tile's 3px ring to remain visible at the edge of the grid. */
   padding: 3px 3px 0;
   margin: -3px -3px 0;
 }
@@ -140,25 +126,15 @@
     top: 108px;
     height: 260px;
   }
-  .ngf.cat .fprev .ttl {
-    font-size: calc(72px * var(--ogm-text-scale, 1));
-  }
-  .ngf.cat .fprev .sb {
-    font-size: calc(22px * var(--ogm-text-scale, 1));
-  }
   .ngf .ngf-body {
     left: 28px;
     right: 28px;
     top: 392px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-    gap: 40px;
+    display: block;
     padding: 0 0 28px;
   }
   .ngf.cat .ngf-body .tiles {
-    max-height: none;
-    overflow: visible;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .ngf .ngf-fade {
     display: none;
@@ -214,26 +190,11 @@
     width: 330px;
     height: auto;
   }
-  .ngf.cat .fprev .ttl {
-    font-size: calc(40px * var(--ogm-text-scale, 1));
-  }
-  .ngf.cat .fprev .sb {
-    font-size: calc(15px * var(--ogm-text-scale, 1));
-  }
   .ngf .ngf-body {
     left: 358px;
-    top: 12px;
+    top: 64px;
     gap: 10px;
     padding-bottom: 14px;
-  }
-  .ngf .seg {
-    display: flex;
-    flex: none;
-    margin-right: 58px;
-  }
-  .ngf.cat .fsel[data-active='false'],
-  .ngf.cat .fsel > .lbl {
-    display: none;
   }
   .ngf.cat .tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -252,7 +213,7 @@
     bottom: auto;
   }
   .ngf.cat .ngf-act .gb:not(.acc) {
-    display: none;
+    height: 44px;
   }
   .ngf.cat .ngf-act .gb.acc {
     width: 44px;

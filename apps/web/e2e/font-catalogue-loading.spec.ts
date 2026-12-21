@@ -49,14 +49,14 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
     return route.fulfill({ json: { assets, nextCursor: offset < 1500 ? String(offset + 100) : null } });
   });
   await page.goto('/new?step=fonts');
-  const title = page.getByRole('region', { name: 'Title font' });
-  await expect(title.getByRole('button', { name: 'Font 0000', exact: true })).toBeVisible({ timeout: 45_000 });
+  const picker = page.getByRole('region', { name: 'Game text font' });
+  await expect(picker.getByRole('button', { name: 'Font 0000', exact: true })).toBeVisible({ timeout: 45_000 });
   await expect.poll(() => requested.has('/api/catalog/assets/font-0000/media/source'), { timeout: 20_000 }).toBe(true);
-  const first = title.getByRole('button', { name: 'Font 0000', exact: true }).locator('.smp');
-  const second = title.getByRole('button', { name: 'Font 0001', exact: true }).locator('.smp');
-  const unavailable = title.getByRole('button', { name: 'Font 0002', exact: true });
+  const first = picker.getByRole('button', { name: 'Font 0000', exact: true }).locator('.smp');
+  const second = picker.getByRole('button', { name: 'Font 0001', exact: true }).locator('.smp');
+  const unavailable = picker.getByRole('button', { name: 'Font 0002', exact: true });
   try {
-    await expect(first).toHaveText('New game');
+    await expect(first).toHaveText('Quest updated');
     await expect(first).not.toHaveCSS('font-family', /ogm-preview/);
     await expect(second).toHaveCSS('font-family', /ogm-preview/, { timeout: 20_000 });
     await expect(unavailable.locator('.smp')).toHaveText('No preview', { timeout: 20_000 });
@@ -73,20 +73,19 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
   await page.waitForTimeout(1_000);
   expect(requested.size).toBeLessThan(100);
   expect(requested.has('/api/catalog/assets/font-0120/media/source')).toBe(false);
-  const titleGrid = title.locator('.tiles');
-  expect(await titleGrid.evaluate((grid) => grid.scrollHeight > grid.clientHeight)).toBe(true);
-  await page.getByRole('region', { name: 'Game text font' }).scrollIntoViewIfNeeded();
-  expect(await title.locator('.ftile').count()).toBeLessThan(100);
-  await titleGrid.scrollIntoViewIfNeeded();
+  const grid = picker.locator('.tiles');
+  expect(await page.locator('.ngf-body').evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
+  expect(await picker.locator('.ftile').count()).toBeLessThan(100);
+  await grid.scrollIntoViewIfNeeded();
   for (let pageNumber = 0; pageNumber < 4; pageNumber++) {
-    if (await title.getByRole('button', { name: 'Font 0120', exact: true }).count()) break;
-    const prior = await title.locator('.ftile').count();
-    await title.locator('[data-font-more]').scrollIntoViewIfNeeded();
-    await expect.poll(() => title.locator('.ftile').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
+    if (await picker.getByRole('button', { name: 'Font 0120', exact: true }).count()) break;
+    const prior = await picker.locator('.ftile').count();
+    await picker.locator('[data-font-more]').scrollIntoViewIfNeeded();
+    await expect.poll(() => picker.locator('.ftile').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
   }
-  await title.getByRole('button', { name: 'Font 0120', exact: true }).scrollIntoViewIfNeeded();
+  await picker.getByRole('button', { name: 'Font 0120', exact: true }).scrollIntoViewIfNeeded();
   await expect.poll(() => requested.has('/api/catalog/assets/font-0120/media/source'), { timeout: 20_000 }).toBe(true);
-  await expect(title.getByRole('button', { name: 'Font 0120', exact: true }).locator('.smp')).toHaveCSS(
+  await expect(picker.getByRole('button', { name: 'Font 0120', exact: true }).locator('.smp')).toHaveCSS(
     'font-family',
     /ogm-preview/,
     { timeout: 20_000 },
@@ -108,9 +107,9 @@ async function fontPreviewWidths(page: Page) {
     const context = canvas.getContext('2d')!;
     const width = (family: string) => {
       context.font = `400 64px ${family}`;
-      return context.measureText('New game').width;
+      return context.measureText('Quest updated').width;
     };
-    const samples = [...document.querySelectorAll('[aria-label="Title font"] .smp')].slice(0, 2);
+    const samples = [...document.querySelectorAll('[aria-label="Game text font"] .smp')].slice(0, 2);
     const actual = samples.map((sample) => width(getComputedStyle(sample).fontFamily));
     const expected = references.map((face) => width(`"${face.family}"`));
     references.forEach((face) => document.fonts.delete(face));

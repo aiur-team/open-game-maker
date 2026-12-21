@@ -28,19 +28,14 @@ import { useFontWindow } from './useFontWindow';
 import { useVisibleFont } from './useVisibleFont';
 
 type FontChoices = NonNullable<ScopeChoices['fonts']>;
-type Slot = 'title' | 'gameText';
-const fontSlots = [
-  { value: 'title', label: 'Title' },
-  { value: 'gameText', label: 'Game text' },
-] as const;
+const sample = 'Quest updated';
+const label = 'Game text';
 const categories = ['serif', 'sans', 'display', 'pixel', 'handwritten', 'blackletter', 'monospace'].map((value) => ({
   value,
   label: capitalize(value),
 }));
 
 export function FontsStep({
-  title,
-  subtitle,
   background,
   allowAiGenerated = true,
   value,
@@ -57,15 +52,12 @@ export function FontsStep({
   onBack(): void;
   onSkip(): void;
   onNext(): void;
-  title: string;
-  subtitle: string;
   background?: string | null;
   allowAiGenerated?: boolean;
   value: FontChoices;
   onChange(value: FontChoices): void;
   onFontProvenance?(asset: FontAsset): void;
 }) {
-  const [activeSlot, setActiveSlot] = useState<Slot>('title');
   const [partial, setPartial] = useState<{ allowAiGenerated: boolean; assets: FontAsset[] }>();
   const fonts = useQuery({
     queryKey: ['catalog', 'fonts', allowAiGenerated],
@@ -83,37 +75,24 @@ export function FontsStep({
   // Only completed fetches enter React Query's cache. Partial pages must not become a fresh cache hit on remount.
   const assets = fonts.data ?? (partial?.allowAiGenerated === allowAiGenerated ? partial.assets : undefined);
   const groups = useMemo(() => groupFontAssets(assets ?? []), [assets]);
-  const selectedFace = (selection: FontSelection | undefined) => assets?.find(({ id }) => id === selection?.assetId);
-  const titleFace = selectedFace(value.title);
-  const textFace = selectedFace(value.gameText);
-  const titleFamily = useFontPreview(titleFace?.previews.source, fontWeightRange(titleFace), fontFaceStyle(titleFace));
+  const textFace = assets?.find(({ id }) => id === value.gameText?.assetId);
   const textFamily = useFontPreview(textFace?.previews.source, fontWeightRange(textFace), fontFaceStyle(textFace));
   const complete = !fonts.isFetching;
-  // Open with the board's picks (NgFonts.dc.html: Cinzel title, Alegreya game text) once they can be resolved.
+  // Preserve the board's game text default. Skip clears the choice so the planner can choose one.
   useEffect(() => {
-    const title = value.title ?? defaultFontSelection(groups, 'title', complete);
-    const gameText = value.gameText ?? defaultFontSelection(groups, 'gameText', complete);
-    if (title !== value.title || gameText !== value.gameText) onChange({ ...value, title, gameText });
+    const gameText = value.gameText ?? defaultFontSelection(groups, complete);
+    if (gameText !== value.gameText) onChange({ gameText });
   }, [groups, complete, value, onChange]);
-  const ready = !(fonts.isPending && !assets?.length) && !(fonts.isError && !assets?.length) && groups.length > 0;
   return (
     <FontsBoardScreen
       title="Fonts"
       step={step}
       total={total}
-      slot={ready ? activeSlot : undefined}
-      onSlot={setActiveSlot}
       onBack={onBack}
       onSkip={onSkip}
       onNext={onNext}
       preview={
-        <FontsBoardPreview
-          title={title}
-          subtitle={subtitle}
-          image={background}
-          titleStyle={fontStyle(titleFamily, value.title)}
-          subtitleStyle={fontStyle(textFamily, value.gameText)}
-        />
+        <FontsBoardPreview sample={sample} image={background} sampleStyle={fontStyle(textFamily, value.gameText)} />
       }
     >
       {fonts.isPending && !assets?.length ? (
@@ -135,23 +114,16 @@ export function FontsStep({
               Some fonts are unavailable. <GlassButton onClick={() => void fonts.refetch()}>Retry</GlassButton>
             </p>
           )}
-          {fontSlots.map(({ value: slot, label }) => (
-            <FontSection
-              key={slot}
-              slot={slot}
-              label={label}
-              active={slot === activeSlot}
-              sample={slot === 'title' ? title : (subtitle.split(', ')[0] ?? subtitle)}
-              groups={groups}
-              loadingMore={fonts.isFetching}
-              value={value[slot]}
-              onChange={(choice) => {
-                const face = assets?.find(({ id }) => id === choice.assetId);
-                if (face) onFontProvenance?.(face);
-                onChange({ ...value, [slot]: choice });
-              }}
-            />
-          ))}
+          <FontSection
+            groups={groups}
+            loadingMore={fonts.isFetching}
+            value={value.gameText}
+            onChange={(choice) => {
+              const face = assets?.find(({ id }) => id === choice.assetId);
+              if (face) onFontProvenance?.(face);
+              onChange({ gameText: choice });
+            }}
+          />
         </>
       )}
     </FontsBoardScreen>
@@ -159,19 +131,11 @@ export function FontsStep({
 }
 
 function FontSection({
-  slot,
-  label,
-  active,
-  sample,
   groups,
   loadingMore,
   value,
   onChange,
 }: {
-  slot: Slot;
-  label: string;
-  active: boolean;
-  sample: string;
   groups: FontGroup[];
   loadingMore: boolean;
   value?: FontSelection;
@@ -183,35 +147,24 @@ function FontSection({
   const group = groups.find(({ faces }) => faces.some(({ id }) => id === value?.assetId));
   const boldChoice = group && value && changeFontStyle(group, value, { bold: !value.bold });
   const italicChoice = group && value && changeFontStyle(group, value, { italic: !value.italic });
-  const filtered = filterFontGroups(groups, query, category, slot);
+  const filtered = filterFontGroups(groups, query, category);
   const { count, sentinel } = useFontWindow(filtered.length, JSON.stringify([query, category]));
   const visible = filtered.slice(0, count);
   const pinned = filtered.slice(count).filter((item) => item.key === focused || item.key === group?.key);
-  const showBold =
-    slot === 'gameText' || !value || Boolean(group && filtered.includes(group) && (value.bold || boldChoice));
   return (
     <FontsBoardSection
-      slot={slot}
-      label={label}
-      active={active}
       styles={
-        showBold && (
-          <FontsBoardStyles
-            label={label}
-            bold={{
-              pressed: value?.bold ?? false,
-              onClick: boldChoice && (() => onChange(boldChoice)),
-            }}
-            italic={
-              slot === 'gameText'
-                ? {
-                    pressed: value?.italic ?? false,
-                    onClick: italicChoice && (() => onChange(italicChoice)),
-                  }
-                : undefined
-            }
-          />
-        )
+        <FontsBoardStyles
+          label={label}
+          bold={{
+            pressed: value?.bold ?? false,
+            onClick: boldChoice && (() => onChange(boldChoice)),
+          }}
+          italic={{
+            pressed: value?.italic ?? false,
+            onClick: italicChoice && (() => onChange(italicChoice)),
+          }}
+        />
       }
     >
       <FontsBoardSearch

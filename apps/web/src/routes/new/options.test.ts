@@ -13,9 +13,8 @@ describe('new game options', () => {
       'world',
       'players',
       'adjust',
-      'summary',
-      'fonts',
       'sound',
+      'fonts',
       'logo',
       'talk',
     ]);
@@ -25,7 +24,6 @@ describe('new game options', () => {
     expect(STATIC_STEPS.world.options).toHaveLength(11);
     expect(STATIC_STEPS.players.options.map(({ id }) => id)).toEqual(['single', 'multi']);
   });
-
   it('offers Tabletop, which suggests tabletop packs, and maps only offered genres to known tags', () => {
     const genres = STATIC_STEPS.genre.options.map(({ id }) => id);
     const tags = PACK_USE_TAGS.map(({ id }) => id);
@@ -38,17 +36,14 @@ describe('new game options', () => {
       for (const tag of suggested ?? []) expect(tags).toContain(tag);
     }
   });
-
   it('records the camera derived from the style pack in the scope', () => {
     expect(scopeChoicesFrom({ genre: { picks: ['platformer'] } }, 'isometric').pov).toBe('isometric');
   });
-
   it('carries the selected fonts into the scope choices', () => {
-    const fonts = { title: { assetId: 't1:fonts/title@1', bold: true, italic: false } };
+    const fonts = { gameText: { assetId: 't1:fonts/body@1', bold: true, italic: false } };
     expect(scopeChoicesFrom({}, undefined, fonts).fonts).toEqual(fonts);
     expect(scopeChoicesFrom({}).fonts).toBeUndefined();
   });
-
   it('serializes multi-picks and Other text into the landed scope contract', () => {
     expect(
       scopeChoicesFrom({
@@ -59,23 +54,30 @@ describe('new game options', () => {
         players: { picks: ['multi'] },
       }),
     ).toEqual({
-      genre: 'Adventure, RPG',
+      genre: 'Adventure, RPG, delivery',
       vibe: 'Cozy',
       family: 'smallscaleint',
       world: 'Sky islands',
       players: 'multi',
       pov: 'undetermined',
-      other: 'genre: delivery\nworld: rope bridges',
+      other: 'world: rope bridges',
     });
   });
-
-  it('reserves room for saved Sound notes when editing a custom answer', () => {
-    const choices = { vibe: { picks: [], other: 'Quiet' }, world: { picks: [], other: 'Harbor' } };
-    const soundNotes = ['Sound (Wilder [t1:wilder]): Use for the hub.'];
-    const used = ['vibe: Quiet', ...soundNotes, 'world: '].join('\n').length;
-    expect(customScopeAnswerLimit(choices, 'world', soundNotes)).toBe(2000 - used);
+  it('keeps a custom genre in the genre field and reserves room for two preset picks', () => {
+    const limit = customScopeAnswerLimit({}, 'genre')!;
+    const typed = 'g'.repeat(limit);
+    const picks = { genre: { picks: ['platformer', 'roguelike'], other: typed } };
+    const serialized = scopeChoicesFrom(picks);
+    expect(serialized.genre).toBe(`Platformer, Roguelike, ${typed}`);
+    expect(serialized.genre.length).toBeLessThanOrEqual(200);
+    expect(serialized.other).toBeUndefined();
+    expect(scopeChoicesFrom({ genre: { picks: [], other: 'Delivery racing' } }).genre).toBe('Delivery racing');
   });
-
+  it('reserves room for other custom answers', () => {
+    const choices = { vibe: { picks: [], other: 'Quiet' }, world: { picks: [], other: 'Harbor' } };
+    const used = ['vibe: Quiet', 'world: '].join('\n').length;
+    expect(customScopeAnswerLimit(choices, 'world')).toBe(2000 - used);
+  });
   it('turns a picked sound tile into the contract audio direction', () => {
     const style = AUDIO_STYLES[0]!;
     expect(audioDirectionFrom({ sound: { picks: [style.id] } })).toEqual({ style: style.style, mood: style.mood });

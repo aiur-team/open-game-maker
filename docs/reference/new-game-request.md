@@ -15,8 +15,8 @@ filing:
   without it is invisible to workers.
 - **Title:** the agreed title, at most 120 characters.
 - **Body:** the creation choices as short labelled lines, one paraphrased brief sentence, the game id and the request's
-  opaque reference, then a fixed note that the private context is not in the issue. An address-shaped value is
-  redacted and the brief is cut at 400 characters. The body ends with the job's markers
+  opaque reference, then a fixed note that the private context is not in the issue. Asset preferences appear only as
+  counts of likes, dislikes and notes. Every address-shaped value is redacted and the brief is cut at 400 characters. The body ends with the job's markers
   (`<!-- gm-job:<id> gm-ticket:new-game gm-sig:<sha256> -->`), so a retried create is found instead of filed twice.
 - The parent itself has no spend cap or aiur nudge. The separate planner ticket receives a spend cap and is queued;
   the request remains active while its worker plans.
@@ -49,6 +49,12 @@ The context is read from the app's own storage — the request and scope-session
 turn lands there as text, never as audio), the scope revision history and the blob store. `spec` is the latest agreed
 scope, `revisions` its agreement history. Only a `new_game` request with a filed parent resolves; an ordinary job is not
 a request and returns `404`.
+
+The form saves a single optional game text font (`choices.fonts.gameText`) with its catalogue ID, family and face
+style. A skipped font lets the designer choose a readable face and name it in the agreed plan. The visual and sound
+steps save individual and category preferences, including notes, in `choices.assetPreferences`. Draft creation accepts
+up to 1 MB of serialized preferences; every saved choice reaches the private planner context. The conversational
+designer receives a category-first copy limited to 24,000 characters, with an explicit omitted count for large selections.
 
 A pasted file or an image's bytes are served one at a time from
 `GET /internal/new-game/requests/:requestId/attachments/:attachmentId`, with the row's content type. An attachment id

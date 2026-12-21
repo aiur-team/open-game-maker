@@ -61,6 +61,15 @@ export function initialVisualPath(familyId?: string): string[] {
   return ['visual'];
 }
 
+/** Visual setup uses the selected set's branch, without the editor's animation, map or font catalogue. */
+export const NEW_GAME_VISUAL_KINDS = ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit'] as const;
+
+export function newGameVisualRoot(look?: StyleChoice): string[] {
+  if (!look) return ['visual'];
+  const path = initialVisualPath(look.familyId);
+  return path.length === 2 && look.id !== look.familyId ? [...path, look.id] : path;
+}
+
 export function useCatalog() {
   return useQuery({
     queryKey: ['catalog', 'style-families'],

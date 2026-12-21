@@ -5,7 +5,7 @@ import { installNewRoutes } from './fixtures/new-routes';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('Assets preserves a selection from phone to desktop and Summary', async ({ page }, testInfo) => {
+test('Assets preserves a selection from phone to desktop and back from Music and sound', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets each viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
@@ -17,6 +17,7 @@ test('Assets preserves a selection from phone to desktop and Summary', async ({ 
   const knight = page.getByRole('button', { name: 'Knight', exact: true });
   await expect(assets).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport();
+  await page.getByRole('button', { name: /^Pixel art,/ }).click();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
   await knight.click();
@@ -37,15 +38,14 @@ test('Assets preserves a selection from phone to desktop and Summary', async ({ 
   }
 
   await next.click();
-  await expect(page).toHaveURL(/step=summary/);
-  await expect(page.getByLabel('Sprites: 1')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toContainText('Knight');
-  await page.getByRole('button', { name: 'Adjust', exact: true }).click();
+  await expect(page).toHaveURL(/step=sound/);
+  await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(assets).toBeInViewport();
   await expect(selection).toContainText('1 selected');
 });
 
-async function installSummaryChoices(page: Page) {
+async function installReviewChoices(page: Page) {
   const asset = (id: string, title: string, kind: 'sprite' | 'music') => ({
     id: `e2e:${id}`,
     title,
@@ -63,11 +63,13 @@ async function installSummaryChoices(page: Page) {
     const { path } = route.request().postDataJSON() as { path: string[] };
     const location = path.join('/');
     const next =
-      location === 'visual/pixel'
-        ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
-        : location === 'visual/pixel/smallscaleint'
-          ? { id: 'characters', label: 'Characters' }
-          : undefined;
+      location === 'visual'
+        ? { id: 'pixel', label: 'Pixel art' }
+        : location === 'visual/pixel'
+          ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
+          : location === 'visual/pixel/smallscaleint'
+            ? { id: 'characters', label: 'Characters' }
+            : undefined;
     const assets = location === 'visual/pixel/smallscaleint/characters' ? visual : location === 'audio' ? sounds : [];
     return route.fulfill({
       json: {
@@ -90,64 +92,29 @@ async function installSummaryChoices(page: Page) {
   );
 }
 
-test('Summary groups wanted and unwanted choices on the dark canvas', async ({ page }, testInfo) => {
+test('Assets and Music and sound retain independent review choices', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
-  await installSummaryChoices(page);
+  await installReviewChoices(page);
   await page.goto('/new?step=adjust');
-  // The edge shows only until the Assets header mounts; that header replaces it (#3137, #3388).
-  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
-  await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
-  await page.getByRole('button', { name: /^Characters,/ }).click();
-  await page.getByRole('button', { name: 'Knight', exact: true }).click();
-  await page.getByRole('button', { name: 'Wizard', exact: true }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const name of ['Rain', 'Wind']) {
-    await page.getByRole('button', { name: `Review ${name}`, exact: true }).click();
-    await page.getByRole('button', { name: 'Thumbs down', exact: true }).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+  for (const name of [/^Pixel art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
+    await page.getByRole('button', { name }).click();
   }
+  await page.getByRole('button', { name: 'Review Knight', exact: true }).click();
+  await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Review Knight, thumbs up/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
+  await page.getByRole('button', { name: 'Review Rain', exact: true }).click();
+  await page.getByRole('button', { name: 'Thumbs down', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Review Rain, thumbs down/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
-  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
-
-  for (const name of ['Wanted', 'Not wanted']) {
-    const rows = page.getByRole('region', { name, exact: true }).locator('.ogm-summary-row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toHaveCSS('background-color', 'rgba(14, 13, 20, 0.3)');
-    const surfaces = await rows.evaluateAll((elements) =>
-      elements.map((element) => {
-        const style = getComputedStyle(element);
-        return {
-          rim: getComputedStyle(element, '::after').content,
-          top: element.getBoundingClientRect().top,
-          bottom: element.getBoundingClientRect().bottom,
-          topLeft: style.borderTopLeftRadius,
-          topRight: style.borderTopRightRadius,
-          bottomLeft: style.borderBottomLeftRadius,
-          bottomRight: style.borderBottomRightRadius,
-        };
-      }),
-    );
-    expect(surfaces.map(({ rim }) => rim)).toEqual(['none', 'none']);
-    expect(surfaces[1]!.top).toBeCloseTo(surfaces[0]!.bottom, 1);
-    expect([surfaces[0]!.bottomLeft, surfaces[0]!.bottomRight]).toEqual(['0px', '0px']);
-    expect([surfaces[1]!.topLeft, surfaces[1]!.topRight]).toEqual(['0px', '0px']);
-    expect([surfaces[0]!.topLeft, surfaces[1]!.bottomRight]).toEqual(['16px', '16px']);
-    await page.keyboard.press('Tab');
-    await rows.first().focus();
-    await expect(rows.first()).toHaveCSS('outline-style', 'solid');
-    await expect(rows.first()).toHaveCSS('z-index', '1');
-    await expect(rows.first()).toHaveCSS('outline-offset', '-3px');
-  }
-  await testInfo.attach('Summary: wanted and not wanted', { body: await page.screenshot(), contentType: 'image/png' });
+  await expect(page.getByRole('button', { name: /Review Knight, thumbs up/ })).toBeVisible();
+  await testInfo.attach('Assets: retained review', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
 async function openFonts(page: Page) {
@@ -178,34 +145,31 @@ async function openFonts(page: Page) {
   await page.goto('/new?step=fonts');
 }
 
-test('phone font search, filter and picks keep the preview and next action in view', async ({ page }, testInfo) => {
+test('phone font search, filter and picks keep the one preview and next action in view', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   await openFonts(page);
 
-  const title = page.getByRole('region', { name: 'Title font' });
-  const preview = page.getByRole('img', { name: 'New game. Your game' });
-  const titleSearch = title.getByRole('textbox', { name: 'Search title fonts' });
-  await expect(preview).toHaveCSS('height', '188px');
-  await titleSearch.fill('Alder');
-  await expect(title.getByRole('button', { name: 'Tilia' })).toHaveCount(0);
-  await title.getByRole('button', { name: 'Alder' }).click();
-  await title.getByRole('button', { name: 'Clear title font search' }).click();
-  await expect(titleSearch).toBeFocused();
-  await expect(titleSearch).toHaveValue('');
-  await expect(title.getByRole('button', { name: 'Alder' })).toHaveAttribute('aria-pressed', 'true');
-
   const gameText = page.getByRole('region', { name: 'Game text font' });
-  // The board draws Bold and Italic at full strength even when the picked font lacks them.
+  const preview = page.getByRole('img', { name: 'Quest updated' });
+  const search = gameText.getByRole('textbox', { name: 'Search game text fonts' });
+  await expect(page.getByRole('region', { name: 'Title font' })).toHaveCount(0);
+  await expect(preview).toHaveCSS('height', '188px');
+  await expect(preview.locator('.sb')).toHaveCSS('font-size', '16px');
+  await search.fill('Alder');
+  await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveCount(0);
+  await gameText.getByRole('button', { name: 'Alder' }).click();
+  await gameText.getByRole('button', { name: 'Clear game text font search' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(gameText.getByRole('button', { name: 'Alder' })).toHaveAttribute('aria-pressed', 'true');
   const bold = gameText.getByRole('button', { name: 'Bold Game text' });
   await expect(bold).toBeDisabled();
-  await expect(bold).toHaveCSS('opacity', '1');
   const serif = gameText.getByRole('button', { name: 'Serif' });
   await serif.click();
   await expect(serif).toHaveAttribute('aria-pressed', 'true');
   await expect(serif).toHaveCSS('box-shadow', /inset/);
   await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveCount(0);
-  await gameText.getByRole('button', { name: 'Alder' }).click();
   const italic = gameText.getByRole('button', { name: 'Italic Game text' });
   await italic.click();
   await expect(italic).toHaveAttribute('aria-pressed', 'true');
@@ -213,43 +177,27 @@ test('phone font search, filter and picks keep the preview and next action in vi
   await expect(page.getByRole('button', { name: 'Next' })).toBeInViewport({ ratio: 0.98 });
 });
 
-test('landscape font panes retain independent state and expand side by side on desktop', async ({ page }, testInfo) => {
+test('one game text picker retains its selection from landscape to desktop', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets both viewports');
   await page.setViewportSize({ width: 844, height: 390 });
   await openFonts(page);
-
-  const slots = page.getByRole('group', { name: 'Font to edit' });
-  const title = page.getByRole('region', { name: 'Title font' });
-  const gameText = page.getByRole('region', { name: 'Game text font' });
-  const preview = page.getByRole('img', { name: 'New game. Your game' });
-  await expect(title).toBeVisible();
-  await expect(gameText).toBeHidden();
-  await expect(slots.getByRole('button', { name: 'Title' })).toHaveAttribute('aria-pressed', 'true');
+  const text = page.getByRole('region', { name: 'Game text font' });
+  const preview = page.getByRole('img', { name: 'Quest updated' });
+  await expect(text).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Font to edit' })).toHaveCount(0);
   await expect(preview).toHaveCSS('width', '330px');
-  await expect(title.getByRole('button', { name: 'Alder' })).toBeInViewport({ ratio: 0.98 });
-  const columns = await title
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+  const columns = await text
     .locator('.tiles')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(4);
-
-  await title.getByRole('textbox', { name: 'Search title fonts' }).fill('Alder');
-  await title.getByRole('button', { name: 'Alder' }).click();
-  await slots.getByRole('button', { name: 'Game text' }).click();
-  await expect(title).toBeHidden();
-  await gameText.getByRole('textbox', { name: 'Search game text fonts' }).fill('Tilia');
-  await gameText.getByRole('button', { name: 'Tilia' }).click();
-
+  await text.getByRole('textbox', { name: 'Search game text fonts' }).fill('Tilia');
+  await text.getByRole('button', { name: 'Tilia' }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(slots).toBeHidden();
-  await expect(title.getByRole('textbox', { name: 'Search title fonts' })).toHaveValue('Alder');
-  await expect(title.getByRole('button', { name: 'Alder' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(gameText.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
-  await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(text.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
+  await expect(text.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(preview).toHaveCSS('height', '260px');
-  await expect(preview.locator('.ttl')).toHaveCSS('font-size', '72px');
-  const [desktopTitle, desktopText] = await Promise.all([title.boundingBox(), gameText.boundingBox()]);
-  expect(desktopTitle!.y).toBeCloseTo(desktopText!.y, 0);
-  expect(desktopTitle!.x + desktopTitle!.width).toBeLessThan(desktopText!.x);
+  await expect(preview.locator('.sb')).toHaveCSS('font-size', '16px');
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page).toHaveURL(/step=sound/);
+  await expect(page).toHaveURL(/step=logo/);
 });

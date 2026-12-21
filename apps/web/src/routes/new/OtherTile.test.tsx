@@ -6,6 +6,22 @@ import { OtherTile } from './OtherTile';
 afterEach(() => cleanup());
 
 describe('OtherTile dictation', () => {
+  it('opens a small text field immediately for Genre and never starts dictation', () => {
+    const dictation = { pressStart: vi.fn(), pressEnd: vi.fn(), on: vi.fn(() => vi.fn()) };
+    const onChange = vi.fn();
+    render(<OtherTile title="Genre" full={false} onChange={onChange} dictation={dictation} maxLength={12} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    const field = screen.getByRole('textbox', { name: 'Your own genre' });
+    expect(field).toHaveAttribute('rows', '2');
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Say it' })).toBeNull();
+    expect(dictation.on).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'Harbour puzzle game' } });
+    expect(onChange).toHaveBeenLastCalledWith('Harbour puzz');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('marks a picked Other tile for limit feedback', () => {
     render(<OtherTile title="Vibe" value="Moonlit" full limitFeedback={1} onChange={vi.fn()} onFull={vi.fn()} />);
 

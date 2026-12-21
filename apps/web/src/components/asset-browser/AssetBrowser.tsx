@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError, api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { cataloguePacks, catalogueWaveform, showcaseThumb, type Asset } from '../../routes/catalogue/api';
+import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
 import { itemImage } from '../glass/asset-browser/AssetBrowserCards';
@@ -22,10 +22,10 @@ import type {
 } from '../glass/asset-browser/types';
 import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
 import { useLocalReviews } from './local-reviews';
-import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
+import { browserCategory, startingAssets } from './browser-categories';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 
-export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image'> & {
+export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId' | 'categoryPath'> & {
   kind?: AssetBrowserVote;
   note?: string;
   at: string;
@@ -40,6 +40,10 @@ type Props = {
   use?: 'all' | 'in-game';
   kinds?: readonly string[];
   initialPath?: readonly string[];
+  /** Restrict navigation to a subtree, such as the look chosen during New Game. */
+  rootPath?: readonly string[];
+  /** Show the catalogue's representative picks at the initial branch. */
+  starterPicks?: boolean;
   initialPacks?: readonly string[];
   assetTypes?: readonly string[];
   initialTag?: string;
@@ -75,16 +79,6 @@ const names: Record<string, string> = {
   sfx: 'SFX',
   ui: 'UI',
   smallscaleint: 'SSI (SmallScaleInt)',
-};
-const icons: Record<string, string> = {
-  visual: 'art',
-  audio: 'audio',
-  animation: 'animation',
-  tools: 'adjust',
-  pixel: 'sprite',
-  lowpoly: 'model',
-  hd: 'model',
-  flat2d: 'sprite',
 };
 const reviewPreviews = (items: readonly AssetBrowserItem[]) =>
   items.some((item) => item.image)
@@ -123,6 +117,8 @@ export function AssetBrowser({
   use = 'all',
   kinds,
   initialPath = emptyPath,
+  rootPath = emptyPath,
+  starterPicks,
   initialPacks = emptyPath,
   assetTypes = emptyPath,
   initialTag,
@@ -148,7 +144,8 @@ export function AssetBrowser({
   const session = useSession();
   const user = session.data?.user.id;
   const [localPath, setPath] = useState(initialPath);
-  const path = onPathChange ? initialPath : localPath;
+  const requestedPath = onPathChange ? initialPath : localPath;
+  const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
   const [scope, setScope] = useState(initialScope);
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
@@ -255,7 +252,7 @@ export function AssetBrowser({
   const siblings = useQuery({
     queryKey: ['asset-browser-siblings', user, game?.id, parentInput],
     queryFn: ({ signal }) => browserPage(parentInput, undefined, signal),
-    enabled: enabled && !editorKind && path.length > 1,
+    enabled: enabled && !editorKind && path.length > Math.max(1, rootPath.length),
     staleTime: 30_000,
     retry: false,
   });
@@ -329,6 +326,7 @@ export function AssetBrowser({
     };
   }
   function open(next: readonly string[]) {
+    if (!rootPath.every((id, index) => next[index] === id)) return;
     if (onPathChange) onPathChange(next);
     else setPath(next);
     if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
@@ -362,57 +360,53 @@ export function AssetBrowser({
   const first = result.data?.pages[0];
   const packMetadata = new Map(packList.data?.packs.map((pack) => [pack.id, pack]));
   const packTitle = (id: string) => packMetadata.get(id)?.title;
-  const categories: AssetBrowserCategory[] = (first?.categories ?? []).map((category) => {
-    const samples = category.samples.map((asset) => asBrowserItem(asset));
-    const sample = samples[0];
-    const set = catalogue.data?.flatMap(({ sets }) => sets).find(({ id }) => id === category.id);
-    const firstStop = set?.showcase?.stops[0];
-    const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
-    const categoryPath = [...path, category.id];
-    // Kevin (#2538): the top categories show line icons, not pictures.
-    const art = path.length > 0;
-    const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
-    return {
-      ...category,
-      icon: icons[category.id] ?? sample?.kind,
-      subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
-      thumb: path.length ? showcaseThumb(scene) : undefined,
-      thumbnail:
-        art && user && thumbnailPath
-          ? game
-            ? categoryTaxonomyThumbnail(taxonomy.data, game.id, scope, thumbnailPath)
-            : globalTaxonomyThumbnail(taxonomy.data, categoryPath)
-          : undefined,
-      thumbnailRevision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,
-      thumbnailPending: Boolean(art && thumbnailPath && (session.isPending || (user && taxonomy.isPending))),
-      images: samples.flatMap((item) => (art && item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
-      varied: path.length === 0,
-      waveform: path.length && sample?.audio ? (sample.audio.waveform ?? []) : undefined,
-      review: localReviewEnabled
-        ? describeLocalReview(
-            [
-              {
-                id: `category:${categoryPath.join('/')}`,
-                categoryPath,
-                name: category.label,
-                image: art ? sample?.image : undefined,
-              },
-            ],
-            category.label,
-          )
-        : undefined,
-      onClick: () => open(categoryPath),
-    };
+  const applyDraftReview = (items: readonly AssetBrowserItem[], kind?: AssetBrowserVote | null, note?: string) => {
+    if (onSoundRate?.(items, kind, note) === false) return false;
+    const rated = new Set(items.map(({ id }) => id));
+    const retained = selectedRef.current.filter(({ id }) => !rated.has(id));
+    if (retained.length !== selectedRef.current.length) choose(retained);
+    return true;
+  };
+  const describeDraftReview = (item: AssetBrowserItem): AssetBrowserReview => ({
+    title: item.name,
+    vote: soundRatings?.[item.id]?.kind,
+    note: soundRatings?.[item.id]?.note,
+    canAllow: item.canAllow !== false,
+    readOnly: soundReviewsLocked,
+    previews: reviewPreviews([item]),
+    onApply: (kind, note) => applyDraftReview([item], kind, note),
   });
+  const describeItemReview = onSoundRate
+    ? describeDraftReview
+    : localReviewEnabled
+      ? (item: AssetBrowserItem) => describeLocalReview([item], item.name)
+      : undefined;
+  const categories: AssetBrowserCategory[] = (first?.categories ?? []).map((category) =>
+    browserCategory(category, {
+      path,
+      catalogue: catalogue.data,
+      taxonomy: taxonomy.data,
+      revision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,
+      browseThumbnails,
+      thumbnailPending: session.isPending || Boolean(user && taxonomy.isPending),
+      user,
+      game,
+      scope,
+      open,
+      review: describeItemReview,
+    }),
+  );
   if (sort !== 'pack') categories.sort((a, b) => (sort === 'az' ? 1 : -1) * a.label.localeCompare(b.label));
   const labels = new Map(first?.trail.map(({ id, label }) => [id, label]));
   const breadcrumbs = [
-    { id: 'assets', label: 'Assets', onClick: () => open([]) },
-    ...path.map((id, index) => ({
-      id,
-      label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
-      onClick: () => open(path.slice(0, index + 1)),
-    })),
+    { id: 'assets', label: 'Assets', onClick: () => open(rootPath) },
+    ...path
+      .map((id, index) => ({
+        id,
+        label: labels.get(id) ?? packTitle(id) ?? titleOf(id),
+        onClick: () => open(path.slice(0, index + 1)),
+      }))
+      .slice(Math.max(0, rootPath.length - 1)),
   ];
   const assets = new Map(
     result.data?.pages.flatMap((page) =>
@@ -421,6 +415,7 @@ export function AssetBrowser({
         .map((asset) => [asset.id, asset] as const),
     ),
   );
+  const starters = starterPicks && path.length === rootPath.length ? startingAssets(first?.categories ?? []) : [];
   const dislikes = new Map(allowlist.data?.dislikes?.map((entry) => [entry.id, entry]));
   const tracks: AssetBrowserItem[] = [];
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
@@ -642,17 +637,18 @@ export function AssetBrowser({
   const canRate = !!allowlistPath && allowlist.isSuccess && !readOnly && !rating.isPending && !sendingReviews;
   const canReviewSelection = localReviewEnabled && (surface === 'newgame' || !!game);
   const hasSelectionVotes = (onSoundRate && !soundReviewsLocked) || canRate || (canReviewSelection && !game);
-  const siblingOptions = siblings.data?.categories.map(({ id, label }) => ({
-    id,
-    label,
-    selected: path.at(-1) === id,
-    onClick: () => open([...parentPath, id]),
-  }));
+  const siblingOptions =
+    path.length > rootPath.length
+      ? siblings.data?.categories.map(({ id, label }) => ({
+          id,
+          label,
+          selected: path.at(-1) === id,
+          onClick: () => open([...parentPath, id]),
+        }))
+      : undefined;
   const rateSound = (items: readonly AssetBrowserItem[], kind: 'want' | 'avoid') => {
     const vote = items.every(({ id }) => soundRatings?.[id]?.kind === kind) ? null : kind;
-    if (onSoundRate?.(items, vote) === false) return;
-    const rated = new Set(items.map(({ id }) => id));
-    choose(selectedRef.current.filter(({ id }) => !rated.has(id)));
+    applyDraftReview(items, vote);
   };
   const rateSelection = (items: readonly AssetBrowserItem[], vote: AssetBrowserVote) => {
     albumRequest.current?.abort();
@@ -670,7 +666,7 @@ export function AssetBrowser({
   };
   const openAsset = onOpenAsset
     ? (item: AssetBrowserItem) => {
-        const asset = assets.get(item.id);
+        const asset = assets.get(item.id) ?? starters.find(({ id }) => id === item.id);
         if (asset) onOpenAsset(asset, path[1] === 'lowpoly' ? camera : undefined);
       }
     : undefined;
@@ -749,21 +745,20 @@ export function AssetBrowser({
       albums={showAlbums ? albumChoices : undefined}
       audioLayout={withAudioLayout}
       trackReview={
-        onSoundRate
-          ? (item) => ({
-              title: item.name,
-              vote: soundRatings?.[item.id]?.kind,
-              note: soundRatings?.[item.id]?.note,
-              canAllow: item.canAllow !== false,
-              readOnly: soundReviewsLocked,
-              onApply: (kind, note) => onSoundRate([item], kind, note),
-              onDetails: openAsset ? () => openAsset(item) : undefined,
-            })
-          : localReviewEnabled
-            ? (item) => ({ ...describeLocalReview([item], item.name), onDetails: openAsset && (() => openAsset(item)) })
-            : undefined
+        describeItemReview &&
+        ((item) => ({ ...describeItemReview(item), onDetails: openAsset && (() => openAsset(item)) }))
       }
-      itemReview={localReviewEnabled ? (item) => describeLocalReview([item], item.name) : undefined}
+      itemReview={describeItemReview}
+      featured={
+        starters.length
+          ? {
+              id: 'starting-picks',
+              label: 'Starting picks',
+              items: starters.map((asset) => asBrowserItem(asset, approved, dislikes)),
+            }
+          : undefined
+      }
+      draftReviews={!!onSoundRate}
       reviewQueue={
         reviewQueue
           ? {
@@ -794,10 +789,7 @@ export function AssetBrowser({
               canAllow: items.every((item) => item.canAllow !== false),
               readOnly: soundReviewsLocked,
               previews: reviewPreviews(items),
-              onApply: (kind, note) => {
-                if (onSoundRate(items, kind, note) === false) return false;
-                choose([]);
-              },
+              onApply: (kind, note) => applyDraftReview(items, kind, note),
               onDoneUnchanged: onAttach && (() => onAttach(items)),
             })
           : canReviewSelection

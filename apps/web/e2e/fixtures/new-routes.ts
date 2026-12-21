@@ -50,11 +50,13 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
     const { path } = route.request().postDataJSON() as { path: string[] };
     const location = path.join('/');
     const next =
-      location === 'visual/pixel'
-        ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
-        : location === 'visual/pixel/smallscaleint'
-          ? { id: 'characters', label: 'Characters' }
-          : undefined;
+      location === 'visual'
+        ? { id: 'pixel', label: 'Pixel art' }
+        : location === 'visual/pixel'
+          ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
+          : location === 'visual/pixel/smallscaleint'
+            ? { id: 'characters', label: 'Characters' }
+            : undefined;
     return json(route, {
       trail: [],
       categories: next ? [{ ...next, count: 1, packs: 1, samples: [knight] }] : [],

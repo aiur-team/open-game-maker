@@ -1,18 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
-import { GlassButton, GlassOrb, GlassPane } from '../Glass';
+import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassCheckbox, GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
-import {
-  BrowserAssetCard,
-  BrowserCategoryCard,
-  BrowserDislikeSheet,
-  BrowserImage,
-  itemImage,
-} from './AssetBrowserCards';
+import { BrowserAssetCard, BrowserCategoryCard, BrowserDislikeSheet } from './AssetBrowserCards';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
+import { AssetBrowserSelection } from './AssetBrowserSelection';
 import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
@@ -49,6 +44,7 @@ export function GlassAssetBrowser({
   breadcrumbs,
   categories,
   groups,
+  featured,
   tracks,
   albums,
   audioLayout,
@@ -57,6 +53,7 @@ export function GlassAssetBrowser({
   itemReview,
   reviewQueue,
   reviewTotals,
+  draftReviews,
   onSelectionNote,
   onReviewOpen,
   packs,
@@ -99,10 +96,34 @@ export function GlassAssetBrowser({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
 
+  const hasReviews = draftReviews && !!reviewTotals && !!(reviewTotals.up + reviewTotals.down);
   const toggle = (item: AssetBrowserItem) => {
     if (item.state === 'disliked') setDisliked(item);
     else onToggle(item);
   };
+
+  const groupCards = (group: NonNullable<GlassAssetBrowserProps['featured']>) => (
+    <section key={group.id} className="asset-browser-group" aria-label={group.label}>
+      {group.label && (
+        <h3 className="asset-browser-pack">
+          {group.label} <span>{group.items.length}</span>
+        </h3>
+      )}
+      <div className="asset-browser-grid">
+        {group.items.map((item) => (
+          <BrowserAssetCard
+            key={item.id}
+            item={item}
+            selected={selectedIds.has(item.id)}
+            onToggle={() => toggle(item)}
+            onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+            review={itemReview?.(item)}
+            onReview={openReview}
+          />
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div
@@ -202,8 +223,13 @@ export function GlassAssetBrowser({
           </div>
           {showPacks && Boolean(packs?.options.length) && packs && <FacetRow facet={packs} />}
           {facet && <FacetRow facet={facet} />}
-          <div className="asset-browser-body" ref={bodyRef} data-selection={!!(selected.length || reviewQueue?.count)}>
+          <div
+            className="asset-browser-body"
+            ref={bodyRef}
+            data-selection={!!(selected.length || reviewQueue?.count || hasReviews)}
+          >
             {status}
+            {featured && groupCards(featured)}
             {Boolean(categories?.length) && (
               <div className="asset-browser-grid">
                 {categories?.map((category) => (
@@ -219,28 +245,7 @@ export function GlassAssetBrowser({
                 ))}
               </div>
             )}
-            {groups?.map((group) => (
-              <section key={group.id} className="asset-browser-group" aria-label={group.label}>
-                {group.label && (
-                  <h3 className="asset-browser-pack">
-                    {group.label} <span>{group.items.length}</span>
-                  </h3>
-                )}
-                <div className="asset-browser-grid">
-                  {group.items.map((item) => (
-                    <BrowserAssetCard
-                      key={item.id}
-                      item={item}
-                      selected={selectedIds.has(item.id)}
-                      onToggle={() => toggle(item)}
-                      onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
-                      review={itemReview?.(item)}
-                      onReview={openReview}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
+            {groups?.map(groupCards)}
             {Boolean(tracks?.length) && tracks && (
               <AssetBrowserTracks
                 key={pathKey}
@@ -258,118 +263,22 @@ export function GlassAssetBrowser({
           </div>
         </div>
       </div>
-      {(selected.length > 0 || !!reviewQueue?.count) && (
-        <div className="asset-browser-selection-frame">
-          {!!selected.length && !!reviewTotals && !!(reviewTotals.up + reviewTotals.down) && (
-            <GlassPane
-              className="asset-browser-so-far"
-              aria-label={`So far: ${reviewTotals.up} thumbs up, ${reviewTotals.down} thumbs down`}
-              role="status"
-            >
-              <span aria-hidden="true">
-                <CatalogueIcon name="like" size={16} />
-                {reviewTotals.up}
-              </span>
-              <span aria-hidden="true">
-                <CatalogueIcon name="dislike" size={16} />
-                {reviewTotals.down}
-              </span>
-            </GlassPane>
-          )}
-          <GlassPane
-            className="asset-browser-selection"
-            role="group"
-            aria-label={selected.length ? 'Asset selection' : audioLayout ? 'Sound reviews' : 'Asset reviews'}
-          >
-            {selected.length > 0 ? (
-              <>
-                <span className="asset-browser-selection-stack" aria-hidden="true">
-                  {selected
-                    .slice(-4)
-                    .reverse()
-                    .map((item) => (
-                      <span key={item.id}>
-                        <BrowserImage image={itemImage(item)} icon={item.kind} />
-                      </span>
-                    ))}
-                </span>
-                <span className="asset-browser-selection-count" aria-live="polite">
-                  <b>{selected.length}</b>
-                  <span> selected</span>
-                </span>
-                <GlassOrb className="asset-browser-clear" aria-label="Clear the selection" onClick={onClear}>
-                  <CatalogueIcon name="close" size={20} />
-                </GlassOrb>
-                {onDislike && !onSelectionNote && (
-                  <GlassOrb
-                    className="asset-browser-action-dislike"
-                    aria-label="Dislike the selection"
-                    onClick={() => onDislike(selected)}
-                  >
-                    <CatalogueIcon name="dislike" size={20} />
-                  </GlassOrb>
-                )}
-                {onAllow && !onSelectionNote && (
-                  <GlassOrb
-                    tone={attachPrimary ? 'glass' : 'go'}
-                    className="asset-browser-action-allow"
-                    aria-label="Allow the selection"
-                    disabled={selected.some((item) => item.canAllow === false)}
-                    onClick={() => onAllow(selected)}
-                  >
-                    <CatalogueIcon name="like" size={20} />
-                  </GlassOrb>
-                )}
-                {(onSelectionNote || onAttach) && (
-                  <GlassOrb
-                    tone={attachPrimary ? 'info' : 'glass'}
-                    className="asset-browser-action-attach"
-                    aria-label={onSelectionNote ? 'Add a note to the selection' : 'Attach to chat'}
-                    onClick={(event) => {
-                      if (onSelectionNote) openReview(onSelectionNote(selected), event.currentTarget);
-                      else onAttach?.(selected);
-                    }}
-                  >
-                    <CatalogueIcon name="message" size={20} />
-                  </GlassOrb>
-                )}
-              </>
-            ) : (
-              reviewQueue && (
-                <span
-                  className="asset-browser-review-totals"
-                  role="status"
-                  aria-label={`${reviewQueue.up} thumbs up, ${reviewQueue.down} thumbs down, ${reviewQueue.notes} ${reviewQueue.notes === 1 ? 'note' : 'notes'}`}
-                >
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="like" size={16} />
-                    {reviewQueue.up}
-                  </span>
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="dislike" size={16} />
-                    {reviewQueue.down}
-                  </span>
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="message" size={16} />
-                    {reviewQueue.notes}
-                  </span>
-                </span>
-              )
-            )}
-            {!selected.length && !!reviewQueue?.count && (
-              <GlassOrb
-                tone="info"
-                className="asset-browser-send-reviews"
-                aria-label={`Send ${reviewQueue.count} ${reviewQueue.count === 1 ? 'review' : 'reviews'} to ${reviewQueue.destination ?? 'Talk'}`}
-                disabled={reviewQueue.disabled}
-                onClick={reviewQueue.onSend}
-              >
-                <CatalogueIcon name="arrowRight" size={20} />
-              </GlassOrb>
-            )}
-          </GlassPane>
-        </div>
-      )}
+      <AssetBrowserSelection
+        {...{
+          selected,
+          reviewQueue,
+          reviewTotals,
+          draftReviews,
+          onClear,
+          onDislike,
+          onAllow,
+          onSelectionNote,
+          onAttach,
+          audioLayout,
+          attachPrimary,
+          openReview,
+        }}
+      />
       {notice && <GlassToast className="asset-browser-toast">{notice}</GlassToast>}
       {disliked && (
         <BrowserDislikeSheet

@@ -1,0 +1,140 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { AssetBrowser, type SoundRatings } from './AssetBrowser';
+import { NEW_GAME_VISUAL_KINDS, newGameVisualRoot, type StyleChoice } from '../../routes/new/catalog';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const root = ['visual', 'pixel', 'smallscaleint'];
+const tile = {
+  id: 'knight',
+  title: 'Knight',
+  kind: 'sprite',
+  pack: { id: 'smallscaleint-pack', title: 'Pack' },
+  license: 'CC0',
+  rights: { uses: ['in-game'] },
+  previews: { thumb: '/api/catalog/media/knight.png' },
+  usedIn: [],
+};
+const category = { id: 'characters', label: 'Characters', count: 1, packs: 1, samples: [tile] };
+
+function mount() {
+  const requests: { path: string[]; kinds?: string[] }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      if (url.endsWith('/browser')) {
+        const input = JSON.parse(String(request?.body)) as (typeof requests)[number];
+        requests.push(input);
+        const leaf = input.path.at(-1) === 'characters';
+        return Response.json({
+          trail: input.path.map((id) => ({ id, label: id })),
+          packs: {},
+          categories: leaf ? [] : [category],
+          assets: leaf ? [tile] : [],
+          nextCursor: null,
+        });
+      }
+      return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+    }),
+  );
+  const rated = vi.fn();
+  const detail = vi.fn();
+  function Browser() {
+    const [ratings, setRatings] = useState<SoundRatings>({});
+    const [path, setPath] = useState<readonly string[]>([]);
+    return (
+      <AssetBrowser
+        surface="newgame"
+        use="in-game"
+        rootPath={root}
+        initialPath={path}
+        onPathChange={setPath}
+        kinds={NEW_GAME_VISUAL_KINDS}
+        starterPicks
+        soundRatings={ratings}
+        onOpenAsset={detail}
+        onSoundRate={(items, kind, note) => {
+          rated(items, kind, note);
+          setRatings((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              items.map((item) => [item.id, { ...item, kind: kind ?? undefined, note, pending: false, at: 'now' }]),
+            ),
+          }));
+        }}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Browser />
+    </QueryClientProvider>,
+  );
+  return { requests, rated, detail };
+}
+
+it(
+  'starts in the selected visual set, shows representative picks and retains category and asset votes',
+  { timeout: 30_000 },
+  async () => {
+    const { requests, rated } = mount();
+    const starting = await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 });
+    fireEvent.click(within(starting).getByRole('button', { name: 'Knight' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+    expect(screen.getByRole('status', { name: '1 thumbs up, 0 thumbs down' })).toBeVisible();
+    expect(rated).toHaveBeenCalledWith([expect.objectContaining({ id: 'knight' })], 'want', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Review Characters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Characters' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thumbs down' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.getByRole('status', { name: '1 thumbs up, 1 thumbs down' })).toBeVisible());
+    expect(rated).toHaveBeenCalledWith(
+      [expect.objectContaining({ categoryPath: [...root, 'characters'] })],
+      'avoid',
+      undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Characters, 1 assets' }));
+    expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 5000 })).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name: 'Assets' }),
+    );
+    expect(await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 })).toBeVisible();
+    expect(requests.length).toBeGreaterThan(1);
+    expect(
+      requests.every(
+        ({ path, kinds }) =>
+          root.every((id, index) => path[index] === id) &&
+          JSON.stringify(kinds) === JSON.stringify(NEW_GAME_VISUAL_KINDS),
+      ),
+    ).toBe(true);
+  },
+);
+
+it('releases a checked asset when a direct review records a dislike', { timeout: 30_000 }, async () => {
+  mount();
+  const starting = await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 });
+  fireEvent.click(within(starting).getByRole('button', { name: 'Knight' }));
+  expect(screen.getByRole('group', { name: 'Asset selection' })).toBeVisible();
+  fireEvent.click(within(starting).getByRole('button', { name: 'Review Knight' }));
+  const dialog = screen.getByRole('dialog', { name: 'Knight' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Thumbs down' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.getByRole('status', { name: '0 thumbs up, 1 thumbs down' })).toBeVisible());
+  expect(within(starting).getByRole('button', { name: 'Knight' })).toHaveAttribute('aria-pressed', 'false');
+  expect(within(starting).getByRole('button', { name: 'Review Knight, thumbs down' })).toBeVisible();
+});
+
+it('uses the exact selected set path and leaves an unchosen look at the visual root', () => {
+  const look: StyleChoice = { id: 'smallscaleint', label: 'SSI', familyId: 'isometric-2d', views: [], packs: [] };
+  expect(newGameVisualRoot(look)).toEqual(root);
+  expect(newGameVisualRoot()).toEqual(['visual']);
+  expect(NEW_GAME_VISUAL_KINDS).not.toContain('animation');
+  expect(NEW_GAME_VISUAL_KINDS).not.toContain('map');
+});

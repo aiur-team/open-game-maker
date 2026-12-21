@@ -23,13 +23,13 @@ it('centres the New Game castle drawing in its view box', async () => {
   expect(Math.abs(centerY - 128)).toBeLessThanOrEqual(1);
 });
 
-it('keeps one thin line pencil in the icon set', () => {
-  const pencilNames = Object.keys(ICONS).filter((name) => /pencil|sketch|^edit|^ng-rpg$/i.test(name));
+it('keeps one heavier pencil in the icon set', () => {
+  const pencilNames = Object.keys(ICONS).filter((name) => /pencil|sketch|^edit/i.test(name));
   expect(pencilNames).toEqual(['edit']);
   expect(ICONS.edit).toBe(
-    '<svg viewBox="-8 8 256 256" fill="currentColor" aria-hidden="true">' +
+    '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' +
       '<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="m48 176-8 40 40-8L200 88l-32-32Z"/><path d="m144 80 32 32"/></g></svg>',
+      '<g transform="scale(10.667)" stroke-width="2.5"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/></g></g></svg>',
   );
 });
 
@@ -73,7 +73,7 @@ it.each([
 
 it('keeps retired pencil drawings, Unicode substitutes, and inline pencil SVGs out of app source', () => {
   const legacyPencil =
-    /[\u270e-\u2710\u{1f589}]|221\.66,90\.34,192,120|M14\.5 4 20 9\.5 9\.5 20H4|<Icon\s+name=["'](?:pencil|sketch|ng-rpg)["']/u;
+    /[\u270e-\u2710\u{1f589}]|221\.66,90\.34,192,120|M14\.5 4 20 9\.5 9\.5 20H4|m48 176-8 40 40-8L200 88|<Icon\s+name=["'](?:pencil|sketch)["']/u;
   const src = resolve(process.cwd(), 'src');
   const files = readdirSync(src, { recursive: true, withFileTypes: true });
   const violations: string[] = [];

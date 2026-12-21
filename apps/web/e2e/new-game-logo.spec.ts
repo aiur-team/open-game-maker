@@ -70,7 +70,7 @@ for (const viewport of [
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Background', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Step 10 of 10' })).toBeVisible();
   });
 
   test(`keeps the tagged-asset send hidden at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {

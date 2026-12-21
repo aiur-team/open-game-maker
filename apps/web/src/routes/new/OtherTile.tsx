@@ -20,20 +20,7 @@ type OtherDictation = {
   on(event: 'transcript', listener: (transcript: DictationTranscript) => void): () => void;
 };
 
-export function OtherTile({
-  title,
-  value,
-  maxLength,
-  full,
-  atLimit = false,
-  tall = false,
-  look = false,
-  disabled = false,
-  limitFeedback = 0,
-  onChange,
-  onFull,
-  dictation: providedDictation,
-}: {
+type OtherTileProps = {
   title: string;
   value?: string;
   maxLength?: number;
@@ -46,7 +33,61 @@ export function OtherTile({
   onChange(value?: string): void;
   onFull?(): void;
   dictation?: OtherDictation;
-}) {
+};
+
+export function OtherTile(props: OtherTileProps) {
+  return props.title === 'Genre' ? <GenreOtherTile {...props} /> : <DictatedOtherTile {...props} />;
+}
+
+/** The genre's Other choice is typed directly and is saved as the player types. */
+function GenreOtherTile({ value, maxLength, full, disabled, onChange, onFull }: OtherTileProps) {
+  const [opened, setOpened] = useState(false);
+  const [draft, setDraft] = useState(value ?? '');
+  if ((opened || value) && !disabled) {
+    return (
+      <GlassTextarea
+        className="new-genre-other"
+        aria-label="Your own genre"
+        placeholder="Type a genre…"
+        rows={2}
+        maxLength={maxLength}
+        autoFocus={opened}
+        value={draft}
+        onChange={(event) => {
+          const next = event.target.value.slice(0, maxLength);
+          setDraft(next);
+          onChange(next.trim() || undefined);
+        }}
+      />
+    );
+  }
+  return (
+    <GlassBoardOption
+      label="Other"
+      icon="ng-other"
+      disabled={disabled}
+      onClick={() => {
+        if (full) onFull?.();
+        else setOpened(true);
+      }}
+    />
+  );
+}
+
+function DictatedOtherTile({
+  title,
+  value,
+  maxLength,
+  full,
+  atLimit = false,
+  tall = false,
+  look = false,
+  disabled = false,
+  limitFeedback = 0,
+  onChange,
+  onFull,
+  dictation: providedDictation,
+}: OtherTileProps) {
   const [mode, setMode] = useState<Mode>('face');
   const [draft, setDraft] = useState(value ?? '');
   const [dictation] = useState<OtherDictation | undefined>(

@@ -18,6 +18,20 @@ export const AudioDirection = z
   })
   .strict();
 
+const preferenceVote = z.enum(['want', 'avoid']);
+const preferenceNote = z.string().trim().min(1).max(2000);
+const assetPreferenceBase = z
+  .object({
+    id: z.string().trim().min(1).max(500),
+    name: shortText,
+    categoryPath: z.array(shortText).optional(),
+  })
+  .strict();
+const assetPreference = z.union([
+  assetPreferenceBase.extend({ review: preferenceVote, note: preferenceNote.optional() }),
+  assetPreferenceBase.extend({ review: preferenceVote.optional(), note: preferenceNote }),
+]);
+
 export const ScopeChoices = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
@@ -30,10 +44,18 @@ export const ScopeChoices = z
     audio: AudioDirection.optional(),
     fonts: z
       .object({
-        title: z.object({ assetId: shortText, bold: z.boolean(), italic: z.boolean() }).strict().optional(),
-        gameText: z.object({ assetId: shortText, bold: z.boolean(), italic: z.boolean() }).strict().optional(),
+        gameText: z
+          .object({ assetId: shortText, family: shortText.optional(), bold: z.boolean(), italic: z.boolean() })
+          .strict()
+          .optional(),
       })
-      .strict()
+      .optional(),
+    assetPreferences: z
+      .array(assetPreference)
+      .refine(
+        (preferences) => new TextEncoder().encode(JSON.stringify(preferences)).byteLength <= 1_000_000,
+        'Asset preferences exceed the creation brief size limit',
+      )
       .optional(),
     other: z.string().trim().min(1).max(2000).optional(),
   })

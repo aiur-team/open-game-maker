@@ -103,6 +103,7 @@ export type GlassAssetBrowserProps = {
   breadcrumbs: readonly { id: string; label: string; onClick(): void }[];
   categories?: readonly AssetBrowserCategory[];
   groups?: readonly AssetBrowserGroup[];
+  featured?: AssetBrowserGroup;
   tracks?: readonly AssetBrowserItem[];
   albums?: readonly AssetBrowserAlbum[];
   audioLayout?: boolean;
@@ -111,6 +112,8 @@ export type GlassAssetBrowserProps = {
   itemReview?: (item: AssetBrowserItem) => AssetBrowserReview;
   reviewQueue?: AssetBrowserReviewQueue;
   reviewTotals?: AssetBrowserReviewTotals;
+  /** Show draft vote totals with direct thumbs in the selection bar. */
+  draftReviews?: boolean;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
   onReviewOpen?: () => void;
   packs?: AssetBrowserFacet;

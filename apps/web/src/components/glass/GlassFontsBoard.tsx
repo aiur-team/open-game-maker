@@ -15,8 +15,6 @@ const icon = {
   'aria-hidden': true,
 } as const;
 
-type Slot = 'title' | 'gameText';
-
 /* The board's frames: NgFontsDesktop is .g.cat.wide, NgFonts .g.cat.phone, NgFontsLandscape plain .g.cat. */
 const wideQuery = '(min-width: 1024px) and (min-height: 541px)';
 const landscapeQuery = '(orientation: landscape) and (max-height: 540px)';
@@ -37,8 +35,6 @@ export function FontsBoardScreen({
   title,
   step,
   total,
-  slot,
-  onSlot,
   onBack,
   onSkip,
   onNext,
@@ -48,8 +44,6 @@ export function FontsBoardScreen({
   title: string;
   step: number;
   total: number;
-  slot?: Slot;
-  onSlot?(slot: Slot): void;
   onBack(): void;
   onSkip(): void;
   onNext(): void;
@@ -82,18 +76,7 @@ export function FontsBoardScreen({
         <span className="sp" />
       </div>
       {preview}
-      <div className="ngf-body">
-        {slot && onSlot && (
-          <div className="seg" role="group" aria-label="Font to edit">
-            {(['title', 'gameText'] as const).map((value) => (
-              <button key={value} type="button" aria-pressed={slot === value} onClick={() => onSlot(value)}>
-                {value === 'title' ? 'Title' : 'Game text'}
-              </button>
-            ))}
-          </div>
-        )}
-        {children}
-      </div>
+      <div className="ngf-body">{children}</div>
       <div className="ngf-fade" aria-hidden="true" />
       <div className="ngf-act">
         <button type="button" className="gb" onClick={onSkip}>
@@ -110,54 +93,35 @@ export function FontsBoardScreen({
 }
 
 export function FontsBoardPreview({
-  title,
-  subtitle,
+  sample,
   image,
-  titleStyle,
-  subtitleStyle,
+  sampleStyle,
 }: {
-  title: string;
-  subtitle: string;
+  sample: string;
   image?: string | null;
-  titleStyle?: CSSProperties;
-  subtitleStyle?: CSSProperties;
+  sampleStyle?: CSSProperties;
 }) {
   return (
-    <div className="cover fprev" role="img" aria-label={`${title}. ${subtitle}`}>
+    <div className="cover fprev" role="img" aria-label={sample}>
       {image && <img src={image} alt="" />}
       <div className="shade" />
       <div className="tx">
-        <span className="ttl" style={titleStyle}>
-          {title}
-        </span>
-        <span className="sb" style={subtitleStyle}>
-          {subtitle}
+        <span className="sb" style={sampleStyle}>
+          {sample}
         </span>
       </div>
     </div>
   );
 }
 
-export function FontsBoardSection({
-  slot,
-  label,
-  active,
-  styles,
-  children,
-}: {
-  slot: Slot;
-  label: string;
-  active: boolean;
-  styles?: ReactNode;
-  children: ReactNode;
-}) {
+export function FontsBoardSection({ styles, children }: { styles?: ReactNode; children: ReactNode }) {
   return (
-    <section className="fsel" aria-label={`${label} font`} data-active={active}>
+    <section className="fsel" aria-label="Game text font">
       <div className="lbl">
         <svg {...icon} width="14" height="14" strokeWidth="2.4">
-          <path d={slot === 'title' ? 'M5 6V4h14v2M12 4v16M9 20h6' : 'M4 6h16M4 10h16M4 14h16M4 18h10'} />
+          <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />
         </svg>
-        {label}
+        Game text
         {styles}
       </div>
       {children}

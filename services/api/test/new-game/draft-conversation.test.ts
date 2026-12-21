@@ -46,6 +46,47 @@ describe('New Game draft conversation', () => {
     expect(buildDraftPrompt(choices, [{ who: 'creator', text: 'Hi' }])).toContain('"scope"');
   });
 
+  it('asks the designer to choose and name one readable game text font if the player skips the font step', () => {
+    const skipped = buildDraftPrompt(choices, []);
+    expect(skipped).toContain('Choose one game text font');
+    expect(skipped).toContain('agreed scope summary and included requirements');
+    const selected = buildDraftPrompt(
+      { ...choices, fonts: { gameText: { assetId: 'atlas', bold: false, italic: false } } },
+      [],
+    );
+    expect(selected).toContain('Use the chosen game text font');
+    expect(selected).toContain('"assetId":"atlas"');
+    expect(selected).not.toContain('Choose one game text font');
+  });
+
+  it('prioritizes category preferences and reports the count omitted from a bounded model prompt', () => {
+    const tracks = Array.from({ length: 50 }, (_, index) => ({
+      id: `track:${index}`,
+      name: `Track ${index}`,
+      review: 'want' as const,
+      note: 'x'.repeat(1000),
+    }));
+    const category = {
+      id: 'category:props',
+      name: 'Props',
+      categoryPath: ['visual', 'props'],
+      review: 'avoid' as const,
+    };
+    const assetPreferences = [...tracks, category];
+    const prompt = buildDraftPrompt({ ...choices, assetPreferences }, []);
+    const line = prompt
+      .split('Choices the player already made (free text and notes are player choices):\n')[1]!
+      .split('\n')[0]!;
+    const context = JSON.parse(line);
+    expect(context.assetPreferences[0]).toEqual(category);
+    expect(context.savedAssetPreferencesOmittedFromPrompt).toBeGreaterThan(0);
+    expect(context.assetPreferences.length + context.savedAssetPreferencesOmittedFromPrompt).toBe(
+      assetPreferences.length,
+    );
+    expect(JSON.stringify(context.assetPreferences).length).toBeLessThanOrEqual(24_000);
+    expect(assetPreferences).toHaveLength(51);
+  });
+
   it('accepts an agreed scope without the server-owned session id and revision', () => {
     expect(parseDraftReply(`Sure!\n${JSON.stringify({ reply: 'Agreed.', scope })}`)).toEqual({
       reply: 'Agreed.',

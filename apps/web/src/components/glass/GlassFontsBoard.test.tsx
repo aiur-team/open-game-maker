@@ -7,7 +7,7 @@ it('renders the NgFonts board shell: glows, top bar, step dots and the Skip and 
     <FontsBoardScreen
       title="Fonts"
       step={8}
-      total={11}
+      total={10}
       onBack={() => {}}
       onSkip={() => {}}
       onNext={() => {}}
@@ -22,7 +22,6 @@ it('renders the NgFonts board shell: glows, top bar, step dots and the Skip and 
   expect([...root!.querySelectorAll('.dots > i')].map((dot) => dot.className)).toEqual([
     ...Array<string>(7).fill('done'),
     'on',
-    '',
     '',
     '',
   ]);

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { IsoTime, ScopeChoices } from '@ogm/contracts';
@@ -45,9 +46,10 @@ function requireOwner(draft: ReturnType<typeof gameDrafts.get>, principal: UserP
 }
 
 const createBody = z.object({ choices: ScopeChoices }).strict();
+const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: (c) => c.json({ error: 'invalid_request' }, 413) });
 
 const routes = new Hono<ApiBindings>()
-  .post('/', async (c) => {
+  .post('/', createBodyLimit, async (c) => {
     const principal = requirePrincipal(c, ['user']);
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
     const body = await parseBody(c, createBody);

@@ -21,10 +21,15 @@ vi.mock('./adjust-save', () => ({
   emptyAdjustSaveState: () => ({ added: new Set(), removed: new Set() }),
 }));
 vi.mock('./FontsStep', () => ({
-  FontsStep: ({ onSkip }: { onSkip(): void }) => (
-    <button type="button" onClick={onSkip}>
-      Skip
-    </button>
+  FontsStep: ({ onSkip, onBack }: { onSkip(): void; onBack(): void }) => (
+    <>
+      <button type="button" onClick={onBack}>
+        Back
+      </button>
+      <button type="button" onClick={onSkip}>
+        Skip
+      </button>
+    </>
   ),
 }));
 vi.mock('../../components/asset-browser/AssetBrowser', () => ({
@@ -119,10 +124,8 @@ it('carries checked browser assets to the allowlist before admitting the game', 
   expect(screen.getByRole('heading', { name: 'Assets' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Select hero' }));
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-  // Adjust's wants are not sound picks: with nothing liked on Sound, it still offers Skip.
+  // The separate sound and font steps are skippable.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   // The logo step's Background tab.
@@ -218,6 +221,7 @@ it('records sound dislikes after creating the game and retries them from the rev
   fireEvent.click(screen.getByRole('button', { name: 'Dislike hum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' })); // Font
   // The logo step's Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
@@ -232,10 +236,12 @@ it('records sound dislikes after creating the game and retries them from the rev
   // Reviews freeze once the game holds them: a later change must not alter what the retry sends.
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('status', { name: 'Sound reviews locked' })).toHaveTextContent('true');
   fireEvent.click(screen.getByRole('button', { name: 'Like hum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' })); // Font
   // The logo step's Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));

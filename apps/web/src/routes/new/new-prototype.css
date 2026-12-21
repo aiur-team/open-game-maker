@@ -231,7 +231,6 @@
 .new-option-grid,
 .new-style-grid-view,
 .new-style-detail,
-.new-summary,
 .talk-host {
   width: min(100%, 900px);
   margin-inline: auto;
@@ -314,6 +313,13 @@
   gap: 10px;
 }
 
+.new-game-screen[data-step='genre'] .new-genre-other {
+  grid-column: span 2;
+  min-height: 92px;
+  min-width: 0;
+  resize: vertical;
+}
+
 @media (orientation: landscape) and (min-width: 780px) and (max-height: 480px) {
   .new-game-screen[data-step='genre'] .new-option-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -326,22 +332,8 @@
   }
 }
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 480px) {
-  .new-game-screen[data-step='genre'] .new-option-grid > .new-other {
-    grid-column: span 2;
-  }
-}
-
 .new-next {
   min-width: 128px;
-}
-
-.new-summary {
-  flex-direction: column;
-  gap: 4px;
-  margin-block: 0 16px;
-  padding: 12px 16px;
-  border-radius: 14px;
 }
 
 @media (max-width: 600px) {
@@ -524,7 +516,7 @@
   font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
 }
 
-.new-game-screen[data-frame='canvas'] .new-game-body:is([data-step='summary'], [data-step='talk']) {
+.new-game-screen[data-frame='canvas'] .new-game-body[data-step='talk'] {
   padding-top: 16px;
 }
 .new-game-screen[data-frame='canvas'][data-step='fonts'] .new-game-foot {

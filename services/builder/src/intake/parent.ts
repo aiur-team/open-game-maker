@@ -5,6 +5,7 @@ import { audioDirectionText, hasAudioDirection } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, inArray, lte } from 'drizzle-orm';
 import { fontChoiceLines } from '../scope/font-choices.js';
+import { assetPreferenceLines } from '../scope/asset-preferences.js';
 
 // A New Game request's parent issue: the one issue the New Game flow files when the creator finishes the scope chat.
 // It carries only a privacy-safe summary and an opaque reference; the conversation, transcripts, pastes, attachments
@@ -17,7 +18,7 @@ export const PARENT_TICKET_KEY = 'new-game';
 // address-shaped value is redacted, because nothing raw reaches GitHub.
 const CHOICE_MAX = 120;
 const BRIEF_MAX = 400;
-const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 
 type JobRow = typeof schema.jobs.$inferSelect;
 type GameRow = typeof schema.games.$inferSelect;
@@ -85,6 +86,7 @@ function choicesSection(choices: ScopeChoices | null): string {
     `- Point of view: ${plain(choices.pov)}`,
     ...(hasAudioDirection(choices.audio) ? [`- Audio direction: ${plain(audioDirectionText(choices.audio))}`] : []),
     ...fontChoiceLines(choices.fonts, plain),
+    ...assetPreferenceLines(choices.assetPreferences),
     ...(choices.other === undefined ? [] : [`- Other: ${plain(choices.other)}`]),
   ];
   return ['## Creation choices', ...lines].join('\n');

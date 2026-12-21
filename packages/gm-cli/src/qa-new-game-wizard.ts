@@ -41,15 +41,7 @@ export async function chooseGame(page: Page, origin: string, still: (name: strin
   await select('Solo', 'Assets');
   await still('adjust');
   await button('Skip').click(timeout);
-  await heading('Start with').waitFor(timeout);
-  await still('summary');
-  await button('Next').click(timeout);
-  await heading('Fonts').waitFor(timeout);
-  await still('fonts');
-  // The compact landscape Fonts header keeps just the Next action.
-  const fontsSkip = button('Skip');
-  await ((await fontsSkip.isVisible()) ? fontsSkip : button('Next')).click(timeout);
-  await heading('Sound').waitFor(timeout);
+  await heading('Music and sound').waitFor(timeout);
   await still('sound');
   await page.getByRole('button', { name: /^Music, \d+ assets$/u }).click(timeout);
   await page.getByRole('button', { name: /^Chiptune, \d+ assets$/u }).click(timeout);
@@ -63,10 +55,16 @@ export async function chooseGame(page: Page, origin: string, still: (name: strin
     .waitFor(timeout);
   await still('sound-pick');
   await button('Next').click(timeout);
+  await heading('Fonts').waitFor(timeout);
+  await still('fonts');
+  await button('Skip').click(timeout);
   await heading('Logo').waitFor(timeout);
   await still('logo');
-  // The default logo request can finish in the background while the creator talks.
-  await page.getByRole('button', { name: /^(Next|Continue without choosing)$/u }).click(timeout);
+  const continueImage = page.getByRole('button', { name: /^(Next|Continue without choosing)$/u });
+  await continueImage.click(timeout);
+  await heading('Background').waitFor(timeout);
+  await still('background');
+  await continueImage.click(timeout);
   await heading('Talk it through').waitFor(timeout);
   await still('talk');
 }

@@ -30,7 +30,6 @@ describe('UI library catalogue', () => {
     const exported = Object.keys(library).filter((name) => /^[A-Z]/.test(name));
     expect(exported.filter((name) => !catalogued.has(name))).toEqual([]);
   });
-
   it('catalogues only real exports, so an import line copied from it resolves', () => {
     for (const entry of COLLECTIONS.flatMap((c) => c.entries)) {
       for (const name of entry.exports) expect(library, `${entry.id}: ${name}`).toHaveProperty(name);
@@ -38,7 +37,6 @@ describe('UI library catalogue', () => {
       for (const name of imported?.[1]?.split(', ') ?? []) expect(library, `${entry.id}: ${name}`).toHaveProperty(name);
     }
   });
-
   it('puts a preferred component first in every collection Kevin can link to', () => {
     for (const collection of COLLECTIONS) {
       expect(collection.id).toMatch(/^[a-z-]+$/);
@@ -46,7 +44,6 @@ describe('UI library catalogue', () => {
     }
     expect(new Set(COLLECTIONS.map((c) => c.id)).size).toBe(COLLECTIONS.length);
   });
-
   it('renders every collection with a deep link and every demo', () => {
     render(
       <MemoryRouter>
@@ -61,7 +58,6 @@ describe('UI library catalogue', () => {
     const demos = COLLECTIONS.flatMap((c) => c.entries).filter((e) => e.demo);
     expect(document.querySelectorAll('.ui-specimen')).toHaveLength(demos.length);
   });
-
   it('demos Play as a triangle-only circle and a ▶ Play pill', () => {
     render(
       <MemoryRouter>
@@ -77,7 +73,6 @@ describe('UI library catalogue', () => {
     const pill = controls.find((control) => control.classList.contains('ogm-glass-button'))!;
     expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([true, '', 'Play']); /* #3406 */
   });
-
   it('switches every specimen to the chosen backdrop and width', () => {
     render(
       <MemoryRouter>
@@ -89,8 +84,7 @@ describe('UI library catalogue', () => {
     const specimens = [...document.querySelectorAll('.ui-specimen')];
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
   });
-
-  it('shows the shared pencil in the Edit and RPG option specimens', () => {
+  it('shows the shared pencil in Edit and a sword in the RPG option specimen', () => {
     render(
       <MemoryRouter>
         <UiLibrary />
@@ -100,9 +94,9 @@ describe('UI library catalogue', () => {
     const rpg = within(screen.getByTestId('specimen-glass-option')).getByRole('button', { name: 'RPG' });
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil);
-    expect(rpg.querySelector('svg')?.outerHTML).toBe(pencil);
+    const sword = new DOMParser().parseFromString(ICONS['ng-rpg']!, 'text/html').querySelector('svg')!.outerHTML;
+    expect(rpg.querySelector('svg')?.outerHTML).toBe(sword);
   });
-
   it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {
     vi.stubGlobal('AudioContext', undefined);
     let unavailableTrack: string | undefined;
@@ -218,7 +212,6 @@ describe('glass rim token', () => {
     expect(css).toMatch(new RegExp(`\\.ogm-choice-picture::before[^{]*${edge}`));
     expect(css).toMatch(new RegExp(`\\.ogm-glass-note-field::before[^{]*${edge}`));
   });
-
   it('is not overridden by screen styles for Command options or review notes', () => {
     const screens = [
       'features/build-chat/chat.css',

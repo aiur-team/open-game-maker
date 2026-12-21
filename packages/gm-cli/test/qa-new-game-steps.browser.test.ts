@@ -45,13 +45,14 @@ function talk() {
     if (count === 2 && recommended && /agree/i.test(value)) finish.disabled = false;
   });
 }
-function logo() { screen('Logo'); button('Skip', talk).className = 'skip-compact'; button('Continue without choosing', talk); }
+function background() { screen('Background'); button('Continue without choosing', talk); }
+function logo() { screen('Logo'); button('Continue without choosing', background); }
 function sound() {
-  screen('Sound');
+  screen('Music and sound');
   button('Music, 2 assets', () => {
-    screen('Sound');
+    screen('Music and sound');
     button('Chiptune, 1 assets', () => {
-      screen('Sound');
+      screen('Music and sound');
       const track = document.createElement('div');
       track.className = 'asset-browser-track';
       const select = button('Select QA track', () => {
@@ -66,16 +67,15 @@ function sound() {
         next.disabled = false;
       });
       allow.disabled = true;
-      const next = button('Next', logo);
+      const next = button('Next', fonts);
       next.disabled = true;
     });
   });
-  button('Skip', logo).className = 'skip-compact';
-  button('Next', logo);
+  button('Skip', fonts).className = 'skip-compact';
+  button('Next', fonts);
 }
-function fonts() { screen('Fonts'); button('Skip', sound).className = 'skip-compact'; button('Next', sound); }
-function summary() { screen('Start with'); button('Next', fonts); }
-function assets() { screen('Assets'); button('Skip', summary); }
+function fonts() { screen('Fonts'); button('Skip', logo); button('Next', logo); }
+function assets() { screen('Assets'); button('Skip', sound); }
 function players() { pick('Players', 'Solo', assets); }
 function world() { pick('World', 'Forest', players); }
 function art() { screen('Look'); button('Pixel art', () => { screen('Look'); button('Kenney 1-Bit', () => { screen('Look'); button('Select Kenney 1-Bit', () => { screen('Look'); button('Next', world); }); }); }); }
@@ -151,11 +151,11 @@ describe('New Game browser steps', () => {
     expect(result.created).toEqual([{ id: 'g_123', status: 201, ok: true }]);
     expect(result.stills.slice(-9)).toEqual([
       'adjust',
-      'summary',
-      'fonts',
       'sound',
       'sound-pick',
+      'fonts',
       'logo',
+      'background',
       'talk',
       'conversation',
       'library',
@@ -163,7 +163,7 @@ describe('New Game browser steps', () => {
     expect(result.stills).toContain('library');
     expect(result.posts).toEqual(['/api/v1/games', '/api/v1/jobs']);
   });
-  it('closes an open spotlight and continues through Fonts, Sound and Logo in landscape', async () => {
+  it('closes an open spotlight and continues through Music and sound, Fonts and Logo in landscape', async () => {
     const result = await journey(201, { width: 844, height: 390 });
     expect(result.result).toMatchObject({ value: { gameId: 'g_123', requestId: 'j_123' } });
   });
