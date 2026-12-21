@@ -9,7 +9,7 @@ test.setTimeout(300_000);
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-// Every licence the catalogue can show; each badge must stay clear of its card's select circle.
+// Every licence the catalogue can show; none of them is labelled on a tile.
 const tiles = [
   ['Globe example', ['style-reference']],
   ['City of Oldport', ['in-game']],
@@ -91,17 +91,9 @@ test('thumbs, a note and picks survive the drawer and reach the agent in one mes
   };
 
   let drawer = await openDrawer();
-  for (const card of await drawer.locator('.asset-browser-card-wrap').all()) {
-    const badge = await card.locator('.catalogue-licence').boundingBox();
-    const circle = await card.locator('.asset-browser-review-circle').boundingBox();
-    if (!badge || !circle) continue;
-    const apart =
-      badge.x + badge.width <= circle.x ||
-      circle.x + circle.width <= badge.x ||
-      badge.y + badge.height <= circle.y ||
-      circle.y + circle.height <= badge.y;
-    expect(apart, await card.innerText()).toBe(true);
-  }
+  // Kevin (12-20): no licence labels on asset tiles; the licence stays in the asset's detail view.
+  await expect(drawer.locator('.asset-browser-card-wrap')).toHaveCount(5);
+  await expect(drawer.locator('.catalogue-licence')).toHaveCount(0);
   await shot('maps');
 
   // A reference-only map cannot be allowed in a game, so it gets the thumbs down.

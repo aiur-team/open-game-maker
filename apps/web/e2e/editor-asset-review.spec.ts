@@ -126,6 +126,7 @@ test('reviews one asset with its picture and a selection in one window from the 
 
   for (const name of ['Druid', 'Mage', 'Ranger'])
     await drawer.getByRole('button', { name: new RegExp(`^${name}(,|$)`, 'u') }).click();
+  await expect(drawer.locator('.catalogue-licence')).toHaveCount(0);
   const bar = drawer.getByRole('group', { name: 'Asset selection' });
   await expect(bar.getByRole('button')).toHaveCount(2);
   await expect(bar.getByRole('button', { name: 'Clear the selection' })).toBeVisible();

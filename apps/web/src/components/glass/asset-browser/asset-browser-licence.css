@@ -1,9 +1,0 @@
-/* The review circle owns the image's top-right corner, so the licence badge sits bottom-left where no label length
-   can reach it; "Ours" stacks above it. */
-.glass-asset-browser .asset-browser-asset .catalogue-licence {
-  top: auto;
-  bottom: 6px;
-}
-.glass-asset-browser .asset-browser-asset .catalogue-licence ~ .asset-browser-ours {
-  bottom: 34px;
-}

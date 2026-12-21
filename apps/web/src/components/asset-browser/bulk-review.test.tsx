@@ -89,3 +89,9 @@ it('marks the top categories with line icons instead of pictures', { timeout: 30
     expect(card.querySelector('.catalogue-image-fallback svg')).not.toBeNull();
   }
 });
+
+it('shows no licence labels on asset tiles', { timeout: 30_000 }, async () => {
+  const { container } = openDrawer({ categories: [], assets: ['Knight', 'Mage'].map(tile) });
+  expect(await screen.findByRole('button', { name: 'Knight, Not yet allowed' }, { timeout: 5000 })).toBeVisible();
+  expect(container.ownerDocument.querySelector('.catalogue-licence')).toBeNull();
+});
