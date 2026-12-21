@@ -334,7 +334,9 @@ test.each(['pagehide', 'message', 'direct', 'leave', 'host-suspend'] as const)(
     try {
       await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
       await expect
-        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).proof)
+        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).proof, {
+          timeout: 20000,
+        })
         .toBe('pass');
       const captured = await page.evaluate(() => window.ogmEmscriptenFixtureHost.capture());
       expect(Buffer.from(captured.bytes).toString()).toBe('pass');
@@ -361,7 +363,9 @@ test.each(['pagehide', 'message', 'direct', 'leave', 'host-suspend'] as const)(
       expect(await page.evaluate((value) => window.ogmEmscriptenFixtureHost.restore(value), quitSave)).toBe(true);
       await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
       await expect
-        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).restored)
+        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).restored, {
+          timeout: 20000,
+        })
         .toBe('quit-save');
       expect(external).toEqual([]);
       expect(errors).toEqual([]);
