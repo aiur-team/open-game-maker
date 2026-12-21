@@ -118,6 +118,21 @@ describe('run log history', () => {
   });
 });
 
+it.each(['2026-12-18T10:30:00.000Z', '2026-12-18T10:30:00.825Z'])(
+  'keeps the end of a run after a closing message recorded at %s',
+  async (timestamp) => {
+    const dir = fixture();
+    appendFileSync(
+      join(dir, 'core-12', 'run-20261218T100000Z.jsonl'),
+      '\n' + JSON.stringify({ type: 'assistant', timestamp, message: { content: [{ type: 'text', text: 'Done.' }] } }),
+    );
+    const entries = await createRunLogHistory(dir)(ref);
+    const end = entries.find(({ text }) => text === 'Finished this run')!;
+    expect(Date.parse(end.at)).toBeGreaterThan(Date.parse(timestamp));
+    expect(entries.find(({ text }) => text === 'Done.')?.at).toBe(timestamp);
+  },
+);
+
 describe('plain words', () => {
   it('hides tokens, addresses and host paths but keeps ordinary words and repo paths', () => {
     expect(plainWords('Changed apps/web/src/features/worker-builds/TicketConversation.tsx in ~5 minutes')).toBe(

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
@@ -53,7 +53,7 @@ export function Conversation({
     <>
       <div
         ref={log}
-        className={logClassName}
+        className={firstKey === undefined ? logClassName : `conversation-log ${logClassName}`}
         role="log"
         aria-live="polite"
         aria-relevant="additions text"
