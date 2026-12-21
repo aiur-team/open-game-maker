@@ -10,6 +10,7 @@ export function Conversation({
   composer,
   beforeComposer,
   composerVisible,
+  composerLocked,
   logClassName = 'build-chat-messages',
   firstKey,
   onNearTop,
@@ -18,6 +19,7 @@ export function Conversation({
   composer?: ComponentProps<typeof AiurComposer>;
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
+  composerLocked?: boolean;
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
@@ -82,10 +84,10 @@ export function Conversation({
       </div>
       {beforeComposer}
       {composer &&
-        (composerVisible === undefined ? (
+        (composerVisible === undefined && composerLocked === undefined ? (
           <AiurComposer {...composer} />
         ) : (
-          <div style={{ display: composerVisible ? 'contents' : 'none' }}>
+          <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
             <AiurComposer {...composer} isVisible={composerVisible} />
           </div>
         ))}

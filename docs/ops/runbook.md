@@ -269,6 +269,10 @@ become makers and the maintainers become admins. Editing either list afterwards 
 the address there and restarting the API. An address that is not on the list gets the same neutral answer as one
 that is, and no mail is sent to it.
 
+Agent access proof follows the signed-in session, including its normal renewal. When an editor chat
+session lacks proof, the composer keeps the message and offers confirmation by passkey or email code before sending.
+The fixed internal QA accounts still have their 24-hour session limit.
+
 ## Ingress
 
 See [ingress.md](ingress.md): `ops/bin/ogm-ingress.sh` mounts 8443 and 10000 on Tailscale, after Kevin's operator hand
@@ -980,11 +984,17 @@ Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host c
 text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
 starts a call with Voice and Talk live, delivers a spoken turn to the Executor thread, and verifies that browser
 speech synthesis completes the matching journal reply. It ends the call with Close voice.
+With `OGM_AIUR_ENABLED=false`, Executor dictation still transcribes directly into the composer, and live voice
+delivers each spoken turn to the OGM-owned journal and its answerer, like a typed message. Leave the aiur daemons
+stopped for this check; game-target voice alone does not verify the pinned chat.
 Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
 instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
 standard QA-role session is limited to build fixtures: when the API refuses that session the Executor thread (403), the
-command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. The result and screenshots are saved as
-`executor-voice-e2e.json` and `executor-*.png`.
+command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. Evidence includes
+`executor-voice-e2e.json`, `executor-*.png` and `executor-voice-e2e.webm`. Check `deploymentVerified: true` and all
+three step results on the served SHA. For the aiur-off check, also require `threadSource: "ogm"` in the report and
+confirm the daemons remained stopped. On the shared preview, the instance owner's signed-in phone check below is
+required for acceptance.
 
 On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.
 

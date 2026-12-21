@@ -63,6 +63,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'new-game-logos': studio,
   notify: both,
   operator: studio,
+  'play-tokens': both,
   previews: studio,
   'promotion-releases': studio,
   promotions: both,
