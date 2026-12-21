@@ -735,6 +735,34 @@ take turns; a run whose SHA the preview has already replaced stops without a rep
 `ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
 `journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
+## Deploy main to Railway prod
+
+Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
+passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings:
+
+- `ops/bin/ogm-railway-env sync [--dry-run]` pushes the names with `prod: true` in `packages/config/src/names.ts`
+  (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
+  Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
+- `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
+  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
+  volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
+  `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
+  the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
+  goes to `~/.local/state/ogm/railway/failed` and is not retried until its line is deleted. It refuses a SHA older than the
+  live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides), a deploy with no earlier deployment to roll back to (except the
+  first), and a report that a running MVP check still holds. The snapshot needs `OGM_DATA_DIR` set in the api container. The last line is
+  `exit=<n> railway-deploy`.
+- `ops/patches/ogm-auto-update-railway-deploy.patch` makes `executor/auto-update.sh` queue the deploy for the
+  deployed main SHA after each preview pass, in the unit `ogm-railway-deploy-<sha12>`. It does nothing until
+  `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
+  updater patches.
+- `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
+
+Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
+`OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
+(`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
+`ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
