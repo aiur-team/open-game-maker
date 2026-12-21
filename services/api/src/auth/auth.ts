@@ -12,9 +12,10 @@ import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { databaseHooks } from './ownership-hooks.js';
+import { databaseHooks, guardAccountSession } from './ownership-hooks.js';
 import { appPasskey, guardPasskeyManagement, previewPasskeyRouter } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
+import { alignAgentProofs } from './agent-proof.js';
 
 export { MAGIC_LINK_TTL_SEC };
 export const MAGIC_LINK_RESPONSE = {
@@ -68,6 +69,7 @@ type RateLimit = ReturnType<typeof createRateLimiter>;
 type AuthLimits = { magicLinkPerIp: RateLimit; magicLinkPerEmail: RateLimit; codeTry: RateLimit };
 
 export function createAuth(deps: AuthDeps): Auth {
+  alignAgentProofs(deps.db);
   const limits = {
     magicLinkPerIp: createRateLimiter(10),
     magicLinkPerEmail: createRateLimiter(10),
@@ -121,6 +123,13 @@ function createAuthInstance(
     disabledPaths: DISABLED_EMAIL_OTP_PATHS,
     user: {
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
+      // Google's verified identity is also eligible for agent proof. A provider profile with an
+      // unverified mailbox cannot open an allow-listed account's session.
+      validateUserInfo: ({ source, user }) => {
+        if (source.method === 'oauth' && source.oauth?.providerId === 'google' && user.emailVerified !== true) {
+          return { error: 'EMAIL_NOT_VERIFIED' };
+        }
+      },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
@@ -131,6 +140,7 @@ function createAuthInstance(
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        await guardAccountSession(ctx);
         if (ctx.path === '/sign-in/magic-link') {
           const email = normalizeEmail(String((ctx.body as { email?: unknown } | undefined)?.email ?? ''));
           if (!magicLinkPerIp(clientIp(ctx.headers ?? new Headers())) || !magicLinkPerEmail(email)) {
@@ -141,16 +151,6 @@ function createAuthInstance(
             return ctx.json(MAGIC_LINK_RESPONSE);
           }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
-        }
-        if (ctx.path === '/sign-out') {
-          const expectedSessionId = ctx.headers?.get('x-ogm-expected-session-id');
-          if (expectedSessionId) {
-            // Read the same cookie as Better Auth's sign-out route. A revoked session can be signed out again.
-            const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
-            const session = token && (await ctx.context.internalAdapter.findSession(token));
-            if (session && session.session.id !== expectedSessionId)
-              throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
-          }
         }
         if (ctx.path.startsWith('/passkey/')) await guardPasskeyManagement(ctx, isAllowed);
       }),

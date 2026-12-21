@@ -154,6 +154,71 @@ test('play in a Safari tab keeps its Menu tappable after switching apps and afte
   }
 });
 
+test('a missing agent proof keeps the private chat draft in place and sends it after email confirmation', async ({
+  page,
+}, testInfo) => {
+  // This browser route is selected at build time. Run with the private conversation enabled, as on the preview.
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_PRIVATE_GAME_CONVERSATION !== '1', 'requires the private game conversation build');
+  const draft = 'Hi, this is a test message';
+  const reply = 'Hi! I got your message.';
+  const posts: Array<{ requestId: string; message: string }> = [];
+  let confirmed = false;
+  let stored: Record<string, unknown> | undefined;
+  await page.route('**/auth/sign-in/email-otp', async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({ email: 'kim@example.com', otp: '123456' });
+    confirmed = true;
+    return route.fulfill({ json: { user: { id: 'u1', email: 'kim@example.com', name: 'Kim' }, token: 'fixture' } });
+  });
+  await page.route('**/api/v1/games/game/conversation/messages*', async (route) => {
+    const headers = { 'x-ogm-user-id': 'u1' };
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ headers, json: { messages: stored ? [stored] : [], nextAfter: stored ? 1 : 0 } });
+    }
+    const body = route.request().postDataJSON() as (typeof posts)[number];
+    posts.push(body);
+    if (!confirmed) return route.fulfill({ status: 401, headers, json: { error: 'fresh_sign_in_required' } });
+    const at = new Date().toISOString();
+    stored = {
+      ...body,
+      id: 'turn_1',
+      seq: 1,
+      sentAt: at,
+      reply,
+      repliedAt: at,
+      proposal: null,
+      jobId: null,
+      admissionError: null,
+      stopJobId: null,
+      attachments: [],
+    };
+    return route.fulfill({ headers, json: stored });
+  });
+  await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  const thread = page.locator('#edit-chat');
+  if (!(await thread.isVisible())) await page.getByRole('button', { name: 'Chat', exact: true }).tap();
+  // The input stays mounted but is inert while confirmation owns the focus.
+  const typed = thread.locator('aiur-composer textarea');
+  const url = page.url();
+  await typed.fill(draft);
+  await thread.locator('aiur-composer').getByRole('button', { name: 'Send', exact: true }).tap();
+  await expect(thread.getByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
+  await expect(typed).toHaveValue(draft);
+  await expect(page).toHaveURL(url);
+  await artifactShot(page, { path: testInfo.outputPath('confirmation.png'), scale: 'css' });
+  await thread.getByRole('button', { name: 'Send sign-in code' }).tap();
+  await thread.getByLabel('Enter code').fill('123456');
+  await artifactShot(page, { path: testInfo.outputPath('code.png'), scale: 'css' });
+  await thread.getByRole('button', { name: 'Confirm and send' }).tap();
+  await expect(thread.getByRole('log').getByText(reply, { exact: true })).toBeVisible();
+  await expect(typed).toHaveValue('');
+  await expect(page).toHaveURL(url);
+  expect(posts).toEqual([posts[0], posts[0]]);
+  expect(posts[0]).toMatchObject({ message: draft });
+  await artifactShot(page, { path: testInfo.outputPath('reply.png'), scale: 'css' });
+});
+
 async function expectPlayScrollIsolation(page: Page) {
   await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');

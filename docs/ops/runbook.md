@@ -269,6 +269,10 @@ become makers and the maintainers become admins. Editing either list afterwards 
 the address there and restarting the API. An address that is not on the list gets the same neutral answer as one
 that is, and no mail is sent to it.
 
+Agent access proof follows the signed-in session, including its normal renewal. When an editor chat
+session lacks proof, the composer keeps the message and offers confirmation by email code before sending.
+The fixed internal QA accounts still have their 24-hour session limit.
+
 ## Ingress
 
 See [ingress.md](ingress.md): `ops/bin/ogm-ingress.sh` mounts 8443 and 10000 on Tailscale, after Kevin's operator hand

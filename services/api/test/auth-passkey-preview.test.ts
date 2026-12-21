@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, cookiePair, signIn } from './auth-helpers.js';
 import { makeApp } from './helpers.js';
+import { hasAgentProof } from '../src/auth/agent-proof.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -101,7 +102,7 @@ function verify(app: Made['app'], path: string, origin: string, cookie: string, 
 }
 
 async function setup() {
-  vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com');
+  vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com,sam@example.com');
   vi.stubEnv('OGM_PREVIEW_ORIGINS', PREVIEW);
   const made = await makeApp();
   const outbox = () =>
@@ -127,7 +128,7 @@ describe('passkeys on a preview', () => {
   });
 
   it('adds a passkey on the preview and signs in with it there, but not on the app', async () => {
-    const { app, session, userId } = await setup();
+    const { app, deps, session, userId } = await setup();
     const key = softwarePasskey();
 
     const reg = await options(app, `generate-register-options?context=${userId}`, { ...fromPreview, cookie: session });
@@ -152,6 +153,47 @@ describe('passkeys on a preview', () => {
     );
     expect(signedIn.status).toBe(200);
     expect(cookiePair(signedIn, '__Secure-better-auth.session_token')).toBeDefined();
+    const proven = await signedIn.json();
+    expect(hasAgentProof(deps.db, proven.session.id, userId)).toBe(true);
+
+    // A chat confirmation also accepts a passkey for the currently signed-in account.
+    const expected = { 'x-ogm-expected-user-id': userId };
+    const inline = await options(app, 'generate-authenticate-options', {
+      ...fromPreview,
+      ...expected,
+      cookie: session,
+    });
+    const confirmed = await verify(
+      app,
+      'verify-authentication',
+      PREVIEW,
+      `${session}; ${inline.cookie}`,
+      key.authenticate(inline.rpId, inline.challenge, PREVIEW),
+      expected,
+    );
+    expect(confirmed.status).toBe(200);
+    expect(hasAgentProof(deps.db, (await confirmed.json()).session.id, userId)).toBe(true);
+
+    // Even a valid passkey cannot complete a different account's pending confirmation.
+    const mail = () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY rowid').all() as { text: string }[];
+    const sam = await signIn(app, mail, 'sam@example.com');
+    const samUser = await (await app.request('/auth/get-session', { headers: { cookie: sam.session } })).json();
+    const samExpected = { 'x-ogm-expected-user-id': samUser.user.id };
+    const mismatch = await options(app, 'generate-authenticate-options', {
+      ...fromPreview,
+      ...samExpected,
+      cookie: sam.session,
+    });
+    const denied = await verify(
+      app,
+      'verify-authentication',
+      PREVIEW,
+      `${sam.session}; ${mismatch.cookie}`,
+      key.authenticate(mismatch.rpId, mismatch.challenge, PREVIEW),
+      samExpected,
+    );
+    expect(denied.status).toBe(409);
+    expect(cookiePair(denied, '__Secure-better-auth.session_token')).toBeUndefined();
 
     // Prod keeps its own relying party: the preview's passkey is no way in there.
     const prod = await options(app, 'generate-authenticate-options', {});

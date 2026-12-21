@@ -67,6 +67,8 @@ export function loadAuthorized(
   action: Action,
 ): { row: JobRow; game: typeof schema.games.$inferSelect } {
   const principal = requirePrincipal(c, ['user']);
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== principal.userId) throw new HttpError(409, 'account_changed');
   const deps = c.get('deps');
   const id = c.req.param('id');
   if (!id) throw new HttpError(404, 'job_not_found');
