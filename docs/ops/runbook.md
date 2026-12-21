@@ -99,6 +99,49 @@ Two launchers exist for the same daemon: `ops/systemd/ogm-aiur@.service` runs `%
 Setup step 3 links `~/.local/bin/aiur` to `~/github/aiur/scripts/aiurdev`, so both start the same checkout. Which one is
 canonical is open (setup-site plan, open question 3) until Kevin answers.
 
+### App work while Aiur is paused
+
+The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
+app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
+launch queue. Creator work uses a load15 threshold of 60, with the existing worker cap, freeze, ownership, dependency,
+memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which the tick strips before
+launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their existing options. Parked
+planner children wait for their build order to be released.
+
+After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
+apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
+lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
+changing the file. If the dry run fails, reconcile the patch with the current host script before installing it.
+
+```sh
+fleet_state="$HOME/.local/state/ogm/scratch"
+fleet_patch="$PWD/ops/patches/fleet-tick-app-intake.patch"
+systemctl --user stop ogm-fleet-tick.timer
+flock "$fleet_state/fleet-tick.lock" bash -s -- "$fleet_state" "$fleet_patch" <<'SH'
+set -eu
+patch --batch --forward --fuzz=0 --dry-run -d "$1" -p1 < "$2"
+patch --batch --forward --fuzz=0 -d "$1" -p1 < "$2"
+SH
+systemctl --user start ogm-fleet-tick.timer
+```
+
+Run `gm work ingest --ready-only --json` to inspect pending app work without changing state. On the next tick, check
+`fleet-tick.log` in the scratch directory for `APP INTAKE prioritized` and a launch or a held queue line before regular
+fleet work. From the signed-in preview as a QA maker, complete New Game through Make the plan. Confirm the planner gets
+a worker without a queue edit, closes, leaves its children `agent:parked`, and adds the Build Order to the request parent.
+File an editor-chat change and verify that the new ticket reaches a worker without a queue edit.
+
+To roll back the patch, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
+After the reverse patch succeeds, remove discovery-created rows inside the same locked block before restarting the timer.
+Their GitHub tickets remain available for future intake. Preserve every manual and requeue row.
+
+```sh
+queue="$1/nuc-launch-queue.txt"
+if [ -f "$queue" ]; then
+  sed -i -E '/^(og|core) [1-9][0-9]* --app-intake$/d' "$queue"
+fi
+```
+
 ## Status
 
 ```
