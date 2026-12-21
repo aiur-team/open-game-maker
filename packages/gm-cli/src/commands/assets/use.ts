@@ -9,12 +9,12 @@ import {
   type LibrarySourceFile,
 } from '@ogm/asset-cards/lock-entry';
 import { ATLAS_PACK, isAtlasSpriteId, loadIdIndex, packOf, type ResolvedCard } from '@ogm/asset-cards/lookup';
-import { povIdSchema, styleFamilyIdSchema, type AssetsLock, type LockEntry } from '@ogm/contracts/assets';
+import type { AssetsLock, LockEntry } from '@ogm/contracts/assets';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { repoVisibility, requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
-import { readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
+import { newLock, readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
 import { isLibraryVendor, repoPaths } from '../../resolve.js';
 import { refusalsForUse, type Refusal } from '../../rules.js';
 
@@ -157,16 +157,7 @@ export const command: GmCommand = {
     const index = await loadIdIndex(assetsRoot, [...ids, ...(lock?.assets.map((entry) => entry.id) ?? [])]);
     const byId = new Map(index.cards.map((card) => [card.id, card]));
 
-    if (lock === null) {
-      const family = styleFamilyIdSchema.safeParse(flags.family);
-      const pov = povIdSchema.safeParse(flags.pov);
-      if (!family.success || !pov.success)
-        throw new UsageError(
-          'a new lock needs valid --family and --pov values',
-          'gm assets use <id> --family <family> --pov <pov>',
-        );
-      lock = { version: 1, family: family.data, pov: pov.data, assets: [] };
-    }
+    lock ??= newLock(flags.family, flags.pov);
 
     const visibility = await repoVisibility(ctx.cwd);
     const exception = typeof flags.exception === 'string' ? flags.exception.trim() : undefined;

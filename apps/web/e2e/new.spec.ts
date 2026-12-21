@@ -70,8 +70,7 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
 
   await expect(page.getByRole('button', { name: 'Pixel art' })).toBeVisible();
   await expect(page.getByText('SmallScaleInt')).toHaveCount(0);
-  await activate(page, 'Pixel art');
-  await activate(page, 'SmallScaleInt');
+  await activate(page, 'Isometric');
   await expect(page.getByText('SmallScaleInt')).toHaveCount(0);
   await expect(page.getByText('Portal glade ambush')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Portal glade ambush' })).toBeVisible();
@@ -203,7 +202,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
       await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
       if (index === 0) {
         const familyIcons = page.locator('[data-style-family] .im');
-        await expect(familyIcons).toHaveCount(5);
+        await expect(familyIcons).toHaveCount(8);
         expect(
           await familyIcons.evaluateAll((icons) => icons.every((icon) => icon.getBoundingClientRect().width > 0)),
         ).toBe(true);

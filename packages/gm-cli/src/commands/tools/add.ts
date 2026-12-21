@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
-import type { AssetCard } from '@ogm/contracts';
+import { STYLE_FAMILY_IDS } from '@ogm/asset-cards';
+import { canonicalStyleFamily, type AssetCard } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
@@ -35,17 +36,7 @@ const RUNTIMES = [
   'desktop-app',
   'none',
 ] as const;
-const STYLES = [
-  'chunky-low-poly',
-  'detailed-low-poly',
-  'simple-low-poly',
-  'pixel-art',
-  'flat-cartoon',
-  'isometric-2d',
-  'sketch',
-  'photoreal',
-  'any',
-] as const;
+const STYLES = [...STYLE_FAMILY_IDS, 'any'] as const;
 const IMAGE = new Set(['.png', '.webp', '.jpg', '.jpeg', '.gif']);
 const USAGE = 'gm tools add <https-url> --capability weather.snow --runtime browser';
 
@@ -171,7 +162,7 @@ export const command: GmCommand = {
     const runtime = list(flags.runtime);
     if (!runtime.length || runtime.some((value) => !(RUNTIMES as readonly string[]).includes(value)))
       throw new UsageError(`--runtime must be one of ${RUNTIMES.join(', ')}`, USAGE);
-    const styles = list(flags.style);
+    const styles = list(flags.style).map(canonicalStyleFamily);
     if (styles.some((value) => !(STYLES as readonly string[]).includes(value)))
       throw new UsageError(`--style must be one of ${STYLES.join(', ')}`, USAGE);
     const subkind = String(flags.subkind) as ToolSubkind;

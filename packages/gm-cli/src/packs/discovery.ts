@@ -1,5 +1,6 @@
 import {
   isGamePack,
+  curatedStyleFamily,
   packCameras,
   packOf,
   packSettings,
@@ -7,6 +8,7 @@ import {
   type CardIndex,
   type ResolvedCard,
 } from '@ogm/asset-cards';
+import { canonicalStyleFamily } from '@ogm/contracts';
 
 /** Escape terminal control and formatting characters in untrusted card text. */
 export function terminalText(value: string): string {
@@ -25,7 +27,7 @@ export function discoverPacks(index: CardIndex, filters: PackFilters): ResolvedC
         (!filters.camera || packCameras(card)?.includes(filters.camera)) &&
         (!filters.setting || packSettings(card)?.includes(filters.setting)) &&
         (!style ||
-          card.style_family === style ||
+          curatedStyleFamily(pack, card.style_family ?? card.resolved.style_family) === canonicalStyleFamily(style) ||
           card.describe?.set === style ||
           setFor(pack)?.id === style ||
           (style === 'smallscaleint-isometric' && setFor(pack)?.id === 'smallscaleint'))

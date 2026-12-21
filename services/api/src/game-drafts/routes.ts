@@ -15,7 +15,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
-import { gameDrafts } from '../new-game/drafts.js';
+import { gameDrafts, readDraftChoices } from '../new-game/drafts.js';
 import { scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
@@ -184,7 +184,7 @@ const routes = new Hono<ApiBindings>()
       status: latest.status,
       revision: latest.revision,
       chatJobId: `draft:${latest.id}`,
-      choices: JSON.parse(latest.choices) as unknown,
+      choices: readDraftChoices(latest.choices),
       ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
     });
   })

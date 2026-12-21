@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   CATALOG_KINDS,
   CatalogCursorExpired,
+  catalogStyleFamily,
   cardById,
   decodeCatalogCursor,
   searchCatalogPage,
@@ -21,7 +22,8 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
-import { browsePlayback, tileImage } from './browse-media.js';
+import { assetResponse, editorTileAsset, tileAsset, tileThumbnail } from './asset-response.js';
+import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -52,38 +54,6 @@ const browserRequest = z.strictObject({
     .optional(),
 });
 
-/** The in-game grid needs neither detailed previews nor animation and source metadata. */
-function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string {
-  return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
-}
-
-function tileAsset(asset: CatalogAsset) {
-  return {
-    id: asset.id,
-    title: asset.title,
-    kind: asset.kind,
-    ...(asset.cardType ? { cardType: asset.cardType } : {}),
-    pack: { id: asset.pack.id, title: asset.pack.title },
-    license: asset.license,
-    rights: { uses: asset.rights.uses, attribution: asset.rights.attribution },
-    usedIn: asset.usedIn,
-    previews: tileImage(asset) ? { thumb: tileThumbnail(asset) } : {},
-  };
-}
-
-/** Editor grids need only enough extra metadata to validate the server-filtered candidates. */
-function editorTileAsset(asset: CatalogAsset) {
-  const tile = tileAsset(asset);
-  return {
-    ...tile,
-    ...(asset.unindexed ? { unindexed: true } : {}),
-    ...(asset.rigId ? { rigId: asset.rigId } : {}),
-    ...(asset.targetRigId ? { targetRigId: asset.targetRigId } : {}),
-    ...(asset.clips.length ? { clips: asset.clips.slice(0, 1) } : {}),
-    previews: { ...tile.previews, ...(asset.previews.source ? { source: asset.previews.source } : {}) },
-  };
-}
-
 export function catalogAssetRoutes(
   index: () => Promise<CatalogSource | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
@@ -93,10 +63,10 @@ export function catalogAssetRoutes(
     catalog: CatalogIndex,
   ): Promise<CatalogAsset & { waveform?: { url: string; source?: string; peaks?: number[] } }> => {
     const role = audioRole(asset);
-    if (!waveforms || !role) return asset;
+    if (!waveforms || !role) return assetResponse(asset);
     const cached = await waveforms.describe(asset, catalog);
     return {
-      ...asset,
+      ...assetResponse(asset),
       waveform: {
         url: `/api/catalog/assets/${encodeURIComponent(asset.id)}/waveform${cached ? `?v=${cached.revision}` : ''}`,
         ...(cached ? { source: asset.previews[role] } : {}),
@@ -146,7 +116,7 @@ export function catalogAssetRoutes(
     }
     return {
       ...tile,
-      style: asset.style,
+      style: catalogStyleFamily(asset),
       type: asset.type,
       durationSeconds: asset.durationSeconds,
       rigId: asset.rigId,

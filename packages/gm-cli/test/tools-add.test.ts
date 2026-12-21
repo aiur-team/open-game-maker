@@ -49,6 +49,13 @@ function add(root: string, extra: string[] = []) {
 }
 
 describe('gm tools add', () => {
+  it('accepts the Stylized 3D look for tool output', async () => {
+    const root = catalogued();
+    const added = await add(root, ['--style', 'stylized-3d', '--no-index']);
+    expect(added.code, added.err.join('\n')).toBe(0);
+    const card = JSON.parse(readFileSync(join(root, 'packs/ogm-tools/cards/xprite-phase.card.json'), 'utf8'));
+    expect(card.tool.styles).toContain('stylized-3d');
+  });
   // Kevin 2026-11-29: an agent asked for "snow" must find the snow tool through search instead of drawing snow itself.
   it('makes a confirmed MIT tool findable by the plain word for one of its capabilities', async () => {
     const root = catalogued();

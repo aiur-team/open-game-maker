@@ -13,6 +13,13 @@ export const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type GameDraft = typeof schema.gameDrafts.$inferSelect;
 
+/** Normalize legacy look ids while retaining previously stored choices from older schema versions. */
+export function readDraftChoices(encoded: string): unknown {
+  const choices = JSON.parse(encoded) as unknown;
+  const parsed = ScopeChoices.safeParse(choices);
+  return parsed.success ? parsed.data : choices;
+}
+
 export const gameDrafts = {
   create(
     db: Db,

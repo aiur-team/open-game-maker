@@ -68,7 +68,7 @@ const REBUILD_LOCK = '.catalog-search.lock';
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
 const TOOL_PROJECTION_VERSION = '4';
-const CLASSIFICATION_PROJECTION_VERSION = '1';
+const CLASSIFICATION_PROJECTION_VERSION = '2'; // Approved look-family curation changes the saved facets.
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];

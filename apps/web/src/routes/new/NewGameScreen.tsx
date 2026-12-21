@@ -25,7 +25,7 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, initialVisualPath, lookThumbnail, styleChoices, useCatalog } from './catalog';
+import { adjustStyleChoices, initialVisualPath, lookThumbnail, pickedLook, styleChoices, useCatalog } from './catalog';
 import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
@@ -115,11 +115,7 @@ export function NewGameScreen({
   const picks = step === 'sound' ? soundPicks : assetPicks;
   const setPicks = step === 'sound' ? setSoundPicks : setAssetPicks;
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
-  const alternateLook =
-    lookPickerFamilyId && lookPickerFamilyId !== selectedFamily?.familyId
-      ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
-      : undefined;
-  const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
+  const lookLabel = pickedLook(catalog.data ?? [], choices.family?.picks[0], lookPickerFamilyId)?.label;
   const vibe = choiceLabels('vibe', choices.vibe)[0] ?? choices.vibe?.other;
   const logoLook = {
     lookId: choices.family?.picks[0],

@@ -1,6 +1,6 @@
-import type { AssetCard } from '@ogm/contracts';
+import { canonicalStyleFamily, type AssetCard } from '@ogm/contracts';
 
-import { inFamily, packOf, setFor } from './families.js';
+import { cardStyleFamily, inFamily, loadFamilies, packOf, setFor } from './families.js';
 import { sourceFileKind } from './catalog-kind.js';
 import type { CatalogHit } from './catalog-snapshot.js';
 import type { CardIndex, ResolvedCard, SearchQuery } from './types.js';
@@ -74,7 +74,10 @@ export function toolFitsFamily(
   if (!family) return true;
   if (styles === null) return false;
   return (
-    !styles?.length || styles.includes('any') || styles.includes(family) || (family === 'any' && scalarStyle === 'any')
+    !styles?.length ||
+    styles.includes('any') ||
+    styles.some((style) => canonicalStyleFamily(style) === canonicalStyleFamily(family)) ||
+    (family === 'any' && scalarStyle === 'any')
   );
 }
 
@@ -198,7 +201,15 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
 
   const tool = card.card_type === 'asset' && card.kind === 'tool';
   const toolStyles: readonly string[] | undefined = tool ? card.tool?.styles : undefined;
-  if (q.family && card.resolved.style_family !== q.family && !toolStyles?.includes(q.family)) return false;
+  const pack = packOf(card.id);
+  const style = cardStyleFamily(card);
+  const wantedFamily = q.family && canonicalStyleFamily(q.family);
+  if (
+    wantedFamily &&
+    canonicalStyleFamily(style ?? '') !== wantedFamily &&
+    !toolStyles?.some((tag) => canonicalStyleFamily(tag) === wantedFamily)
+  )
+    return false;
   if (q.moods?.length) {
     // The generated card type gives these fields as fixed-length tuple unions, so compare as plain string lists.
     const moods: readonly string[] = card.describe?.moods ?? [];
@@ -209,8 +220,7 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
     if (!q.genres.some((genre) => genres.includes(genre))) return false;
   }
   const needsSet = q.set !== undefined || Boolean(q.gameSets?.length);
-  const pack = needsSet ? packOf(card.id) : undefined;
-  const set = (pack ? setFor(pack)?.id : undefined) ?? (card.generated ? card.resolved.set : undefined);
+  const set = (needsSet && pack ? setFor(pack)?.id : undefined) ?? (card.generated ? card.resolved.set : undefined);
   if (q.set !== undefined) {
     if (set !== q.set) return false;
   }
@@ -218,7 +228,11 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
     q.gameFamily &&
     !(tool
       ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family)
-      : inFamily(card, q.gameFamily) ||
+      : inFamily(
+          card,
+          q.gameFamily,
+          Boolean((pack && q.gamePacks?.includes(pack)) || (set && q.gameSets?.includes(set))),
+        ) ||
         (q.gameFamily === 'isometric-2d' &&
           !card.resolved.style_family &&
           card.collection &&
@@ -328,6 +342,7 @@ export function spreadTies<T>(sorted: readonly T[], same: (a: T, b: T) => boolea
 }
 
 export function search(index: CardIndex, q: SearchQuery): ResolvedCard[] {
+  loadFamilies();
   const words = q.words ?? [];
   // The local audio tagger orders moods by model lift. Other card authors do not promise an order.
   const moodRank = (card: ResolvedCard): number => {
@@ -396,7 +411,7 @@ export function formatRow(card: ResolvedCard): string {
   const tool = card.tool ? `  ${safeRowText(card.tool.url)}` : '';
   const preview =
     card.card_type === 'asset' && card.kind === 'tool' ? (card.previews?.sheet ?? card.previews?.thumb) : undefined;
-  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safeRowText).join('  ')}${tool}${formatPreview(preview)}${generation}${madeBy}`;
+  return `${[card.id, kind, status, cardStyleFamily(card) ?? '-', card.title].map(safeRowText).join('  ')}${tool}${formatPreview(preview)}${generation}${madeBy}`;
 }
 
 /** A recovered catalogue asset has no fully validated card, but it can still have a tool preview. */

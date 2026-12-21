@@ -30,9 +30,9 @@ export function StyleStep({
   selectedPickerFamilyId?: string;
   other: string | undefined;
   otherMaxLength?: number;
-  /** Use tags the picked genres suggest; their packs and styles come first (#1540). */
+  /** Use tags the picked genres suggest; matching packs and sets come first (#1540). */
   suggestedTags?: readonly string[];
-  /** The picked genre those tags come from; its badge marks the promoted styles and sets. */
+  /** The picked genre those tags come from; its badge marks matching styles and sets. */
   suggestedBy?: Option;
   onOtherChange(value: string | undefined): void;
   onSelect(id: string, camera: string | undefined, pickerFamilyId: string): void;
@@ -144,7 +144,6 @@ export function StyleStep({
             catalog={families}
             selected={selected[0]}
             selectedPickerFamilyId={selectedPickerFamilyId}
-            suggestedTags={suggestedTags}
             suggestedBy={suggestedBy}
             onOpen={openFamily}
           />

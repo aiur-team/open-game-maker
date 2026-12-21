@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
-import { logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
+import { logoLookDirection, logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
@@ -17,6 +17,12 @@ const fixture = new URL(
   '../../../../packages/asset-cards/test/fixtures/library/packs/kenney-mini-dungeon/',
   import.meta.url,
 );
+
+it('uses the approved new looks and recognizes a previously saved Simple low poly direction', () => {
+  expect(logoLookDirection('stylized-3d')).toMatch(/^Stylized 3D,/);
+  expect(logoLookDirection('photoreal')).toMatch(/^Realistic 3D,/);
+  expect(logoLookDirection('simple-low-poly')).toBe(logoLookDirection('detailed-low-poly'));
+});
 
 it('allows text-only generation when the configured library has no packs directory', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ogm-logo-refs-'));

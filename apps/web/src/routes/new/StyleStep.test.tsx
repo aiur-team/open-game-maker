@@ -149,7 +149,7 @@ function renderStep(onSelect = vi.fn()) {
 }
 
 describe('StyleStep', () => {
-  it('starts with representative family icons and no set tiles', () => {
+  it('starts with representative family scenes and no set tiles', () => {
     renderStep();
 
     for (const label of ['Chunky low poly', 'Pixel art', 'Flat cartoon', 'Isometric', 'Sketch', 'Other']) {
@@ -159,11 +159,12 @@ describe('StyleStep', () => {
     expect(screen.queryByRole('img', { name: /pack preview/i })).not.toBeInTheDocument();
   });
 
-  it('renders the shared pencil for the Sketch style family', () => {
+  it('falls back to the shared pencil when the Sketch family scene fails', () => {
     renderStep();
 
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
     const sketch = screen.getByRole('button', { name: 'Sketch' });
+    fireEvent.error(sketch.querySelector('.im img')!);
     expect(sketch.querySelector('.im svg')?.outerHTML).toBe(pencil);
   });
 

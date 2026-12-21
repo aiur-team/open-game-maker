@@ -1,8 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { SearchQuery } from '@ogm/asset-cards';
-import type { Use } from '@ogm/contracts';
+import { familyFor, packOf, setFor } from '@ogm/asset-cards/catalogue-search';
+import { canonicalStyleFamily, type Use } from '@ogm/contracts';
 import { GENRES, MOODS, PACK_USE_TAGS, type Genre, type Mood } from '@ogm/contracts/vocabulary';
 
 import { UsageError, type FlagSpec } from './command.js';
+
+/** A compatibility set pinned by an old lock still constrains search after reclassification. */
+function lockedStyleSet(pack: string | undefined, lockFamily: string) {
+  if (!pack) return undefined;
+  const set = setFor(pack);
+  const family = canonicalStyleFamily(lockFamily);
+  return set && (familyFor(pack) === family || set.legacy_families?.some((legacy) => legacy === family))
+    ? set
+    : undefined;
+}
+
+/** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
+export function lockContext(cwd: string): { family: string; sets: string[]; packs: string[] } | undefined {
+  const file = join(cwd, 'assets.lock.json');
+  if (!existsSync(file)) return undefined;
+  let lock: { family?: unknown; assets?: unknown };
+  try {
+    lock = JSON.parse(readFileSync(file, 'utf8')) as { family?: unknown; assets?: unknown };
+  } catch {
+    throw new UsageError('assets.lock.json is not valid JSON', 'git diff assets.lock.json');
+  }
+  if (typeof lock.family !== 'string' || !lock.family) {
+    throw new UsageError(
+      'assets.lock.json has no style family',
+      'set "family" in assets.lock.json (gm help assets search)',
+    );
+  }
+  const sets = new Set<string>();
+  const packs = new Set<string>();
+  if (Array.isArray(lock.assets)) {
+    for (const asset of lock.assets) {
+      const id =
+        typeof asset === 'object' && asset !== null && typeof (asset as { id?: unknown }).id === 'string'
+          ? (asset as { id: string }).id
+          : undefined;
+      const pack = id ? packOf(id) : undefined;
+      if (pack) packs.add(pack);
+      const set = lockedStyleSet(pack, lock.family);
+      if (set) sets.add(set.id);
+    }
+  }
+  return { family: canonicalStyleFamily(lock.family), sets: [...sets], packs: [...packs] };
+}
 
 const USES: Use[] = [
   'in-game',
@@ -108,7 +155,7 @@ export function toQuery(name: string, words: string[], flags: Record<string, unk
       throw new UsageError('--directions must be a positive whole number', `gm ${name} --directions 8`);
     q.directions = flags.directions as number;
   }
-  if (typeof flags.family === 'string') q.family = flags.family;
+  if (typeof flags.family === 'string') q.family = canonicalStyleFamily(flags.family);
   if (typeof flags.set === 'string') q.set = flags.set;
   if (typeof flags.pov === 'string') q.pov = flags.pov;
   if (typeof flags['rig-id'] === 'string') q.rigId = flags['rig-id'];

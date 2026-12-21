@@ -1,5 +1,5 @@
 import type { AssetsLock, LockEntry, Use } from '@ogm/contracts';
-import type { ResolvedCard } from '@ogm/asset-cards';
+import { curatedStyleFamily, inFamily, packOf, type ResolvedCard } from '@ogm/asset-cards';
 
 export type RefusalRule =
   | 'needs-in-game'
@@ -74,8 +74,10 @@ export function refusalsForUse(
   if (!rights.uses.includes('in-game') && !(options.placeholder && rights.uses.includes('placeholder'))) {
     result.push(refusal(card.id, 'needs-in-game', 'effective rights do not allow this in-game use'));
   }
-  const family = card.resolved.style_family;
-  if (lock !== null && family !== 'any' && family !== lock.family && options.exception === undefined) {
+  const pack = packOf(card.id);
+  const pinned = Boolean(pack && lock?.assets.some((asset) => packOf(asset.id) === pack));
+  const family = curatedStyleFamily(pack, card.resolved.style_family);
+  if (lock !== null && !inFamily(card, lock.family, pinned) && options.exception === undefined) {
     result.push(
       refusal(card.id, 'family-mismatch', `style family ${family ?? 'missing'} does not match ${lock.family}`),
     );
