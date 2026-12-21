@@ -30,8 +30,10 @@ async function fetchMainCommit(root: string): Promise<string> {
   const pending = mainFetches.get(root);
   if (pending) return pending;
   const fetch = exec(
-    'git',
+    'env',
     [
+      'GIT_TERMINAL_PROMPT=0',
+      'git',
       '-C',
       root,
       '-c',
@@ -48,7 +50,7 @@ async function fetchMainCommit(root: string): Promise<string> {
       'origin',
       `+refs/heads/main:${mainRef}`,
     ],
-    { timeout: 15_000, maxBuffer: 256 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
+    { timeout: 15_000, maxBuffer: 256 * 1024 },
   ).then(() => git(root, 'rev-parse', '--verify', '--end-of-options', `${mainRef}^{commit}`));
   mainFetches.set(root, fetch);
   try {
