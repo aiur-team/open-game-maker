@@ -37,6 +37,17 @@ function restoreBuild(dist: string, backup: string, oldDist: string, hadDist: bo
   rmSync(backup, { recursive: true, force: true });
 }
 
+/** A failed overlay build may have substituted the package or a parent of its temporary output. */
+function overlayCleanupSafe(repository: string, game: string, directory: string): boolean {
+  try {
+    assertForkBuildOutput(repository, game);
+    assertForkBuildOutput(game, directory);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Run a fresh shell capture so a previous passing capture cannot mask a layout regression. */
 export async function checkPlayArea(
   ctx: GmContext,
@@ -86,8 +97,8 @@ export async function checkPlayArea(
         ensureForkDirectory(game, parent);
         const buildDir = mkdtempSync(join(parent, 'play-area-'));
         cleanupBuild = () => {
-          if (repository !== game) assertForkBuildOutput(repository, game);
-          rmSync(buildDir, { recursive: true, force: true });
+          if (repository === game || overlayCleanupSafe(repository, game, buildDir))
+            rmSync(buildDir, { recursive: true, force: true });
         };
         dist = join(buildDir, 'dist');
         const history = recipe
@@ -156,6 +167,6 @@ export async function checkPlayArea(
     return { ok: false, output };
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
-    if (locked && (repository === game || lstatSync(game, { throwIfNoEntry: false })?.isDirectory())) rmdirSync(lock);
+    if (locked && (repository === game || overlayCleanupSafe(repository, game, lock))) rmdirSync(lock);
   }
 }

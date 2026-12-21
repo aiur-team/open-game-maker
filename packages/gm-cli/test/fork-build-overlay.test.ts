@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 import { buildForkSnapshot } from '../src/fork-build.js';
+import { checkPlayArea } from '../src/play-area-check.js';
+import type { GmContext } from '../src/command.js';
 import { tempDir } from './helpers.js';
 import { emptyLibrary } from './assets-fixture.js';
 
@@ -102,6 +104,38 @@ it('rejects an installer that replaces the overlay before the host clears its bu
     'fork build output must be a real directory inside its workspace',
   );
   expect(readFileSync(sentinel, 'utf8')).toBe('outside data');
+}, 60_000);
+
+it('keeps play-area cleanup inside the overlay when an installer substitutes its scratch parent', async () => {
+  const { game, bin, env } = fixture();
+  const outside = tempDir('fork-overlay-cleanup-');
+  writeFileSync(join(game, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+  writeFileSync(join(game, 'package-lock.json'), '{}');
+  writeFileSync(
+    join(bin, 'npm'),
+    [
+      '#!/bin/sh',
+      'set -eu',
+      'test "$1" = ci',
+      'build=$(basename "$(dirname "$OGM_BUILD_OUTPUT_DIR")")',
+      'mkdir -p "$BUILD_ARGS_LOG/tmp/$build"',
+      'printf outside > "$BUILD_ARGS_LOG/tmp/$build/sentinel"',
+      'mv "$PWD/.gm" "$PWD/.gm.replaced"',
+      'ln -s "$BUILD_ARGS_LOG" "$PWD/.gm"',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  const ctx = {
+    cwd: game,
+    env: { ...env, BUILD_ARGS_LOG: outside },
+    assetsRoot: env.OGM_ASSETS_ROOT,
+    blobRoot: null,
+  } as GmContext;
+  const result = await checkPlayArea(ctx, game, true);
+  expect(result.ok).toBe(false);
+  const [build] = readdirSync(join(outside, 'tmp'));
+  expect(build).toBeDefined();
+  expect(readFileSync(join(outside, 'tmp', build!, 'sentinel'), 'utf8')).toBe('outside');
 }, 60_000);
 
 it('protects tracked overlay asset files before starting fork verification', async () => {
