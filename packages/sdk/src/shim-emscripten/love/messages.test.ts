@@ -5,7 +5,8 @@ import { listenLoveRequests } from './messages.js';
 
 it('routes validated URL and text-input requests to the host and stops on disposal', () => {
   const host = { openURL: vi.fn(), textInput: vi.fn() };
-  const stop = listenLoveRequests(window, host, { kind: 'name', maxLength: 16 });
+  const receive = vi.fn();
+  const stop = listenLoveRequests(window, host, { kind: 'name', maxLength: 16 }, receive);
   const request = (detail: unknown) => window.dispatchEvent(new CustomEvent('ogm-love-message', { detail }));
   request('ogm-url:https://example.org/help');
   request('ogm-url:javascript:alert(1)');
@@ -17,7 +18,10 @@ it('routes validated URL and text-input requests to the host and stops on dispos
     { enabled: true, rect: { x: 10, y: 20, width: 200, height: 40 }, options: { kind: 'name', maxLength: 16 } },
     { enabled: false, rect: { x: 0, y: 0, width: 0, height: 0 }, options: { kind: 'name', maxLength: 16 } },
   ]);
+  expect(receive.mock.calls).toEqual(host.textInput.mock.calls);
   stop();
   request('ogm-url:https://example.org/after-dispose');
+  request('ogm-text:1,0,0,0,0');
   expect(host.openURL).toHaveBeenCalledOnce();
+  expect(receive).toHaveBeenCalledTimes(2);
 });

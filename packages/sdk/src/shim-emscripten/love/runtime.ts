@@ -1,10 +1,11 @@
-import type { GameManifest, TextEntryOptions } from '@ogm/contracts';
+import type { GameManifest, HostApi, TextEntryOptions } from '@ogm/contracts';
 
 import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.js';
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
 import { createDomTouchSink } from '../../external/touch.js';
 import { emscriptenAdapter, createEmscriptenGameAdapter } from '../index.js';
 import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
+import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
 import { listenLoveRequests } from './messages.js';
 
@@ -24,10 +25,15 @@ export async function bootLoveGame(options: {
   let pointer = sets.gameplay;
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
-  const adapter = createEmscriptenGameAdapter(config, manifest);
+  let externalHost: HostApi['external'];
+  const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
+    bootEmscripten(raw, host, {
+      ...bootOptions,
+      listenTextInput: (receive) => listenLoveRequests(window, externalHost, options.textInput, receive),
+    }),
+  );
   const start = adapter.start;
   const dispose = adapter.dispose;
-  let stopMessages: (() => void) | undefined;
   let stopPointer: (() => void) | undefined;
   let stopControls: (() => void) | undefined;
   let disposed = false;
@@ -46,7 +52,7 @@ export async function bootLoveGame(options: {
         if (controls.set === set) controls.set = original;
       };
     }
-    if (context.host.external) stopMessages = listenLoveRequests(window, context.host.external, options.textInput);
+    externalHost = context.host.external;
     return start(context);
   };
   adapter.dispose = () => {
@@ -58,7 +64,7 @@ export async function bootLoveGame(options: {
       try {
         dispose();
       } finally {
-        stopMessages?.();
+        externalHost = undefined;
         stopControls?.();
         if (previousMarker === null) canvas.removeAttribute(lovePointerMarker);
         else canvas.setAttribute(lovePointerMarker, previousMarker);

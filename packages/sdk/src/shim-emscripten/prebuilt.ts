@@ -1,4 +1,5 @@
 import type { ActionFrame, PlayerSettings, Viewport } from '@ogm/contracts';
+import type { ExternalTextInputRequest } from '@ogm/contracts/external-game';
 
 import type { ExternalMemfs, ExternalStorage } from '../external/storage.js';
 import type { Runtime } from '../core/runtime.js';
@@ -6,6 +7,7 @@ import type { ShimHostV1 } from '../shim-core/index.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createKeyInput } from '../shim-core/web/keys.js';
+import { createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
 import { loadPrebuiltFactory, readBoundedPayload } from './prebuilt-loader.js';
@@ -41,6 +43,8 @@ export interface PrebuiltBootOptions {
   onModuleReady?(module: PrebuiltModule): void;
   /** Use a native input bridge in place of the standard synthetic keyboard. */
   onInputFrame?(frame: InputFrame): void;
+  /** Subscribe to the preset's validated text-input activation requests. */
+  listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -97,6 +101,7 @@ class PrebuiltSession {
   private readonly styleBefore: string | null;
   private readonly base: URL;
   private readonly input: ReturnType<typeof createKeyInput>;
+  private readonly textInput?: ReturnType<typeof createTextInput>;
   private readonly audio: ReturnType<typeof capturePrebuiltAudio>;
   private readonly actions: Record<string, boolean> = {};
   private startupReport: ReturnType<typeof beginWasmStartup> | undefined;
@@ -141,6 +146,19 @@ class PrebuiltSession {
       this.audio.setVolume({ volume: 1, mute: false, textScale: 1, reduceMotion: false });
       this.audio.setPaused(false);
       this.input.setPaused(false);
+      if (options.listenTextInput) {
+        const textInput = createTextInput(window, this.input);
+        this.textInput = textInput;
+        this.unsubs.push(() => textInput.dispose());
+        this.unsubs.push(
+          options.listenTextInput((request) =>
+            this.guard(() => {
+              if (request.enabled) textInput.request(request.rect);
+              else textInput.release();
+            }),
+          ),
+        );
+      }
       this.unsubs.push(host.viewport.onChange((view) => this.guard(() => this.updateViewport(view))));
       this.unsubs.push(host.settings.onChange((settings) => this.guard(() => this.setVolume(settings))));
       this.unsubs.push(host.onInput((frame) => this.guard(() => this.dispatchInput(frame))));
@@ -273,6 +291,7 @@ class PrebuiltSession {
     if (this.disposed || this.paused === value) return;
     this.paused = value;
     this.input.setPaused(value);
+    this.textInput?.setPaused(value);
     this.audio.setPaused(value);
     if (value && !this.initialized) this.holdStart();
     if (this.started && this.module) {

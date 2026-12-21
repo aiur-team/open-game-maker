@@ -27,6 +27,9 @@ interface LoveFixtureHost {
     focus: string;
     quit: boolean;
     touches: string[];
+    text: string;
+    backspaces: number;
+    returned: string | null;
   }>;
   touch(contacts: { kind: 'start' | 'move' | 'end'; id: number; position: { x: number; y: number } }[]): Promise<void>;
   externalRequests(): { t: string; payload: unknown }[];
@@ -53,6 +56,7 @@ const existingHost = fileURLToPath(new URL('../fixtures/shims/emscripten-prebuil
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const revision = '1234567890abcdef1234567890abcdef12345678';
 const main = `
+local typed = ''
 function love.load()
   love.filesystem.setIdentity('upstream-changed')
   local prior = love.filesystem.read('proof.txt')
@@ -74,7 +78,21 @@ function love.load()
   love.system.openURL('https://example.org/help')
   love.keyboard.setTextInput(true, 10, 20, 200, 40)
 end
-function love.keypressed(key) if key == 'space' then love.system.openURL('fixture:key') end end
+function love.textinput(text)
+  typed = typed .. text
+  love.system.openURL('fixture:text:' .. text)
+end
+function love.keypressed(key)
+  if key == 'space' then love.system.openURL('fixture:key') end
+  if key == 'backspace' then
+    typed = typed:sub(1, -2)
+    love.system.openURL('fixture:backspace')
+  end
+  if key == 'return' then
+    love.system.openURL('fixture:return:' .. typed)
+    love.keyboard.setTextInput(false)
+  end
+end
 local function touch(kind, id, x, y)
   love.system.openURL(('fixture:touch:%s|%s|%.2f|%.2f'):format(kind, tostring(id), x, y))
 end
@@ -188,8 +206,11 @@ afterAll(async () => {
   if (work) await rm(work, { recursive: true, force: true });
 });
 
-async function openPage(selected = config): Promise<{ page: Page; external: string[]; errors: string[] }> {
-  const page = await browser!.newPage({ serviceWorkers: 'block' });
+async function openPage(
+  selected = config,
+  hasTouch = false,
+): Promise<{ page: Page; external: string[]; errors: string[] }> {
+  const page = await browser!.newPage({ serviceWorkers: 'block', hasTouch });
   const external: string[] = [];
   const errors: string[] = [];
   const allowed = new Set([new URL(hostServer!.url).origin, bootstrap!.origin]);
@@ -234,6 +255,7 @@ test('boots the pinned LÖVE runtime in the real sandbox and isolates native inp
           },
         },
       ]);
+    expect(await page.frameLocator('iframe').locator('[data-ogm-text-input]').count()).toBe(0);
     expect((await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).gamepads).toBe(0);
     await page.locator('iframe').focus();
     await page.keyboard.press('Space');
@@ -298,6 +320,35 @@ test('boots the pinned LÖVE runtime in the real sandbox and isolates native inp
     expect(await page.evaluate(() => window.ogmEmscriptenFixtureHost.violations())).toEqual([]);
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test('delivers soft keyboard text, Backspace and Enter to LÖVE in a touch frame', async () => {
+  const { page, external, errors } = await openPage(config, true);
+  try {
+    await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+    const field = page.frameLocator('iframe').locator('[data-ogm-text-input]');
+    await field.waitFor({ state: 'attached' });
+    await expect.poll(() => field.evaluate((element) => element === element.ownerDocument.activeElement)).toBe(true);
+
+    await page.keyboard.insertText('ProbeX');
+    await expect
+      .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).text)
+      .toBe('ProbeX');
+    await page.keyboard.press('Backspace');
+    await expect
+      .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).backspaces)
+      .toBe(1);
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).returned)
+      .toBe('Probe');
+    await field.waitFor({ state: 'detached' });
+    expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(await page.evaluate(() => window.ogmEmscriptenFixtureHost.violations())).toEqual([]);
   } finally {
     await page.close();
   }
