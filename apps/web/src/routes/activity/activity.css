@@ -258,6 +258,15 @@
 .activity-table thead th:nth-child(7) {
   width: 89px;
 }
+/* A small laptop keeps the room for the ticket's name. */
+@media (max-width: 1199px) {
+  .activity-table thead th:nth-child(4) {
+    width: 140px;
+  }
+  .activity-table thead th:nth-child(6) {
+    width: clamp(196px, 22vw, 264px);
+  }
+}
 .activity-table th.activity-table-section {
   height: 48px;
   padding: 14px 16px 6px;

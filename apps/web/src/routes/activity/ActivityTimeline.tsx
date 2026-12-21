@@ -85,6 +85,7 @@ export function ActivityTimeline({
   creatorId,
   entries,
   openTicket,
+  onPlan,
   media,
 }: {
   games: { id: string; title: string }[];
@@ -92,6 +93,8 @@ export function ActivityTimeline({
   entries: ActivityEntry[];
   media: ReadonlyMap<string, { image?: string; issueUrl?: string | null; question?: string | null }>;
   openTicket: (gameId: string, ticket: string, title: string) => void;
+  /** The plan a ticket is opened from, for its wave and neighbours. */
+  onPlan(plan: { gameId: string; order: BuildOrderDocument } | undefined): void;
 }) {
   const [gameChoice, setGame] = useState<string>();
   const gameId = games.find((game) => game.id === gameChoice)?.id ?? games[0]?.id;
@@ -256,7 +259,10 @@ export function ActivityTimeline({
                         key={entry.key}
                         entry={entry}
                         label={label}
-                        onSelect={entry.review ?? entry.open}
+                        onSelect={() => {
+                          onPlan(order && gameId ? { gameId, order } : undefined);
+                          (entry.review ?? entry.open)();
+                        }}
                       >
                         {contents}
                       </ActivityTimelineTicket>
