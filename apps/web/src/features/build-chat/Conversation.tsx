@@ -30,7 +30,7 @@ export function Conversation({
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
 
-  const last = useRef({ height: 0, first: firstKey });
+  const last = useRef({ height: 0, viewport: 0, first: firstKey });
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
   useLayoutEffect(() => {
@@ -38,7 +38,7 @@ export function Conversation({
     if (!list) return;
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
-    last.current = { height: list.scrollHeight, first: firstKey };
+    last.current = { height: list.scrollHeight, viewport: list.clientHeight, first: firstKey };
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
   useLayoutEffect(() => {
@@ -48,6 +48,7 @@ export function Conversation({
       const height = list.scrollHeight;
       if (pinned.current) list.scrollTop = height;
       last.current.height = height;
+      last.current.viewport = list.clientHeight;
     };
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
     resize?.observe(list);
@@ -72,6 +73,14 @@ export function Conversation({
         aria-relevant="additions text"
         onScroll={(event) => {
           const list = event.currentTarget;
+          // A dock transition can resize the log and dispatch a scroll event before its ResizeObserver.
+          // Preserve the existing pin through that layout-induced scroll; scrolling in a stable viewport still unpins.
+          if (pinned.current && last.current.viewport > 0 && last.current.viewport !== list.clientHeight) {
+            list.scrollTop = list.scrollHeight;
+            last.current.viewport = list.clientHeight;
+            return;
+          }
+          last.current.viewport = list.clientHeight;
           pinned.current = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();

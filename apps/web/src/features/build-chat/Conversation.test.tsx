@@ -59,10 +59,13 @@ it('keeps the latest reply visible through a resize unless the reader scrolled a
     scrollable(log, 600);
     fireEvent.scroll(log);
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+    // The animation's layout scroll can arrive before the resize observer.
+    fireEvent.scroll(log);
     resize();
     expect(log.scrollTop).toBe(1000);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
 
-    scrollable(log, 100);
+    log.scrollTop = 100;
     fireEvent.scroll(log);
     resize();
     expect(log.scrollTop).toBe(100);
