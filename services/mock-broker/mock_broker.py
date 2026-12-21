@@ -201,6 +201,9 @@ def _load(name, path):  # by path: the unit runs python3 -I, which leaves this d
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 
+def _provenance():  # receipts in the shared asset-provenance shape (core #3218)
+    return _load('ogm_mock_provenance', 'provenance.py')
+
 def generate_logos(req, refs, timeout, publish):
     """Each option is its own image, published as it finishes (core #3049); returns no single image."""
     im = image_model()
@@ -318,6 +321,7 @@ def bakeoff(ws, req, refs, out, name):
     if os.environ.get('MOCK_BAKEOFF', '1') == '0': return None  # Kevin 2026-12-09: keep the NB3 bake-off ("it was close")
     skip = 'request opt-out' if req.get('bakeoff') is False else None  # true forces one for a sheet/frame (--bakeoff on|off)
     if not skip and req.get('bakeoff') is not True and NO_BAKEOFF.search((req['id'] + ' ' + req.get('out', '')).lower()): skip = 'frame/variant'
+    skip = skip or _provenance().route_refused('openrouter', PACKS, refs)  # before any bytes leave (core #3218)
     with BAKEOFF_LOCK:
         day = [l for l in open(LOG) if l.startswith(time.strftime('%Y-%m-%d', time.gmtime()))] if os.path.exists(LOG) else []
         if not skip and sum(' bakeoff-ok ' in l for l in day) + sum(BAKEOFF_PENDING.values()) >= BAKEOFF_CAP: skip = 'daily bake-off cap %d' % BAKEOFF_CAP
@@ -395,20 +399,29 @@ def handle(ws, f):
         if not out.startswith(ws + '/'): raise RuntimeError('output outside the workspace')
         t0 = time.time()
         os.makedirs(out, exist_ok=True); name = re.sub(r'[^A-Za-z0-9_.-]', '_', rid) + '.png'
+        published = []
         if logo:
             remaining = deadline - t0
             if remaining <= 0:
                 raise RuntimeError('queued logo request expired')
-            png, cost, model, said, *use = generate_logos(req, refs, min(900, remaining),
-                                                          lambda i, data: publish(out, '%s-%d.png' % (rid, i), data))
+            def publish_option(i, data):
+                publish(out, '%s-%d.png' % (rid, i), data); published.append('%s-%d.png' % (rid, i))
+            png, cost, model, said, *use = generate_logos(req, refs, min(900, remaining), publish_option)
         else:
             png, cost, model, said, *use = generate(req, refs)
         secs = round(time.time() - t0, 1)
         if png: open(os.path.join(out, name), 'wb').write(png)
         result = {'ok': True, 'file': name if png else None, 'model': model, 'cost_usd': cost, 'seconds': secs, 'model_text': (said or '')[:500], 'refs': req.get('refs', [])}
         result.update(use[0] if use else {})
-        if not logo:
+        files = [(name if png else None, model, 'texture')]
+        if logo:
+            im = image_model(); label = 'codex:%s/%s' % (im['model'], req.get('effort') or im['effort'])
+            files = [(n, label, 'texture' if req.get('plate') else 'ui') for n in published]
+        else:
             result['bakeoff'] = bakeoff(ws, req, refs, out, name)
+            files.append(((result['bakeoff'] or {}).get('file'), (result['bakeoff'] or {}).get('model'), 'texture'))
+        try: result['receipts'] = _provenance().receipts_for(req, refs, PACKS, out, files)
+        except Exception as e: log('receipt-fail %s %s %s' % (ws, rid, type(e).__name__))  # no receipt: never a cleared asset
         write_receipt(done, result)
         log('ok %s %s model=%s cost=%s secs=%s tokens=%s week_pct=%s' % (ws, rid, model, cost, secs,
             json.dumps(result.get('tokens')), result.get('codex_week_pct')))

@@ -9,26 +9,9 @@ import { expect, it } from 'vitest';
 import sharp from 'sharp';
 import { exportUnityAssembly } from '../src/packs/unity/export.js';
 import type { PlannedUnityMesh } from '../src/packs/unity/plan.js';
+import { blenderWithNumpy } from './blender-opt-in.js';
 
-const probe = spawnSync(
-  'blender',
-  [
-    '--background',
-    '--factory-startup',
-    '--python-use-system-env',
-    '--python-exit-code',
-    '1',
-    '--python-expr',
-    'import numpy',
-  ],
-  { encoding: 'utf8', timeout: 180_000 },
-);
-const unavailable =
-  (probe.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' ||
-  /No module named ['"]numpy['"]/.test(probe.stderr ?? '');
-if (probe.status !== 0 && !unavailable)
-  throw new Error(`Blender probe failed: ${probe.error?.message ?? probe.stderr}`);
-const available = probe.status === 0;
+const available = blenderWithNumpy();
 
 it.skipIf(!available)(
   'exports a transformed FBX and refuses to replace an existing GLB (requires Blender and NumPy)',

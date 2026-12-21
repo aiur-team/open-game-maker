@@ -75,6 +75,7 @@ describe('API roles', () => {
       'game-access',
       'games',
       'health',
+      'identity-sync',
       'invites',
       'notify',
       'promotions',
