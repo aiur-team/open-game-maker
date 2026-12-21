@@ -1287,6 +1287,23 @@ and `gm publish` in every game that locks the card, and receipts that cite it as
 refuse changed library bytes, revoked sources and withdrawn grants. The grant must cover the audience of the recorded
 rights.
 
+```text
+gm sprite-forge receipt <path> (--recipe <recipe.json> | --master <master.json> | --parent <receipt.json>... | --source <id>[=<member>]...) [--reference <id>...] [--action <name>] [--kind sprite] [--out <file>]
+gm sprite-forge handoff <card-id>... --route <local|mock-broker|route>
+```
+
+`gm sprite-forge receipt` writes the receipt for a finished file from what made it: a Sprite Forge recipe (its
+`derived_from` cards contribute, `reference_card_ids` only guided, each pinned from `source_pins`), a generate2dsprite
+`master.json` (references named by the library card with the same digest), earlier receipts, or card and lock files
+used as pixels. It hashes the file and appends `--action` tied to each selection it started from, so a crop of a
+recolour keeps the source pin and both steps in `actions`; several lineages make a `composition`, and an input used as
+pixels anywhere is `contributing`. A missing pin or an unnamed reference leaves the receipt unresolved. A master from
+the `mock-broker` route keeps the broker as producer so the gate applies its reference exception. `gm assets variant`
+registers through the same receipt and takes `--reference <id>` for a card that only guided the look.
+`gm sprite-forge handoff` checks pack cards before a model sees them: each needs `style-reference`, also
+`vision-input` on any route but `mock-broker`, and a `local-only` card passes only on `local` or `mock-broker`. It
+exits 1 with the reasons, or prints the cards as pinned `reference` inputs for the receipt.
+
 A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
 `--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset
 library. The record digest must match its receipt, and the output SHA-256 and path must match the entry. Each input
