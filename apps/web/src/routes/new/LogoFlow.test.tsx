@@ -147,7 +147,7 @@ it('makes and edits the logo by chat, then a background under it, and saves both
   const requests = visitLogo((_path, body) => {
     if (body?.kind === 'background') return Response.json(batch('bg-1', 'ready'));
     return Response.json(batch(`logo-${(body?.messages as string[]).length}`, 'ready'));
-  }, '/new?step=sound');
+  }, '/new?step=fonts');
   fireEvent.click(button('Skip'));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
   // Before the first message: an empty card with the game's title as text, and nothing made yet.
