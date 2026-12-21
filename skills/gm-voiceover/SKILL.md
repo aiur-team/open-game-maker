@@ -35,6 +35,11 @@ Samples go through the media broker, the same route as image mocks:
   settings; regenerate it only when its text or voice changes (spec v0.4).
 - Mark every generated line AI-generated in its metadata, and register it with `gm assets register` so it reaches the
   lock and the build. Never send private or unconsented reference audio to the broker.
+- Write the line's receipt from the final file (after any re-encode or trim) and the broker record beside it:
+  `gm assets audio-receipt <line.wav> --voice-record <id>.json --out <r.json>`, then
+  `gm assets register <line.wav> --receipt <r.json>`. It keeps provider, model, voice id and AI flag, and refers to the
+  line only as `voice-line:<id>`. A local Chatterbox draft uses `--origin generated --provider local --model
+  chatterbox-nano --rights <consent ref>`; a line with no voice or consent evidence registers unresolved (draft only).
 
 ## Writing lines
 
@@ -94,4 +99,4 @@ reference, output, and model cache remain ignored local evidence.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Audio](../gm-core/references/external-resources.md#audio).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets register`, `gm decide`, `gm decisions answer`, `gm decisions next`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets audio-receipt`, `gm assets register`, `gm decide`, `gm decisions answer`, `gm decisions next`.

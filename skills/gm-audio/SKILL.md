@@ -31,6 +31,9 @@ cannot see. Add each new verdict there as a label; never re-ask a slot his game 
 - Generated cues: ZzFX for small UI, pickup, movement and impact sounds (section 4); `song.json` for music as data.
   Voices and announcer lines: `gm-voiceover`. Music the library lacks: ask the Executor (Pixabay intake is a host
   step), never download in a ticket.
+- An audio file the game ships that you made (rendered, recorded, trimmed or mixed) gets a receipt from its final bytes:
+  `gm assets audio-receipt <file> --origin <origin> --out <r.json>`, then `gm assets register <file> --receipt <r.json>`
+  ([hand-built and audio receipts](../gm-assets/references/hand-built-receipt.md)). Cues made at runtime need none.
 
 Call `GmAudio.preload(ids)` for assets needed before play begins. Plan the cue list before coding: one row per game event
 with its layers, bus, level, variation and cooldown, written to the game's audio design data (for example `src/data/audio-design.ts`), so levels tune without touching code.
@@ -143,4 +146,4 @@ A trailer's audio is asked about only after he has seen the finished cut (prefer
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Audio](../gm-core/references/external-resources.md#audio).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets facets`, `gm assets info`, `gm assets search`, `gm assets unused`, `gm assets use`, `gm build assets`, `gm decide`, `gm qa playtest`, `gm run`, `gm trailer`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets audio-receipt`, `gm assets facets`, `gm assets info`, `gm assets search`, `gm assets unused`, `gm assets use`, `gm build assets`, `gm decide`, `gm qa playtest`, `gm run`, `gm trailer`.
