@@ -43,13 +43,6 @@
   display: none;
 }
 
-/* The game screen covers the glows while a game is open. Left drifting on their own layers, they kept a software
-   compositor drawing every frame and starved the page under CPU load (issue 3351). */
-.app-chrome.is-game-playing > .studio-backdrop span {
-  animation-play-state: paused;
-  will-change: auto;
-}
-
 .studio-logo {
   position: fixed;
   z-index: 46;
