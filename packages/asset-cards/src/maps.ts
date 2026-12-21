@@ -67,6 +67,8 @@ export type LayoutRow = {
   thumbnail?: string;
   /** Vision-authorized descriptive words, including tags without dedicated map columns. */
   search_text?: string[];
+  /** The local map tagger used, when known. */
+  tagger?: 'qwen' | 'clip-fallback';
   /** `map` for an inspiration map, `tileset` for a tile card a map can be drawn with. */
   resource: 'map' | 'tileset';
   /** Map type for a map; the compatibility set (else the style family) for a tileset. */
@@ -220,6 +222,7 @@ export function layoutRow(card: ResolvedCard, spec?: LayoutSpecRow): LayoutRow |
   if (card.map?.is_map === false || card.map?.usable === 'no') return null;
   const canDerive = card.resolved.rights.uses.includes('derive-layout');
   const allowedSpec = canDerive ? spec : undefined;
+  const tagger = card.provenance?.describe?.tool?.split(':').at(-1);
   const row: LayoutRow = {
     id: card.id,
     ...(card.resolved.rights.uses.includes('vision-input')
@@ -231,6 +234,7 @@ export function layoutRow(card: ResolvedCard, spec?: LayoutSpecRow): LayoutRow |
           content_hash: card.source?.content_hash,
           thumbnail: card.previews?.thumb,
           search_text: searchText(card),
+          ...(tagger === 'qwen' || tagger === 'clip-fallback' ? { tagger } : {}),
         }
       : {}),
     resource: 'map',
