@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { executorRoundTrip, executorVoiceStepsPassed, hasExecutorHandshake } from '../src/qa-executor-voice.js';
+import { watchExecutorPage } from '../src/qa-executor-voice-frames.js';
 
 it('requires text support on the listening frame in the Executor voice handshake', () => {
   const listening = { v: 1, type: 'state', state: 'listening' };
@@ -62,4 +63,30 @@ it('rejects an unrelated Executor reply even when the browser speaks it', () => 
   const unrelated = { ...reply, text: 'QA-previous-dictation. Build is ready.' };
   const spoken = ['QA-previous-dictation.', 'Build is ready.'];
   expect(executorRoundTrip(frames, [creator, unrelated], [unrelated.text], spoken, replyMarker)).toBe(false);
+});
+
+it('rejects a call that reported a voice error even if the Executor reply was received and spoken', () => {
+  const failed = [...frames, JSON.stringify({ type: 'error', code: 'session_expired' })];
+  expect(executorRoundTrip(failed, [creator, reply], displayed, spoken, replyMarker)).toBe(false);
+});
+
+it('reports the OGM-owned thread source only after observing a successful browser response', async () => {
+  let observe: ((response: unknown) => Promise<void>) | undefined;
+  const page = {
+    on: (event: string, listener: (response: unknown) => Promise<void>) => {
+      if (event === 'response') observe = listener;
+    },
+  } as unknown as Parameters<typeof watchExecutorPage>[0];
+  const check = watchExecutorPage(page, new Map(), [], []);
+  const response = {
+    url: () => 'https://preview.example.test/api/v1/me/executor/thread',
+    request: () => ({ method: () => 'GET' }),
+    ok: () => true,
+    json: async () => ({ source: 'ogm' }),
+  };
+  expect(check.threadSource()).toBe('unknown');
+  await observe!({ ...response, ok: () => false });
+  expect(check.threadSource()).toBe('unknown');
+  await observe!(response);
+  expect(check.threadSource()).toBe('ogm');
 });
