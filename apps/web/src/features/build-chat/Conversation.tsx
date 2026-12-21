@@ -13,6 +13,9 @@ export function Conversation({
   composerLocked,
   logClassName = 'build-chat-messages',
   firstKey,
+  latestRequest,
+  jumpTarget,
+  onJumpResolved,
   onNearTop,
 }: {
   children: ReactNode;
@@ -23,12 +26,18 @@ export function Conversation({
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
+  /** Changes when the creator sends a message and explicitly returns to the bottom of the log. */
+  latestRequest?: number;
+  /** An element id to reveal, including a history row that has yet to be loaded. */
+  jumpTarget?: string;
+  onJumpResolved?(): void;
   /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
   onNearTop?(): void;
 }) {
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
+  const lastLatestRequest = useRef(latestRequest);
 
   const last = useRef({ height: 0, viewport: 0, first: firstKey });
 
@@ -36,6 +45,11 @@ export function Conversation({
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
+    if (lastLatestRequest.current !== latestRequest) {
+      lastLatestRequest.current = latestRequest;
+      pinned.current = true;
+      setAway(false);
+    }
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
     last.current = { height: list.scrollHeight, viewport: list.clientHeight, first: firstKey };
@@ -62,6 +76,31 @@ export function Conversation({
       list.removeEventListener('load', keepLatest, true);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!jumpTarget) return;
+    let reached = false;
+    const scroll = () => {
+      if (reached) return;
+      const node = document.getElementById(jumpTarget);
+      if (!node) return;
+      reached = true;
+      // Relinquish the pin before a smooth history jump starts, even before its first scroll event.
+      // A current request outside the log does not change the reader's position in the thread.
+      if (log.current?.contains(node)) pinned.current = false;
+      node.scrollIntoView?.({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+      onJumpResolved?.();
+    };
+    const frame = requestAnimationFrame(scroll);
+    const observer = new MutationObserver(scroll);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [jumpTarget, onJumpResolved]);
 
   return (
     <>

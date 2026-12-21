@@ -9,7 +9,7 @@
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--ink);
+  color: var(--muted);
 }
 .history-part.past-w {
   display: block;
@@ -62,7 +62,8 @@
   padding-left: 12px;
   border-left: 3px solid var(--ogm-role-chat);
 }
-.re .msg {
+.re .msg,
+.ogm-board.tkm .tkm-chat .re .msg {
   max-width: 100%;
   align-self: flex-end;
 }
@@ -75,7 +76,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ogm-ink-ink);
+  color: var(--ogm-ink-ink-2);
   text-align: left;
   font: 600 calc(14px * var(--ogm-text-scale, 1))/1.3 var(--body);
 }
@@ -181,6 +182,11 @@
 .fixbar.on .ogm-glass-composer {
   margin: 0;
 }
+.fixbar.on:has(.re-q) .re-q {
+  padding: 12px 12px 4px 16px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
+}
 .fixbar.on .ogm-glass-composer aiur-composer::part(card) {
   border-radius: 0 0 28px 28px;
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
@@ -188,6 +194,10 @@
   background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+.fixbar.on:has(.re-q) .ogm-glass-composer aiur-composer::part(card) {
+  padding-top: 4px;
+  box-shadow: none;
 }
 .fixbar.on .ogm-glass-composer aiur-composer::part(card)::before {
   display: none;

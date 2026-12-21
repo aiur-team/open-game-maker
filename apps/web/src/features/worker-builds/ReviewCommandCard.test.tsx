@@ -139,6 +139,21 @@ it('sends needs changes explicitly with its per-option note', async () => {
   expect(onAnswered).toHaveBeenCalledWith(expect.objectContaining({ votes: { b: 'changes' } }));
 });
 
+it('announces the current negative verdict on a choice after closing its viewer', () => {
+  render(card());
+  for (const [control, verdict] of [
+    ['B, thumbs down', 'thumbs down'],
+    ['Needs changes', 'needs changes'],
+  ]) {
+    const dialog = open('B', 'Second');
+    fireEvent.click(within(dialog).getByRole('button', { name: control }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    const choice = screen.getByRole('button', { name: 'B, thumbs up' });
+    expect(choice).toHaveAttribute('aria-pressed', 'false');
+    expect(choice).toHaveAccessibleDescription(`Current vote: ${verdict}`);
+  }
+});
+
 it('selects only one thumbs-up for a text-only single-pick request', async () => {
   render(
     card({

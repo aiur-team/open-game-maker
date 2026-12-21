@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AiurComposer } from '../build-chat/AiurComposer';
@@ -60,4 +60,22 @@ it('encodes a submitDraft reply and preserves the original draft and attachments
   expect(decodeReply(submitDraft.mock.lastCall![0])).toEqual({ quote, text: 'Asset IDs: door\nYes' });
   expect(submitDraft.mock.lastCall!.slice(1)).toEqual([attachments, ' Yes ']);
   expect(screen.queryByRole('button', { name: 'Cancel reply' })).toBeNull();
+});
+
+it('moves an expanded past request from the ticket list to the chat', () => {
+  const { result } = renderHook(() => useTicketReviewLayout('ticket', () => {}));
+  act(() => result.current.setExpandedList(quote.key));
+  act(() => result.current.showInChat(quote.key));
+  expect(result.current.expandedList).toBeUndefined();
+  expect(result.current.expandedPast).toBe(quote.key);
+  expect(result.current.collapsed).toBe(true);
+});
+
+it('cancels an unresolved history jump when sending returns to the latest message', () => {
+  const { result } = renderHook(() => useTicketReviewLayout('chat', () => {}));
+  act(() => result.current.showInChat(quote.key));
+  expect(result.current.jump).toBe(quote.key);
+  act(() => result.current.followLatest());
+  expect(result.current.jump).toBeUndefined();
+  expect(result.current.latestRequest).toBe(1);
 });

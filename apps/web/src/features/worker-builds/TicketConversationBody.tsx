@@ -216,6 +216,9 @@ export function TicketConversationBody({
         >
           <Conversation
             firstKey={tab === 'chat' ? `${history.loadingOlder}:${messages[0]?.id}` : undefined}
+            latestRequest={layout.latestRequest}
+            jumpTarget={tab === 'chat' && layout.jump ? layout.sourceId(layout.jump) : undefined}
+            onJumpResolved={layout.clearJump}
             onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
             beforeComposer={<TicketComposerDock composer={composer} />}
             logClassName="build-chat-messages thread history-thread"

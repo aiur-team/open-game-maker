@@ -1,5 +1,6 @@
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { GlassTaskKindTile, type GlassTaskKind } from '../../components/glass';
+import { markPortraitImage } from '../../components/glass/GlassWorkCard';
 import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCard } from './model';
 import { taskImageForCard, type TaskImage } from './taskImages';
@@ -14,11 +15,6 @@ export function cardKind(card: ReviewCard, work?: TaskImage): GlassTaskKind {
 export function ReviewThumbnail({ card, cover, work }: { card: ReviewCard; cover?: string | null; work?: TaskImage }) {
   const image = taskImageForCard(card, work);
   return <TaskThumbnail image={image?.url} clip={image?.clip} cover={cover} kind={cardKind(card, work)} />;
-}
-
-function markPortrait(event: SyntheticEvent<HTMLImageElement>) {
-  const image = event.currentTarget;
-  image.toggleAttribute('data-portrait', image.naturalHeight > image.naturalWidth);
 }
 
 /** The task preview tile's media: the work's still or clip, else the game cover, else the kind placeholder. */
@@ -53,7 +49,13 @@ export function TaskThumbnail({
     );
   if (image)
     return (
-      <img key={image} {...apiMediaProps(image)} alt="" onLoad={markPortrait} onError={() => setFailedUrl(image)} />
+      <img
+        key={image}
+        {...apiMediaProps(image)}
+        alt=""
+        onLoad={markPortraitImage}
+        onError={() => setFailedUrl(image)}
+      />
     );
   if (gameCover) return <img {...apiMediaProps(gameCover)} alt="" onError={() => setFailedCover(gameCover)} />;
   return <GlassTaskKindTile kind={kind} />;

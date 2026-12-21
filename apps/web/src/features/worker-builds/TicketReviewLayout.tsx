@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { createContext, useCallback, useContext, useId, useRef, useState, type ComponentProps } from 'react';
 import { GlassReplyDraft, GlassReviewDock, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import type { ReviewCardDraft } from './ReviewCard';
@@ -52,12 +52,14 @@ export function useTicketReviewLayout(
   const [expandedList, setExpandedList] = useState<string>();
   const [reply, setReply] = useState(initialReply);
   const [jump, setJump] = useState(initialKey);
+  const [latestRequest, setLatestRequest] = useState(0);
+  const clearJump = useCallback(() => setJump(undefined), []);
   const sourceId = useCallback((key: string) => `${id}-${key}`, [id]);
   const showInChat = (key: string, isOpen = false) => {
     setTab('chat');
     setExpandedPast(isOpen ? undefined : key);
+    setExpandedList(undefined);
     if (isOpen) {
-      setExpandedList(undefined);
       setActiveKey(key);
     }
     setCollapsed(!isOpen);
@@ -66,6 +68,7 @@ export function useTicketReviewLayout(
   const beginReply = (quote: GlassReplyQuote) => {
     setReply(quote);
     setTab('chat');
+    setExpandedList(undefined);
     setCollapsed(true);
   };
   const selectOpen = (key: string) => {
@@ -74,25 +77,6 @@ export function useTicketReviewLayout(
     setCollapsed(false);
     setTab('chat');
   };
-  useEffect(() => {
-    if (!jump || tab !== 'chat') return;
-    const scroll = () => {
-      const node = document.getElementById(sourceId(jump));
-      if (!node) return;
-      node.scrollIntoView?.({
-        block: 'center',
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      });
-      setJump(undefined);
-    };
-    const frame = requestAnimationFrame(scroll);
-    const observer = new MutationObserver(scroll);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [jump, tab, sourceId]);
   return {
     tab,
     draftProps,
@@ -119,6 +103,12 @@ export function useTicketReviewLayout(
     beginReply,
     setJump,
     jump,
+    clearJump,
+    latestRequest,
+    followLatest: () => {
+      clearJump();
+      setLatestRequest((current) => current + 1);
+    },
   };
 }
 
@@ -172,6 +162,7 @@ export function TicketComposerDock({ composer }: { composer?: ComponentProps<typ
           {...replyComposer(composer, reply, () => {
             layout.setReply((current) => (current === reply ? undefined : current));
             if (reply) layout.setExpandedPast((current) => (current === reply.key ? undefined : current));
+            layout.followLatest();
           })}
           isVisible={layout.tab === 'chat' && !open}
           autoFocus={Boolean(layout.reply)}

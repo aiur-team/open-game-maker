@@ -46,10 +46,14 @@
 }
 /* A tall play capture keeps its lower controls visible in the compact row.
    Earlier requests show the upper portion so their selected artwork is legible. */
-.task-screen .request-card .task-preview img[data-portrait] {
-  object-position: 50% 88%;
+.task-screen .request-card .task-preview img[data-portrait],
+.review-task .ogm-work-card-media[data-portrait],
+.ticket-review-task .ogm-work-card-media[data-portrait] {
+  object-position: 50% 100%;
 }
-.task-screen .request-past .task-preview img[data-portrait] {
+.task-screen .request-past .task-preview img[data-portrait],
+:is(.review-task, .ticket-review-task):has(.ogm-work-card-percent[data-tone='done'])
+  .ogm-work-card-media[data-portrait] {
   object-position: 50% 12%;
 }
 .task-screen .task-list[data-scope] .request-card .task-copy,
@@ -185,7 +189,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px 8px 18px;
+  padding: 12px 14px 4px 18px;
 }
 .request-screen .request-editor-head .h3 {
   flex: 1;

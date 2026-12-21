@@ -224,6 +224,7 @@ export function GlassReviewChoice({
         <GlassBoardButton
           className={`k ${verdict ?? ''}`}
           aria-label={`${letter}, thumbs up`}
+          aria-description={verdict && verdict !== 'up' ? `Current vote: ${verdictName[verdict]}` : undefined}
           aria-pressed={verdict === 'up'}
           disabled={disabled || voteDisabled}
           onClick={onPick}
