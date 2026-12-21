@@ -2,17 +2,19 @@ import type { GameManifest } from '@ogm/contracts/browser';
 import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
-import { GlassButton } from '../../../components/glass';
+import { GlassMenu, GlassMenuItem, GlassOrb } from '../../../components/glass';
 import { DesignInspector } from './DesignInspector';
 import {
   addPreset,
   BASE,
+  cloneDesign,
+  controlNames,
   editControl,
-  EMPTY_DESIGN,
   moveControl,
   moveGroup,
   removeControl,
   zoneFrom,
+  type CloneItem,
   type Design,
   type Frame,
   type PresetKind,
@@ -58,23 +60,23 @@ const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
 ];
 
 /**
- * Round-4 clickable mock of the controller designer (core #3402), behind a dev flag in the real Controls editor: drag a
- * preset onto the empty canvas, tap a control for its settings, hold and drag to move it, move a set of four by its
- * centre handle, and mark where a floating joystick can appear. Simulated: the canvas is drawn here, not by the host
- * overlay, and the design is neither saved nor played.
+ * Round-5 clickable mock of the controller designer (core #3402), behind a dev flag in the real Controls page. The
+ * Edit row above picks Custom (an empty canvas) or a game whose controls are copied without their actions. The + at
+ * the canvas's bottom right opens the three sets as icons; a chosen set lands in the middle to move and set up. Every
+ * placed button and stick is listed below the canvas; tap one there or on the canvas for its settings. Simulated:
+ * the canvas is drawn here, not by the host overlay, and the design is neither saved nor played.
  */
-export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'] }) {
+export function ControllerDesignMock({ inputs, seed }: { inputs: GameManifest['inputs']; seed: CloneItem[] }) {
   const frame = useViewport();
-  const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture>(undefined);
-  const tile = useRef<{ pointer: number; x: number; y: number }>(undefined);
-  const [design, setDesign] = useState<Design>(EMPTY_DESIGN);
+  const [design, setDesign] = useState<Design>(() => cloneDesign(seed, frame));
   const [selected, setSelected] = useState<string>();
   const [markRequest, setMarking] = useState(false);
   const [draft, setDraft] = useState<Zone>();
-  const [ghost, setGhost] = useState<{ kind: PresetKind; x: number; y: number }>();
+  const [adding, setAdding] = useState(false);
   const control = design.controls.find((item) => item.id === selected);
+  const names = controlNames(design);
   /* Marking only lasts while the selected control is still a floating joystick. */
   const marking = markRequest && control?.type === 'stick' && !!control.float;
 
@@ -83,49 +85,24 @@ export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'
     if (!box) return undefined;
     return { x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height };
   };
-  const inside = (point: Point | undefined): point is Point =>
-    !!point && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
   const select = (id: string | undefined) => {
     setSelected(id);
     setMarking(false);
   };
-  const add = (kind: PresetKind, at: Point) => {
-    const next = addPreset(design, kind, at.x, at.y, frame);
+  /* A new control lands in the middle of the screen, selected, ready to move and set up. */
+  const add = (kind: PresetKind) => {
+    const next = addPreset(design, kind, 0.5, 0.5, frame);
     setDesign(next);
-    setSelected(next.controls[design.controls.length]?.id);
-    setMarking(false);
-  };
-
-  /* Presets: drag a tile onto the canvas; a tap (or Enter) drops it in the middle instead. */
-  const tileDown = (kind: PresetKind) => (event: PointerEvent<HTMLButtonElement>) => {
-    if (tile.current) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    tile.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
-    setGhost({ kind, x: event.clientX, y: event.clientY });
-  };
-  const tileMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (tile.current?.pointer !== event.pointerId) return;
-    setGhost((current) => current && { ...current, x: event.clientX, y: event.clientY });
-  };
-  const tileCancel = (event: PointerEvent<HTMLButtonElement>) => {
-    if (tile.current?.pointer !== event.pointerId) return;
-    tile.current = undefined;
-    setGhost(undefined);
-  };
-  const tileUp = (kind: PresetKind) => (event: PointerEvent<HTMLButtonElement>) => {
-    const start = tile.current;
-    if (start?.pointer !== event.pointerId) return;
-    tile.current = undefined;
-    setGhost(undefined);
-    const dropped = fraction(event.clientX, event.clientY);
-    if (inside(dropped)) add(kind, dropped);
-    else if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < SLOP) add(kind, { x: 0.5, y: 0.55 });
+    select(next.controls[design.controls.length]?.id);
+    setAdding(false);
   };
 
   const canvasDown = (event: PointerEvent<HTMLDivElement>) => {
     const point = fraction(event.clientX, event.clientY);
     /* One finger drives the canvas at a time; a second touch never takes over the first one's drag. */
     if (!point || gesture.current) return;
+    if ((event.target as HTMLElement).closest('.ogm-design-add')) return;
+    setAdding(false);
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-design-id], [data-design-group]');
     const pointer = event.pointerId;
     event.currentTarget.setPointerCapture(pointer);
@@ -174,27 +151,7 @@ export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'
 
   const ratio = frame.width / frame.height;
   return (
-    <div ref={root} className="ogm-controller-editor ogm-design-mock">
-      <div className="ogm-design-presets" role="group" aria-label="Add a control">
-        {PRESETS.map(({ kind, label, hint }) => (
-          <GlassButton
-            key={kind}
-            size="sm"
-            aria-label={`Add ${label}: ${hint}`}
-            className="ogm-design-preset"
-            onPointerDown={tileDown(kind)}
-            onPointerMove={tileMove}
-            onPointerUp={tileUp(kind)}
-            onPointerCancel={tileCancel}
-            onClick={(event) => event.detail === 0 && add(kind, { x: 0.5, y: 0.55 })}
-          >
-            <svg viewBox="0 0 32 24" aria-hidden="true">
-              {PRESET_GLYPHS[kind]}
-            </svg>
-            <span>{label}</span>
-          </GlassButton>
-        ))}
-      </div>
+    <div className="ogm-controller-editor ogm-design-mock">
       <div
         ref={canvas}
         className="ogm-design-canvas"
@@ -205,7 +162,7 @@ export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'
         onPointerUp={canvasUp}
         onPointerCancel={canvasCancel}
         role="application"
-        aria-label="Controller preview: drop presets here, tap a control to edit it, drag to move it"
+        aria-label="Controller preview: tap a control to edit it, drag to move it"
       >
         {design.controls.map(
           (item) =>
@@ -259,19 +216,46 @@ export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'
             </svg>
           </span>
         ))}
+        <div className="ogm-design-add">
+          {adding && (
+            <GlassMenu label="Add a control" layout="list" className="ogm-design-add-menu">
+              {PRESETS.map(({ kind, label, hint }) => (
+                <GlassOrb key={kind} size="sm" aria-label={`${label}: ${hint}`} onClick={() => add(kind)}>
+                  <svg viewBox="0 0 32 24" aria-hidden="true">
+                    {PRESET_GLYPHS[kind]}
+                  </svg>
+                </GlassOrb>
+              ))}
+            </GlassMenu>
+          )}
+          <GlassOrb
+            aria-label="Add a control"
+            aria-expanded={adding}
+            pressed={adding}
+            onClick={() => setAdding(!adding)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="ogm-design-plus">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </GlassOrb>
+        </div>
       </div>
-      {ghost && root.current && (
-        <svg
-          className="ogm-design-ghost"
-          viewBox="0 0 32 24"
-          aria-hidden="true"
-          style={{
-            left: ghost.x - root.current.getBoundingClientRect().left,
-            top: ghost.y - root.current.getBoundingClientRect().top,
-          }}
-        >
-          {PRESET_GLYPHS[ghost.kind]}
-        </svg>
+      {design.controls.length > 0 && (
+        <GlassMenu label="Placed controls" layout="list" className="ogm-design-list">
+          {design.controls.map((item) => (
+            <GlassMenuItem
+              key={item.id}
+              aria-pressed={item.id === selected}
+              onClick={() => select(item.id === selected ? undefined : item.id)}
+            >
+              <span className="ogm-design-list-mark" data-type={item.type} aria-hidden="true">
+                {item.icon && <span dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[item.icon] }} />}
+              </span>
+              <span>{names.get(item.id)}</span>
+              {item.action && <span className="ogm-design-list-value">{actionLabel(item.action)}</span>}
+            </GlassMenuItem>
+          ))}
+        </GlassMenu>
       )}
       {control && (
         <DesignInspector

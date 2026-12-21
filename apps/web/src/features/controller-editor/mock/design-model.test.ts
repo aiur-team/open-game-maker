@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 
-import { addPreset, editControl, EMPTY_DESIGN, moveControl, moveGroup, removeControl, zoneFrom } from './design-model';
+import { cloneItemsFor } from './clones';
+import {
+  addPreset,
+  cloneDesign,
+  controlNames,
+  editControl,
+  EMPTY_DESIGN,
+  moveControl,
+  moveGroup,
+  removeControl,
+  zoneFrom,
+} from './design-model';
 
 const phone = { width: 390, height: 844 };
 
@@ -69,4 +80,20 @@ it('drops a set handle once its last member is removed', () => {
   for (const id of [first!, second!, third!]) design = removeControl(design, id);
   expect(design.groups).toHaveLength(1);
   expect(removeControl(design, last!).groups).toEqual([]);
+});
+
+it('copies the controls of a game into places and sizes, without actions or icons', () => {
+  const design = cloneDesign(cloneItemsFor('Goblin Cellar'), phone);
+  expect(design.controls.map((control) => control.type)).toEqual(['stick', 'stick', 'button', 'button', 'button']);
+  expect(design.controls[1]).toMatchObject({ float: true, zone: { x: 0.55, y: 0.5 } });
+  expect(design.controls.every((control) => !control.action && !control.icon)).toBe(true);
+  const loki = cloneDesign(cloneItemsFor('House of Loki'), phone);
+  expect(loki.groups).toHaveLength(1);
+  expect(loki.controls.filter((control) => control.group)).toHaveLength(4);
+  expect(cloneItemsFor('Something new').length).toBeGreaterThan(0);
+});
+
+it('names each placed control by type, in placing order', () => {
+  const design = cloneDesign(cloneItemsFor('House of Loki'), phone);
+  expect([...controlNames(design).values()]).toEqual(['Joystick 1', 'Button 1', 'Button 2', 'Button 3', 'Button 4']);
 });

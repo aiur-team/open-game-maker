@@ -155,3 +155,31 @@ export function zoneFrom(a: { x: number; y: number }, b: { x: number; y: number 
   const y = clamp(Math.min(a.y, b.y));
   return { x, y, width: clamp(Math.max(a.x, b.x)) - x, height: clamp(Math.max(a.y, b.y)) - y };
 }
+
+/** One control of a layout to copy: a single button or stick, or a set of four, centred at (x, y). */
+export type CloneItem =
+  | { kind: 'single'; type: DesignControl['type']; x: number; y: number; size?: number; float?: boolean; zone?: Zone }
+  | { kind: Exclude<PresetKind, 'single'>; x: number; y: number };
+
+/** Builds a design from another game's layout: same controls in the same places and sizes, no actions or icons. */
+export function cloneDesign(items: CloneItem[], frame: Frame): Design {
+  return items.reduce((design, item) => {
+    const placed = addPreset(design, item.kind, item.x, item.y, frame);
+    if (item.kind !== 'single') return placed;
+    const id = placed.controls[placed.controls.length - 1]!.id;
+    const patch: Partial<DesignControl> = { type: item.type, size: item.size ?? 100 };
+    if (item.float) Object.assign(patch, { float: true, zone: item.zone });
+    return editControl(placed, id, patch);
+  }, EMPTY_DESIGN);
+}
+
+/** List names in placing order, counted per type: Joystick 1, Button 1, Button 2... */
+export function controlNames(design: Design): Map<string, string> {
+  const count = { button: 0, stick: 0 };
+  return new Map(
+    design.controls.map((control) => [
+      control.id,
+      `${control.type === 'stick' ? 'Joystick' : 'Button'} ${++count[control.type]}`,
+    ]),
+  );
+}

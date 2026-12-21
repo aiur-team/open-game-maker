@@ -6,6 +6,8 @@ import { Icon } from '../../components/Icon';
 import { GlassButton, GlassRow, GlassSegmented } from '../../components/glass';
 import { ControllerEditor } from '../controller-editor/ControllerEditor';
 import { ControllerDesignMock } from '../controller-editor/mock/ControllerDesignMock';
+import { cloneItemsFor } from '../controller-editor/mock/clones';
+import { CUSTOM, DesignSourceRow } from '../controller-editor/mock/DesignSourceRow';
 import { controllerDesignMock } from '../controller-editor/mock/flag';
 import './on-screen-controls.css';
 
@@ -30,6 +32,7 @@ export function OnScreenControls({
   const hidden = settings.onScreenControls === 'hide';
   const [editing, setEditing] = useState(false);
   const [designMock] = useState(controllerDesignMock);
+  const [source, setSource] = useState({ id: CUSTOM, title: '' });
   const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
@@ -74,7 +77,15 @@ export function OnScreenControls({
           onValueChange={(value) => onChange({ touchSide: value === 'left' ? 'left' : 'right' })}
         />
       </GlassRow>
-      {inputs && (
+      {inputs && designMock && (
+        <DesignSourceRow
+          material={material}
+          disabled={hidden}
+          value={source.id}
+          onChange={(id, title) => setSource({ id, title })}
+        />
+      )}
+      {inputs && !designMock && (
         <GlassRow
           material={material}
           className="settings-row on-screen-controls-row row"
@@ -96,7 +107,13 @@ export function OnScreenControls({
   return (
     <>
       {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
-      {inputs && editing && !hidden && designMock && <ControllerDesignMock inputs={inputs} />}
+      {inputs && !hidden && designMock && (
+        <ControllerDesignMock
+          key={source.id}
+          inputs={inputs}
+          seed={source.id === CUSTOM ? [] : cloneItemsFor(source.title)}
+        />
+      )}
       {inputs && editing && !hidden && !designMock && (
         <ControllerEditor
           inputs={inputs}
