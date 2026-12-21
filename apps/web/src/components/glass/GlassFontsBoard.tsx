@@ -16,7 +16,7 @@ const icon = {
 } as const;
 
 /* The board's frames: NgFontsDesktop is .g.cat.wide, NgFonts .g.cat.phone, NgFontsLandscape plain .g.cat. */
-const wideQuery = '(min-width: 1024px) and (min-height: 541px)';
+const wideQuery = '(min-width: 1024px) and (min-height: 541px), (orientation: landscape) and (min-height: 541px)';
 const landscapeQuery = '(orientation: landscape) and (max-height: 540px)';
 const media = (query: string) => (typeof window.matchMedia === 'function' ? window.matchMedia(query) : undefined);
 function frameClass(): string {

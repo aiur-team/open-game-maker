@@ -122,15 +122,15 @@ describe('shared Glass asset browser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All assets' }));
     expect(scopeChanged).toHaveBeenCalledWith('all');
     expect(screen.queryByText('In-game')).not.toBeInTheDocument();
-    const tile = screen.getByRole('button', { name: 'Knight, Allowed' });
-    expect(tile.querySelector('.is-allowed')).not.toBeNull();
+    const select = screen.getByRole('button', { name: 'Select Knight' });
+    expect(select).toHaveAttribute('data-vote', 'want');
     expect(screen.getByRole('button', { name: 'Rogue, Not yet allowed' })).toHaveAttribute(
       'data-asset-state',
       'unallowed',
     );
-    fireEvent.click(tile);
-    expect(tile).toHaveAttribute('aria-pressed', 'true');
-    expect(tile.querySelector('.is-selected')).not.toBeNull();
+    fireEvent.click(select);
+    expect(select).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Knight, Allowed' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
@@ -138,7 +138,7 @@ describe('shared Glass asset browser', () => {
     expect(allow).toHaveBeenCalledWith([knight]);
     expect(attach).toHaveBeenCalledWith([knight]);
     fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
-    expect(tile).toHaveAttribute('aria-pressed', 'false');
+    expect(select).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('opens the recorded dislike in the inner drawer, traps focus and lets the user allow it', () => {

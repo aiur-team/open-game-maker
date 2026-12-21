@@ -45,13 +45,14 @@ export function parentIssueFor(
 ): ParentIssue | null {
   if (job.kind !== 'new_game') return null;
   const plan = json(job.plan);
-  const title = truncate(scrub(text(plan.title)), 120);
-  if (title === '') return null;
   const choices = latestAgreedChoices(db, job);
-  const brief = truncate(scrub(text(plan.summary)), BRIEF_MAX);
+  const publicText = publicChoiceFormatter(choices);
+  const title = publicText(plan.title, CHOICE_MAX);
+  if (title === '') return null;
+  const brief = publicText(plan.summary, BRIEF_MAX);
   const reference = job.id;
   const unsigned = [
-    choicesSection(choices),
+    choicesSection(choices, (value) => publicText(value, CHOICE_MAX)),
     `Brief: ${brief === '' ? 'none recorded' : brief}`,
     [
       '## Request',
@@ -75,7 +76,7 @@ export function parentIssueFor(
   };
 }
 
-function choicesSection(choices: ScopeChoices | null): string {
+function choicesSection(choices: ScopeChoices | null, plain: (value: string) => string): string {
   if (choices === null) return '';
   const lines = [
     `- Genre: ${plain(choices.genre)}`,
@@ -152,12 +153,26 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-function plain(value: string): string {
-  return truncate(scrub(text(value)), CHOICE_MAX);
-}
-
-function scrub(value: string): string {
-  return value.replace(EMAIL, '[redacted]');
+/** A model may echo private catalogue choices in an otherwise public summary. Mask literal matches here. */
+function publicChoiceFormatter(choices: ScopeChoices | null) {
+  const terms = new Set(
+    (choices?.assetPreferences ?? [])
+      .flatMap(({ id, name, note }) => [id, name, note])
+      .map(text)
+      .filter(Boolean),
+  );
+  return (value: unknown, max: number): string => {
+    const normalized = text(value);
+    const lower = normalized.toLowerCase();
+    const matches = [...terms]
+      .filter((term) => lower.includes(term.toLowerCase()))
+      .sort((a, b) => b.length - a.length)
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const redacted = matches.length
+      ? normalized.replace(new RegExp(matches.join('|'), 'giu'), '[redacted]')
+      : normalized;
+    return truncate(redacted.replace(EMAIL, '[redacted]'), max);
+  };
 }
 
 function truncate(value: string, max: number): string {

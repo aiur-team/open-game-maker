@@ -45,7 +45,7 @@ const page = (value: object = {}) =>
 it('drills through look and family before the asset category, then follows the breadcrumb back', async () => {
   const nodes = [
     ['visual', 'Visual'],
-    ['lowpoly', 'Low poly'],
+    ['lowpoly', 'Low Poly'],
     ['kenney-3d', 'Kenney 3D'],
     ['monsters', 'Monsters'],
   ] as const;
@@ -65,10 +65,10 @@ it('drills through look and family before the asset category, then follows the b
   );
   renderAt({ pathname: '/all/catalogue', state: { from: '/all?sort=recent' } });
   for (const [, name] of nodes) fireEvent.click(await screen.findByRole('button', { name: `${name}, 1 assets` }));
-  expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Orc' })).toBeVisible();
   expect(requests).toContainEqual(nodes.map(([id]) => id));
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
-  fireEvent.click(breadcrumbs.getByRole('button', { name: 'Low poly' }));
+  fireEvent.click(breadcrumbs.getByRole('button', { name: 'Low Poly' }));
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('/all?sort=recent')).toBeVisible();
@@ -165,7 +165,7 @@ it.each([
   const pack = 'mini-dungeon';
   const path = [
     { id: category, label },
-    { id: 'lowpoly', label: 'Low poly' },
+    { id: 'lowpoly', label: 'Low Poly' },
   ];
   const family = { id: 'kenney-3d', label: 'Kenney 3D', packs: 2, samples: [] };
   vi.stubGlobal(
@@ -190,12 +190,12 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
   fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
-  expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Orc' })).toBeVisible();
   const returnTo = async (name: string) => {
     if (via === 'browser history') await act(() => router.navigate(-1));
     else fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name }));
   };
-  await returnTo('Low poly');
+  await returnTo('Low Poly');
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
   await returnTo('Assets');
   expect(await screen.findByRole('button', { name: 'Audio, 1 assets' })).toBeVisible();
@@ -219,8 +219,8 @@ it('keeps the selected Pixel view when opening a family', async () => {
   renderAt('/all/catalogue?browse=visual&browse=pixel');
   const [isometric] = await screen.findAllByRole('button', { name: 'Isometric' });
   fireEvent.click(isometric!);
-  fireEvent.click(await screen.findByRole('button', { name: 'Pixel family, 1 assets' }));
-  expect(await screen.findByRole('button', { name: 'Isometric tree' })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Pixel Family, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Review Isometric tree' })).toBeVisible();
 });
 
 it('uses game approvals by default, exposes all three states and reallows a disliked asset', async () => {
@@ -246,14 +246,18 @@ it('uses game approvals by default, exposes all three states and reallows a disl
     }),
   );
   renderAt('/all/catalogue?game=game&browse=visual&browse=lowpoly&browse=kenney-3d&browse=monsters');
-  expect(await screen.findByRole('button', { name: 'Orc, Allowed' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Orc, thumbs up' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Goblin/ })).toBeNull();
   fireEvent.click(screen.getByText('All assets'));
-  expect(await screen.findByRole('button', { name: 'Goblin, Not yet allowed' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Troll, Disliked' }));
-  expect(screen.getByText('Too big')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-  expect(await screen.findByRole('button', { name: 'Troll, Allowed' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Goblin' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Review Troll, thumbs down, has a note' }));
+  const review = within(screen.getByRole('dialog', { name: 'Troll' }));
+  expect(review.getByRole('textbox', { name: 'Note' })).toHaveValue('Too big');
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  await screen.findByRole('button', { name: 'Review Troll, thumbs up, has a note' });
+  fireEvent.click(screen.getByRole('button', { name: 'Send 1 review to the agent' }));
+  await screen.findByText('/g/game?mode=edit');
   expect(received).toEqual({ ids: ['troll'] });
 });
 
@@ -295,7 +299,7 @@ function browseFromEditorVersion(branch: { id: string; name: string }) {
 
 it('attaches assets to the main draft when the editor uses the main branch ID', async () => {
   browseFromEditorVersion({ id: 'b_main', name: 'main' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Orc, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
@@ -305,7 +309,7 @@ it('attaches assets to the main draft when the editor uses the main branch ID', 
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
   const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
-  const tile = await screen.findByRole('button', { name: 'Orc, Allowed' });
+  const tile = await screen.findByRole('button', { name: 'Select Orc' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);
   expect(screen.getByRole('button', { name: 'Allow the selection' })).toBeVisible();

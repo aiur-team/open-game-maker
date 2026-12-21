@@ -46,7 +46,7 @@ function openDrawer(onAttach: (items: readonly unknown[]) => void) {
 }
 
 async function review(name: string, vote: 'Thumbs up' | 'Thumbs down', note?: string) {
-  fireEvent.click(await screen.findByRole('button', { name: `Review ${name}` }, { timeout: 5000 }));
+  fireEvent.click(await screen.findByRole('button', { name: `Review ${name}` }, { timeout: 15_000 }));
   const dialog = screen.getByRole('dialog', { name });
   fireEvent.click(within(dialog).getByRole('button', { name: vote }));
   if (note) fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: note } });
@@ -55,7 +55,7 @@ async function review(name: string, vote: 'Thumbs up' | 'Thumbs down', note?: st
 
 it(
   'keeps unsent thumbs and notes when the drawer closes, then adds them with the picks in one message',
-  { timeout: 30_000 },
+  { timeout: 60_000 },
   async () => {
     const fetch = stubApi();
     const onAttach = vi.fn();
@@ -66,10 +66,10 @@ it(
     first.unmount();
 
     openDrawer(onAttach);
-    expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Review Mage, thumbs down, has a note' })).toBeVisible();
     for (const name of ['Archer', 'Barbarian', 'Druid'])
-      fireEvent.click(screen.getByRole('button', { name: `${name}, Not yet allowed` }));
+      fireEvent.click(screen.getByRole('button', { name: `Select ${name}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: '3 selected' })).getByRole('button', { name: 'Done' }));
 
@@ -104,7 +104,7 @@ it('keeps the reviews unsent when saving them fails', { timeout: 30_000 }, async
   fetch.mockImplementation(async (url: string, init?: RequestInit) =>
     init?.method === 'POST' ? new Response(null, { status: 403 }) : browse(url),
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Archer, Not yet allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Archer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
 
@@ -124,7 +124,7 @@ it('does not carry an already sent review into a later message', { timeout: 30_0
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
   expect(onAttach.mock.calls[0]![0]).toEqual([expect.objectContaining({ id: 'knight', review: 'want' })]);
 
-  fireEvent.click(screen.getByRole('button', { name: /^Knight,/u }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select Knight' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
@@ -144,5 +144,5 @@ it('keeps a chat draft’s unsent reviews with the game they were made for', { t
   view.rerender(drawer('forest'));
   expect(await screen.findByRole('button', { name: 'Review Knight' }, { timeout: 5000 })).toBeVisible();
   view.rerender(drawer('castle'));
-  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
 });

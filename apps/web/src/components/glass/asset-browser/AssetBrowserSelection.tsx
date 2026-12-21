@@ -36,7 +36,7 @@ export function AssetBrowserSelection({
   if (!visible) return null;
   const queueNote = reviewQueue ? `, ${reviewQueue.notes} ${reviewQueue.notes === 1 ? 'note' : 'notes'}` : '';
   return (
-    <div className="asset-browser-selection-frame">
+    <div className="asset-browser-selection-frame" data-bulk={selected.length > 0}>
       {!!selected.length && !!reviewTotals && !!(reviewTotals.up + reviewTotals.down) && !draftReviews && (
         <GlassPane
           className="asset-browser-so-far"

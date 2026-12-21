@@ -10,6 +10,7 @@ import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
 import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
+import { categoryTitle } from './category-title';
 import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
 import './asset-browser.css';
 const scopeOptions = [
@@ -23,13 +24,17 @@ const sortOptions = [
   { value: 'za', label: 'Z–A' },
 ];
 
-function FacetRow({ facet }: { facet: AssetBrowserFacet }) {
+function FacetRow({ facet, categoryLabels }: { facet: AssetBrowserFacet; categoryLabels?: boolean }) {
   return (
-    <div className="asset-browser-facets" role="group" aria-label={facet.label}>
+    <div
+      className="asset-browser-facets"
+      role="group"
+      aria-label={categoryLabels ? categoryTitle(facet.label) : facet.label}
+    >
       {facet.icon && <CatalogueIcon name={facet.icon === 'view' ? 'layers' : 'camera'} size={20} />}
       {facet.options.map((option) => (
         <GlassButton key={option.id} size="sm" aria-pressed={option.selected} onClick={option.onClick}>
-          {option.label}
+          {categoryLabels ? categoryTitle(option.label) : option.label}
         </GlassButton>
       ))}
     </div>
@@ -97,11 +102,6 @@ export function GlassAssetBrowser({
   }, [pathKey]);
 
   const hasReviews = draftReviews && !!reviewTotals && !!(reviewTotals.up + reviewTotals.down);
-  const toggle = (item: AssetBrowserItem) => {
-    if (item.state === 'disliked') setDisliked(item);
-    else onToggle(item);
-  };
-
   const groupCards = (group: NonNullable<GlassAssetBrowserProps['featured']>) => (
     <section key={group.id} className="asset-browser-group" aria-label={group.label}>
       {group.label && (
@@ -115,8 +115,9 @@ export function GlassAssetBrowser({
             key={item.id}
             item={item}
             selected={selectedIds.has(item.id)}
-            onToggle={() => toggle(item)}
+            onToggle={() => onToggle(item)}
             onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+            onDisliked={() => setDisliked(item)}
             review={itemReview?.(item)}
             onReview={openReview}
           />
@@ -160,7 +161,7 @@ export function GlassAssetBrowser({
                 }}
               />
             )}
-            {siblings && <FacetRow facet={siblings} />}
+            {siblings && <FacetRow facet={siblings} categoryLabels />}
             {facet && <FacetRow facet={facet} />}
             {packs && (
               <div className="asset-browser-audio-packs" role="group" aria-label={packs.label}>
@@ -252,8 +253,9 @@ export function GlassAssetBrowser({
                 tracks={tracks}
                 albums={albums}
                 selected={selectedIds}
-                onToggle={toggle}
+                onToggle={onToggle}
                 onOpenAsset={onOpenAsset}
+                onDisliked={setDisliked}
                 trackReview={trackReview}
                 onReview={trackReview ? openReview : undefined}
                 loadWaveform={loadWaveform}

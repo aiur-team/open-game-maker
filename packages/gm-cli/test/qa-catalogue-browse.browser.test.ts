@@ -99,7 +99,7 @@ async function run(
             if ('${variation}' === 'stale-filter' && filtered) return;
             button.hidden = path.length !== 2;
             if (path.length !== 2) filters.hidden = true;
-            nav.replaceChildren(...['Assets', ...path.map((step) => ({visual:'Visual', lowpoly:'Low poly', '${packId}':'${packLabel}', characters:'Characters'})[step])].map((label) => {
+            nav.replaceChildren(...['Assets', ...path.map((step) => ({visual:'Visual', lowpoly:'Low Poly', '${packId}':'${packLabel}', characters:'Characters'})[step])].map((label) => {
               const crumb = document.createElement('button');
               crumb.textContent = label;
               return crumb;
@@ -109,7 +109,7 @@ async function run(
             body.append(...categories.map(({id, label, count}) => {
               const card = document.createElement('button');
               card.className = 'asset-browser-category';
-              card.setAttribute('aria-label', label + ', ' + count + ' assets');
+              card.setAttribute('aria-label', (id === 'lowpoly' ? 'Low Poly' : label) + ', ' + count + ' assets');
               card.innerHTML = '<span class="asset-browser-child-count">' + count + '</span>';
               if ('${variation}' !== 'no-image' || id !== 'visual') {
                 card.innerHTML += '<img src="${cover}" srcset="${cover} 1x, ${cover2x} 2x" alt="">';
@@ -122,7 +122,7 @@ async function run(
             }), ...assets.map(({title, previews}) => {
               const tile = document.createElement('button');
               tile.className = 'asset-browser-asset';
-              tile.setAttribute('aria-label', title);
+              tile.setAttribute('aria-label', 'Review ' + title);
               tile.innerHTML = '<img src="' + previews.thumb + '" alt="">';
               if ('${variation}' === 'wrong-model-source') {
                 tile.firstElementChild.srcset = previews.thumb + ' 1x, ${otherModelImage} 2x';

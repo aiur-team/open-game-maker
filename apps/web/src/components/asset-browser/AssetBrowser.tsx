@@ -374,7 +374,7 @@ export function AssetBrowser({
     canAllow: item.canAllow !== false,
     readOnly: soundReviewsLocked,
     previews: reviewPreviews([item]),
-    onApply: (kind, note) => applyDraftReview([item], kind, note),
+    onApply: (kind, note) => onSoundRate?.([item], kind, note),
   });
   const describeItemReview = onSoundRate
     ? describeDraftReview

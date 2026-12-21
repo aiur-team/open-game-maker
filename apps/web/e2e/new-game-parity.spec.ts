@@ -14,10 +14,10 @@ test('Assets preserves a selection from phone to desktop and back from Music and
 
   const assets = page.getByRole('heading', { name: 'Assets', exact: true });
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  const knight = page.getByRole('button', { name: 'Knight', exact: true });
+  const knight = page.getByRole('button', { name: 'Select Knight', exact: true });
   await expect(assets).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport();
-  await page.getByRole('button', { name: /^Pixel art,/ }).click();
+  await page.getByRole('button', { name: /^Pixel Art,/ }).click();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
   await knight.click();
@@ -99,13 +99,24 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   await installNewRoutes(page);
   await installReviewChoices(page);
   await page.goto('/new?step=adjust');
-  for (const name of [/^Pixel art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
+  for (const name of [/^Pixel Art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
     await page.getByRole('button', { name }).click();
   }
+  const wizard = page.getByRole('button', { name: 'Select Wizard', exact: true });
+  await wizard.click();
   await page.getByRole('button', { name: 'Review Knight', exact: true }).click();
   await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('button', { name: /Review Knight, thumbs up/ })).toBeVisible();
+  await expect(wizard).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Asset selection' })).toContainText('1 selected');
+  await expect(page.getByRole('button', { name: /^Details for/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear the selection' }).click();
+  const totals = page.getByRole('group', { name: 'Asset reviews' });
+  await expect(totals).toBeInViewport();
+  const totalsBox = (await totals.boundingBox())!;
+  expect(totalsBox.width).toBeLessThan(195);
+  expect(totalsBox.x).toBeLessThanOrEqual(24);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await page.getByRole('button', { name: 'Review Rain', exact: true }).click();
@@ -117,13 +128,19 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   await testInfo.attach('Assets: retained review', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
-async function openFonts(page: Page) {
+async function openFonts(page: Page, extraFaces = 0) {
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
   const faces = [
     { id: 'alder-regular', family: 'Alder', category: 'serif', italic: false },
     { id: 'alder-italic', family: 'Alder', category: 'serif', italic: true },
     { id: 'tilia-regular', family: 'Tilia', category: 'sans', italic: false },
+    ...Array.from({ length: extraFaces }, (_, index) => ({
+      id: `sample-${index}`,
+      family: `Sample ${index}`,
+      category: 'display',
+      italic: false,
+    })),
   ];
   await page.route('**/api/catalog/assets?kind=font&*', (route) =>
     route.fulfill({
@@ -180,23 +197,46 @@ test('phone font search, filter and picks keep the one preview and next action i
 test('one game text picker retains its selection from landscape to desktop', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets both viewports');
   await page.setViewportSize({ width: 844, height: 390 });
-  await openFonts(page);
+  await openFonts(page, 24);
   const text = page.getByRole('region', { name: 'Game text font' });
   const preview = page.getByRole('img', { name: 'Quest updated' });
   await expect(text).toBeVisible();
   await expect(page.getByRole('group', { name: 'Font to edit' })).toHaveCount(0);
-  await expect(preview).toHaveCSS('width', '330px');
   await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
-  const columns = await text
-    .locator('.tiles')
-    .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-  expect(columns).toBe(4);
+  for (const viewport of [
+    { width: 844, height: 390 },
+    { width: 1180, height: 820 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const grid = text.locator('.tiles');
+    await expect(grid).toBeVisible();
+    const previewBox = (await preview.boundingBox())!;
+    const gridBox = (await grid.boundingBox())!;
+    expect(previewBox.x).toBeGreaterThan(viewport.width * 0.6);
+    expect(previewBox.width).toBeLessThan(viewport.width * 0.3);
+    expect(previewBox.y + previewBox.height).toBeLessThan(gridBox.y);
+    expect(gridBox.width).toBeGreaterThan(viewport.width * 0.9);
+    const fullyVisibleRows = await grid.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const rows = Array.from(element.querySelectorAll('.ftile'), (tile) => tile.getBoundingClientRect());
+      return new Set(rows.filter((row) => row.top >= bounds.top && row.bottom <= bounds.bottom).map((row) => row.top))
+        .size;
+    });
+    expect(fullyVisibleRows).toBeGreaterThanOrEqual(2);
+    await expect(page.getByRole('button', { name: 'Next' })).toBeInViewport({ ratio: 1 });
+  }
+  const laterFont = text.getByRole('button', { name: 'Sample 9', exact: true });
+  await laterFont.scrollIntoViewIfNeeded();
+  await expect(laterFont).toBeInViewport({ ratio: 0.95 });
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 844, height: 390 });
   await text.getByRole('textbox', { name: 'Search game text fonts' }).fill('Tilia');
   await text.getByRole('button', { name: 'Tilia' }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(text.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
   await expect(text.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(preview).toHaveCSS('height', '260px');
+  await expect(preview).toHaveCSS('height', '106px');
   await expect(preview.locator('.sb')).toHaveCSS('font-size', '16px');
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page).toHaveURL(/step=logo/);

@@ -102,8 +102,8 @@
   padding: 0 4px;
 }
 
-/* Desktop, NgFontsDesktop.dc.html inline styles (its .wide glows are the copied glass.css:34 rule above). */
-@media (min-width: 1024px) and (min-height: 541px) {
+/* Desktop header, NgFontsDesktop.dc.html inline styles. */
+@media (min-width: 1024px) and (min-height: 541px), (orientation: landscape) and (min-height: 541px) {
   .ngf .top {
     padding: 20px 28px 0 28px;
     height: 92px;
@@ -119,25 +119,6 @@
   .ngf .top .sp {
     flex: 1;
     width: auto;
-  }
-  .ngf.cat .fprev {
-    left: 28px;
-    right: 28px;
-    top: 108px;
-    height: 260px;
-  }
-  .ngf .ngf-body {
-    left: 28px;
-    right: 28px;
-    top: 392px;
-    display: block;
-    padding: 0 0 28px;
-  }
-  .ngf.cat .ngf-body .tiles {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .ngf .ngf-fade {
-    display: none;
   }
   .ngf .ngf-act {
     left: auto;
@@ -156,7 +137,7 @@
   }
 }
 
-/* Landscape phone, NgFontsLandscape.dc.html inline styles: the preview beside the active picker. */
+/* Landscape phone header, NgFontsLandscape.dc.html inline styles. */
 @media (orientation: landscape) and (max-height: 540px) {
   .ngf .top {
     left: 14px;
@@ -182,30 +163,6 @@
   .ngf .top .sp {
     display: none;
   }
-  .ngf.cat .fprev {
-    left: 14px;
-    right: auto;
-    top: 72px;
-    bottom: 14px;
-    width: 330px;
-    height: auto;
-  }
-  .ngf .ngf-body {
-    left: 358px;
-    top: 64px;
-    gap: 10px;
-    padding-bottom: 14px;
-  }
-  .ngf.cat .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .ngf.cat .ngf-body .tiles {
-    max-height: none;
-    overflow: visible;
-  }
-  .ngf .ngf-fade {
-    display: none;
-  }
   .ngf .ngf-act {
     left: auto;
     right: 14px;
@@ -224,5 +181,88 @@
   .ngf.cat .ngf-act .gb.acc svg {
     width: 20px;
     height: 20px;
+  }
+}
+
+/* Kevin 12-21: on horizontal screens the game preview shares the upper controls' space,
+   leaving the entire lower area available to font rows. */
+@media (orientation: landscape), (min-width: 1024px) and (min-height: 541px) {
+  .ngf {
+    --ngf-edge: 28px;
+    --ngf-picker-top: 108px;
+    --ngf-preview-width: clamp(160px, 24vw, 320px);
+    --ngf-search-height: 52px;
+    --ngf-row-gap: 10px;
+  }
+  .ngf.cat .fprev {
+    left: auto;
+    right: var(--ngf-edge);
+    top: var(--ngf-picker-top);
+    width: var(--ngf-preview-width);
+    height: calc(var(--ngf-search-height) + 44px + var(--ngf-row-gap));
+  }
+  .ngf .ngf-body {
+    left: var(--ngf-edge);
+    right: var(--ngf-edge);
+    top: var(--ngf-picker-top);
+    bottom: var(--ngf-edge);
+    padding: 0;
+    gap: var(--ngf-row-gap);
+  }
+  .ngf.cat .fsel {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: max-content minmax(0, 1fr) var(--ngf-preview-width);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: var(--ngf-row-gap) 16px;
+  }
+  .ngf.cat .fsel > .lbl {
+    align-self: center;
+  }
+  .ngf.cat .fsel > .search {
+    height: var(--ngf-search-height);
+  }
+  .ngf.cat .fsel > .tabs,
+  .ngf .ngf-state {
+    grid-column: 1 / 3;
+  }
+  .ngf .ngf-body > .ngf-state {
+    margin-right: calc(var(--ngf-preview-width) + 16px);
+  }
+  .ngf.cat .ngf-body .tiles {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-content: start;
+    overflow: auto;
+    scrollbar-width: none;
+    padding: 3px;
+    margin: -3px;
+  }
+  .ngf .ngf-fade {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ngf {
+    --ngf-edge: 14px;
+    --ngf-picker-top: 64px;
+    --ngf-preview-width: clamp(110px, 22vw, 190px);
+    --ngf-search-height: 48px;
+    --ngf-row-gap: 8px;
+  }
+  .ngf.cat .ftile {
+    gap: 4px;
+  }
+  .ngf.cat .ftile .im {
+    height: 52px;
+    aspect-ratio: auto;
+    padding: 4px 8px;
+  }
+  .ngf.cat .fprev .tx {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
   }
 }

@@ -1,5 +1,6 @@
 import { showcaseThumb } from '../../routes/catalogue/api';
 import type { CatalogFamily } from '../../routes/new/catalog';
+import { categoryTitle } from '../glass/asset-browser/category-title';
 import type {
   AssetBrowserCategory,
   AssetBrowserItem,
@@ -43,11 +44,13 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
   const firstStop = set?.showcase?.stops[0];
   const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
   const categoryPath = [...path, category.id];
+  const label = categoryTitle(category.label);
   // The top categories show line icons, not pictures (#2538).
   const art = path.length > 0;
   const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
   return {
     ...category,
+    label,
     icon: icons[category.id] ?? sample?.kind,
     subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
     thumb: art ? showcaseThumb(scene) : undefined,
@@ -65,7 +68,7 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
     review: review?.({
       id: `category:${categoryPath.join('/')}`,
       categoryPath,
-      name: category.label,
+      name: label,
       image: art ? sample?.image : undefined,
       kind: icons[category.id] ?? sample?.kind,
     }),

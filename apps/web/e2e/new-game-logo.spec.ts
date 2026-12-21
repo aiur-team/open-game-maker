@@ -100,7 +100,7 @@ for (const viewport of [
     await page.goto('/new?test&step=logo', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Add assets' }).click({ timeout: 15_000 });
     const drawer = page.getByRole('dialog', { name: 'Add assets' });
-    await drawer.getByRole('button', { name: 'Knight', exact: true }).click();
+    await drawer.getByRole('button', { name: 'Select Knight', exact: true }).click();
     await drawer.getByRole('button', { name: 'Attach to chat' }).click();
     const composer = page.locator('[data-part="logo-chat"] aiur-composer');
     await expect(composer.getByRole('button', { name: 'Remove Knight' })).toBeVisible();

@@ -150,7 +150,7 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Music' }));
   expect(await screen.findByRole('button', { name: 'Swap to Current' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Select New track, Not yet allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select New track' }));
   fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
   await screen.findByRole('heading', { name: 'Music' });
   const preview = await screen.findByRole('button', { name: 'Play New track' });

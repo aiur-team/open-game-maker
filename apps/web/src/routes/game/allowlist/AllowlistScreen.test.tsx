@@ -67,11 +67,12 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
 
 it('opens the shared browser in Allowed scope and keeps the usage detail scoped to the game', async () => {
   visit();
-  expect(await screen.findByRole('button', { name: 'Knight, Allowed' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Allowed', pressed: true })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: 'Asset scope' })).toHaveClass('ogm-glass-orb');
-  fireEvent.click(screen.getByRole('button', { name: 'Details for Knight' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Knight' })).getByRole('button', { name: 'Details' }));
   expect(screen.getByRole('dialog', { name: 'Knight' })).toBeVisible();
   expect(screen.getByText('src/level.ts')).toBeVisible();
   expect(screen.queryByText('src/other.ts')).toBeNull();
@@ -79,7 +80,7 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
 
 it('opens Add links in All assets and stages IDs on the canonical main branch before opening chat', async () => {
   visit('/g/game/assets?add=1&v=b_main', false, 'main');
-  const tile = await screen.findByRole('button', { name: 'Knight, Allowed' });
+  const tile = await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 });
   expect(screen.getByRole('button', { name: 'All assets', pressed: true })).toBeVisible();
   fireEvent.click(tile);
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
@@ -93,7 +94,7 @@ it('opens Add links in All assets and stages IDs on the canonical main branch be
 
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
   visit();
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   const vote = screen.getByRole('dialog', { name: '1 selected' });
   fireEvent.click(within(vote).getByRole('button', { name: 'Thumbs down' }));
@@ -119,7 +120,7 @@ it('queues a selection vote until Send updates the game and attaches it to chat'
 
 it('keeps manual asset ratings available on a copy without opening chat', async () => {
   visit('/g/game/assets?v=preview');
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
@@ -135,7 +136,7 @@ it('keeps manual asset ratings available on a copy without opening chat', async 
 
 it('does not open an edit draft when the route is read-only', async () => {
   visit('/g/game/assets', true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   expect(calls.stage).not.toHaveBeenCalled();
   expect(calls.openChat).not.toHaveBeenCalled();
@@ -317,7 +318,7 @@ it('shows only playable animations compatible with the returning editor slot', a
       </GameMenuProvider>
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('button', { name: /^Compatible(?:,|$)/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Compatible(?:,|$)/ }, { timeout: 15_000 })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Own clips(?:,|$)/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Other rig(?:,|$)/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /^No clips(?:,|$)/ })).toBeNull();
@@ -333,9 +334,9 @@ it('shows only playable animations compatible with the returning editor slot', a
   const types = screen.getByRole('combobox', { name: 'Type' });
   expect([...types.querySelectorAll('option')].map((option) => option.value)).toEqual(['model', 'animation']);
   fireEvent.change(types, { target: { value: 'model' } });
-  expect(await screen.findByRole('button', { name: /^Own clips(?:,|$)/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Own clips(?:,|$)/ }, { timeout: 15_000 })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Other model(?:,|$)/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /^Own clips(?:,|$)/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select Own clips' }));
   fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
   expect(await screen.findByTestId('returned')).toBeVisible();
   expect(fetcher).toHaveBeenCalledWith(

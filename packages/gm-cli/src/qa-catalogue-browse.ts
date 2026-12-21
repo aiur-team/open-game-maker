@@ -93,8 +93,8 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumbs' });
   const cards = page.locator(categoryCards);
   const missingCovers: string[] = [];
-  const card = (label: string | RegExp) =>
-    cards.and(page.getByRole('button', { name: label instanceof RegExp ? label : new RegExp(`^${escape(label)},`) }));
+  const card = (name: string | RegExp) =>
+    cards.and(page.getByRole('button', { name: name instanceof RegExp ? name : new RegExp(`^${escape(name)},`, 'i') }));
   const browse = async (
     path: string[],
     action: () => Promise<void>,
@@ -147,8 +147,8 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   await crumbs.getByRole('button', { name: 'Assets', exact: true }).waitFor({ timeout });
   await open('Visual', ['visual'], 'Visual');
   const lowPolyPath = ['visual', 'lowpoly'];
-  await open('Low poly', lowPolyPath, 'Low poly');
-  await crumbs.getByRole('button', { name: 'Low poly', exact: true }).waitFor({ timeout });
+  await open('Low Poly', lowPolyPath, 'Low Poly');
+  await crumbs.getByRole('button', { name: 'Low Poly', exact: true }).waitFor({ timeout });
   await card(goblin).waitFor({ timeout });
   const before = await cards.evaluateAll(visibleAssetCount);
   const filter = page.getByRole('button', { name: /^Filter by pack/ });
@@ -223,7 +223,7 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
     const expected = page.locator(`img[src=${JSON.stringify(preview)}]`);
     const tiles = page
       .locator('.asset-browser-asset')
-      .and(page.getByRole('button', { name: model.title, exact: true }));
+      .and(page.getByRole('button', { name: `Review ${model.title}`, exact: true }));
     const tile = tiles.filter({ has: expected }).first();
     const sources = await requireImages(
       page,
