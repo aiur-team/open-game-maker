@@ -397,7 +397,6 @@
   .review-viewer-root .rv.vw-p {
     flex-direction: row;
     align-items: center;
-    max-width: none;
     padding: 8px 12px;
   }
   .vw-p .rv-row {
