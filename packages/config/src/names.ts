@@ -27,6 +27,7 @@ export type EnvName = {
   readonly kind: EnvKind;
   readonly doc: string;
   readonly initial?: string;
+  readonly prod?: true;
 };
 
 export const OGM_ENV_NAMES: readonly EnvName[] = [

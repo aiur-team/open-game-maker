@@ -119,6 +119,9 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
+    promotionToken: env.OGM_PROMOTION_TOKEN,
+    prodApiUrl: env.OGM_PROD_API_URL,
+    identitySource: env.OGM_IDENTITY_SOURCE,
     artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
