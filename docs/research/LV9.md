@@ -44,4 +44,4 @@ Focused SDK tests, real sandboxed Chromium fixture (touch and desktop), repo CI 
 
 ## Risks
 
-Touch emulation proves focus and engine delivery but does not reproduce iPhone Safari's activation rules or accessory keyboard bars. Focus on request, retry on a trusted touch gesture during an active request, and record the phone check for post-deploy. Preserve the host's existing input isolation and clean up on pause/disposal.
+Touch emulation proves focus and engine delivery but does not reproduce iPhone Safari's activation rules or accessory keyboard bars. Focus on request, retry on a trusted touch gesture during an active request, and record the phone check for post-deploy. The host pointer surface captures touches outside the iframe, so temporarily select the existing `none` control layout while the native input is active, and restore the latest requested controls afterwards. Preserve the host's existing input isolation and clean up on pause/disposal.

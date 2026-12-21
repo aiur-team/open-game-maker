@@ -220,6 +220,7 @@ globalThis.ogmEmscriptenFixtureHost = {
     await flush();
   },
   externalRequests: () => incoming.filter((value) => value.t.startsWith('host.external.')),
+  controlLayouts: () => incoming.filter((value) => value.t === 'host.controls').map((value) => value.payload.layout),
   async advance(count, disposed = false) {
     if (!disposed) await flush();
     if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));

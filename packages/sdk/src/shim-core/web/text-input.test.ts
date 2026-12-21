@@ -7,14 +7,14 @@ const rect = { x: 10, y: 20, width: 200, height: 40 };
 const selector = '[data-ogm-text-input]';
 const cleanups: (() => void)[] = [];
 
-function setup(coarse = true) {
+function setup(coarse = true, onActiveChange?: (active: boolean) => void) {
   const media = Object.assign(new EventTarget(), { matches: coarse, media: '(pointer: coarse)' });
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => media),
   );
   const sink = { text: vi.fn(), tapKey: vi.fn() };
-  const input = createTextInput(window, sink);
+  const input = createTextInput(window, sink, onActiveChange);
   cleanups.push(input.dispose);
   return { input, sink, media };
 }
@@ -38,6 +38,37 @@ function press(key: string, isComposing = false) {
 afterEach(() => {
   for (const dispose of cleanups.splice(0)) dispose();
   vi.unstubAllGlobals();
+});
+
+it('retires a request synchronously released during initial focus', () => {
+  const activeChange = vi.fn();
+  const { input } = setup(true, activeChange);
+  const button = document.createElement('button');
+  document.body.append(button);
+  cleanups.push(() => button.remove());
+  button.focus();
+  button.addEventListener('blur', () => input.release(), { once: true });
+  input.request(rect);
+  expect(field()).toBeNull();
+  expect(activeChange.mock.calls).toEqual([[true], [false]]);
+});
+
+it('keeps activation when restoring gameplay focus opens another text request', () => {
+  const activeChange = vi.fn();
+  const { input } = setup(true, activeChange);
+  const button = document.createElement('button');
+  document.body.append(button);
+  cleanups.push(() => button.remove());
+  button.focus();
+  input.request(rect);
+  const old = field();
+  button.addEventListener('focus', () => input.request(rect), { once: true });
+  input.release();
+  expect(field()).not.toBe(old);
+  expect(document.activeElement).toBe(field());
+  expect(activeChange.mock.calls).toEqual([[true]]);
+  input.release();
+  expect(activeChange.mock.calls).toEqual([[true], [false]]);
 });
 
 it('focuses a single visually hidden native input only while touch text is requested', () => {
@@ -146,4 +177,77 @@ it('removes the input on pause, release and disposal and ignores events from old
   input.request(rect);
   media.dispatchEvent(new Event('change'));
   expect(field()).toBeNull();
+});
+
+it('reports activation only when the native field is mounted or removed', () => {
+  const activeChange = vi.fn((active: boolean) => expect(Boolean(field())).toBe(active));
+  const { input, media } = setup(false, activeChange);
+  input.request(rect);
+  expect(activeChange).not.toHaveBeenCalled();
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  input.request(rect);
+  input.setPaused(true);
+  input.setPaused(true);
+  input.setPaused(false);
+  media.matches = false;
+  media.dispatchEvent(new Event('change'));
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  input.release();
+  input.release();
+  input.request(rect);
+  input.dispose();
+  input.dispose();
+  expect(activeChange.mock.calls).toEqual([[true], [false], [true], [false], [true], [false], [true], [false]]);
+});
+
+it('removes the field and retires activation when its activation callback fails', () => {
+  const notify = vi.fn((active: boolean) => {
+    if (active) throw new Error('activation failed');
+  });
+  const { input } = setup(true, notify);
+  expect(() => input.request(rect)).toThrow('activation failed');
+  expect(field()).toBeNull();
+  expect(notify.mock.calls).toEqual([[true], [false]]);
+});
+
+it('restores the prior focus on explicit release while the field owns focus', () => {
+  const { input } = setup();
+  const previous = document.createElement('button');
+  const other = document.createElement('button');
+  document.body.append(previous, other);
+  cleanups.push(
+    () => previous.remove(),
+    () => other.remove(),
+  );
+  previous.focus();
+  input.request(rect);
+  input.release();
+  expect(document.activeElement).toBe(previous);
+  input.request(rect);
+  other.focus();
+  input.release();
+  expect(document.activeElement).toBe(other);
+  input.request(rect);
+  other.remove();
+  input.release();
+  expect(document.activeElement).toBe(document.body);
+});
+
+it('does not restore focus while pausing or disposing', () => {
+  const { input } = setup();
+  const button = document.createElement('button');
+  document.body.append(button);
+  cleanups.push(() => button.remove());
+  button.focus();
+  input.request(rect);
+  input.setPaused(true);
+  expect(document.activeElement).toBe(document.body);
+  input.release();
+  input.setPaused(false);
+  button.focus();
+  input.request(rect);
+  input.dispose();
+  expect(document.activeElement).toBe(document.body);
 });

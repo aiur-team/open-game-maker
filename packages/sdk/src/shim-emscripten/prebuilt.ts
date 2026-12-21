@@ -45,6 +45,7 @@ export interface PrebuiltBootOptions {
   onInputFrame?(frame: InputFrame): void;
   /** Subscribe to the preset's validated text-input activation requests. */
   listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
+  onTextInputActive?(active: boolean): void;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -147,7 +148,7 @@ class PrebuiltSession {
       this.audio.setPaused(false);
       this.input.setPaused(false);
       if (options.listenTextInput) {
-        const textInput = createTextInput(window, this.input);
+        const textInput = createTextInput(window, this.input, options.onTextInputActive);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
         this.unsubs.push(

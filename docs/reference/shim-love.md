@@ -70,8 +70,9 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   frames, `love.keyboard.setTextInput(true, x, y, width, height)` also focuses a visually hidden native input low in
   the frame to summon the device keyboard. The game draws its own prompt and typed text. Committed text, Return and
   Backspace flow to SDL through the private synthetic keyboard target. Disabling text input, pausing or disposing
-  removes the input. Desktop frames retain their existing keyboard isolation. Owned-data frames do not forward the
-  host requests.
+  removes the input. While the touch input is active, pointer control layouts temporarily yield the game area so a
+  trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
+  Desktop frames retain their existing keyboard isolation. Owned-data frames do not forward the host requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset.
 

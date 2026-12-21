@@ -33,6 +33,7 @@ interface LoveFixtureHost {
   }>;
   touch(contacts: { kind: 'start' | 'move' | 'end'; id: number; position: { x: number; y: number } }[]): Promise<void>;
   externalRequests(): { t: string; payload: unknown }[];
+  controlLayouts(): string[];
   capture(options?: { closing: boolean }): Promise<{ format: number; slot: string; bytes: number[] }>;
   restore(save: { format: number; slot: string; bytes: number[] }): Promise<boolean>;
   pagehideSave(): Promise<{ format: number; slot: string; bytes: number[] }>;
@@ -332,6 +333,10 @@ test('delivers soft keyboard text, Backspace and Enter to LÖVE in a touch frame
     const field = page.frameLocator('iframe').locator('[data-ogm-text-input]');
     await field.waitFor({ state: 'attached' });
     await expect.poll(() => field.evaluate((element) => element === element.ownerDocument.activeElement)).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.ogmEmscriptenFixtureHost.controlLayouts())).toContain('none');
+    await field.evaluate((element) => (element as HTMLInputElement).blur());
+    await page.frameLocator('iframe').locator('canvas').tap();
+    await expect.poll(() => field.evaluate((element) => element === element.ownerDocument.activeElement)).toBe(true);
 
     await page.keyboard.insertText('ProbeX');
     await expect
@@ -346,6 +351,9 @@ test('delivers soft keyboard text, Backspace and Enter to LÖVE in a touch frame
       .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).returned)
       .toBe('Probe');
     await field.waitFor({ state: 'detached' });
+    await expect
+      .poll(() => page.evaluate(() => window.ogmEmscriptenFixtureHost.controlLayouts().at(-1)))
+      .toBe('gameplay');
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => window.ogmEmscriptenFixtureHost.violations())).toEqual([]);

@@ -102,6 +102,7 @@ function listenToText(field: HTMLInputElement, sink: TextSink, page: Window, sig
 }
 
 function mountTextField(page: Window, sink: TextSink) {
+  const previousFocus = page.document.activeElement as HTMLElement | null;
   const field = page.document.createElement('input');
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -134,36 +135,87 @@ function mountTextField(page: Window, sink: TextSink) {
   const touchFocus = (event: Event) => {
     if (event.isTrusted) focus();
   };
-  // The game can request text from a later frame, outside the original tap's
-  // user activation. Retry focus in a trusted touch gesture for mobile browsers.
-  page.addEventListener('touchend', touchFocus, { capture: true, signal });
-  page.visualViewport?.addEventListener('resize', position, { signal });
-  page.visualViewport?.addEventListener('scroll', position, { signal });
-  listenToText(field, sink, page, signal);
-  resetField(field);
-  position();
-  page.document.body.append(field);
-  focus();
-  return () => {
+  const dispose = (restoreFocus = false) => {
+    const ownedFocus = page.document.activeElement === field;
     listeners.abort();
-    field.blur();
-    field.remove();
+    try {
+      field.blur();
+    } finally {
+      field.remove();
+    }
+    if (
+      restoreFocus &&
+      ownedFocus &&
+      page.document.activeElement === page.document.body &&
+      previousFocus?.isConnected &&
+      typeof previousFocus.focus === 'function'
+    ) {
+      previousFocus.focus({ preventScroll: true });
+    }
   };
+  try {
+    // The game can request text from a later frame, outside the original tap's
+    // user activation. Retry focus in a trusted touch gesture for mobile browsers.
+    page.addEventListener('touchend', touchFocus, { capture: true, signal });
+    page.visualViewport?.addEventListener('resize', position, { signal });
+    page.visualViewport?.addEventListener('scroll', position, { signal });
+    listenToText(field, sink, page, signal);
+    resetField(field);
+    position();
+    page.document.body.append(field);
+    return { focus, dispose };
+  } catch (error) {
+    try {
+      dispose();
+    } catch {
+      // Preserve the mounting error.
+    }
+    throw error;
+  }
 }
 
 /** The game draws its own field; this hidden input only activates the native keyboard. */
-export function createTextInput(page: Window, sink: TextSink) {
+export function createTextInput(page: Window, sink: TextSink, onActiveChange?: (active: boolean) => void) {
   const touch = page.matchMedia?.('(pointer: coarse)');
   let requested: ExternalTextInputRequest['rect'] | undefined;
   let paused = false;
   let disposed = false;
-  let unmount: (() => void) | undefined;
+  let mounted: ReturnType<typeof mountTextField> | undefined;
+  let activeReported = false;
+  const reportActive = (active: boolean) => {
+    if (activeReported === active) return;
+    activeReported = active;
+    onActiveChange?.(active);
+  };
+  const deactivate = (restoreFocus = false) => {
+    if (!mounted) return;
+    const closing = mounted;
+    mounted = undefined;
+    try {
+      closing.dispose(restoreFocus);
+    } finally {
+      // Restoring focus may have synchronously opened another request.
+      reportActive(Boolean(mounted));
+    }
+  };
   const sync = () => {
     if (!disposed && requested && !paused && touch?.matches) {
-      unmount ??= mountTextField(page, sink);
+      if (mounted) return;
+      const field = mountTextField(page, sink);
+      mounted = field;
+      try {
+        reportActive(true);
+        if (mounted === field) field.focus();
+      } catch (error) {
+        try {
+          if (mounted === field) deactivate();
+        } catch {
+          // Preserve the activation error.
+        }
+        throw error;
+      }
     } else {
-      unmount?.();
-      unmount = undefined;
+      deactivate();
     }
   };
   touch?.addEventListener?.('change', sync);
@@ -175,7 +227,7 @@ export function createTextInput(page: Window, sink: TextSink) {
     },
     release() {
       requested = undefined;
-      sync();
+      deactivate(true);
     },
     setPaused(value: boolean) {
       paused = value;
