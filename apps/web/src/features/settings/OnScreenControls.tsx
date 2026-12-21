@@ -130,10 +130,9 @@ function DesignedControls({
           <DesignSourceRow
             material={material}
             disabled={hidden}
-            value={design.source}
-            title={design.title}
             game={game}
-            onChange={(source, title) => void design.choose(source, title)}
+            saved={settings.controllerLayout !== undefined}
+            onChange={(source) => void design.choose(source)}
           />
         </>,
       )}

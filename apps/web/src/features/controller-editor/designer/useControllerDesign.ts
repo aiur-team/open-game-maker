@@ -14,10 +14,10 @@ export async function fetchGameControls(gameId: string): Promise<Inputs> {
 }
 
 /**
- * The controller designer's state on the Controls page: what Edit shows, the design the canvas starts from, and
- * saving. A saved design opens as it was left. Otherwise Edit shows this game and the canvas its own controls as play
- * draws them; picking this game again goes back to those. Custom starts empty; another game is copied without its
- * actions. Every change saves the layout the host plays.
+ * The controller designer's state on the Controls page: the design the canvas starts from, and saving. A saved design
+ * opens as it was left; otherwise the canvas shows this game's own controls as play draws them, and copying this game
+ * goes back to those. Custom starts empty; another game is copied without its actions. Every change saves the layout
+ * the host plays.
  */
 export function useControllerDesign({
   inputs,
@@ -45,7 +45,7 @@ export function useControllerDesign({
     };
   };
   /* The version is bumped on every new seed, so the canvas starts again from it. */
-  const [state, setState] = useState(() => ({ ...opened(value), title: '', version: 0 }));
+  const [state, setState] = useState(() => ({ ...opened(value), version: 0 }));
   /* A layout saved elsewhere (another tab) opens in the canvas, so the next edit never overwrites it. */
   const written = useRef(value);
   const save = (layout: ControllerLayout | undefined) => {
@@ -55,46 +55,40 @@ export function useControllerDesign({
   useEffect(() => {
     if (JSON.stringify(value) === JSON.stringify(written.current)) return;
     written.current = value;
-    setState((current) => ({ ...opened(value), title: '', version: current.version + 1 }));
+    setState((current) => ({ ...opened(value), version: current.version + 1 }));
   }, [value]);
-  const [loading, setLoading] = useState<string>();
   /* Only the newest pick applies: a slow copy that lands after a later pick is dropped. */
   const picks = useRef(0);
 
-  const start = (source: string, title: string, seed: Design) =>
-    setState((current) => ({ source, title, seed, version: current.version + 1 }));
+  const start = (source: string, seed: Design) =>
+    setState((current) => ({ source, seed, version: current.version + 1 }));
 
-  const choose = async (source: string, title: string) => {
+  const choose = async (source: string) => {
     const pick = ++picks.current;
-    setLoading(undefined);
     if (source === gameId) {
-      start(source, title, designFromHost(inputs, undefined, frame, true, side));
+      start(source, designFromHost(inputs, undefined, frame, true, side));
       save(undefined);
       return;
     }
     if (source === CUSTOM) {
-      start(source, title, EMPTY_DESIGN);
+      start(source, EMPTY_DESIGN);
       save(layoutFromDesign(EMPTY_DESIGN, CUSTOM, inputs));
       return;
     }
-    setLoading(source);
     try {
       const controls = await loadControls(source);
       if (pick !== picks.current) return;
       const copied = designFromHost(controls, undefined, frame, false);
-      start(source, title, copied);
+      start(source, copied);
       save(layoutFromDesign(copied, source, inputs));
     } catch {
-      /* The game's controls could not be read; Edit stays on what the canvas shows. */
-    } finally {
-      if (pick === picks.current) setLoading(undefined);
+      /* The game's controls could not be read; the canvas keeps what it shows. */
     }
   };
 
   return {
-    /** What Edit shows: a game id or Custom, held on the game being copied while its controls load. */
-    source: loading ?? state.source,
-    title: state.title,
+    /** What the layout was made from: this game, Custom or the game copied. */
+    source: state.source,
     seed: state.seed,
     seedKey: `${state.source}:${state.version}`,
     choose,

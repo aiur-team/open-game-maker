@@ -228,7 +228,9 @@ for (const viewport of viewports) {
 
     // 6. Racer's controls copy without their actions; once its first button does Block, Block plays in Racer's place.
     dialog = await openControls(page);
-    await dialog.getByLabel('Edit', { exact: true }).selectOption({ label: 'Racer' });
+    await dialog.getByLabel('Edit', { exact: true }).selectOption({ label: 'Copy Racer' });
+    /* The layout is now this game's, so Edit names it after this game (Kevin 2026-12-21). */
+    await expect(dialog.getByLabel('Edit', { exact: true })).toHaveValue('game');
     await expect(dialog.getByRole('group', { name: 'Placed controls' }).getByRole('button')).toHaveText([
       'Joystick 1',
       'Button 1',
@@ -246,9 +248,9 @@ for (const viewport of viewports) {
     await expectAt(page, racerFire);
     expect(await pressBlock(page)).toBe(true);
 
-    // 7. Picking this game again brings its own controls back in play.
+    // 7. Copying this game brings its own controls back in play.
     dialog = await openControls(page);
-    await dialog.getByLabel('Edit', { exact: true }).selectOption('game');
+    await dialog.getByLabel('Edit', { exact: true }).selectOption({ label: 'Copy Goblin Cellar' });
     await backToGame(page);
     await expectAt(page, before);
   });

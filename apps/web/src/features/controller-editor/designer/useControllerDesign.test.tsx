@@ -58,17 +58,17 @@ it('opens a saved design as it was left, with Edit on what it was made from', ()
 
 it('starts Custom empty and saves it; picking this game again goes back to its own controls', async () => {
   const { hook, onChange } = mount(undefined);
-  await act(() => hook.result.current.choose(CUSTOM, 'Custom'));
+  await act(() => hook.result.current.choose(CUSTOM));
   expect(hook.result.current.seed).toEqual(EMPTY_DESIGN);
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ set: { layout: 'tap', buttons: [] } }));
-  await act(() => hook.result.current.choose('g-here', 'This game'));
+  await act(() => hook.result.current.choose('g-here'));
   expect(onChange).toHaveBeenLastCalledWith(undefined);
   expect(hook.result.current.seed.controls).toHaveLength(2);
 });
 
 it("copies another game's controls without their actions, and saves the copy", async () => {
   const { hook, onChange, loadControls } = mount(undefined);
-  await act(() => hook.result.current.choose('g-other', 'Other game'));
+  await act(() => hook.result.current.choose('g-other'));
   expect(loadControls).toHaveBeenCalledWith('g-other');
   expect(hook.result.current.source).toBe('g-other');
   expect(hook.result.current.seed.controls.map((control) => control.type)).toEqual(['stick', 'button', 'button']);
@@ -83,7 +83,7 @@ it('keeps what the canvas shows when the other game cannot be read', async () =>
     undefined,
     vi.fn(async () => Promise.reject(new Error('404'))),
   );
-  await act(() => hook.result.current.choose('g-other', 'Other game'));
+  await act(() => hook.result.current.choose('g-other'));
   expect(hook.result.current.source).toBe('g-here');
   expect(onChange).not.toHaveBeenCalled();
 });
@@ -95,9 +95,8 @@ it('applies only the newest pick: a slow copy that lands after Custom is dropped
     vi.fn(() => new Promise<GameManifest['inputs']>((resolve) => (land = resolve))),
   );
   let copy: Promise<void> | undefined;
-  act(() => void (copy = hook.result.current.choose('g-other', 'Other game')));
-  expect(hook.result.current.source).toBe('g-other');
-  await act(() => hook.result.current.choose(CUSTOM, 'Custom'));
+  act(() => void (copy = hook.result.current.choose('g-other')));
+  await act(() => hook.result.current.choose(CUSTOM));
   await act(async () => {
     land(other);
     await copy;
