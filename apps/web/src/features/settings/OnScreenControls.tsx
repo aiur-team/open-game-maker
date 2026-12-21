@@ -29,6 +29,7 @@ export function OnScreenControls({
 }) {
   const hidden = settings.onScreenControls === 'hide';
   const [editing, setEditing] = useState(false);
+  const [designMock] = useState(controllerDesignMock);
   const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
@@ -95,10 +96,8 @@ export function OnScreenControls({
   return (
     <>
       {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
-      {inputs && editing && !hidden && controllerDesignMock() && (
-        <ControllerDesignMock inputs={inputs} frame={{ width: window.innerWidth, height: window.innerHeight }} />
-      )}
-      {inputs && editing && !hidden && !controllerDesignMock() && (
+      {inputs && editing && !hidden && designMock && <ControllerDesignMock inputs={inputs} />}
+      {inputs && editing && !hidden && !designMock && (
         <ControllerEditor
           inputs={inputs}
           frame={{ width: window.innerWidth, height: window.innerHeight }}

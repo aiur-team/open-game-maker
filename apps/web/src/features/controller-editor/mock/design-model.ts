@@ -104,12 +104,16 @@ export function moveControl(design: Design, id: string, x: number, y: number): D
 export function moveGroup(design: Design, id: string, x: number, y: number): Design {
   const group = design.groups.find((item) => item.id === id);
   if (!group) return design;
-  const dx = clamp(x) - group.x;
-  const dy = clamp(y) - group.y;
+  /* One shift for the whole set, limited by its outermost members, so the shape never squashes against an edge. */
+  const members = design.controls.filter((control) => control.group === id);
+  const xs = [group.x, ...members.map((control) => control.x)];
+  const ys = [group.y, ...members.map((control) => control.y)];
+  const dx = Math.min(Math.max(x - group.x, -Math.min(...xs)), 1 - Math.max(...xs));
+  const dy = Math.min(Math.max(y - group.y, -Math.min(...ys)), 1 - Math.max(...ys));
   return {
     groups: design.groups.map((item) => (item.id === id ? { ...item, x: item.x + dx, y: item.y + dy } : item)),
     controls: design.controls.map((control) =>
-      control.group === id ? { ...control, x: clamp(control.x + dx), y: clamp(control.y + dy) } : control,
+      control.group === id ? { ...control, x: control.x + dx, y: control.y + dy } : control,
     ),
     next: design.next,
   };

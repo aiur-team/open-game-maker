@@ -61,7 +61,6 @@ export function DesignInspector({
   const actions = Object.keys(inputs.actions).filter((action) => inputs.actions[action] === control.type);
   return (
     <div className="ogm-controller-rows" aria-label="Control settings" role="group">
-      {control.group && <p className="ogm-design-note">In a set of four. Drag the centre handle to move the set.</p>}
       <GlassRow className="ogm-controller-row">
         <span>Type</span>
         <GlassSegmented

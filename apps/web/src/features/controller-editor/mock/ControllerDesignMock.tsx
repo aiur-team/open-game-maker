@@ -1,6 +1,6 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 import { GlassButton } from '../../../components/glass';
 import { DesignInspector } from './DesignInspector';
@@ -22,11 +22,12 @@ import '../controller-editor.css';
 import './controller-design-mock.css';
 
 type Point = { x: number; y: number };
-type Gesture =
+type Gesture = { pointer: number } & (
   | { kind: 'control'; id: string; start: Point; moving: boolean }
   | { kind: 'group'; id: string }
-  | { kind: 'zone'; from: Point }
-  | { kind: 'canvas' };
+  | { kind: 'zone'; from: Point; zone: Zone }
+  | { kind: 'canvas' }
+);
 
 /* Pixels a press travels before it becomes a move; a press that stays put selects the control on release. */
 const SLOP = 6;
@@ -62,16 +63,20 @@ const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
  * centre handle, and mark where a floating joystick can appear. Simulated: the canvas is drawn here, not by the host
  * overlay, and the design is neither saved nor played.
  */
-export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['inputs']; frame: Frame }) {
+export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'] }) {
+  const frame = useViewport();
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture>(undefined);
+  const tile = useRef<{ pointer: number; x: number; y: number }>(undefined);
   const [design, setDesign] = useState<Design>(EMPTY_DESIGN);
   const [selected, setSelected] = useState<string>();
-  const [marking, setMarking] = useState(false);
+  const [markRequest, setMarking] = useState(false);
   const [draft, setDraft] = useState<Zone>();
   const [ghost, setGhost] = useState<{ kind: PresetKind; x: number; y: number }>();
   const control = design.controls.find((item) => item.id === selected);
+  /* Marking only lasts while the selected control is still a floating joystick. */
+  const marking = markRequest && control?.type === 'stick' && !!control.float;
 
   const fraction = (clientX: number, clientY: number): Point | undefined => {
     const box = canvas.current?.getBoundingClientRect();
@@ -80,6 +85,10 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
   };
   const inside = (point: Point | undefined): point is Point =>
     !!point && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
+  const select = (id: string | undefined) => {
+    setSelected(id);
+    setMarking(false);
+  };
   const add = (kind: PresetKind, at: Point) => {
     const next = addPreset(design, kind, at.x, at.y, frame);
     setDesign(next);
@@ -89,15 +98,25 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
 
   /* Presets: drag a tile onto the canvas; a tap (or Enter) drops it in the middle instead. */
   const tileDown = (kind: PresetKind) => (event: PointerEvent<HTMLButtonElement>) => {
+    if (tile.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    tile.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
     setGhost({ kind, x: event.clientX, y: event.clientY });
   };
-  const tileMove = (event: PointerEvent<HTMLButtonElement>) =>
+  const tileMove = (event: PointerEvent<HTMLButtonElement>) => {
+    if (tile.current?.pointer !== event.pointerId) return;
     setGhost((current) => current && { ...current, x: event.clientX, y: event.clientY });
-  const tileUp = (kind: PresetKind) => (event: PointerEvent<HTMLButtonElement>) => {
-    const start = ghost;
+  };
+  const tileCancel = (event: PointerEvent<HTMLButtonElement>) => {
+    if (tile.current?.pointer !== event.pointerId) return;
+    tile.current = undefined;
     setGhost(undefined);
-    if (!start) return;
+  };
+  const tileUp = (kind: PresetKind) => (event: PointerEvent<HTMLButtonElement>) => {
+    const start = tile.current;
+    if (start?.pointer !== event.pointerId) return;
+    tile.current = undefined;
+    setGhost(undefined);
     const dropped = fraction(event.clientX, event.clientY);
     if (inside(dropped)) add(kind, dropped);
     else if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < SLOP) add(kind, { x: 0.5, y: 0.55 });
@@ -105,22 +124,28 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
 
   const canvasDown = (event: PointerEvent<HTMLDivElement>) => {
     const point = fraction(event.clientX, event.clientY);
-    if (!point) return;
+    /* One finger drives the canvas at a time; a second touch never takes over the first one's drag. */
+    if (!point || gesture.current) return;
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-design-id], [data-design-group]');
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const pointer = event.pointerId;
+    event.currentTarget.setPointerCapture(pointer);
     if (marking) {
-      gesture.current = { kind: 'zone', from: point };
-      setDraft(zoneFrom(point, point));
-    } else if (target?.dataset.designGroup) gesture.current = { kind: 'group', id: target.dataset.designGroup };
+      gesture.current = { pointer, kind: 'zone', from: point, zone: zoneFrom(point, point) };
+      setDraft(gesture.current.zone);
+    } else if (target?.dataset.designGroup)
+      gesture.current = { pointer, kind: 'group', id: target.dataset.designGroup };
     else if (target?.dataset.designId)
-      gesture.current = { kind: 'control', id: target.dataset.designId, start: point, moving: false };
-    else gesture.current = { kind: 'canvas' };
+      gesture.current = { pointer, kind: 'control', id: target.dataset.designId, start: point, moving: false };
+    else gesture.current = { pointer, kind: 'canvas' };
   };
   const canvasMove = (event: PointerEvent<HTMLDivElement>) => {
     const now = gesture.current;
     const point = fraction(event.clientX, event.clientY);
-    if (!now || !point) return;
-    if (now.kind === 'zone') setDraft(zoneFrom(now.from, point));
+    if (!now || now.pointer !== event.pointerId || !point) return;
+    if (now.kind === 'zone') {
+      now.zone = zoneFrom(now.from, point);
+      setDraft(now.zone);
+    }
     if (now.kind === 'group') setDesign((current) => moveGroup(current, now.id, point.x, point.y));
     if (now.kind === 'control') {
       const box = canvas.current!.getBoundingClientRect();
@@ -128,16 +153,23 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
       if (now.moving) setDesign((current) => moveControl(current, now.id, point.x, point.y));
     }
   };
-  const canvasUp = () => {
+  const canvasUp = (event: PointerEvent<HTMLDivElement>) => {
     const now = gesture.current;
+    if (now?.pointer !== event.pointerId) return;
     gesture.current = undefined;
-    if (now?.kind === 'zone') {
-      if (draft && draft.width > 0.05 && draft.height > 0.05 && selected)
-        setDesign((current) => editControl(current, selected, { zone: draft }));
+    if (now.kind === 'zone') {
+      const { zone } = now;
+      if (zone.width > 0.05 && zone.height > 0.05 && selected)
+        setDesign((current) => editControl(current, selected, { zone }));
       setDraft(undefined);
       setMarking(false);
-    } else if (now?.kind === 'control' && !now.moving) setSelected(now.id);
-    else if (now?.kind === 'canvas') setSelected(undefined);
+    } else if (now.kind === 'control' && !now.moving) select(now.id);
+    else if (now.kind === 'canvas') select(undefined);
+  };
+  const canvasCancel = (event: PointerEvent<HTMLDivElement>) => {
+    if (gesture.current?.pointer !== event.pointerId) return;
+    gesture.current = undefined;
+    setDraft(undefined);
   };
 
   const ratio = frame.width / frame.height;
@@ -153,7 +185,7 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
             onPointerDown={tileDown(kind)}
             onPointerMove={tileMove}
             onPointerUp={tileUp(kind)}
-            onPointerCancel={() => setGhost(undefined)}
+            onPointerCancel={tileCancel}
             onClick={(event) => event.detail === 0 && add(kind, { x: 0.5, y: 0.55 })}
           >
             <svg viewBox="0 0 32 24" aria-hidden="true">
@@ -171,7 +203,7 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
         onPointerDown={canvasDown}
         onPointerMove={canvasMove}
         onPointerUp={canvasUp}
-        onPointerCancel={() => (gesture.current = undefined)}
+        onPointerCancel={canvasCancel}
         role="application"
         aria-label="Controller preview: drop presets here, tap a control to edit it, drag to move it"
       >
@@ -238,7 +270,7 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
           {PRESET_GLYPHS[ghost.kind]}
         </svg>
       )}
-      {control ? (
+      {control && (
         <DesignInspector
           inputs={inputs}
           control={control}
@@ -247,15 +279,9 @@ export function ControllerDesignMock({ inputs, frame }: { inputs: GameManifest['
           onMarkArea={() => setMarking(true)}
           onRemove={() => {
             setDesign((current) => removeControl(current, control.id));
-            setSelected(undefined);
+            select(undefined);
           }}
         />
-      ) : (
-        <p className="ogm-design-note">
-          {design.controls.length
-            ? 'Tap a control to edit it. Hold and drag to move it.'
-            : 'Drag a preset onto the preview.'}
-        </p>
       )}
     </div>
   );
@@ -267,3 +293,19 @@ const zoneStyle = (zone: Zone): CSSProperties => ({
   width: `${zone.width * 100}%`,
   height: `${zone.height * 100}%`,
 });
+
+/* The canvas follows the phone's shape live, so turning it mid-edit redraws the preview in the new orientation. */
+function useViewport(): Frame {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const [frame, setFrame] = useState<Frame>(read);
+  useEffect(() => {
+    const update = () => setFrame(read());
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+  return frame;
+}

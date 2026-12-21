@@ -37,6 +37,20 @@ it('moves a set by its handle and a member on its own', () => {
   expect(nudged.groups[0]).toEqual(moved.groups[0]);
 });
 
+it('keeps the shape of a set when its handle is dragged past an edge', () => {
+  const placed = addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, phone);
+  const group = placed.groups[0]!;
+  const moved = moveGroup(placed, group.id, -1, 2);
+  const gaps = (design: typeof placed) =>
+    design.controls.map((control) => [control.x - design.groups[0]!.x, control.y - design.groups[0]!.y]);
+  gaps(moved).forEach(([dx, dy], index) => {
+    expect(dx).toBeCloseTo(gaps(placed)[index]![0]!);
+    expect(dy).toBeCloseTo(gaps(placed)[index]![1]!);
+  });
+  expect(Math.min(...moved.controls.map((control) => control.x))).toBeCloseTo(0);
+  expect(Math.max(...moved.controls.map((control) => control.y))).toBeCloseTo(1);
+});
+
 it('turns a button into a floating joystick with an area, and back', () => {
   let design = addPreset(EMPTY_DESIGN, 'single', 0.5, 0.5, phone);
   design = editControl(design, 'c1', { action: 'block' });

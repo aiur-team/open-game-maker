@@ -35,10 +35,14 @@
   transform: translate(-50%, -50%);
 }
 
-.ogm-design-canvas {
-  position: relative;
+/* Outranks the editor's `> :last-child` width rule, which the canvas is whenever nothing is selected. */
+.ogm-controller-editor.ogm-design-mock > .ogm-design-canvas {
   align-self: center;
   inline-size: min(100%, calc(56svh * var(--ratio)));
+}
+
+.ogm-design-canvas {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--ogm-glass-edge);
   border-radius: var(--ogm-radius-lg);
@@ -156,12 +160,6 @@
   color: var(--ogm-role-focus);
   font-family: var(--ogm-font-display);
   pointer-events: none;
-}
-
-.ogm-design-note {
-  margin: 0;
-  color: var(--ogm-ink-muted);
-  text-align: center;
 }
 
 .ogm-design-no-icon {
