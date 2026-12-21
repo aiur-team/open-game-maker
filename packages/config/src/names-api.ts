@@ -5,6 +5,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
   { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
   {
+    name: 'OGM_LISTEN_HOST',
+    unit: 'shared',
+    kind: 'string',
+    doc: 'address the api and rooms listen on (default 127.0.0.1; containers set :: for private networking)',
+  },
+  {
     name: 'OGM_API_ROLE',
     unit: 'api',
     kind: 'string',
