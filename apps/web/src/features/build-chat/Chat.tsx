@@ -15,7 +15,7 @@ import { Conversation } from './Conversation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
-import { editAdmissionKey, editJobRequest } from './edit';
+import { editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
@@ -37,6 +37,7 @@ export function Chat({
   onRetryJobRead,
   onBack,
   onAdmitted,
+  onAttempt,
   onMessages,
   heading = true,
   conversationTitle,
@@ -58,6 +59,8 @@ export function Chat({
   onRetryJobRead?(): void;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
+  /** Every send attempt, whether the server admits, refuses or fails it. */
+  onAttempt?(): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
@@ -95,11 +98,7 @@ export function Chat({
   const admissionReused = useRef(false);
   const mountedRef = useRef(true);
   const openingStarted = useRef(false);
-  // A request refused at zero Minerals is kept for this conversation: the sheet shows it until the reset, and the
-  // composer offers it again after (#2255).
-  const limitScope = draft
-    ? `edit-${target.gameId}-${target.branchId}${draft.scopeKey ? `-${draft.scopeKey}` : ''}`
-    : `job-${job?.id ?? streamId ?? ''}`;
+  const limitScope = savedRequestScope(draft && target, draft?.scopeKey, job?.id ?? streamId);
   const [savedRequest] = useState(() => readSavedRequest(limitScope));
   const savedReady = savedRequest !== undefined && Date.parse(savedRequest.resetsAt) <= Date.now();
   const [limit, setLimit] = useState<SavedRequest | undefined>(() => (savedReady ? undefined : savedRequest));
@@ -146,6 +145,7 @@ export function Chat({
   ): Promise<string | undefined> => {
     if (admittingRef.current) throw new Error('admission in flight');
     admittingRef.current = true;
+    onAttempt?.();
     setSubmitting(true);
     setAdmissionError('');
     // One key per instruction, so a retry after a lost response finds the job the first request created.

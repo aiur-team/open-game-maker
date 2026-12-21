@@ -28,7 +28,9 @@ import {
   listGames,
   mayReachTestGame,
 } from './games.js';
+import { creationLook } from './creation-look.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
+import { editorGallery } from './editor-gallery.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
@@ -52,11 +54,6 @@ import { gameAccesses, playGrants } from './access-batch.js';
 import { gameLogoBytes, gameLogoMedia, gameLogoRequests, withWizardLogo } from '../new-game/game-logos.js';
 import { chooseGameLogo, logoChoice, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
-function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
-  return media?.uiLibrary && media.uiLibraryBuildId
-    ? { uiLibrary: media.uiLibrary, uiLibraryBuildId: media.uiLibraryBuildId }
-    : {};
-}
 
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
   try {
@@ -381,6 +378,7 @@ const routes = new Hono<ApiBindings>()
           game.ownerId === principal.userId),
       ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
       ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
+      ...creationLook(c.get('deps').db, game),
       stats: gameStats(c.get('deps').db, [game]).get(game.id),
     });
   })
