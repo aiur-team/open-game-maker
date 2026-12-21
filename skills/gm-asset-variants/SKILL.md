@@ -12,7 +12,8 @@ order: try installed packs and mirrors first, then vary a selected source before
 
 - Never delete, edit, overwrite or re-save an original. Library files and every locked source are read-only.
 - A variant is a new file made from a clone. It never sits in place of its source, and a variant name is never reused.
-- Every variant records what it was made from (`derived_from` in `assets.lock.json`), so it can be traced and rebuilt.
+- Every variant records what it was made from (`derived_from` and its provenance receipt in `assets.lock.json`), so it
+  can be traced and rebuilt. `gm assets variant` pins each source, prop and `--reference` card and names its operations.
 - A variant keeps its sources' rights. `gm assets register` refuses sources whose rights forbid redistribution; check
   `gm assets why <id>` before you start. If it
   refuses, use the original as it is ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)) rather than raising a licence question.
@@ -35,7 +36,7 @@ order: try installed packs and mirrors first, then vary a selected source before
    | prop on a joint | `gm assets variant <id> --name <slug> --prop <prop-id>@<joint>` | a character holding a sword, a hat on a head |
    | stack, combine, mirror | a local script on a clone, then `gm assets register <path> --made-by-agent --from <id>` | new heights, merged parts, cheap asymmetry |
    | audio | trim, loop or pitch a copy, then register it with `--from` | SFX families |
-   | 2D sprite palette | `generate2dsprite`'s `palette_tool.py variants` on a copy, then register it with `--from` | enemy families, team colours |
+   | 2D sprite palette | `palette_tool.py variants` on a copy, `gm sprite-forge receipt <path> --source <id> --action recolour --out r.json`, then `gm assets register <path> --receipt r.json` | enemy families, team colours |
 
 4. **Make one variant per command.** `gm assets variant` clones the locked glb, multiplies each named material's base
    colour by the sRGB hex (`*` means every material), parents each prop at a rig joint (the pack doc names
@@ -47,7 +48,8 @@ order: try installed packs and mirrors first, then vary a selected source before
 6. **Check by eye.** Place the variant beside its source in the game, capture with `gm run --frames 0,2,5` and make
    the sheet with `gm shot --sheet shots/`. Look for floating props, a prop at the wrong scale for the hand, seams,
    colours that left the palette, and (sprites) a palette swap that broke the shade ramp. Fix the worst problem and
-   make a new variant under a new name. Never ship one you have not looked at (gm-verify).
+   make a new variant under a new name. Never ship one you have not looked at (gm-verify). A crop, frame or contact
+   sheet cut from a variant chains its receipt: `gm sprite-forge receipt <path> --parent r.json --action crop`.
 7. **Report.** One line per batch: how many variants, from which sources, by which operations, and what did not come out clean.
 
 ## Pack-matching bake-off
@@ -72,4 +74,4 @@ Sprite Forge tools (`generate2dsprite`, `generate2dmap`, `generate2dmedia`, `vid
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets info`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets use`, `gm assets variant`, `gm assets why`, `gm context`, `gm py`, `gm run`, `gm shot`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm sprite-forge receipt`, `gm assets info`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets use`, `gm assets variant`, `gm assets why`, `gm context`, `gm py`, `gm run`, `gm shot`.

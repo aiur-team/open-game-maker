@@ -214,7 +214,12 @@ character such as the Quaternius mannequin) and nothing of ours touches the moti
   from the source rest pose, applied to the target's rest bone first turned to point where the source rest bone
   points (a T-pose clip drives an A-pose body), and the hips take the source travel scaled by hip height. No stance,
   no foot lock, no IK. `in_place` removes a clip's straight-line travel and keeps its sway.
-- The body is turned to face -Y from its feet (heel to toe), the source of a copy from its first posed frame. The
+  If a vendor exports a clip with the character already lying down in the bind pose, set `reference_frame` to the
+  measured upright frame in that same action. The retarget uses its bone directions, facing and hip height; samples
+  the clip's original range; and avoids scaling hip travel from ground height. For matching fall and get-up clips,
+  use their standing start and standing end respectively, so their downed poses stay in the same facing.
+- The body is turned to face -Y from its feet (heel to toe), the source of a copy from its first posed frame or its
+  explicit `reference_frame`. The
   weapon's roll is set so it points forward out of the fist at rest (unless the cell gives `roll`), and its `length`
   (sized for a 1.8 m body) is always scaled to the rig's height (Hyper3D's rig comes back about 1 m tall). A rigged
   cell does not inherit the top-level `rotz`.
@@ -337,11 +342,29 @@ Keep mocap under `assets-local/experiments/sprite-pipeline/hero-s2/mocap/` in fo
 | Source | Licence | Notes |
 |---|---|---|
 | KayKit Character Animations (owned) | CC0 | Rig_Medium GLBs; chunky proportions (arms held wide) |
+| Quaternius Universal Animation Library (owned) | CC0 | Push, locomotion and upright hit-reaction clips |
+| Fab Combat Knockdown & Recovery (owned) | Fab Standard, NoAI | Local use only; UE5 Manny FBX fall and recovery pairs. Set the cell's `licence` explicitly. |
 | CMU mocap (BVH mirror `una-dinosauria/cmu-mocap`) | free for any use | 120 fps; the cycle is picked automatically |
 | Bandai Namco Research Motion | CC BY-NC 4.0 | styled walks (giant, proud, ...) and slashes; rest pose along +X |
 | LaFAN1 (Ubisoft) | CC BY-NC-ND 4.0 | ND: retargeted output stays private, never in shared media |
 | 100STYLE | CC BY 4.0 | walk styles only; retargeted BVH zip 4.7 GB, range-fetch single styles (#1282) |
 | Hand-keyed (`handkey.py`) | own | the only source tuned to the pack's timing |
+
+## Add missing moves to an approved character
+
+Carry forward the approved body, rig, camera, pixel scale and finish. Make each new motion a `copy` or `own` cell,
+with the licensed source clip named in the recipe and `"weapon": null` on each swappable base-body cell. Render
+all eight rows (`0,1,2,3,4,5,6,7`) independently. For a pack with 15 columns, sample 15 frames evenly. Set `loop`
+only for cycling clips (for example a push loop); a one-shot includes its final pose. Keep the clip's measured
+duration in the batch manifest, so light hits, heavy falls and recoveries retain their different playback rates.
+
+For a move the pack lacks, use its closest motion as `pack[clip]` in the cells file, such as a walk for a push or
+a death fall for a knockdown. Set `clip: "walk"` for the push loop so `run_cells.py` scores loop phase and foot slide.
+The score against a different movement is diagnostic. Inspect the original and new sheet side by side at native
+scale and nearest-neighbour enlargement. Check every row for nonempty frames and clipped limbs. For a fall and
+recovery pair, check that the final downed pose and first recovery pose agree at the same camera and ground anchor.
+Also show consecutive full clips in a transition strip, keeping their distinct source durations. Record any visual
+discontinuity before review. Reuse already approved moves and media in the list.
 
 ## What the rounds taught (any game)
 
