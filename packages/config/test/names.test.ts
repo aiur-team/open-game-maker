@@ -55,6 +55,14 @@ describe('OGM_ENV_NAMES', () => {
     ]);
   });
 
+  it('registers the provider-issued analytics token only for the manual report environment', () => {
+    expect(OGM_ENV_NAMES.find(({ name }) => name === 'OGM_ASSET_CDN_R2_ANALYTICS_TOKEN')).toMatchObject({
+      unit: 'asset-cdn',
+      kind: 'secret',
+    });
+    expect(OGM_ENV_UNITS).not.toContain('asset-cdn');
+  });
+
   it('flags only api, rooms and shared values for Railway, never ports, paths or NUC-only names', () => {
     const prod = OGM_ENV_NAMES.filter(({ prod }) => prod);
 

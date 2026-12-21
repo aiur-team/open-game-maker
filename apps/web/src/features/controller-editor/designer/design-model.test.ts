@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { cloneItemsFor } from './clones';
 import {
   addPreset,
-  cloneDesign,
+  canAdd,
+  canBecome,
   controlNames,
   editControl,
   EMPTY_DESIGN,
@@ -82,34 +82,25 @@ it('drops a set handle once its last member is removed', () => {
   expect(removeControl(design, last!).groups).toEqual([]);
 });
 
-it('copies the controls of a game into places and sizes, without actions or icons', () => {
-  const design = cloneDesign(cloneItemsFor('Goblin Cellar'), phone);
-  expect(design.controls.map((control) => control.type)).toEqual(['stick', 'stick', 'button', 'button', 'button']);
-  expect(design.controls[1]).toMatchObject({ float: true, zone: { x: 0.55, y: 0.5 } });
-  expect(design.controls.every((control) => !control.action && !control.icon)).toBe(true);
-  const loki = cloneDesign(cloneItemsFor('House of Loki'), phone);
-  expect(loki.groups).toHaveLength(1);
-  expect(loki.controls.filter((control) => control.group)).toHaveLength(4);
-  expect(cloneItemsFor('Something new').length).toBeGreaterThan(0);
-});
-
-it('names each placed control by type, in placing order', () => {
-  const design = cloneDesign(cloneItemsFor('House of Loki'), phone);
+it('names each placed control by type, in placing order, and renumbers after a removal', () => {
+  let design = addPreset(EMPTY_DESIGN, 'single', 0.2, 0.8, phone);
+  design = editControl(design, design.controls[0]!.id, { type: 'stick' });
+  design = addPreset(design, 'diamond', 0.7, 0.7, phone);
   expect([...controlNames(design).values()]).toEqual(['Joystick 1', 'Button 1', 'Button 2', 'Button 3', 'Button 4']);
-});
-
-it('finds each migrated game by its title however it is written, and falls back for others', () => {
-  const shape = (title: string) => JSON.stringify(cloneItemsFor(title));
-  const fallback = shape('Something new');
-  const games = ['Blobs', 'Dusk Helm', 'Goblin Cellar', 'House of Loki', 'Restorebound'];
-  expect(new Set(games.map(shape)).size).toBe(5);
-  games.forEach((title) => expect(shape(title)).not.toBe(fallback));
-  expect(shape('Dusk-Helm')).toBe(shape('Dusk Helm'));
-  expect(shape('  goblin   CELLAR ')).toBe(shape('Goblin Cellar'));
-});
-
-it('renumbers the list after a control is removed', () => {
-  const design = cloneDesign(cloneItemsFor('Restorebound'), phone);
   const trimmed = removeControl(design, design.controls[1]!.id);
-  expect([...controlNames(trimmed).values()]).toEqual(['Joystick 1', 'Button 1']);
+  expect([...controlNames(trimmed).values()]).toEqual(['Joystick 1', 'Button 1', 'Button 2', 'Button 3']);
+});
+
+it('keeps within what the host draws: five buttons and two joysticks', () => {
+  let design = addPreset(EMPTY_DESIGN, 'diamond', 0.5, 0.5, phone);
+  expect(canAdd(design, 'single')).toBe(true);
+  expect(canAdd(design, 'gamecube')).toBe(false);
+  design = addPreset(design, 'single', 0.2, 0.2, phone);
+  expect(canAdd(design, 'single')).toBe(false);
+  const [a, b, c] = design.controls;
+  expect(canBecome(design, a!.id, 'stick')).toBe(true);
+  design = editControl(design, a!.id, { type: 'stick' });
+  design = editControl(design, b!.id, { type: 'stick' });
+  expect(canBecome(design, c!.id, 'stick')).toBe(false);
+  expect(canBecome(design, a!.id, 'button')).toBe(true);
 });

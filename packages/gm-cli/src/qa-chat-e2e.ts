@@ -7,6 +7,8 @@ import { qaAppCookie } from './qa-app-routes.js';
 import { newChatWork, type ChatWork } from './qa-chat-audit.js';
 import {
   chatSendPath,
+  gameChatScope,
+  matchesChatScope,
   openChatSurface,
   revealChatSurface,
   tapChatButton,
@@ -53,6 +55,7 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
   if (target.surface === 'executor') return voice.kind === 'executor' && !voice.session_id;
   return (
     target.surface === 'ticket' &&
+    !('terminalJob' in target) &&
     voice.kind === 'ticket' &&
     !voice.daemon &&
     voice.game_id === target.gameId &&
@@ -63,7 +66,7 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
 /** Only the selected thread can receive the one probe, even if a legacy composer tries to admit a job. */
 export function chatWriteGuard(origin: string, target: ChatTarget, prompt: string, sha: string) {
   const path = chatSendPath(target);
-  const gameConversation = target.surface === 'editor' || target.surface === 'game';
+  const gameConversation = gameChatScope(target) !== undefined;
   let armed = false;
   return {
     path,
@@ -99,7 +102,7 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
         build === sha &&
         method === 'POST' &&
         url.pathname === path &&
-        (!gameConversation || url.searchParams.get('branch') === 'main') &&
+        matchesChatScope(url, target) &&
         body &&
         typeof body === 'object' &&
         key in body &&
@@ -185,7 +188,12 @@ async function checkTurn(
     page.waitForResponse(
       (response) => {
         const url = new URL(response.url());
-        return url.origin === config.origin && url.pathname === guard.path && response.request().method() === 'POST';
+        return (
+          url.origin === config.origin &&
+          url.pathname === guard.path &&
+          matchesChatScope(url, config.target) &&
+          response.request().method() === 'POST'
+        );
       },
       { timeout: REPLY_TIMEOUT_MS },
     ),
@@ -203,6 +211,7 @@ async function checkTurn(
         response.ok() &&
         url.origin === config.origin &&
         url.pathname === guard.path &&
+        matchesChatScope(url, config.target) &&
         response.request().method() === 'GET'
       );
     },
@@ -244,7 +253,10 @@ export async function chatE2e(browser: Browser, config: Config) {
   const stills: string[] = [];
   const fail = (error: unknown) => failures.push(failureMessage(error, config.cookie.value));
   const marker = `QA-${randomUUID()}`;
-  const prompt = `Can you read this message? Please reply with just ${marker}.`;
+  const prompt =
+    'terminalJob' in config.target
+      ? `Just a question, please don't retry or change anything. Can you explain how this task ended? Include ${marker} in your reply.`
+      : `Can you read this message? Please reply with just ${marker}.`;
   const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha);
   let before: ChatWork | undefined;
   let work: ReturnType<typeof newChatWork> | undefined;
@@ -293,6 +305,7 @@ export async function chatE2e(browser: Browser, config: Config) {
   const result = {
     ok: failures.length === 0,
     surface: config.target.surface,
+    ...('terminalJob' in config.target ? { terminalJobId: config.target.terminalJob.id } : {}),
     sha: config.sha,
     replyMs,
     work,

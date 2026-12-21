@@ -44,6 +44,8 @@ export function DesignInspector({
   inputs,
   control,
   marking,
+  canBe,
+  takenActions,
   onEdit,
   onMarkArea,
   onRemove,
@@ -51,6 +53,10 @@ export function DesignInspector({
   inputs: GameManifest['inputs'];
   control: DesignControl;
   marking: boolean;
+  /** Whether it can become this kind within what the host draws (two joysticks, five buttons). */
+  canBe(type: DesignControl['type']): boolean;
+  /** Actions other controls already do; each action plays from one control. */
+  takenActions: ReadonlySet<string>;
   onEdit(patch: Partial<Omit<DesignControl, 'id' | 'group'>>): void;
   onMarkArea(): void;
   onRemove(): void;
@@ -68,8 +74,8 @@ export function DesignInspector({
           block
           value={control.type}
           options={[
-            { value: 'button', label: 'Button' },
-            { value: 'stick', label: 'Joystick' },
+            { value: 'button', label: 'Button', disabled: !canBe('button') },
+            { value: 'stick', label: 'Joystick', disabled: !canBe('stick') },
           ]}
           onValueChange={(type) => onEdit({ type: type as DesignControl['type'] })}
         />
@@ -127,7 +133,7 @@ export function DesignInspector({
         >
           <option value="">Nothing yet</option>
           {actions.map((action) => (
-            <option key={action} value={action}>
+            <option key={action} value={action} disabled={takenActions.has(action)}>
               {actionLabel(action)}
             </option>
           ))}

@@ -58,3 +58,22 @@ it('detects an already dispatched legacy successor without treating missing stat
   expect(await issues.legacyStarted('owner/repo', '77')).toBe(false);
   await expect(issues.legacyStarted('owner/repo', '77')).rejects.toThrow('github_review_invalid_response');
 });
+
+it("replaces every model label with a ticket's own model and refuses one aiur cannot read (#2158)", async () => {
+  const labels = ['phase:build', 'model:xhigh', 'model:claude-opus-5-5', 'bug'];
+  const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (init?.method === 'GET') return new Response(JSON.stringify(labels.map((name) => ({ name }))));
+    if (init?.method === 'DELETE') {
+      labels.splice(labels.indexOf(decodeURIComponent(url.split('/').at(-1)!)), 1);
+      return new Response(null, { status: 204 });
+    }
+    if (init?.method === 'POST') labels.push(...(JSON.parse(String(init.body)).labels as string[]));
+    return new Response('{}');
+  });
+  const issues = createReviewIssues('fixture-token', fetchImpl);
+  await issues.setModel('owner/repo', '42', ['model:codex-gpt-6.1-terra', 'model:medium']);
+  expect(labels.sort()).toEqual(['bug', 'model:codex-gpt-6.1-terra', 'model:medium', 'phase:build']);
+  await expect(issues.setModel('owner/repo', '42', ['model:bad label'])).rejects.toThrow('invalid_model_labels');
+  await expect(issues.setModel('owner/repo', 'x', ['model:codex'])).rejects.toThrow('invalid_model_labels');
+});
