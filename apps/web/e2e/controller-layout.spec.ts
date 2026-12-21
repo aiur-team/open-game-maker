@@ -189,6 +189,8 @@ for (const viewport of viewports) {
     // 1. The designer opens on this game's own controls, each listed with its action.
     let dialog = await openControls(page);
     await expect(dialog.getByLabel('Edit', { exact: true })).toHaveValue('game');
+    /* Nothing is saved yet, so there is nothing to bring this game's own controls back from. */
+    await expect(dialog.getByRole('option', { name: 'Copy Goblin Cellar' })).toHaveCount(0);
     const list = dialog.getByRole('group', { name: 'Placed controls' });
     await expect(list.getByRole('button')).toHaveText(['Joystick 1Move', 'Button 1Block', 'Button 2Potion']);
 
@@ -251,6 +253,7 @@ for (const viewport of viewports) {
     // 7. Copying this game brings its own controls back in play.
     dialog = await openControls(page);
     await dialog.getByLabel('Edit', { exact: true }).selectOption({ label: 'Copy Goblin Cellar' });
+    await expect(dialog.getByRole('option', { name: 'Copy Goblin Cellar' })).toHaveCount(0);
     await backToGame(page);
     await expectAt(page, before);
   });

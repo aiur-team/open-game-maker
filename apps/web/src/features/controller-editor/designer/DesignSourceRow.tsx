@@ -33,7 +33,8 @@ export function DesignSourceRow({
   const { data: session } = useSession();
   const { data: games = [] } = useGames(session ? 'player' : undefined);
   const titled = [
-    ...new Map([[game.id, game.title], ...games.map((item) => [item.id, item.title] as const)]).entries(),
+    /* This game's own name wins, so its row and its Copy option always agree. */
+    ...new Map([...games.map((item) => [item.id, item.title] as const), [game.id, game.title]]).entries(),
   ].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <GlassRow

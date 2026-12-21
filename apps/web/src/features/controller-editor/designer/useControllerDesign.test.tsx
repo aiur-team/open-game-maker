@@ -104,6 +104,7 @@ it('applies only the newest pick: a slow copy that lands after Custom is dropped
   expect(hook.result.current.source).toBe(CUSTOM);
   expect(hook.result.current.seed).toEqual(EMPTY_DESIGN);
   expect((onChange.mock.lastCall![0] as ControllerLayout).design?.source).toBe(CUSTOM);
+  expect(onChange).toHaveBeenCalledTimes(1);
 });
 
 it('opens a layout saved elsewhere, and its own saves never reopen the canvas', async () => {
