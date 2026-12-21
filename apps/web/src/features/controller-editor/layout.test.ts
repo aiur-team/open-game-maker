@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyAdjust, controlAt, controlElements, DEFAULT_ADJUST } from './layout';
+import { centreOf, controlAt, controlElements, moveBy, placeIn } from './layout';
 
 /* A host overlay control as the host draws it, at a fixed client box. */
 function control(attrs: Record<string, string>, box: { left: number; top: number; size: number }) {
   const element = document.createElement('div');
   for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
   element.getBoundingClientRect = () =>
-    ({ left: box.left, top: box.top, right: box.left + box.size, bottom: box.top + box.size }) as DOMRect;
+    ({
+      left: box.left,
+      top: box.top,
+      width: box.size,
+      height: box.size,
+      right: box.left + box.size,
+      bottom: box.top + box.size,
+    }) as DOMRect;
   return element;
 }
 
@@ -33,11 +40,19 @@ describe('controller stage layout', () => {
     expect(controlAt(controls, 300, 300)).toBeUndefined();
   });
 
-  it('applies a move and size on top of the host’s place, and clears them on reset', () => {
-    const element = document.createElement('div');
-    applyAdjust(element, { size: 140, offset: { x: -40.4, y: 12.6 } });
-    expect([element.style.scale, element.style.translate]).toEqual(['1.4', '-40px 13px']);
-    applyAdjust(element, DEFAULT_ADJUST);
-    expect([element.style.scale, element.style.translate]).toEqual(['', '']);
+  it('places by centre fractions, so a place holds on any phone of that shape and never leaves the screen', () => {
+    const layer = control({}, { left: 100, top: 0, size: 400 });
+    expect(centreOf(layer, control({}, { left: 180, top: 280, size: 40 }))).toEqual({ x: 0.25, y: 0.75 });
+    expect(moveBy({ x: 0.25, y: 0.75 }, 40, 400, layer.getBoundingClientRect())).toEqual({ x: 0.35, y: 1 });
+  });
+
+  it('places a control in one orientation and leaves the other orientation’s places alone', () => {
+    const portrait = placeIn(undefined, 'portrait', 'stick:move', { x: 0.2, y: 0.8 });
+    const both = placeIn(portrait, 'landscape', 'stick:move', { x: 0.1, y: 0.7, size: 1.2 });
+    expect(both).toEqual({
+      version: 1,
+      portrait: { 'stick:move': { x: 0.2, y: 0.8 } },
+      landscape: { 'stick:move': { x: 0.1, y: 0.7, size: 1.2 } },
+    });
   });
 });

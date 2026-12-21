@@ -630,9 +630,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     setSettings: (value) => {
       haptics.setSettings(value);
-      overlay.setTouchSide(value.touchSide ?? 'right');
-      overlay.setOnScreenControls(value.onScreenControls ?? 'auto');
-      settings.set(value);
+      settings.set(overlay.applySettings(value));
     },
     releaseAudio: () => audioOutput?.release(),
     dispose,

@@ -201,7 +201,8 @@ its budget prints as `OVERDUE`; a killed round opens no span.
 promoted fill in when the promotion work records them.
 
 `gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
-Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+Run it without `--preflight` to create two QA games at phone portrait and landscape sizes, verify their parked plan
+tickets without dispatching builds, and clean up only the games recorded by the run. It saves stills, clips and ticket receipts.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
 
 `gm qa voice-e2e --target build|executor` checks voice on the tailnet preview. The default `build` target exercises New
@@ -1248,6 +1249,14 @@ with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, pri
 draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
 `provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
 and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
+
+`gm assets audio-receipt <path> --origin <origin>` writes that receipt for one audio file from its final bytes.
+`generated` names the model (`--provider`, `--model`) and an opaque `--prompt-ref`; `--voice-record` reads them, and the
+voice id, from the record `request-mock.py` keeps beside a broker voice line, without copying the line's text.
+`synthesis` is a `hand-built` render by a committed `--script` at `--revision`, with no model. `recorded` is a
+`hand-built` performance. `imported` (`derivative`) and `assembled` (`composition`) list each library sample with
+`--from <id>=<pin>[=<member>]`. A generated or recorded file without `--rights` evidence, or a sample without a pin,
+registers as unresolved.
 
 A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
 `--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset

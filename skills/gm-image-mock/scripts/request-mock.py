@@ -90,6 +90,9 @@ while time.time() < end:
         if r.get('ok'):
             print(os.path.join(req['out'], r['file']))
             json.dump({**req, **r}, open(os.path.join(root, req['out'], rid + '.json'), 'w'), indent=1)  # the record: prompt, refs, model, cost, time
+            receipt = (r.get('receipts') or {}).get(r['file'])
+            if receipt:  # the asset-provenance receipt `gm assets register --receipt` takes (core #3218)
+                json.dump(receipt, open(os.path.join(root, req['out'], rid + '.receipt.json'), 'w'), indent=1)
             answer = os.path.join(req['out'], r['file'])
             digest = hashlib.sha256(open(os.path.join(root, answer), 'rb').read()).hexdigest()
             log_look({'ok': True, 'answer': answer, 'answer_sha256': digest})

@@ -1,68 +1,76 @@
-import type { GameManifest } from '@ogm/contracts/browser';
-import { useMemo, useState } from 'react';
+import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
+import { useRef, useState } from 'react';
 
 import { GlassButton, GlassSegmented } from '../../components/glass';
 import { ControlInspector } from './ControlInspector';
 import { ControllerStage } from './ControllerStage';
 import { rekey, setControls } from './edits';
-import { DEFAULT_ADJUST, type Adjust, type ControlId } from './layout';
-import { PresetGlyph } from './preset-icons';
-import { PRESETS, presetSet, withGameplay, type PresetId } from './presets';
+import { centreOf, controlElements, placeIn, shapeOf, type ControlId } from './layout';
+import { PresetIcon } from './preset-icons';
+import { PRESETS, presetSet, type PresetId } from './presets';
 import './controller-editor.css';
 
 const PRESET_NAMES: Record<PresetId, string> = {
   game: 'Game default',
-  diamond: 'Diamond',
+  diamond: 'Stick and diamond buttons',
   dpad: 'D-pad and buttons',
   stick: 'Stick and buttons',
   aim: 'Stick and aim stick',
 };
 
+/** The preset a stored layout started from, matched by its set, else the game's own. */
+const presetOf = (inputs: GameManifest['inputs'], layout: ControllerLayout | undefined): PresetId =>
+  PRESETS.find((id) => layout?.set && JSON.stringify(presetSet(inputs, id)) === JSON.stringify(layout.set)) ?? 'game';
+
 /**
- * The controller editor (core #3402): pick a preset, then tap a control on the live host layout to move, resize,
- * remap or float it. The game passes its inputs in; the host draws the controls exactly as in play.
+ * The controller editor (core #3402): pick a preset, then tap a control on the live host layout to place it anywhere,
+ * resize, remap or float it. The game passes its inputs in; the editor only changes the layout, and the host draws it
+ * exactly as in play. Reset clears the layout back to the game's default (undefined).
  */
 export function ControllerEditor({
   inputs,
   frame,
   backdrop,
-  initialPreset = 'game',
+  value,
+  onChange,
   initialSelected,
 }: {
   inputs: GameManifest['inputs'];
   frame: { width: number; height: number };
   backdrop?: string;
-  initialPreset?: PresetId;
+  value: ControllerLayout | undefined;
+  onChange(layout: ControllerLayout | undefined): void;
   initialSelected?: ControlId;
 }) {
-  const [preset, setPreset] = useState(initialPreset);
-  const [set, setSet] = useState(() => presetSet(inputs, initialPreset));
-  const [adjust, setAdjust] = useState<Record<string, Adjust>>({});
+  const layer = useRef<HTMLDivElement>(null);
+  const [preset, setPreset] = useState(() => presetOf(inputs, value));
   const [selected, setSelected] = useState(initialSelected);
-  const [buttonsFloat, setButtonsFloat] = useState(false);
-  const staged = useMemo(() => (set ? withGameplay(inputs, set) : inputs), [inputs, set]);
+  const shape = shapeOf(frame);
+  const set = value?.set ?? inputs.controls?.gameplay;
   const entry = setControls(set).find((item) => item.id === selected);
   const choose = (next: PresetId) => {
     setPreset(next);
-    setSet(presetSet(inputs, next));
-    setAdjust({});
     setSelected(undefined);
-    setButtonsFloat(false);
+    const chosen = presetSet(inputs, next);
+    onChange(next === 'game' || !chosen ? undefined : { version: 1, set: chosen });
   };
-  const change = (id: ControlId, patch: Partial<Adjust>) =>
-    setAdjust((current) => ({ ...current, [id]: { ...(current[id] ?? DEFAULT_ADJUST), ...patch } }));
+  const resize = (id: ControlId, size: number) => {
+    const element = layer.current && controlElements(layer.current).get(id);
+    const at = value?.[shape]?.[id] ?? (element && centreOf(layer.current!, element));
+    if (at) onChange(placeIn(value, shape, id, { x: at.x, y: at.y, size }));
+  };
 
   return (
     <div className="ogm-controller-editor">
       <ControllerStage
-        inputs={staged}
+        inputs={inputs}
+        layout={value}
+        layer={layer}
         frame={frame}
         backdrop={backdrop}
-        adjust={adjust}
         selected={entry?.id}
-        buttonsFloat={buttonsFloat}
         onSelect={setSelected}
-        onMove={(id, offset) => change(id, { offset })}
+        onPlace={(id, place) => onChange(placeIn(value, shape, id, place))}
       />
       <div className="ogm-controller-presets">
         <GlassSegmented
@@ -71,11 +79,11 @@ export function ControllerEditor({
           value={preset}
           options={PRESETS.map((id) => ({
             value: id,
-            label: <PresetGlyph preset={id} />,
+            label: <PresetIcon preset={id} inputs={inputs} />,
             ariaLabel: PRESET_NAMES[id],
             disabled: !presetSet(inputs, id),
           }))}
-          onValueChange={(value) => choose(value as PresetId)}
+          onValueChange={(next) => choose(next as PresetId)}
         />
       </div>
       {set && entry && (
@@ -83,16 +91,13 @@ export function ControllerEditor({
           inputs={inputs}
           set={set}
           entry={entry}
-          size={(adjust[entry.id] ?? DEFAULT_ADJUST).size}
-          buttonsFloat={buttonsFloat}
+          size={Math.round((value?.[shape]?.[entry.id]?.size ?? 1) * 100)}
           onSet={(next, id) => {
-            setSet(next);
-            if (!id) return;
-            setAdjust((current) => rekey(current, entry.id, id));
-            setSelected(id);
+            const layout = { ...value, version: 1 as const, set: next };
+            onChange(id ? rekey(layout, entry.id, id) : layout);
+            if (id) setSelected(id);
           }}
-          onSize={(size) => change(entry.id, { size })}
-          onButtonsFloat={setButtonsFloat}
+          onSize={(size) => resize(entry.id, size / 100)}
         />
       )}
       <GlassButton block onClick={() => choose('game')}>

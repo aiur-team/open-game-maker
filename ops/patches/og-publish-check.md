@@ -10,7 +10,9 @@ The final base comparison retries if main changes during the release check. GitH
 
 ## Install
 
-After the core change merges, run `pnpm install --frozen-lockfile` in the stack checkout and rebuild it. Wait until no Open-Games merge or batch is running. The host must already have the affected-game selection patch installed. In a copy of the executor directory, apply `og-publish-check.patch` with `patch --batch --fuzz=0 -p0`, copy the updated `og-affected-games.ts` and executable `og-release-check.sh` beside the scripts, run `bash -n` and `shellcheck -S error` on the patched scripts, and install only if the patch applies cleanly. Restart `ogm-host-steps` after installing. Do not install this patch before the stack CLI includes `publish --check`; an old CLI causes a retry rather than a merge.
+After the core change merges, run `pnpm install --frozen-lockfile` in the stack checkout and rebuild it. Confirm that the stack CLI includes `publish --check`. Wait until no Open-Games merge or batch is running. The host must already have the affected-game selection patch installed. The publish patch is compatible with the 12-20 host scripts, including the installed release-note guard (#3409), CI evidence attribution and the host's CI worktree location. In a copy of the executor directory, apply `og-publish-check.patch` with `patch --batch --fuzz=0 -p0`, copy the updated `og-affected-games.ts` and executable `og-release-check.sh` beside the scripts, run `bash -n` and `shellcheck -S error` on the patched scripts, and install only if the patch applies cleanly. Review any host-local selector differences before the swap. Restart `ogm-host-steps` after installing.
+
+Before rollout, time the full host check on the games that use the library fallback (#3417). The helper defaults to a 300-second timeout per game and accepts `OG_PUBLISH_CHECK_TIMEOUT` for measured longer checks. Coordinate the Blobs and RestoreBound inventory migration (Open-Games #1961) with the rollout, since deterministic rights refusals will hold those merges for rework.
 
 ## Check
 

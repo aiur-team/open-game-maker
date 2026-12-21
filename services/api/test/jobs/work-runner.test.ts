@@ -407,3 +407,25 @@ describe('work runner cancel edge cases', () => {
     expect(cancel).toHaveBeenCalledWith('142');
   });
 });
+
+it('settles the test-game planner when the plan completes without publishing a build', async () => {
+  const { deps, set, poll, job } = setup('filed', [142, 143]);
+  deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  deps.db
+    .update(schema.jobs)
+    .set({ kind: 'new_game', slot: 'new_game', aiurIssueNumber: 143 })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game' }).where(eq(schema.jobTickets.issueNumber, 142)).run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game-plan' }).where(eq(schema.jobTickets.issueNumber, 143)).run();
+  set(143, { state: 'in_progress' });
+  await poll();
+  expect(job().state).toBe('running');
+  set(143, { state: 'closed', outcome: 'delivered' });
+  await poll();
+  expect(job().state).toBe('done');
+  expect(job().releasedAt).not.toBeNull();
+  expect(
+    deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.issueNumber, 142)).get()?.terminalState,
+  ).toBeNull();
+});

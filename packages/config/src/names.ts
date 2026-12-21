@@ -84,12 +84,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'largest blob a game daemon may put in bytes (default 67108864)',
   },
-  {
-    name: 'OGM_NARRATION_CONCURRENCY',
-    unit: 'api',
-    kind: 'int',
-    doc: 'parallel narration renders (default 2)',
-  },
+  { name: 'OGM_NARRATION_CONCURRENCY', unit: 'api', kind: 'int', doc: 'parallel narration renders (default 2)' },
   { name: 'OGM_ROOMS_PORT', unit: 'rooms', kind: 'port', doc: 'loopback port of the Colyseus relay' },
   { name: 'OGM_GAMES_PORT', unit: 'games', kind: 'port', doc: 'loopback port of the games origin host' },
   { name: 'OGM_GAMES_SW', unit: 'games', kind: 'path', doc: 'compiled game cache worker script' },
