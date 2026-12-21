@@ -70,7 +70,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       continue;
     }
     await dialog.getByRole('button', { name: 'Ticket' }).click();
-    await expect(dialog.getByLabel('Ticket details')).toHaveCount(0);
+    await expect(dialog.getByLabel('Ticket details', { exact: true })).toHaveCount(0);
     await dialog.getByRole('button', { name: /^Forest backdrop/ }).click();
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
@@ -86,7 +86,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     expect(bounds!.y).toBeCloseTo(0, 2);
     expect(bounds!.width).toBeCloseTo(size.width, 2);
     expect(bounds!.height).toBeCloseTo(size.height, 2);
-    const ticket = dialog.getByLabel('Ticket details');
+    const ticket = dialog.getByLabel('Ticket details', { exact: true });
     expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
     await dialog.getByRole('button', { name: 'Messages' }).click();
