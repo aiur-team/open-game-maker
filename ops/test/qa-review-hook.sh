@@ -32,8 +32,7 @@ api=$(commit services/api/src/review-rounds/routes.ts)
 # The fake gm records its arguments and passes or fails on demand.
 cat > "$scratch/gm" << 'GM'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$OGM_TEST_CALLS"
-[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]] || exit 64
+[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]] && printf '%s\n' "$*" >> "$OGM_TEST_CALLS" || exit 64
 [[ -z ${OGM_TEST_GAPS:-} ]] || printf '%s\n' "$OGM_TEST_GAPS" >&2
 if [[ $2 == publish-review-check && ${OGM_TEST_REQUIRE_QUEUED:-0} == 1 && ! -s $OGM_TEST_HEALTH_QUEUE ]]; then
   exit 2

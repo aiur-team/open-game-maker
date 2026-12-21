@@ -31,6 +31,7 @@ import {
 } from '../../qa-play-check.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
+import { playContext } from '../../qa-phone-context.js';
 import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
@@ -498,15 +499,7 @@ async function runViewport(
   let faults: ReturnType<typeof reloadFaults> | undefined;
   const keepFault = (message: string) => navigationStarted && faults!.keep(message);
   try {
-    const context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-      deviceScaleFactor: 1,
-      isMobile: true,
-      hasTouch: true,
-      userAgent: verify.REVIEW_PHONE_USER_AGENT,
-      // The route below must see the shell's API calls; a service worker would answer some of them itself.
-      serviceWorkers: 'block',
-    });
+    const context = await browser.newContext(playContext(viewport, verify.REVIEW_PHONE_USER_AGENT));
     readTransfer = watchTransfer(context);
     await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
     await context.addInitScript(installPlayTrace, stall * 1000);
