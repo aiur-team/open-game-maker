@@ -22,7 +22,8 @@ import { createApp } from './app/app.js';
 import { aiurEndpoint, aiurFleet, every, startAiurLoops } from './app/aiur-loops.js';
 import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
-import { API_HOST, loadApiEnv } from './app/env.js';
+import { identitySyncConfig, loadApiEnv } from './app/env.js';
+import { roomsConfig } from './app/rooms-env.js';
 import { createAppEvents } from './app/events.js';
 import { createRegistry } from './app/registry.js';
 import { scanRoutes } from './app/routes-scan.js';
@@ -119,13 +120,13 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
+    ...identitySyncConfig(env),
     artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
     publicOrigin: env.OGM_PUBLIC_ORIGIN,
-    roomsInternalUrl: env.OGM_ROOMS_INTERNAL_URL,
-    roomsInternalSecret: env.OGM_ROOMS_INTERNAL_SECRET,
+    ...roomsConfig(env),
     roomGrantSecret: env.OGM_WS_TOKEN_SECRET,
     gamesOrigin: env.OGM_GAMES_ORIGIN,
     commitInternalUrl: env.OGM_COMMIT_INTERNAL_URL,
@@ -221,7 +222,6 @@ const reviewIssues = registerReviewIssues(deps.registry, env.OGM_INTAKE_GITHUB_T
 deps.registry.plannerBaseVerifier = plannerBaseVerifier(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.ticketJobResolver = ticketJobResolver(db);
 startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));
-
 const budgetDefaults = {
   dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
   creatorJobLimit: deps.config.creatorJobLimit,
@@ -434,25 +434,25 @@ await fleet
   .catch((error: unknown) =>
     log({ event: 'daemon_hooks_refresh_failed', reason: error instanceof Error ? error.name : 'unknown_error' }),
   );
-const server = createAdaptorServer({ fetch: app.fetch, hostname: API_HOST });
+const server = createAdaptorServer({ fetch: app.fetch, hostname: env.OGM_LISTEN_HOST });
 const publicServer = createAdaptorServer({
   fetch: publicFetch(app.fetch, deps.config.internalToken),
-  hostname: API_HOST,
+  hostname: env.OGM_LISTEN_HOST,
 });
 // 'listening' fires on a later tick, so these handlers registered after listen() still run.
 const mismatch = (listener: string) => (): never => {
   log({ event: 'socket_port_mismatch', listener });
   process.exit(1);
 };
-const socket = listenOn(server as Server, 'internal', env.OGM_API_PORT, API_HOST, {
+const socket = listenOn(server as Server, 'internal', env.OGM_API_PORT, env.OGM_LISTEN_HOST, {
   onMismatch: mismatch('listening'),
 });
-const publicSocket = listenOn(publicServer as Server, 'public', env.OGM_PUBLIC_API_PORT, API_HOST, {
+const publicSocket = listenOn(publicServer as Server, 'public', env.OGM_PUBLIC_API_PORT, env.OGM_LISTEN_HOST, {
   onMismatch: mismatch('public_listening'),
 });
 const logListening = (s: Server, event: string, socket: string) => () => {
   const port = (s.address() as AddressInfo | null)?.port;
-  log({ event, host: API_HOST, port, socket });
+  log({ event, host: env.OGM_LISTEN_HOST, port, socket });
 };
 server.once('listening', logListening(server as Server, 'listening', socket));
 publicServer.once('listening', logListening(publicServer as Server, 'public_listening', publicSocket));

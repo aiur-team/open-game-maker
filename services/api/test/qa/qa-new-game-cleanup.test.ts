@@ -67,14 +67,14 @@ describe('QA New Game cleanup', () => {
       });
     const remove = (jobs: string[] = [], tickets: Ticket[] = [], sessions: Session[] = []) =>
       app.request(path, { method: 'DELETE', headers, body: body(jobs, tickets, sessions) });
-    const reportPath = `/internal/qa/new-games/${game.id}`;
     expect((await app.request('/internal/qa/new-games')).status).toBe(401);
     expect(await (await app.request('/internal/qa/new-games', { headers })).json()).toEqual({
       games: [{ id: game.id }],
       instanceRepo: 'instance/games',
+      plannerChildrenParked: true,
     });
-    expect((await app.request(reportPath)).status).toBe(401);
-    expect(await (await app.request(reportPath, { headers })).json()).toMatchObject({
+    expect((await app.request(path)).status).toBe(401);
+    expect(await (await app.request(path, { headers })).json()).toMatchObject({
       game: { id: game.id, test: true },
     });
     expect((await app.request(path, { method: 'DELETE' })).status).toBe(401);
@@ -190,7 +190,7 @@ describe('QA New Game cleanup', () => {
         updatedAt: new Date().toISOString(),
       })
       .run();
-    expect(await (await app.request(reportPath, { headers })).json()).toMatchObject({ sessions: [session] });
+    expect(await (await app.request(path, { headers })).json()).toMatchObject({ sessions: [session] });
     expect((await remove([ticket.jobId], [ticket])).status).toBe(409);
     expect((await remove([ticket.jobId], [ticket], [session])).status).toBe(200);
     expect(

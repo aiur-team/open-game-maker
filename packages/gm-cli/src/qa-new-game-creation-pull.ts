@@ -1,6 +1,7 @@
 import type { GitHubRequest } from './qa-new-game-folder-github.js';
 import { qaFolderRemovals } from './qa-new-game-folder.js';
 import { sameQaRepo } from './qa-new-game-checks.js';
+import { verifyQaCreationLock } from './qa-new-game-lockfile.js';
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('invalid GitHub response');
@@ -67,13 +68,16 @@ export async function closeQaCreationPull(repo: string, folder: string, request:
       const file = object(value);
       return (
         typeof file.filename !== 'string' ||
-        !file.filename.startsWith(`${folder}/`) ||
+        (!file.filename.startsWith(`${folder}/`) && file.filename !== 'pnpm-lock.yaml') ||
         file.filename.split('/').some((part) => part === '' || part === '.' || part === '..') ||
-        file.status !== 'added'
+        file.status !== (file.filename === 'pnpm-lock.yaml' ? 'modified' : 'added') ||
+        typeof file.previous_filename === 'string'
       );
     })
   )
     throw new Error('QA creation pull diff is not confined to the game folder');
+  if (files.some((value) => object(value).filename === 'pnpm-lock.yaml'))
+    await verifyQaCreationLock(root, folder, head.sha, request);
   const refPath = `${root}/git/ref/heads/game/${slug}`;
   const ref = object(await request('GET', refPath));
   if (object(ref.object).sha !== head.sha) throw new Error('QA creation branch changed');

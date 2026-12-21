@@ -77,6 +77,8 @@ export const newGameLogoRequests = sqliteTable(
     generated: text('generated', { mode: 'json' }).$type<{
       hashes: Array<`sha256:${string}`>;
       source: string;
+      /** Parallel to `hashes`: each option's asset-provenance receipt and the broker's (core #3218). */
+      provenance?: Array<{ receipt: Record<string, unknown>; candidate: Record<string, unknown> | null } | undefined>;
     }>(),
   },
   (table) => [index('new_game_logo_requests_owner_created').on(table.ownerId, table.createdAt)],

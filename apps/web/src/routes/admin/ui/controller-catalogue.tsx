@@ -1,4 +1,5 @@
-import type { GameManifest } from '@ogm/contracts/browser';
+import type { ControllerLayout, GameManifest } from '@ogm/contracts/browser';
+import { useState } from 'react';
 
 import { ControllerEditor } from '../../../features/controller-editor/ControllerEditor';
 import type { Entry } from './catalogue';
@@ -43,20 +44,27 @@ const GOBLIN_CELLAR: GameManifest['inputs'] = {
 const phoneFrame = () =>
   window.innerWidth > window.innerHeight ? { width: 844, height: 390 } : { width: 390, height: 844 };
 
-export const CONTROLLER_ENTRY: Entry = {
-  id: 'controller-editor',
-  name: 'Controller editor',
-  status: 'use',
-  rule: 'Mock for review: the one editor for on-screen controls, planned for the game editor and the in-game Controls page. The host draws the controls; the editor only changes the config.',
-  importLine: "import { ControllerEditor } from '../features/controller-editor/ControllerEditor';",
-  exports: [],
-  material: 'glass',
-  demo: () => (
+function ControllerDemo() {
+  const [layout, setLayout] = useState<ControllerLayout>();
+  return (
     <ControllerEditor
       inputs={GOBLIN_CELLAR}
       frame={phoneFrame()}
       backdrop="/proto/art/goblin-play.webp"
+      value={layout}
+      onChange={setLayout}
       initialSelected="stick:aim"
     />
-  ),
+  );
+}
+
+export const CONTROLLER_ENTRY: Entry = {
+  id: 'controller-editor',
+  name: 'Controller editor',
+  status: 'use',
+  rule: 'The one editor for on-screen controls, on the in-game Controls page and planned for the game editor. It edits a controller layout (a preset set plus each control placed anywhere); the host draws it.',
+  importLine: "import { ControllerEditor } from '../features/controller-editor/ControllerEditor';",
+  exports: [],
+  material: 'glass',
+  demo: () => <ControllerDemo />,
 };

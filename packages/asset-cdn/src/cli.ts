@@ -2,6 +2,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { FRAME_FILE } from './frame.js';
 import { collectObjects, DEFAULT_GRACE_DAYS, readLedger, writeLedger } from './ledger.js';
 import { CdnPublishError, MANIFEST_FILE, referencedObjects, type PlanEntry } from './publish.js';
 import { reportLines, storageReport, type Pricing, type ProviderUsage } from './report.js';
@@ -55,13 +56,21 @@ export async function keptBuildObjects(
     } catch {
       throw new CdnPublishError('cache_plan_unreadable', id);
     }
-    const manifest = (
-      await readFile(join(path, MANIFEST_FILE), 'utf8').catch((error: unknown) => {
+    // The manifest key, then the frame ref, entry and runtime keys (#3324), one per line.
+    const recorded: string[] = [];
+    for (const file of [MANIFEST_FILE, FRAME_FILE]) {
+      const text = await readFile(join(path, file), 'utf8').catch((error: unknown) => {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
         throw error;
-      })
-    ).trim();
-    kept.set(id, [...referencedObjects(entries, path).map(({ key }) => key), ...(manifest ? [manifest] : [])]);
+      });
+      recorded.push(
+        ...text
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      );
+    }
+    kept.set(id, [...referencedObjects(entries, path).map(({ key }) => key), ...recorded]);
   }
   return { kept, inFlight };
 }

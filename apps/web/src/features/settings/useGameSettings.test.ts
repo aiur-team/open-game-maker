@@ -45,3 +45,32 @@ describe('per-game text size', () => {
     expect(loadGameSettings('blobs').textScale).toBe(1);
   });
 });
+
+/* #3402: a player's controller layout belongs to one game; Reset gives that game its own controls back. */
+describe('per-game controller layout', () => {
+  const layout = { version: 1 as const, portrait: { 'button:block': { x: 0.2, y: 0.2, size: 1.5 } } };
+
+  it('saves for this game only, and touch side changes never clear it', () => {
+    const { result } = renderHook(() => useGameSettings('blobs'));
+    act(() => result.current[1]({ controllerLayout: layout }));
+    act(() => result.current[1]({ touchSide: 'left' }));
+    expect(result.current[0].controllerLayout).toEqual(layout);
+    expect(loadGameSettings('blobs').controllerLayout).toEqual(layout);
+    expect(loadGameSettings('goblin-cellar').controllerLayout).toBeUndefined();
+  });
+
+  it('Reset removes the stored layout', () => {
+    const { result } = renderHook(() => useGameSettings('blobs'));
+    act(() => result.current[1]({ controllerLayout: layout }));
+    act(() => result.current[1]({ controllerLayout: undefined }));
+    expect(result.current[0].controllerLayout).toBeUndefined();
+    expect(localStorage.getItem('ogm.controller.blobs')).toBeNull();
+  });
+
+  it('a stored layout from a newer version or a broken one loads as the game’s own controls', () => {
+    localStorage.setItem('ogm.controller.blobs', JSON.stringify({ ...layout, version: 2 }));
+    expect(loadGameSettings('blobs').controllerLayout).toBeUndefined();
+    localStorage.setItem('ogm.controller.blobs', '{');
+    expect(loadGameSettings('blobs').controllerLayout).toBeUndefined();
+  });
+});

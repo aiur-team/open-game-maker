@@ -7,6 +7,7 @@ import { getAttachment, jobAttachments, readBlob, type AttachmentRow } from '../
 import { listSince, type ChatRow } from '../build-chat/store.js';
 import { listDesignDecisions } from '../design-decisions/store.js';
 import { gameLogoSelection } from './game-logos.js';
+import type { LogoProvenance } from './logo-provenance.js';
 
 // A New Game request's private context. The store is the app's own private storage — the jobs and scope-session rows,
 // the append-only chat table (voice transcripts land there as text), the scope revision history and the blob store —
@@ -19,7 +20,15 @@ export type NewGameContext = {
   spec: AgreedScope | null;
   revisions: { revision: number; agreedAt: string }[];
   designDecisions: DesignDecision[];
-  logo?: { id: string; name: string; mime: 'image/png'; aiGenerated: true; source: string };
+  /** `provenance` (core #3218): the adopted bytes' receipt for `gm assets register --receipt`, and the broker's. */
+  logo?: {
+    id: string;
+    name: string;
+    mime: 'image/png';
+    aiGenerated: true;
+    source: string;
+    provenance?: LogoProvenance;
+  };
   logoStatus?: 'pending' | 'failed';
   messages: {
     id: string;
@@ -68,6 +77,7 @@ export async function newGameContext(deps: AppDeps, requestId: string) {
     mime: 'image/png',
     aiGenerated: true,
     source: selected.source,
+    ...(selected.provenance ? { provenance: selected.provenance } : {}),
   };
   const parent = db
     .select({ repo: schema.jobTickets.repo, number: schema.jobTickets.issueNumber })

@@ -29,6 +29,8 @@ describe('QA game cleanup target safety', () => {
       checkTickets: vi.fn(),
       closeParent: vi.fn(),
       closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
       closeCreationPull: vi.fn(),
       closeScopePulls: vi.fn(),
       noOpenIssues: vi.fn(),
@@ -73,6 +75,8 @@ describe('QA game cleanup target safety', () => {
       checkTickets: vi.fn(),
       closeParent: vi.fn(),
       closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
       closeCreationPull: vi.fn(),
       closeScopePulls: vi.fn(),
       noOpenIssues: vi.fn(),
@@ -119,6 +123,8 @@ describe('QA game cleanup ordering', () => {
         calls.push('parent');
       }),
       closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
       closeCreationPull: vi.fn(async () => {
         calls.push('creation');
       }),

@@ -21,7 +21,14 @@ export type LockRights = LockEntry['rights'];
 export type LibrarySourceFile = { path: string; absolute: string; sha256: string };
 export type LockEntryRefusal = {
   code: 'rights';
-  rule: 'unknown-id' | 'missing-file' | 'missing-license-metadata' | 'needs-in-game' | 'quarantined' | 'rejected';
+  rule:
+    | 'unknown-id'
+    | 'missing-file'
+    | 'missing-license-metadata'
+    | 'needs-in-game'
+    | 'quarantined'
+    | 'rejected'
+    | 'provenance';
   id: string;
   detail: string;
 };
@@ -148,6 +155,12 @@ export async function librarySources(
       };
     }
     files.push({ path: sourceFile.path, absolute: realSource, sha256: await sha256File(realSource) });
+  }
+  /* A promoted agent-made asset (#3220) is reusable only while its record, grant and sources still verify. */
+  if (card.generated?.method === 'receipt') {
+    const { catalogueReuseRefusal } = await import('./catalogue-reuse.js');
+    const detail = await catalogueReuseRefusal(assetsRoot, card, collection, files[0]!.sha256);
+    if (detail) return { files: [], refusal: { code: 'rights', rule: 'provenance', id: card.id, detail } };
   }
   return { files };
 }

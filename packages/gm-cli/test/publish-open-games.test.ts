@@ -19,6 +19,22 @@ const baselineGames = ['blobs', 'goblin-cellar', 'house-of-loki', 'restorebound'
 // Exercise the technical profile false positive without importing account data into CI.
 const fixtureProfile = { name: 'Browser Profile', email: 'profile@example.invalid', addedBy: null, qaEmail: null };
 
+// Core CI has no host asset library; the merge host decides these when it verifies staging.
+const hostLibraryReasons = [
+  /^(?:host )?asset library verification is unavailable$/u,
+  /^asset inventory manifest is missing$/u,
+  /: source rights cannot be verified for t[12]:/u,
+  /: (?:the asset library cannot verify|.* has an ingredient the asset library cannot verify)/u,
+  /: rights grants are unavailable on this host/u,
+];
+
+function hostIndependent(verdict: BoundaryVerdict): BoundaryVerdict {
+  const reasons = verdict.reasons.filter(
+    ({ code, detail }) => code !== 'rights' || !hostLibraryReasons.some((pattern) => pattern.test(detail)),
+  );
+  return { allowed: reasons.length === 0, reasons };
+}
+
 function rightsDiagnostic(detail: string): string {
   if (detail === 'asset inventory manifest is missing') return 'inventory missing';
   if (detail.startsWith('asset inventory manifest is invalid')) return 'inventory invalid';
@@ -124,6 +140,30 @@ it('reports all findings while redacting private paths and free-text details fro
   expect(categories).not.toContain(path);
 });
 
+it('drops only host-library rights findings from the CI release verdict', () => {
+  const id = 't3:game/design/ui/assets/coin';
+  const hostOnly: BoundaryVerdict['reasons'] = [
+    { code: 'rights', path: 'assets.inventory.json', detail: 'asset inventory manifest is missing' },
+    { code: 'rights', path: 'design/ui/assets/coin.png', detail: 'asset library verification is unavailable' },
+    { code: 'rights', path: 'assets.inventory.json', detail: 'host asset library verification is unavailable' },
+    { code: 'rights', detail: `${id}: source rights cannot be verified for t1:pack/coin@2.0` },
+    { code: 'rights', detail: `${id}: the asset library cannot verify t1:pack/coin@2.0. Try: re-register` },
+    { code: 'rights', detail: `${id}: ${id} has an ingredient the asset library cannot verify: t1:pack/base@1.0` },
+    { code: 'rights', detail: `${id}: rights grants are unavailable on this host. Try: ask a reviewer` },
+  ];
+  expect(hostIndependent({ allowed: false, reasons: hostOnly })).toEqual({ allowed: true, reasons: [] });
+  const kept: BoundaryVerdict['reasons'] = [
+    { code: 'rights', detail: `${id}: source rights cannot be verified for t3:game/unknown` },
+    { code: 'rights', path: 'design/ui/assets/coin.png', detail: 'library assets must be referenced, not vendored' },
+    { code: 'rights', path: 'assets.inventory.json', detail: 'asset inventory mismatch with the host library' },
+    { code: 'secret', path: 'src/a.ts', detail: 'asset library verification is unavailable' },
+  ];
+  expect(hostIndependent({ allowed: false, reasons: [...hostOnly, ...kept] })).toEqual({
+    allowed: false,
+    reasons: kept,
+  });
+});
+
 it('only exempts named games from rights-only CI findings', () => {
   const rights: BoundaryVerdict = { allowed: false, reasons: [{ code: 'rights', detail: 'inventory missing' }] };
   const mixed: BoundaryVerdict = {
@@ -173,19 +213,16 @@ it.skipIf(!gameCheckout)(
       ]);
       const cli = localResult.status === 'fulfilled' ? localResult.value : undefined;
       const release = hostedResult.status === 'fulfilled' ? hostedResult.value : undefined;
-      const hostIndependentReasons = release?.reasons.filter(
-        ({ detail }) => detail !== 'host asset library verification is unavailable',
-      );
-      const hostIndependentRelease = hostIndependentReasons && {
-        allowed: hostIndependentReasons.length === 0,
-        reasons: hostIndependentReasons,
-      };
+      const hostIndependentRelease = release && hostIndependent(release);
       const cliLegacy = cli && legacyPublishRightsIssue(repository, slug, `games/${slug}`, cli);
       const releaseLegacy =
         hostIndependentRelease && legacyPublishRightsIssue(repository, slug, `games/${slug}`, hostIndependentRelease);
       results.push(
         ...report(`${slug} CLI source`, cli, undefined, cliLegacy),
         ...report(`${slug} hosted`, release, undefined, releaseLegacy),
+        `${slug} hosted without host-library findings: ${
+          hostIndependentRelease ? `${hostIndependentRelease.reasons.length} findings` : 'no verdict'
+        }`,
       );
       blocked ||= compatibilityBlocked(
         repository,
