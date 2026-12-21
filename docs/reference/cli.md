@@ -188,6 +188,9 @@ For a review relay, add `--require-session` to verify that the private storage s
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
+`gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
+jobs or tickets with the isolated QA configuration. `game` opens Ask for a change from a published QA game's play menu.
+See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 

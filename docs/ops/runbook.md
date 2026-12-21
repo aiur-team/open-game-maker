@@ -1021,12 +1021,14 @@ read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work 
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
 ```
 
-The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
-in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
+the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
+main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
 issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
 or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
