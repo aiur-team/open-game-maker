@@ -20,4 +20,10 @@ export const publicApiNames = [
     prod: true,
     doc: 'asset origin the proxied public app reads game bytes, media and blobs from (same as VITE_ASSET_ORIGIN)',
   },
+  {
+    name: 'OGM_ROOMS_PUBLIC_URL',
+    unit: 'api',
+    kind: 'url',
+    doc: 'rooms URL clients connect to, e.g. the Railway rooms domain (unset: <OGM_PUBLIC_ORIGIN>/ws/rooms via Funnel)',
+  },
 ] as const;

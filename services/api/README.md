@@ -27,7 +27,7 @@ On Railway (#3320) the prod role runs from `services/api/Dockerfile` with `servi
 config file path to it). The image sets `OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT`
 (8080) and keeps `OGM_API_PORT` private, reached by rooms at `http://api.railway.internal:<OGM_API_PORT>`. Mount a volume
 at `/data` (`OGM_DATA_DIR`; the blob root and VAPID key live there too) and set `OGM_ROOMS_INTERNAL_URL` to
-`http://rooms.railway.internal:8080`. The image starts as root only to hand the `/data` mount to `node`, then runs the
+`http://rooms.railway.internal:8080`, and `OGM_ROOMS_PUBLIC_URL` to the rooms service's public `wss://` domain. The image starts as root only to hand the `/data` mount to `node`, then runs the
 API as `node`. The public listener 404s every `/internal/*` path, so the studio's calls to prod (`/internal/promotions`,
 `/internal/sync/identities`, #3321/#3322) go to the private listener: give the API service a second Railway domain
 whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` checks `x-ogm-internal` against
