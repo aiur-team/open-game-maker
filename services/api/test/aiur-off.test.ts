@@ -88,6 +88,36 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     expect([view.status, await view.json()]).toEqual([200, { value: null, options: null, source: 'off' }]);
   });
 
+  it('a game with tickets has an empty build order while aiur is off', async () => {
+    const deps = offDeps();
+    const tracker = vi.fn(async () => ({
+      stale: false,
+      tickets: [
+        {
+          ticket: '12',
+          title: 'Bigger blobs',
+          labels: ['game:blobs', 'agent:todo'],
+          closedAt: null,
+          updatedAt: AT,
+          outcome: '',
+          url: 'https://github.com/fixture/blobs/issues/12',
+        },
+      ],
+    }));
+    deps.registry.trackerTickets = tracker;
+    const { app } = await makeApp(deps);
+    const url = `/api/v1/games/${ids.game}/build-order`;
+    expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(403);
+    const response = await app.request(url, { headers: asUser(ids.owner) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ features: [], source: 'off' });
+    const detail = await app.request(`${url}/blobs`, { headers: asUser(ids.owner) });
+    expect([detail.status, await detail.json()]).toEqual([404, { error: 'build_order_not_found' }]);
+    expect(tracker).not.toHaveBeenCalled();
+    expect(deps.aiurClientForGame).not.toHaveBeenCalled();
+  });
+
   // The workers list mixes the tracker (GitHub) half with the aiur half: the aiur half is absent, not an outage.
   it("a game's workers keep the tracker half and mark the aiur half off", async () => {
     const deps = offDeps();
