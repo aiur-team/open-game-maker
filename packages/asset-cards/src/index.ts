@@ -154,6 +154,15 @@ export { warmAtlasCounts } from './atlas-counts.js';
 export { isVerifiedAssetSources, verifiedAssetSources } from './verified-sources.js';
 export { verifiedProvenanceSources, type PinnedSource } from './provenance-sources.js';
 export {
+  CATALOGUE_PROVENANCE_SCHEMA,
+  CATALOGUE_RECORD_FILE,
+  catalogueFindings,
+  catalogueProvenanceSchema,
+  catalogueReuseRefusal,
+  rightsExceed,
+  type CatalogueProvenance,
+} from './catalogue-reuse.js';
+export {
   PROVENANCE_GRANTS_DIR,
   provenanceGrantsPath,
   readProvenanceGrants,

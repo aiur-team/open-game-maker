@@ -45,3 +45,19 @@ A recolour of one file inside a pack card, with a style reference:
   or this game's `t3:` lock id; `pin` is the card file's or lock entry's sha256; `member` names a non-primary card file.
 - Set `"lineage": "unresolved"` when a material input is unknown; optional `rights_evidence` is an opaque ref, and
   `license` declares a supported licence for an original.
+
+## Catalogue an approved asset for other games
+
+When the creator approves an agent-made asset for reuse, ask an instance rights reviewer to add `catalogue` to its
+grant, then run in its game folder:
+
+`gm assets promote <t3-id> --cards <dir> --verdict "<creator's exact words>" --ticket <n>`
+
+`<dir>` holds `collection.card.json` (`t1:<set>@<version>`, the reviewed licence, rights and credit) and
+`asset.card.json` (`t1:<set>/<slug>@<version>`, kind matching the receipt, title, description). Promotion refuses
+unless the record verifies for `catalogue` (bytes, digest, pins, source rights, grant), every input is a library card,
+the raw file is redistributable, and the card's licence, rights, credit and AI flag match the record. It writes the file,
+the record (`provenance.json`) and the card under `sets/<set>/`; the card keeps the AI flag and never the prompt.
+
+Another game adopts it with `gm assets use t1:<set>/<slug>@<version>`, which locks the same SHA-256, rights and AI
+flag. Each use re-checks the record: changed library bytes, a revoked source or a withdrawn `catalogue` grant refuse it.

@@ -1176,6 +1176,7 @@ gm assets used-in [<id>] [--games-dir <dir>] [--write] [--json]
 gm assets vendor <id...>
 gm assets register <path> --made-by-agent [--from <id>...] --game <id>
 gm assets register <path> --receipt <file> [--vendored] [--license <id>] [--dry-run] --game <id>
+gm assets promote <t3-id> --cards <dir> --verdict <quote> --ticket <n>
 ```
 
 `gm assets use` normally records library references in `assets.lock.json` without copying bytes into the game repo.
@@ -1248,6 +1249,14 @@ with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, pri
 draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
 `provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
 and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
+
+`gm assets promote` catalogues an approved agent-made lock entry for reuse by other games. Run it in the source
+game folder. The record must verify for the `catalogue` operation against a grant for that folder, every receipt input
+must be a library card, and the effective rights must allow in-game use and some redistribution. The card templates in
+`--cards` must name a generated set (`t1:<set>@<version>`, `t1:<set>/<slug>@<version>`) whose licence, rights, credit
+and AI flag match the record. It copies the verified bytes, writes the record as `provenance.json` and links a card with
+`generated.method: receipt`. `gm assets use` and the editor's library lock re-check that record on every use and
+refuse changed library bytes, revoked sources and withdrawn grants.
 
 A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
 `--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset

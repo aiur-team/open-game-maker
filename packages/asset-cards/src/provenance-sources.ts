@@ -28,7 +28,7 @@ const recipeLineage = z.looseObject({
   reference_card_ids: z.array(z.string().min(1)),
 });
 
-async function readBounded(root: string, path: string): Promise<string> {
+export async function readBounded(root: string, path: string): Promise<string> {
   const base = await realpath(root);
   const target = await realpath(resolve(base, path));
   if (!target.startsWith(`${base}${sep}`)) throw new Error(`file escapes recipe directory: ${path}`);
