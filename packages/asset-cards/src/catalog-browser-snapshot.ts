@@ -24,10 +24,15 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 
 /** Saved summaries cover the root, each top-level group and each group's children (`visual/lowpoly`). */
 export const BROWSER_PATH_DEPTH = '2';
+const BROWSER_SAMPLE_VERSION = '1';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so second-level pages stop scanning. */
 export function currentBrowserPaths(meta: Record<string, string | undefined>): boolean {
-  return Boolean(meta.browserPaths) && meta.browserPathDepth === BROWSER_PATH_DEPTH;
+  return (
+    Boolean(meta.browserPaths) &&
+    meta.browserPathDepth === BROWSER_PATH_DEPTH &&
+    meta.browserSampleVersion === BROWSER_SAMPLE_VERSION
+  );
 }
 
 /** Precompute the ordinary rows in browse order; Atlas remains live and is merged at request time. */
@@ -119,7 +124,11 @@ export function buildBrowserPaths(
 
 /** The snapshot meta entries for the saved summaries and the depth they cover. */
 export function browserPathsMeta(db: DatabaseSync, assets: readonly CatalogAsset[], packs: readonly CatalogPack[]) {
-  return { browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)), browserPathDepth: BROWSER_PATH_DEPTH };
+  return {
+    browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)),
+    browserPathDepth: BROWSER_PATH_DEPTH,
+    browserSampleVersion: BROWSER_SAMPLE_VERSION,
+  };
 }
 
 /** Only queries whose filters are represented by the saved summary may skip the row scan. */

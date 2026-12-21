@@ -94,7 +94,7 @@ export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snaps
 export type PublishedCatalog = CatalogIndex & {
   snapshot: {
     asset(id: string): CatalogAsset | undefined;
-    rows(pack?: string, offset?: number): Iterable<{ asset: CatalogAsset; full(): CatalogAsset }>;
+    rows(pack?: string, offset?: number, order?: 'browse'): Iterable<{ asset: CatalogAsset; full(): CatalogAsset }>;
     isCurrent(): boolean;
     media(id: string): RecoveredMedia | undefined;
     scope: Scope;
@@ -428,16 +428,14 @@ function openCatalogPublication(root: string) {
           const parsed = JSON.parse(row.lean) as Row;
           return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
         },
-        *rows(pack?: string, offset = 0) {
+        *rows(pack?: string, offset = 0, order?: 'browse') {
           // Separate statements let concurrent taxonomy requests yield between batches.
-          const rows =
-            pack === undefined
-              ? connection
-                  .prepare('SELECT position, lean FROM rows ORDER BY position LIMIT -1 OFFSET ?')
-                  .iterate(offset)
-              : connection
-                  .prepare('SELECT position, lean FROM rows WHERE pack = ? ORDER BY position LIMIT -1 OFFSET ?')
-                  .iterate(pack, offset);
+          const conditions = [pack === undefined ? '' : 'pack = ?', order ? 'browse > 0' : ''].filter(Boolean);
+          const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
+          const ordering = order ? 'collection, status DESC, position' : 'position';
+          const rows = connection
+            .prepare(`SELECT position, lean FROM rows${where} ORDER BY ${ordering} LIMIT -1 OFFSET ?`)
+            .iterate(...(pack === undefined ? [] : [pack]), offset);
           for (const { position, lean } of rows as Iterable<{ position: number; lean: string }>) {
             const parsed = JSON.parse(lean) as Row;
             yield {

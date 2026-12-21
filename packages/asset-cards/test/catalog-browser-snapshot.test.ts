@@ -13,6 +13,7 @@ import {
   loadCatalog,
   loadIndex,
   openPublishedCatalog,
+  searchCatalogPage,
   searchCatalogue,
   writeCatalogSnapshot,
   type CatalogQuery,
@@ -84,6 +85,13 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   expect(isCatalogSnapshotPublished(root)).toBe(false);
   await refreshCatalogSnapshot(root, 0);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
+  const oldSamples = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  oldSamples.prepare("DELETE FROM meta WHERE key = 'browserSampleVersion'").run();
+  oldSamples.close();
+  expect(openPublishedCatalog(root)).toBeDefined();
+  expect(isCatalogSnapshotPublished(root)).toBe(false);
+  await refreshCatalogSnapshot(root, 0);
+  expect(isCatalogSnapshotPublished(root)).toBe(true);
   const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
   db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
   db.close();
@@ -101,6 +109,47 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   }
   await refreshCatalogSnapshot(root, 0);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
+});
+
+it('selects source-only raster samples in live, saved and scanned browser categories', async () => {
+  const { root, cards, catalogue, model } = await fixture();
+  const pack = { ...model.pack, id: 'source-only-pack', title: 'Source-only pack' };
+  catalogue.assets.push(
+    { ...model, id: 'source-model', pack, style: 'pixel-art', previews: { source: '/model/source' } },
+    {
+      ...model,
+      id: 'source-sprite',
+      pack,
+      style: 'pixel-art',
+      kind: 'sprite',
+      type: 'character',
+      previews: { source: '/sprite/source' },
+    },
+    {
+      ...model,
+      id: 'source-recovered-tile',
+      pack,
+      style: 'pixel-art',
+      kind: 'tile',
+      type: 'terrain',
+      unindexed: true,
+      previews: { source: '/recovered/source' },
+    },
+  );
+  const query: CatalogQuery = { browse: { path: ['visual', 'pixel'], mode: 'categories' } };
+  const sampleIds = (page: ReturnType<typeof searchCatalogPage>) =>
+    page.browser?.categories
+      .find(({ id }) => id === pack.id)
+      ?.samples.map(({ id }) => id)
+      .sort();
+  const expected = ['source-recovered-tile', 'source-sprite'];
+  expect(sampleIds(searchCatalogPage(catalogue, query, 48))).toEqual(expected);
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  expect(sampleIds(await openPublishedCatalog(root)!.snapshot.search(query, 48))).toEqual(expected);
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  db.close();
+  expect(sampleIds(await openPublishedCatalog(root)!.snapshot.search(query, 48))).toEqual(expected);
 });
 
 it('serves root, first- and second-level categories without rereading every snapshot row', async () => {

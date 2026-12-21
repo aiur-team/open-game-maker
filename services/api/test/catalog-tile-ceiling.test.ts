@@ -106,6 +106,14 @@ it('tiles a 2D card that has only its source, and never sends or redirects to th
   try {
     const url = (await f.browse(['sprite'])).find(({ id }) => id === SPRITE)!.previews.thumb!;
     expect(url).toMatch(/\/media\/tile\?pixel=1$/);
+    const categories = await f.app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...asUser('tile'), 'content-type': 'application/json' },
+      body: JSON.stringify({ path: [], allowed: { ids: [SPRITE], packs: [], excluded: [] } }),
+    });
+    expect(categories.status).toBe(200);
+    const { categories: groups } = await categories.json();
+    expect(groups[0].samples).toEqual([expect.objectContaining({ id: SPRITE, previews: { thumb: url } })]);
     const tile = await f.app.request(url, { headers: asUser('tile') });
     expect(tile.status).toBe(200);
     expect(tile.headers.get('content-type')).toBe('image/webp');

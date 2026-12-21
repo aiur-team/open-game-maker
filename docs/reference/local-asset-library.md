@@ -361,6 +361,8 @@ To use a capture from an owned game or scene, put the still in `private/catalogu
 
 Run `gm packs thumbnails --json` after changing the registry. A usable scene takes precedence over the 2×2 grid of representative previews selected by tag coverage. The report names nodes whose assets have no usable image.
 
+To pre-generate the individual representative tiles used by the visual and animation browser, run `node services/api/dist/catalog/warm-browser-thumbnails.js <assets-root>` on the asset host through the heavy slice after rebuilding the catalogue index. It uses the same browser sample selection and private 30 KB tile cache as the API, and reports category paths and packs whose representative artwork could not be generated. Add `--cache-root <staging-root>` to generate the same cache entries in a separate private staging directory while reading the original library in place.
+
 ## Pinned tier-2 mirrors
 
 List the approved git and npm mirrors, including their reviewed pins and licence mode:
