@@ -257,7 +257,7 @@ export const command: GmCommand = {
         });
         continue;
       }
-      if (flags.refresh === true && existing) {
+      if (flags.refresh === true && existing && card.generated?.method !== 'receipt') {
         accepted.push({ card, files: [], existing, familyException, credit: metadata.credit, destinationRoot: null });
         continue;
       }
