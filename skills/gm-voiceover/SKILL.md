@@ -33,13 +33,11 @@ Samples go through the media broker, the same route as image mocks:
 - Generate no full set until the creator picks. Then generate every line with the same voice id, model and settings,
   one broker call per line, and keep the broker record beside each file. Store each line with its text and voice
   settings; regenerate it only when its text or voice changes (spec v0.4).
-- Mark every generated line AI-generated in its metadata, and register it with `gm assets register` so it reaches the
-  lock and the build. Never send private or unconsented reference audio to the broker.
-- Write the line's receipt from the final file (after any re-encode or trim) and the broker record beside it:
-  `gm assets audio-receipt <line.wav> --voice-record <id>.json --out <r.json>`, then
-  `gm assets register <line.wav> --receipt <r.json>`. It keeps provider, model, voice id and AI flag, and refers to the
-  line only as `voice-line:<id>`. A local Chatterbox draft uses `--origin generated --provider local --model
-  chatterbox-nano --rights <consent ref>`; a line with no voice or consent evidence registers unresolved (draft only).
+- Never send private or unconsented reference audio to the broker. Register every line from its final file (after any
+  re-encode) and the broker record beside it, which keeps provider, model, voice id and the AI flag but not the text:
+  `gm assets audio-receipt <line.wav> --voice-record <id>.json --out <r.json>`, then `gm assets register <line.wav>
+  --receipt <r.json>`. A local draft: `--origin generated --provider local --model chatterbox-nano --rights <consent
+  ref>` ([audio receipts](../gm-assets/references/hand-built-receipt.md)). No voice or consent evidence: draft only.
 
 ## Writing lines
 
