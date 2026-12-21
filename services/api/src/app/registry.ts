@@ -19,26 +19,16 @@ export type TicketJob = {
 };
 export type TicketJobResolver = (repo: string, identifier: string) => Promise<TicketJob | null>;
 export type RepoProvisioner = {
-  // A game is a folder in its assigned repository: `path` is `games/<slug>`.
+  // A new game is a folder in the instance repository: `path` is `games/<slug>`.
   provision(game: {
     id: string;
     title: string;
     slug: string;
     visibility: 'public' | 'private';
-    repository?: { owner: string; name: string };
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
+// A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
 export type DraftScopeAssistant = {
-  create(input: {
-    draftId: string;
-    choices: import('@ogm/contracts').ScopeChoices;
-    hardCapMicroUsd: number;
-    offerQuickReplies?: boolean;
-    beforeDispatch?: () => void;
-  }): Promise<{
-    repo: string;
-    ticket: string;
-  }>;
   close(input: { repo: string; ticket?: string; draftId: string }): Promise<void>;
   usageAvailable?(input: { repo: string; ticket: string }): Promise<boolean>;
   transcript(input: {
@@ -65,6 +55,8 @@ export type ChatJob = {
   kind: JobKind;
   state: JobState;
   aiur: { daemonSlug: string; ticket: string } | null;
+  // Set when the work runner filed the job's ticket (#3432): its messages go there instead of to a daemon.
+  work?: import('@ogm/contracts').WorkRef;
 };
 export interface ChatJobDirectory {
   get(jobId: string): Promise<ChatJob | null>;
@@ -88,6 +80,10 @@ export type UserDirectory = {
 };
 export interface IssueStateWriter {
   close?(repo: string, issue: number): Promise<void>;
+  create?(
+    repo: string,
+    issue: { title: string; body: string; labels: string[] },
+  ): Promise<{ number: number; url: string }>;
   findByMarkers?(repo: string, jobId: string, key: string): Promise<{ number: number } | null>;
   setStateLabel(repo: string, issue: number, state: 'cancelled', prefix?: string): Promise<void>;
 }
@@ -99,6 +95,8 @@ export interface Registry {
   principalResolvers: Resolver[];
   gameResolver: GameResolver | null;
   repoProvisioner: RepoProvisioner | null;
+  // Pauses between New Game provisioning retries; tests shorten them.
+  creationRetryDelaysMs: number[] | null;
   draftScopeAssistant: DraftScopeAssistant | null;
   githubInstallations: GitHubInstallationLookup | null;
   mailSender: MailSender | null;
@@ -127,7 +125,7 @@ export interface Registry {
     | ((
         repo: { owner: string; name: string },
         id: string,
-        options?: { fresh?: boolean },
+        options?: { fresh?: boolean; includeClosed?: boolean },
       ) => Promise<import('../worker-progress/tracker.js').TrackerTicket | null>)
     | null;
   ticketConversation:
@@ -136,14 +134,17 @@ export interface Registry {
         ticket: string,
         slugs: string[],
         owned: boolean,
-      ) => Promise<{ text: string; at?: string }[]>)
+      ) => Promise<{ id?: string; text: string; at?: string }[]>)
     | null;
   plannerBaseVerifier: import('../previews/planner-base.js').PlannerBaseVerifier | null;
   issueStateWriter: IssueStateWriter | null;
+  // The GitHub label queue that replaces aiur dispatch until V1 (#3428); null when `OGM_WORK_RUNNER=aiur`.
+  workRunner: import('@ogm/contracts').WorkRunner | null;
   // Swaps a ticket's `phase:`/`model:` labels when the creator approves its rung from a review card (#1124).
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
+  reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
   // Provider readings for Energy (#1217); null leaves them out (tests, or no host to read).
   energyReadings: import('../energy/providers.js').ProviderReadings | null;
   // The production deploy log `deploy.sh` appends to (#1219); null leaves Netlify unknown.
@@ -155,6 +156,7 @@ export function createRegistry(): Registry {
     principalResolvers: [],
     gameResolver: null,
     repoProvisioner: null,
+    creationRetryDelaysMs: null,
     draftScopeAssistant: null,
     githubInstallations: null,
     mailSender: null,
@@ -172,9 +174,11 @@ export function createRegistry(): Registry {
     ticketConversation: null,
     plannerBaseVerifier: null,
     issueStateWriter: null,
+    workRunner: null,
     fidelityWriter: null,
     reviewHold: null,
     reviewLabels: null,
+    reviewProofRequired: null,
     energyReadings: null,
     energyNetlifyLog: null,
   };

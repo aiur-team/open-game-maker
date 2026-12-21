@@ -2,6 +2,8 @@ import { mountTextEntry } from '@gm/host';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  GlassBoardButton,
+  GlassBoardInput,
   GlassButton,
   GlassCheckbox,
   GlassField,
@@ -85,6 +87,22 @@ export const FORMS_COLLECTION: Collection = {
       ),
     },
     {
+      id: 'glass-board-controls',
+      name: 'GlassBoardButton + GlassBoardInput',
+      status: 'use',
+      rule: 'Only for a screen ported 1:1 from a Claude Design board, inside a "g" board root (sign-in). Pass the board classes (go, lg, block, light). Everywhere else use GlassButton and GlassInput.',
+      importLine: lib('GlassBoardButton', 'GlassBoardInput'),
+      exports: ['GlassBoardButton', 'GlassBoardInput'],
+      material: 'glass',
+      demo: () => (
+        <div className="g rim" style={{ display: 'grid', gap: 12, padding: 16 }}>
+          <GlassBoardInput aria-label="Email" type="email" />
+          <GlassBoardButton className="btn go lg block">Send sign-in link</GlassBoardButton>
+          <GlassBoardButton className="btn lg block light">Use a passkey</GlassBoardButton>
+        </div>
+      ),
+    },
+    {
       id: 'glass-input-flat',
       name: 'GlassInput (flat)',
       status: 'use',
@@ -164,7 +182,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns.',
+      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets.',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
@@ -175,6 +193,7 @@ export const FORMS_COLLECTION: Collection = {
           <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
           <SegmentedDemo label="Catalogue selection" variant="catalogue" />
           <ActivityViewsDemo />
+          <ActivityViewsDemo touch />
           <BoardPageDemo />
         </div>
       ),

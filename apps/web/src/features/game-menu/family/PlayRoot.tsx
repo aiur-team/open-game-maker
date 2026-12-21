@@ -2,7 +2,7 @@ import { useState, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassOrb, GlassPlayButton } from '../../../components/glass';
+import { GlassButton, GlassEditButton, GlassOrb, GlassPlayButton } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { LeaveGameButton } from './LeaveGameButton';
 import { SoundBlock } from './Sound';
@@ -77,11 +77,7 @@ export function PlayRoot({
         >
           <Icon name={settings.mute ? 'volumeOff' : 'volume'} />
         </GlassOrb>
-        {onEdit ? (
-          <GlassOrb aria-label="Edit" disabled={editDisabled} onClick={onEdit}>
-            <Icon name="edit" />
-          </GlassOrb>
-        ) : null}
+        {onEdit ? <GlassEditButton disabled={editDisabled} onClick={onEdit} /> : null}
         {onBug ? (
           <GlassOrb aria-label="Report a bug" onClick={onBug}>
             <Icon name="bug" />

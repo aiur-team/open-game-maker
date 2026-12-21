@@ -3,11 +3,14 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 
 import type { ResolvedCard } from '@ogm/asset-cards';
 import { collectionParts, libraryRoot } from '@ogm/asset-cards/lock-entry';
+import { isAtlasSpriteId } from '@ogm/asset-cards/lookup';
 import { blobPath } from '@ogm/blob-store';
 import type { LockEntry } from '@ogm/contracts';
 
 import { resolveContainedPath } from './context.js';
 import { sha256File } from './lock.js';
+
+export { isLibraryVendor } from '@ogm/asset-cards/lookup';
 
 export type EntrySource = NonNullable<LockEntry['source']>;
 
@@ -45,9 +48,11 @@ export function repoPaths(entry: LockEntry, card?: ResolvedCard): string[] {
 
 function fixFor(entry: LockEntry, source: EntrySource): string {
   if (source === 'vendored') {
-    return entry.id.startsWith('t3:')
-      ? `gm assets register ${entry.path} --made-by-agent`
-      : `gm assets use ${entry.id} --vendor`;
+    if (entry.id.startsWith('t3:'))
+      return `restore game-owned file ${entry.path} or update its sha256 in assets.lock.json`;
+    if (isAtlasSpriteId(entry.id))
+      return 'replace the library-pack entry with a host reference or choose another asset; do not use Pixel Art Atlas rows';
+    return `replace the library-pack entry with a host reference (gm assets use ${entry.id}) or choose another asset`;
   }
   if (source === 'blob') return 'restore the instance blob store (OGM_BLOB_ROOT) from its backup';
   const { tier, slug } = collectionParts(entry.id);
@@ -58,7 +63,9 @@ async function containedFile(root: string, path: string): Promise<string | null>
   try {
     const real = await resolveContainedPath(root, resolve(root, path));
     return real !== null && (await stat(real)).isFile() ? real : null;
-  } catch {
+  } catch (error) {
+    if (['EACCES', 'EPERM', 'EIO', 'EMFILE', 'ENFILE'].includes((error as NodeJS.ErrnoException).code ?? ''))
+      throw error;
     return null;
   }
 }

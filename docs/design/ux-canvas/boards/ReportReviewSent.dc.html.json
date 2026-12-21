@@ -1,0 +1,14 @@
+{
+  "id": "ReportReviewSent.dc.html",
+  "order": 335872,
+  "board": {
+    "x": 0,
+    "y": 16674,
+    "w": 390,
+    "h": 844,
+    "title": "Bug report · needs info sent",
+    "page": "archive",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

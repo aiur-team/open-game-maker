@@ -9,6 +9,19 @@ A review card shows its Play button only after the API has run the link for 60 s
 - The `ogm-web-preview` service must be running current code. Restart it if `/games` on the preview returns 503.
 - A QA account's requests read earlier verdicts and never start a check.
 
+## Run the worker's review Play check
+
+On the API host, use a dedicated storage file with mode `0600` for the read-only platform QA session. The sign-in
+tool uses the configured QA origin, normally the tailnet preview. Use the exact review link on that origin.
+
+```sh
+ops/bin/ogm-qa-signin --role qa --out <qa-state>
+gm qa review-play '<review-url>' --storage-state <qa-state> --require-qa --json
+```
+
+The check requires the QA role and refreshes the dedicated storage file once if the session has expired. Use
+`--require-session` with an authorized editor's session for `/live/` links, which use editor-only routes.
+
 ## Check a pinned draft before sending it for review
 
 On the API host, run `gm qa preview-play '<pinned-review-url>'` with the exact

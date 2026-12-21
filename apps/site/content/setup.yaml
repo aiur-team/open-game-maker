@@ -108,7 +108,7 @@ steps:
           # Fill OGM_DATA_DIR=~/.local/share/ogm/data,
           # OGM_BLOB_ROOT=~/.local/share/ogm/blobs,
           # OGM_GAMES_ROOT=~/.local/share/ogm/games,
-          # and OGM_ASSETS_ROOT=~/games/open-game-maker-2000/assets-local.
+          # and OGM_ASSETS_ROOT=~/games/open-game-maker-2000/assets-local in api.env, intake.env, and ogm-commit.env.
         writes: [~/.config/ogm/env]
         check: ops/bin/ogm-status
         cites: [packages/config, .env.example, services/commit/ops/ogm-commit.env.example, ops/bin/ogm-status]
@@ -386,7 +386,7 @@ steps:
         check: curl --fail https://<tailnet-host>:8443/healthz from a phone off Wi-Fi
         cites: [ops/bin/ogm-ingress.sh, docs/ops/ingress.md]
       - kind: hand
-        text: Create the Netlify site on a custom app hostname and provision a separate API hostname on the same site. Record the site ID, configure the origins and cookie domain, build the town, and approve the manual deployment.
+        text: Create the Netlify site on a custom app hostname. Record the site ID, configure the API proxy and asset origins, build the town, and approve the manual deployment.
         command: |-
           # Write the Netlify site id to apps/web/.netlify-site-id.
           pnpm --filter @ogm/config exec ogm-env-init web
@@ -394,7 +394,7 @@ steps:
           # List any other domain the site answers on in OGM_APP_ALIAS_ORIGINS in web.env; deploy.sh 301s each to the app origin.
           # OGM_INSTANCE_ALL_ASSETS=1 is the generated instance default; licensed files stay gitignored and are staged only for this deploy.
           # Set VITE_GAMES_ORIGIN=https://<tailnet-host>:10000 in web.env; deploy.sh bakes it in and refuses without it.
-          # Set VITE_API_ORIGIN=https://<api-host> in web.env to match OGM_PUBLIC_API_ORIGIN in api.env. Configure OGM_AUTH_COOKIE_DOMAIN there too.
+          # Leave VITE_API_ORIGIN empty and set OGM_API_PROXY_ORIGIN and VITE_ASSET_ORIGIN=https://<tailnet-host>:8443 in web.env; set OGM_PUBLIC_ASSET_ORIGIN to the same value in api.env.
           # Optional: export OGM_DEPLOY_LOAD_SECONDS=<seconds> to override the 240-second title readiness window.
           # --dry-run fails on that load check; a real deploy runs it after the upload and reports a failure to $OGM_QA_ATTENTION.
           # Set OGM_APP_ORIGIN=<app-origin> in games.env so the games host allows the app as a frame ancestor.
@@ -403,7 +403,7 @@ steps:
           apps/web/tools/deploy.sh
         writes:
           [apps/web/.netlify-site-id, ~/.config/ogm/env/web.env, ~/.config/ogm/env/games.env, ~/.config/ogm/env/api.env]
-        check: <app-origin> plays Underground on the title and Camelot on Games/New Game, https://<api-host>/healthz answers, and a game opens on a phone
+        check: <app-origin> plays Underground on the title and Camelot on Games/New Game, <app-origin>/api/v1/me answers, and a game opens on a phone
         cites:
           [
             apps/web/tools/town.sh,

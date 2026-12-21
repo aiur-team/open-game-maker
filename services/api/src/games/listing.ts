@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, notExists, sql } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
+import { isImportedGame } from '../external-games/imported.js';
 import type { AppDeps } from '../app/types.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { releaseCheckPrefix } from '../releases/release-check-store.js';
+import { gameResponse, type GameRow } from './games.js';
 
 /* Every manifest `gm publish` stages. */
 const GAME_MANIFEST = 'assets.lock.json';
@@ -129,4 +131,9 @@ export function assertGameListable(
     live?.artifactPath,
     legacy?.artifactPath,
   );
+}
+
+/** A game as the library list shows it: its usual response plus whether it was imported (the card's Imported tag). */
+export function listedGameResponse(db: Db, game: GameRow) {
+  return { ...gameResponse(game, db), imported: isImportedGame(db, game) };
 }

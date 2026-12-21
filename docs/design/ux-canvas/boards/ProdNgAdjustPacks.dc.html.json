@@ -1,0 +1,14 @@
+{
+  "id": "ProdNgAdjustPacks.dc.html",
+  "order": 343040,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "6 Assets: a pack (prod)",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

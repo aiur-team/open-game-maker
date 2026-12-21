@@ -112,3 +112,26 @@ export function encodeSeatState(options: VisibilityOptions, envelope: SeatStateE
 
   return { messages, failures, oversized };
 }
+
+/**
+ * A `seat`-scope snapshot as the requester may receive it (D-N5-4). A game without `view` gets the raw slice it always
+ * got; with `view`, only the slice's owner can say what a recipient may have, and it says it through `view(requester)`.
+ * An answer computed any other way would be exactly the copy `view` removed.
+ */
+export function recoverySlice(
+  options: VisibilityOptions,
+  subject: number,
+  requester: number | undefined,
+  refuse: (message: string) => void,
+): Snapshot | undefined {
+  if (typeof options.hooks.view !== 'function') return options.hooks.capture?.({ seat: subject });
+  if (subject !== options.localSeat) {
+    refuse(`gm.net refused a seat ${subject} recovery answer: only its owner can filter it`);
+    return undefined;
+  }
+  if (requester === undefined) {
+    refuse('gm.net refused a seat recovery answer: the requesting seat is unknown, so it cannot be filtered');
+    return undefined;
+  }
+  return payloadFor(options, requester);
+}

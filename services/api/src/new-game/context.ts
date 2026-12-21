@@ -6,7 +6,7 @@ import type { AppDeps } from '../app/types.js';
 import { getAttachment, jobAttachments, readBlob, type AttachmentRow } from '../build-chat/attachments.js';
 import { listSince, type ChatRow } from '../build-chat/store.js';
 import { listDesignDecisions } from '../design-decisions/store.js';
-import { gameLogoSelection } from './logos.js';
+import { gameLogoSelection } from './game-logos.js';
 
 // A New Game request's private context. The store is the app's own private storage — the jobs and scope-session rows,
 // the append-only chat table (voice transcripts land there as text), the scope revision history and the blob store —

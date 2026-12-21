@@ -1,0 +1,13 @@
+{
+  "id": "ComposerCost.dc.html",
+  "order": 219136,
+  "board": {
+    "x": 7144,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Composer: cost estimate (#2622)",
+    "page": "edit",
+    "is_interactive": true
+  }
+}

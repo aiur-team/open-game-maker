@@ -11,9 +11,9 @@ const OUTCOMES = fileURLToPath(new URL('./references/tune-by-outcome.md', import
 const sdkExports = {
   ControlDecl: controlDeclSchema.shape,
   GameModule: { controls: 1 } satisfies Pick<Record<keyof GameModule<unknown, unknown>, 1>, 'controls'>,
-  GameInstance: { applyDesign: 1, editorAction: 1, editorArena: 1, screenToWorld: 1 } satisfies Pick<
+  GameInstance: { applyDesign: 1, editorAction: 1, editorArena: 1, screenToWorld: 1, liveEdit: 1 } satisfies Pick<
     Record<keyof GameInstance<unknown, unknown>, 1>,
-    'applyDesign' | 'editorAction' | 'editorArena' | 'screenToWorld'
+    'applyDesign' | 'editorAction' | 'editorArena' | 'screenToWorld' | 'liveEdit'
   >,
 };
 
@@ -30,6 +30,7 @@ describe('gm-editor-tuning skill', () => {
     expect(text).toContain('`manifest.controls`');
     expect(text).toContain('`ControlDecl`');
     expect(text).toContain('`GameInstance.applyDesign`');
+    expect(text).toContain('`GameInstance.liveEdit`');
     expect(text).toContain('`GameInstance.editorArena`');
     expect(text).toContain('`GameInstance.screenToWorld`');
     expect(text).toMatch(/description:.*arena placement and playtests/);

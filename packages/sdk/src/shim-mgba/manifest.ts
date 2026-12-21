@@ -1,5 +1,7 @@
 import type { ControlSet, GameManifest } from '@ogm/contracts';
 
+import type { RuntimeInputOptions } from '../core/runtime.js';
+
 /** The GBA keypad as OGM actions: ten buttons plus a stick the shim folds into the eight-way pad. */
 export const GBA_ACTIONS = {
   a: 'button',
@@ -15,7 +17,10 @@ export const GBA_ACTIONS = {
   move: 'stick',
 } as const satisfies GameManifest['inputs']['actions'];
 
-/** mGBA's default keyboard map (arrows, X/Z for A/B, A/S for L/R, Enter, Backspace). */
+/**
+ * The keyboard map: arrows, X/Z for A/B, A/S for L/R, Enter for A (confirm), Backspace for SELECT. START has no key:
+ * Esc alone opens the OGM menu, and closing that menu passes START to the game.
+ */
 export const GBA_CONTROL_BINDINGS: Record<string, string> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
@@ -25,7 +30,7 @@ export const GBA_CONTROL_BINDINGS: Record<string, string> = {
   KeyZ: 'b',
   KeyA: 'l',
   KeyS: 'r',
-  Enter: 'start',
+  Enter: 'a',
   Backspace: 'select',
 };
 
@@ -65,4 +70,13 @@ export function withGbaKeypad(manifest: GameManifest): GameManifest {
     },
     controlBindings: { ...GBA_CONTROL_BINDINGS, ...manifest.controlBindings },
   };
+}
+
+/** The game's keyboard input. With no OGM menu to open, Esc is the game's START. */
+export function gbaKeyboardInput(
+  bindings: GameManifest['controlBindings'],
+  hostMenu: boolean,
+): Pick<RuntimeInputOptions, 'escapeAsAction' | 'mapping'> {
+  const keyboard = { ...(hostMenu ? {} : { Escape: 'start' }), ...bindings };
+  return { escapeAsAction: !hostMenu, mapping: { keyboard, touch: 'tap', gamepad: {}, pointerLock: false } };
 }

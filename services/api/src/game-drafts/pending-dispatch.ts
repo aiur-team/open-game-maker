@@ -3,13 +3,6 @@ import { eq, like } from 'drizzle-orm';
 
 const prefix = 'draft-dispatch:';
 
-export function markPendingDispatch(db: Db, draftId: string, repo: string, ticket?: string, dispatching = false): void {
-  db.insert(schema.appMeta)
-    .values({ key: `${prefix}${draftId}`, value: JSON.stringify({ repo, ticket, dispatching }) })
-    .onConflictDoUpdate({ target: schema.appMeta.key, set: { value: JSON.stringify({ repo, ticket, dispatching }) } })
-    .run();
-}
-
 export function clearPendingDispatch(db: Db, draftId: string): void {
   db.delete(schema.appMeta)
     .where(eq(schema.appMeta.key, `${prefix}${draftId}`))

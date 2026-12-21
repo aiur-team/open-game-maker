@@ -13,6 +13,7 @@ import {
   loadMapIndex,
   writeMapIndex,
   writeMapLayouts,
+  writeMapProjection,
   loadMapLayout,
 } from '../src/maps.js';
 import { FIXTURE, libraryCopy } from './helpers.js';
@@ -169,6 +170,8 @@ describe('buildMapIndex', () => {
       secrets: null,
       flow: null,
     });
+    expect(built.maps.rows[1]?.search_text).toContain(vision.describe!.description);
+    expect(built.maps.rows[0]?.search_text).toBeUndefined();
     expect(built.hidden).toBe(1);
   });
 
@@ -202,6 +205,24 @@ describe('buildMapIndex', () => {
 });
 
 describe('the map index file', () => {
+  it('keeps the newer map scan and its graph when an earlier scan finishes late', async () => {
+    const root = libraryCopy();
+    const spec = JSON.parse(
+      readFileSync(
+        new URL('../../contracts/fixtures/cards/layout-profantasy-example-dungeon.json', import.meta.url),
+        'utf8',
+      ),
+    ) as MapLayoutSpec;
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    const newer = { ...spec, notes: 'Newer map graph' };
+    const later = buildMapIndex(indexOf([document]), [newer], 2_000).maps;
+    const earlier = buildMapIndex(indexOf([document]), [spec], 1_000).maps;
+    await writeMapProjection(root, later, [newer]);
+    await writeMapProjection(root, earlier, [spec]);
+    expect(await loadMapIndex(root)).toEqual(later);
+    expect(await loadMapLayout(root, document.id, spec.id)).toEqual(newer);
+  });
+
   it('caches the graph of the indexed source when another source shares its layout id', async () => {
     const root = libraryCopy();
     const file = new URL('../../contracts/fixtures/cards/layout-profantasy-example-dungeon.json', import.meta.url);

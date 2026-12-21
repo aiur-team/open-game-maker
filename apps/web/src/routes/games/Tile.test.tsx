@@ -49,6 +49,16 @@ it.each([false, true])('shows one centered fallback title with demo badge %s', (
   expect(container.querySelector('.game-cover-placeholder')).toHaveTextContent('The House of Loki');
   expect(container.querySelector('.game-tile-meta strong')).toBeNull();
 });
+// Imported games live in the ordinary library (#3403); the card alone says where the game came from.
+it.each([false, true])('tags an imported game on its card only when imported is %s', (imported) => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'The House of Loki', createdAt: '', imported };
+  const { container } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(container.querySelector('.game-imported-pill')?.textContent ?? null).toBe(imported ? 'Imported' : null);
+  expect(
+    screen.getByRole('button', { name: imported ? 'The House of Loki, Imported' : 'The House of Loki' }),
+  ).toBeVisible();
+});
+
 const curatedFixtures = () =>
   mergeShowcase(
     records.map((record) => ({
@@ -214,6 +224,26 @@ it('shows retained uncertain creates as failed setup instead of a dead game tile
   render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
   expect(screen.getByText('Setup failed')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Castle Game: Setup failed' })).toBeDisabled();
+});
+
+it('lets the owner tap a failed setup to continue creating it (#3515)', async () => {
+  const game = {
+    id: 'g-failed',
+    ownerId: 'o',
+    repo: null,
+    title: 'Castle Game',
+    createdAt: '',
+    creationStatus: 'failed' as const,
+  };
+  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => undefined));
+  vi.stubGlobal('fetch', fetch);
+  const onClick = vi.fn();
+  render(<Tile game={game} owned selected={false} tabIndex={0} onClick={onClick} onFocus={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Castle Game: Setup failed' }));
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/games/g-failed/resume');
+  expect(await screen.findByText('Creating…')).toBeVisible();
+  vi.unstubAllGlobals();
 });
 
 // #1312: a refreshed list pointed a card at a new build's logo and the card blanked until it loaded.

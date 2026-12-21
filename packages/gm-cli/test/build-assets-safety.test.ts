@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { loadCached } from '../src/commands/build/assets/cache.js';
+import { commitInventory, emptyLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const ONE_PIXEL_PNG = Buffer.from(
@@ -53,7 +54,6 @@ function writeImage(cwd: string): void {
   writeFileSync(join(cwd, 'assets/image.png'), ONE_PIXEL_PNG);
   writeImageLock(cwd);
 }
-
 describe('gm build assets safety boundaries', () => {
   it('keeps prerequisite failures machine-readable in --json mode', async () => {
     const cwd = tempDir('gm-build-json-check-');
@@ -67,13 +67,13 @@ describe('gm build assets safety boundaries', () => {
     expect(JSON.parse(result.out[0]!)).toMatchObject({ allowed: false });
   });
 
-  // A changed or missing file fails only its own asset, by id, with the command that fixes it.
+  // A changed or missing file fails only its own asset, by id, with a recovery action.
   it('reports a sha-mismatched file as that asset failure with its fix in --json mode', async () => {
     const cwd = tempDir('gm-build-json-sha-');
     mkdirSync(join(cwd, 'assets'), { recursive: true });
     writeFileSync(join(cwd, 'assets/image.png'), ONE_PIXEL_PNG);
     writeImageLock(cwd, 'assets/image.png', '0'.repeat(64));
-
+    await commitInventory(cwd, emptyLibrary());
     const result = await gm(['build', 'assets', '--json'], { cwd, env: {} });
 
     expect(result.code).toBe(1);
@@ -82,7 +82,7 @@ describe('gm build assets safety boundaries', () => {
       failures: [
         {
           id: 't3:fixture/image',
-          message: expect.stringContaining('sha256 does not match the lock. Try: gm assets register assets/image.png'),
+          message: expect.stringContaining('sha256 does not match the lock. Try: restore game-owned'),
         },
       ],
     });
@@ -94,7 +94,7 @@ describe('gm build assets safety boundaries', () => {
     mkdirSync(join(cwd, 'assets'), { recursive: true });
     writeFileSync(join(cwd, 'assets/unsupported.txt'), bytes);
     writeImageLock(cwd, 'assets/unsupported.txt', sha256(bytes));
-
+    await commitInventory(cwd, emptyLibrary());
     const result = await gm(['build', 'assets', '--json'], { cwd, env: {} });
 
     expect(result.code).toBe(1);
@@ -182,7 +182,7 @@ describe('gm build assets safety boundaries', () => {
   it('honors --no-cache without creating asset cache entries', async () => {
     const cwd = tempDir('gm-build-no-cache-');
     writeImage(cwd);
-
+    await commitInventory(cwd, emptyLibrary());
     const result = await gm(['build', 'assets', '--no-cache'], { cwd, env: {} });
 
     expect(result.code).toBe(0);

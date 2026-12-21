@@ -30,6 +30,7 @@ import limezu_layout
 import limezu_source_cards
 from collection_views import collection_view
 from collection_describe import MERGE_TOOL, describe_from_row, status_for
+from collection_rights import CC_LICENSES_WITH_CREDIT, prior_confirmation, processing_for, same_uses
 from sonniss_rights import PACK_RIGHTS_REF, sonniss_pack_basis
 import tinyrpg_layout
 import ansimuz_fx
@@ -48,7 +49,6 @@ NOW = datetime.now().astimezone().isoformat(timespec="seconds")
 TODAY = date.today().isoformat()
 TOOL = "build_collection_cards@0.2"
 STRICT_DEFAULT = {"uses": ["vision-input"], "audience": "private", "redistribution": "none"}
-CC_LICENSES_WITH_CREDIT = ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0')
 ORDER = {"audience": ["private", "public"], "redistribution": ["none", "in-build", "free"]}
 KIND_BY_EXT = {"glb": "model", "gltf": "model", "fbx": "model", "obj": "model", "blend": "model", "dae": "model",
                "png": "sprite", "svg": "sprite", "jpg": "sprite", "tga": "texture", "psd": "texture",
@@ -143,16 +143,6 @@ def effective(basis: list) -> dict:
     return {"uses": uses, "audience": audience, "redistribution": redistribution, "attribution": attribution}
 
 
-def same_uses(recorded: object, expected: list[str]) -> bool:
-    """Match a list of distinct expected uses by membership, as rightsAgree does."""
-    return isinstance(recorded, list) and len(recorded) == len(expected) and all(use in recorded for use in expected)
-
-
-def processing_for(row: dict, status: str) -> str:
-    """The row's processing; quarantined cards are always local-only (defaultProcessing in packages/contracts/src/rights.ts)."""
-    return "local-only" if status == "quarantined" else row["processing"]
-
-
 def counts(ext_dir: Path, category):
     """Files by C3 kind, from extensions. Images in icon/UI packs count as ui, textures folders as texture."""
     c = Counter()
@@ -208,9 +198,11 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     pid, ver, vendor = m["id"], m["current"], m["vendor"]
     v = m["versions"][ver]
     row = license_row(m["license"], table)
+    compatibility = STYLE_COMPATIBILITY_BY_PACK.get(pid, {})
     if pid == pixel_drops.NB3 or pj.parent.name == pixel_drops.NB3:
         collection_card_safety.check_nb3_pack(pj.parent, m, old, row['id'])
-        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})')
+        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})',
+                                                 compatibility=compatibility, style_tool=TOOL)
     day = v.get("added") or TODAY
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
@@ -220,35 +212,15 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     kept = [b for b in old_basis if b.get("ref") != PACK_RIGHTS_REF
             and (b["type"] == "decision" or (b["type"] == "interpretation" and same_licence))]
     basis = basis_from_row(row, ref, day)
-    intake_credit_confirmed = False
+    preserve_intake = False
     # A pack-level confirmation remains valid only for the same evidence and
     # unchanged licence ceiling; stale confirmations must never widen rights.
     if same_licence and old.get('id') == f't1:{pid}@{ver}' and not row.get('confirmed') and row['id'] != 'NOASSERTION':
-        expected = basis[0]
-        fields = ('license', 'ref', 'audience', 'redistribution', 'attribution')
-        intake = m.get('usage_rights')
-        credit = old_rights.get('attribution')
-        uses = old_rights.get('uses')
-        intake_credit = (row['id'] in CC_LICENSES_WITH_CREDIT and isinstance(credit, str) and bool(credit.strip())
-                         and credit != expected['attribution'] and isinstance(intake, dict)
-                         and old_rights == {k: intake.get(k) for k in ('uses', 'audience', 'redistribution', 'attribution', 'processing', 'basis')}
-                         and isinstance(uses, list) and all(use in expected['uses'] for use in uses))
-        if intake_credit:
-            # Black Friday intake copied this rights block to the card, including the creator's specific credit.
-            expected = {**expected, 'attribution': credit, 'confirmed_by': 'kevin'}
-            fields += ('confirmed_by',)
-        else:
-            fields += ('uses', 'forbids')
-        confirmed = next((b for b in old_basis
-                          if b.get('type') == 'license' and b.get('confirmed_by')
-                          and (not intake_credit or (same_uses(b.get('uses'), expected['uses'])
-                               and same_uses(b.get('forbids', []), expected.get('forbids', []))))
-                          and all(b.get(k) == expected.get(k) for k in fields)), None)
+        confirmed, preserve_intake = prior_confirmation(row, basis[0], old_rights, m.get('usage_rights'))
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
-            intake_credit_confirmed = intake_credit
     basis.extend(sonniss_pack_basis(m, basis[0]) + kept)
-    if intake_credit_confirmed and len(basis) == len(old_basis):
+    if preserve_intake and len(basis) == len(old_basis):
         # The matching licence and retained entries account for the entire intake record.
         basis = copy.deepcopy(old_basis)
     t = tags.get(pid)
@@ -272,7 +244,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             describe = describe_from_row(t)
             prov["describe"] = {"by": "model", "model": t.get("model", "claude-opus-5-5"), "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
-        elif preserve_backfill or intake_credit_confirmed:
+        elif preserve_backfill or preserve_intake:
             # Intake's tags may only exist on the prior card. Keep them while updating file counts.
             describe = copy.deepcopy(old.get("describe", {}))
             prov.update({key: entry for key, entry in old["provenance"].items()
@@ -288,15 +260,10 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                 "creation_choice": False, "pack_manifest": f"assets-local/packs/{pid}/pack.json", "files_total": v.get("extracted_files", 0)}
         if t:
             info["family_coverage"] = {name: letter in t.get("fc", "") for letter, name in FAMILY_COVERAGE.items()}
-        elif intake_credit_confirmed and "family_coverage" in old["collection_info"]:
+        elif preserve_intake and "family_coverage" in old["collection_info"]:
             info["family_coverage"] = old["collection_info"]["family_coverage"]
-    if compatibility := STYLE_COMPATIBILITY_BY_PACK.get(pid):
-        describe["style_family"] = compatibility["family"]
-        describe["set"] = compatibility["set"]
-        prov["describe.style_family"] = {"by": "code", "tool": TOOL, "at": NOW,
-                                         "input": "packages/asset-cards/data/style-families.json"}
-        prov["describe.set"] = {"by": "code", "tool": TOOL, "at": NOW,
-                                "input": "packages/asset-cards/data/style-families.json"}
+    if compatibility:
+        collection_card_safety.apply_style_compatibility(describe, prov, compatibility, NOW, TOOL)
     elif not preserve_backfill:
         describe.pop("set", None)
         prov.pop("describe.set", None)
@@ -305,14 +272,13 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     if any(k.startswith("audio/") for k in old_counts):  # build_audio_cards.py owns the audio counts
         info["counts"] = {**{k: n for k, n in info["counts"].items() if not k.startswith("audio")},
                           **{k: n for k, n in old_counts.items() if k.startswith("audio")}}
-    if intake_credit_confirmed and "search_summary" in old_info:
+    if preserve_intake and "search_summary" in old_info:
         info["search_summary"] = old_info["search_summary"]  # generated from item cards by build_audio_cards.py
     if (ref_height := old_info.get("ref_height")) is not None:
         info["ref_height"] = ref_height  # measured at intake (gm-asset-intake 7b+); the pack scale of every render
     out = {"schema": "ogm.asset-card/1.0", "vocab": VOCAB, "id": f"t1:{pid}@{ver}", "card_type": "collection", "status": None,
-           "title": (old or {}).get("title") if keep_old else f"{m['title']} ({vendor.capitalize()})", "license": row["id"],
+           "title": old["title"] if keep_old or preserve_intake else f"{m['title']} ({vendor.capitalize()})", "license": row["id"],
            "rights": None, "describe": describe, "collection_info": info, "provenance": prov}
-    compatibility = STYLE_COMPATIBILITY_BY_PACK.get(pid, {})
     prior_related = (old or {}).get('related', []) if not (old or {}).get('provenance', {}).get('related', {}).get('tool', '').startswith(TOOL) else []
     related = copy.deepcopy(prior_related)
     for peer in compatibility.get('compatible_with', []):
@@ -332,7 +298,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                 out[k] = old[k]
     else:
         previews = {}
-        if intake_credit_confirmed:
+        if preserve_intake:
             previews = copy.deepcopy(old.get("previews", {}))
             prov.update({key: entry for key, entry in old["provenance"].items()
                          if key == "previews" or key.startswith("previews.")})
@@ -344,8 +310,9 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["flags"] = ["missing-preview"]
     legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
-    collection_view(out, pid, t, legacy_iso, intake_credit_confirmed, old, NOW, TOOL)
-    if out["describe"].get("style_family") == "isometric-2d":
+    collection_view(out, pid, t, legacy_iso, preserve_intake, old, NOW, TOOL)
+    # Keep curated scope tags. SmallScaleInt already has a set-based search alias.
+    if out["describe"].get("style_family") == "isometric-2d" and compatibility.get("set") in (None, "smallscaleint"):
         out["describe"].pop("style_family")
         out["provenance"].pop("describe.style_family", None)
     locks = {path: entry for path, entry in (old or {}).get("provenance", {}).items() if entry.get("locked") and path != "*"}
@@ -357,20 +324,21 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
 
     restore_locks()
     out["status"] = status_for(out["describe"])
-    if intake_credit_confirmed:
+    if preserve_intake:
         prior_status = old.get("status")
         # Keep excluded cards out of search and retain human review for unchanged tags.
         if (prior_status in ("quarantined", "rejected")
                 or (prior_status == "reviewed" and out["describe"] == old.get("describe"))):
             out["status"] = prior_status
-    out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
-    if intake_credit_confirmed and same_uses(old_rights["uses"], out["rights"]["uses"]):
+    processing = processing_for(row, out["status"], old_rights["processing"] if preserve_intake else None)
+    out["rights"] = {**effective(basis), "processing": processing, "basis": basis}
+    if preserve_intake and same_uses(old_rights["uses"], out["rights"]["uses"]):
         out["rights"]["uses"] = old_rights["uses"]
     restore_locks()  # a locked status or rights block stays as it was
-    if (row['id'] in CC_LICENSES_WITH_CREDIT and not row.get('confirmed') and same_licence
+    if ((preserve_intake or row['id'] in CC_LICENSES_WITH_CREDIT) and not row.get('confirmed') and same_licence
             and old.get('id') == f't1:{pid}@{ver}' and old_rights != out['rights']
             and any(b.get('type') == 'license' and b.get('confirmed_by') for b in old_basis)):
-        # Generic CC rows can disagree with a pack's confirmed rights or credit.
+        # A generic licence row can disagree with a pack's confirmed rights or credit.
         raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
 

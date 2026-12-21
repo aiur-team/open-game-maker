@@ -1,21 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import {
-  commandPath,
-  commandSource,
-  targetPath,
-  targetSource,
-  type ReviewCommand,
-  type ReviewTarget,
-} from './review-command';
+import { commandSource, targetPath, targetSource, type ReviewCommand, type ReviewTarget } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
+import { commandConversation } from './review-conversation-target';
 import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
+import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
-import type { WorkerReview } from './useWorkerReviews';
+import { linkedReviewProps, type WorkerReview } from './useWorkerReviews';
 import {
   useAnsweredReviews,
   type AnsweredScope,
@@ -94,11 +89,7 @@ export function ReviewInbox({
   const pendingTargets = targets.filter((item) => !answeredTickets.has(`${targetSource(item)}:${item.ticket}`));
   const queue = [
     ...pendingReviews.map((item) => ({ kind: 'review' as const, item, key: keyOf(item) })),
-    ...pendingCommands.map((item) => ({
-      kind: 'command' as const,
-      item,
-      key: commandKey(item),
-    })),
+    ...pendingCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
     ...pendingTargets.map((item) => ({
       kind: 'target' as const,
       item,
@@ -114,9 +105,7 @@ export function ReviewInbox({
       review.round.buildId !== `live-${review.round.id}` &&
       ((!review.round.media.some((item) => item.role !== 'target') && !review.round.buildId) ||
         Boolean(review.round.buildId))
-        ? [
-            `/games/${encodeURIComponent(review.gameId)}/review-rounds/${encodeURIComponent(review.round.id)}/missing-media${review.round.buildId ? '?kind=build' : ''}`,
-          ]
+        ? [roundMediaPath(review, Boolean(review.round.buildId))]
         : [],
     ),
     ...pendingCommands.flatMap((item) =>
@@ -124,7 +113,7 @@ export function ReviewInbox({
       item.text_only ||
       item.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable)
         ? []
-        : [commandPath(item, `/${encodeURIComponent(item.decision_id)}/missing-media`)],
+        : [commandMediaPath(item)],
     ),
     ...pendingTargets.map(targetPath),
   ];
@@ -200,6 +189,10 @@ export function ReviewInbox({
         if (!incomplete && !error) show(queue[0]);
       } else if (
         replacement.kind !== current.kind ||
+        replacement.taskCommand?.decision_id !== current.taskCommand?.decision_id ||
+        replacement.taskCommand?.version !== current.taskCommand?.version ||
+        replacement.taskCommand?.command_id !== current.taskCommand?.command_id ||
+        replacement.taskCommand?.job_id !== current.taskCommand?.job_id ||
         (replacement.kind !== 'standalone-preview' &&
           current.kind !== 'standalone-preview' &&
           replacement.round !== current.round) ||
@@ -283,6 +276,7 @@ export function ReviewInbox({
           <ReportUnavailable onClose={onClose} />
         ) : (
           <ReportReview
+            creatorId={creatorId}
             key={commandKey(command)}
             gameId={command.game_id}
             command={command}
@@ -347,6 +341,7 @@ export function ReviewInbox({
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
           <CommandReviewCard
+            onLedgerPending={(review) => rememberCommand(command, review, true)}
             key={`${commandSource(command)}:${command.decision_id}`}
             command={command}
             creatorId={creatorId}
@@ -358,15 +353,8 @@ export function ReviewInbox({
             onAnswered={(review) => {
               setAnswered((seen) => new Set(seen).add(commandKey(command)));
               rememberCommand(command, review);
-              if (!('source' in command) && command.ticket)
-                setConversation({ gameId: command.game_id, ticket: command.ticket, title: command.title });
-              else if ('source' in command && command.ticket)
-                setConversation({
-                  source: 'core',
-                  daemon: command.daemon,
-                  ticket: command.ticket,
-                  title: command.title,
-                });
+              const target = commandConversation(command, review.choice);
+              if (target) setConversation(target);
             }}
           />
         </div>
@@ -392,7 +380,7 @@ export function ReviewInbox({
             New round
           </p>
         ) : null}
-        {missingStatus(commandPath(command, `/${encodeURIComponent(command.decision_id)}/missing-media`))}
+        {missingStatus(commandMediaPath(command))}
       </ReviewDialog>
     );
   }
@@ -435,7 +423,7 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  const done = () => {
+  const done = (decisionChoice?: string) => {
     const seen = new Set(answered).add(keyOf(current));
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
@@ -444,6 +432,7 @@ export function ReviewInbox({
       gameId: current.gameId,
       ticket,
       title: current.kind === 'standalone-preview' ? (current.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+      decisionChoice,
     });
   };
   return (
@@ -471,13 +460,12 @@ export function ReviewInbox({
         !readOnlyReviewGames.includes(current.gameId) &&
         !current.round.media.some((item) => item.role !== 'target') &&
         !current.round.buildId ? (
-          missingStatus(
-            `/games/${encodeURIComponent(current.gameId)}/review-rounds/${encodeURIComponent(current.round.id)}/missing-media`,
-          )
+          missingStatus(roundMediaPath(current))
         ) : current.kind === 'round' ? (
           <div key={keyOf(current)}>
             <RoundCard
               gameId={current.gameId}
+              {...linkedReviewProps(current, creatorId)}
               round={current.round}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
@@ -489,14 +477,13 @@ export function ReviewInbox({
               current.round.buildId &&
               current.round.track !== 'prototype-publish' &&
               current.round.buildId !== `live-${current.round.id}` &&
-              missingStatus(
-                `/games/${encodeURIComponent(current.gameId)}/review-rounds/${encodeURIComponent(current.round.id)}/missing-media?kind=build`,
-              )}
+              missingStatus(roundMediaPath(current, true))}
           </div>
         ) : (
           <div key={keyOf(current)}>
             <PreviewCard
               gameId={current.gameId}
+              {...linkedReviewProps(current, creatorId)}
               preview={current.preview}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}

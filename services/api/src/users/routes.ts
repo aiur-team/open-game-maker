@@ -73,8 +73,8 @@ async function sendInvite(deps: AppDeps, address: string, gameId?: string): Prom
 }
 
 function requireGame(deps: AppDeps, gameId: string): void {
-  const game = deps.db.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game) throw new HttpError(404, 'game_not_found');
+  const game = deps.db.select({ test: schema.games.test }).from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (!game || game.test) throw new HttpError(404, 'game_not_found');
 }
 
 const routes = new Hono<ApiBindings>()

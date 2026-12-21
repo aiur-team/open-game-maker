@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
 
 function press(root, group, label) {
   const button = [...root.querySelectorAll(`[aria-label="${group}"] button`)].find(
@@ -118,7 +118,7 @@ it('opens the selected review and returns focus to its card', () => {
 });
 
 it('registers the single interactive board on the review page', () => {
-  const canvas = JSON.parse(readFileSync(resolve(import.meta.dirname, 'project/canvas.json'), 'utf8'));
+  const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
   expect(canvas.boards['AppTaskScopes.dc.html']).toMatchObject({ page: 'review', is_interactive: true });
   expect(canvas.order.filter((item) => item === 'AppTaskScopes.dc.html')).toHaveLength(1);
 });

@@ -3,6 +3,7 @@ export const GATE_CHECK_IDS = [
   'no-wall-clock-in-sim',
   'hook-present',
   'image-stretch',
+  'approved-state',
   'boot',
   'ticks',
   'round-trip',

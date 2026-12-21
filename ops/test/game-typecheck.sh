@@ -33,6 +33,10 @@ if [[ ${TEST_FAILURE:-} == bump ]]; then
   exit 9
 fi
 git -C "$2" rev-parse HEAD > "$TEST_PIN"
+if [[ ${TEST_CACHED_VENDOR:-false} == false ]]; then
+  mkdir -p "$2/node_modules" "$2/packages/gm-cli/dist"
+  touch "$2/packages/gm-cli/dist/index.js"
+fi
 STUB
 cat > "$games/scripts/core-use.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -54,6 +58,23 @@ cat > "$scratch/bin/pnpm" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $PWD == "$TEST_GAMES" && $(cat "$TEST_PIN") == "$TEST_CORE_SHA" ]]
+if [[ ${1:-} == --dir && $2 == "$TEST_CORE" ]]; then
+  shift 2
+  case "$*" in
+    'install --frozen-lockfile') printf 'install core\n' >> "$TEST_CALLS" ;;
+    '--filter @ogm/gm-cli... --if-present run build') printf 'build cli\n' >> "$TEST_CALLS" ;;
+    '--filter @ogm/gm-cli exec vitest run --reporter=default test/publish-open-games.test.ts')
+      [[ $OGM_OPEN_GAMES_CHECKOUT == "$TEST_GAMES" ]]
+      printf 'check publish privacy\n' >> "$TEST_CALLS"
+      if [[ ${TEST_FAILURE:-} == privacy ]]; then
+        echo 'redacted privacy report'
+        exit 1
+      fi
+      ;;
+    *) exit 2 ;;
+  esac
+  exit 0
+fi
 if [[ $* == 'install --frozen-lockfile' ]]; then
   printf 'install\n' >> "$TEST_CALLS"
   if [[ ${TEST_FAILURE:-} == install ]]; then
@@ -78,11 +99,11 @@ TEST_CORE_SHA=$(git -C "$core" rev-parse HEAD)
 export TEST_CORE_SHA
 
 run_check() {
-  local expected=$1 failure=${2:-} code=0
+  local expected=$1 failure=${2:-} cached=${3:-false} code=0
   : > "$TEST_CALLS"
   printf 'old pin\n' > "$TEST_PIN"
-  rm -f -- "$games"/games/*/.fixture-pin
-  CI=true GITHUB_ACTIONS=true TMPDIR="$scratch" TEST_FAILURE="$failure" \
+  rm -f -- "$games"/games/*/.fixture-pin "$core/packages/gm-cli/dist/index.js"
+  CI=true GITHUB_ACTIONS=true TMPDIR="$scratch" TEST_FAILURE="$failure" TEST_CACHED_VENDOR="$cached" \
     bash "$runner" "$core" "$games" > "$scratch/output" 2>&1 || code=$?
   if [[ $expected == pass && $code != 0 || $expected == fail && $code == 0 ]]; then
     cat "$scratch/output" >&2
@@ -91,11 +112,19 @@ run_check() {
   fi
 }
 
+expected_calls=('check publish privacy' 'pin goblin-cellar' 'pin other-game' install goblin-cellar other-game)
 run_check pass
-diff -u <(printf '%s\n' bump 'pin goblin-cellar' 'pin other-game' install goblin-cellar other-game) "$TEST_CALLS"
+diff -u <(printf '%s\n' bump "${expected_calls[@]}") "$TEST_CALLS"
+
+run_check pass '' true
+diff -u <(printf '%s\n' bump 'install core' 'build cli' "${expected_calls[@]}") "$TEST_CALLS"
+
+run_check fail privacy
+diff -u <(printf '%s\n' bump "${expected_calls[@]}") "$TEST_CALLS"
+grep -Fq 'redacted privacy report' "$scratch/output"
 
 run_check fail goblin-cellar
-diff -u <(printf '%s\n' bump 'pin goblin-cellar' 'pin other-game' install goblin-cellar other-game) "$TEST_CALLS"
+diff -u <(printf '%s\n' bump "${expected_calls[@]}") "$TEST_CALLS"
 grep -Eq 'goblin-cellar.*src/main\.ts.*17.*TS2322' "$scratch/output"
 if grep -Eqi 'private game output|private symbol|source text' "$scratch/output"; then
   echo 'game CI output revealed private compiler text' >&2
@@ -110,8 +139,8 @@ for phase in bump pin install; do
   fi
   case $phase in
     bump) expected_calls=(bump) ;;
-    pin) expected_calls=(bump 'pin goblin-cellar') ;;
-    install) expected_calls=(bump 'pin goblin-cellar' 'pin other-game' install) ;;
+    pin) expected_calls=(bump 'check publish privacy' 'pin goblin-cellar') ;;
+    install) expected_calls=(bump 'check publish privacy' 'pin goblin-cellar' 'pin other-game' install) ;;
   esac
   diff -u <(printf '%s\n' "${expected_calls[@]}") "$TEST_CALLS"
 done

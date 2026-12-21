@@ -1,4 +1,6 @@
 import type { AssetsLock, BoundaryVerdict } from '@ogm/contracts';
+import type { DerivativeSource } from '@ogm/game-repo-template';
+import type { LibraryVerification, PinnedSource, ProvenanceGrant } from '@ogm/asset-cards';
 
 export type BoundaryReason = BoundaryVerdict['reasons'][number];
 export type BoundaryMode = 'diff' | 'tree';
@@ -36,6 +38,26 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** Source rights independently resolved from the host library catalogue. */
+  verifiedSources?: ReadonlyMap<string, DerivativeSource>;
+  libraryVerification?: LibraryVerification;
+  /** Inventory read from the selected commit, never from a caller's working tree. */
+  inventoryText?: string | null;
+  inventoryFailure?: string;
+  /** The host could not complete verification; callers should retry instead of reworking the game. */
+  inventoryUnavailable?: boolean;
+  /** The packed hashes from a parsed inventory; scanners still inspect all other raw text. */
+  inventoryHashPayload?: string;
+  /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
+  requireLibraryVerification?: true;
+  /** Host evidence for agent-made asset records: verified card sources and this game's grants (#3215). */
+  provenance?: {
+    game: string | undefined;
+    sources: ReadonlyMap<string, PinnedSource>;
+    grants: readonly ProvenanceGrant[] | undefined;
+  };
+  /** Publish checks return every finding so one run can diagnose the whole game. */
+  reportAllFindings?: boolean;
 };
 
 export type BoundaryRule = (input: BoundaryInput) => BoundaryReason[];

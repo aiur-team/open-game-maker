@@ -60,7 +60,7 @@ export type CatalogueAssetTile = Pick<
 export type Filters = { q: string; kind: string; style: string; pack: string; license: string; rights: string };
 /** Kind, style, pack and type take several values: an asset matches any one of them. `tag` takes one use tag. */
 /** `use` narrows to one rights use (the default `all` lists every asset); the other keys are filters. */
-export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use', string | string[]>>;
+export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use' | 'modelRig', string | string[]>>;
 
 export function cataloguePage(filters: Query, cursor?: string | null, signal?: AbortSignal, limit = 48): Promise<Page> {
   return catalogRequest(`/assets?${pageParams(filters, cursor, limit)}`, signal);
@@ -130,8 +130,9 @@ export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
   return catalogueMediaUrl(path);
 }
 
+/** The short intake clip plays before the original, so browsing never streams a full file when a clip exists (#3443). */
 export function audioSource(asset: Asset): string | undefined {
-  return catalogueMediaUrl(asset.previews.source ?? asset.previews.loop ?? asset.previews.clip);
+  return catalogueMediaUrl(asset.previews.loop ?? asset.previews.clip ?? asset.previews.source);
 }
 
 /** Peaks are small server-generated metadata, never a browser-side audio decode. */

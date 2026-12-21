@@ -332,8 +332,8 @@ export function allowlistRoutes(
           throw error;
         });
       if (!result) return c.json({ error: 'commit_unavailable' }, 502);
-      if (!result.ok) return c.json(result, 403);
-      return c.json(result);
+      if (!result.ok) deps.log({ event: 'asset_allowlist_refused', gameId: game.id, reasons: result.verdict.reasons });
+      return c.json(result, result.ok ? 200 : 403);
     })
     .post('/games/:gameId/assets/allowlist/dislikes', async (c) => {
       const principal = requirePrincipal(c, ['user']);

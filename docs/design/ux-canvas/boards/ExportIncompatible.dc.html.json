@@ -1,0 +1,13 @@
+{
+  "id": "ExportIncompatible.dc.html",
+  "order": 243712,
+  "board": {
+    "x": 2350,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "page": "handheld",
+    "title": "Not a handheld game",
+    "is_interactive": true
+  }
+}

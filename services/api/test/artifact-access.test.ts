@@ -23,7 +23,7 @@ const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const blob = `${'a'.repeat(64)}.png`;
 
 describe('artifact access', () => {
-  it('lets QA use another family’s private media and revokes it on delisting', async () => {
+  it('lets QA use another owner’s private media and revokes it on delisting', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source, { id: buildId });
     const { app } = await makeApp(deps);
@@ -401,7 +401,7 @@ describe('artifact access', () => {
     creator = false;
     expect(await allowed({ gameId: ids.game, buildId, grant })).toBe(false);
     expect((await host.request(`/d/${ids.game}/${buildId}/${grant}/`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${alias}/`)).status).toBe(404);
+    expect((await host.request(`/p/${ids.game}/${alias}/`)).status).toBe(200);
     deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     expect(await allowed({ gameId: ids.game, buildId })).toBe(false);
     deps.db
@@ -506,7 +506,7 @@ describe('artifact access', () => {
           }
         : null,
     );
-    // A private game stays closed to a Player without an invitation grant (no catalogue, no family: core#2270).
+    // A private game stays closed to a Player without an invitation grant (no catalogue entry: core#2270).
     expect((await post('access', { gameId: ids.game, buildId }, 'session=player')).status).toBe(404);
     deps.db
       .insert(schema.invitations)

@@ -9,6 +9,21 @@
   margin: 0 auto;
 }
 
+.review-deck[data-decision-pending] {
+  padding: 12px;
+  border: 1px solid var(--ogm-role-needs-you);
+  border-radius: var(--ogm-radius-md);
+}
+
+.review-deck .ogm-status-done {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .review-round-new {
   margin: 0;
   color: var(--ink);
@@ -126,7 +141,7 @@
   margin: 0;
   padding: 12px 14px;
   color: var(--ink);
-  font: 700 15px/1.2 var(--display);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 
 .review-deck-actions {
@@ -167,7 +182,7 @@
 .review-deck-progress {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
   text-align: center;
 }
@@ -175,7 +190,7 @@
 .review-deck-error {
   margin: 0;
   color: var(--text-danger);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 
@@ -205,7 +220,7 @@
 
 .review-deck-reason h2 {
   margin: 0;
-  font: 700 18px/1.2 var(--display);
+  font: 700 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 
 .review-deck-reason textarea {
@@ -216,14 +231,14 @@
   border-radius: 12px;
   background: var(--night);
   color: var(--ink);
-  font: 600 15px/1.35 var(--body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
   resize: vertical;
 }
 
 .review-deck-reason [role='status'] {
   margin: 0;
   color: var(--text-danger);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 
@@ -240,7 +255,7 @@
   border-radius: 999px;
   background: var(--paper-2);
   color: var(--ink);
-  font: 700 14px/1 var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--display);
   cursor: pointer;
 }
 
@@ -273,7 +288,7 @@
 
 .review-deck-fullscreen h2 {
   margin: 0;
-  font: 700 15px/1.2 var(--display);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--display);
   text-align: center;
 }
 
@@ -298,7 +313,7 @@
   border-radius: 999px;
   background: var(--paper-2);
   color: var(--ink);
-  font: 700 14px/1 var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--display);
   cursor: pointer;
 }
 
@@ -310,7 +325,7 @@
   margin: 0;
   padding: 0 14px 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -352,7 +367,7 @@
   border-radius: var(--r);
   background: color-mix(in srgb, var(--night) 80%, transparent);
   color: var(--ink);
-  font: 700 14px/1.2 var(--display);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--display);
   pointer-events: none;
 }
 
@@ -415,7 +430,7 @@
 .review-deck-reason-sheet [role='status'] {
   margin: 0;
   color: var(--text-danger);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 

@@ -6,20 +6,17 @@ import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../../src/boundary/api-client.js';
 import type { BlocklistLoader } from '../../src/boundary/blocklist.js';
-import { GitHubRateLimitError } from '../../src/github-request.js';
+import { GitHubRateLimitError, GitHubRequestError } from '../../src/github-request.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
 import type { GitHubApp, GitHubRequest, Repository } from '../../src/types.js';
 import { contextWith, fakeRequest } from '../helpers.js';
+import { encoded, treeRequest } from './tree-fixture.js';
 
 const repository: Repository = { owner: 'alice', name: 'gm-game-1', visibility: 'private' };
 const sha256 = createHash('sha256').update('x').digest('hex');
 
 function lock(assets: LockEntry[] = []): AssetsLock {
   return { version: 1, family: 'any', pov: 'iso', assets };
-}
-
-function encoded(value: string): { content: string; encoding: 'base64'; size: number } {
-  return { content: Buffer.from(value).toString('base64'), encoding: 'base64', size: Buffer.byteLength(value) };
 }
 
 function dependencies(request: GitHubRequest): { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader } {
@@ -41,22 +38,10 @@ function dependencies(request: GitHubRequest): { app: GitHubApp; api: BoundaryAp
   };
 }
 
-function treeRequest(lockfile: AssetsLock): GitHubRequest {
-  const lockBody = JSON.stringify(lockfile);
-  // Git blob shas name their bytes, and release checks cache blob facts by sha.
-  const lockSha = createHash('sha1').update(lockBody).digest('hex');
+function onlyLockRequest(): GitHubRequest {
   return fakeRequest((call) => {
-    if (call.route.endsWith('/git/ref/{ref}')) return { object: { sha: 'main-sha' } };
-    if (call.route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: 'tree-sha' } };
-    if (call.route.endsWith('/git/trees/{tree_sha}')) {
-      return {
-        truncated: false,
-        tree: [{ path: 'assets.lock.json', mode: '100644', type: 'blob', sha: lockSha, size: lockBody.length }],
-      };
-    }
-    if (call.route.endsWith('/git/blobs/{file_sha}')) {
-      return call.parameters.file_sha === lockSha ? encoded(lockBody) : encoded('x');
-    }
+    if (String(call.parameters.path).endsWith('assets.inventory.json')) throw new GitHubRequestError('missing', 404);
+    if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
     throw new Error(`unexpected route ${call.route}`);
   }).request;
 }
@@ -182,10 +167,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks inline fold content against the diff rules', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
 
     const verdict = await gate.evaluate({
@@ -200,10 +182,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks inline allowlist content against the diff rules', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
     const verdict = await gate.evaluate({
       kind: 'update_asset_allowlist',
@@ -216,10 +195,7 @@ describe('RealBoundaryGate', () => {
   });
 
   it('checks a slot asset lock against the diff rules and the game folder', async () => {
-    const request = fakeRequest((call) => {
-      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
-      throw new Error(`unexpected route ${call.route}`);
-    }).request;
+    const request = onlyLockRequest();
     const gate = new RealBoundaryGate(dependencies(request));
     const verdict = await gate.evaluate({
       kind: 'lock_slot_assets',
@@ -290,5 +266,23 @@ describe('RealBoundaryGate', () => {
       }),
     ).resolves.toEqual({ allowed: true, reasons: [] });
     expect(forOwner).not.toHaveBeenCalled();
+  });
+});
+
+it('allows recorded media paths in release notes and still refuses an adjacent email', async () => {
+  const path = 'docs/decisions.md';
+  const notes = 'Watch assets-local/review/blobs/996-clip/ee908d0b/jiggle/page@22f4a9c7bd192fec4eff27eef7870701.webm';
+  const check = (content: string) =>
+    new RealBoundaryGate(dependencies(treeRequest(lock(), { [path]: content }))).evaluate({
+      kind: 'release',
+      gameId: 'game-1',
+      repository: { ...repository, visibility: 'public' },
+      sha: 'release-sha',
+    });
+
+  await expect(check(notes)).resolves.toEqual({ allowed: true, reasons: [] });
+  await expect(check(`${notes} or contact owner@example.org.`)).resolves.toEqual({
+    allowed: false,
+    reasons: [{ code: 'pii', path, detail: 'personal information (email address) at line 1' }],
   });
 });

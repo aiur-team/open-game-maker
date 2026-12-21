@@ -1,0 +1,46 @@
+import type { EnvName } from './names.js';
+
+// The names that open OGM_ENV_NAMES (names.ts spreads them first, keeping .env.example order).
+export const OGM_API_ENV_NAMES: readonly EnvName[] = [
+  { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
+  { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
+  {
+    name: 'OGM_API_ROLE',
+    unit: 'api',
+    kind: 'string',
+    doc: 'studio (default) or prod (player routes only)',
+  },
+  { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
+  {
+    name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
+    unit: 'api',
+    kind: 'int',
+    doc: 'maximum new games per tester per local day (default 1)',
+  },
+  { name: 'OGM_GAME_CONVERSATION', unit: 'api', kind: 'string', doc: 'game chats answer when on (default off)' },
+  {
+    name: 'OGM_EXECUTOR_INBOX',
+    unit: 'api',
+    kind: 'string',
+    doc: 'file the aiur-off Executor thread appends handed-off messages to (unset: none)',
+  },
+  {
+    name: 'OGM_GAME_CONVERSATION_BACKENDS',
+    unit: 'api',
+    kind: 'string',
+    doc: 'chat answer CLIs in order, kind[:login home] (default claude,codex)',
+  },
+  {
+    name: 'OGM_GAME_CONVERSATION_DAILY_TURNS',
+    unit: 'api',
+    kind: 'int',
+    doc: 'answered chat turns per user per 24 hours (default 200)',
+  },
+  { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
+  {
+    name: 'OGM_RUN_LOGS_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: "the worker launcher's per-ticket run log folder, read for task chat history (unset: none)",
+  },
+];

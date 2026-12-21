@@ -1,0 +1,13 @@
+{
+  "id": "CatAllowlist.dc.html",
+  "order": 57344,
+  "board": {
+    "x": 2914,
+    "y": 1524,
+    "w": 390,
+    "h": 844,
+    "title": "Game allowlist",
+    "page": "archive",
+    "radius": 38
+  }
+}

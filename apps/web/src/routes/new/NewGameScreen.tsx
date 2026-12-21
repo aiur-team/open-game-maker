@@ -6,12 +6,11 @@ import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
 import { AssetBrowser, type SoundRatings } from '../../components/asset-browser/AssetBrowser';
-import { Icon } from '../../components/Icon';
 import {
   CatalogueIcon,
   CatalogueSearch,
+  GlassBoardButton,
   GlassButton,
-  GlassOrb,
   GlassPickCapacity,
   GlassTag,
   type AssetBrowserItem,
@@ -26,9 +25,9 @@ import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, styleChoices, useCatalog } from './catalog';
-import { NewGameFrame } from './NewGameFrame';
-import { useNewGameLogo } from './new-game-logo';
+import { adjustStyleChoices, initialVisualPath, lookThumbnail, styleChoices, useCatalog } from './catalog';
+import { NewGameActions, NewGameFrame } from './NewGameFrame';
+import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
 import { saveSoundDislikes } from './sound-review';
@@ -121,13 +120,9 @@ export function NewGameScreen({
       ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
       : undefined;
   const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
-  const vibe = choiceLabels('vibe', choices.vibe)[0] ?? choices.vibe?.other;
-  const logoLook = {
-    lookId: choices.family?.picks[0],
-    vibe: [choices.family?.other, vibe].filter(Boolean).join(', ').slice(0, 200) || undefined,
-  };
   const titleSuggestion = suggestedGameTitle(choices);
-  const logo = useNewGameLogo(step === 'logo' && visible, titleSuggestion, logoLook);
+  const logoLook = newGameLogoLook(choices, assetPicks);
+  const logo = useNewGameImages(step === 'logo' && visible, titleSuggestion, logoLook);
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
   const suggestedBy = STATIC_STEPS.genre.options.find(
@@ -170,7 +165,7 @@ export function NewGameScreen({
     const title = scope.title;
     const logoSelection = await logo.finishSelection(title);
     try {
-      gameId = await ensureGame(choices, { title, logo: logoSelection });
+      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {
@@ -273,7 +268,6 @@ export function NewGameScreen({
     return (
       <LogoStep
         model={logo}
-        visible={visible}
         step={stepIndex + 1}
         total={STEP_ORDER.length}
         onBack={back}
@@ -323,14 +317,26 @@ export function NewGameScreen({
     next();
   };
   const showSkip = current !== undefined || step === 'fonts';
+  if (step === 'fonts') {
+    const subtitle = [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ');
+    return (
+      <FontsStep
+        {...{ step: stepIndex + 1, total: 11, onBack: back, onSkip: skip, onNext: next }}
+        title={titleSuggestion}
+        subtitle={subtitle || 'Your game'}
+        background={lookThumbnail([selectedFamily, ...families])}
+        value={fonts}
+        onChange={setFonts}
+      />
+    );
+  }
   const title =
     {
       talk: 'Talk it through',
-      fonts: 'Fonts',
       sound: 'Sound',
       summary: 'Start with',
       adjust: 'Assets',
-    }[step as 'talk' | 'fonts' | 'sound' | 'summary' | 'adjust'] ??
+    }[step as 'talk' | 'sound' | 'summary' | 'adjust'] ??
     current?.title ??
     '';
 
@@ -350,43 +356,26 @@ export function NewGameScreen({
         ) : soundStep ? (
           !previewId && (
             <footer className="new-game-foot">
-              <GlassButton className="new-sound-skip" material="catalogue" size="lg" onClick={next}>
-                Skip
-              </GlassButton>
-              <GlassButton
-                className="new-sound-next"
-                tone="info"
-                size="lg"
-                shape="compact-orb"
-                aria-label="Next"
-                onClick={next}
-              >
-                <Icon name="arrowRight" />
-              </GlassButton>
+              <NewGameActions
+                onSkip={next}
+                onNext={next}
+                skipClassName="new-sound-skip"
+                nextClassName="new-sound-next"
+              />
             </footer>
           )
         ) : step !== 'talk' && !assetStep ? (
           <footer className="new-game-foot">
             {step === 'summary' && (
-              <GlassOrb className="new-adjust-action" size="lg" aria-label="Adjust" onClick={editAdjust}>
+              <GlassBoardButton className="gb round new-adjust-action" aria-label="Adjust" onClick={editAdjust}>
                 <CatalogueIcon name="adjust" size={24} />
-              </GlassOrb>
+              </GlassBoardButton>
             )}
-            {showSkip && (
-              <GlassButton className="new-skip" size="lg" onClick={skip}>
-                Skip
-              </GlassButton>
-            )}
-            <GlassButton
-              className="new-next"
-              tone="info"
-              size="lg"
-              aria-label="Next"
-              disabled={step === 'summary' && !summaryReady}
-              onClick={next}
-            >
-              <CatalogueIcon name="forward" size={24} />
-            </GlassButton>
+            <NewGameActions
+              onSkip={showSkip ? skip : undefined}
+              onNext={next}
+              nextDisabled={step === 'summary' && !summaryReady}
+            />
           </footer>
         ) : undefined
       }
@@ -466,18 +455,6 @@ export function NewGameScreen({
             onEdit={editAdjust}
             onReady={setSummaryReady}
           />
-        ) : step === 'fonts' ? (
-          <FontsStep
-            title={titleSuggestion}
-            subtitle={
-              [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ') ||
-              'Your game'
-            }
-            background={selectedFamily?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl}
-            allowAiGenerated={true}
-            value={fonts}
-            onChange={setFonts}
-          />
         ) : (
           <>
             {step === 'family' && catalog.isError ? (
@@ -530,7 +507,6 @@ export function NewGameScreen({
                       pressed={pressed}
                       atLimit={!genre && !pressed && count >= current.max && current.max > 1}
                       tall={step === 'players'}
-                      glossy={genre}
                       disabled={item.disabled || (genreFull && !pressed)}
                       limitFeedback={limitFeedback}
                       onToggle={() => toggle(current.key, item.id, current.max)}
@@ -546,7 +522,6 @@ export function NewGameScreen({
                     full={current.max > 1 && count >= current.max}
                     atLimit={step !== 'genre' && current.max > 1 && count >= current.max}
                     tall={step === 'players'}
-                    glossy={genre}
                     disabled={genreFull && !selected?.other}
                     limitFeedback={limitFeedback}
                     onFull={rejectLimit}
@@ -577,14 +552,6 @@ function soundReviewNotes(ratings: SoundRatings): string[] {
     tracksByNote.set(note, names);
   }
   return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
-}
-
-function initialVisualPath(familyId?: string): string[] {
-  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
-  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
-  if (familyId === 'photoreal') return ['visual', 'hd'];
-  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
-  return ['visual'];
 }
 
 function validStep(value: string | null): StepKey {

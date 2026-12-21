@@ -97,7 +97,9 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   await installNewRoutes(page);
   await installSummaryChoices(page);
   await page.goto('/new?step=adjust');
-  await expect(page.locator('.studio-scroll-edge')).toBeVisible();
+  // The edge shows only until the Assets header mounts; that header replaces it (#3137, #3388).
+  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
   await page.getByRole('button', { name: 'Knight', exact: true }).click();
@@ -113,6 +115,7 @@ test('Summary groups wanted and unwanted choices on the dark canvas', async ({ p
   }
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
 
   for (const name of ['Wanted', 'Not wanted']) {
@@ -221,7 +224,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(preview).toHaveCSS('width', '330px');
   await expect(title.getByRole('button', { name: 'Alder' })).toBeInViewport({ ratio: 0.98 });
   const columns = await title
-    .locator('.new-font-grid')
+    .locator('.tiles')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(4);
 
@@ -239,7 +242,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(gameText.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
   await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(preview).toHaveCSS('height', '260px');
-  await expect(preview.locator('.new-font-preview-title')).toHaveCSS('font-size', '72px');
+  await expect(preview.locator('.ttl')).toHaveCSS('font-size', '72px');
   const [desktopTitle, desktopText] = await Promise.all([title.boundingBox(), gameText.boundingBox()]);
   expect(desktopTitle!.y).toBeCloseTo(desktopText!.y, 0);
   expect(desktopTitle!.x + desktopTitle!.width).toBeLessThan(desktopText!.x);

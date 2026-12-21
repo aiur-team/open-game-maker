@@ -30,7 +30,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname === '/internal/operator/release-checks') {
     const rejectedBuildId = url.searchParams.get('rejectedBuildId');
-    send({ enabled: true, artifactReleaseGate: true, candidates: candidate ? [candidate] : [],
+    const enabled = !existsSync(state + '/disable-release-check');
+    send({ enabled, artifactReleaseGate: enabled, candidates: candidate ? [candidate] : [],
       live: [{ ...live, reviewNeedsPlay: existsSync(state + '/review-waiting') }],
       rejected: rejectedBuildId ? rejected.filter(({ buildId }) => buildId === rejectedBuildId) : rejected.slice(-1),
       skipped: existsSync(state + '/private-review-waiting') ? [{ ...info('private'), gameId: 'g2', slug: 'private-game',
@@ -168,33 +169,7 @@ assert_eq "$plays" "$(cat "$scratch/plays")" 'promotion retry uses the pass for 
 check --sweep
 assert_eq 'broken candidate' "$(cat "$scratch/repair-delivered")" 'no duplicate ticket write after delivery'
 
-touch "$scratch/review-waiting"
-check --sweep
-assert_eq fixed "$(cat "$scratch/review-plays")" 'a review held after promotion gets a play'
-check --sweep
-assert_eq fixed "$(cat "$scratch/review-plays")" 'an inconclusive review play has a cooldown'
-touch "$scratch/review-play-available"
-touch -d '6 minutes ago' "$OGM_QA_ROOT/release-checks/review-play/g1"
-check --sweep
-check --sweep
-assert_eq $'fixed\nfixed' "$(cat "$scratch/review-plays")" 'the sweep retries until the review has recorded evidence'
-
-touch "$scratch/private-review-waiting"
-check --sweep
-assert_eq $'fixed\nfixed\nprivate' "$(cat "$scratch/review-plays")" 'an intentionally skipped private build gets its missing phone play'
-touch -d '6 minutes ago' "$OGM_QA_ROOT/release-checks/review-play/g2"
-touch "$scratch/review-tracker-down"
-rc=0
-check --sweep || rc=$?
-assert_eq 75 "$rc" 'a review post that could not reach the tracker remains retryable'
-rm "$scratch/review-tracker-down"
-check --sweep
-assert_eq private "$(cat "$scratch/review-retry-attempts")" 'a failed review post has a cooldown'
-touch -d '6 minutes ago' "$OGM_QA_ROOT/release-checks/review-play/g2"
-check --sweep
-check --sweep
-assert_eq $'private\nprivate' "$(cat "$scratch/review-retry-attempts")" 'stored proof retries the held review without another play'
-assert_eq $'fixed\nfixed\nprivate' "$(cat "$scratch/review-plays")" 'posting existing phone evidence performs no new play'
+source "$test_dir/fixtures/qa-release-check/review.sh"
 
 python3 - "$scratch/db/ogm.sqlite3" <<'PY'
 import sqlite3, sys

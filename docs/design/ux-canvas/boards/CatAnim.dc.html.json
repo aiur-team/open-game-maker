@@ -1,0 +1,14 @@
+{
+  "id": "CatAnim.dc.html",
+  "order": 51200,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Animation preview",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

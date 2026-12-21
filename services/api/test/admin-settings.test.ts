@@ -119,7 +119,7 @@ describe('admin settings and budget', () => {
     expect(budget).toMatchObject({ inUse: { new_game: 1, edit: 2 }, queued: ['j-queued'] });
   });
 
-  // Budgets are per account and slots belong to the instance (core#2272): a job on another family's game still
+  // Budgets are per account and slots belong to the instance (core#2272): a job on another owner's game still
   // holds a slot and its spend still counts toward the platform's day.
   it('counts every account in slots, the day total and the default platform cap', async () => {
     const { deps, call } = await seededApp();

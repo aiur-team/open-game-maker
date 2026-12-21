@@ -67,7 +67,6 @@
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
 }
-
 .ogm-glass-button,
 .ogm-glass-orb {
   position: relative;
@@ -263,8 +262,10 @@
 .ogm-glass-play {
   text-decoration: none;
 }
-/* The light pill and active glass toggles use the same ink fill as the active segment. */
-.ogm-glass-button.ogm-tone-light,
+.ogm-glass-button.ogm-tone-light {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--access-art-9, var(--ogm-component-white));
+}
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
@@ -284,7 +285,6 @@
   background: var(--ogm-role-needs-you);
   font: var(--ogm-component-status-font);
 }
-
 .ogm-glass-pane {
   position: relative;
   border-radius: var(--ogm-radius-lg);
@@ -296,7 +296,6 @@
 .ogm-card-surface {
   --ogm-card-surface-fill: var(--card-fill, var(--ogm-component-card-fill-fallback));
   --ogm-card-surface-fill-hi: var(--card-fill-hi, var(--ogm-component-card-fill-hi-fallback));
-  --ogm-card-surface-gloss: var(--card-gloss, var(--ogm-component-card-gloss-fallback));
 }
 .ogm-glass-pane::before,
 .ogm-glass-menu-item.ogm-menu-glossy::before {
@@ -400,20 +399,20 @@
   text-align: left;
 }
 .ogm-glass-row.ogm-surface-card {
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
 }
 .ogm-glass-row.ogm-row-sm {
   min-height: 44px;
   gap: 8px;
   padding-block: 4px;
-  background: var(--ogm-glass-gloss), var(--ogm-component-row-fill);
+  background: var(--ogm-component-row-fill);
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
 }
 
 .ogm-glass-row.ogm-row-card {
   position: relative;
   border-color: transparent;
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
 }
 .ogm-glass-input {
   width: 100%;
@@ -522,7 +521,7 @@ textarea.ogm-glass-input {
   position: relative;
   min-height: 52px;
   border-color: transparent;
-  background: var(--ogm-glass-card-gloss), var(--ogm-component-row-fill);
+  background: var(--ogm-component-row-fill);
   text-decoration: none;
 }
 .ogm-studio-menu-item .icon {
@@ -692,7 +691,7 @@ textarea.ogm-glass-input {
   align-self: flex-end;
   border-bottom-right-radius: var(--ogm-component-message-tail-radius);
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 .ogm-glass-message.ogm-message-failed {
   color: var(--ogm-ink-ink);
@@ -707,7 +706,7 @@ textarea.ogm-glass-input {
   background: transparent;
   font: var(--ogm-component-message-system-font);
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone),
+.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone, .ogm-shape-screenshot),
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
@@ -950,7 +949,7 @@ textarea.ogm-glass-input {
   overflow: hidden;
   padding: 0;
   border: 1px solid transparent;
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -1036,7 +1035,7 @@ textarea.ogm-glass-input {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 700 15px/1.3 var(--ogm-font-body);
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
 }
 
 .ogm-glass-option {
@@ -1147,13 +1146,6 @@ textarea.ogm-glass-input {
 }
 .ogm-option-catalogue:not([aria-pressed='true']) .ogm-option-icon {
   color: var(--ogm-ink-ink);
-}
-.ogm-glass-option.ogm-option-glossy,
-.ogm-glass-option.ogm-option-glossy[aria-pressed='true'] {
-  background-image: var(--ogm-glass-gloss);
-}
-.ogm-glass-option.ogm-option-glossy::before {
-  background: var(--ogm-component-rim);
 }
 .ogm-glass-cover {
   position: relative;
@@ -1374,12 +1366,12 @@ div.ogm-choice-picture {
  * is brightest at the top and bottom and shades softly at the sides. It replaces the per-side border colours, which
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost),
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
 .ogm-glass-orb,
 .ogm-glass-select {
   border-color: transparent;
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,

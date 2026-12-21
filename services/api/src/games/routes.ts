@@ -16,7 +16,6 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import {
-  GameProvisioningOutcomeUnknown,
   createGameRow,
   findGame,
   findVisibleGame,
@@ -27,17 +26,18 @@ import {
   getGameAccess,
   isGameProvisioning,
   listGames,
-  provisionGame,
+  mayReachTestGame,
 } from './games.js';
-import { gameMedia, gameMediaBuilds, withWizardLogo } from './media.js';
+import { gameMedia, gameMediaBuilds } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
-import { assertGameListable } from './listing.js';
+import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
-import { readQaState } from '../qa/state.js';
+import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
+import { provisionWithRetry } from '../game-creation/resume.js';
 import { budgetDefaults } from '../budget/accounts.js';
 import { getBudgetSettings } from '../budget/settings.js';
 import { newGameDailyUsage } from '../jobs/new-game-daily-limit.js';
@@ -49,14 +49,8 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
-import {
-  chooseGameLogo,
-  gameLogoBytes,
-  gameLogoMedia,
-  gameLogoRequests,
-  logoChoice,
-  logoImageResponse,
-} from '../new-game/logos.js';
+import { gameLogoBytes, gameLogoMedia, gameLogoRequests, withWizardLogo } from '../new-game/game-logos.js';
+import { chooseGameLogo, logoChoice, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
   return media?.uiLibrary && media.uiLibraryBuildId
@@ -146,6 +140,7 @@ const createBody = z
     title: z.string().trim().min(1).max(120),
     repoVisibility: z.enum(['public', 'private']),
     logo: logoChoice.optional(),
+    draftId: z.string().min(1).optional(),
   })
   .strict();
 const patchBody = z
@@ -193,18 +188,10 @@ const routes = new Hono<ApiBindings>()
     if (!c.get('deps').registry.repoProvisioner) throw new HttpError(503, 'repo_provisioner_unavailable');
     // Creators never connect GitHub: the operator installed the App on the instance repository once.
     const deps = c.get('deps');
-    const qa = readQaState(deps.db);
-    const isQaCreator = qa?.userId === principal.userId;
-    const repository = isQaCreator ? deps.config.qaInstanceRepo : undefined;
-    if (
-      isQaCreator &&
-      (!repository ||
-        `${repository.owner}/${repository.name}`.toLowerCase() ===
-          `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase())
-    )
-      throw new HttpError(503, 'qa_repository_not_configured');
     const result = deps.sqlite
       .transaction(() => {
+        const existing = body.draftId ? draftGame(deps.db, body.draftId, principal.userId) : undefined;
+        if (existing) return { game: existing } as const;
         const zone = getBudgetSettings(deps.db, budgetDefaults(deps)).resetZone;
         const daily = newGameDailyUsage(deps.db, principal.userId, new Date(), zone);
         if (
@@ -213,17 +200,16 @@ const routes = new Hono<ApiBindings>()
           daily.count >= deps.config.testerNewGamesPerDay
         )
           return { refusal: daily.resetsAt } as const;
-        return {
-          game: createGameRow(deps.db, {
-            ownerId: principal.userId,
-            title: body.title,
-            ...(body.logo
-              ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
-              : {}),
-            repoVisibility: body.repoVisibility,
-            repository,
-          }),
-        } as const;
+        const game = createGameRow(deps.db, {
+          ownerId: principal.userId,
+          title: body.title,
+          ...(body.logo
+            ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+            : {}),
+          repoVisibility: body.repoVisibility,
+        });
+        if (body.draftId) attachDraftAtCreate(deps.db, body.draftId, principal.userId, game.id);
+        return { game } as const;
       })
       .immediate();
     if (result.refusal !== undefined)
@@ -237,15 +223,8 @@ const routes = new Hono<ApiBindings>()
         }),
         402,
       );
-    const game = result.game;
-    try {
-      return c.json(gameResponse(await provisionGame(deps, game)), 201);
-    } catch (error) {
-      // A transport failure can hide a successful remote commit, so keep that row for recovery.
-      if (!(error instanceof GameProvisioningOutcomeUnknown))
-        deps.db.delete(schema.games).where(eq(schema.games.id, game.id)).run();
-      throw error;
-    }
+    // A failed create keeps its row (title, art, attached answers) and names it, so it is resumed, never redone.
+    return c.json(gameResponse(await provisionWithRetry(deps, result.game), deps.db), 201);
   })
   .get('/games', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -330,7 +309,7 @@ const routes = new Hono<ApiBindings>()
             ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
         return directCardMedia(c, cardBuildIds.get(game.id), {
-          ...gameResponse(game),
+          ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
           canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
@@ -389,7 +368,7 @@ const routes = new Hono<ApiBindings>()
         ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
         : viewerMedia;
     return directCardJson(c, cardBuilds[0]?.buildId, {
-      ...gameResponse(game),
+      ...gameResponse(game, c.get('deps').db),
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
         ownerId: game.ownerId,
@@ -411,8 +390,10 @@ const routes = new Hono<ApiBindings>()
     if (!game) throw new HttpError(404, 'game_not_found');
     if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
     const current = c.get('principal');
+    if (game.test && current.kind === 'anonymous') throw new HttpError(404, 'game_not_found');
     if (game.releaseState === 'coming_soon' && current.kind === 'anonymous') throw new HttpError(403, 'coming_soon');
     const principal = requirePrincipal(c, ['user']);
+    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,
@@ -422,12 +403,13 @@ const routes = new Hono<ApiBindings>()
         gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
       }),
     );
-    return c.json({ game: gameResponse(game) });
+    return c.json({ game: gameResponse(game, c.get('deps').db) });
   })
   .post('/games/:id/play', (c) => {
     const principal = requirePrincipal(c, ['user']);
     const db = c.get('deps').db;
     const game = findGame(db, c.req.param('id'));
+    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,
@@ -535,13 +517,13 @@ const routes = new Hono<ApiBindings>()
           .run();
     });
     const updated = findGame(deps.db, game.id);
-    return c.json({ ...gameResponse(updated), creatorName: gameCreatorName(deps.db, updated) });
+    return c.json({ ...gameResponse(updated, deps.db), creatorName: gameCreatorName(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId }));
-    return c.json(gameResponse(await provisionGame(c.get('deps'), game)));
+    return c.json(gameResponse(await provisionWithRetry(c.get('deps'), game), c.get('deps').db));
   })
   .get('/internal/admin/games/prune-failed-candidates', async (c) => {
     requireCommitService(c);

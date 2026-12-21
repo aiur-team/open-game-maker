@@ -1,7 +1,9 @@
+import type { PauseSource } from '../shim-core/pausable-timeout.js';
+import { createLuantiCapture } from './capture.js';
+import { createLuantiOperations, type Pending } from './operations.js';
 import { missingLuantiFeatures, type LuantiFeatures } from './features.js';
 
 type Native = (...args: (number | string)[]) => void;
-type PendingKind = 'fs' | 'pack' | 'check' | 'install' | 'frame' | 'zip' | 'exit-zip';
 
 const identifier = /^[a-zA-Z0-9_-]{1,80}$/u;
 
@@ -37,7 +39,7 @@ export interface LuantiSave {
   bytes: Uint8Array;
 }
 
-/** The caller must hold a native, flushed simulation pause until the callback settles. */
+/** The caller must await the callback while holding a native, flushed simulation pause. */
 export type WithQuiescentWorld = <T>(capture: () => Promise<T>) => Promise<T>;
 
 export interface LuantiCallbacks {
@@ -53,27 +55,31 @@ export interface LuantiCallbacks {
   emloop_exited(status: number): void;
 }
 
+export interface LuantiLaunchOptions {
+  signal?: AbortSignal;
+  pause?: PauseSource;
+}
+
+export interface LuantiCaptureOptions {
+  signal?: AbortSignal;
+  /** Called before releasing quiescence if native work may still be running. */
+  onUnsafe?(error: unknown): void;
+}
+
 export interface LuantiAdapter {
   readonly callbacks: LuantiCallbacks;
-  launch(memory: LuantiMemory, features: LuantiFeatures, packs: LuantiPack[], save?: LuantiSave): Promise<void>;
-  capture(withQuiescentWorld: WithQuiescentWorld): Promise<LuantiSave>;
+  launch(
+    memory: LuantiMemory,
+    features: LuantiFeatures,
+    packs: LuantiPack[],
+    save?: LuantiSave,
+    options?: LuantiLaunchOptions,
+  ): Promise<void>;
+  capture(withQuiescentWorld: WithQuiescentWorld, options?: LuantiCaptureOptions): Promise<LuantiSave>;
   /** End the session and export after the engine shuts down its single-player server. */
   exitAndCapture(): Promise<LuantiSave>;
   requestExit(): void;
 }
-
-type Pending = {
-  kind: PendingKind;
-  key?: string | number;
-  resolve(value?: unknown): void;
-  reject(error: Error): void;
-  timer: ReturnType<typeof setTimeout>;
-  chunks?: Uint8Array[];
-  size?: number;
-  failure?: Error;
-  archiveDone?: boolean;
-  archive?: Uint8Array;
-};
 
 function checkedConfig(config: LuantiConfig): LuantiConfig {
   if (!identifier.test(config.gameId) || !identifier.test(config.worldName))
@@ -90,36 +96,14 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
   const config = checkedConfig(input);
   let state: 'new' | 'booting' | 'running' | 'exiting' | 'failed' | 'exited' = 'new';
   let memory: LuantiMemory | undefined;
-  let pending: Pending | undefined;
+  const operations = createLuantiOperations(config.timeoutMs, () => {
+    state = 'failed';
+  });
+  const { finish, wait } = operations;
   let nextId = 1;
   let capturing = false;
   let argvPointers: number[] = [];
   let calls: Record<string, Native> = {};
-
-  function finish(kind: PendingKind, key: string | number | undefined, error?: Error, value?: unknown): void {
-    if (!pending || pending.kind !== kind || pending.key !== key) return;
-    const current = pending;
-    pending = undefined;
-    clearTimeout(current.timer);
-    if (error) current.reject(error);
-    else current.resolve(value);
-  }
-
-  function wait<T>(kind: PendingKind, key: string | number | undefined, invoke: () => void): Promise<T> {
-    if (pending) return Promise.reject(new Error('Another Luanti operation is in progress'));
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (kind === 'zip' || kind === 'exit-zip') state = 'failed';
-        finish(kind, key, new Error(`Luanti ${kind} timed out`));
-      }, config.timeoutMs);
-      pending = { kind, key, timer, resolve: (value) => resolve(value as T), reject };
-      try {
-        invoke();
-      } catch (error) {
-        finish(kind, key, error instanceof Error ? error : new Error(String(error)));
-      }
-    });
-  }
 
   function allocBytes(bytes: Uint8Array): number {
     const m = memory!;
@@ -184,8 +168,12 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
   }
 
   function pendingZip(id: number): Pending | undefined {
-    if (pending?.key === id && (pending.kind === 'zip' || pending.kind === 'exit-zip') && !pending.archiveDone)
-      return pending;
+    if (
+      operations.pending?.key === id &&
+      (operations.pending.kind === 'zip' || operations.pending.kind === 'exit-zip') &&
+      !operations.pending.archiveDone
+    )
+      return operations.pending;
     return undefined;
   }
 
@@ -210,7 +198,7 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
         success === 1 ? undefined : new Error(`Luanti pack ${name} failed or lacks the status patch`),
       ),
     emloop_upload_world_checked: (id, name, exists, error) => {
-      if (!pending || pending.kind !== 'check' || pending.key !== id) {
+      if (!operations.pending || operations.pending.kind !== 'check' || operations.pending.key !== id) {
         // The port retains a successful check until it is installed or discarded.
         if (!error && state !== 'exited') calls.discard?.(id);
         return;
@@ -271,11 +259,13 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
     irrlicht_first_frame: () => finish('frame', undefined),
     emloop_exited: (status) => {
       state = 'exited';
-      if (status === 0 && pending?.kind === 'exit-zip') {
-        const error = pending.failure ?? (pending.archive ? undefined : new Error('Luanti exited without an archive'));
-        finish('exit-zip', pending.key, error, pending.archive);
-      } else if (pending) {
-        finish(pending.kind, pending.key, new Error(`Luanti exited (${status})`));
+      if (status === 0 && operations.pending?.kind === 'exit-zip') {
+        const error =
+          operations.pending.failure ??
+          (operations.pending.archive ? undefined : new Error('Luanti exited without an archive'));
+        finish('exit-zip', operations.pending.key, error, operations.pending.archive);
+      } else if (operations.pending) {
+        finish(operations.pending.kind, operations.pending.key, new Error(`Luanti exited (${status})`));
       }
       releaseArgv();
     },
@@ -283,7 +273,7 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
 
   return {
     callbacks,
-    async launch(m, features, packs, save) {
+    async launch(m, features, packs, save, options) {
       if (state !== 'new') throw new Error('A Luanti adapter can launch only once');
       const missing = missingLuantiFeatures(features);
       if (missing.length) throw new Error(`Luanti requires: ${missing.join(', ')}`);
@@ -318,25 +308,32 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
           zip: m.cwrap('emloop_zip_world', null, ['number', 'string']),
           exit: m.cwrap('emloop_request_exit', null, []),
         };
-        await wait('fs', undefined, () => calls.fs!(0));
+        await wait('fs', undefined, () => calls.fs!(0), options);
         for (const pack of launchPacks) {
-          await wait('pack', pack.name, () =>
-            transfer(pack.bytes, (ptr) => calls.pack!(pack.name, ptr, pack.bytes.length)),
+          await wait(
+            'pack',
+            pack.name,
+            () => transfer(pack.bytes, (ptr) => calls.pack!(pack.name, ptr, pack.bytes.length)),
+            options,
           );
           pack.bytes = new Uint8Array();
         }
         if (launchSave) {
           const id = nextId++;
-          const checked = await wait<{ name: string | null; exists: number }>('check', id, () =>
-            transfer(launchSave.bytes, (ptr) => calls.check!(id, ptr, launchSave.bytes.length)),
+          const checked = await wait<{ name: string | null; exists: number }>(
+            'check',
+            id,
+            () => transfer(launchSave.bytes, (ptr) => calls.check!(id, ptr, launchSave.bytes.length)),
+            options,
           );
+          if (options?.signal?.aborted) throw options.signal.reason;
           if (checked.exists || checked.name !== config.worldName) {
             calls.discard!(id);
             throw new Error('Luanti world name does not match or already exists');
           }
-          await wait('install', id, () => calls.install!(id, 0));
+          await wait('install', id, () => calls.install!(id, 0), options);
         }
-        await wait('frame', undefined, invokeMain);
+        await wait('frame', undefined, invokeMain, options);
         if (hasExited()) throw new Error('Luanti exited before startup completed');
         state = 'running';
       } catch (error) {
@@ -344,39 +341,21 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
         throw error;
       }
     },
-    async capture(withQuiescentWorld) {
-      if (state !== 'running' || capturing) throw new Error('Luanti is not available for a snapshot');
-      capturing = true;
-      let invoked = false;
-      let active = true;
-      let captured: Uint8Array | undefined;
-      try {
-        await withQuiescentWorld(() => {
-          if (!active || invoked || state !== 'running')
-            return Promise.reject(new Error('Invalid Luanti snapshot request'));
-          invoked = true;
-          const id = nextId++;
-          const operation = wait<Uint8Array>('zip', id, () => calls.zip!(id, config.worldName)).then((result) => {
-            captured = result;
-            return result;
-          });
-          // A broken wrapper may abandon the callback promise before the native job settles.
-          void operation.catch(() => {});
-          return operation;
-        });
-        if (!invoked || !captured) throw new Error('Luanti snapshot was not captured');
-        return saveResult(captured);
-      } catch (error) {
-        if (pending?.kind === 'zip') {
-          state = 'failed';
-          finish('zip', pending.key, new Error('Luanti snapshot was abandoned'));
-        }
-        throw error;
-      } finally {
-        active = false;
-        capturing = false;
-      }
-    },
+    capture: createLuantiCapture({
+      available: () => state === 'running' && !capturing,
+      running: () => state === 'running',
+      failed: () => state === 'failed',
+      markFailed: () => {
+        state = 'failed';
+      },
+      setCapturing: (value) => {
+        capturing = value;
+      },
+      nextId: () => nextId++,
+      zip: (id) => calls.zip!(id, config.worldName),
+      saveResult,
+      operations,
+    }),
     async exitAndCapture() {
       if (state !== 'running' || capturing) throw new Error('Luanti is not available for exit and capture');
       const exitAndZip = memory!.cwrap('emloop_request_exit_and_zip_world', null, ['number', 'string']);

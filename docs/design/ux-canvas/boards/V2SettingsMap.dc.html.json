@@ -1,0 +1,14 @@
+{
+  "id": "V2SettingsMap.dc.html",
+  "order": 328704,
+  "board": {
+    "x": 470,
+    "y": 9928,
+    "w": 390,
+    "h": 844,
+    "title": "Settings · Map, no scene open",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

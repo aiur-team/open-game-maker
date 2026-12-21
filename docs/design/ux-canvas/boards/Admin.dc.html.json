@@ -1,0 +1,14 @@
+{
+  "id": "Admin.dc.html",
+  "order": 61440,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Admin",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

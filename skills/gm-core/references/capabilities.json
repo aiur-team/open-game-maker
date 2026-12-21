@@ -30,6 +30,12 @@
         "loading screen",
         "start screen",
         "game over screen",
+        "inventory screen",
+        "inventory panel",
+        "equipment screen",
+        "crafting screen",
+        "character screen",
+        "quest log",
         "on-screen control",
         "touch control",
         "joystick",
@@ -51,6 +57,17 @@
       "labels": ["build-lane:web", "role:ui"],
       "match": [
         "app screen",
+        "app component",
+        "app page",
+        "app panel",
+        "app dashboard",
+        "application dashboard",
+        "app navigation component",
+        "app inventory screen",
+        "app inventory panel",
+        "app's inventory screen",
+        "inventory screen to the ogm app",
+        "inventory screen in the app",
         "games list",
         "account screen",
         "settings sheet",
@@ -151,7 +168,22 @@
     {
       "kind": "gameplay",
       "labels": ["role:gameplay"],
-      "match": ["controls", "movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+      "match": ["movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+    },
+    {
+      "kind": "controls",
+      "labels": ["role:controls"],
+      "match": [
+        "controls",
+        "controller",
+        "gamepad",
+        "remap",
+        "remapping",
+        "rebind",
+        "rebinding",
+        "key binding",
+        "keybinding"
+      ]
     },
     {
       "kind": "progression",

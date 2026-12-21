@@ -14,13 +14,28 @@ anything from scratch, and say in the workpad what you checked (preference `reso
   For normal work, try preferred, in-use, available, then deprioritized tools. Try in-bake-off candidates within
   the linked trial. The current control remains the default while the trial is open.
   Record each reviewed arm's Like as **preferred** or Dislike as **deprioritized**, with
-  `feedback: "<his words>" (<date>, card <key>)` on its catalog line. Update the matching routing row with the winner.
+  `feedback: "<his words>" (<date>, card <key>)` and the arm's metrics row from `gm bakeoff table`
+  ([gm-bake-off](../../gm-bake-off/SKILL.md)) on its catalog line. Update the matching routing row with the winner.
   If no arm wins, keep the control first and record the feedback and result.
 - **Before adopting:** recheck licence and activity on the repo; a new dependency under 1,000 stars needs the exception
   named in the PR (AGENTS.md). No account, purchase or provider key without the Executor (spend and licence rules hold).
   `?` means the licence was not recorded.
 - **Adding one:** one line in its section: link, what it does, licence, status, date, the skill or ticket using it.
 - Asset packs (sprites, models, sounds) are not listed here: search them with `gm assets search` and `gm packs`.
+
+## Game Maker tool locations
+
+- **Packs and catalogue** use `gm assets search`, `gm packs`, `gm maps search` and
+  `<app-host>/catalogue?kind=<kind>&q=<words>`.
+- **Generation** uses gm-image-mock's broker (`scripts/request-mock.py`) for every generated image,
+  gm-sprite-forge and its agent-sprite-forge skills (`generate2dsprite`, `video2dsprite`, `codeart2d`) for sprites,
+  gm-voiceover for voice and gm-video for video.
+- **Verification and review** use `gm check`, `gm test`, `gm run`, `gm shot`, `gm look`, `gm verify`, `gm qa`,
+  `gm perf`, `gm trailer`, `gm live-build` and `gm review post`.
+- **Skill scripts** live under `skills/<skill>/scripts/`. The references under `vendor/` include `threejs`, `phaser`,
+  `gamedev`, `gamedev-craft`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
+- **Host-only work** includes PC studio renders, local CI, publishing and blob registration. Add an `Executor:`
+  entry to the workpad and list the staged files.
 
 ## By skill
 
@@ -42,6 +57,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 - **Skills:** gm-ui-hud, gm-game-feel, gm-vfx, gm-input, gm-glass.
 - **Reach for:** the game's approved HUD and pack assets. Use CSS / Web Animations for DOM motion, `vendor/phaser/tweens` for engine-owned effects, and Effekseer or pixelfx for bursts. Use game-icons.net, Departure Mono or capsule-club-ui for compatible parts. In #3135, compare the native control with anime.js for DOM timelines and SVG motion, Motion for springs, and optional Two.js for vector bursts.
+- **Visual reference:** use GameFeelings clips as links when studying feedback techniques. In #3183, Kevin selected one escalating inked COMBO! stamp with a persistent progress bar.
 - **Cost and rights:** the bake-off libraries run locally under MIT. Game-icons.net uses CC BY 3.0 or CC0 per icon, Departure Mono uses SIL OFL 1.1, and pack assets keep their source rights.
 
 ### Character and item skins
@@ -59,7 +75,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 ### Maps and levels
 
 - **Skills:** gm-level-design, gm-map-inspiration, gm-hd2d, gm-editor; Sprite Forge's generate2dmap.
-- **Reach for:** `gm maps search --maps` before designing. Use Tiled JSON for authored layouts, then Wave Function Collapse, simplex-noise or rot.js for procedural fill. Consider Konva for an editor canvas with draggable, transformable objects and app-defined snapping.
+- **Reach for:** `gm maps search --maps` before designing. Use Tiled JSON for authored layouts, then Wave Function Collapse, simplex-noise or rot.js for procedural fill. Consider Konva for an editor canvas with draggable, transformable objects and app-defined snapping. For private VTT map tagging, use Qwen3-VL-2B-Instruct locally, with CLIP ViT-L/14 as the quick, labelled fallback.
 - **Cost and rights:** all free and local; CC3+ is owned (layouts are inspiration, not shipped files).
 
 ### Audio
@@ -185,9 +201,10 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Tripo](https://www.tripo3d.ai) — Paid text/image-to-3D API and CLI · ? · **rejected (paid API)** · 2026-10-21
 - [VibeCAD gltf-transform skill](https://github.com/rawwerks/VibeCAD) — Thin gltf-transform CLI skill, CAD oriented · MIT · **rejected (thin; write our own)** · 2026-10-24
 
-## VFX, shaders & physics (17)
+## VFX, shaders & physics (18)
 
 - [aura-clash-ui](https://github.com/finktheartist/aura-clash-ui) — Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs · MIT · **in-use** · 2026-12-01 · used by game:blobs
+- [GameFeelings](https://www.gamefeelings.net/) — Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training · proprietary · **reference-only** · 2026-12-16 · gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete" (2026-12-16, card pr-look-core-3183-arms)
 - [Effekseer for WebGL](https://github.com/effekseer/EffekseerForWebGL) — Particle effect runtime behind @gm/sdk/vfx (1.80.8, vendored) · MIT · **in-use** · 2026-11-24 · used by gm-vfx
 - [pixelfx](https://github.com/patch-gg/pixelfx) — Pixel VFX generator with agent CLI · MIT · **in-use** · 2026-10-30 · used by third_party/pixelfx, gm-vfx
 - [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D scaffold and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
@@ -418,8 +435,11 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - Moli (lexmount/moli) — Browser agent · ? · **rejected (new and hyped; Playwright stays)** · 2026-10-21
 - [openai/skills playwright-interactive](https://github.com/openai/skills) — Interactive Playwright skill requiring sandbox disabled · Apache-2.0 · **rejected (requires sandbox disabled)** · 2026-10-24 · used by gm-verify, gm-sprites-2d, gm-dialogue-narration
 
-## Maps & levels (8)
+## Maps & levels (11)
 
+- [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) — Structured VTT map tags, local inference · Apache-2.0 · **preferred** · 2026-12-20 · #3493 arm C, approved; feedback: "much more details descriptions but viaduct exchange seems to have failed, didnt include any for many labels. best if we can figure out what happened and fix" (2026-12-20); 6 images, 4,550.7 s, 6,492 input / 2,379 output tokens, 4,523 MiB peak RSS, $0. Completion validation and retries in #3516.
+- [CLIP ViT-L/14](https://huggingface.co/openai/clip-vit-large-patch14) — Quick local VTT tag fallback · MIT · **preferred** · 2026-12-20 · #3493 arm A, approved (no note); 6 images, 125.0 s, 2,076 MiB peak RSS, $0.
+- [Florence-2-large](https://huggingface.co/florence-community/Florence-2-large) — Local map caption, OCR and detection · MIT · **deprioritized** · 2026-12-20 · #3493 arm B, needs changes; feedback: "mostly empty, bad." (2026-12-20); 6 images, 1,166.9 s, 20,994 input / 1,041 output tokens, 4,850 MiB peak RSS, $0.
 - [ProFantasy Campaign Cartographer 3+](https://www.profantasy.com) — Owned map tool; 2,117 CC3+ layouts searchable via gm maps · ? · **in-use** · 2026-11-24 · used by gm-map-inspiration
 - [simplex-noise](https://github.com/jwagner/simplex-noise.js) — Noise for terrain · MIT · **available** · 2026-10-24
 - [Tiled](https://www.mapeditor.org) — Map editor; Tiled JSON chosen as adapter map format · GPL editor / BSD-2 libtiled · **available** · 2026-10-24
@@ -429,7 +449,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01
 
-## Agent skills & agent tooling (51)
+## Agent skills & agent tooling (52)
 
 - [agent-sprite-forge (Sprite Forge)](https://github.com/0x0funky/agent-sprite-forge) — Five 2D sprite/map/video/code-art generation skills with scripts · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic skills incl. frontend-design · Apache-2.0 · **in-use** · 2026-10-21 · used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud, skills/vendor/frontend-design
@@ -440,6 +460,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - Compound Engineering skills (ce-brainstorm, ce-plan) — Brainstorm and plan agent skills · ? · **in-use** · 2026-11-19
 - [compound-engineering design-iterator](https://github.com/EveryInc/compound-engineering-plugin) — Design-iterator agent made a skill (capture and compare loop) · MIT · **in-use** · 2026-12-05 · used by ce-design-iterator
 - develop-web-game skill — Web game dev/test skill that gm-verify builds on · ? · **in-use** · 2026-10-21 · used by gm-verify
+- [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · used by skills/vendor/gamedev-craft, role:controls, role:ui, role:qa, role:multiplayer, role:vfx, role:audio (#3436)
 - [its-everdred/skills (research-spike, build-order)](https://github.com/its-everdred/skills) — Kevin's general planning skills research-spike and build-order · MIT · **in-use** · 2026-12-08 · used by gm-research
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) — Design-workflow skill: critique, audit, adapt · Apache-2.0 · **in-use** · 2026-10-21 · used by skills/vendor/impeccable, role:visual
 - [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, skills/vendor/phaser

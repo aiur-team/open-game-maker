@@ -41,7 +41,7 @@ const server = createServer((req, res) => {
     res.end(
       JSON.stringify({
         cookie: { name: '__Secure-better-auth.session_token', value: 'QA-COOKIE' },
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
       }),
     );
   });
@@ -58,13 +58,28 @@ if "$signin" --role admin > "$scratch/out" 2>&1; then fail 'a refusal was accept
 [[ ! -e $state ]] || fail 'a refused run wrote a storage state'
 
 "$signin" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'ogm-qa-signin failed against the fake API'; }
-assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test"}' "$scratch/requests"
+assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test","provisionReviewGame":true}' "$scratch/requests"
 "$signin" --role player --out "$scratch/player.json" > "$scratch/out" 2>&1 || fail 'the player sign-in failed'
 assert_grep 'POST /internal/qa/health-session internal-secret {"email":"qa-health-player@app.example.test","role":"player"}' "$scratch/requests"
 assert_eq 600 "$(stat -c %a "$state")" 'storage state is mode 600'
 assert_eq 700 "$(stat -c %a "$(dirname "$state")")" 'its directory is mode 700'
 assert_grep '"value":"QA-COOKIE"' "$state"
 assert_grep '"domain":"app.example.test"' "$state"
+node - "$state" <<'NODE'
+const { readFileSync } = require('node:fs');
+const { cookies } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+if (typeof cookies[0]?.expires !== 'number' || !(cookies[0].expires > Date.now() / 1000)) {
+  throw new Error('QA storage cookie must have a future numeric expiry');
+}
+NODE
+assert_not_grep 'QA-COOKIE' "$scratch/out"
+
+printf 'OGM_WEB_PREVIEW_ORIGIN=https://preview.example.test:8444\n' > "$OGM_ENV_DIR/web.env"
+qa_state=$scratch/qa/storage.json
+"$signin" --role qa --out "$qa_state" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'the QA sign-in failed'; }
+assert_grep 'POST /internal/qa/health-session internal-secret {"email":"qa-health-qa@app.example.test","role":"qa"}' "$scratch/requests"
+assert_grep '"domain":"preview.example.test"' "$qa_state"
+assert_eq 600 "$(stat -c %a "$qa_state")" 'QA storage state is mode 600'
 assert_not_grep 'QA-COOKIE' "$scratch/out"
 
 printf 'qa-signin: ok\n'

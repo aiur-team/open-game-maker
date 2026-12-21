@@ -1,6 +1,37 @@
-import type { AiurComposer } from '@aiur/conversation';
+import type { AiurComposer, ComposerAttachment } from '@aiur/conversation';
 import { MAX_CHAT_ATTACHMENTS } from '@ogm/contracts/browser';
 import { attachmentType, isLargeTextPaste } from './attachments';
+
+function assignFiles(picker: HTMLInputElement, files: readonly File[]) {
+  const transfer = new DataTransfer();
+  files.forEach((file) => transfer.items.add(file));
+  picker.files = transfer.files;
+}
+
+/** Restore the original files through the vendor's normal attachment adapter once the composer is unlocked. */
+export function restoreComposerDraft(element: AiurComposer, text: string, attachments: ComposerAttachment[]) {
+  element.value = text;
+  if (!attachments.length) return;
+  const picker = element.shadowRoot?.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!picker) return;
+  const originals = attachments.flatMap((attachment) =>
+    attachment.file instanceof File ? [{ file: attachment.file, attachment }] : [],
+  );
+  assignFiles(
+    picker,
+    originals.map(({ file }) => file),
+  );
+  // The vendor calls its upload adapter synchronously from the picker change handler.
+  // Reuse the submitted attachment objects so the host retains successful uploads by identity.
+  const adapters = element.adapters;
+  let index = 0;
+  element.adapters = { ...adapters, upload: async () => originals[index++]!.attachment };
+  try {
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  } finally {
+    element.adapters = adapters;
+  }
+}
 
 export function bindComposerAttachments(element: AiurComposer, input: HTMLTextAreaElement, pastedText: WeakSet<File>) {
   const picker = element.shadowRoot?.querySelector<HTMLInputElement>('input[type="file"]');
@@ -9,11 +40,6 @@ export function bindComposerAttachments(element: AiurComposer, input: HTMLTextAr
     files
       .filter((file) => file.size > 0 && attachmentType(file))
       .slice(0, Math.max(0, MAX_CHAT_ATTACHMENTS - element.attachments.length));
-  const assign = (files: File[]) => {
-    const transfer = new DataTransfer();
-    files.forEach((file) => transfer.items.add(file));
-    picker.files = transfer.files;
-  };
   const select = (event: Event) => {
     if (element.disabled) {
       event.stopImmediatePropagation();
@@ -23,7 +49,7 @@ export function bindComposerAttachments(element: AiurComposer, input: HTMLTextAr
     const files = Array.from(picker.files ?? []);
     const allowed = accepted(files);
     if (allowed.length === files.length) return;
-    if (allowed.length > 0) assign(allowed);
+    if (allowed.length > 0) assignFiles(picker, allowed);
     else {
       event.stopImmediatePropagation();
       picker.value = '';
@@ -41,7 +67,7 @@ export function bindComposerAttachments(element: AiurComposer, input: HTMLTextAr
     const files = accepted(largeText ? [new File([text], 'pasted-text.txt', { type: 'text/plain' })] : pastedFiles);
     if (files.length === 0) return;
     event.preventDefault();
-    assign(files);
+    assignFiles(picker, files);
     const assignedText = largeText ? picker.files?.[0] : undefined;
     if (assignedText) pastedText.add(assignedText);
     picker.dispatchEvent(new Event('change', { bubbles: true }));

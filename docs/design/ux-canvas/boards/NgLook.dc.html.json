@@ -1,0 +1,14 @@
+{
+  "id": "NgLook.dc.html",
+  "order": 15360,
+  "board": {
+    "x": 470,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "3 Look",
+    "page": "newgame",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

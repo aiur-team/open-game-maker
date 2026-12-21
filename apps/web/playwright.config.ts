@@ -32,14 +32,23 @@ export default defineConfig({
   testMatch: shardMatches ?? '**/*.spec.ts',
   fullyParallel: true,
   reporter: [['list'], ['./e2e/support/setup-reporter.ts']],
-  // Context setup shares the test timeout and can be slow on CI runners.
-  timeout: 60_000,
+  // Context setup shares the test timeout and can be slow on CI runners; it must also leave room for slow expects.
+  timeout: 120_000,
+  // Covers expect(...) and expect.poll. CI runners can stall a page past Playwright's default 5 s (#3532).
+  expect: { timeout: 20_000 },
   use: {
     baseURL: previewOrigin,
     launchOptions: { args: launchArgs() },
     trace: 'retain-on-failure',
   },
   webServer: [
+    {
+      command: 'pnpm --filter @ogm/api exec tsx ../../apps/web/e2e/support/serve-api.ts',
+      wait: { stdout: /^\[browser API\] ready http:\/\/127\.0\.0\.1:\d+$/m },
+      stdout: 'pipe',
+      stderr: 'pipe',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    },
     {
       command: `pnpm exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort`,
       url: previewOrigin,

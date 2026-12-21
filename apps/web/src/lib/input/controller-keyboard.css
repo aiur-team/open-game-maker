@@ -14,6 +14,7 @@
   max-height: calc(100dvh - 24px);
   overflow: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 12px;
 }
@@ -23,7 +24,7 @@
 }
 
 .controller-keyboard-value {
-  min-height: 40px;
+  min-height: calc(40px * max(var(--ogm-text-scale, 1), 1));
   overflow-x: auto;
   padding: 8px 12px;
   white-space: pre;
@@ -36,15 +37,17 @@
 
 .controller-keyboard-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
 }
 
 .controller-keyboard-row > button {
-  flex: 1;
+  flex: 1 1 44px;
   max-width: 54px;
-  min-width: 0;
+  min-width: 44px;
   min-height: 40px;
+  padding-inline: 4px;
 }
 
 .controller-keyboard-numeric .controller-keyboard-row > button {
@@ -54,16 +57,65 @@
 
 .controller-keyboard-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .controller-keyboard-actions > button {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 80px;
+  min-width: 80px;
   padding-inline: 4px;
+}
+
+@media (max-width: 600px) {
+  .controller-keyboard-shade {
+    padding: 6px;
+  }
+
+  .ogm-glass-sheet.controller-keyboard {
+    max-height: calc(100dvh - 12px);
+    padding: 6px;
+  }
+
+  .controller-keyboard-value {
+    align-items: flex-start;
+    max-height: calc(40px * max(var(--ogm-text-scale, 1), 1));
+    overflow-y: auto;
+  }
+
+  .controller-keyboard-rows {
+    gap: 4px;
+  }
+
+  .controller-keyboard-row > button:only-child {
+    max-width: none;
+  }
+
+  .controller-keyboard-actions {
+    row-gap: 4px;
+  }
+
+  .controller-keyboard-actions > button {
+    min-width: min-content;
+    padding-block: 8px;
+  }
 }
 
 :root[data-focus-input='gamepad'] :focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* A short phone has no room to grow the keyboard: its title and one-line echo cap their text size so every key stays on screen. */
+@media (max-width: 600px) and (max-height: 760px) {
+  .controller-keyboard > strong,
+  .controller-keyboard-value {
+    font-size: calc(16px * min(var(--ogm-text-scale, 1), 1.1));
+  }
+
+  .controller-keyboard-value {
+    min-height: 40px;
+    max-height: 40px;
+    line-height: 1.2;
+  }
 }

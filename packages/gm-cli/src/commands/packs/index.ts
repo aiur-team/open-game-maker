@@ -12,8 +12,7 @@ import {
   writeCatalogSnapshot,
   writeFamilies,
   writeIndex,
-  writeMapIndex,
-  writeMapLayouts,
+  writeMapProjection,
   type CardIndex,
 } from '@ogm/asset-cards';
 import { FsBlobStore, type BlobHash } from '@ogm/blob-store';
@@ -121,8 +120,8 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
   await writeIndex(root, index, started);
   // The map-inspiration index is derived from the same cards + layout specs, so one command keeps both current.
   const { specs, invalid } = await indexedSpecs(root, index);
-  const { maps, hidden } = buildMapIndex(index, specs);
-  await Promise.all([writeMapIndex(root, maps), writeMapLayouts(root, maps, specs)]);
+  const { maps, hidden } = buildMapIndex(index, specs, started);
+  await writeMapProjection(root, maps, specs);
   // Searches read this persisted catalogue snapshot instead of re-walking every pack per call (#1771).
   if (existsSync(join(root, 'catalog.json')))
     await writeCatalogSnapshot(root, await loadCatalog(root, index), index, started);

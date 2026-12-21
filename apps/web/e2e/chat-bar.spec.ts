@@ -204,19 +204,19 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   expect(sent[1]).toMatchObject({ context: { element: { component: 'GlassDialog' } } });
 });
 
-test('keeps the pinned chat off the game route', async ({ page }) => {
+test('keeps the pinned chat off the game route and, per Kevin 12-18, every settings page', async ({ page }) => {
   await installExecutorRoutes(page);
   const point = page.getByRole('button', { name: 'Point at something' });
   await page.goto('/all');
   await expect(point).toBeVisible();
-  await page.goto('/g/g_1');
-  await expect(point).toHaveCount(0);
+  for (const path of ['/g/g_1', '/settings', '/settings/account', '/settings/devices', '/settings/energy'])
+    await page.goto(path).then(() => expect(point, path).toHaveCount(0));
 });
 
 test('reserves space for the pinned chat across app screens', async ({ page, hasTouch }) => {
   await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1280, height: 800 });
   await installExecutorRoutes(page);
-  for (const path of ['/games', '/all/activity', '/new', '/settings']) {
+  for (const path of ['/games', '/all/activity', '/new']) {
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'Point at something' })).toBeVisible();
     await expect(page.locator('.app-chrome > main')).toHaveCSS('padding-bottom', '80px');
@@ -314,7 +314,6 @@ test('dictates a message and speaks the Executor reply to a pointed live voice t
   await expect.poll(() => sent[0]?.text).toBe('This message was dictated');
   await expect(dialog.getByText('Reply 1', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
-
   const box = await page.getByRole('button', { name: 'New game', exact: true }).boundingBox();
   if (!box) throw new Error('New game is outside the viewport');
   await page.getByRole('button', { name: 'Point at something' }).click();
@@ -331,16 +330,15 @@ test('dictates a message and speaks the Executor reply to a pointed live voice t
   expect(captionBox.x + captionBox.width).toBeLessThanOrEqual(viewport.width);
   await page.getByRole('button', { name: 'Comment on this' }).click();
   await expect(dialog.getByText('GlassOrb', { exact: true })).toBeVisible({ timeout: 20_000 });
+  // The crop is optional: a capture past its time limit sends the point without a screenshot.
+  const crop = dialog.locator('.executor-thread-pointed img');
+  const hasCrop = (await crop.count()) === 1;
+  if (hasCrop) await expect(crop).toHaveAttribute('src', /^blob:/);
   if (hasTouch) await page.setViewportSize({ width: 844, height: 390 });
-  if (hasTouch) {
-    await microphone.tap();
-    await expect.poll(() => dictationSockets).toBe(2);
-    await twoWay.tap();
-  } else {
-    await microphone.press('Enter');
-    await expect.poll(() => dictationSockets).toBe(2);
-    await twoWay.press('Enter');
-  }
+  const startVoiceControl = (control: Locator) => (hasTouch ? control.tap() : control.press('Enter'));
+  await startVoiceControl(microphone);
+  await expect.poll(() => dictationSockets).toBe(2);
+  await startVoiceControl(twoWay);
   await expect(twoWay).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('button', { name: 'Send' })).toBeHidden();
   await expect
@@ -350,10 +348,11 @@ test('dictates a message and speaks the Executor reply to a pointed live voice t
         target: { ...target, session_id: expect.any(String) },
         executor_point: {
           context: { screen: '/all', element: { component: 'GlassOrb', label: 'New game' } },
-          attachment: { upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/webp' },
+          ...(hasCrop ? { attachment: { upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/webp' } } : {}),
         },
       },
     ]);
+  if (!hasCrop) expect(tokens.find((token) => token.executor_point)?.executor_point).not.toHaveProperty('attachment');
   await expect(dialog.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   const journal = dialog.getByRole('log', { name: '', exact: true });
   const reply = journal.getByText(voiceReply, { exact: true });

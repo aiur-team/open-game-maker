@@ -1,0 +1,13 @@
+{
+  "id": "ReportReviewLong.dc.html",
+  "order": 334848,
+  "board": {
+    "x": 940,
+    "y": 17938,
+    "w": 390,
+    "h": 844,
+    "title": "Bug report · long text",
+    "page": "archive",
+    "radius": 38
+  }
+}

@@ -1,8 +1,9 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-
 import { ConfigError, loadEnv } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
+import { aiurEnvSpec } from './aiur-env.js';
+import { loadRoleEnv } from './role-env.js';
 
 export const API_HOST = '127.0.0.1';
 const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -10,8 +11,7 @@ const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export const apiEnvSpec = {
   OGM_API_PORT: { kind: 'port' },
   OGM_PUBLIC_API_PORT: { kind: 'port' },
-  AIUR_API_URL: { kind: 'url', required: false },
-  AIUR_API_TOKEN: { kind: 'secret', required: false },
+  ...aiurEnvSpec,
   OGM_CORE_PC_AIUR_URL: { kind: 'url', required: false },
   OGM_CORE_PC_AIUR_TOKEN: { kind: 'secret', required: false },
   OGM_CORE_PC_REPO: { kind: 'string', required: false },
@@ -46,7 +46,6 @@ export const apiEnvSpec = {
   OGM_GAME_TEMPLATE_REF: { kind: 'string', default: 'game-2d@1' },
   // The one implementation repository this instance keeps its games in, as `owner/repository`.
   OGM_INSTANCE_REPO: { kind: 'string' },
-  OGM_QA_INSTANCE_REPO: { kind: 'string', required: false },
   OGM_QA_AIUR_RELEASE_DIR: { kind: 'path', required: false },
   OGM_INSTANCE_OWNER_ID: { kind: 'string', required: false },
   OGM_BUILDER_BOT_TOKEN: { kind: 'secret' },
@@ -82,7 +81,7 @@ export const apiEnvSpec = {
 } as const;
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
-  const env = loadEnv('api', apiEnvSpec, source);
+  const env = loadRoleEnv(apiEnvSpec, source);
   if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
     throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
   }

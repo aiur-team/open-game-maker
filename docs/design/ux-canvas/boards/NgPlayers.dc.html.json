@@ -1,0 +1,13 @@
+{
+  "id": "NgPlayers.dc.html",
+  "order": 234496,
+  "board": {
+    "x": 6110,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "5 Players (#2580)",
+    "page": "newgame",
+    "is_interactive": true
+  }
+}

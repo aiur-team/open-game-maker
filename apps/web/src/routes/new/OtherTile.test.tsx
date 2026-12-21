@@ -27,7 +27,7 @@ describe('OtherTile dictation', () => {
     };
     render(<OtherTile title="Vibe" full={false} onChange={onChange} onFull={vi.fn()} dictation={dictation} />);
 
-    expect(screen.getByRole('button', { name: 'Other' })).toHaveClass('ogm-glass-option', 'ogm-tone-info');
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveClass('qt');
     fireEvent.click(screen.getByRole('button', { name: 'Other' }));
     act(() => listener?.({ kind: 'final', text: 'Moonlit and cozy' }));
 

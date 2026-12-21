@@ -1,0 +1,13 @@
+{
+  "id": "Editor.dc.html",
+  "order": 31744,
+  "board": {
+    "x": 0,
+    "y": 2844,
+    "w": 390,
+    "h": 844,
+    "title": "Editor",
+    "page": "archive",
+    "radius": 38
+  }
+}

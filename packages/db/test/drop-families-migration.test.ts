@@ -65,6 +65,16 @@ it('drops families and family_members and keeps every game, grant, access row, a
       '20261215000002_release_changelog_backfills.sql',
       '20261215205305_game_imports.sql',
       '20261215205306_game_conversation.sql',
+      '20261216133619_fork_offer_source.sql',
+      '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
+      '20261218221916_review_task_lifecycle.sql',
+      '20261219023208_work_events.sql',
+      '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
+      '20261220182749_draft_turn_charges.sql',
+      '20261221021119_new_game_backgrounds.sql',
     ]);
 
     expect(rows()).toEqual({

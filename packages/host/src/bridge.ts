@@ -16,7 +16,16 @@ import {
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
 
-import { ignoredStartBindings, parseInbound, type InboundEnvelope } from './bridge-inbound.js';
+import {
+  blocksPrivateHostMessage,
+  canApply,
+  editorMessages,
+  ignoredStartBindings,
+  parseInbound,
+  type InboundEnvelope,
+} from './bridge-inbound.js';
+import { createLiveEditBridge } from './live-edit.js';
+export { canApply } from './bridge-inbound.js';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
 export type HostFailure = { code: string; message: string };
@@ -50,21 +59,9 @@ export interface HostBridgeOptions {
   transportFactory?: TransportFactory;
 }
 
-export function canApply(role: Role): boolean {
-  return role === 'owner' || role === 'editor';
-}
-
-const editorMessages = new Set<HostToGame['t']>([
-  'design.apply',
-  'hd2d.apply',
-  'mode.set',
-  'editor.action',
-  'editor.scene.load',
-  'editor.arena',
-]);
-
 export class HostBridge {
   readonly whenReady: Promise<ReadyPayload>;
+  readonly liveEdit: ReturnType<typeof createLiveEditBridge>;
 
   private readonly transport: Bridge;
   private readonly handlers = new Map<string, Set<(payload: unknown, replyTo?: string) => void>>();
@@ -114,16 +111,22 @@ export class HostBridge {
       onMessage: (message) => this.receive(message),
       hello,
     });
+    this.liveEdit = createLiveEditBridge({
+      ready: () => this.readyPayload,
+      role: options.role,
+      ownedData: options.ownedData,
+      nextId: () => this.nextId(),
+      request: (message) => this.transport.request(message, options.requestTimeoutMs ?? 10_000),
+      loadScene: (head) => this.loadScene(head),
+      fatal: (code, message) => this.fatal(code, message),
+    });
     void this.transport.ready.catch((error: unknown) => {
-      if (!this.closed) {
+      if (!this.closed)
         this.fatal('bridge-connect', error instanceof Error ? error.message : 'bridge connection failed');
-      }
     });
     this.armReadyTimer(options.readyTimeoutMs ?? (options.authenticatedBoot ? 120_000 : undefined));
     const monitorIntervalMs = options.monitorIntervalMs ?? 250;
-    if (monitorIntervalMs > 0) {
-      this.monitorTimer = setInterval(() => this.monitorDrops(), monitorIntervalMs);
-    }
+    if (monitorIntervalMs > 0) this.monitorTimer = setInterval(() => this.monitorDrops(), monitorIntervalMs);
   }
 
   get dropped(): number {
@@ -149,15 +152,7 @@ export class HostBridge {
     }
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
-    if (
-      this.options.ownedData &&
-      (type.startsWith('net.') ||
-        type.startsWith('test.') ||
-        type === 'report.capture' ||
-        type === 'capture.still' ||
-        (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
-    )
-      return undefined;
+    if (this.options.ownedData && blocksPrivateHostMessage(type, parsed.data)) return undefined;
     if (!this.readyPayload && parsed.data.t !== 'scenes.result') {
       this.queued.push(parsed.data);
       return parsed.data.id;
@@ -259,10 +254,10 @@ export class HostBridge {
   }
 
   /** Request the game's final save flush before the host suspends. */
-  async suspend(): Promise<void> {
+  async suspend(options?: { closing?: boolean }): Promise<void> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: {} });
-    const reply = await this.transport.request<Envelope<string, unknown>>(request, 250);
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: options ?? {} });
+    const reply = await this.transport.request<Envelope<string, unknown>>(request, options?.closing ? 1000 : 250);
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'lifecycle.suspend.ack' || result.data.replyTo !== request.id) {
       throw new Error('Suspend was not acknowledged');
@@ -382,7 +377,7 @@ export class HostBridge {
         type === 'report.captured' ||
         type === 'capture.frame' ||
         type === 'test.result' ||
-        type.startsWith('net.'))
+        /^(?:net\.|host\.external\.)/u.test(type))
     )
       return;
     if (parsed.data.t === 'ready') {
@@ -436,6 +431,7 @@ export class HostBridge {
       if (
         code === 'runtime-unsupported' ||
         code === 'runtime-out-of-memory' ||
+        code.startsWith('live_edit_') ||
         (code === 'boot_failed' && this.textEntryRequestId)
       ) {
         return this.fatal(code, message);

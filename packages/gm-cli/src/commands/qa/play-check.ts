@@ -34,7 +34,7 @@ import { niceCapture } from '../run/index.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
-import { forgetAway, keepPageError, menuHasLeaveGame, walkBackScreens } from '../../qa-play-screens.js';
+import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
 import {
@@ -492,10 +492,9 @@ async function runViewport(
   let stopWatchingNetwork: (() => void) | undefined;
   let frameCount: number | undefined;
   let frameCheckFailed = false;
-  /* While the Back walk reloads the page, WebKit fails the old page's in-flight API calls "due to access control
-     checks" (#2213): the check's own navigation, never the game, so only those are dropped. */
-  let reloading = false;
-  const keepFault = (message: string) => navigationStarted && keepPageError(reloading, message);
+  /* The Back walk's reloads make the page being left fail its own fetches: the check's doing, never the game's. */
+  let faults: ReturnType<typeof reloadFaults> | undefined;
+  const keepFault = (message: string) => navigationStarted && faults!.keep(message);
   try {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
@@ -524,6 +523,7 @@ async function runViewport(
     }
     const page = await context.newPage();
     measuredPage = page;
+    faults = reloadFaults(page);
     if (candidate)
       stopWatchingNetwork = watchScopedPlayNetwork(page, candidate, (kind, problem) => {
         if (kind === 'artifact') missingArtifact ??= problem;
@@ -812,9 +812,8 @@ async function runViewport(
       const walked = await walkBackScreens(page, screens, {
         deadline: deadline - SCREEN_MS,
         timeoutMs: 15_000,
-        reload: async () => {
-          reloading = true;
-          try {
+        reload: () =>
+          faults!.reload(async () => {
             await page.goto(`${opening}&fresh=1`, { timeout: left(30_000) });
             await page.waitForFunction(
               () => {
@@ -831,10 +830,7 @@ async function runViewport(
               { timeout: left(SCREEN_MS) },
             );
             await page.waitForTimeout(1_200);
-          } finally {
-            reloading = false;
-          }
-        },
+          }),
       });
       if (viewport.name === 'phone') observation.screens = walked;
     }

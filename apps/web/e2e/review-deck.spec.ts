@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route, type TestInfo } from '@playwright/
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 
 // The review deck's first real decks (A3): the Blobs' six voice samples (Open-Games #53) and the 3x3 image-mock matrix
 // (Open-Games games/blobs/review/mock-matrix). Each Command opens as one link on a phone and judges its cards one at a
@@ -375,8 +375,8 @@ test('opens questions from the rows, keeps each draft and answers one by swipe',
   await expect(rows.getByRole('link', { name: 'Which of these two voices…, open' })).toBeVisible();
   const lookThumb = rows.getByRole('link', { name: 'Pick the Blobs look, open' }).locator('img');
   await expect.poll(() => lookThumb.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  // The review is the glossy surface: the glows sit behind it, not a flat panel.
-  await expect(page.locator('.review-screen .glow-backdrop span')).toHaveCount(5);
+  // The glossy surface: the ReportReviewList board's four canvas glows sit behind it, not a flat panel.
+  await expect(page.locator('.review-screen .canvas-glow-backdrop span')).toHaveCount(4);
   await capture(page, testInfo, 'rows-open');
 
   // Open the look and judge two of its cards.
@@ -517,7 +517,7 @@ async function installReviewApi(page: Page, options: ReviewApiOptions = {}) {
       answerBodies.push(JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>);
       const answered = commands.findIndex(({ command_id }) => path.includes(`/commands/${command_id}/`));
       if (options.dropAnswered && answered >= 0) commands.splice(answered, 1);
-      return json(route, {
+      return authenticatedJson(route, {
         status: 'answered',
         decision_id: 'd_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e73',
         option_id: 'v1',

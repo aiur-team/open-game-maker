@@ -6,6 +6,7 @@ import type { CreatorCommand } from '@ogm/contracts';
 import { CommandReviewCard } from './CommandReviewCard';
 import { rawControls } from '../../test/library-controls';
 import { ApiError } from '../../lib/api/client';
+import { command } from './command-review-fixture';
 
 const api = vi.hoisted(() => vi.fn().mockResolvedValue({ status: 'answered' }));
 vi.mock('../../lib/api/client', async (importOriginal) => ({
@@ -19,23 +20,6 @@ afterEach(() => {
   queryClient.clear();
   api.mockClear();
 });
-const command: CreatorCommand = {
-  game_id: 'g',
-  game_title: 'Game',
-  job_id: 'j',
-  ticket: '12',
-  title: 'Choose',
-  command_id: 'c',
-  decision_id: 'd',
-  version: 2,
-  question: 'Which?',
-  blocking: true,
-  opened_at: '2026-01-01T00:00:00Z',
-  options: [
-    { id: 'a', label: 'First', media: { url: '/a.png', width: 100, height: 100 } },
-    { id: 'b', label: 'Second', media: { url: '/b.png', width: 100, height: 100 } },
-  ],
-};
 const sendButton = () => screen.getByText('Send', { selector: 'button' });
 it('keeps re-review on a note-only answer', async () => {
   render(
@@ -94,7 +78,13 @@ it('sends a pick through the creator answer route and shows it was saved', async
     }),
   );
   expect(await screen.findByText(/Saved/)).toBeVisible();
-  expect(answered).toHaveBeenCalledExactlyOnceWith({ likes: ['b'], dislikes: [] });
+  expect(screen.getByText('Second', { selector: '.ogm-status-done' })).toBeVisible();
+  expect(answered).toHaveBeenCalledExactlyOnceWith({
+    likes: ['b'],
+    dislikes: [],
+    optionId: 'b',
+    choice: 'Picked Second',
+  });
 });
 
 it('records the displayed option as disliked for a change request', async () => {
@@ -256,6 +246,7 @@ it('sends None of these as dislikes for every option', async () => {
       },
     }),
   );
+  expect(await screen.findByText('None of these', { selector: '.ogm-status-done' })).toBeVisible();
 });
 
 it('sends a note-only answer and shows the recommendation only when set', async () => {
@@ -623,7 +614,13 @@ it('shows the phase strip with the current rung and approves it with the card’
       },
     }),
   );
-  expect(answered).toHaveBeenCalledWith({ likes: ['a'], dislikes: [], advance: 'prototype' });
+  expect(answered).toHaveBeenCalledWith({
+    likes: ['a'],
+    dislikes: [],
+    optionId: 'a',
+    advance: 'prototype',
+    choice: 'Picked First · Approved → Prototype',
+  });
 });
 
 it.each([false, true])('does not advance while change notes are present with re-review %s', (checked) => {
@@ -652,6 +649,7 @@ it('approves with nothing else on the card, adds Polish only on a polish ticket 
       json: { option_id: 'a', version: 2, review: { likes: [], dislikes: [] }, advance: 'ship' },
     }),
   );
+  expect(await screen.findByText('Approved → Ship')).toHaveClass('ogm-status-done');
 });
 
 it('says so when the answer saved but the ticket did not move', async () => {

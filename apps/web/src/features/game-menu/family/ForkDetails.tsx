@@ -1,23 +1,13 @@
 import { MemberEstimate } from '@ogm/contracts/browser';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import {
-  GlassButton,
-  GlassComposerCost,
-  GlassMenuItem,
-  GlassOrb,
-  GlassPane,
-  GlassPlayButton,
-  GlassStatus,
-  GlassTag,
-} from '../../../components/glass';
+import { GlassButton, GlassComposerCost, GlassMenuItem, GlassOrb, GlassStatus } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { estimateQuote } from '../../build-chat/useEditComposerEstimate';
-import { Fold } from './Fold';
-import type { ForkHistory, ForkNode, ForkOffer } from './forks-types';
+import { STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
 
 export function ForkDetails({
   gameId,
@@ -47,7 +37,7 @@ export function ForkDetails({
   onNavigate?(): void;
 }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState<number>();
+  const stagingId = useId();
   const [offerId, setOfferId] = useState(offers[0]?.id);
   const offer = offers.find((item) => item.id === offerId) ?? offers[0];
   const candidate = offer?.estimateSummary?.trim();
@@ -73,70 +63,101 @@ export function ForkDetails({
     },
   });
   const live = history.find((release) => release.live)?.version;
+  const mergedInto = history.find((release) => release.id === fork.mergedIntoReleaseId)?.version;
   const features = canManage && offer ? (offer.features ?? []) : fork.features;
   const currentEstimate = estimate.isFetching || estimate.isError ? undefined : estimate.data;
   if (deciding)
     return (
-      <GlassPane strong className="fork-empty" role="status" aria-live="polite">
-        <h3>Preparing {fork.title}</h3>
-        <p>Preparing the changes in a new version. Main stays unchanged until the merge is complete.</p>
-        <GlassButton disabled>Merging…</GlassButton>
-      </GlassPane>
+      <section className="fd-state" role="status" aria-live="polite">
+        <div className="ogm-glass-orb ogm-tone-glass ogm-size-md orb" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </div>
+        <h2>Preparing {fork.title}</h2>
+        <p>Opening the changes in a new version. Main stays unchanged.</p>
+        <GlassButton tone="go" className="btn" block disabled>
+          Preparing review…
+        </GlassButton>
+      </section>
     );
   return (
-    <div className="fork-details">
-      <GlassPane strong className="fork-summary" aria-label="Selected fork">
-        {canManage && (
-          <GlassStatus tone={fork.status === 'offered' ? 'you' : fork.status === 'merged' ? 'done' : 'work'}>
-            {fork.status === 'offered' ? 'Offered' : fork.status === 'merged' ? 'Merged' : 'Open'}
-          </GlassStatus>
-        )}
-        <h3>{fork.title}</h3>
-        <p>
+    <div className="fd-grid">
+      <section className="fd-summary" aria-label="Selected fork">
+        {canManage && <span className={`ft-pill ${fork.status}`}>{STATUS[fork.status]}</span>}
+        <h2>{fork.title}</h2>
+        <div className="ft-sub">
           By {fork.creatorName}
-          {fork.versionsAhead === null
-            ? ''
-            : ` · ${fork.versionsAhead} ${fork.versionsAhead === 1 ? 'version' : 'versions'} ahead`}
-        </p>
-        <div className="fork-version-chips">
-          <GlassTag>Based on {fork.baseVersion ? `v${fork.baseVersion}` : 'unknown'}</GlassTag>
-          <GlassTag>Main {live ? `v${live}` : 'unknown'}</GlassTag>
+          {fork.status === 'merged' && mergedInto
+            ? ` · merged into v${mergedInto}`
+            : fork.versionsAhead === null
+              ? ''
+              : ` · ${fork.versionsAhead} ${fork.versionsAhead === 1 ? 'version' : 'versions'} ahead`}
         </div>
-      </GlassPane>
-      <section className="fork-features">
+        <div className="fd-compare">
+          <span className="fd-version">
+            Based on <strong>{fork.baseVersion ? `v${fork.baseVersion}` : 'unknown'}</strong>
+          </span>
+          <span className="fd-version">
+            Main <strong>{live ? `v${live}` : 'unknown'}</strong>
+          </span>
+        </div>
+      </section>
+      <section className="fd-features">
         <h3>
-          {canManage && offer
-            ? 'Known offered changes'
-            : fork.featuresComplete === false
+          {fork.featuresScope === 'history' && !(canManage && offer)
+            ? 'Known release changes'
+            : fork.featuresComplete === false && !(canManage && offer)
               ? 'Latest release changes'
               : 'What’s new'}
         </h3>
         {features.length ? (
           features.map((feature, index) => (
-            <Fold
-              key={`${index}-${feature.text}`}
-              open={open === index}
-              onToggle={() => setOpen(open === index ? undefined : index)}
-              title={feature.text}
-            >
+            <details className="fd-feature" key={`${index}-${feature.text}`}>
+              <summary>
+                {feature.text}
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
               <p>{feature.description ?? 'No further details recorded.'}</p>
-            </Fold>
+            </details>
           ))
         ) : (
-          <p>No feature summaries available.</p>
+          <p className="sub">No feature summaries available.</p>
         )}
       </section>
-      <div className="fork-actions">
-        <GlassPlayButton
-          wide
-          tone="glass"
-          label="Play this fork"
+      <div className="fd-actions">
+        <GlassButton
+          className="btn"
+          block
           disabled={!fork.canPlay}
           onClick={() => {
             onNavigate?.();
             navigate(`/g/${encodeURIComponent(fork.id)}?mode=play`);
           }}
-        />
+        >
+          Play this fork
+        </GlassButton>
         {canManage &&
           (offer ? (
             <>
@@ -153,30 +174,39 @@ export function ForkDetails({
                   ))}
                 </div>
               )}
-              <div className="fork-cost">
-                <span>Estimated merge cost</span>
-                {estimate.isFetching ? (
-                  <span>Estimating…</span>
-                ) : currentEstimate ? (
-                  <GlassComposerCost quote={currentEstimate.quote} />
-                ) : (
-                  <span>Estimate unavailable</span>
-                )}
+              <div className="fd-cost">
+                <span className="sub">Estimated merge cost</span>
+                <span className="cost-pills">
+                  {estimate.isFetching ? (
+                    <span className="cost">Estimating…</span>
+                  ) : currentEstimate ? (
+                    <GlassComposerCost quote={currentEstimate.quote} />
+                  ) : (
+                    <span className="cost">Estimate unavailable</span>
+                  )}
+                </span>
               </div>
               {currentEstimate && !currentEstimate.fits && (
-                <p>
+                <span className="fd-cost-note">
                   {currentEstimate.overBalance
                     ? 'Not enough budget is available for this merge.'
                     : 'Your current edit limit does not allow this merge.'}
-                </p>
+                </span>
               )}
-              <GlassButton tone="go" block disabled>
+              <section className="fork-staging" id={stagingId} aria-label="Staging step">
+                <GlassStatus tone="soon">Unavailable</GlassStatus>
+                <h4>Test in staging</h4>
+                <p>
+                  Private staging isn’t available yet, so direct merge is disabled. Review offer opens a new version;
+                  main stays unchanged.
+                </p>
+              </section>
+              <GlassButton tone="go" className="btn" block disabled aria-describedby={stagingId}>
                 Merge into main
               </GlassButton>
-              <GlassButton block disabled={declining} onClick={() => onReview(offer.id)}>
+              <GlassButton className="btn" block disabled={declining} onClick={() => onReview(offer.id)}>
                 Review offer
               </GlassButton>
-              <p>Direct merge isn’t available yet. Review opens a new version; main stays unchanged.</p>
               <GlassOrb
                 size="sm"
                 disabled={declining}
@@ -188,12 +218,12 @@ export function ForkDetails({
             </>
           ) : (
             <>
-              <p>
+              <div className="sub">
                 {fork.status === 'merged'
-                  ? 'Merged into main.'
+                  ? `Merged into main${mergedInto ? ` at v${mergedInto}` : ''}.`
                   : `Waiting for ${fork.creatorName} to offer these changes.`}
-              </p>
-              <GlassButton tone="go" block disabled>
+              </div>
+              <GlassButton tone="go" className="btn" block disabled>
                 Merge into main
               </GlassButton>
             </>

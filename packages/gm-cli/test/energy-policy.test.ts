@@ -8,6 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { gm, tempDir } from './helpers.js';
 
 const core = readFileSync(fileURLToPath(new URL('../../../skills/gm-core/SKILL.md', import.meta.url)), 'utf8');
+const guardrails = readFileSync(
+  fileURLToPath(new URL('../../../skills/gm-core/references/guardrails.md', import.meta.url)),
+  'utf8',
+);
 const planning = readFileSync(
   fileURLToPath(new URL('../../../skills/gm-new-game/references/planning.md', import.meta.url)),
   'utf8',
@@ -80,8 +84,12 @@ describe('Energy conservation guidance', () => {
   }
 
   it('retains the common paid-generation and quality safeguards', () => {
-    for (const document of [core, planning]) {
-      const section = document.match(/## Energy[^\n]*\n[\s\S]*?(?=\n## |$)/i)?.[0] ?? '';
+    const energy = /## Energy[^\n]*\n[\s\S]*?(?=\n## |$)/i;
+    const coreEnergy = core.match(energy)?.[0] ?? '';
+    const paidMedia = guardrails.match(/\n## Paid media\n[\s\S]*?(?=\n## |$)/)?.[0] ?? '';
+    expect(coreEnergy).toMatch(/\]\(references\/guardrails\.md#paid-media\)/);
+    expect(paidMedia).toContain('## Paid media');
+    for (const section of [`${coreEnergy}\n${paidMedia}`, planning.match(energy)?.[0] ?? '']) {
       const guidance = section.replace(/\s+/g, ' ');
       expect(guidance).toMatch(/save.*paid generation.*ask/i);
       expect(guidance).toMatch(/scope cuts?.*gm decide/i);

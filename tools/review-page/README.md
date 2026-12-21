@@ -5,6 +5,10 @@ tickets and optional JSONL feeds. It stages local media, prepares an Artifact
 publish bundle, relays picks and records the published file inventory. Node 24,
 `gh`, `ffmpeg`, access to each Aiur instance and the Executor's `decide.sh` are required.
 
+This builder emits a complete standalone `index.html`. The current Build Queue artifact embeds review in its Review
+tab, so do not publish this page over the Build Queue's index. A host integration that updates only the Review tab's
+files and confirms the publication is still needed before this builder can replace the live updater.
+
 Create a private configuration file outside the repository. Paths must be
 absolute; the `message` executable receives one JSON pick as its sole argument
 and must deliver it to the Executor, returning a nonzero exit on failure.
@@ -58,7 +62,16 @@ to the current main build. For an unlabeled core round or a link straight to a s
 `feeds.rounds` entry to an HTTPS URL on that same origin. Include the ticket number and attach any photo or clip for
 the round. The review page preserves the link's path and query, and game Play links keep their existing verification.
 
-`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin. Its `storageState` is the fixed QA admin's Playwright session, the only QA account that can open any build: run `ops/bin/ogm-qa-signin --role admin --out <qa-storage-state>` before building, since a QA session ends after 24 hours. The checker verifies the session before and after the run. Live links use `liveStorageState` when provided, otherwise `storageState`. Do not grant new access or change a game's visibility for the gate. Both session files must be kept private. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, missing session, failed result, or unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session, access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The build reports
+`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a
+configured origin. Create its `storageState` with `ops/bin/ogm-qa-signin --role qa --out <qa-storage-state>`.
+The checker verifies the read-only platform QA role before and after the run. If the saved session has expired on
+the configured QA origin, it refreshes the dedicated storage file and retries once. For `/live/` links, configure
+`liveStorageState` with a session already authorized for the editor-only live build. The previous fallback to
+`storageState` still requires that session to have live access. Keep both files private. Only an exact URL with a
+passing 60-second iPhone WebKit result gets a Play button. An unavailable checker, missing session, failed result, or
+unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session,
+access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation.
+The app refuses the link if that generation changes. The build reports
 and omits media-free cards without a review or play link; Executor-only and
 explicit non-product Commands are omitted from the creator-facing page.
 
@@ -67,6 +80,8 @@ the PR is merged and its change is published, set `play` or the private `playLin
 `https://<app-host>/g/<gameId>/play?scenario=<name>`. Supply that URL only after confirming the reviewed scenario is in
 the published release. The builder checks the round’s PR state and sends only the canonical scenario URL to WebKit for
 a merged PR. It withholds Play while the round still supplies a preview or build pin without a matching release URL.
+The ticket fallback does not yet establish that a merged PR is in the current release; supply a separately verified
+release URL through `playLinks` until that provenance lookup is implemented.
 
 It fails the build and identifies a Command with unavailable media, incomplete audio picks,
 or new distinct media picks with fewer than eight options. The previous published page remains available.
@@ -130,6 +145,13 @@ that step. If a delivery process times out after reaching its destination, its
 outcome may be unknown: reconcile that pick before retrying. The state directory
 is private operational data. A `pipeline.lock` left by an interrupted process
 must be removed only after confirming that process has stopped.
+
+The builder writes `uncarded-reviews.json` under `state`: `count` and `tickets` describe human-review ticket fallback
+cards absent from the last confirmed page, and each missing ticket is appended once to `attention` until a confirmed publication
+contains its card. `checkedAt` records the most recent audit; `zeroSince` resets after a missing card or a gap of more
+than ten minutes between audits. Set `OGM_REVIEW_PAGE_STATE` to the same state directory for `ops/bin/ogm-status` to
+report the count and flag a stale audit. This audit does not yet track newly opened Commands on an already-carded ticket,
+so it is not a complete count of uncarded review rounds.
 
 Run focused checks with `pnpm --filter @ogm/review-page test` and
 `pnpm --filter @ogm/review-page typecheck`.

@@ -66,6 +66,41 @@ describe('gm qa playtest plan', () => {
     expect(plan.notes.join('\n')).toContain('no controlBindings');
   });
 
+  /* Goblin Cellar (#3514): no controlBindings, its play set in inputs.controls, and no board to tap. */
+  it('plays an action game through its declared stick and buttons, with the board optional', () => {
+    const plan = readPlaytestPlan(
+      game({
+        playArea: { directToPlay: true },
+        inputs: {
+          actions: { move: 'stick', aim: 'stick', attack: 'button', block: 'button' },
+          controls: {
+            gameplay: {
+              layout: 'two-stick',
+              stick: 'move',
+              secondStick: 'aim',
+              secondStickMode: 'floating',
+              secondStickTap: 'attack',
+              buttons: [{ action: 'block' }],
+            },
+          },
+        },
+      }),
+      { all: true },
+    );
+    expect(plan.keys).toEqual([]);
+    expect(plan.controls).toEqual({ stick: 'move', secondStick: 'aim', secondStickTap: 'attack', buttons: ['block'] });
+    expect(plan.board).toBe('optional');
+    expect(plan.notes.join('\n')).toContain(
+      'the bot plays the on-screen controls (move stick, aim stick, attack (tap aim stick), block)',
+    );
+  });
+
+  it('keeps the board required for a game that binds keys', () => {
+    const plan = readPlaytestPlan(game({ modes: MODES, controlBindings: { Space: 'hardDrop' } }), { all: true });
+    expect(plan.board).toBe(true);
+    expect(plan.controls).toBeUndefined();
+  });
+
   it('rejects a malformed modes list', () => {
     expect(() => readPlaytestPlan(game({ modes: [{ id: 'a', label: 'A', tap: 'Play>>Go' }] }), { all: true })).toThrow(
       'gm.manifest.json',

@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
   GlassButton,
@@ -15,15 +16,18 @@ import {
 } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
+import { useSession } from '../../../lib/api/session';
 import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
+import { PreviewsTool } from './PreviewsFold';
+import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
 import './menu-family.css';
 
-export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings' | 'download';
+export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings' | 'download' | 'source';
 
 export type ToolGame = {
   id: string;
@@ -39,6 +43,7 @@ const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = 
   access: { label: 'Access', icon: 'person', color: 'var(--blue-b)' },
   settings: { label: 'Settings', icon: 'settings', color: 'var(--yellow-b)' },
   download: { label: 'Download', icon: 'download', color: 'var(--green-b)' },
+  source: { label: 'Source & updates', icon: 'fork', color: 'var(--blue-b)' },
 };
 type User = {
   email: string;
@@ -250,6 +255,7 @@ export function GameTool({
   tool,
   game,
   settings,
+  previewsOnly = false,
   onNavigate,
   onBack,
 }: {
@@ -257,10 +263,13 @@ export function GameTool({
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
+  /** A player's Versions holds only the game's previews. */
+  previewsOnly?: boolean;
   onNavigate?(): void;
   onBack?(): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'versions' && previewsOnly) return <PreviewsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
@@ -284,11 +293,30 @@ export function CogTools({
   settings?: ReactNode;
 }) {
   const [tool, setTool] = useState<ToolName>();
+  const navigate = useNavigate();
+  const { data: session } = useSession();
+  const source = useQuery({
+    queryKey: ['external-source', session?.user.id, session?.session?.id, game.id],
+    queryFn: () =>
+      api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
+        expectedUserId: session?.user.id,
+      }),
+    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    retry: false,
+  });
   const root = useRef<HTMLDivElement>(null);
-  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : showForks ? ['forks'] : [];
+  /* Anyone who may play the game sees its previews under Versions (Kevin 2026-12-17). */
+  const playerPreviews = usePreviews(game.id, !managementTools && showForks).data?.previews?.length ?? 0;
+  const tools: ToolName[] = managementTools
+    ? ['activity', 'versions', 'forks']
+    : showForks
+      ? [...(playerPreviews > 0 ? (['versions'] as const) : []), 'forks']
+      : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
   if (onDownload) tools.push('download');
+  if (managementTools && game.canManageAccess && (source.isError || (source.isSuccess && source.data.imported)))
+    tools.push('source');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
@@ -316,13 +344,25 @@ export function CogTools({
             </GlassOrb>
             <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={activeTool} game={game} settings={settings} onBack={() => setTool(undefined)} />
+          <GameTool
+            tool={activeTool}
+            game={game}
+            settings={settings}
+            previewsOnly={!managementTools}
+            onBack={() => setTool(undefined)}
+          />
         </>
       ) : (
         <GameToolTiles
           game={game}
           tools={tools}
-          onOpen={(next) => (next === 'download' ? onDownload?.() : setTool(next))}
+          onOpen={(next) =>
+            next === 'download'
+              ? onDownload?.()
+              : next === 'source'
+                ? navigate(`/all/game/${encodeURIComponent(game.id)}/source`)
+                : setTool(next)
+          }
         />
       )}
     </div>

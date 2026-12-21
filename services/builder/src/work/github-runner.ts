@@ -1,0 +1,214 @@
+import { request as octokitRequest } from '@octokit/request';
+import type { WorkEventKind, WorkFacts, WorkLogEntry, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
+
+import { OutcomeUnknownError, type GitHubRequest, type GitHubResponse, type IssuesClient } from '../github/issues.js';
+import type { WorkEvent } from './events.js';
+import type { WorkEventLog } from './events.js';
+import { workFacts, type IssueView } from './facts.js';
+import {
+  createOnce,
+  findFiled,
+  generationOf,
+  hasComment,
+  linkedPr,
+  record,
+  SOURCE_LABEL,
+  split,
+  track,
+} from './github-reads.js';
+
+/** `start` puts these on the issue; the fleet tick launches open issues carrying `source:app` + `agent:todo`. */
+export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as const;
+export { SOURCE_LABEL };
+const KEY = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+export type GitHubWorkRunnerDeps = {
+  issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
+  request: GitHubRequest;
+  events?: WorkEventLog;
+  /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
+  history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
+};
+
+const labelNames = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.flatMap((label) => {
+        const name = typeof label === 'string' ? label : record(label).name;
+        return typeof name === 'string' ? [name] : [];
+      })
+    : [];
+
+function issueView(data: unknown): IssueView {
+  const issue = record(data);
+  return {
+    state: issue.state === 'closed' ? 'closed' : 'open',
+    stateReason: typeof issue.state_reason === 'string' ? issue.state_reason : null,
+    labels: labelNames(issue.labels),
+    updatedAt: typeof issue.updated_at === 'string' ? issue.updated_at : new Date(0).toISOString(),
+    openBlockers: Number(record(issue.issue_dependencies_summary).blocked_by) || 0,
+  };
+}
+
+function checkKey(key: string): string {
+  if (!KEY.test(key)) throw new TypeError(`Invalid work key: ${key}`);
+  return key;
+}
+
+export const workMarker = (key: string) => `<!-- ogm-work:${checkKey(key)} -->`;
+export const messageMarker = (key: string) => `<!-- ogm-msg:${checkKey(key)} -->`;
+
+// The only words a message leaves on GitHub: the creator's text stays in OGM behind its opaque key.
+const messagePointer = (ref: WorkRef, key: string) =>
+  `A message from the app is waiting for this ticket (\`ogm-msg:${key}\`). ` +
+  `Read it on the host with \`gm work messages ${ref.repo}#${ref.issue}\`.`;
+
+const receiptOf = (ref: WorkRef, key: string, event: WorkEvent): WorkReceipt => ({
+  ref,
+  key,
+  generation: Number(event.detail.generation) || 1,
+  applied: true,
+  at: event.at,
+});
+
+/** An authenticated REST caller for the runner; octokit throws on any non-2xx status, 304 included. */
+export function githubRequest(token: string): GitHubRequest {
+  const authenticated = octokitRequest.defaults({ headers: { authorization: `token ${token}` } });
+  return async (route, parameters) => (await authenticated(route, parameters)) as unknown as GitHubResponse;
+}
+
+/** Posts a comment unless one already carries its marker. */
+async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, marker: string): Promise<void> {
+  if (await hasComment(request, ref, marker)) return;
+  await request('POST /repos/{owner}/{repo}/issues/{issue_number}/comments', {
+    ...split(ref),
+    issue_number: ref.issue,
+    body: `${body}\n\n${marker}`,
+  });
+}
+
+/** Files one issue per key: an existing or unacknowledged create is found by its marker, never posted twice. */
+async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner['file']>[0]): Promise<WorkRef> {
+  const marker = workMarker(input.key);
+  const existing = await findFiled(deps.request, input.repo, marker);
+  if (existing) return existing;
+  const labels = [...new Set([...input.labels, SOURCE_LABEL])];
+  for (const label of labels) await deps.issues.ensureLabel(input.repo, label);
+  const issue = { title: input.title, body: `${input.body}\n\n${marker}`, labels };
+  let ref: WorkRef;
+  try {
+    ref = {
+      repo: input.repo,
+      issue: (await createOnce(deps.request, input.repo, issue, { jobId: 'work', key: input.key })).number,
+    };
+  } catch (error) {
+    // An unknown outcome is held, never retried blind: recover the issue by its marker, closed ones included.
+    const found = error instanceof OutcomeUnknownError ? await findFiled(deps.request, input.repo, marker) : null;
+    if (!found) throw error;
+    ref = found;
+  }
+  deps.events?.record(ref, 'ticket.filed', { key: input.key });
+  return ref;
+}
+
+/**
+ * The MVP `WorkRunner`: GitHub labels are the queue, issue comments carry opaque message pointers, and the issue plus
+ * its linked PR is the progress read. Reads use conditional requests, so an unchanged issue costs no rate limit.
+ */
+export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
+  const cache = new Map<string, { etag: string; facts: WorkFacts }>();
+  const getIssue = async (ref: WorkRef, headers?: Record<string, string>) =>
+    deps.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
+      ...split(ref),
+      issue_number: ref.issue,
+      ...(headers ? { headers } : {}),
+    });
+
+  // A keyed write: a stored receipt answers a repeat without touching GitHub; otherwise act on the current generation.
+  async function keyed(
+    ref: WorkRef,
+    kind: WorkEventKind,
+    key: string,
+    act: (view: IssueView) => Promise<boolean>,
+    detail: Record<string, unknown> = {},
+  ): Promise<WorkReceipt> {
+    checkKey(key);
+    const stored = deps.events?.find(ref, kind, key);
+    if (stored) return receiptOf(ref, key, stored);
+    const view = issueView((await getIssue(ref)).data);
+    const generation = await generationOf(deps.request, ref);
+    const applied = await act(view);
+    const at = applied ? deps.events?.record(ref, kind, { key, generation, ...detail }) : undefined;
+    return { ref, key, generation, applied, at: at ?? new Date().toISOString() };
+  }
+
+  return {
+    ...(deps.history ? { history: deps.history } : {}),
+    file: (input) => fileOnce(deps, input),
+
+    start: (ref, key) =>
+      keyed(ref, 'ticket.queued', key, async (view) => {
+        const states = view.labels.filter((label) => label.startsWith('agent:'));
+        // Anything past todo/queued belongs to the launcher; a closed or cancelled ticket is never re-queued.
+        if (view.state === 'closed' || states.some((label) => label !== 'agent:todo' && label !== 'agent:queued'))
+          return false;
+        const missing = QUEUE_LABELS.filter((label) => !view.labels.includes(label));
+        for (const label of missing) await deps.issues.ensureLabel(ref.repo, label, '6f42c1', 'queued by the app');
+        if (missing.length) await deps.issues.addLabels(ref.repo, ref.issue, missing);
+        return true;
+      }),
+
+    message: (ref, text, key) =>
+      keyed(
+        ref,
+        'message.posted',
+        key,
+        async () => {
+          await commentOnce(deps.request, ref, messagePointer(ref, key), messageMarker(key));
+          return true;
+        },
+        { text },
+      ),
+
+    cancel: (ref, reason, key) =>
+      keyed(
+        ref,
+        'ticket.cancel_requested',
+        key,
+        async (view) => {
+          // A closed ticket is never re-closed: a merged one stays delivered, a cancelled one stays as it was.
+          if (view.state === 'closed') return false;
+          await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
+          await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
+          await deps.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
+            ...split(ref),
+            issue_number: ref.issue,
+            state: 'closed',
+            state_reason: 'not_planned',
+          });
+          return true;
+        },
+        { reason },
+      ),
+
+    async read(ref) {
+      const id = `${ref.repo.toLowerCase()}#${ref.issue}`;
+      const cached = cache.get(id);
+      let response;
+      try {
+        response = await getIssue(ref, cached ? { 'if-none-match': cached.etag } : undefined);
+      } catch (error) {
+        if (cached && record(error).status === 304) return cached.facts;
+        throw error;
+      }
+      if (cached && response.status === 304) return cached.facts;
+      const view = issueView(response.data);
+      const open = workFacts(view);
+      // Only a started or closed ticket can have a PR; skip the timeline read while it waits in the queue.
+      const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
+      const etag = response.headers.etag;
+      if (typeof etag === 'string') cache.set(id, { etag, facts });
+      track(deps.events, ref, facts);
+      return facts;
+    },
+  };
+}

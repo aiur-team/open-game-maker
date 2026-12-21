@@ -26,7 +26,7 @@ import { latestPublishedPrototypeRound, submitRound } from '../review-rounds/sto
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { plannerRequest } from './new-game.js';
 import { newGameContext } from '../new-game/context.js';
-import { gameLogoSelection } from '../new-game/logos.js';
+import { gameLogoSelection } from '../new-game/game-logos.js';
 import { readBlob } from '../build-chat/attachments.js';
 import { admitPlannerChild, plannerChildStatus } from './planner-child.js';
 import { HttpError } from '../app/errors.js';

@@ -99,6 +99,8 @@ source card through intake before extracting from the new bytes. Retagging prese
 
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 
+Drive Maps images are indexed per variation, including gridded and gridless versions. A local Qwen3-VL-2B pass tags each distinct look once, validates every field, retries incomplete or repeated answers, and records why any field is empty. CLIP is an explicitly labelled fallback when Qwen cannot complete a look. The checkpoint retains the exact source and preview hashes, model, tags and retry evidence for resuming the run. Search terms include the measured and judged map features, descriptions and look tags.
+
 Rows are gated on rights at build time: a map needs `vision-input` or `derive-layout`, and a tileset needs `in-game`. Joining or retrieving a graph still requires `derive-layout`. A map without a graph shows `-` for unknown counts. Specs whose `tags.computed` disagree with their graph are reported and left out.
 
 The file is derived data: delete it and `gm maps index` rebuilds it from the cards. `gm packs index` refreshes it too. **Rights are checked when the index is built**, so re-run one of those commands after confirming a licence or changing a card's rights; until then the old rows stay served.
@@ -107,6 +109,14 @@ After agent-side selection, `gm maps info <map-card-id> --json` reads the chosen
 returns no source file or preview path; rendering comes from the game's chosen visual set, not the inspiration source.
 
 ## Hash blocklist and preview blobs
+
+Run `gm assets inventory` in the game on the host and commit the resulting `assets.inventory.json`. Its checksum makes
+changes visible, and builds without a library use the committed inventory to check vendored files and source rights.
+When the library is available, checks compare the inventory against it; a mismatch requires a refreshed, committed
+inventory. Publishing always verifies against the full host library, which the commit service reads through
+`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must cover every pack and inspiration collection, with complete
+extractions and manifests. Missing, incomplete, or mismatched evidence causes a refusal. Inventory metadata can be up
+to 80 MiB; the 25 MiB limit for each vendored game asset is unchanged.
 
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
 
@@ -119,6 +129,8 @@ Existing packs can be inspected for discovery metadata with `python3 -I scripts/
 `gm packs index --families` recomputes every style family's coverage from the rebuilt card index and rewrites `packages/asset-cards/data/style-families.json`. If a family offered during game creation no longer has characters, environment, or props, the command exits 1 and leaves the family file unchanged.
 
 In New Game, open **Look → Pixel art → Drawn** to preview Pixel Frog’s Tiny Swords Free Pack, Enemy Pack, and Warfare together. Use a private repository for games made with Drawn. The library stores the set record and baked preview under `sets/drawn/`. The `sets/pixelfrog-tiny-swords` directory link preserves the set ID used by existing selections and lets the signed-in showcase route find the media.
+
+New Game Look offers sets by default. Mark a set with `creation_choice: false` to keep it in Adjust only. When every set in a family is marked this way, as in Flat cartoon and Sketch, Look offers the whole family. Adjust also offers packs outside a set.
 
 ## `pack.json`
 
@@ -309,6 +321,8 @@ sublicensing and AI training on the fonts or graphics containing them. Consult t
 Every archive is checked for absolute and `..` paths before it is extracted. KayKit glTF/GLB cards and previews can be generated with `preprocess_kaykit.py`, and every 3D pack (including FBX-only Synty packs) is carded by `preprocess_3d.py`; the general importer below handles other supported library formats.
 
 `@ogm/intake` polls the queue every 30 seconds. It records failed integrity checks as `blocked`, skips duplicate drop-id/MD5 sets, and runs the safe importer for valid drops. A Kenney drop is auto-confirmed only when its normalized `License.txt` exactly matches the SHA-256 whitelist in the licence table; vendor or CC0 keywords do not grant rights. Unknown licences remain `awaiting-license` and invisible to game search until a named human confirms them. The service status is `~/.local/state/ogm/intake/status.json`; it never moves or deletes quarantine or Drive files.
+
+The `Maps` folder is handled by a separate intake loop so long model jobs do not delay ordinary pack intake. It keeps map originals and previews private, stores the collection under `inspiration/vtt-maps/`, verifies downloaded bytes, and runs the local tagger followed by `gm maps index`. A tagged map remains `awaiting-license` with `vision-input` permission only. Completed tag checkpoints are reused on later Drive revisions. Check the map loop's `maps-status.json` beside the ordinary status file and its `maps-tagged.json` receipt in the quarantine folder for progress.
 
 Import a local directory or archive directly:
 

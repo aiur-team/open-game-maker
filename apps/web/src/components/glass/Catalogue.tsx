@@ -16,21 +16,22 @@ const descriptions: Record<LicenceKind, string> = {
   Restricted: 'Not available for use in games',
 };
 
-export function LicenceBadge({ kind }: { kind: LicenceKind }) {
+export function LicenceBadge({ kind, className = 'catalogue-licence' }: { kind: LicenceKind; className?: string }) {
   return (
-    <span className="catalogue-licence" aria-label={descriptions[kind]}>
+    <span className={className} aria-label={descriptions[kind]}>
       {kind !== 'CC0' && kind !== 'OFL' && <CatalogueIcon name={kind} size={12} />}
       {kind}
     </span>
   );
 }
 
-export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' }) {
-  if (count <= 0) return null;
+export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' | 'pack' }) {
+  if (count <= 0 && unit !== 'pack') return null;
+  const label = `${count} ${unit}${count === 1 ? '' : 's'}`;
   return (
     <span
       className={`catalogue-used${unit === 'place' ? ' is-place' : ''}`}
-      aria-label={`Used in ${count} ${unit}${count === 1 ? '' : 's'}`}
+      aria-label={unit === 'pack' ? label : `Used in ${label}`}
     >
       {unit === 'place' && <CatalogueIcon name="layers" size={12} />}
       {count}
@@ -98,7 +99,7 @@ export function AssetTile({
   kind?: string | null;
   licence: LicenceKind;
   usedInCount?: number;
-  usedInUnit?: 'game' | 'place';
+  usedInUnit?: 'game' | 'place' | 'pack';
   selectionMarker?: 'allowed' | 'selected' | 'empty';
   selected?: boolean;
   waveform?: { peaks: readonly number[]; progress: number };

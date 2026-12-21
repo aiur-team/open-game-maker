@@ -1,0 +1,15 @@
+{
+  "id": "new-game-thumbnail-logo-toggle",
+  "date": "2026-12-20",
+  "quote": "I'm imagining just really like an eyeball icon. You don't need a whole giant button. Maybe something like translucent at the top right corner of the background area, something like that.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049",
+  "scope": "role:ui",
+  "topic": "new-game-thumbnail-logo-toggle",
+  "value": "a small translucent eye icon at the top right of the background image area shows and hides the logo; words only in aria-label",
+  "owner_ticket": 3049,
+  "check": {
+    "kind": "review-only",
+    "reason": "The Background tab test checks the eye toggle's aria-label and that it hides and shows the logo layer; its size and translucency need a look."
+  },
+  "status": "active"
+}

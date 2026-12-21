@@ -18,6 +18,8 @@ export type ForkNode = {
   versionsAhead: number | null;
   features: Array<{ text: string; version: string; description?: string }>;
   featuresComplete?: boolean;
+  featuresScope?: 'latest' | 'history';
+  publisherView?: Pick<ForkNode, 'versionsAhead' | 'features' | 'featuresComplete' | 'featuresScope'>;
   status: 'open' | 'offered' | 'merged';
   mergedIntoReleaseId: string | null;
   canPlay: boolean;
@@ -55,12 +57,18 @@ export function normalizeForks(data: Forks): Forks {
   };
 }
 
+function withoutPublisherView(fork: ForkNode): ForkNode {
+  const result = { ...fork };
+  delete result.publisherView;
+  return result;
+}
+
 export function playerForks(data: Forks): Forks {
   const live = data.publicLiveReleaseId;
   const forks = data.forks
     .filter((fork) => live && fork.publiclyVisible)
     .map((fork) => ({
-      ...fork,
+      ...withoutPublisherView(fork),
       baseReleaseId: null,
       baseVersion: null,
       ...(fork.status === 'merged' && fork.mergedIntoReleaseId && fork.mergedIntoReleaseId === live
@@ -82,6 +90,14 @@ export function playerForks(data: Forks): Forks {
   };
 }
 
+/** Publisher-only history is additive, so older clients still receive player-visible fields. */
+export function publisherForks(data: Forks): Forks {
+  return {
+    ...data,
+    forks: data.forks.map(({ publisherView, ...fork }) => ({ ...fork, ...publisherView })),
+  };
+}
+
 /** The API has already checked this player's grants; remove owner-only controls without hiding playable forks. */
 export function authorizedPlayerForks(data: Forks): Forks {
   return {
@@ -90,7 +106,9 @@ export function authorizedPlayerForks(data: Forks): Forks {
     canOffer: false,
     forkReleaseId: null,
     offers: [],
-    forks: data.forks.map((fork) => (fork.status === 'offered' ? { ...fork, status: 'open' } : fork)),
+    forks: data.forks
+      .map(withoutPublisherView)
+      .map((fork) => (fork.status === 'offered' ? { ...fork, status: 'open' } : fork)),
   };
 }
 
@@ -113,4 +131,18 @@ export function forkNodes(data: Forks): ForkNode[] {
     });
   }
   return forks;
+}
+
+export const STATUS = { offered: 'Offered', merged: 'Merged', open: 'Open' } as const;
+
+/** "Sam · from v8 · 2 versions ahead", or "· merged into v7" once merged (ForksTree.dc.html). */
+export function forkLine(fork: ForkNode, version: ReadonlyMap<string, string>): string {
+  const merged = fork.mergedIntoReleaseId ? version.get(fork.mergedIntoReleaseId) : undefined;
+  const ahead =
+    fork.status === 'merged' && merged
+      ? ` · merged into v${merged}`
+      : fork.versionsAhead === null
+        ? ''
+        : ` · ${fork.versionsAhead} ${fork.versionsAhead === 1 ? 'version' : 'versions'} ahead`;
+  return `${fork.creatorName} · ${fork.baseVersion ? `from v${fork.baseVersion}` : 'base version unavailable'}${ahead}`;
 }

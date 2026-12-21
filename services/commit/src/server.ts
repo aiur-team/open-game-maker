@@ -1,5 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { CommitOp as CommitOpSchema, PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { Hono } from 'hono';
@@ -10,6 +8,7 @@ import { GitHubOAuthNotConfiguredError } from './auth/app.js';
 import type { ActiveRepository } from './boundary/api-client.js';
 import type { BoundaryCheck } from './boundary/poller.js';
 import { registerBoundaryWebhook } from './boundary/webhook.js';
+import { internalCallerGuard, registerExternalUpdateRoute } from './internal-routes.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { executeOperation } from './ops/registry.js';
 import type { CommitOp, CommitResult, GameRepository, GitHubInstallations } from './types.js';
@@ -19,6 +18,7 @@ type ServerDependencies = {
   serviceToken: string;
   operations: Omit<OperationContext, 'repos'>;
   repos: RepositoryResolver;
+  sourceRepos?: RepositoryResolver;
   audit: AuditWriter;
   qaCreateFence?: QaCreateFence;
   installations?: GitHubInstallations;
@@ -32,18 +32,6 @@ type ServerDependencies = {
     onError?(error: unknown): void;
   };
 };
-
-function tokenMatches(expected: string, authorization: string | undefined): boolean {
-  if (!authorization?.startsWith('Bearer ')) return false;
-  const received = authorization.slice('Bearer '.length);
-  const expectedDigest = createHash('sha256').update(expected).digest();
-  const receivedDigest = createHash('sha256').update(received).digest();
-  return timingSafeEqual(expectedDigest, receivedDigest);
-}
-
-function isLoopback(address: string | undefined): boolean {
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
-}
 
 function gameIdOf(op: CommitOp): string {
   if (op.kind === 'file_issue') return op.gameId ?? 'platform';
@@ -98,13 +86,11 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
     registerBoundaryWebhook(app, dependencies.boundaryWebhook);
   }
 
-  const refuseCaller = (context: Context): Response | undefined => {
-    if (!isLoopback(remoteAddress(context))) return context.json({ error: 'loopback required' }, 403);
-    if (!tokenMatches(dependencies.serviceToken, context.req.header('authorization'))) {
-      return context.json({ error: 'unauthorized' }, 401);
-    }
-    return undefined;
-  };
+  const refuseCaller = internalCallerGuard(dependencies.serviceToken, remoteAddress);
+  registerExternalUpdateRoute(app, refuseCaller, {
+    app: dependencies.operations.app,
+    repos: dependencies.sourceRepos ?? dependencies.repos,
+  });
 
   app.get('/internal/catalogue/capabilities', (context) => {
     const refused = refuseCaller(context);

@@ -2,12 +2,15 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
-import { printJson } from '../../context.js';
 import { withGamesCacheBrowser } from '../../qa.js';
 import { operatorArtifactRead } from '../../qa-artifact-access.js';
+import { findGame, measureGameLoad, openGame } from '../../qa-game-load.js';
+import { measureGamesCacheInWebkit } from '../../qa-games-cache-webkit.js';
+import { printGamesCacheReport } from '../../qa-games-cache-print.js';
 import {
   buildGamesCacheReport,
   buildAfterPublishReport,
+  buildGameLoadReport,
   matchesConfiguredOrigin,
   type BuildCacheEntry,
   type CacheRun,
@@ -16,6 +19,7 @@ import {
 import { readEnvFile } from '../publish/index.js';
 
 type ImageProbe = { url: string } | null;
+type ListedGame = Record<'id' | 'slug' | 'title', string>;
 type MeasuredCacheEntry = BuildCacheEntry & { originalFile?: string };
 type NetworkSample = {
   url: string;
@@ -30,12 +34,13 @@ type NetworkSample = {
 
 export const command: GmCommand = {
   name: 'qa games-cache',
-  summary: 'measure the games-list logo, thumbnail and API on a same-session second load',
-  usage: '[--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]',
+  summary: 'measure the games-list art and the game itself on a same-session second load',
+  usage: '[--origin <app origin>] [--game <id, slug or title>] [--browser webkit] [--after-publish <buildId>] [--json]',
   example: 'qa games-cache --origin https://app.example.com --game blobs --json',
   flags: {
     origin: { type: 'string', help: 'app origin (default: the QA origin, the tailnet preview)' },
-    game: { type: 'string', default: 'blobs', help: 'game slug to measure (default: blobs)' },
+    game: { type: 'string', default: 'blobs', help: 'game id, slug or title to measure (default: blobs)' },
+    browser: { type: 'string', default: 'chromium', help: 'chromium, or webkit (the iPhone engine, on-disk profile)' },
     'after-publish': { type: 'string', help: 'compare this published build with the previous build' },
   },
   async run(ctx, args, flags) {
@@ -76,6 +81,19 @@ export const command: GmCommand = {
       return EXIT.failed;
     }
 
+    const engine = (flags.browser as string | undefined) ?? 'chromium';
+    if (!['chromium', 'webkit'].includes(engine) || (engine === 'webkit' && flags['after-publish']))
+      throw new UsageError(
+        '--browser is chromium or webkit; --after-publish runs in chromium',
+        'gm help qa games-cache',
+      );
+    const session = {
+      origin: parsed.origin,
+      game,
+      cookieName: qa.OGM_QA_SESSION_COOKIE_NAME,
+      cookie: qa.OGM_QA_SESSION_COOKIE,
+    };
+    if (engine === 'webkit') return printGamesCacheReport(ctx, await measureGamesCacheInWebkit(ctx, session));
     const report = await withGamesCacheBrowser(ctx, async (browser) => {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -156,8 +174,8 @@ export const command: GmCommand = {
             }
           },
         );
-        const waitForList = async () => {
-          const label = new RegExp(game.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu');
+        const waitForList = async (title: string) => {
+          const label = new RegExp(title, 'iu');
           const tile = page.getByRole('button', { name: label }).first();
           await tile.waitFor({ state: 'visible', timeout: 30_000 });
           // The tile can animate continuously; native scrolling does not wait for an actionability-stable box.
@@ -165,18 +183,18 @@ export const command: GmCommand = {
           await page.waitForFunction(
             (slug) => {
               const target = [...document.querySelectorAll<HTMLElement>('.game-tile')].find((el) =>
-                `${el.getAttribute('aria-label') ?? ''} ${el.innerText}`.toLowerCase().includes(slug.toLowerCase()),
+                new RegExp(slug, 'iu').test(el.getAttribute('aria-label') ?? ''),
               );
               const images = [...(target?.querySelectorAll<HTMLImageElement>('img') ?? [])];
               return images.length >= 2 && images.every((image) => image.complete && image.naturalWidth > 0);
             },
-            game,
+            title,
             { timeout: 30_000 },
           );
           await page.waitForTimeout(500);
           return page.evaluate((slug) => {
             const target = [...document.querySelectorAll<HTMLElement>('.game-tile')].find((el) =>
-              `${el.getAttribute('aria-label') ?? ''} ${el.innerText}`.toLowerCase().includes(slug.toLowerCase()),
+              new RegExp(slug, 'iu').test(el.getAttribute('aria-label') ?? ''),
             );
             const images = [...(target?.querySelectorAll<HTMLImageElement>('img') ?? [])];
             const imageUrl = (className: string) => {
@@ -195,7 +213,7 @@ export const command: GmCommand = {
                 return entry ? { url: entry.name } : null;
               })(),
             };
-          }, game);
+          }, title);
         };
 
         const afterPublish = flags['after-publish'] as string | undefined;
@@ -214,8 +232,8 @@ export const command: GmCommand = {
           const builds = await page.evaluate(async (slug) => {
             const gamesResponse = await fetch('/api/v1/games');
             if (!gamesResponse.ok) throw new Error(`games list returned HTTP ${gamesResponse.status}`);
-            const gamesBody = (await gamesResponse.json()) as { games?: Array<{ id: string; slug: string }> };
-            const selected = gamesBody.games?.find((item) => item.slug === slug);
+            const gamesBody = (await gamesResponse.json()) as { games?: ListedGame[] };
+            const selected = gamesBody.games?.find((g) => [g.id, g.slug, g.title?.toLowerCase()].includes(slug));
             if (!selected) throw new Error(`game "${slug}" was not found in the games list`);
             const buildsResponse = await fetch(`/api/v1/games/${encodeURIComponent(selected.id)}/builds`);
             if (!buildsResponse.ok) throw new Error(`build list returned HTTP ${buildsResponse.status}`);
@@ -226,7 +244,7 @@ export const command: GmCommand = {
               gameId: selected.id,
               builds: (body.builds ?? []).filter((build) => build.status === 'tested' && build.artifact === 'present'),
             };
-          }, game);
+          }, game.toLowerCase());
           const targetIndex = builds.builds.findIndex((build) => build.id === afterPublish);
           if (targetIndex < 1)
             throw new UsageError(`build ${afterPublish} has no preceding tested build`, 'publish another build first');
@@ -238,7 +256,7 @@ export const command: GmCommand = {
           const buildUrl = (buildId: string) =>
             new URL(`/g/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`, gamesUrl).href;
           const readFile = (buildId: string, file: string) =>
-            operatorArtifactRead({ apiPort, token: internalToken, game, build: buildId, file });
+            operatorArtifactRead({ apiPort, token: internalToken, game: builds.gameId, build: buildId, file });
           const readPlan = async (buildId: string): Promise<MeasuredCacheEntry[]> => {
             const base = buildUrl(buildId);
             const url = new URL('assets/cache-plan.json', base);
@@ -322,28 +340,12 @@ export const command: GmCommand = {
             [previousBuildId, previous],
             [afterPublish, current],
           ] as const) {
-            const opening = new URL(`/g/${encodeURIComponent(builds.gameId)}`, parsed.origin);
-            opening.searchParams.set('test', '1');
-            opening.searchParams.set('build', buildId);
-            await page.goto(opening.href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-            try {
-              await page.waitForFunction(
-                () => {
-                  const host = window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } };
-                  return (
-                    host.__ogmHost?.game?.bridgeState === 'ready' && !!document.querySelector('iframe[title="Game"]')
-                  );
-                },
-                null,
-                { timeout: 60_000 },
-              );
-              await page.waitForLoadState('networkidle', { timeout: 30_000 });
-            } catch {
-              throw new Error(`authenticated frame or network measurement unavailable for build ${buildId}`);
-            }
+            await openGame(page, parsed.origin, builds.gameId, buildId);
             if (
               !measured(buildId, 'index.html').length ||
-              !entries.some((entry) => assetPaths(entry, buildId).some((path) => measured(buildId, path).length))
+              // The fresh profile downloads the previous build; the new one may rightly need no asset at all.
+              (buildId === previousBuildId &&
+                !entries.some((entry) => assetPaths(entry, buildId).some((path) => measured(buildId, path).length)))
             )
               throw new Error(`authenticated asset measurements unavailable for build ${buildId}`);
           }
@@ -366,15 +368,15 @@ export const command: GmCommand = {
             previous,
             current,
             samples,
-            expectCache: false,
           });
           return report;
         }
 
         await page.goto(`${origin}/games`, { waitUntil: 'networkidle', timeout: 60_000 });
-        const first = await waitForList();
+        const target = await findGame(page, game);
+        const first = await waitForList(target.label);
         await page.reload({ waitUntil: 'networkidle', timeout: 60_000 });
-        const second = await waitForList();
+        const second = await waitForList(target.label);
         const sample = (probe: ImageProbe, occurrence: number): ResourceSample | null => {
           if (!probe) return null;
           const response = networkByUrl.get(probe.url)?.[occurrence];
@@ -405,37 +407,15 @@ export const command: GmCommand = {
             ? { url: second.api.url, status: apiResponse?.status ?? null, duration: apiResponse?.duration ?? 0 }
             : null,
         };
+        // The game itself, opened twice in this profile: its files must come from the device the second time.
+        const firstLoad = await measureGameLoad(page, parsed.origin, target.id);
+        await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+        run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, target.id));
         return buildGamesCacheReport(run);
       } finally {
         await context.close();
       }
     });
-    if ('totalBytesTransferred' in report) {
-      if (ctx.json) printJson(ctx, report);
-      else {
-        ctx.out(`publish cache: ${report.game} ${report.previousBuildId} -> ${report.buildId}`);
-        ctx.out(`game files transferred: ${report.totalBytesTransferred} bytes`);
-        for (const file of report.changedFiles) ctx.out(`changed: ${file.path} (${file.bytes} bytes)`);
-        for (const file of report.unexpectedChanges)
-          ctx.out(`unexpected changed URL: ${file.path} (${file.bytes} bytes)`);
-        for (const file of report.unexpectedTransfers) ctx.out(`unexpected transfer: ${file.path} ${file.bytes} bytes`);
-      }
-      return report.ok ? EXIT.ok : EXIT.failed;
-    }
-    if (ctx.json) printJson(ctx, report);
-    else {
-      ctx.out(`second load: ${report.game} at ${report.viewport.width}x${report.viewport.height}`);
-      for (const [name, image] of [
-        ['logo', report.logo],
-        ['thumbnail', report.thumbnail],
-      ] as const)
-        ctx.out(
-          `${name}: ${image ? `HTTP ${image.status ?? 'unknown'}, ${image.transferSize} bytes transferred, ${image.duration.toFixed(1)} ms, Cache-Control ${image.cacheControl ?? 'unavailable'}, ${image.cache}` : 'not found'}`,
-        );
-      ctx.out(
-        `games-list API: ${report.gamesListApi ? `${report.gamesListApi.duration.toFixed(1)} ms (HTTP ${report.gamesListApi.status ?? 'unknown'})` : 'not found'}`,
-      );
-    }
-    return report.ok ? EXIT.ok : EXIT.failed;
+    return printGamesCacheReport(ctx, report);
   },
 };

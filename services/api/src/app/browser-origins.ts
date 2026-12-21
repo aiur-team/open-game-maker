@@ -1,5 +1,11 @@
 import type { AppDeps } from './types.js';
 
+/** The app and internal previews authorized by the authentication configuration. */
+export function isTrustedAppOrigin(config: AppDeps['config'], origin: string): boolean {
+  if (!URL.canParse(config.appOrigin)) return false;
+  return new URL(config.appOrigin).origin === origin || (config.previewOrigins ?? []).includes(origin);
+}
+
 export function isPublicApiRequest(config: AppDeps['config'], requestUrl: string): boolean {
   return !!config.publicApiOrigin && new URL(requestUrl).host === new URL(config.publicApiOrigin).host;
 }

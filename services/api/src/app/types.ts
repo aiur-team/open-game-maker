@@ -1,3 +1,4 @@
+import type { CdnTarget } from '@ogm/asset-cdn';
 import type { BlobStore } from '@ogm/blob-store';
 import type { AiurClient } from '@ogm/aiur-client';
 import type { Principal } from '@ogm/contracts';
@@ -25,6 +26,8 @@ export interface AppDeps {
     appOrigin: string;
     previewOrigins?: readonly string[];
     publicApiOrigin?: string;
+    /** Separate origin the public app reads game bytes, media and blobs from with signed tokens (#3305). */
+    assetOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -35,7 +38,6 @@ export interface AppDeps {
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
-    qaInstanceRepo?: { owner: string; name: string };
     qaAiurReleaseDir?: string;
     coreRepo?: { owner: string; name: string };
     pcCoreRepo?: { owner: string; name: string };
@@ -56,7 +58,15 @@ export interface AppDeps {
     builderWorkspacesRoot?: string;
     chatPollMs?: number;
     gameConversationEnabled?: boolean;
+    // Answered conversation turns one user may have in any 24 hours; unset is no cap.
+    gameConversationDailyTurns?: number;
+    // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
+    chatFilesEdits?: boolean;
+    // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
+    executorInbox?: string;
     commandPollMs?: number;
+    // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
+    aiurEnabled?: boolean;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
     // How many queued product questions put a voice-session entry in the creator's inbox (#612); 5 when unset.
@@ -81,12 +91,18 @@ export interface AppDeps {
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;
+  /** Overrides the `OGM_ASSET_CDN_DIR` store that publish uploads to and HEAD-verifies before a build goes live. */
+  assetCdn?: CdnTarget;
   events: AppEvents;
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.
   aiurClientForGame: (gameId: string) => Promise<AiurClient>;
   /** Configured only for a verified ticketless answer transport. */
   gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
+  /** The aiur-off Executor thread's answers, on the same transports as `gameConversation`. */
+  executorConversation?: import('../executor-thread/answer.js').ExecutorConversation;
+  /** The New Game talk step's ticketless answers; set with `gameConversation` from the same backends. */
+  draftConversation?: import('../new-game/draft-conversation.js').DraftConversation;
   version: string;
   startedAtMs: number;
   log: (line: LogLine) => void;
@@ -98,6 +114,10 @@ export type ApiBindings = {
     principal: Principal;
     requestId: string;
     agentAuthenticated: boolean;
+    /** The principal came from an asset-origin token, not a cookie. */
+    assetAuthenticated?: boolean;
+    /** Bearer headers for the asset token's session, for checks that re-read the session. */
+    assetSessionHeaders?: Headers;
     sessionId?: string;
     keepSessionExpiry?: boolean;
   };

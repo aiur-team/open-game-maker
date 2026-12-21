@@ -1,0 +1,84 @@
+import type { MemberJob } from '@ogm/contracts';
+import { useQueries } from '@tanstack/react-query';
+
+import { api } from '../../lib/api/client';
+import { isTerminal } from './jobs';
+import { lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
+
+const POLL_MS = 5_000;
+
+export const chatWorkQueryKey = (jobId: string) => ['game-conversation-work', jobId] as const;
+
+/** The live state of each job the chat started, polled until it finishes. */
+export function useChatWork(turns: readonly GameConversationTurn[], viewerId: string) {
+  const ids = [...new Set(turns.flatMap(({ jobId }) => (jobId ? [jobId] : [])))];
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: chatWorkQueryKey(id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api<MemberJob>(`/jobs/${encodeURIComponent(id)}`, { expectedUserId: viewerId, signal }).catch(
+          (error: unknown) => {
+            if (lostGameConversationAccess(error)) return null;
+            throw error;
+          },
+        ),
+      retry: false,
+      // Lost access stops polling. A transient error should keep checking for the job's real state.
+      refetchInterval: (query: { state: { data?: MemberJob | null } }) =>
+        query.state.data === null || (query.state.data && isTerminal(query.state.data.state)) ? false : POLL_MS,
+    })),
+  });
+  return new Map(ids.map((id, index) => [id, results[index]?.data]));
+}
+
+// A refusal said in the chat, in the agent's voice.
+export function refusalLine(code: string): string {
+  if (code === 'game_not_ready')
+    return "I couldn't start that change because this game isn't ready for editing yet. Try again once it's ready.";
+  if (code === 'allowance_exceeded' || code === 'energy_limit_reached')
+    return "I couldn't start that: today's allowance is used up.";
+  if (code === 'platform_cap_reached') return "I couldn't start that: the studio is at its limit for now.";
+  if (code === 'rate_limited') return "I couldn't start that: too many changes at once. Ask again in a minute.";
+  return "I couldn't start that change.";
+}
+
+/** Startup failures use safe reason codes. Never present raw job diagnostics as chat copy. */
+export function preflightFailureLine(job: MemberJob | null | undefined): string | undefined {
+  if (job?.state !== 'failed') return undefined;
+  if (job.failureReasons?.includes('preflight_game_not_ready')) return refusalLine('game_not_ready');
+  if (job.failureReasons?.includes('preflight_invalid_plan'))
+    return "I couldn't start that change because I couldn't prepare a valid plan. Try asking for the change again.";
+  if (job.failureReasons?.includes('preflight_studio_not_ready'))
+    return "I couldn't start that change because the studio couldn't get a worker ready. Try again later.";
+}
+
+/** The agent's closing message once the work ends; nothing while it runs. */
+export function resultLine(job: MemberJob | null | undefined, title: string): string | undefined {
+  if (!job || !isTerminal(job.state)) return undefined;
+  if (job.state === 'done') return `Done: ${title}.`;
+  if (job.state === 'cancelled') return `Stopped: ${title}.`;
+  return preflightFailureLine(job) ?? `That didn't work: ${title}.`;
+}
+
+export type WorkingLine = { text: string; jobId?: string; title?: string };
+
+/**
+ * The one working line under the thread: the agent replying, else the newest started work that has not finished
+ * (an unreadable job, null, is skipped). Its words are the job's own stage ("Building", "Running final tests").
+ */
+export function workingLine(
+  turns: readonly GameConversationTurn[],
+  work: ReadonlyMap<string, MemberJob | null | undefined>,
+): WorkingLine | undefined {
+  if (turns.some(({ delivery }) => delivery === 'sending')) return { text: 'Thinking…' };
+  for (const turn of [...turns].reverse()) {
+    if (turn.starting) return { text: 'Starting…' };
+    if (!turn.jobId) continue;
+    const job = work.get(turn.jobId);
+    if (job === null || (job && isTerminal(job.state))) continue;
+    const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
+    const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
+    return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };
+  }
+  return undefined;
+}

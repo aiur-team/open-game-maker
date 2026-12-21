@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { schema, type Db } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
+import { isTrustedAppOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
 
@@ -25,14 +26,13 @@ export function setPaidApisDuringGameplay(db: Db, allowed: boolean): void {
     .run();
 }
 
-// A request is gameplay unless it carries no Origin (a service or the builder) or the app's own Origin. Origin and
-// Referer are set by the browser, so a game cannot unset them; no header, query or body field the caller chooses can
-// make a game's request count as development. A sandboxed frame's opaque `null` origin is gameplay too.
+// Browser requests from the app and its trusted previews can use development tools. A game origin, including a games
+// page identified by its Referer, stays inside the gameplay boundary. Opaque frame origins are gameplay too.
 export function isGameplayRequest(c: Context<ApiBindings>): boolean {
-  const { appOrigin, gamesOrigin } = c.get('deps').config;
-  const games = new URL(gamesOrigin).origin;
+  const { config } = c.get('deps');
+  const games = new URL(config.gamesOrigin).origin;
   const origin = c.req.header('origin');
-  if (origin !== undefined && origin !== new URL(appOrigin).origin) return true;
+  if (origin !== undefined && (origin === games || !isTrustedAppOrigin(config, origin))) return true;
   const referer = c.req.header('referer');
   if (referer === undefined) return false;
   try {

@@ -1,5 +1,6 @@
 export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Role } from './bridge.js';
 export { serveAssetPort } from './asset-broker.js';
+export { navigateAssetFrame } from './asset-navigate.js';
 export { createAssetClient } from './asset-client.js';
 export { createGameFrame, HostError, type GameFrame, type GameFrameOptions, type GameLoadEvent } from './frame.js';
 export type { OwnedDataFrameLaunch } from './owned-data.js';
@@ -54,3 +55,4 @@ export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } fr
 export { SettingsController, type Settings } from './settings.js';
 export { ViewportTracker, type ViewportTrackerOptions } from './viewport.js';
 export { bindControlSet, type BoundControls } from './binding.js';
+export { externalPadBinding } from './gamepad-external.js';

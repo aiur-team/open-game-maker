@@ -34,10 +34,14 @@ checkout=$1; commit=$2; visibility=$3; shift 3
 case "$visibility" in public|private) ;; *) echo 'repository visibility unavailable; retry'; exit 2 ;; esac
 release_log=${OG_PUBLISH_CHECK_LOG:-}
 if [ -n "$release_log" ] && ! : > "$release_log"; then echo 'release gate log unavailable; retry'; exit 2; fi
+check_dir=
+cleanup_check() { [ -z "$check_dir" ] || python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$check_dir"; }
+trap cleanup_check EXIT
 for game in "$@"; do
   echo "== $game release gate"
-  check_err=$(mktemp "${TMPDIR:-/tmp}/og-release.XXXXXX") || { echo 'release gate log unavailable; retry'; exit 2; }
-  output=$(timeout --kill-after=5s "${OG_PUBLISH_CHECK_TIMEOUT:-300s}" node "$HOME/ogm-stack/packages/gm-cli/dist/index.js" publish "$game" --check --checkout "$checkout" --sha "$commit" --repo-visibility "$visibility" --json 2>"$check_err"); check_rc=$?
+  check_dir=$(mktemp -d "${TMPDIR:-/tmp}/og-release.XXXXXX") || { echo 'release gate log unavailable; retry'; exit 2; }
+  check_err="$check_dir/stderr"
+  output=$(TMPDIR="$check_dir" timeout --kill-after=5s "${OG_PUBLISH_CHECK_TIMEOUT:-300s}" node "$HOME/ogm-stack/packages/gm-cli/dist/index.js" publish "$game" --check --checkout "$checkout" --sha "$commit" --repo-visibility "$visibility" --json 2>"$check_err"); check_rc=$?
   if [ "$check_rc" = 0 ] || [ "$check_rc" = 1 ]; then
     reasons=$(printf '%s' "$output" | node -e '
       let text = "";
@@ -61,9 +65,10 @@ for game in "$@"; do
       [ -z "$output" ] || printf '%s\n' "$output"
       cat "$check_err"; echo 'release gate unavailable; retry'
     fi
-    rm -f -- "$check_err"
+    if ! cleanup_check; then echo 'release gate cleanup unavailable; retry'; check_rc=75; else check_dir=; fi
     [ "$check_rc" = 1 ] && exit 1
     exit 2
   fi
-  rm -f -- "$check_err"
+  if ! cleanup_check; then echo 'release gate cleanup unavailable; retry'; exit 2; fi
+  check_dir=
 done

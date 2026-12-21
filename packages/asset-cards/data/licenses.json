@@ -77,6 +77,19 @@
     }
   },
   {
+    "id": "LicenseRef-bdragon-free-noncommercial",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input"],
+      "audience": "private",
+      "redistribution": "none",
+      "attribution": null
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Free tier for non-commercial games. Approved for private use in invite-only games, with no redistribution."
+  },
+  {
     "id": "LicenseRef-caseportman-royalty-free",
     "aliases": ["caseportman-royalty-free"],
     "ceiling": {
@@ -88,6 +101,19 @@
     "processing": "local-only",
     "ref": "license.txt",
     "note": "Project use and edits permitted; standalone resale and redistribution prohibited. Awaiting Kevin confirmation."
+  },
+  {
+    "id": "LicenseRef-clockworkraven",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input"],
+      "audience": "public",
+      "redistribution": "in-build",
+      "attribution": null
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Raven Fantasy Icons free tier. Project use is approved and standalone sale or distribution is prohibited."
   },
   {
     "id": "LicenseRef-hattap-commercial",
@@ -137,6 +163,19 @@
     }
   },
   {
+    "id": "LicenseRef-leohpaz-minifantasy",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input"],
+      "audience": "public",
+      "redistribution": "in-build",
+      "attribution": null
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Minifantasy Dungeon Audio. Project use is approved, credit is appreciated, and the pack may not be redistributed."
+  },
+  {
     "id": "LicenseRef-limezu-commercial",
     "aliases": ["LimeZu-commercial"],
     "ceiling": {
@@ -181,7 +220,7 @@
     },
     "processing": "local-only",
     "ref": "Pixel Frog Tiny Swords product page, license section",
-    "note": "Owned Enemy Pack: standing family-only use; standalone redistribution is prohibited.",
+    "note": "Owned Enemy Pack: standing private use in invite-only games; standalone redistribution is prohibited.",
     "confirmed": {
       "by": "kevin",
       "on": "2026-10-30"
@@ -215,7 +254,7 @@
     },
     "processing": "local-only",
     "ref": "Pixel Frog Tiny Swords: Warfare product page, license section",
-    "note": "Owned Warfare expansion: standing family-only use; standalone redistribution is prohibited.",
+    "note": "Owned Warfare expansion: standing private use in invite-only games; standalone redistribution is prohibited.",
     "confirmed": {
       "by": "kevin",
       "on": "2026-10-30"
@@ -233,6 +272,32 @@
     "processing": "local-only",
     "ref": "https://pixabay.com/service/license-summary/",
     "note": "No standalone distribution. Handheld decision D23 provisionally allows the reviewed Blobs soundtrack in personal builds."
+  },
+  {
+    "id": "LicenseRef-Quaternius-QAL-1.0",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input"],
+      "audience": "public",
+      "redistribution": "in-build",
+      "attribution": null
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Quaternius Asset License v1.0. Project use and modification are approved. Standalone resale or distribution is prohibited."
+  },
+  {
+    "id": "LicenseRef-royalty-free-no-resale",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input"],
+      "audience": "public",
+      "redistribution": "in-build",
+      "attribution": null
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Approved at intake for the John Carroll Orc Voice Pack. Project use is permitted. Resale and inclusion in other asset packs are prohibited."
   },
   {
     "id": "LicenseRef-smallscaleint-itch",
@@ -299,6 +364,19 @@
       "by": "kevin",
       "on": "2026-10-26"
     }
+  },
+  {
+    "id": "LicenseRef-untiedgames",
+    "aliases": [],
+    "ceiling": {
+      "uses": ["in-game", "placeholder", "derive-layout", "vision-input"],
+      "audience": "public",
+      "redistribution": "in-build",
+      "attribution": "Super Pixel Effects Gigapack - Will Tice / unTied Games"
+    },
+    "processing": "local-only",
+    "ref": "License.txt",
+    "note": "Approved for project use with credit. Standalone distribution, bundling with game-making tools, and AI training are prohibited."
   },
   {
     "id": "MIT",

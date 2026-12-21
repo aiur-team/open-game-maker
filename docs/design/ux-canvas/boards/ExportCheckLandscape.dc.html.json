@@ -1,0 +1,13 @@
+{
+  "id": "ExportCheckLandscape.dc.html",
+  "order": 246784,
+  "board": {
+    "x": 4214,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "page": "handheld",
+    "title": "Check and choose, landscape",
+    "is_interactive": true
+  }
+}

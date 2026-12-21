@@ -209,6 +209,28 @@ the game requires before replacing its current scene. Throw if the document cann
 the failure. The hook receives the persisted scene revision. The game owns its save and design state.
 A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
 
+### Live play and edit
+
+Games can opt into the live-edit bridge by declaring `live-edit` in their manifest capabilities and implementing both
+`GameInstance.liveEdit.setMode(mode)` and `GameInstance.liveEdit.applyScene(doc)`. The SDK advertises the capability
+only when both hooks are present. The app's play/edit controls must also support the bridge before creators can use it.
+
+The host sends `mode:edit {}` and `mode:play {}`. The SDK replies with
+`mode.changed { mode: 'edit' | 'play', ok, error? }`, using `replyTo` to identify the request. In edit mode, the SDK
+holds its fixed-step clock without calling the lifecycle pause hook; the game keeps rendering and controls its ambient
+animation. `setMode` must also stop any simulation the game runs outside that clock. A separate lifecycle or network
+pause remains in effect when edit mode ends; game-owned simulation must respect those separate pauses too. If a mode
+hook fails or a live hook does not finish, the SDK disposes the game because its state can no longer be confirmed.
+Live edit starts only outside a multiplayer room. Close an active Arena session before returning to Play.
+
+The host sends `scene.apply { doc: SceneDoc }` while the edit hold is active. The SDK validates the scene and replies
+`scene.applied { ok, error? }`. The game should validate its own assets and apply the scene in place, leaving the old
+scene intact if it rejects the change. Both hooks may return a promise. The SDK processes live mode and scene requests,
+design updates, scene loads, editor actions, and arena operations in order; acknowledgements follow the corresponding hook. A scene update has the
+same 16,777,216-character envelope limit as a scene load. Existing `design.apply` transactions carry entity edits.
+Hooks must finish within eight seconds; preload assets before a transition or scene update.
+The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).
@@ -244,11 +266,15 @@ A game declares who simulates in its manifest:
 
 - `'host'` (default, and what a manifest without `net` means) keeps the v1 path: the primary seat's browser runs the
   only simulation, sends a snapshot every third step (20 Hz), and peers draw 100 ms behind and interpolate.
-- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. A seat applies its own input in the
-  tick it is sampled (no round trip), reconstructs the others from tick-stamped redundant inputs (a three-tick window
-  at 30 Hz), publishes `capture({ seat })` at `net.seatStateHz` (10 Hz), and folds `digest()` into a shared checksum
-  at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
-  trip a breaker and report the seat `desynced` instead of looping.
+- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input, its
+  own included, at least `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip. A tick runs
+  only once every seat's input for it has arrived, and no tick is ever skipped, so a slow link or machine slows the
+  match for everyone instead of splitting it in two. The seats tell each other how early their
+  input arrives, and each lengthens or shortens its own delay to just what the others need (up to 30 ticks,
+  `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
+  is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
+  disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
+  seat `desynced` and stop the repairs until the minute has passed.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
@@ -259,6 +285,13 @@ per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
 authority before it broadcasts `onStart`; these calls do not create or join a room.
+
+When a match is over, call `gm.net.requestEnd()` on every seat. The room closes the match and keeps the seats, and only
+then accepts the next `requestStart()`. Every seat's readiness starts over, so call `setReady(true)` again. Only the
+primary seat's call counts, repeated calls are harmless, and outside a running room match it does nothing. If the call
+can come late, keep the match's `gm.net.epoch` and pass it, `gm.net.requestEnd(epoch)`: a late call then never ends
+the next match.
+
 Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `role` can belong to a different session.
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.

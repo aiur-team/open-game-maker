@@ -110,22 +110,25 @@ async function prepareInvitedPreview(deps: ReturnType<typeof makeDeps>) {
   return { buildId, playerCookie: `${cookie.name}=${cookie.value}` };
 }
 
-it('opens the exact pinned preview as a freshly signed-in QA admin while an invited player stays outside the draft', async () => {
+it('opens the exact pinned preview as a freshly signed-in QA admin and as an invited player', async () => {
   const { app, deps, internal, run, as } = await setup();
   const { buildId, playerCookie } = await prepareInvitedPreview(deps);
   const path = reviewPath(buildId);
   const target = new URL(path, deps.config.appOrigin).href;
   const designPath = `${listPath}/${TICKET}/design?buildId=${buildId}`;
   expect((await as(`/api/v1/games/${ids.game}`, playerCookie)).status).toBe(200);
-  expect((await as(designPath, playerCookie)).status).toBe(403);
+  /* Kevin 2026-12-17: whoever may play the game plays its previews, so the invited player opens the design. */
+  expect((await as(designPath, playerCookie)).status).toBe(200);
   expect((await run(target, { cookie: playerCookie })).status).toBe(401);
 
   const health = await internal('health-session', { email: fixedAdminEmail, role: 'admin' }, internalHeaders);
   expect(health.status).toBe(200);
   const { cookie: healthCookie } = (await health.json()) as { cookie: { name: string; value: string } };
-  const stale = await as(designPath, `${healthCookie.name}=${healthCookie.value}`);
-  expect(stale.status).toBe(401);
-  expect(await stale.json()).toEqual({ error: 'fresh_sign_in_required' });
+  for (const path of [listPath, designPath]) {
+    const stale = await as(path, `${healthCookie.name}=${healthCookie.value}`);
+    expect(stale.status).toBe(401);
+    expect(await stale.json()).toEqual({ error: 'fresh_sign_in_required' });
+  }
 
   let checkedCookie = '';
   browser.checkReviewPlay.mockImplementation(async (url: string, storage: unknown, cookie: string) => {
@@ -159,6 +162,57 @@ it('opens the exact pinned preview as a freshly signed-in QA admin while an invi
   expect((await as('/api/v1/me', checkedCookie)).status).toBe(401);
   expect((await as('/api/v1/me', `${healthCookie.name}=${healthCookie.value}`)).status).toBe(200);
 });
+
+it('lets the platform QA session read and play a private preview while keeping its agent access read-only', async () => {
+  const { app, deps, internal, as } = await setup();
+  const { buildId } = await prepareInvitedPreview(deps);
+  const email = 'qa-health-qa@app.example.test';
+  const health = await internal('health-session', { email, role: 'qa' }, internalHeaders);
+  expect(health.status).toBe(200);
+  const { cookie: minted } = (await health.json()) as { cookie: { name: string; value: string } };
+  const cookie = `${minted.name}=${minted.value}`;
+  const me = await as('/api/v1/me', cookie);
+  expect(me.status).toBe(200);
+  const account = (await me.json()) as { platformRole: string; user: { id: string; email: string } };
+  expect(account).toMatchObject({ platformRole: 'qa', user: { email } });
+  expect(deps.db.select().from(schema.gameAccess).all()).toEqual([]);
+
+  const list = await as(listPath, cookie);
+  expect(list.status).toBe(200);
+  expect(await list.json()).toMatchObject({ previews: [{ ticket: TICKET, buildId }] });
+  const designPath = `${listPath}/${TICKET}/design?buildId=${buildId}`;
+  const design = await as(designPath, cookie);
+  expect(design.status).toBe(200);
+  expect(await design.json()).toMatchObject({ rev: 0, doc: { schemaVersion: 1, entities: {} } });
+
+  const noProof = await mintQaSession(deps.db, authContextFor(deps)!.auth, account.user.id, deps.log);
+  const freshSignIn = await as(listPath, `${noProof.cookie.name}=${noProof.cookie.value}`);
+  expect(freshSignIn.status).toBe(401);
+  expect(await freshSignIn.json()).toEqual({ error: 'fresh_sign_in_required' });
+
+  const headers = { cookie, origin: previewOrigin, 'content-type': 'application/json' };
+  const binding = await app.request(`${previewOrigin}/api/v1/artifacts/frame-bindings`, {
+    method: 'POST',
+    headers: { ...headers, 'x-ogm-artifact-request': '1' },
+    body: JSON.stringify({ id: 'a'.repeat(32), kind: 'preview', game: ids.game, build: buildId, ticket: TICKET }),
+  });
+  expect(binding.status).toBe(200);
+  const dismiss = await app.request(`${previewOrigin}${listPath}/${TICKET}/${buildId}/dismiss`, {
+    method: 'POST',
+    headers,
+  });
+  expect(dismiss.status).toBe(403);
+  expect(await dismiss.json()).toEqual({ error: 'forbidden' });
+  expect((await as(`/api/v1/games/${ids.game}/editor/previews`, cookie)).status).toBe(403);
+
+  deps.db
+    .insert(schema.previewDismissals)
+    .values({ buildId, gameId: ids.game, ticket: TICKET, dismissedAt: new Date().toISOString() })
+    .run();
+  const closedDesign = await as(designPath, cookie);
+  expect(closedDesign.status).toBe(404);
+  expect(await closedDesign.json()).toEqual({ error: 'preview_not_found' });
+}, 60_000);
 
 it('refuses unauthenticated calls, foreign routes and ambiguous pins before starting a browser or issuing a session', async () => {
   const { deps, internal, run } = await setup();

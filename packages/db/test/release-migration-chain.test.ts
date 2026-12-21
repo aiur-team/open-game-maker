@@ -13,6 +13,16 @@ const remainingMigrations = [
   '20261215000002_release_changelog_backfills.sql',
   '20261215205305_game_imports.sql',
   '20261215205306_game_conversation.sql',
+  '20261216133619_fork_offer_source.sql',
+  '20261218045650_report_archive.sql',
+  '20261218065036_agent_defaults.sql',
+  '20261218195219_game_conversation_turn_answer.sql',
+  '20261218221916_review_task_lifecycle.sql',
+  '20261219023208_work_events.sql',
+  '20261219093150_executor_messages.sql',
+  '20261220074408_game_conversation_uploads.sql',
+  '20261220182749_draft_turn_charges.sql',
+  '20261221021119_new_game_backgrounds.sql',
 ];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
@@ -29,12 +39,14 @@ it('chains the changelog snapshots after the game test flag without reverting ea
   const backfills = snapshot('20261215000002');
   const imports = snapshot('20261215205305');
   const conversation = snapshot('20261215205306');
+  const offers = snapshot('20261216133619');
 
   expect(testFlag.prevId).toBe(fork.id);
   expect(changelog.prevId).toBe(testFlag.id);
   expect(backfills.prevId).toBe(changelog.id);
   expect(imports.prevId).toBe(backfills.id);
   expect(conversation.prevId).toBe(imports.id);
+  expect(offers.prevId).toBe(conversation.id);
   expect(conversation.tables.game_imports).toEqual(imports.tables.game_imports);
   expect(conversation.tables).toHaveProperty('game_conversation_turns');
   expect(conversation.tables).toHaveProperty('game_conversation_changes');
@@ -72,7 +84,15 @@ it('upgrades a database already on the test flag and preserves offers and QA tag
     `);
     const offers = sqlite.prepare('SELECT * FROM fork_offers').all();
     expect(migrate({ sqlite }).applied).toEqual(remainingMigrations);
-    expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(offers);
+    expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(
+      offers.map((row) => ({
+        ...(row as object),
+        source_base_build_id: null,
+        source_base_git_sha: null,
+        source_build_id: null,
+        source_git_sha: null,
+      })),
+    );
     expect(sqlite.prepare("SELECT test FROM games WHERE id = 'original'").pluck().get()).toBe(1);
     sqlite.exec(`INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
       VALUES ('new-qa', 'qa', 'QA game', 'private', 'private', 't')`);
@@ -103,7 +123,19 @@ it('upgrades from game imports without changing existing imports', () => {
       VALUES ('import', 'user', 'key', '{}', '{}', 0);
     `);
 
-    expect(migrate({ sqlite }).applied).toEqual(['20261215205306_game_conversation.sql']);
+    expect(migrate({ sqlite }).applied).toEqual([
+      '20261215205306_game_conversation.sql',
+      '20261216133619_fork_offer_source.sql',
+      '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
+      '20261218221916_review_task_lifecycle.sql',
+      '20261219023208_work_events.sql',
+      '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
+      '20261220182749_draft_turn_charges.sql',
+      '20261221021119_new_game_backgrounds.sql',
+    ]);
     expect(sqlite.prepare('SELECT id, revision FROM game_imports').all()).toEqual([{ id: 'import', revision: 0 }]);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get()).toBeTruthy();
     sqlite.exec(`
@@ -167,6 +199,16 @@ it('preserves turns written by the earlier unmerged conversation migration', () 
     expect(migrate({ sqlite }).applied).toEqual([
       '20261215205305_game_imports.sql',
       '20261215205306_game_conversation.sql',
+      '20261216133619_fork_offer_source.sql',
+      '20261218045650_report_archive.sql',
+      '20261218065036_agent_defaults.sql',
+      '20261218195219_game_conversation_turn_answer.sql',
+      '20261218221916_review_task_lifecycle.sql',
+      '20261219023208_work_events.sql',
+      '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
+      '20261220182749_draft_turn_charges.sql',
+      '20261221021119_new_game_backgrounds.sql',
     ]);
     expect(sqlite.prepare('SELECT message, reply FROM game_conversation_turns WHERE id = ?').get('turn')).toEqual({
       message: 'Hi',

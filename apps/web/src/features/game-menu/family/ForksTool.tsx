@@ -8,7 +8,6 @@ import { api, apiFetch, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { useViewAs } from '../../../lib/api/view-as';
 import { useAdminMe } from '../../../routes/admin/api';
-import { GlowBackdrop } from '../../commands-inbox/GlowBackdrop';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
 import {
@@ -16,6 +15,7 @@ import {
   forkNodes,
   normalizeForks,
   playerForks,
+  publisherForks,
   type ForkOffer,
   type Forks,
 } from './forks-types';
@@ -23,6 +23,30 @@ import {
 type Version = { id: string; name: string; status: string; headRev: number };
 
 const gamePath = (gameId: string) => `/g/${encodeURIComponent(gameId)}`;
+// The board's back chevron and background glows (ForksTree.dc.html lines 59-61).
+const BACK = (
+  <svg
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+const GLOWS = (
+  <div className="glows" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+    <i />
+  </div>
+);
 /** A row that is a link takes the list row's look. */
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
 
@@ -92,7 +116,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
       ? playerForks(response)
       : player
         ? authorizedPlayerForks(response)
-        : response
+        : publisherForks(response)
     : undefined;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
@@ -137,11 +161,11 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     <GlassDialog
       title={selectedFork ? 'Fork details' : 'Forks'}
       onClose={close}
-      className="mf fork-screen"
+      className="mf fork-screen g ft-screen"
       placement="fullscreen"
       gameOverlay
       renderHeading={(title, id) => (
-        <header className="fork-screen-head">
+        <header className="ft-head">
           <GlassOrb
             ref={backRef}
             size="sm"
@@ -149,22 +173,24 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             onClick={close}
             disabled={review.isPending}
           >
-            <Icon name="caretLeft" />
+            {BACK}
           </GlassOrb>
           <div>
-            <h2 id={id}>{title}</h2>
+            <h1 className="h1" id={id}>
+              {title}
+            </h1>
             {data?.gameTitle && (
-              <p>
+              <div className="sub">
                 {data.gameTitle}
                 {live ? ` · main is v${live.version}` : ''}
-              </p>
+              </div>
             )}
           </div>
         </header>
       )}
     >
-      <GlowBackdrop presentation="canvas" />
-      <div className="fork-screen-body">
+      {GLOWS}
+      <div className="ft-body">
         {forks.isPending && !account.isError ? <p className="mf-note">Loading…</p> : null}
         {account.isError || forks.isError || blocked ? <p role="alert">Forks unavailable</p> : null}
         {data && selectedFork ? (
@@ -251,12 +277,16 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         ) : null}
       </div>
       {data?.forkReleaseId && !selectedFork && nodes.length > 0 && (
-        <div className="fork-screen-footer">
-          <div className="fork-create">
-            <GlassButton tone="create" block disabled={fork.isPending} onClick={() => fork.mutate(data.forkReleaseId!)}>
-              {fork.isPending ? 'Creating fork…' : 'Fork this game'}
-            </GlassButton>
-          </div>
+        <div className="ft-footer">
+          <GlassButton
+            tone="create"
+            className="btn new"
+            block
+            disabled={fork.isPending}
+            onClick={() => fork.mutate(data.forkReleaseId!)}
+          >
+            {fork.isPending ? 'Creating fork…' : 'Fork this game'}
+          </GlassButton>
         </div>
       )}
     </GlassDialog>

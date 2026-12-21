@@ -19,8 +19,6 @@ import {
   GlassFontStyles,
   GlassFontTile,
   GlassLogoOption,
-  GlassLogoPreview,
-  GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
@@ -34,6 +32,7 @@ import {
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
+import { ImageWorkingDemo, LogoPreviewsDemo } from './logo-demos';
 import type { Collection, Entry } from './catalogue';
 
 const sampleAssets = {
@@ -454,7 +453,7 @@ function DevActionsDemo() {
   );
 }
 
-const picks = ['map', 'arena', 'visuals', 'characters', 'tuning', 'audio', 'chat'] as const;
+const picks = ['map', 'arena', 'ui', 'visuals', 'characters', 'tuning', 'audio', 'chat'] as const;
 
 function PicksDemo() {
   const [pick, setPick] = useState<(typeof picks)[number]>('map');
@@ -516,7 +515,7 @@ export const NEW_GAME_COLLECTION: Collection = {
       <GlassPickCapacity count={2} capacity={3} />
     )),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
-      <GlassStepDots step={6} total={9} />
+      <GlassStepDots step={6} total={11} />
     )),
     entry(
       'glass-summary-row',
@@ -548,20 +547,20 @@ export const NEW_GAME_COLLECTION: Collection = {
     )),
     entry(
       'glass-logo-preview',
-      ['GlassLogoPreview'],
-      'Preview the selected logo on a transparency grid.',
+      ['GlassLogoPreview', 'GlassBackgroundPreview'],
+      'Show the current logo on a transparency grid, or a background with the logo on top and an eye to hide it.',
       'flat',
-      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+      () => <LogoPreviewsDemo />,
     ),
     entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
       <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
     )),
     entry(
-      'glass-logo-font-chip',
-      ['GlassLogoFontChip'],
-      'Show font feedback attached to a logo chat message.',
+      'glass-logo-loading',
+      ['GlassLogoLoading', 'GlassWorkingLine'],
+      "Hold an image's place while it generates; the working line is the agent's chat reply meanwhile.",
       'flat',
-      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
+      () => <ImageWorkingDemo />,
     ),
   ],
 };
@@ -632,7 +631,7 @@ export const WORK_CARD_ENTRY = entry(
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',
   ['GlassChatStep'],
-  'Show a short step from an agent while it works.',
+  'Show a short step from an agent while it works. `live` animates the one step happening now (still under reduced motion); `onOpen` makes it open the work.',
   'flat',
   () => (
     <div className="ui-demo-chat">

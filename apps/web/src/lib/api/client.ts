@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { noteSessionUser } from './asset-pass';
 import { apiUrl } from './origin';
 
 export type ApiInit = RequestInit & {
@@ -27,6 +28,17 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   }
 
   return responseBody as T;
+}
+
+export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+
+export async function optionalApi<T>(path: string, init?: ApiInit): Promise<OptionalCapability<T>> {
+  try {
+    return { available: true, value: await api<T>(path, init) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { available: false };
+    throw error;
+  }
 }
 
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
@@ -65,6 +77,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     }
   }
   const userId = response.headers.get('x-ogm-user-id');
+  noteSessionUser(userId);
   if (expectedUserId && response.ok && userId !== expectedUserId) throw new ApiError(409, { error: 'account_changed' });
   const capability = response.headers.get('x-ogm-capability');
   const platformRole = response.headers.get('x-ogm-platform-role');

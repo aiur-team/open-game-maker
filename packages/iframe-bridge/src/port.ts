@@ -39,6 +39,8 @@ export class PortBridge implements Bridge {
   private readonly saveReplyBucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly outgoingSaveBucket = new TokenBucket(4, 4);
   private readonly pending = new Map<string, Pending>();
+  private readonly saveStream = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  private saveSequence = 0;
   private readonly deferredSaves: DeferredSave[] = [];
   private readonly inboundSaves: WireSave[] = [];
   private deferredTimer: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +78,8 @@ export class PortBridge implements Bridge {
     if (env.t === 'save.restore') this.clearInboundSaves();
     const binary = encodeBinarySave(env);
     if (binary) {
+      if (env.t === 'save.write' || env.t === 'save.captured')
+        binary.order = { stream: this.saveStream, sequence: ++this.saveSequence };
       if (env.t === 'save.write' && this.closed) return Promise.resolve(false);
       if (env.t === 'save.write' && (this.deferredSaves.length > 0 || !this.outgoingSaveBucket.take(this.now()))) {
         const migration = typeof env.payload === 'object' && env.payload !== null &&
@@ -97,7 +101,7 @@ export class PortBridge implements Bridge {
       return;
     }
     const data = JSON.stringify(env);
-    const limit = env.t === 'editor.scene.load' && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
+    const limit = (env.t === 'editor.scene.load' || env.t === 'scene.apply') && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
       : env.t === 'capture.frame' && env.replyTo ? captureLimit : BRIDGE_MAX_BYTES;
     if (data.length > limit) throw new BridgeError('too_large');
     this.port.postMessage(data);
@@ -150,7 +154,7 @@ export class PortBridge implements Bridge {
       if (large) {
         if (!raw || typeof raw !== 'object') return this.drop('invalid');
         const { t, replyTo } = raw as Partial<Envelope<string, unknown>>;
-        const isScene = scene && t === 'editor.scene.load' && replyTo === undefined;
+        const isScene = scene && (t === 'editor.scene.load' || t === 'scene.apply') && replyTo === undefined;
         const isCapture = capture && t === 'capture.frame' && typeof replyTo === 'string' && this.pending.get(replyTo)?.type === 'capture.still';
         if (!isScene && !isCapture) return this.drop('tooLarge');
       }

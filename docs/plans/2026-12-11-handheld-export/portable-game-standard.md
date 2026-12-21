@@ -467,26 +467,24 @@ shim lane stays the fast default.
 
 ## 9. Per-game gap table
 
-Effort: S ≤ 1 day, M 2–4 days, L about a week, XL more than 2 weeks or a new renderer. Notes with paths are in
-[standard-gaps/](standard-gaps/).
+December 16, 2026. The census covers five games at Open Games `936a8865eb28b85c80fb9df92fd25717728e1c33` and follows the full OGM web app direction.
+[Capstone research](../../research/2714.md) · [Handheld app acceptance](https://github.com/its-everdred/open-game-maker/issues/2933)
 
-| Game | Engine / render | Meets today | Needs (top items) | deck | handheld-android | handheld-linux | mini |
-|---|---|---|---|---|---|---|---|
-| [Blobs VS Blocks](standard-gaps/blobs.md) | three.js 0.186 WebGL, custom shaders, FloatType texture, a second WebGL2 HUD context (`src/main.ts:744`, `src/ui/anime-hud/vendor/aura-gl.js:1110`) | Actions declared; renderer-free rules and CPU; solo and CPU work offline; SDK saves; local high scores; responsive layout | Remove its own Gamepad API poller (`src/ui/controls.ts:462`) and raw touch listeners; confirm on Start → device confirm; room code → `textEntry`; profile tables → `scores`; local saves; 4:3 layout check | **S** | **S** | **M–L** (DOM and glass menus, `backdrop-filter`, a 5.3 MB bundle) | **XL** (2D renderer for boards and HUD over the existing rules) |
-| [Goblin Cellar](standard-gaps/goblin-cellar.md) | three.js WebGL: PCF shadows, point lights, post blur, Effekseer WASM | Actions only through SDK frames; solo offline; SDK saves; local top 10 | Positional pad map (aim → right stick; potion and block collide on RB); D-pad as move; initials → `textEntry`; scores → `scores`; `low` tier that drops shadows, post and lights; drop the `/g/` service worker; 4:3 HUD | **S–M** | **M** | **L** | **XL** (154 GLBs, iso 3D; would need pre-rendered sprites) |
-| [Dusk Helm](standard-gaps/dusk-helm.md) | Phaser 4 `AUTO` (Canvas fallback possible), HD-2D effects with a quality governor | Static relative build; standalone boot; effects off without WebGL; lazy assets | 7-button pad map (map and inventory collide on RB, nothing on Select); `controlsInset` instead of the 230 px band; stream and evict music; build the `low` tier; shrink 2.5 MB title PNGs; 4:3 art; local saves | **S–M** | **M** | **L** (DOM menus; prove the Phaser Canvas path) | **XL** (memory; Phaser too heavy for the subset) |
-| [House of Loki](standard-gaps/house-of-loki.md) | GBA ROM (Butano C++) in EmulatorJS and mGBA WASM, WebGL | Buttons only; SRAM save through the SDK; offline; landscape 240×160 integer fit | `portable.kind: "rom"` descriptor; map `.srm` to the save envelope; a native GBA emulator on each device does the rest; the music source is still unidentified (RIGHTS.md) | **S** (ROM in an emulator, or the web build) | **S** | **S** | **S** (ROM passthrough to Onion's GBA core; no web runtime) |
-| [RestoreBound](standard-gaps/restorebound.md) | Kaboom 3000 WebGL, 320×240 logical at 3× framebuffer | Native 4:3 at 320×240 (exactly 2× on 640×480); synthesized Web Audio; offline; about 495 KB of JS | Pad-activated start gate (click only today); name entry → `textEntry`; save → SDK (it uses localStorage); for the Mini, replace Kaboom drawing with the mini subset (sprites are palette pixel grids, `public/sprites.js`) and drop the 3× framebuffer | **M** | **M** | **M** | **L** (best first web-game port) |
+| Game | Declared profile | Static check | Browser journey | Release bytes | Draft bytes | Boot sample bytes |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| [Blobs VS Blocks](standard-gaps/blobs.md) | Web | Pass with texture warnings | Standalone screenshot timed out. Signed-in app needs a QA session | 174,677,386 | — | — |
+| Blobs VS Blocks | Deck | Pass | Fail, nonblank-frame check timed out in both lanes | 174,677,386 | 80,291,877 | 28,973,324 |
+| Blobs VS Blocks | Android handheld | Pass | Timed out without a report | 174,677,386 | 80,291,877 | 28,658,872 |
+| [RestoreBound](standard-gaps/restorebound.md) | Deck | Fail, two raw keyboard listeners | Timed out without a report | 14,975,287 | 11,841,506 | 20,385,320 |
+| RestoreBound | Android handheld | Fail, two raw keyboard listeners | Fail, screenshot timeout and browser closed | 14,975,287 | 11,841,506 | 21,003,296 |
+| [Goblin Cellar](standard-gaps/goblin-cellar.md) | None | — | — | — | — | — |
+| [Dusk Helm](standard-gaps/dusk-helm.md) | None | — | — | — | — | — |
+| [House of Loki](standard-gaps/house-of-loki.md) | None | — | — | — | — | — |
 
-**What this says for MVP planning:**
-
-- The first real Mini export should be **House of Loki as a ROM**. It needs no new runtime, so it exercises install,
-  save sync and the export UI end to end.
-- The first OGM-native Mini game should come from the **`portable-2d` template**.
-- **RestoreBound** is the first existing web game worth porting.
-
-None of the three-dimensional or Phaser games should be forced onto the Mini. Their portable reach is Deck and Android
-handhelds, plus Linux handhelds once that runtime is proven.
+Release sizes include release metadata, bundled media and Brotli sidecars. Draft sizes describe the separate local
+builds. The boot sample reports the largest of three measurements taken before the first input at the profile's first
+viewport. It sums Chromium JS heap and tracked decoded image and audio buffers. The journeys did not yield a full-run
+peak. A dash indicates an unavailable measurement or an undeclared target. [Verification method](standard-gaps/README.md#verification)
 
 ## 10. Decisions taken (Kevin away)
 
@@ -503,6 +501,8 @@ handhelds, plus Linux handhelds once that runtime is proven.
 | S9 | ROM passthrough is a first-class `portable.kind` | House of Loki's portable form already exists, and every target firmware runs GBA | Running the WASM emulator on the device |
 
 ## 11. Open questions for Kevin
+
+The [December 16 capstone research](../../research/2714.md#open-questions) records which of the original questions still apply.
 
 1. **Mini runtime.** The architecture doc picks the runtime. If it chooses carts (TIC-80) over a native mini runtime,
    the mini subset in §4.7 shrinks to TIC-80's API. Recommendation: the native subset runtime, because it reuses the

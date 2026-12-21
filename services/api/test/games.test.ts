@@ -42,7 +42,7 @@ const player: TestUser = {
   capability: 'player',
 };
 
-function seedFamily(deps: ReturnType<typeof makeDeps>) {
+function seedUsers(deps: ReturnType<typeof makeDeps>) {
   installUsers(deps, [creator, admin, player]);
 }
 
@@ -57,7 +57,7 @@ async function createGame(app: Awaited<ReturnType<typeof makeApp>>['app'], user 
 describe('games routes', () => {
   it('keeps list access reads constant as more games are added', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const add = (name: string) =>
       createGameRow(deps.db, { ownerId: creator.userId, title: name, repoVisibility: 'private' });
     add('First');
@@ -77,10 +77,9 @@ describe('games routes', () => {
 
   it('keeps build art while the wizard logo generates and uses the chosen PNG once ready', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
     const requestId = '47500000-0000-4000-8000-000000000010';
-    const first = await deps.blobStore.put(Buffer.from('first logo'), 'image/png');
     const second = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
     deps.db
       .insert(schema.newGameLogoRequests)
@@ -135,13 +134,13 @@ describe('games routes', () => {
     expect(await (await get('/api/v1/games')).json()).toMatchObject({ games: [pendingMedia] });
     deps.db
       .update(schema.newGameLogoRequests)
-      .set({ status: 'ready', generated: { hashes: [first.hash, second.hash], source: 'mock-broker/codex-cli' } })
+      .set({ status: 'ready', generated: { hashes: [second.hash], source: 'mock-broker/codex-cli' } })
       .where(eq(schema.newGameLogoRequests.id, requestId))
       .run();
     const chosen = await app.request(detail, {
       method: 'PATCH',
       headers: { ...asUser(creator.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ logo: { requestId, index: 1 } }),
+      body: JSON.stringify({ logo: { requestId, index: 0 } }),
     });
     expect(chosen.status).toBe(200);
     const baked = await (await get(detail)).json();
@@ -166,7 +165,7 @@ describe('games routes', () => {
   });
   it('returns an owner name and an editable creator override in the list and detail', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.user)
       .values({
@@ -210,7 +209,7 @@ describe('games routes', () => {
   });
   it('exposes only the selected coming soon card image', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const game = createGameRow(deps.db, {
       ownerId: creator.userId,
       title: 'Card',
@@ -290,7 +289,7 @@ describe('games routes', () => {
   }, 60_000);
   it('lists coming soon games without granting players access', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.allowedUsers)
       .values({ email: player.email, role: 'player', addedBy: admin.userId, addedAt: now })
@@ -429,9 +428,9 @@ describe('games routes', () => {
     }
     expect(deps.db.select().from(schema.gameHealthEvents).all()).toHaveLength(3);
   }, 60_000);
-  it('isolates the QA creator before provisioning and refuses an unsafe repository', async () => {
+  it('provisions QA games in the instance repository', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const provisioner = new NullRepoProvisioner();
     deps.registry.repoProvisioner = provisioner;
     writeQaState(deps.db, {
@@ -447,48 +446,38 @@ describe('games routes', () => {
         const response = await app.request(`/internal/games/${game.id}/repo`, {
           headers: { authorization: 'Bearer internal-token-for-tests-0123456789', 'x-ogm-service': 'commit' },
         });
-        expect(await response.json()).toMatchObject({ owner: 'instance', name: 'qa-games' });
+        expect(await response.json()).toMatchObject({ owner: 'instance', name: 'games', path: `games/${game.slug}` });
         return provisioner.provision(game);
       },
     };
-    expect((await createGame(app)).status).toBe(503);
-    deps.db
-      .insert(schema.games)
-      .values({
-        id: 'g_legacy-qa',
-        ownerId: creator.userId,
-        title: 'Legacy QA',
-        slug: 'legacy-qa',
-        visibility: 'private',
-        repoVisibility: 'private',
-        createdAt: now,
-      })
-      .run();
-    expect(
-      (
-        await app.request('/api/v1/games/g_legacy-qa/provision', {
-          method: 'POST',
-          headers: asUser(creator.userId),
-        })
-      ).status,
-    ).toBe(503);
-    deps.config.qaInstanceRepo = { owner: 'INSTANCE', name: 'GAMES' };
-    expect((await createGame(app)).status).toBe(503);
-    deps.config.qaInstanceRepo = { owner: 'instance', name: 'qa-games' };
     const response = await createGame(app);
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({ repo: { owner: 'instance', name: 'qa-games' } });
-    const game = deps.db
-      .select()
-      .from(schema.games)
-      .all()
-      .find((row) => row.githubRepo === 'qa-games');
-    expect(game).toMatchObject({ githubOwner: 'instance', githubRepo: 'qa-games' });
-    expect(provisioner.calls[0]).toMatchObject({ repository: { owner: 'instance', name: 'qa-games' } });
+    const created = (await response.json()) as { id: string };
+    expect(created).toMatchObject({ repo: { owner: 'instance', name: 'games' } });
+    expect(deps.db.select().from(schema.games).where(eq(schema.games.id, created.id)).get()).toMatchObject({
+      test: true,
+      githubOwner: 'instance',
+      githubRepo: 'games',
+      githubPath: 'games/castle-game',
+    });
+
+    const legacy = createGameRow(deps.db, {
+      ownerId: creator.userId,
+      title: 'Legacy QA',
+      repoVisibility: 'private',
+      repository: { owner: 'instance', name: 'retired-qa' },
+    });
+    const resumed = await app.request(`/api/v1/games/${legacy.id}/provision`, {
+      method: 'POST',
+      headers: asUser(creator.userId),
+    });
+    expect(resumed.status).toBe(200);
+    expect(await resumed.json()).toMatchObject({ repo: { owner: 'instance', name: 'games' } });
+    expect(provisioner.calls).toHaveLength(2);
   });
   it('records play per user and refuses unauthorized games', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.games)
       .values({
@@ -525,7 +514,7 @@ describe('games routes', () => {
 
   it('provisions and stores a creator game, then resolves it through the registry', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const provisioner = new NullRepoProvisioner();
     deps.registry.repoProvisioner = provisioner;
     const { app } = await makeApp(deps);
@@ -565,7 +554,7 @@ describe('games routes', () => {
 
   it('still creates the game when its starter cannot be installed, since the first agent build replaces it', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     deps.config.gameTemplateRef = 'game-unknown@1';
     const events: Record<string, unknown>[] = [];
@@ -586,7 +575,7 @@ describe('games routes', () => {
   // must not reach the app, which would otherwise fetch it and fall back only after a failed request.
   it("lists a game's loading track from its build manifest only when the file ships", async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     const created = await createGame(app);
@@ -646,7 +635,7 @@ describe('games routes', () => {
 
   it('lists media from the current complete main build', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     const created = await createGame(app);
@@ -900,7 +889,7 @@ describe('games routes', () => {
 
   it('lists plays and the published version as detail stats', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     const { id } = (await (await createGame(app)).json()) as { id: string };
@@ -1010,7 +999,7 @@ describe('games routes', () => {
 
   it('refuses game creation by a player before provisioning', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const provisioner = new NullRepoProvisioner();
     deps.registry.repoProvisioner = provisioner;
     const { app } = await makeApp(deps);
@@ -1022,7 +1011,7 @@ describe('games routes', () => {
 
   it('defaults demo off, permits editors to change it, and serves it in the games list', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     const created = await createGame(app);
@@ -1049,7 +1038,7 @@ describe('games routes', () => {
 
   it('rejects the removed AI asset preference', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     const created = await createGame(app);
@@ -1065,7 +1054,7 @@ describe('games routes', () => {
 
   it('creates a game for a creator who never connected GitHub', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
     expect(deps.db.select().from(schema.githubConnections).all()).toEqual([]);
@@ -1076,7 +1065,7 @@ describe('games routes', () => {
 
   it('enforces the daily game cap before provisioning, even for concurrent creates', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.config.testerNewGamesPerDay = 1;
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const { app } = await makeApp(deps);
@@ -1088,7 +1077,7 @@ describe('games routes', () => {
 
   it('counts a game queued on a prior day before provisioning another today', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.config.testerNewGamesPerDay = 1;
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     deps.db
@@ -1129,7 +1118,7 @@ describe('games routes', () => {
 
   it("lets an admin patch another maker's game (Kevin 2026-12-09: admin does everything)", async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.games)
       .values({
@@ -1156,7 +1145,7 @@ describe('games routes', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => originalTimeout(10));
     try {
       const deps = makeDeps();
-      seedFamily(deps);
+      seedUsers(deps);
       deps.registry.repoProvisioner = new CommitServiceRepoProvisioner({
         baseUrl: 'http://127.0.0.1:4301',
         token: 'token',
@@ -1166,13 +1155,14 @@ describe('games routes', () => {
             init?.signal?.addEventListener('abort', () => reject(new Error('timed out'))),
           ),
       });
+      deps.registry.creationRetryDelaysMs = [0, 0];
       const { app } = await makeApp(deps);
       const response = await createGame(app);
       expect(timeout).toHaveBeenCalledWith(20_000);
       expect(response.status).toBe(502);
       expect(await response.json()).toEqual({
         error: 'repo_provisioning_failed',
-        details: { gameId: expect.any(String) },
+        details: { gameId: expect.any(String), retryable: true },
       });
       expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
       const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
@@ -1184,7 +1174,7 @@ describe('games routes', () => {
 
   it('returns a recoverable message when GitHub is rate limited', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.registry.repoProvisioner = new CommitServiceRepoProvisioner({
       baseUrl: 'http://127.0.0.1:4301',
       token: 'token',
@@ -1201,13 +1191,15 @@ describe('games routes', () => {
     expect(await response.json()).toEqual({
       error: 'repo_provisioning_failed',
       message: 'GitHub is busy. Please try again later.',
+      details: { gameId: expect.any(String), retryable: false, operator: 'quota' },
     });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
+    expect(deps.db.select().from(schema.games).all()).toHaveLength(1);
   });
 
   it('retains the game row when the commit service reports an ambiguous server error', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    deps.registry.creationRetryDelaysMs = [0, 0];
+    seedUsers(deps);
     deps.registry.repoProvisioner = new CommitServiceRepoProvisioner({
       baseUrl: 'http://127.0.0.1:4301',
       token: 'token',
@@ -1229,7 +1221,8 @@ describe('games routes', () => {
 
   it('retains the game row when remote provisioning succeeds but local metadata cannot be recorded', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    deps.registry.creationRetryDelaysMs = [0, 0];
+    seedUsers(deps);
     deps.registry.repoProvisioner = {
       provision: async () => ({
         owner: 'instance',
@@ -1254,26 +1247,9 @@ describe('games routes', () => {
     ]);
   });
 
-  it('removes a failed create row so it cannot appear in the games list', async () => {
-    const deps = makeDeps();
-    seedFamily(deps);
-    deps.registry.repoProvisioner = {
-      provision: async () => {
-        throw new Error('commit service unavailable');
-      },
-    };
-    const { app } = await makeApp(deps);
-    const failed = await createGame(app);
-    expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ error: 'repo_provisioning_failed' });
-    expect(deps.db.select().from(schema.games).all()).toHaveLength(0);
-    const listed = await app.request('/api/v1/games', { headers: asUser(creator.userId) });
-    expect(await listed.json()).toEqual({ games: [] });
-  });
-
   it('shows a creating state while a repository is being created', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     let finish!: (repo: { owner: string; repo: string; url: string; path: string; sha: string }) => void;
     deps.registry.repoProvisioner = {
       provision: () =>
@@ -1300,7 +1276,7 @@ describe('games routes', () => {
 
   it('prunes only rows named by the failed-create audit', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const failed = createGameRow(deps.db, {
       ownerId: creator.userId,
       title: 'Failed Game',
@@ -1332,7 +1308,7 @@ describe('games routes', () => {
 
   it('does not create a game when the provisioner is unavailable', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const { app } = await makeApp(deps);
     deps.registry.repoProvisioner = undefined;
     expect((await createGame(app)).status).toBe(503);
@@ -1341,7 +1317,7 @@ describe('games routes', () => {
 
   it('can update a recovered game title while retaining its provisioned folder slug', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const { app } = await makeApp(deps);
     deps.registry.repoProvisioner = new NullRepoProvisioner();
     const created = await createGame(app);
@@ -1359,9 +1335,9 @@ describe('games routes', () => {
     });
   });
 
-  it('lists family-visible games plus the caller private games', async () => {
+  it('lists listed games plus the caller private games', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.games)
       .values([
@@ -1399,15 +1375,15 @@ describe('games routes', () => {
     ]);
   });
 
-  it("lists and loads the caller's own game wherever it was created (no family scope)", async () => {
+  it("lists and loads the caller's own game wherever it was created", async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     deps.db
       .insert(schema.games)
       .values({
         id: 'g-other',
         ownerId: creator.userId,
-        title: 'Old family game',
+        title: 'Old game',
         visibility: 'private',
         repoVisibility: 'private',
         createdAt: now,
@@ -1452,32 +1428,17 @@ describe('CommitServiceRepoProvisioner', () => {
       visibility: 'public',
       templateRef: 'templates/custom@v2',
     });
-    await expect(
-      provisioner.provision({
-        id: 'g-qa',
-        title: 'QA',
-        slug: 'qa',
-        visibility: 'private',
-        repository: { owner: 'instance', name: 'qa-games' },
-      }),
-    ).resolves.toEqual({
-      owner: 'instance',
-      repo: 'qa-games',
-      url: 'https://github.com/instance/qa-games',
-      path: 'games/qa',
-      sha: 'a'.repeat(40),
-    });
   });
 });
 
-describe('listing a private family game', () => {
+describe('listing a private game', () => {
   /*
-   * Kevin 2026-10-30: Blobs is "only playable by myself and my family"; its packs may forbid redistribution. Such
-   * entries stay listable only inside a family-only lock (#2217); a public lock or public-audience entry is refused.
+   * Kevin 2026-10-30: Blobs is private to the people it is shared with; its packs may forbid redistribution. Such
+   * entries stay listable only inside a private-audience lock (#2217); a public lock or public-audience entry is refused.
    */
   it('refuses to list a game while a public lock holds assets whose pack forbids redistribution, naming them', async () => {
     const deps = makeDeps();
-    seedFamily(deps);
+    seedUsers(deps);
     const game = createGameRow(deps.db, {
       ownerId: creator.userId,
       title: 'Blobs',

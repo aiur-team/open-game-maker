@@ -2,7 +2,24 @@
 
 3D iso falling-block versus puzzle (template game-3d, set kaykit, `gm.lock.json`).
 
-## Today
+## 2026-12-16 profile census
+
+Blobs declares `web`, `deck`, and `handheld-android`. The static checker passed all three with the matching release’s
+asset budget files. Web reported 20 texture warnings at its 1,024 px ceiling. Deck and Android handheld had no static
+findings. The merged game change moved gameplay to host controls, kept the existing scoreboards, and added the Android
+journey. [Manifest](https://github.com/its-everdred/open-games/blob/936a8865eb28b85c80fb9df92fd25717728e1c33/games/blobs/gm.manifest.json) · [Conformance change](https://github.com/its-everdred/open-games/pull/1871)
+
+The installed release at `936a8865eb28b85c80fb9df92fd25717728e1c33` measures 174,677,386 bytes on disk.
+The capture shell asks for test mode, which the published build refuses. Its release smoke returned a boot failure in
+all four Deck and Android browser lanes. The asset-backed draft measures 80,291,877 bytes. Its Deck journey failed to
+capture a nonblank frame within 30 seconds in both lanes. The Android handheld command reached its four-minute timeout
+without writing a report. A separate diagnostic sampled 28,973,324 bytes at Deck boot (1280×800) and 28,658,872 bytes
+at Android handheld boot (640×480). [Measurement method](README.md#verification)
+
+The signed-in Web journey needs a current QA session. The standalone `laptop-keys` journey loaded the title and timed
+out taking a screenshot after the first Enter press.
+
+## Initial findings
 
 | Area | Finding | Evidence |
 |---|---|---|
@@ -20,7 +37,7 @@
 | Screen | orientation any, `minLogical` 360×640, responsive; safe-inset layout; 5 per-ratio art variants | `gm.manifest.json:109`, `src/render/layout.ts:97-128` |
 | Sim split | Rules and CPU are renderer-free | `src/features/rules/`, `src/features/cpu/` |
 
-## Needs
+## Initial profile recommendations
 
 **deck / handheld-android (S), PGS-21**
 - Delete the game's own Gamepad poller and raw touch/pointer listeners; rely on host frames (standard §4.1). Map menu

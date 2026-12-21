@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heart and flame touch controls</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #15141c; color: #f2ead6; font-family: system-ui, sans-serif; }
+.board { width: 1780px; padding: 32px; }
+.where { margin: 0 0 18px; max-width: 1250px; font-size: 17px; line-height: 1.5; color: #e2dacc; }
+h1 { font-size: 32px; margin: 0 0 10px; line-height: 1.2; }
+.intro { margin: 0; max-width: 1350px; color: #d0c7bc; font-size: 16px; line-height: 1.5; }
+h2 { font-size: 22px; margin: 32px 0 18px; }
+.examples { display: grid; align-items: start; gap: 28px; }
+.examples.portraits { grid-template-columns: repeat(4, 390px); }
+.examples.landscapes { grid-template-columns: repeat(2, 844px); }
+.example { margin: 0; min-width: 0; }
+figcaption { min-height: 68px; padding: 0 0 12px; line-height: 1.35; }
+figcaption strong, figcaption span { display: block; }
+figcaption strong { color: #f2ead6; font-size: 16px; }
+figcaption span { color: #d0c7bc; font-size: 14px; margin-top: 4px; }
+.viewport { position: relative; overflow: hidden; background: #4b4a52; }
+.viewport.portrait { width: 390px; height: 844px; --safe-top: 32px; --safe-bottom: 20px; --safe-left: 8px; --safe-right: 12px; }
+.viewport.landscape { width: 844px; height: 390px; --safe-top: 8px; --safe-bottom: 18px; --safe-left: 28px; --safe-right: 36px; }
+.viewport { --ceiling: calc(100% - 130px - var(--safe-top)); --zone-height: min(50%, calc(var(--ceiling) - 84px)); }
+.safe-guide { position: absolute; inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); border: 1px dashed rgba(255,255,255,.2); pointer-events: none; }
+.backdrop-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #efedf1; text-align: center; font-size: 15px; line-height: 1.5; white-space: nowrap; }
+.backdrop-label span { display: block; color: #d6d3db; font-size: 12px; }
+.menu-orb, .host-button, .stick { position: absolute; border-radius: 50%; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.6); color: white; }
+.menu-orb { top: calc(14px + var(--safe-top)); right: calc(14px + var(--safe-right)); width: 48px; height: 48px; display: grid; place-items: center; }
+.menu-orb svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.host-button { display: grid; place-items: center; padding: 0; }
+.host-button svg { display: block; width: 50%; height: 50%; }
+.host-button.mid { width: 56px; height: 56px; bottom: min(calc(50% + 84px), var(--ceiling)); }
+.host-button.mid.left { left: calc(24px + var(--safe-left)); }
+.host-button.mid.right { right: calc(24px + var(--safe-right)); }
+.host-button[data-disabled="true"] { opacity: .4; }
+.badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: rgba(255,255,255,.6); color: rgba(0,0,0,.7); font: 600 12px/20px system-ui,sans-serif; text-align: center; }
+.block { width: 64px; height: 64px; left: 50%; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); }
+.stick { width: 100px; height: 100px; }
+.stick.left { left: calc(24px + var(--safe-left)); }
+.stick.right { right: calc(24px + var(--safe-right)); }
+.stick.rest { bottom: calc(24px + var(--safe-bottom)); opacity: .2; }
+.stick.held { top: calc(100% - var(--zone-height) - 49px); }
+.stick.held.left { left: calc(2px + var(--safe-left)); }
+.stick.held.right { right: calc(2px + var(--safe-right)); }
+.nub { position: absolute; top: 27px; left: 27px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.6); color: rgba(0,0,0,.7); display: grid; place-items: center; }
+.stick.held .nub { transform: translateY(-50px); }
+.nub svg { width: 24px; height: 24px; }
+</style></helmet>
+<main class="board">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><g id="pc2395-heart"><path d="M128 204 56 132a44 44 0 0 1 72-62 44 44 0 0 1 72 62Z"/></g><g id="pc2395-flame"><path d="M128 32c8 40 72 64 72 128a72 72 0 0 1-144 0c0-28 12-52 32-68 0 24 8 40 24 48-4-40 0-80 16-108Z"/><path d="M128 216a28 28 0 0 1-28-28c0-20 28-44 28-44s28 24 28 44a28 28 0 0 1-28 28Z"/></g><g id="pc2395-block"><path d="M128 32 48 64v56c0 56 36 92 80 112 44-20 80-56 80-112V64Z"/></g><g id="pc2395-attack"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g><path id="pc2395-menu" d="M5 7h14M5 12h14M5 17h14"/></defs></svg>
+  <p class="where"><strong>Where this sits:</strong> Play → Goblin Cellar → active gameplay on a touch device. The host places these potion controls over the game for the player.</p>
+  <h1>Heart and flame touch controls</h1>
+  <p class="intro">Dashed outlines mark simulated safe areas. These examples are static; the game view is a neutral illustration, not a capture. Held sticks show the furthest upward nub travel; resting sticks and unavailable potions use the host’s existing opacity.</p>
+  <h2>Portrait · 390 × 844</h2>
+  <div class="examples portraits"><figure class="example">
+  <figcaption><strong>Right hand · stocked</strong><span>Both potions available; sticks held.</span></figcaption>
+  <div class="viewport portrait" data-still="portrait-right-stocked" role="group" aria-label="Portrait, Right hand · stocked">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick left held" role="img" aria-label="Move stick, held"><span class="nub"></span></div>
+    <div class="stick right held" role="img" aria-label="Aim and attack stick, held"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid left" data-control="heart" role="img" aria-label="Health potion, 2"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid right" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Left hand · stocked</strong><span>Both potions available; sticks held.</span></figcaption>
+  <div class="viewport portrait" data-still="portrait-left-stocked" role="group" aria-label="Portrait, Left hand · stocked">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick right held" role="img" aria-label="Move stick, held"><span class="nub"></span></div>
+    <div class="stick left held" role="img" aria-label="Aim and attack stick, held"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid right" data-control="heart" role="img" aria-label="Health potion, 2"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid left" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Right hand · empty</strong><span>Both counts are zero; sticks resting.</span></figcaption>
+  <div class="viewport portrait" data-still="portrait-right-empty" role="group" aria-label="Portrait, Right hand · empty">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick left rest" role="img" aria-label="Move stick, resting"><span class="nub"></span></div>
+    <div class="stick right rest" role="img" aria-label="Aim and attack stick, resting"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid left" data-control="heart" role="img" aria-label="Health potion, 0, unavailable" data-disabled="true"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">0</span></div>
+    <div class="host-button mid right" data-control="flame" role="img" aria-label="Fire potion, 0, unavailable" data-disabled="true"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">0</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Left hand · full health</strong><span>Health is unavailable with two in stock; sticks resting.</span></figcaption>
+  <div class="viewport portrait" data-still="portrait-left-unavailable" role="group" aria-label="Portrait, Left hand · full health">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick right rest" role="img" aria-label="Move stick, resting"><span class="nub"></span></div>
+    <div class="stick left rest" role="img" aria-label="Aim and attack stick, resting"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid right" data-control="heart" role="img" aria-label="Health potion, 2, unavailable" data-disabled="true"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid left" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure></div>
+  <h2>Landscape · 844 × 390</h2>
+  <div class="examples landscapes"><figure class="example">
+  <figcaption><strong>Right hand · stocked</strong><span>Both potions available; sticks held.</span></figcaption>
+  <div class="viewport landscape" data-still="landscape-right-stocked" role="group" aria-label="Landscape, Right hand · stocked">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick left held" role="img" aria-label="Move stick, held"><span class="nub"></span></div>
+    <div class="stick right held" role="img" aria-label="Aim and attack stick, held"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid left" data-control="heart" role="img" aria-label="Health potion, 2"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid right" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Left hand · stocked</strong><span>Both potions available; sticks held.</span></figcaption>
+  <div class="viewport landscape" data-still="landscape-left-stocked" role="group" aria-label="Landscape, Left hand · stocked">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick right held" role="img" aria-label="Move stick, held"><span class="nub"></span></div>
+    <div class="stick left held" role="img" aria-label="Aim and attack stick, held"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid right" data-control="heart" role="img" aria-label="Health potion, 2"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid left" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Right hand · empty fire</strong><span>Fire is unavailable at zero; sticks resting.</span></figcaption>
+  <div class="viewport landscape" data-still="landscape-right-empty" role="group" aria-label="Landscape, Right hand · empty fire">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick left rest" role="img" aria-label="Move stick, resting"><span class="nub"></span></div>
+    <div class="stick right rest" role="img" aria-label="Aim and attack stick, resting"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid left" data-control="heart" role="img" aria-label="Health potion, 2"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid right" data-control="flame" role="img" aria-label="Fire potion, 0, unavailable" data-disabled="true"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">0</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Left hand · full health</strong><span>Health is unavailable with two in stock; sticks resting.</span></figcaption>
+  <div class="viewport landscape" data-still="landscape-left-unavailable" role="group" aria-label="Landscape, Left hand · full health">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick right rest" role="img" aria-label="Move stick, resting"><span class="nub"></span></div>
+    <div class="stick left rest" role="img" aria-label="Aim and attack stick, resting"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid right" data-control="heart" role="img" aria-label="Health potion, 2, unavailable" data-disabled="true"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg><span class="badge" aria-hidden="true">2</span></div>
+    <div class="host-button mid left" data-control="flame" role="img" aria-label="Fire potion, 3"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg><span class="badge" aria-hidden="true">3</span></div>
+  </div>
+</figure>
+<figure class="example">
+  <figcaption><strong>Right hand · no counts</strong><span>Optional badges omitted; sticks resting.</span></figcaption>
+  <div class="viewport landscape" data-still="landscape-right-unbadged" role="group" aria-label="Landscape, Right hand · no counts">
+    <div class="safe-guide" aria-hidden="true"></div>
+    <div class="backdrop-label">Game view <span>Illustrative backdrop</span></div>
+    <div class="menu-orb" aria-label="Play menu" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pc2395-menu"></use></svg></div>
+    <div class="stick left rest" role="img" aria-label="Move stick, resting"><span class="nub"></span></div>
+    <div class="stick right rest" role="img" aria-label="Aim and attack stick, resting"><span class="nub"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-attack"></use></svg></span></div>
+    <div class="host-button block" data-control="block" role="img" aria-label="Block"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-block"></use></svg></div>
+    <div class="host-button mid left" data-control="heart" role="img" aria-label="Health potion"><svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-heart"></use></svg></div>
+    <div class="host-button mid right" data-control="flame" role="img" aria-label="Fire potion"><svg viewBox="0 4 256 256" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><use href="#pc2395-flame"></use></svg></div>
+  </div>
+</figure></div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1780,"height":2740}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

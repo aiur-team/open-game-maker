@@ -1,0 +1,14 @@
+{
+  "id": "ProdSettingsCredits.dc.html",
+  "order": 136192,
+  "board": {
+    "x": 0,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Credits",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

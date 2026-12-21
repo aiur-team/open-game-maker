@@ -10,10 +10,12 @@ import {
 import { FocusZone } from '../../lib/input';
 import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
+import type { GameFrameController } from '../../features/editor/frame';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPlayButton } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
+import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
 
@@ -23,11 +25,14 @@ type EditWorkspaceProps = {
   editor?: ReactNode;
   editing?: boolean;
   panelChat?: boolean;
+  ticketChat?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
   lastReply?: number;
+  /** When the creator last sent (epoch ms); a send from the panel editor's composer opens the conversation. */
+  lastSent?: number;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -88,10 +93,12 @@ export function EditWorkspace({
   editor,
   editing = true,
   panelChat = false,
+  ticketChat = false,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
+  lastSent = 0,
 }: EditWorkspaceProps) {
   const [open, setOpen] = useState(false);
   const chatOpen = open && !chatDisabledReason;
@@ -105,6 +112,11 @@ export function EditWorkspace({
     if (chatOpen) setSeen(lastReply);
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
+  useEffect(() => {
+    if (lastSent && panelChat) setOpen(true);
+  }, [lastSent, panelChat]);
+  /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
+  const composerOnly = editing && panelChat && !chatOpen && !chatDisabledReason;
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -126,7 +138,19 @@ export function EditWorkspace({
           {game}
         </div>
         {editing && (
-          <div className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen}>
+          <GlassSheet
+            className={
+              composerOnly
+                ? 'edit-workspace-chat library-composer'
+                : ticketChat
+                  ? 'edit-workspace-chat ticket-chat'
+                  : 'edit-workspace-chat'
+            }
+            id="edit-chat"
+            hidden={!chatOpen && !composerOnly}
+            placement="bottom"
+          >
+            {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -144,12 +168,11 @@ export function EditWorkspace({
               }}
             />
             {chat}
-          </div>
+          </GlassSheet>
         )}
-        {editing && !panelChat && (
+        {editing && !panelChat && !(chatOpen && ticketChat) && (
           <GlassOrb
             ref={bubbleRef}
-            tone="go"
             className="edit-workspace-chat-bubble"
             aria-label={unread ? 'Chat, new reply' : 'Chat'}
             aria-expanded={chatOpen}
@@ -164,7 +187,8 @@ export function EditWorkspace({
         )}
         {editing && editor != null && (
           <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">
+            {/* The panel editor (board EditorUiLibrary.dc.html) has no pencil orb; its rail and panels portal out. */}
+            <summary aria-label="Game editor" hidden={panelChat}>
               <Icon name="edit" />
             </summary>
             <div className="edit-workspace-editor-content">{editor}</div>
@@ -202,13 +226,23 @@ export function GameEditWorkspace({
    */
   const [openedAt] = useState(() => Date.now());
   const [lastReply, setLastReply] = useState(0);
+  const noteReplyAt = useCallback(
+    (at: string) => {
+      const time = Date.parse(at);
+      if (time >= openedAt) setLastReply((last) => Math.max(last, time));
+    },
+    [openedAt],
+  );
+  const [lastSent, setLastSent] = useState(0);
+  const noteSent = useCallback(() => setLastSent(Date.now()), []);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
-      const newest = Math.max(
-        0,
-        ...messages.filter(({ actor }) => actor === 'agent').map(({ at }) => Date.parse(at) || 0),
-      );
-      if (newest >= openedAt) setLastReply((last) => Math.max(last, newest));
+      const newest = (actor: StreamedChatMessage['actor']) =>
+        Math.max(0, ...messages.filter((message) => message.actor === actor).map(({ at }) => Date.parse(at) || 0));
+      const reply = newest('agent');
+      const sent = newest('creator');
+      if (reply >= openedAt) setLastReply((last) => Math.max(last, reply));
+      if (sent >= openedAt) setLastSent((last) => Math.max(last, sent));
     },
     [openedAt],
   );
@@ -218,13 +252,21 @@ export function GameEditWorkspace({
       editor={editor}
       editing={editing}
       panelChat={panelChat}
+      ticketChat={(conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null}
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
+      lastSent={lastSent}
       chat={
         chatDisabledReason ? null : (
-          <EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />
+          <EditConversation
+            {...conversation}
+            onMessages={noteReplies}
+            onReply={noteReplyAt}
+            onSent={noteSent}
+            suspendEditorPortals={suspendEditorPortals}
+          />
         )
       }
     />
@@ -233,23 +275,65 @@ export function GameEditWorkspace({
 
 export function EditPlayBar({
   disabled,
+  playing,
   onPlay,
+  onEdit,
   onRetryArenaClose,
   saved,
+  onBack,
+  title,
 }: {
   disabled: boolean;
+  playing: boolean;
   onPlay(): void;
+  onEdit(): void;
   onRetryArenaClose?(): void;
   saved: string;
+  /** The panel editor's top bar (board EditorUiLibrary.dc.html): Back to the games list left of the mode toggle. */
+  onBack?(): void;
+  title?: string;
 }) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
+      <FocusZone
+        id={EDITOR_FOCUS_ZONES.bar}
+        className={onBack ? 'editor-play-zone editor-top pinned-nav' : 'editor-play-zone'}
+      >
+        {onBack ? (
+          <GlassOrb aria-label="Games" onClick={onBack}>
+            {/* Board EditorUiLibrary.dc.html line 64. */}
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </GlassOrb>
+        ) : null}
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
-          <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
+          <GlassSegmented
+            label="Mode"
+            appearance="touch-icons"
+            disabled={disabled}
+            value={playing ? 'play' : 'edit'}
+            onValueChange={(next) => {
+              // Edit holds the running game in place and Play resumes it (#2521); Play while playing opens Play.
+              if (next === 'play') onPlay();
+              else if (playing) onEdit();
+            }}
+            options={onBack ? boardModeOptions : modeOptions}
+          />
         )}
+        {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}
@@ -258,6 +342,42 @@ export function EditPlayBar({
   );
 }
 
+const modeOptions = [
+  { value: 'play', label: <Icon name="play" />, ariaLabel: 'Play' },
+  { value: 'edit', label: <Icon name="edit" />, ariaLabel: 'Edit' },
+] as const;
+/* Board EditorUiLibrary.dc.html line 65: the mode toggle's own icons. */
+const boardModeOptions = [
+  {
+    value: 'play',
+    ariaLabel: 'Play',
+    label: (
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    value: 'edit',
+    ariaLabel: 'Edit',
+    label: (
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+    ),
+  },
+] as const;
+
 function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
   const focus = useArenaButtonFocus(!disabled, true);
   return (
@@ -265,4 +385,18 @@ function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): 
       Retry arena close
     </GlassButton>
   );
+}
+
+/** Keeps the frame's mode in step with the editor; a live-edit game holds its simulation in place while editing. */
+export function useEditorFrameMode(
+  frame: GameFrameController | undefined,
+  mode: 'play' | 'edit',
+  playing: boolean,
+  arenaActive: boolean,
+): void {
+  useEffect(() => {
+    frame?.setMode(mode === 'edit' && playing ? 'play' : mode);
+    // The arena manages its own hold (#2521).
+    if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
+  }, [frame, mode, playing, arenaActive]);
 }

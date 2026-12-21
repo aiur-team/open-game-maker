@@ -4,8 +4,15 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
-import { publishSandboxEnv, writePublishSandbox } from '../src/publish-sandbox.js';
+import { publishChildEnv, publishSandboxEnv, writePublishSandbox } from '../src/publish-sandbox.js';
 import { tempDir } from './helpers.js';
+
+it('clears host credentials and inherited staging trust before running a publish child', () => {
+  const original = { PATH: '/bin', OGM_INTERNAL_TOKEN: 'secret', OGM_PUBLISH_STAGED_ASSETS: '/spoofed' };
+  expect(publishChildEnv(original)).toEqual({ PATH: '/bin', GIT_TERMINAL_PROMPT: '0' });
+  expect(publishChildEnv(undefined)).toEqual({ GIT_TERMINAL_PROMPT: '0' });
+  expect(original.OGM_PUBLISH_STAGED_ASSETS).toBe('/spoofed');
+});
 
 it('constructs a network-off profile input without host credentials in the game environment', () => {
   const root = tempDir('publish-sandbox-');
@@ -14,6 +21,7 @@ it('constructs a network-off profile input without host credentials in the game 
   writePublishSandbox(profile, '/sandbox/user', '/sandbox/user/publish', '/sandbox/user/publish/this-game');
   const config = readFileSync(join(profile, 'config.toml'), 'utf8');
   expect(config).toContain('"/sandbox/user/.config/ogm" = "deny"');
+  expect(config).toContain('"/sandbox/user/.local/state/ogm/prototype-review-posts" = "deny"');
   expect(config).toContain('"/sandbox/user/.cache/ogm/assets" = "deny"');
   expect(config).toContain(`${JSON.stringify(profile)} = "deny"`);
   expect(config).toContain('"/sandbox/user/publish" = "deny"');

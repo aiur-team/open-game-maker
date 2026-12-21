@@ -2,9 +2,8 @@ name: ci
 
 on:
   pull_request:
-    branches: [main]
-    # No `edited`: aiur and workers edit PR bodies many times per hour, and every edit cancelled the ~18-min run on the
-    # same head (cancel-in-progress), so CI rarely finished (2026-12-01: PRs #1643, #1443, #1714 cancelled 3-5x per sha).
+    # Test the merge result on every base. The Executor's post-retarget push starts a fresh `synchronize` run.
+    # Keep body edits out of CI. Ordinary edits repeatedly cancelled in-flight runs on the same head (#1738).
     # The PR-body check reads the body when its job runs; after a body edit, re-run the PR body check job.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
@@ -425,9 +424,17 @@ jobs:
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
         timeout-minutes: 6
+        # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
+        # A finished script prints one line at once; full output follows in name order once all are done.
         run: |
-          shopt -s nullglob; rc=0
-          for t in ops/test/*.sh; do echo "== $t"; bash "$t" || rc=1; done
+          shopt -s nullglob; rc=0; logs=$RUNNER_TEMP/ops-tests; mkdir -p "$logs"
+          printf '%s\n' ops/test/*.sh | xargs -P "$(nproc)" -I{} bash -c \
+            'n=$(basename "$1"); s=$SECONDS; bash "$1" > "$2/$n.log" 2>&1; c=$?; echo "$c $((SECONDS - s))" > "$2/$n.rc"; echo "done $1 exit $c in $((SECONDS - s))s"' _ {} "$logs"
+          for t in ops/test/*.sh; do
+            n=$(basename "$t"); read -r c secs < "$logs/$n.rc" || { c=missing; secs=?; }
+            echo "::group::$t (exit $c, ${secs}s)"; cat "$logs/$n.log" || true; echo "::endgroup::"
+            [[ $c == 0 ]] || { echo "::error::$t failed (exit $c)"; rc=1; }
+          done
           exit $rc
 
   voice_host:
@@ -556,3 +563,14 @@ jobs:
 
           echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
+      - name: Require base-aware merge runner for stacked PRs
+        # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.base_ref }}
+          STACKED_PR_CI: ${{ vars.OGM_STACKED_PR_CI }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" && "$PR_BASE" != "main" && "$STACKED_PR_CI" != "1" ]]; then
+            echo "::error::Stacked PR CI passed, but the Executor must enable OGM_STACKED_PR_CI after the merge runner cutover."
+            exit 1
+          fi

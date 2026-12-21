@@ -20,3 +20,5 @@ export {
 } from './module.js';
 export { createSramStore } from './sram.js';
 export { fitViewport, GBA_SCREEN, TOUCH_ROW_PX } from './viewport.js';
+export { createMgbaGameAdapter, mgbaAdapter } from './adapter.js';
+export type { MgbaV1Config, MgbaV1Runtime } from './prebuilt.js';

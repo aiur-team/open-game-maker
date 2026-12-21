@@ -15,7 +15,7 @@
     max(14px, var(--safe-l, 0px));
   color: var(--ogm-ink-ink);
   background: var(--ogm-ground-night);
-  font: 600 15px / 1.35 var(--ogm-font-body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 .activity-header,
 .activity-content {

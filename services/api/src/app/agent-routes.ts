@@ -6,7 +6,7 @@ const AGENT_ROUTES = [
   /^\/api\/v1\/analytics\/(?:builds|rollups)(?:\/|$)/u,
   /^\/api\/v1\/admin\/(?:settings|allowances|budget|users|members|invites)(?:\/|$)/u,
   /^\/api\/v1\/admin\/games\/import$/u,
-  /^\/api\/v1\/me\/(?:executor\/thread|commands|core-commands)(?:\/|$)/u,
+  /^\/api\/v1\/me\/(?:executor\/thread|commands|core-commands|tasks)(?:\/|$)/u,
   /^\/api\/v1\/core\/(?:commands|tickets|inbox-dismissals)(?:\/|$)/u,
   /^\/api\/v1\/voice\/(?:token|dictation-token)$/u,
   /^\/api\/v1\/games\/[^/]+\/(?:commands|question-session|inbox-dismissals|reviews|review-drafts|review-rounds|review-play-check|workers|tickets|previews|live|build-order|build-activity)(?:\/|$)/u,
@@ -17,9 +17,11 @@ const AGENT_ROUTES = [
 export function isAgentRoute(path: string, method = 'GET'): boolean {
   return (
     (method === 'POST' &&
-      (path === '/api/v1/games' ||
-        /^\/api\/v1\/games\/[^/]+\/provision$/u.test(path) ||
-        /^\/api\/v1\/games\/[^/]+\/conversation\/messages\/[^/]+\/confirm$/u.test(path))) ||
+      (path === '/api/v1/games' || /^\/api\/v1\/games\/[^/]+\/(?:provision|resume)$/u.test(path))) ||
     AGENT_ROUTES.some((pattern) => pattern.test(path))
   );
+}
+
+export function isQaPreviewRead(path: string, method: string): boolean {
+  return method === 'GET' && /^\/api\/v1\/games\/[^/]+\/previews(?:\/[^/]+\/design)?$/u.test(path);
 }

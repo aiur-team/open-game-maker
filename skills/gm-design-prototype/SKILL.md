@@ -5,7 +5,8 @@ description: Executor only (fleet workers have no Claude Design tool). Use on a 
 
 # Prototype (`phase:prototype`, effort medium)
 
-Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does.
+Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does. Build from the board's
+own code ([design-port.md](../gm-core/references/design-port.md), Prototype rung).
 
 - **Tool:** always Claude on a Claude Design canvas (`model:claude`). Fleet workers have no Claude Design tool yet, so
   the Executor takes this step in its own session; a worker without the tool records that prerequisite, continues only
@@ -42,8 +43,10 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   catches up to it): `docs/design/ux-canvas/prototype-map.md` names the one current board per screen, and
   `project/prototype-links.json` wires its hotspots. Every approved UI change updates both in the same step: point the
   screen at the new board, update incoming hotspots and redirects from replaced boards, and move those boards to the
-  Archive page (a `canvas.json` page change; never delete a file). Run
+  Archive page (change the board registry entry; never delete a file). Run
   `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` to rebuild the prototype layer.
+  Follow `docs/design/ux-canvas/README.md` for per-board registration, ordering and sync.
+  Never commit `canvas.json`.
   Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
   `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`
   with Playwright and Chromium installed, then publish the changed files to the canvas in patch mode. The prototype

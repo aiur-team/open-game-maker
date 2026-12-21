@@ -20,7 +20,7 @@ import {
   type CoverRect,
   type TileRects,
 } from './flip';
-import { GameDetail, gameAccent } from './GameDetail';
+import { GameDetail } from './GameDetail';
 import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
@@ -47,6 +47,7 @@ type SpotlightState = {
   autoSpotlight?: unknown;
   spotlightDismissed?: unknown;
   scrollToSpotlight?: unknown;
+  restoreCog?: unknown;
 };
 
 export function GamesScreen({
@@ -211,7 +212,6 @@ export function GamesScreen({
     pendingRects.current = measureTiles(gridRef.current);
     pendingCovers.current = measureCovers(gridRef.current);
   };
-
   const select = (index: number) => {
     if (editLoading) return;
     const game = sortedGames[index];
@@ -224,7 +224,6 @@ export function GamesScreen({
     // Commit selection before another key can close it using the previous location.
     setSearchParams(next, { state: { scrollToSpotlight: game.id }, flushSync: true });
   };
-
   const close = () => {
     if (editLoading) {
       onCancelEdit?.();
@@ -430,23 +429,21 @@ export function GamesScreen({
                     playTrailer={!autoSpotlight}
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
-                    accent={game.id === selected?.id ? gameAccent(game) : undefined}
                     tile={
-                      <>
-                        <Tile
-                          game={game}
-                          sharedCover={!(landscape && game.id === selected?.id)}
-                          eager={index < FIRST_SCREEN}
-                          canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
-                          selected={false}
-                          tabIndex={nav.tabIndexFor(index)}
-                          onFocus={() => nav.focusAt(index)}
-                          onClick={() => {
-                            nav.focusAt(index);
-                            select(index);
-                          }}
-                        />
-                      </>
+                      <Tile
+                        game={game}
+                        sharedCover={!(landscape && game.id === selected?.id)}
+                        eager={index < FIRST_SCREEN}
+                        canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
+                        owned={game.ownerId === userId}
+                        selected={false}
+                        tabIndex={nav.tabIndexFor(index)}
+                        onFocus={() => nav.focusAt(index)}
+                        onClick={() => {
+                          nav.focusAt(index);
+                          select(index);
+                        }}
+                      />
                     }
                     spotlight={
                       game.id === selected?.id && selected ? (
@@ -468,6 +465,7 @@ export function GamesScreen({
                           }
                           editLoading={editLoading}
                           canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
+                          initialCogOpen={spotlightState?.restoreCog === selected.id}
                           canViewForks={canUsePlayerTools}
                           allowDownload={canUsePlayerTools}
                           moderation={moderation}

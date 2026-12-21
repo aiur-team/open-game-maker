@@ -6,32 +6,27 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
-import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
-import { OnScreenControls } from '../../features/settings/OnScreenControls';
+import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
-import { SaveSlotsSheet } from './SaveSlotsSheet';
+import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { SnapshotShareRow } from './SnapshotShareRow';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
+import { GameControlsSheet } from './GameControlsSheet';
 import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
-import {
-  AccessibilityPage,
-  ControlsPage,
-  GameOptionsPage,
-  RunOptionsPage,
-} from '../../features/game-menu/family/SettingsPages';
+import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
+import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
@@ -72,6 +67,7 @@ type PlatformHudProps = {
   /** The one older schema the build still migrates; absent when it cannot migrate. */
   migratesFrom?: number;
   saveApi?: PlatformSaveApi;
+  saveRecovery?: PlatformSaveRecovery;
   toast?: (message: string) => void;
   creditsApi?: (gameId: string, buildId: string) => Promise<CreditsDocument>;
   onLeave?(): void;
@@ -128,6 +124,7 @@ export function PlatformHud({
   saveSchema,
   migratesFrom,
   saveApi,
+  saveRecovery,
   toast = pushToast,
   creditsApi = getCredits,
   onLeave,
@@ -162,7 +159,7 @@ export function PlatformHud({
     return () => setPausePanelVisible?.(false);
   }, [setPausePanelVisible, visible]);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
-  const [settings, update] = usePlayerSettings();
+  const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);
@@ -186,13 +183,7 @@ export function PlatformHud({
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
 
-  const {
-    slots,
-    historyThumbnails,
-    busy: saveBusy,
-    load,
-    save,
-  } = usePlatformSaves({
+  const saveModel = usePlatformSaves({
     frame,
     gameId,
     saves,
@@ -206,8 +197,15 @@ export function PlatformHud({
     historySlot: visible && page === 'saves' ? detailSlot : undefined,
     saveContext,
     saveApi,
+    restartForSave: saveRecovery?.restart,
     toast,
   });
+  const { busy: saveBusy } = saveModel;
+  const recovery =
+    saves && saveRecovery && saveApi?.recovery
+      ? { api: saveApi.recovery, accountLabel: saveRecovery.accountLabel }
+      : undefined;
+  const savesShown = recovery !== undefined || (manualSaveSlots && saveModel.slots !== undefined);
 
   useEffect(() => {
     const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
@@ -242,7 +240,7 @@ export function PlatformHud({
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
     const target = page === 'pause' ? pauseTarget : backRef.current;
     if (!target) return;
-    if (page !== 'pause') {
+    if (page !== 'pause' && page !== 'controls') {
       target.focus();
       return;
     }
@@ -260,11 +258,11 @@ export function PlatformHud({
   }, [page, visible]);
 
   useEffect(() => {
-    if (!visible || (page === 'saves' && slots === undefined)) {
+    if (!visible || (page === 'saves' && !savesShown)) {
       setPage(visible ? 'more' : 'pause');
       setDetailSlot(undefined);
     }
-  }, [page, slots, visible]);
+  }, [page, savesShown, visible]);
 
   /* Requested ids in the game's order; ids the manifest does not declare are dropped. */
   const runOptionList = runOptions
@@ -356,7 +354,7 @@ export function PlatformHud({
       title: 'Saves',
       icon: 'publish',
       color: 'var(--green-b)',
-      shown: manualSaveSlots && slots !== undefined,
+      shown: savesShown,
     },
     {
       page: 'download',
@@ -391,25 +389,6 @@ export function PlatformHud({
         </div>
         {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
       </>
-    );
-  else if (page === 'controls')
-    body = (
-      <OnScreenControls settings={settings} onChange={update}>
-        <ControlsPage
-          actions={actions ?? {}}
-          defaults={controlBindings}
-          bindings={controlBindings ? bindings : undefined}
-          reservedKeys={controlReservedKeys}
-          onChange={(next) => {
-            setBindings(next);
-            storeGamePreference(`ogm.controls.${gameId}`, next);
-          }}
-          onReset={() => {
-            setBindings({ ...controlBindings });
-            storeGamePreference(`ogm.controls.${gameId}`, null);
-          }}
-        />
-      </OnScreenControls>
     );
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
@@ -472,28 +451,38 @@ export function PlatformHud({
           captureReplay={captureBugReplay}
           onBack={back}
         />
-      ) : visible && page === 'saves' && slots !== undefined ? (
-        <SaveSlotsSheet
-          slots={slots}
-          historyThumbnails={historyThumbnails}
+      ) : visible && page === 'saves' && savesShown ? (
+        <PlatformSavePanel
+          model={saveModel}
+          recovery={recovery}
+          gameTitle={gameTitle}
           detailSlot={detailSlot}
           busy={saveBusy || checkpointing}
           loadDisabled={manualLoadDisabled}
           saveDisabled={saveWritesDisabled || !frame.captureSave}
           manualAutoSave={manualAutoSave}
           onOpenSlot={setDetailSlot}
-          onLoad={(id, revision) => {
-            void load(id, revision).then((loaded) => {
-              if (loaded) onResume();
-            });
+          onBack={back}
+          onClose={() => setPage('pause')}
+          onResume={onResume}
+        />
+      ) : visible && page === 'controls' ? (
+        <GameControlsSheet
+          frame={frame}
+          settings={settings}
+          onChange={update}
+          actions={actions ?? {}}
+          defaults={controlBindings}
+          bindings={controlBindings ? bindings : undefined}
+          reservedKeys={controlReservedKeys}
+          onBindings={(next) => {
+            setBindings(next ?? { ...controlBindings });
+            storeGamePreference(`ogm.controls.${gameId}`, next);
           }}
-          onSave={save}
-          onBack={() => setDetailSlot(undefined)}
-          onEscape={() => setPage('more')}
-          onClose={() => {
-            setDetailSlot(undefined);
-            setPage('pause');
-          }}
+          backRef={backRef}
+          onBack={back}
+          onClose={onResume}
+          resumeDisabled={!!(resumeAt || resumeDisabled)}
         />
       ) : visible && page === 'download' ? (
         <div

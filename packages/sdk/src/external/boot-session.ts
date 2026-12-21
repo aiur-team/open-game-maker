@@ -5,61 +5,81 @@ import { boot } from '../core/boot.js';
 import { missingPointerControls } from '../core/boot-capabilities.js';
 import type { BuildKind, Runtime } from '../core/runtime.js';
 import { loadReport } from '../shim-mgba/load-report.js';
-import type { EmptyDesign, ExternalGameContext, ExternalGameOptions } from './boot.js';
-import { installExternalControls } from './boot-input.js';
+import type { ExternalGameContext, ExternalGameOptions, ExternalSavePort } from './boot.js';
+import { finishExternalSession, installExternalControls, prepareExternalClose } from './boot-input.js';
 import { externalModule } from './boot-module.js';
 import { createExternalStorage, type ExternalStorage } from './storage.js';
 
-export class ExternalSession {
-  readonly adapter: ExternalGameOptions['adapter'];
+export class ExternalSession<D> {
+  readonly adapter: ExternalGameOptions<D>['adapter'];
   readonly abort = new AbortController();
   readonly startedAt = performance.now();
   readonly storage: ExternalStorage | undefined;
+  readonly save: Omit<ExternalSavePort, 'saveSchemaVersion'> | undefined;
   readonly probeEnabled: boolean;
-  runtime!: Runtime<EmptyDesign, unknown>;
+  runtime!: Runtime<D, unknown>;
   paused = false;
   started = false;
   restoring = false;
+  resumeAfterRestore = false;
+  saveWorking = false;
+  nativeWorkPending = false;
+  unsafe = false;
   initialized = false;
   active = false;
   disposed = false;
+  closing = false;
+  finishing = false;
   lastSettings: PlayerSettings | undefined;
   lastViewport: Viewport | undefined;
   lastSave: SaveData<unknown> | undefined;
   release = () => {};
   cleanup = () => {};
   flushMenuResume = () => {};
+  flushInputResume = () => {};
   flushSave: ((acknowledge: () => void) => void) | undefined;
+  disposeNow = () => this.runtime.dispose();
   attachCanvas: (canvas?: HTMLCanvasElement) => void = () => {};
   private frameObserved = false;
   private firstFrameSignaled = false;
   private checkpointPending = false;
 
   constructor(
-    readonly options: ExternalGameOptions,
+    readonly options: ExternalGameOptions<D>,
     readonly manifest: GameManifest,
-    readonly designSchema: z.ZodType<EmptyDesign>,
+    readonly designSchema: z.ZodType<D>,
     readonly build: BuildKind,
     readonly standalone: boolean,
   ) {
     this.adapter = options.adapter;
-    this.probeEnabled = build === 'test' && this.adapter.state !== undefined;
+    this.probeEnabled =
+      build === 'test' && (this.adapter.state !== undefined || this.adapter.testSaveState !== undefined);
     const config = this.adapter.storage?.config;
     this.storage = config && createExternalStorage(config);
+    this.save = this.storage ?? this.adapter.save;
   }
 
-  probeState = () => (this.initialized && this.probeEnabled ? (this.adapter.state?.() ?? null) : null);
+  probeState = () => {
+    if (!this.initialized || !this.probeEnabled) return null;
+    if (this.adapter.testSaveState) {
+      if (this.saveWorking || this.nativeWorkPending || this.unsafe) return null;
+      return this.adapter.testSaveState();
+    }
+    return this.adapter.state?.() ?? null;
+  };
 
   resumeEngine() {
-    if (!this.active || this.paused || this.restoring || this.disposed) return;
+    if (!this.active || this.paused || this.restoring || this.closing || this.disposed || this.unsafe) return;
+    if (this.save?.isSafe?.() === false) return;
     if (this.started) this.adapter.resume();
     else this.begin();
+    this.flushInputResume();
     this.flushMenuResume();
   }
 
-  async run(): Promise<Runtime<EmptyDesign, unknown>> {
+  async run(): Promise<Runtime<D, unknown>> {
     try {
-      this.lastSave = await this.storage?.empty();
+      this.lastSave = await this.save?.empty();
       this.runtime = await boot(externalModule(this), {
         hostOrigin: this.options.hostOrigin ?? (this.standalone ? location.origin : undefined),
         build: this.build,
@@ -68,13 +88,19 @@ export class ExternalSession {
         onSaveFlushReady: (flush) => {
           this.flushSave = flush;
         },
-        ...(this.storage ? { testTextState: this.probeState } : {}),
+        onLifecycleDispose: (dispose) => (this.runtime ? finishExternalSession(this) : dispose()),
+        onClosingCapture: () => prepareExternalClose(this),
+        onNativeSavePendingChange: (pending) => {
+          this.nativeWorkPending = pending > 0;
+        },
+        isClosing: () => this.closing || this.unsafe || this.save?.isSafe?.() === false,
+        ...(this.save ? { testTextState: this.probeState } : {}),
       });
     } catch (error) {
       this.abort.abort();
       try {
         try {
-          this.storage?.dispose();
+          this.save?.dispose();
         } finally {
           this.cleanup();
         }
@@ -84,6 +110,11 @@ export class ExternalSession {
       throw error;
     }
     const runtime = this.runtime;
+    if (this.disposed) throw new DOMException('External game disposed during startup', 'AbortError');
+    if (this.adapter.prepareDispose) {
+      this.disposeNow = runtime.dispose.bind(runtime);
+      runtime.dispose = () => finishExternalSession(this);
+    }
     runtime.hooks.ready = false;
     const pointerError = missingPointerControls(runtime.host.capabilities, this.manifest.inputs);
     if (pointerError) {
@@ -105,7 +136,27 @@ export class ExternalSession {
       runtime.dispose();
       throw error;
     }
-    runtime.send('load.progress', { phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
+    if (this.paused && !this.started) {
+      const waiting = () => runtime.send('load.progress', { phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
+      waiting();
+      // Reannounce the unchanged waiting state while the host intentionally holds startup.
+      const timer = setInterval(() => {
+        if (
+          !this.disposed &&
+          !this.started &&
+          this.paused &&
+          !this.closing &&
+          !this.unsafe &&
+          this.save?.isSafe?.() !== false
+        )
+          waiting();
+      }, 10_000);
+      const cleanup = this.cleanup;
+      this.cleanup = () => {
+        clearInterval(timer);
+        cleanup();
+      };
+    }
     this.attachCanvas = installExternalControls(this);
     this.active = true;
     this.begin();
@@ -117,7 +168,7 @@ export class ExternalSession {
     const send = this.runtime.send as (type: string, payload: unknown) => void;
     send('error', { code, message: String(error).slice(0, 500) });
     try {
-      this.runtime.dispose();
+      this.disposeNow();
     } catch {
       // Preserve the startup failure; disposal still attempts every cleanup.
     }
@@ -156,6 +207,7 @@ export class ExternalSession {
   begin() {
     if (this.started || this.disposed || this.paused || this.restoring) return;
     this.started = true;
+    this.runtime.send('load.progress', { phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
     const context: ExternalGameContext = {
       host: this.runtime.host,
       signal: this.abort.signal,
@@ -171,6 +223,7 @@ export class ExternalSession {
         if (!this.disposed) this.runtime.send('error', { code: 'save_unavailable', message: 'Save failed' });
       },
       ...(this.storage ? { storage: this.storage } : {}),
+      ...(this.adapter.save && this.lastSave ? { startupSave: structuredClone(this.lastSave) } : {}),
       firstFrame: () => {
         this.frameObserved = true;
         this.announceFirstFrame();

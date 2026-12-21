@@ -1,0 +1,13 @@
+{
+  "id": "NgWorld.dc.html",
+  "order": 233472,
+  "board": {
+    "x": 5640,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "4 World (#2580)",
+    "page": "newgame",
+    "is_interactive": true
+  }
+}

@@ -1,5 +1,8 @@
+import { gameSourcePath } from '@ogm/contracts';
+
 import type { BoundaryReason, BoundaryRule } from '../types.js';
-import { isScaledImageFilename } from './asset-filenames.js';
+import { isAssetFilename } from './asset-filenames.js';
+import { scanText } from './inventory-text.js';
 
 // A real address shape: the local part starts with a letter or digit and is not glued to a run of punctuation, each
 // domain label starts and ends with a letter or digit, and the TLD is not followed by more address characters.
@@ -18,6 +21,15 @@ const STREET =
 const TECHNICAL_PROFILE_PREFIX = String.raw`\b(?:browser|performance|colou?r)\s+`;
 const TECHNICAL_PROFILE_TERM = new RegExp(`^${TECHNICAL_PROFILE_PREFIX}profiles?$`, 'iu');
 const GENERIC_PROFILE_TERM = /^profiles?$/iu;
+const SHELL_DIMENSION_LOOP = /^\s*for\s+(?:width|height)\s+in\s+(?:\d{1,4}\s+){3,}\d{1,4}\s*;\s*do\b/u;
+
+// Public upstream author contacts in the unmodified Butano license notices at e0a8cfcc7bf86b96e323feb73591f97bdf030610.
+const PUBLIC_LICENSE_HASHES = new Map([
+  ['butano.txt', '778e09f3efa10c25037a5cd3e50db24a0f795239dce439266d0234cedf9225d9'],
+  ['gbt-player.txt', '3706132fade367731aac3e2cf195bfc5bffcb1ef07a8599f717bbf561bad45d6'],
+  ['maxmod.txt', 'a8f8531fd1bb1bf300e8be6934989b953355ce869641898ec7589552f5d3c17a'],
+  ['ugba.txt', '0f73dc158b31e268e6bb3024547ec50a072dbf7a2c30fbf5cc96187ab3e42e4b'],
+]);
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -34,6 +46,7 @@ function hasPhone(line: string): boolean {
 
 export const piiRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
+  const licensePrefix = gameSourcePath(input.gamePath ?? '', 'public/licenses/butano/');
   const profilePatterns = input.profileNames
     .map((term) => term.trim())
     .filter((term) => term.length > 1 && !TECHNICAL_PROFILE_TERM.test(term))
@@ -45,30 +58,39 @@ export const piiRule: BoundaryRule = (input) => {
 
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || file.binary) continue;
-    file.content.split(/\r?\n/u).forEach((line, index) => {
-      const publicEmails =
-        file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
-      const privateEmail = [...line.matchAll(EMAILS)].some((match) => {
-        const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
-        return (
-          (isMailto || !isScaledImageFilename(match[0])) &&
-          !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
-        );
+    const upstreamLicense =
+      file.path.startsWith(licensePrefix) &&
+      PUBLIC_LICENSE_HASHES.get(file.path.slice(licensePrefix.length)) === file.sha256;
+    scanText(input, file)!
+      .split(/\r?\n/u)
+      .forEach((line, index) => {
+        const publicEmails =
+          file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
+        const privateEmail =
+          !upstreamLicense &&
+          [...line.matchAll(EMAILS)].some((match) => {
+            const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
+            return (
+              (isMailto || !isAssetFilename(match[0])) &&
+              !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
+            );
+          });
+        const classes = [
+          ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
+          ...(privateEmail ? ['email address'] : []),
+          ...(hasPhone(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line)
+            ? ['phone number']
+            : []),
+          ...(STREET.test(line) ? ['street address'] : []),
+        ];
+        for (const classification of classes) {
+          reasons.push({
+            code: 'pii',
+            path: file.path,
+            detail: `personal information (${classification}) at line ${index + 1}`,
+          });
+        }
       });
-      const classes = [
-        ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
-        ...(privateEmail ? ['email address'] : []),
-        ...(hasPhone(line) ? ['phone number'] : []),
-        ...(STREET.test(line) ? ['street address'] : []),
-      ];
-      for (const classification of classes) {
-        reasons.push({
-          code: 'pii',
-          path: file.path,
-          detail: `personal information (${classification}) at line ${index + 1}`,
-        });
-      }
-    });
   }
   return reasons;
 };

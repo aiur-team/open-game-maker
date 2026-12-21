@@ -7,7 +7,7 @@
   shot list.
 - **The easy footage, not the game.** Shots were picked by which scenarios existed. Start from the inventory and
   build the entry points the shots need.
-- **No arc.** Nothing hooks the first two seconds, nothing builds, and the trailer ends wherever the footage ran out.
+- **No arc.** No premise, nothing builds from stage to stage, and the trailer ends wherever the footage ran out.
 - **Cuts that ignore the music.** Per-snippet game audio joins with a jump at every cut; there is no beat to cut on.
 - **A locked-off camera.** The whole screen at fit size for every shot, so a small sprite's best moment reads as
   nothing at phone size.
@@ -15,13 +15,17 @@
 
 ## The arc (25–30 s)
 
-| Part   | Share         | Shots                                                 | Shot length                   | Music                                 |
-| ------ | ------------- | ----------------------------------------------------- | ----------------------------- | ------------------------------------- |
-| Hook   | first 1.5–3 s | 1–2                                                   | short, already moving         | the action track's pickup, or a sting |
-| World  | ~30%          | one per location, in play order                       | 2–4 beats                     | the game's calmer theme               |
-| Action | ~40%          | each encounter type and several abilities, escalating | 1–2 beats                     | battle theme                          |
-| Climax | ~15%          | bosses, the biggest effects                           | 2–3 beats, punch-ins          | boss theme                            |
-| Button | last 1–2 s    | the single best hit or reveal                         | 2–4 beats, ends on the impact | the phrase's last downbeat            |
+The parts follow Kevin's arc in [SKILL.md](../SKILL.md#the-arc).
+
+| Part | Shots | Shot length |
+|---|---|---|
+| Premise | the intro's own scenes, one short line of text each | long enough to read the line |
+| Key moment | the signature action | 2–4 beats |
+| Rising stages | stage by stage from calm to the hardest bosses, each more intense; every feature, with its 1–2 word overlay | 2–4 beats early, 1–2 beats late |
+| Death | the player dying in the chaos, then the closing line | ends on the line |
+
+Tag each shot with its part in the cut list (`story`, `key`, a rising `stage`, `death`; [cut-list.md](cut-list.md))
+and give it its `overlay` line; `selfcheck.py` checks the order and the line lengths.
 
 Change the music between parts on a cut. A track change is itself a beat: let the first shot under the new track
 land on its downbeat.
@@ -74,7 +78,9 @@ land on its downbeat.
 ## Self-check and look
 
 `selfcheck.py` fails a cut with too few shots, a shot over 4 s, an average over 2.5 s, an inventory item never
-shown, action under 35% of the runtime, an opening that is not the hook, a hard cut the scene detector cannot see, or a
-frozen (0.8 s) or black stretch. The report lists dissolves for visual inspection. Then look: the contact sheet has one still per shot in order; read it and at least
-one frame every two seconds of the video, and watch it through with sound. Every location and every battle in the
-inventory must be visible in those stills.
+shown, action under 35% of the runtime, an arc out of order (story shots with premise lines first, then the key
+moment, stages that never fall, the death with its closing line last) or an overlay over its word limit, a hard cut the
+scene detector cannot see, or a frozen (0.8 s) or black stretch. The report lists dissolves for visual
+inspection. Then look: the contact sheet has one still per shot
+in order; read it and at least one frame every two seconds of the video, and watch it through with sound. Every
+location and every battle in the inventory must be visible in those stills.

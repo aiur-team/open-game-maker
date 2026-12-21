@@ -1,9 +1,10 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { FixedClock, type Clock, type StepListener } from './clock.js';
+import { FixedClock, MAX_ONLINE_FRAME_MS, stepBudget, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { SeededRng, type Rng } from './rng.js';
+import { zeroRenderInfo } from './runtime-render-info.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
@@ -58,14 +59,6 @@ export type RuntimeInputOptions = Omit<InputMergerOptions, 'bridge' | 'localPlay
 
 type ActionRelease = { source: ActionFrame['source']; value: ActionValue };
 type HostInputListener = (frames: ActionFrame[], tick: number, applied: boolean) => void;
-
-const zeroRenderInfo = (): RenderInfo => ({
-  calls: 0,
-  triangles: 0,
-  frameMs: 0,
-  textureBytes: 0,
-  backend: 'headless',
-});
 
 export class RuntimeImpl<D, S> implements Runtime<D, S> {
   readonly clock: FixedClock;
@@ -217,6 +210,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       },
     });
     this.inputMerger = merger;
+    merger.setPointerLockHeld(this.clock.isEditHeld);
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
     if (this.localInputHeld) merger.setLocalInputHeld(true, this.localInputHeld === 'all');
@@ -243,6 +237,11 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
     this.clock.discardInput();
     this.inputMerger?.discardTransient();
+  }
+
+  setEditHeld(held: boolean): void {
+    this.clock.setEditHeld(held);
+    this.inputMerger?.setPointerLockHeld(held);
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {
@@ -369,6 +368,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.netController?.dispose();
     this.netController = controller;
     this.net = controller.net;
+    this.clock.stepGate = (tick) => controller.canStep(tick);
   }
 
   handleNet(type: string, payload: unknown): void {
@@ -423,9 +423,10 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     const frame = (nowMs: number) => {
       if (this.disposed) return;
       if (this.lastFrameMs === undefined) this.lastFrameMs = nowMs;
-      const elapsed = Math.min(50, Math.max(0, nowMs - this.lastFrameMs));
+      const online = this.net?.started === true;
+      const elapsed = Math.min(online ? MAX_ONLINE_FRAME_MS : 50, Math.max(0, nowMs - this.lastFrameMs));
       this.lastFrameMs = nowMs;
-      this.clock.advance(elapsed);
+      this.clock.advance(elapsed * (this.netController?.pace ?? 1), online ? stepBudget(elapsed) : undefined);
       this.render();
       this.liveFrame = requestAnimationFrame(frame);
     };

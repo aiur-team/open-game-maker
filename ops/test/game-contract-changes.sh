@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 selector="$root/.github/scripts/game-contract-changes.sh"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/ogm-game-contract-changes-test.XXXXXX")
-trap 'rm -rf -- "$scratch"' EXIT
+trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$scratch"' EXIT
 cd "$scratch"
 
 git init -q --template=
@@ -55,6 +55,19 @@ classify 0 "$config" "$checker"
 printf 'name: ci\n' > .github/workflows/ci.yml
 workflow=$(commit_fixture 'change workflow')
 classify 0 "$checker" "$workflow"
-classify error refs/heads/missing "$workflow"
+mkdir -p services/commit/src/boundary packages/gm-cli/src packages/gm-cli/test
+printf 'export const rule = {};\n' > services/commit/src/boundary/rule.ts
+hosted=$(commit_fixture 'change hosted privacy gate')
+classify 0 "$workflow" "$hosted"
+printf 'export const check = {};\n' > packages/gm-cli/src/publish-check.ts
+cli=$(commit_fixture 'change CLI privacy gate')
+classify 0 "$hosted" "$cli"
+printf 'export const source = {};\n' > packages/gm-cli/src/publish-source-check.ts
+helper=$(commit_fixture 'change CLI publish helper')
+classify 0 "$cli" "$helper"
+printf 'export {};\n' > packages/gm-cli/test/publish-open-games.test.ts
+matrix=$(commit_fixture 'change publish privacy matrix')
+classify 0 "$helper" "$matrix"
+classify error refs/heads/missing "$matrix"
 
 echo 'game contract changes fixtures passed'

@@ -108,6 +108,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   }
 
   renderAt(ms: number): void {
+    if (this.runtime.clock.isEditHeld) throw new Error('Replay is unavailable during live edit');
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('render time must be a non-negative finite number');
     const targetTick = Math.floor((ms + 1e-9) / STEP_MS);
     const oldestKeyframe = this.keyframes[0];
@@ -218,6 +219,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   }
 
   inject(frame: ActionFrame): void {
+    if (this.runtime.clock.isEditHeld) throw new Error('Replay is unavailable during live edit');
     const wasPaused = this.runtime.clock.paused;
     if (wasPaused) this.runtime.clock.resume();
     this.runtime.inject(frame);

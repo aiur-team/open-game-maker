@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
-import { editorApi, host, renderGame, readyPlayFrame, mockPublishedBuild } from './GameScreen.test.fixture';
+import { packImportedSave, type SaveSlot } from '@ogm/contracts/browser';
+import { editorApi, host, renderGame, readyPlayFrame, mockPublishedBuild, playerSave } from './GameScreen.test.fixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
@@ -180,17 +181,24 @@ it('omits the moment sharing action for binary save builds', async () => {
   mockPublishedBuild();
   editorApi.getOptionalSaves.mockResolvedValueOnce({ available: true, value: { slots: [] } });
   renderGame();
-  await readyPlayFrame(undefined, true, [], true, {
-    importedSave: {
-      upstream: 'upstream',
-      engine: 'engine',
-      game: 'game',
-      mods: [],
-      shim: 'shim',
-      format: 'format',
-      namespace: 'main',
+  await readyPlayFrame(
+    undefined,
+    true,
+    [],
+    true,
+    {
+      importedSave: {
+        upstream: 'upstream',
+        engine: 'engine',
+        game: 'game',
+        mods: [],
+        shim: 'shim',
+        format: 'format',
+        namespace: 'main',
+      },
     },
-  });
+    'published',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   expect(screen.queryByRole('button', { name: 'Share this moment' })).not.toBeInTheDocument();
 });
@@ -212,9 +220,76 @@ it('restores imported saves on a fresh play frame when entering from the editor'
   const editorMounts = host.mountGameFrame.mock.calls.length;
   expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).not.toHaveProperty('startupRestore');
 
+  // The editor opens with Edit pressed: the first Play resumes the preview, the second opens Play.
+  fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
 
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(editorMounts + 1));
   expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).toHaveProperty('startupRestore', expect.any(Function));
   expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
+});
+
+it('loads a selected imported revision on a fresh held frame before confirming it', async () => {
+  mockPublishedBuild();
+  const importedSave = {
+    upstream: 'upstream',
+    engine: 'engine',
+    game: 'game',
+    mods: [],
+    shim: 'shim',
+    format: 'format',
+    namespace: 'main',
+  };
+  const selected = {
+    saveSchemaVersion: 3,
+    data: await packImportedSave({
+      saveSchemaVersion: 3,
+      compatibility: importedSave,
+      files: [{ path: 'progress.bin', bytes: new Uint8Array([1, 2, 3]) }],
+    }),
+  };
+  const cloud: SaveSlot = {
+    userId: 'owner',
+    gameId: 'game',
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 4,
+    status: 'ok',
+  };
+  const recovery = {
+    snapshot: vi.fn().mockResolvedValue({ cloud, local: [], legacy: [] }),
+    read: vi.fn().mockResolvedValue(selected),
+    confirmCloud: vi.fn().mockResolvedValue(undefined),
+    confirmLocal: vi.fn(),
+    exportCopy: vi.fn(),
+    discard: vi.fn(),
+    inspectFile: vi.fn(),
+    importCopy: vi.fn(),
+    attributeLegacy: vi.fn(),
+  };
+  playerSave.recovery = recovery;
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [cloud] } });
+
+  renderGame('/g/game?mode=play');
+  await readyPlayFrame(undefined, true, [], true, { importedSave }, 'published');
+  const previousMounts = host.mountGameFrame.mock.calls.length;
+  const ordinaryStarts = playerSave.resetRecoverySession.mock.calls.length;
+  expect(ordinaryStarts).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Saves' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Load cloud revision 4' }));
+
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(previousMounts + 1));
+  const replacement = host.mountGameFrame.mock.lastCall?.[0];
+  await expect(replacement?.startupRestore?.({ saves: true, saveSchema: 3, importedSave })).resolves.toEqual(selected);
+  expect(recovery.read).toHaveBeenCalledWith({ kind: 'cloud', revision: 4 });
+  expect(recovery.confirmCloud).not.toHaveBeenCalled();
+  expect(replacement?.resumeAfterStartup?.()).toBe(false);
+  await act(async () => replacement?.onStartupRestoreSuccess?.());
+  expect(recovery.confirmCloud).toHaveBeenCalledWith(selected, 4);
+  expect(replacement?.resumeAfterStartup?.()).toBe(true);
+  expect(playerSave.resetRecoverySession).toHaveBeenCalledTimes(ordinaryStarts);
+  expect(screen.queryByRole('group', { name: 'Menu' })).not.toBeInTheDocument();
+  expect(editorApi.putSave).not.toHaveBeenCalled();
 });

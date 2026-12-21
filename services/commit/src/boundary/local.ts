@@ -7,6 +7,10 @@ import { normalizeGamePath } from '../paths.js';
 import { createBlocklistLoader } from './blocklist.js';
 import { evaluateBoundary } from './evaluate.js';
 import { BoundaryInputError, buildTreeInput } from './inputs.js';
+import { piiRule } from './rules/pii.js';
+import { diagnosticHasSecret } from './rules/secret.js';
+import type { BoundaryInput } from './types.js';
+import { withVerifiedSources } from './verified-sources.js';
 
 type GitSettings = { path?: string; home?: string; configGlobal?: string; configSystem?: string };
 
@@ -24,6 +28,31 @@ export function localGitEnvironment(settings: GitSettings = {}): Record<string, 
   };
 }
 
+/** Check source-derived diagnostics even when their original extension is not scanned for secrets. */
+export function sensitiveLocalDiagnostic(text: string, profileNames: string[]): boolean {
+  const content = text;
+  const input: BoundaryInput = {
+    mode: 'tree',
+    actor: 'agent',
+    visibility: 'private',
+    draft: false,
+    files: [
+      {
+        path: 'diagnostic.ts',
+        status: 'added',
+        bytes: Buffer.byteLength(content),
+        sha256: '',
+        binary: false,
+        content,
+      },
+    ],
+    lockfile: null,
+    blocklist: new Set(),
+    profileNames,
+  };
+  return diagnosticHasSecret(content) || piiRule(input).length > 0;
+}
+
 /** Evaluate the same committed tree and rules as a release, without GitHub or network access. */
 export async function checkLocalBoundary(options: {
   checkout: string;
@@ -33,7 +62,9 @@ export async function checkLocalBoundary(options: {
   blocklistFile: string;
   profileNames: string[];
   gitSettings?: GitSettings;
-}): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean }> {
+  assetsRoot?: string | null;
+  privateInstance?: boolean;
+}): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean; libraryUnavailable: boolean }> {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', options.checkout, ...args], {
       maxBuffer: 256 * 1024 * 1024,
@@ -65,23 +96,32 @@ export async function checkLocalBoundary(options: {
   };
   const blocklist = await createBlocklistLoader(options.blocklistFile).load();
   try {
-    const verdict = evaluateBoundary(
-      await buildTreeInput({
-        request,
-        repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
-        sha: commit,
-        gamePath,
-        blocklist,
-        profileNames: options.profileNames,
-      }),
-    );
-    return { verdict, blocklistUnavailable: blocklist === null };
+    const input = await buildTreeInput({
+      request,
+      repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
+      sha: commit,
+      gamePath,
+      blocklist,
+      profileNames: options.profileNames,
+    });
+    const verified = await withVerifiedSources(input, options.assetsRoot, { requireHost: true });
+    const verdict = evaluateBoundary({
+      ...verified,
+      ...(options.privateInstance ? { privateInstance: true } : {}),
+      reportAllFindings: true,
+    });
+    return {
+      verdict,
+      blocklistUnavailable: blocklist === null,
+      libraryUnavailable: verified.inventoryUnavailable === true,
+    };
   } catch (error) {
     // Malformed committed locks are deterministic release refusals, not transient host failures.
     if (!(error instanceof SyntaxError) && !(error instanceof BoundaryInputError)) throw error;
     return {
       verdict: { allowed: false, reasons: [{ code: 'denylist', detail: `gate error: ${error.name}` }] },
       blocklistUnavailable: blocklist === null,
+      libraryUnavailable: false,
     };
   }
 }

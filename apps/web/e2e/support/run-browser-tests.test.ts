@@ -5,6 +5,10 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 
 const dirs: string[] = [];
+const pendingTickets = [
+  'a play-only guest can ready and start a published room from a shell invite',
+  'Summary groups wanted and unwanted choices on the dark canvas',
+];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 it('runs quarantine separately without masking failures in the blocking suite', () => {
@@ -24,7 +28,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3076, 3077, 3078, 3079, 3080, 3081, 3158]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3351, 3352, 3383]) expect(report).toContain(`#${issue}`);
+  for (const title of pendingTickets) expect(report).toContain(`- desktop: ${title} (flake ticket pending)`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
   expect(quarantineCall).toContain(
@@ -32,13 +37,17 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   );
 
   const expected = [
-    'desktop: admin.spec.ts: persists confirmed admin changes, retries failures, and refetches their views',
-    'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
-    'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
-    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
-    'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
-    'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
+    'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
+    'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
   ].sort();
+  for (const [spec, issue] of [
+    ['app-switch-pause', 3351],
+    ['multiplayer-pause', 3352],
+  ] as const) {
+    const entry = expected.find((item) => item.includes(`: ${spec}.spec.ts: `));
+    expect(entry).toBeDefined();
+    expect(report).toContain(`- ${entry!.replace(/: [^:]+\.spec\.ts:/, ':')} ([#${issue}](`);
+  }
   const list = (filter: string, shard = '') => {
     const output = execFileSync(
       'pnpm',
@@ -49,7 +58,11 @@ it('runs quarantine separately without masking failures in the blocking suite', 
         '--list',
         '--pass-with-no-tests',
         'e2e/admin.spec.ts',
+        'e2e/app-switch-pause.spec.ts',
         'e2e/asset-scope.spec.ts',
+        'e2e/chat-bar.spec.ts',
+        'e2e/handheld-app.spec.ts',
+        'e2e/multiplayer-pause.spec.ts',
         'e2e/ui-library.spec.ts',
         filter,
         pattern,
@@ -66,6 +79,18 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   expect([...list('--grep', '1/2'), ...list('--grep', '2/2')].sort()).toEqual(expected);
   const blockingTests = list('--grep-invert');
   expect([...list('--grep-invert', '1/2'), ...list('--grep-invert', '2/2')].sort()).toEqual(blockingTests.sort());
+  for (const entry of [
+    'desktop: admin.spec.ts: persists confirmed admin changes, retries failures, and refetches their views',
+    'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
+    'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
+    'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
+    'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
+    'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
+    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
+  ])
+    expect(blockingTests).toContain(entry);
   for (const entry of expected) {
     expect(blockingTests).not.toContain(entry);
     expect(blockingTests).toContain(
@@ -81,6 +106,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '0', GITHUB_STEP_SUMMARY: dir },
   });
   expect(success.status).toBe(0);
+  expect(report).toContain('- phone: resumes three games-list glows after closing a spotlight, restoring motion');
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
   expect(manifest.scripts['test:browser']).toContain('node e2e/support/run-browser-tests.mjs');
 }, 120_000);

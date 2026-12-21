@@ -33,7 +33,7 @@ export function preview(file, props = {}, connectedDoc) {
   }
   const start = new Function('window', 'document', 'location', 'XMLHttpRequest', 'DOMParser', runtime);
   // Component scripts are compiled with new Function and read the outer browser location.
-  window.history.replaceState(null, '', location.pathname + location.search);
+  window.history.replaceState(null, '', location.pathname + location.search + location.hash);
   start({}, doc, location, LocalRequest, DOMParser);
   if (doc.readyState === 'loading') doc.dispatchEvent(new Event('DOMContentLoaded'));
   return doc.querySelector('x-dc');

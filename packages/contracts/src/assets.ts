@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
+import { assetProvenanceRecordSchema } from './asset-provenance.js';
 import { assetCreditSchema } from './credits.js';
 
 export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
@@ -18,8 +19,9 @@ export type Tier = z.infer<typeof tierSchema>;
  * 6: lock and manifest entries may name a lazy asset phase.
  * 7: lock and manifest entries may carry Game Maker provenance.
  * 8: manifest model entries may list coarser `lod` files per tier.
+ * 9: lock entries may carry an asset-provenance record (`provenance`).
  */
-export const ASSETS_SCHEMA_MINOR = 8;
+export const ASSETS_SCHEMA_MINOR = 9;
 const minorSchema = z.number().int().min(0).optional();
 
 export const loadPhaseSchema = z.enum(['boot', 'ready', 'stream']);
@@ -255,6 +257,7 @@ export const useSchema = z.enum([
   'derive-audio',
 ]);
 
+/** Game-owned files use `t3:<game-slug>/<normalized-repo-path>`; `path` retains the actual filename. */
 export const lockAssetIdSchema = z
   .string()
   .regex(
@@ -293,6 +296,8 @@ export const lockEntrySchema = z.looseObject({
   derived_from: z.array(lockAssetIdSchema).optional(),
   /** The curated compatibility set (style-families.json) the entry's pack belongs to, when it has one. */
   set: z.string().min(1).optional(),
+  /** The registered provenance receipt of an agent-made output (`gm assets register --receipt`). */
+  provenance: assetProvenanceRecordSchema.optional(),
   added: z.iso.date(),
 });
 
@@ -310,7 +315,7 @@ export const AssetsLockSchema = z
     family: styleFamilyIdSchema,
     pov: povIdSchema,
     /**
-     * Who may play the game. `private` is a family or invite-only game whose builds are served only behind login; a
+     * Who may play the game. `private` is an invite-only game whose builds are served only behind login; a
      * `public` lock may not hold entries whose rights forbid redistribution. Absent means private.
      */
     audience: z.enum(['private', 'public']).optional(),

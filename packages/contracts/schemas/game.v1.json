@@ -420,6 +420,13 @@
                   "tap"
                 ]
               },
+              "buttonLayout": {
+                "type": "string",
+                "enum": [
+                  "cluster",
+                  "diamond"
+                ]
+              },
               "kind": {
                 "type": "string",
                 "const": "pointer"
@@ -461,6 +468,9 @@
                   "zoom"
                 ],
                 "additionalProperties": false
+              },
+              "touchEvents": {
+                "type": "boolean"
               },
               "pc": {
                 "type": "object",
@@ -623,6 +633,18 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 32
+                    },
+                    "slot": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "left",
+                        "right",
+                        "bottom"
+                      ]
+                    },
+                    "primary": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -639,7 +661,33 @@
               "layout",
               "buttons"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "touchEvents": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "touchEvents"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "pointer": {},
+                    "kind": {
+                      "const": "pointer"
+                    }
+                  },
+                  "required": [
+                    "pointer",
+                    "kind"
+                  ]
+                }
+              }
+            ]
           }
         },
         "icons": {

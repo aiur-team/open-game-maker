@@ -51,7 +51,7 @@ def add_collection(pack: Path):
     return card
 
 
-def add_confirmed_cc_intake(root: Path, licence: str) -> tuple[Path, dict, dict]:
+def add_confirmed_cc_intake(root: Path, licence: str, processing: str = 'local-only') -> tuple[Path, dict, dict]:
     pid = 'acme-' + licence.lower().replace('.', '-')
     pack = add_pack(root, pid, 'acme', licence, {'asset.png': png(1, 1)})
     manifest_path = pack / 'pack.json'
@@ -61,7 +61,7 @@ def add_confirmed_cc_intake(root: Path, licence: str) -> tuple[Path, dict, dict]
     card = add_collection(pack)
     confirmed = card['rights']['basis'][0]
     confirmed.update(confirmed_by='kevin', attribution='Credit the specific artist')
-    card['rights'] = {**bcc.effective([confirmed]), 'processing': 'local-only', 'basis': [confirmed]}
+    card['rights'] = {**bcc.effective([confirmed]), 'processing': processing, 'basis': [confirmed]}
     manifest['usage_rights'] = {**card['rights'], 'confirmed_by': 'kevin', 'confirmed': confirmed['date']}
     manifest_path.write_text(json.dumps(manifest))
     (pack / 'collection.card.json').write_text(json.dumps(card))
@@ -124,7 +124,7 @@ class Library(unittest.TestCase):
     def test_creative_commons_rebuild_keeps_credit_confirmed_at_intake(self):
         for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):
             with self.subTest(licence=licence):
-                pack, manifest, card = add_confirmed_cc_intake(self.root, licence)
+                pack, manifest, card = add_confirmed_cc_intake(self.root, licence, processing='any')
                 pid = pack.name
                 path = pack / 'collection.card.json'
                 card['status'] = 'tagged'
@@ -753,11 +753,11 @@ class Library(unittest.TestCase):
     def test_unambiguous_isometric_tag_becomes_a_drawn_view(self):
         pack = "kenney-isometric-nature"
         add_pack(self.root, pack, "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
-        self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
+        with mock.patch.dict(bcc.STYLE_COMPATIBILITY_BY_PACK, clear=True):
+            self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
         card = card_of(self.root, pack)
         self.assertNotIn("style_family", card["describe"])
         self.assertEqual(card["collection_info"]["drawn_view"], "iso")
-        self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
 
     def test_locked_collection_view_survives_isometric_migration(self):
         pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})

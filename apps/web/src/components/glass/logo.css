@@ -23,6 +23,84 @@
   object-fit: contain;
 }
 
+/* Before the first image: the game's title as text in the empty card. */
+.ogm-logo-title {
+  padding: 16px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(28px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-display);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The image area's own progress: a flat glass fill that breathes, and a pulsing sparkle. */
+.ogm-image-working {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-fill);
+  animation: ogm-image-working 1.6s ease-in-out infinite alternate;
+}
+
+.ogm-image-working > svg {
+  animation: ogm-logo-loading 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-image-working {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ogm-background-artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The logo layer sits in the calm middle the background keeps for it (game-media.md Thumbnail rule). */
+.ogm-background-preview .ogm-background-logo {
+  inset: 27.5% 25%;
+  width: 50%;
+  height: 45%;
+}
+
+.ogm-background-eye {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ogm-ink-ink);
+  cursor: pointer;
+}
+
+.ogm-background-eye > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--catalogue-dark-overlay);
+  opacity: 0.8;
+}
+
+.ogm-background-eye:focus-visible > span {
+  outline: 2px solid var(--ogm-role-chat);
+  outline-offset: 2px;
+}
+
 .ogm-logo-option.ogm-glass-button {
   --ogm-logo-checker-size: 14px;
   --ogm-logo-image-inset: 6px;
@@ -35,17 +113,26 @@
   box-shadow: none;
 }
 
-.ogm-logo-option.ogm-glass-button::before {
+.ogm-logo-option.ogm-glass-button::before,
+.ogm-logo-option.ogm-glass-button::after {
   display: none;
 }
 
-.ogm-logo-option.ogm-glass-button[aria-pressed='true']::after {
-  position: absolute;
-  inset: 0;
-  border: 3px solid var(--ogm-role-chat);
-  border-radius: inherit;
-  content: '';
-  pointer-events: none;
+/* NgLogo's .lg-opt[aria-pressed="true"]: an inset ring under the artwork. */
+.ogm-logo-option.ogm-glass-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--ogm-role-chat);
+}
+
+/* A background has no transparency: its thumbnail is the image itself at its own 3:2 shape, no checkerboard. */
+.ogm-logo-option.ogm-logo-option-background.ogm-glass-button {
+  --ogm-logo-image-inset: 0px;
+  width: auto;
+  aspect-ratio: 3 / 2;
+  background: none;
+}
+
+.ogm-logo-option-background .ogm-logo-artwork {
+  object-fit: cover;
 }
 
 .ogm-logo-skip.ogm-glass-button {
@@ -53,19 +140,36 @@
   font: var(--ogm-component-option-catalogue-font);
 }
 
-.ogm-logo-font-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding-inline: 10px;
-  border-radius: var(--ogm-radius-pill);
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  overflow-wrap: anywhere;
+.ogm-logo-loading {
+  display: grid;
+  place-items: center;
+  height: var(--ogm-logo-option-height, 96px);
+  border-radius: 14px;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-component-logo-checkerboard) 0 0 / 14px 14px;
 }
 
-.ogm-logo-font-chip > svg {
-  flex: none;
+.ogm-logo-loading > svg {
+  animation: ogm-logo-loading 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-logo-loading {
+  from {
+    opacity: 0.35;
+    scale: 0.85;
+  }
+  to {
+    opacity: 1;
+    scale: 1.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-logo-loading > svg,
+  .ogm-image-working,
+  .ogm-image-working > svg {
+    animation: none;
+  }
 }
 
 .ogm-logo-advance.ogm-glass-button {

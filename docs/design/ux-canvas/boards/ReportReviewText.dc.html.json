@@ -1,0 +1,14 @@
+{
+  "id": "ReportReviewText.dc.html",
+  "order": 333824,
+  "board": {
+    "x": 470,
+    "y": 17938,
+    "w": 390,
+    "h": 844,
+    "title": "Bug report · text only",
+    "page": "archive",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

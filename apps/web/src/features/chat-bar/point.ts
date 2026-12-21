@@ -24,6 +24,7 @@ const NAMED = new Map([
   ['ogm-adjust-tile', 'GlassAdjustTile'],
   ['ogm-drill-tally', 'GlassDrillTally'],
   ['ogm-selection-dots', 'GlassSelectionDots'],
+  ['qt', 'GlassBoardOption'],
   ['new-dots', 'GlassStepDots'],
   ['ogm-summary-row', 'GlassSummaryRow'],
   ['new-font-preview', 'GlassFontPreview'],

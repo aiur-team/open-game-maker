@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
-function configuredOrigin(raw: string | undefined): string {
+import { assetPassQuery } from './asset-pass';
+
+function configuredOrigin(raw: string | undefined, name = 'VITE_API_ORIGIN'): string {
   const value = raw?.trim();
   if (!value) return '';
   const url = new URL(value);
@@ -10,7 +12,7 @@ function configuredOrigin(raw: string | undefined): string {
     url.password ||
     (value !== url.origin && value !== url.origin + '/')
   ) {
-    throw new TypeError('VITE_API_ORIGIN must be an HTTP(S) origin');
+    throw new TypeError(`${name} must be an HTTP(S) origin`);
   }
   return url.origin;
 }
@@ -18,7 +20,31 @@ function configuredOrigin(raw: string | undefined): string {
 /** An empty origin keeps the development and tailnet proxy paths relative. */
 export const apiOrigin = configuredOrigin(import.meta.env?.VITE_API_ORIGIN);
 
+/** Game bytes, media and blobs come from here, never through the app host's /api proxy (#3305). */
+export const assetOrigin = configuredOrigin(import.meta.env?.VITE_ASSET_ORIGIN, 'VITE_ASSET_ORIGIN');
+
+/** Hashed game blobs are read here before the NUC (#3307). Must end in `/`; unset, every byte comes from the NUC. */
+export const assetCdnRoot = configuredRoot(import.meta.env?.VITE_ASSET_CDN_ROOT);
+
+function configuredRoot(raw: string | undefined): string | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !url.pathname.endsWith('/') || url.origin + url.pathname !== value)
+    throw new TypeError('VITE_ASSET_CDN_ROOT must be an https URL ending in /');
+  return url.href;
+}
+
+const framePath = /^\/api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes)\//u;
+const passPath = /^\/(?:blobs\/|api\/v1\/artifacts\/(?:media|blob)\/)/u;
+
+/** Frame bytes authorize with the broker's frame binding; media and blobs carry the asset pass in the URL. */
 export function apiUrl(path: string): string {
+  if (assetOrigin && framePath.test(path)) return `${assetOrigin}${path}`;
+  if (assetOrigin && passPath.test(path)) {
+    const pass = assetPassQuery();
+    return `${assetOrigin}${path}${pass ? `${path.includes('?') ? '&' : '?'}${pass}` : ''}`;
+  }
   return `${apiOrigin}${path}`;
 }
 
@@ -28,14 +54,17 @@ const apiResourcePath = /^\/(?:api|auth|blobs)(?:\/|$)/u;
 export function apiResourceUrl(url: string): string;
 export function apiResourceUrl(url: string | null | undefined): string | undefined;
 export function apiResourceUrl(url: string | null | undefined): string | undefined {
-  if (!url || !apiOrigin) return url ?? undefined;
+  if (!url || (!apiOrigin && !assetOrigin)) return url ?? undefined;
   const appOrigin = globalThis.location?.origin;
   const path = appOrigin && url.startsWith(`${appOrigin}/`) ? url.slice(appOrigin.length) : url;
   return apiResourcePath.test(path) ? apiUrl(path) : url;
 }
 
-export function apiResourceCredentials(url: string | null | undefined): 'use-credentials' | undefined {
-  return apiOrigin && apiResourceUrl(url)?.startsWith(`${apiOrigin}/`) ? 'use-credentials' : undefined;
+export function apiResourceCredentials(url: string | null | undefined): 'use-credentials' | 'anonymous' | undefined {
+  const resolved = apiResourceUrl(url);
+  // The asset origin authorizes from the signed pass in its URL, so media loads in CORS mode without cookies.
+  if (assetOrigin && resolved?.startsWith(`${assetOrigin}/`)) return 'anonymous';
+  return apiOrigin && resolved?.startsWith(`${apiOrigin}/`) ? 'use-credentials' : undefined;
 }
 
 export function apiMediaProps(url: string | null | undefined) {
@@ -44,7 +73,7 @@ export function apiMediaProps(url: string | null | undefined) {
 
 /** Cross-origin API resources use the same cookie mode as API requests. */
 export function fetchApiResource(url: string, init?: RequestInit): Promise<Response> {
-  return apiResourceCredentials(url)
+  return apiResourceCredentials(url) === 'use-credentials'
     ? fetch(apiResourceUrl(url), { ...init, credentials: 'include' })
-    : fetch(url, init);
+    : fetch(apiResourceUrl(url), init);
 }

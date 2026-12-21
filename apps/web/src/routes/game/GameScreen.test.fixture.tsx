@@ -7,8 +7,9 @@ import type { GameFault } from '@ogm/contracts/browser';
 
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
-import { BugComposer } from '../../features/game-menu/BugComposer';
+import { MenuBugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { readyPlayFrame as readyFrame } from './play-frame.testing';
+import type { SaveRecoveryApi } from './save-recovery';
 
 vi.mock('./play-document', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./play-document')>()),
@@ -45,7 +46,9 @@ type MockMountOptions = {
   onAudioStart?(): void;
   onRoomMessage?(message: { v: 1; id: string; t: string; payload: unknown }): void;
   startupRestore?(manifest: unknown): Promise<unknown>;
+  onStartupRestoreSuccess?(): Promise<void>;
   onStartupRestored?(): void;
+  resumeAfterStartup?(): boolean;
   canResume?(): boolean;
   failStartupOnRestoreError?: boolean;
   params?: Record<string, string>;
@@ -151,15 +154,24 @@ const host = vi.hoisted(() => {
 
 vi.mock('../../features/editor/api', () => editorApi);
 vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined) }));
+const playerSave = vi.hoisted(() => ({
+  recovery: undefined as SaveRecoveryApi | undefined,
+  resetRecoverySession: vi.fn(),
+  start: vi.fn(async () => undefined),
+}));
 vi.mock('./player-saves', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./player-saves')>()),
   PlayerSaves: class {
     constructor(private scope: { userId: string; gameId: string }) {}
-    start = async () => undefined;
+    start = playerSave.start;
     suspend = () => undefined;
     dispose = () => undefined;
     setReleaseId = () => undefined;
+    resetRecoverySession = playerSave.resetRecoverySession;
     forManifest = () => this;
+    get recovery() {
+      return playerSave.recovery;
+    }
     local = async () => undefined;
     cloudList = (query: unknown) => editorApi.getOptionalSaves(this.scope.gameId, query, this.scope.userId);
     list = (_game: string, query: unknown) => this.cloudList(query);
@@ -193,7 +205,9 @@ const session = vi.hoisted(() => ({
   attested: true,
   meError: false,
 }));
-vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: session.userId } } }) }));
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: session.userId, email: 'player@example.test' } } }),
+}));
 vi.mock('../admin/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../admin/api')>()),
   useAdminMe: () => ({
@@ -275,13 +289,7 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer ? <button onClick={() => navigate('/g/game?v=side')}>Open side version</button> : null}
       {showBugComposer ? <button onClick={() => navigate('/g/game')}>Open main version</button> : null}
       {showBugComposer && globalOpen && controls?.bug ? (
-        <BugComposer
-          log={controls.bug.readLog()}
-          fileBug={controls.bug.file}
-          captureStills={controls.bug.captureStills}
-          captureReplay={controls.bug.captureReplay}
-          onBack={() => setGlobalOpen(false)}
-        />
+        <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
       <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
       {open && controls ? (
@@ -373,6 +381,7 @@ beforeEach(() => {
   session.capability = 'creator';
   session.attested = true;
   session.meError = false;
+  playerSave.recovery = undefined;
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: true });
   editorApi.requestArtifactAccess.mockResolvedValue({ allowed: true });
   editorApi.requestSceneGrant.mockResolvedValue({ grant: 'scene-grant' });
@@ -452,4 +461,16 @@ export function mockAchievementWrites() {
   return () => fetch.mock.calls.filter(([url]) => typeof url === 'string' && url.includes('/achievements/'));
 }
 
-export { editorApi, capability, mapEditor, host, session, branchList, roomOverride, music, preview, fallbackAdmission };
+export {
+  editorApi,
+  capability,
+  mapEditor,
+  host,
+  session,
+  branchList,
+  roomOverride,
+  music,
+  preview,
+  fallbackAdmission,
+  playerSave,
+};

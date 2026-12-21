@@ -2,12 +2,6 @@ import type { EnvName } from './names.js';
 
 export const OGM_QA_ENV_NAMES: readonly EnvName[] = [
   {
-    name: 'OGM_QA_INSTANCE_REPO',
-    unit: 'api',
-    kind: 'string',
-    doc: 'separate owner/repository for games created by the QA account',
-  },
-  {
     name: 'OGM_QA_AIUR_RELEASE_DIR',
     unit: 'api',
     kind: 'path',

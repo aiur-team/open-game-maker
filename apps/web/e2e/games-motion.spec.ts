@@ -1,8 +1,37 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
 
 test.setTimeout(90_000);
+
+function disableSmoothScroll() {
+  const scroll = window.scrollTo.bind(window);
+  window.scrollTo = ((options: ScrollToOptions | number, y?: number) => {
+    if (typeof options === 'object') {
+      if (options.behavior !== 'smooth') scroll(options);
+    } else scroll(options, y ?? 0);
+  }) as typeof window.scrollTo;
+}
+
+async function expectLateScrollFollowsPage(page: Page, cover: Locator) {
+  await cover.evaluate((element) => {
+    const host = element.closest('.game-cover-host')!;
+    const cell = element.closest('[data-game-id]')!;
+    for (const animation of [...host.getAnimations(), ...cell.getAnimations()]) {
+      animation.pause();
+      animation.currentTime = 295;
+    }
+  });
+  const before = await cover.boundingBox();
+  await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await page.evaluate(() => window.scrollY)).toBe(100);
+  const after = await cover.boundingBox();
+  expect(before).not.toBeNull();
+  expect(after).not.toBeNull();
+  // Near the end of the glide the cover should already follow its destination with the page.
+  expect(Math.abs(after!.y - before!.y + 100)).toBeLessThan(3);
+}
 
 // The approved list (#1639) shows the cover, blurred and still, only behind the landscape panel.
 test('shows the selected cover as still ambient art behind the landscape panel only', async ({ page }) => {
@@ -43,6 +72,7 @@ test('shows the selected cover as still ambient art behind the landscape panel o
 
 test('keeps the cover moving through selection and browser Back', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(disableSmoothScroll);
   await page.addInitScript(() => {
     const original = Element.prototype.animate;
     Element.prototype.animate = function (...args: Parameters<Element['animate']>) {
@@ -64,9 +94,13 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   await page.route('**/api/v1/me/commands', (route) => route.fulfill({ json: { commands: [] } }));
   // A dismissed entry keeps any game from opening by itself: this is an opening from the grid, not a switch.
   await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
-  await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
+  // Enough games for the desktop page to scroll: its scroll checks below need room to move.
+  await page.goto(testInfo.project.name === 'desktop' ? '/all?test&games=12' : '/all?test', {
+    waitUntil: 'domcontentloaded',
+  });
   const tile = page.locator('[data-game-id="g_2"] .game-tile');
   await expect(tile).toBeVisible();
+  const gridScroll = await page.evaluate(() => window.scrollY);
   const cover = page.locator('[data-game-id="g_2"] .game-cover-host [data-parallax-art]');
   const rect = (open = false) =>
     cover.evaluate((element, open) => {
@@ -101,16 +135,89 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
     window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(callback, delay === 300 ? 10_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  const beforeBack = await rect();
+  // The fixed landscape panel stays open while the page is scrolled.
+  if (testInfo.project.name === 'desktop') {
+    await page.evaluate(() => window.scrollTo({ top: 128, behavior: 'instant' }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).not.toBe(gridScroll);
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto');
+  }
+  // Compare viewport positions for the fixed panel, and document positions for the scrolling phone layout.
+  const backRect = () => (testInfo.project.name === 'desktop' ? cover.boundingBox() : rect());
+  const beforeBack = await backRect();
+  expect(beforeBack).not.toBeNull();
   await page.goBack();
+  // Native scroll restoration and its scroll event run before the browser paints the next frame.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(tile).toBeVisible();
-  const closing = await rect();
+  const closing = await backRect();
+  expect(closing).not.toBeNull();
   const exiting = await page.locator('[data-game-id="g_2"] .game-cell-exiting').boundingBox();
   expect(exiting).not.toBeNull();
   expect(Math.abs(exiting!.width - expanded!.width)).toBeLessThan(3);
   expect(Math.abs(exiting!.height - expanded!.height)).toBeLessThan(3);
   for (const key of ['x', 'y', 'width', 'height'] as const)
-    expect(Math.abs(closing[key] - beforeBack[key]), JSON.stringify({ key, closing, beforeBack })).toBeLessThan(3);
+    expect(Math.abs(closing![key] - beforeBack![key]), JSON.stringify({ key, closing, beforeBack })).toBeLessThan(3);
+  if (testInfo.project.name === 'desktop') {
+    expect(await page.evaluate(() => window.scrollY)).toBe(gridScroll);
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto');
+    await expectLateScrollFollowsPage(page, cover);
+  }
+});
+
+test('restores a scrolled grid while the fixed cover returns', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'The landscape spotlight is fixed beside the game rail.');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(disableSmoothScroll);
+  await page.addInitScript(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (...args: Parameters<Element['animate']>) {
+      const animation = original.apply(this, args);
+      if (this.classList.contains('game-cover-host') || this.hasAttribute('data-game-id')) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      return animation;
+    };
+    history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, '');
+  });
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({
+      json: {
+        games: Array.from({ length: 12 }, (_, index) => ({
+          id: `g_${index + 1}`,
+          title: `Game ${String(index + 1).padStart(2, '0')}`,
+          ownerId: 'u1',
+          repo: null,
+          coverUrl: 'https://example.test/cover.png',
+          createdAt: '2026-11-01T05:00:00Z',
+        })),
+      },
+    }),
+  );
+  await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+  const tile = page.locator('[data-game-id="g_8"] .game-tile');
+  await tile.scrollIntoViewIfNeeded();
+  const gridScroll = await page.evaluate(() => window.scrollY);
+  expect(gridScroll).toBeGreaterThan(0);
+  await tile.evaluate((element: HTMLElement) => element.click());
+  await expect(page).toHaveURL(/spotlight=g_8/);
+  await page.evaluate(() => window.scrollTo({ top: window.scrollY + 128, behavior: 'instant' }));
+  expect(await page.evaluate(() => window.scrollY)).not.toBe(gridScroll);
+  const cover = page.locator('[data-game-id="g_8"] .game-cover-host [data-parallax-art]');
+  const beforeBack = await cover.boundingBox();
+  await page.goBack();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const closing = await cover.boundingBox();
+  expect(await page.evaluate(() => window.scrollY)).toBe(gridScroll);
+  expect(beforeBack).not.toBeNull();
+  expect(closing).not.toBeNull();
+  for (const key of ['x', 'y', 'width', 'height'] as const)
+    expect(Math.abs(closing![key] - beforeBack![key])).toBeLessThan(3);
+  expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto');
 });
 
 test('keeps the old art over the next panel while switching games in landscape', async ({ page }) => {

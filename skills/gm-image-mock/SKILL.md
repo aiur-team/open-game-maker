@@ -12,6 +12,7 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 
 ## Rules that never bend
 
+- **A UI screen is never an image mock:** its rungs run on its board ([design-port.md](../gm-core/references/design-port.md)).
 - **Only the broker generates** (see "Generation" below for every generator).
 - **Real pack references on every image** (creator, 2026-11-21: "the agent did not upload any pack assets so the images
   don't look anything like the actual in game assets"): 2+ `--ref` files under `assets-local/packs/` or
@@ -21,7 +22,8 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
   they can be useful for copying in prototype phase with real engine assets"): exactly the camera the player sees in
   the game (never off-camera or wide shots); characters are the pack's high-res sprites, never small or invented ones.
   Logo-derived screens (title, loading, end, thumbnail) continue the logo's own style, viewpoint and motifs with the
-  logo attached, with no dark vignette behind the logo; show the composite early. A game's own camera and logo facts
+  logo attached, with no dark vignette behind the logo; show the composite early. A thumbnail background follows the
+  Thumbnail rule in `../gm-new-game/references/game-media.md` (calm middle, checked in code; logo as its own layer). A game's own camera and logo facts
   live in its `docs/<slug>/` decisions, not here.
 - **Every image is an aspect set** (creator, 2026-11-20: "make all images work for all device sizes and aspect ratios
   include phones"): phone portrait first, then phone landscape, tablet and desktop. Never desktop alone, never crop

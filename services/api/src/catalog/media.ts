@@ -44,7 +44,10 @@ const MIME: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
+const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const PREVIEWS = new Set(['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop']);
+// The map intake renderer names these WebP derivatives by the hash of the original.
+const PRIVATE_MAP_THUMB = /^private\/previews\/([a-f0-9]{2})\/\1[a-f0-9]{14}-thumb\.webp$/u;
 
 async function tileResponse(
   root: string,
@@ -122,6 +125,15 @@ export async function safeMediaFile(root: string, path: string | undefined): Pro
     return { path: resolved, bytes: (await stat(resolved)).size, mime };
   } catch {
     return;
+  }
+}
+
+async function isPrivateMapThumbnail(root: string, declared: string, file: MediaFile): Promise<boolean> {
+  try {
+    const base = await realpath(root);
+    return file.path === join(base, declared) && (await stat(file.path)).nlink === 1;
+  } catch {
+    return false;
   }
 }
 
@@ -231,6 +243,25 @@ export async function resolveCatalogMediaFile(
       }
     }
     if (file && role !== 'source' && !recovered.rights.uses.includes('in-game') && recovered.sourcePath) {
+      if (
+        role === 'thumb' &&
+        path &&
+        PRIVATE_MAP_THUMB.test(path) &&
+        recovered.sourcePath.startsWith('inspiration/') &&
+        recovered.rights.uses.includes('vision-input') &&
+        recovered.rights.audience === 'private' &&
+        recovered.rights.redistribution === 'none'
+      ) {
+        const asset = catalogue.snapshot?.asset(id) ?? catalogue.assets.find((entry) => entry.id === id);
+        // The thumbnail can be displayed privately without ever opening the map original from the catalogue.
+        if (
+          asset?.kind === 'map' &&
+          asset.cardType !== 'collection' &&
+          recovered.sourcePath.startsWith(`inspiration/${asset.pack.id}/`) &&
+          (await isPrivateMapThumbnail(assetsRoot, path, file))
+        )
+          return file;
+      }
       const source = await safeSourceFile(assetsRoot, recovered.sourcePath);
       if (!source) file = undefined;
       else {
@@ -258,9 +289,13 @@ export async function tileSource(
   for (const role of ['thumb', 'specimen', 'diorama', 'sheet'] as const) {
     if (!recovered.previews[role]) continue;
     const file = await resolveCatalogMediaFile(root, catalogue, id, role);
-    if (file && ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mime))
-      return { input: file.path, role };
+    if (file && RASTER.has(file.mime)) return { input: file.path, role };
   }
+  // A 2D card without a preview is its own picture: tile the in-game source on the host, never send it (#3443).
+  const sourceMime = recovered.sourcePath && MIME[extname(recovered.sourcePath).toLowerCase()];
+  if (!sourceMime || !RASTER.has(sourceMime)) return;
+  const file = await resolveCatalogMediaFile(root, catalogue, id, 'source');
+  if (file && RASTER.has(file.mime)) return { input: file.path, role: 'source' };
 }
 
 export function catalogMediaRoutes(
@@ -292,7 +327,8 @@ export function catalogMediaRoutes(
         c.req.raw.signal,
       ).catch(() => {
         if (c.req.raw.signal.aborted) return new Response(null, { status: 499 });
-        if (role !== 'tile') return c.json({ error: 'not_found' }, 404);
+        // Only a preview may stand in for a tile; an original never reaches the catalogue (#3443).
+        if (role !== 'tile' || source.role === 'source') return c.json({ error: 'not_found' }, 404);
         const location = new URL(c.req.url);
         location.pathname = location.pathname.replace(/\/tile(?:-[a-f0-9]{64})?$/, `/${source.role}`);
         return new Response(null, {

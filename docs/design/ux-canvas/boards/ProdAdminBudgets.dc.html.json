@@ -1,0 +1,14 @@
+{
+  "id": "ProdAdminBudgets.dc.html",
+  "order": 142336,
+  "board": {
+    "x": 940,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: budgets",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -5,7 +5,10 @@
 
 Reads the cut list (references/cut-list.md) for what each shot shows and the video for what it really does. Fails
 (exit 1) when the trailer has too few shots, drags (average or longest shot), leaves an inventory item out, has too
-little action, has cuts the eye cannot see (two shots that look alike) or dead frames (a frozen or black stretch).
+little action, breaks Kevin's arc (premise lines over story shots first, then the key moment, stages that only rise,
+and the death with its closing line last; overlays short), has cuts the eye cannot see (two shots that look alike) or
+dead frames (a frozen or black stretch).
+Checks the rendered soundtrack for an unplanned switch, restart, or gap.
 Writes <video>.contact.png, one still from the middle of every shot, to look at before posting.
 Needs ffmpeg and ffprobe on PATH.
 """
@@ -19,7 +22,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assemble import CutError, frame_plan, timeline  # noqa: E402
+from assemble import frame_plan, timeline  # noqa: E402
+from trailer_music import CutError, check_music, music_plan, music_segments  # noqa: E402
 
 DEFAULTS = {
     "min_shots": 12,  # a 25-30 s trailer
@@ -30,6 +34,44 @@ DEFAULTS = {
     "max_frozen": 0.8,  # seconds without visible change
     "min_cuts_seen": 0.8,  # of planned cuts the scene detector finds
 }
+# fixed, like gm trailer --check: a premise or closing line, and a feature overlay
+LINE_WORDS = 6
+FEATURE_WORDS = 2
+
+
+def arc_failures(shots: list[dict]) -> list[str]:
+    """Kevin's arc (2026-12-17, preference trailer-arc): story shots carrying the premise, the key moment, stages
+    rising from calm to the hardest, then the player's death under a closing line. Overlays stay short."""
+    kinds = [s.get("tags", {}).get("kind", "") for s in shots]
+    failures = []
+    opening = next((i for i, kind in enumerate(kinds) if kind != "story"), len(kinds))
+    if opening == 0:
+        failures.append(f"opens on a {kinds[0] or 'untagged'} shot; open on story shots with the premise")
+    if "story" in kinds[opening:]:
+        failures.append("story shots after gameplay; the premise opens the trailer")
+    if opening < len(kinds) and kinds[opening] != "key":
+        failures.append(f"the premise leads into a {kinds[opening] or 'untagged'} shot; follow it with the key moment")
+    if kinds[-1] != "death":
+        failures.append(f"ends on a {kinds[-1] or 'untagged'} shot; end on the player's death and the closing line")
+    stages = [s.get("tags", {}).get("stage") for s in shots[opening + 1:-1]]
+    unstaged = [s["id"] for s, stage in zip(shots[opening + 1:-1], stages) if type(stage) not in (int, float)]
+    if unstaged:
+        failures.append(f"shots without a stage number: {', '.join(unstaged)}")
+    else:
+        drops = [s["id"] for s, a, b in zip(shots[opening + 2:-1], stages, stages[1:]) if b < a]
+        if drops:
+            failures.append(f"stages fall back at {', '.join(drops)}; rise from the calm first stage to the hardest")
+        if len(set(stages)) < 2:
+            failures.append("one stage only; show the progression from a calm stage to the hardest")
+    for i, (shot, kind) in enumerate(zip(shots, kinds)):
+        line = kind == "story" or i == len(shots) - 1
+        overlay = (shot.get("overlay") or "").strip()
+        if line and not overlay:
+            failures.append(f"shot {shot['id']} needs its {'premise' if kind == 'story' else 'closing'} line as an overlay")
+        limit = LINE_WORDS if line else FEATURE_WORDS
+        if len(overlay.split()) > limit:
+            failures.append(f"shot {shot['id']} overlay \"{overlay}\" runs over {limit} words")
+    return failures
 
 
 def plan_report(plan: dict) -> tuple[dict, list[str]]:
@@ -70,8 +112,7 @@ def plan_report(plan: dict) -> tuple[dict, list[str]]:
         missing = [item for item in wanted if item not in shown[key]]
         if missing:
             failures.append(f"inventory {key} never shown: {', '.join(missing)}")
-    if kinds and kinds[0] not in ("hook", *targets["action_kinds"]):
-        failures.append(f"opens on a {kinds[0] or 'untagged'} shot; open on the hook")
+    failures += arc_failures(shots)
     return report, failures
 
 
@@ -105,6 +146,7 @@ def video_report(video: Path, plan: dict) -> tuple[dict, list[str]]:
     frozen = frozen_spans(log)
     black = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)
     detected = [float(x) for x in re.findall(r"pts_time:([\d.]+)", log)]
+    # dissolves have no single changed frame, so only hard cuts go to the detector
     planned = [shot["start"] / fps for shot in frames[1:] if not shot["transition"]]
     dissolves = [shot["start"] / fps for shot in frames[1:] if shot["transition"]]
     seen = cuts_seen(planned, detected, fps) if planned else None
@@ -116,6 +158,7 @@ def video_report(video: Path, plan: dict) -> tuple[dict, list[str]]:
         missed = [round(c, 2) for c in planned if not any(abs(c - d) <= 2.0 / fps for d in detected)]
         failures.append(f"only {seen:.0%} of cuts change the picture; shots look alike at {missed}")
     # one still from the middle of every shot, five across
+    # after the dissolve, so no still is a blend
     mids = [shot["start"] + shot["transition"] + (shot["length"] - shot["transition"]) // 2 for shot in frames]
     pick = "+".join(f"eq(n\\,{m})" for m in mids)
     rows = (len(mids) + 4) // 5
@@ -135,19 +178,22 @@ def main(argv: list[str]) -> int:
     plan = json.loads(args.cut.read_text())
     try:
         report, failures = plan_report(plan)
+        times = timeline(plan)
+        fps = int(plan.get("fps", 30))
+        duration = round((times[-1]["start"] + times[-1]["length"]) * fps) / fps
+        music_failures = check_music(args.video, music_segments(music_plan(plan), duration))
         vreport, vfailures = video_report(args.video, plan)
     except (CutError, subprocess.CalledProcessError) as error:
-        print(str(error), file=sys.stderr)
+        print(f"FAIL {error}", file=sys.stderr)
         return 1
     report.update(vreport)
-    failures += vfailures
+    failures += music_failures + vfailures
     print(json.dumps(report, indent=1))
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     if not failures:
         print(f"PASS automated checks: {report['shots']} shots, {report['seconds']} s, average {report['average']} s; "
-              f"inspect {report['contact_sheet']} and dissolve joins {report['dissolves_to_inspect']}",
-              file=sys.stderr)
+              f"inspect {report['contact_sheet']} and dissolve joins {report['dissolves_to_inspect']}", file=sys.stderr)
     return 1 if failures else 0
 
 

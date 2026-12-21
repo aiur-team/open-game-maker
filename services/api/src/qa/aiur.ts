@@ -36,9 +36,8 @@ export function createQaAiurClient(
     baseUrl: 'qa://aiur',
     startAgentConversation: unsupported,
     configuredModelRoutes: unsupported,
-    async capacity() {
-      return unsupported();
-    },
+    workflow: unsupported,
+    capacity: unsupported,
     async decisions(query, signal) {
       const state = readQaState(db);
       const instance = daemon();

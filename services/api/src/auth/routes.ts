@@ -5,8 +5,8 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseEmailList } from './access.js';
 import { countAllowedUsers, isAllowedEmail, seedAllowList, signInRoleForEmail } from './allow-list.js';
-import { createAuth, parsePreviewOrigins, type Auth } from './auth.js';
-import { loadAuthEnv, type AuthEnv } from './env.js';
+import { createAuth, type Auth } from './auth.js';
+import { loadAuthEnv, parsePreviewOrigins, type AuthEnv } from './env.js';
 import { selectMailSender } from './mail.js';
 import { sessionResolver } from './principal.js';
 import { createUserDirectory } from './user-directory.js';
@@ -21,6 +21,7 @@ export function setup(deps: AppDeps): void {
   const env = loadAuthEnv();
   deps.config.previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
   if (env.publicApi) deps.config.publicApiOrigin = env.publicApi.origin;
+  if (env.assetOrigin) deps.config.assetOrigin = env.assetOrigin;
   const mail = selectMailSender(env, deps.sqlite);
   // The sign-in allow list lives in `allowed_users`. The env lists are the one-time seed of that
   // table; after it, only the admin screen changes who may sign in. Maintainers stay an operator

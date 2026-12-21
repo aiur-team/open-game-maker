@@ -11,6 +11,7 @@ interface CaptureOptions<D, S> {
   instance: GameInstance<D, S>;
   arenaActive: boolean;
   nativeWorkPending: boolean;
+  onClosing?(): void;
   serializeNative: <T>(work: () => Promise<T> | T) => Promise<T>;
   saveForHost: <T extends SaveData<unknown>>(save: T) => T;
   screenshot: () => string | undefined;
@@ -23,6 +24,7 @@ export function captureGameSave<D, S>({
   instance,
   arenaActive,
   nativeWorkPending,
+  onClosing,
   serializeNative,
   saveForHost,
   screenshot,
@@ -56,6 +58,7 @@ export function captureGameSave<D, S>({
   if (queuedCapture) {
     void serializeNative(() => {
       if (instance.canSaveNow?.() === false) throw new Error('the game cannot save at this moment');
+      if (envelope.payload.closing) onClosing?.();
       return instance.serializeAsync?.() ?? instance.serialize();
     })
       .then(reply)
