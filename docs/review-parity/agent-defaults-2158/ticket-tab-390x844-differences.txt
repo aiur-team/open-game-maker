@@ -1,0 +1,7 @@
+Header: the e2e fixture ticket is "Forest backdrop" at 50% with no round image, so the header shows the glow background where the board shows the Forest road still; title, bar and percent differ in text only
+Picker row: class names are aiur's route ids (opus-5-5, fable, sonnet-5) where the board shows display names (Opus 5.5, Fable, Sonnet 5); aiur reports no display names
+Segment labels: the library GlassSegmented font is smaller and heavier than the board's .seg button, so each segment is shorter (same difference as Settings > New tickets in #3396)
+Summary wraps onto three lines because of the fixture title and longer class ids
+Workflow: fixture request "Widen the bend" at 50% with no estimate line; no Working now lanes or Round card in the fixture, so the timeline sits higher
+Body type renders in the e2e fallback font, wider than the board's Nunito
+Effort select: the library GlassSelect text is larger and bold where the board's .input reads 15px regular

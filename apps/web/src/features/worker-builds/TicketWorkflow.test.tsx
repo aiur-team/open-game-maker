@@ -4,6 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
 
+// The ticket's own model picker has its own tests (energy/TicketModel.test.tsx); these count workflow reads only.
+vi.mock('../energy/TicketModel', () => ({ TicketModel: () => null }));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
