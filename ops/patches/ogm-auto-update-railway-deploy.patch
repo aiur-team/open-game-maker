@@ -1,0 +1,19 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -89,4 +89,16 @@
+   fi
++  update_railway_prod
+ }
+ 
++# #3323: ship the deployed main SHA to Railway once the preview's MVP check passed for it. The deploy refuses (exit 3)
++# until then, skips a SHA that is already live or failed before, and runs in its own unit so this pass never waits.
++update_railway_prod(){
++  local deploy="$STACK/ops/bin/ogm-railway-deploy" deployed
++  [ -x "$deploy" ] && [ -f "$HOME/.config/ogm/railway.token" ] || return 0
++  read -r deployed 2>/dev/null < "$E/.stack-deployed" || return 0
++  [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 0
++  systemd-run --user --quiet --collect --unit="ogm-railway-deploy-${deployed:0:12}" --setenv=OGM_ENV_DIR="$EN" \
++    --setenv=PATH="$PATH" "$deploy" "$deployed" >> "$LOG" 2>&1 || :
++}
++
+ update_ogm(){
