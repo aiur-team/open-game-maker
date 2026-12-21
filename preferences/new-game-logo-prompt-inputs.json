@@ -1,0 +1,16 @@
+{
+  "id": "new-game-logo-prompt-inputs",
+  "date": "2026-12-20",
+  "quote": "remove the concept of choosing a font for the title, let’s just make logos generated via prompt text written or voice + optional image upload",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049#issuecomment-7880602389",
+  "scope": "role:ui",
+  "topic": "new-game-logo-generation",
+  "value": "transparent generated logos from typed or dictated text plus an optional image, no font choice",
+  "owner_ticket": 3049,
+  "check": {
+    "kind": "review-only",
+    "reason": "LogoFlow.test.tsx checks the Logo step offers no font choice and sends an attached image; the logos API test refuses a font field. Whether the broker's real output follows the creator's image needs a signed-in review."
+  },
+  "status": "active",
+  "supersedes": ["new-game-generated-logos"]
+}

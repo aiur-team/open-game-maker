@@ -28,7 +28,7 @@ import {
   listGames,
   mayReachTestGame,
 } from './games.js';
-import { gameMedia, gameMediaBuilds, withWizardLogo } from './media.js';
+import { gameMedia, gameMediaBuilds } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
@@ -49,14 +49,8 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
-import {
-  chooseGameLogo,
-  gameLogoBytes,
-  gameLogoMedia,
-  gameLogoRequests,
-  logoChoice,
-  logoImageResponse,
-} from '../new-game/logos.js';
+import { gameLogoBytes, gameLogoMedia, gameLogoRequests, withWizardLogo } from '../new-game/game-logos.js';
+import { chooseGameLogo, logoChoice, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
   return media?.uiLibrary && media.uiLibraryBuildId

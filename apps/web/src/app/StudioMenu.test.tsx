@@ -1270,12 +1270,12 @@ describe('StudioMenu', () => {
     },
   );
 
-  it('hides the pinned chat on a game, while the menu is open, and when the thread is open', () => {
+  it('hides the pinned chat on a game, the Logo step, an open menu and an open thread', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.threadAccess = true;
-    const view = renderMenu('/g/game-1');
+    const views = [renderMenu('/g/game-1'), renderMenu('/new?step=logo')];
     expect(screen.queryByRole('button', { name: 'Point at something' })).toBeNull();
-    view.unmount();
+    views.forEach((view) => view.unmount());
     const menu = renderMenu('/games');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('button', { name: 'Point at something' })).toBeNull();

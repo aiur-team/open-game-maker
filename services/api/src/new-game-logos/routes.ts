@@ -5,12 +5,14 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { readBoundedBody } from '../app/read-body.js';
+import { parseValue } from '../app/validate.js';
 import {
   logoBytes,
   logoImageResponse,
   logoOptionsView,
   logoRequestBody,
+  maxLogoImageBytes,
   ownedLogoRequest,
   requestLogoOptions,
   settleLogoOptions,
@@ -28,7 +30,15 @@ function creator(c: Context<ApiBindings>) {
 export default new Hono<ApiBindings>()
   .post('/', async (c) => {
     const ownerId = creator(c);
-    const input = await parseBody(c, logoRequestBody);
+    // A bounded read: the body may carry the creator's reference image.
+    const body = await readBoundedBody(c.req.raw, maxLogoImageBytes * 1.4, 'logo_request_too_large');
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder().decode(body));
+    } catch {
+      throw new HttpError(400, 'invalid_json');
+    }
+    const input = parseValue(logoRequestBody, raw);
     const request = await requestLogoOptions(c.get('deps'), ownerId, input);
     return c.json(logoOptionsView(request), request.status === 'pending' ? 202 : 200);
   })

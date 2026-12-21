@@ -22,6 +22,42 @@
   background: var(--ogm-role-chat);
 }
 
+.ogm-glass-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 14px;
+}
+
+.ogm-glass-working > i {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ogm-role-chat);
+  animation: ogm-glass-working 1.1s ease-in-out infinite;
+}
+
+.ogm-glass-working > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ogm-glass-working > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ogm-glass-working {
+  0%,
+  70%,
+  100% {
+    opacity: 0.35;
+    translate: 0 0;
+  }
+  35% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
+
 .ogm-glass-chat-step-open {
   display: inherit;
   align-items: inherit;
@@ -61,6 +97,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ogm-glass-working > i {
+    animation: none;
+    opacity: 0.7;
+  }
+
   .ogm-glass-chat-step-live .ogm-glass-chat-step-words,
   .ogm-glass-chat-step-live .ogm-glass-chat-step-dot {
     animation: none;
