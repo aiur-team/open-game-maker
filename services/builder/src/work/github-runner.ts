@@ -26,6 +26,8 @@ export type GitHubWorkRunnerDeps = {
   issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
   request: GitHubRequest;
   events?: WorkEventLog;
+  /** The stills workers saved for a ticket (`createStillReader`); without it the runner has none to read. */
+  stills?: Required<Pick<WorkRunner, 'stills' | 'stillImage'>>;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
 };
@@ -142,6 +144,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   }
 
   return {
+    ...deps.stills,
     ...(deps.history ? { history: deps.history } : {}),
     file: (input) => fileOnce(deps, input),
 

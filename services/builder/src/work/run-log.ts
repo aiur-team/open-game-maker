@@ -263,21 +263,29 @@ async function runEntries(folder: string, run: Run, first: boolean, workspace?: 
   return [begin, ...grouped(items), ...finish];
 }
 
+/** The launcher's folders in `dir` that belong to this ticket: named for its number, and prepared for its repository. */
+export async function ticketFolders(dir: string, ref: WorkRef): Promise<{ folder: string; workspace: string }[]> {
+  if (!Number.isInteger(ref.issue) || ref.issue < 1) return [];
+  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
+    new RegExp(`^[a-z0-9]+-${ref.issue}$`, 'u').test(name),
+  );
+  const found: { folder: string; workspace: string }[] = [];
+  for (const name of names) {
+    const folder = join(dir, name);
+    const workspace = workspaceOf((await readText(join(folder, 'prepare.log'))) ?? '', ref);
+    if (workspace) found.push({ folder, workspace });
+  }
+  return found;
+}
+
 /**
  * Reads a ticket's run history from `dir` (the launcher's state folder): every run of every folder whose workspace is
  * this ticket, oldest first, in plain words. A missing or unreadable folder reads as no history.
  */
 export function createRunLogHistory(dir: string): (ref: WorkRef) => Promise<WorkLogEntry[]> {
   return async (ref) => {
-    if (!Number.isInteger(ref.issue) || ref.issue < 1) return [];
-    const folders = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
-      new RegExp(`^[a-z0-9]+-${ref.issue}$`, 'u').test(name),
-    );
     const runs: { folder: string; run: Run; workspace?: string }[] = [];
-    for (const name of folders) {
-      const folder = join(dir, name);
-      const workspace = workspaceOf((await readText(join(folder, 'prepare.log'))) ?? '', ref);
-      if (!workspace) continue;
+    for (const { folder, workspace } of await ticketFolders(dir, ref)) {
       const files = await readdir(folder).catch(() => [] as string[]);
       const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
       for (const run of runsOf(files, table)) runs.push({ folder, run, workspace });

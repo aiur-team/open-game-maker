@@ -61,7 +61,7 @@ export function boardState(facts: WorkFacts, labels: string[], slugs: ReadonlySe
   return states.includes('parked') ? 'parked' : null;
 }
 
-function withTimeout<R>(read: Promise<R>): Promise<R> {
+export function withTimeout<R>(read: Promise<R>): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new Error('work read timed out')), READ_TIMEOUT_MS);
@@ -174,7 +174,8 @@ async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Prom
 
 /**
  * The detail panel for a ticket the work runner serves: where it stands and its PR. Media, phase and the worker's
- * timeline are aiur's; with aiur off the panel shows none rather than failing. The caller has checked ownership.
+ * timeline are aiur's; with aiur off the panel shows none rather than failing. The worker's stills have their own read
+ * (`ticket-workflow/stills.ts`), so a slow copy never holds this one. The caller has checked ownership.
  */
 export async function workDetail(
   deps: AppDeps,
