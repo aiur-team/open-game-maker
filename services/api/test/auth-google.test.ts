@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, SESSION_COOKIE, cookiePair } from './auth-helpers.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { hasAgentProof } from '../src/auth/agent-proof.js';
 
 // Google callbacks must only open a session for an address on the allow-list.
 
@@ -19,14 +20,14 @@ function configureGoogle() {
 
 // The redirect flow reads the profile from the id token in Google's token response; it is never
 // verified there (the token came straight from Google over TLS), so an unsigned one stands in.
-function fakeGoogleTokenEndpoint(email: string) {
+function fakeGoogleTokenEndpoint(email: string, verified = true) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const idToken = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({
     iss: 'https://accounts.google.com',
     aud: 'client-id.apps.googleusercontent.com',
     sub: `google-${email}`,
     email,
-    email_verified: true,
+    email_verified: verified,
     name: 'Kim',
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 3600,
@@ -62,9 +63,9 @@ async function startGoogle(app: App, appOrigin = APP_ORIGIN, apiOrigin = appOrig
   return { url, cookies };
 }
 
-async function finishGoogle(app: App, email: string) {
+async function finishGoogle(app: App, email: string, verified = true) {
   const { url, cookies } = await startGoogle(app);
-  const tokenEndpoint = fakeGoogleTokenEndpoint(email);
+  const tokenEndpoint = fakeGoogleTokenEndpoint(email, verified);
   const callback = await app.request(`/auth/callback/google?code=google-code&state=${url.searchParams.get('state')}`, {
     headers: { cookie: cookies },
   });
@@ -116,9 +117,26 @@ describe('Google sign-in', () => {
     expect(tokenEndpoint).toHaveBeenCalled();
     expect(callback.status).toBe(302);
     expect(new URL(callback.headers.get('location')!, APP_ORIGIN).pathname).toBe('/all');
-    expect(cookiePair(callback, SESSION_COOKIE)).toBeDefined();
+    const cookie = cookiePair(callback, SESSION_COOKIE)!;
+    expect(cookie).toBeDefined();
     expect(deps.sqlite.prepare('SELECT email FROM user').all()).toEqual([{ email: 'kim@example.com' }]);
     expect(deps.sqlite.prepare("SELECT provider_id FROM account WHERE provider_id = 'google'").all()).toHaveLength(1);
+    const current = await (await app.request('/auth/get-session', { headers: { cookie } })).json();
+    expect(hasAgentProof(deps.db, current.session.id, current.user.id)).toBe(true);
+  });
+
+  it('refuses an unverified Google mailbox even for an allow-listed address', async () => {
+    configureGoogle();
+    const { app, deps } = await makeApp();
+    const { callback } = await finishGoogle(app, 'kim@example.com', false);
+    expect(cookiePair(callback, SESSION_COOKIE)).toBeUndefined();
+    expect(deps.sqlite.prepare('SELECT count(*) FROM session').pluck().get()).toBe(0);
+    expect(
+      deps.sqlite
+        .prepare("SELECT count(*) FROM verification WHERE identifier LIKE 'ogm-agent-session:%'")
+        .pluck()
+        .get(),
+    ).toBe(0);
   });
 
   it('refuses a Google address that is not on the allow-list', async () => {

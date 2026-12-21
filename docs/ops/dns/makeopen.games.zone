@@ -1,0 +1,27 @@
+; makeopen.games public records, exported with dig from dns1/dns2.registrar-servers.com on 2026-12-17.
+; Zone transfer is refused, so this is every common type at the apex plus every known or probed name;
+; no wildcard answers. Check it against any nameserver with: ops/bin/ogm-dns-diff --server <ns> <this file>
+;
+; Not imported (the new host supplies its own):
+;   @ SOA dns1.registrar-servers.com. hostmaster.registrar-servers.com. 1793760303 43200 3600 604800 3601
+;   @ NS  dns1.registrar-servers.com.
+;   @ NS  dns2.registrar-servers.com.
+$ORIGIN makeopen.games.
+
+; Web: Netlify. Keep DNS-only (not proxied) so Netlify keeps serving and renewing its certificates.
+@                   1799 IN A     75.2.60.5
+www                 300  IN CNAME ogm2000.netlify.app.
+weaver              1799 IN CNAME ogm2000.netlify.app.
+
+; Inbound mail: Namecheap email forwarding. Replaced by Email Routing at the cutover (cutover.md).
+@                   1800 IN MX    10 eforward1.registrar-servers.com.
+@                   1800 IN MX    10 eforward2.registrar-servers.com.
+@                   1800 IN MX    10 eforward3.registrar-servers.com.
+@                   1800 IN MX    15 eforward4.registrar-servers.com.
+@                   1800 IN MX    20 eforward5.registrar-servers.com.
+@                   1800 IN TXT   "v=spf1 include:spf.efwd.registrar-servers.com ~all"
+
+; Outgoing mail (sign-in emails): Resend return path and DKIM public key, plus DMARC.
+send                1799 IN CNAME send.forge.rmta.net.
+resend._domainkey   1799 IN TXT   "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDKbUqowu9v7Z4iTtb3BZZK/U8MJiYxdHvwQk1AH60AQuz1OHerPELpONh0W+R5bbaVDzfZcMqGo5RAdWRBRNfQdKxPdxme7R141+vseAdkpS5f4MZ02NCnInGDGItJtg2PArQk9vaqgpWz0aQfLRFH7zph7kYyJjA0R9TgTYAwgwIDAQAB"
+_dmarc              1799 IN TXT   "v=DMARC1; p=none;"

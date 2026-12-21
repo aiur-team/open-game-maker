@@ -10,6 +10,7 @@ import { isAgentRoute, isQaPreviewRead } from './agent-routes.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { requireCommandOwner } from '../commands/owner.js';
+import { assetTokenPrincipal, isAssetOriginRequest } from '../artifacts/asset-token.js';
 
 type ServiceName = Extract<Principal, { kind: 'service' }>['service'];
 const SERVICES: readonly ServiceName[] = [
@@ -46,22 +47,37 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       if (claims) principal = { kind: 'job', jobId: claims.jobId, gameId: claims.gameId };
     }
 
-    for (const resolve of deps.registry.principalResolvers) {
-      if (principal) break;
-      principal = await resolve(c);
+    c.set('assetAuthenticated', false);
+    if (!principal && isAssetOriginRequest(deps.config, c.req.raw)) {
+      const resolved = await assetTokenPrincipal(c, (headers) => resolvePrincipal(deps, headers, true));
+      if (resolved) {
+        principal = resolved.principal;
+        c.set('sessionId', resolved.sessionId);
+        c.set('assetAuthenticated', true);
+        c.set('assetSessionHeaders', resolved.headers);
+      }
+    } else {
+      for (const resolve of deps.registry.principalResolvers) {
+        if (principal) break;
+        principal = await resolve(c);
+      }
     }
 
     c.set('principal', principal ?? { kind: 'anonymous' });
     if (c.req.method === 'POST' && /^\/api\/v1\/voice\/(?:token|dictation-token)$/u.test(c.req.path)) {
       requireMeteredDispatch(c);
     }
-    if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method)) {
+    /* Anyone who may play reads a game's previews (Kevin 2026-12-17); the handlers check Play access to the game. */
+    const playerPreviewRead =
+      principal?.kind === 'user' && principal.platformRole === 'none' && isQaPreviewRead(c.req.path, c.req.method);
+    if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method) && !playerPreviewRead) {
       if (!principal || principal.kind === 'anonymous') throw new HttpError(401, 'unauthenticated');
       if (principal.kind !== 'user' || principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
       if (principal.platformRole === 'qa' && !isQaPreviewRead(c.req.path, c.req.method))
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
-      const ownerGuardedCommands = c.req.method === 'GET' && c.req.path === '/api/v1/me/commands';
+      const ownerGuardedCommands =
+        c.req.method === 'GET' && ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
       if (ownerGuardedCommands) requireCommandOwner(c);
       else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
       if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');
@@ -75,6 +91,7 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         (c.req.path === '/api/v1/artifacts/access' ||
           c.req.path === '/api/v1/artifacts/frame-bindings' ||
           c.req.path === '/api/v1/artifacts/frame-bindings/renew' ||
+          /^\/api\/v1\/games\/[^/]+\/play-token$/u.test(c.req.path) ||
           (deps.config.allowLegacyFrameAssets === true && c.req.path === '/api/v1/artifacts/grant'));
       // Catalogue browse uses a POST body for its read-only filters.
       const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';

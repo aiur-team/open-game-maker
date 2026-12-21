@@ -19,7 +19,13 @@ hiding a runtime change that the PR could otherwise merge after bisection. The
 single-PR path in `og-local-ci.sh` checks the candidate merge tree before dependency installation.
 Both use the trusted core CLI build to read release notes from the exact Git tree. A rejected
 PR stays out of the batch and the log identifies the missing or invalid note. An unreadable
-diff or unavailable check retries without sending a PR to rework.
+diff retries without sending a PR to rework.
+
+Both scripts call `og-release-note-guard.sh`. It treats a `pc/core-bump-*` branch like
+`executor/core-bump`, so the same pin-files-only rule applies. If the guard itself cannot run
+(missing or broken core build), the PR continues unchecked: the PR log and `HS_ATTENTION` both
+say `guard UNAVAILABLE`. Publishing still refuses an invalid note, and one broken core build does
+not hold every game's merges. A rejected PR with no ticket to rework is reported to `HS_ATTENTION`.
 
 ## Install
 
@@ -29,7 +35,8 @@ diff or unavailable check retries without sending a PR to rework.
 2. With the game merge workers drained, copy the host's `og-batch.sh`, `og-local-ci.sh` and
    `og-rework.sh` to a scratch directory. Apply `og-release-note-guard.patch` there with
    `patch --batch --fuzz=0 -p0` and run `bash -n` on all three scripts. Stage the replacements
-   beside their live paths, preserve modes, then rename into place.
+   and `og-release-note-guard.sh` beside their live paths, preserve modes, then rename into place,
+   the guard first.
 3. Apply `og-release-note-prompt.patch` with the same patch flags from the root of a scratch
    copy of Open-Games containing `.aiur/prompt.md`, then install that prompt for new worker runs.
 4. Restart the host-steps loop. Check the game merge log for a ready gameplay PR missing its

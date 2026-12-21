@@ -1,0 +1,3 @@
+Segment labels: the library GlassSegmented font is lighter and wider than the board's .seg button
+Summary: no "Each ticket can change its own in the ticket chat." sentence, because the per-ticket picker is not built yet; the row is one line shorter
+Body text in the build renders with wider letter spacing than the board

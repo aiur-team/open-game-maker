@@ -1,84 +1,8 @@
-import type { ActionFrame, GameInstance, GameManifest, MultiplayerHooksV2 } from '@ogm/contracts';
+import type { ActionFrame } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { FixedClock, STEP_MS } from './clock.js';
-import { EventRing } from './events.js';
-import type { SdkHostApi } from './host-api.js';
-import { RuntimeImpl } from './runtime.js';
-import { createNetController, type NetController } from '../net/index.js';
-
-const perSeatManifest = {
-  inputs: { actions: { move: 'axis' } },
-  net: { authority: 'per-seat', maxSeats: 2 },
-} as unknown as GameManifest;
-const hostManifest = { inputs: { actions: { move: 'axis' } } } as unknown as GameManifest;
-
-const hooks: MultiplayerHooksV2 = {
-  spawn() {},
-  despawn() {},
-  snapshot: () => ({ tick: 0, state: {} }),
-  applySnapshot() {},
-  hud: () => ({}),
-  capture: () => ({ tick: 0, state: {} }),
-  restore() {},
-  digest: () => [0],
-};
-
-function harness(manifest: GameManifest) {
-  const dispatched: ActionFrame[][] = [];
-  const steps: number[] = [];
-  const sent: { type: string; payload: unknown }[] = [];
-  const clock = new FixedClock();
-  const runtime = new RuntimeImpl(
-    { net: hooks } as unknown as GameInstance<unknown, unknown>,
-    {
-      dispatchInput: (frames: ActionFrame[]) => dispatched.push([...frames]),
-      settings: { onChange: () => () => undefined },
-      textEntry: { open: async () => null },
-    } as unknown as SdkHostApi,
-    'draft',
-    'play',
-    new EventRing(),
-    () => undefined,
-    clock,
-  );
-  const time = { now: 0 };
-  const controller = createNetController({
-    manifest,
-    hooks,
-    localPlayerIndex: 1,
-    send: (type, payload) => sent.push({ type, payload }),
-    acceptInput: () => undefined,
-    syncPlayers: () => undefined,
-    setLocalPlayerIndex: () => undefined,
-    recordEvent: () => undefined,
-    now: () => time.now,
-    pauseClock: () => runtime.clock.pause(),
-    resumeClock: () => runtime.clock.resume(),
-    resetClock: (tick) => runtime.clock.reset(tick),
-  });
-  runtime.installNet(controller);
-  runtime.onStep(() => steps.push(runtime.clock.tick));
-  return { runtime, controller: controller as NetController, dispatched, steps, sent, time };
-}
-
-const start = () => ({
-  epoch: 'epoch-1',
-  mode: 'per-seat' as const,
-  seed: 1,
-  startAt: 0,
-  primarySeat: 0,
-  seats: [0, 1].map((seat) => ({
-    seat,
-    userId: `u${seat}`,
-    name: `P${seat}`,
-    team: 0,
-    connected: true,
-    ready: true,
-    forfeited: false,
-    spectator: false,
-  })),
-});
+import { STEP_MS } from './clock.js';
+import { harness, hostManifest, perSeatManifest, startMatch } from '../net/test/one-runtime.js';
 
 describe('the runtime seam', () => {
   it('keeps a host-mode peer rendering: its step listener never runs the game step', () => {
@@ -142,7 +66,7 @@ describe('the runtime seam', () => {
   ])('keeps a per-seat release on the wire $timing', ({ dismissBeforeSend, freshMove }) => {
     const { runtime, controller, sent } = harness(perSeatManifest);
     runtime.setLocalPlayerIndex(1);
-    controller.handleMessage('net.start', start());
+    startMatch(controller);
     runtime.advance(STEP_MS);
     runtime.acceptHostFrame({ playerIndex: 1, tick: 2, source: 'gamepad', actions: { move: 1 } });
     runtime.advance(STEP_MS);
@@ -158,11 +82,11 @@ describe('the runtime seam', () => {
     expect(sent.filter(({ type }) => type === 'net.inputs').at(-1)?.payload).toEqual({
       epoch: 'epoch-1',
       seat: 1,
-      firstTick: 4,
+      firstTick: 7,
       frames: [
-        { seq: 3, tick: 4, axes: [freshMove ?? 0], buttons: 0 },
-        { seq: 2, tick: 3, axes: [0], buttons: 0 },
-        { seq: 1, tick: 2, axes: [1], buttons: 0 },
+        { seq: 7, tick: 7, axes: [freshMove ?? 0], buttons: 0 },
+        { seq: 6, tick: 6, axes: [0], buttons: 0 },
+        { seq: 5, tick: 5, axes: [1], buttons: 0 },
       ],
     });
   });
@@ -174,7 +98,7 @@ describe('the runtime seam', () => {
 
     controller.handleMessage('net.role', { role: 'peer' });
     expect(controller.stepLocally).toBe(true);
-    controller.handleMessage('net.start', start());
+    startMatch(controller);
     runtime.advance(100);
 
     expect(steps.length).toBeGreaterThan(0);
@@ -183,7 +107,7 @@ describe('the runtime seam', () => {
 
   it('opens the start gate from a paused clock, before any step can run', () => {
     const { runtime, controller, steps, time } = harness(perSeatManifest);
-    controller.handleMessage('net.start', { ...start(), startAt: 10_000 });
+    startMatch(controller, 10_000);
     expect(runtime.clock.paused).toBe(true);
 
     for (let elapsed = 0; elapsed < 10_100; elapsed += 100) {

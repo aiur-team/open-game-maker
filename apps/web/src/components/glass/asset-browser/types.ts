@@ -65,6 +65,8 @@ export type AssetBrowserReview = {
   note?: string;
   canAllow: boolean;
   readOnly?: boolean;
+  /** The reviewed assets' pictures: one shows in full, several show as previews. */
+  previews?: readonly { id: string; image?: AssetBrowserImage; icon?: string }[];
   selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
   onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;

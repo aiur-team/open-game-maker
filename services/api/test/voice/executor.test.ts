@@ -69,9 +69,9 @@ describe('voice with the Executor thread (#2490)', () => {
     expect((await post('/api/v1/voice/token', { target: other }, asUser(ids.other))).status).toBe(403);
   });
 
-  // Without a core daemon nothing can carry the call's outcome, so the composer must say voice is unavailable.
-  it('refuses a token when no core daemon is attached', async () => {
+  it('allows dictation independently of the daemon, but needs it for a daemon-backed live call', async () => {
     const { post } = await setup({ daemon: false });
+    expect((await post('/api/v1/voice/dictation-token', { target }, asUser(ids.creator))).status).toBe(200);
     expect((await post('/api/v1/voice/token', { target }, asUser(ids.creator))).status).toBe(503);
   });
 

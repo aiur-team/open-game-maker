@@ -33,7 +33,7 @@ export function bindAssetFrame(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-  } = {},
+  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
 ): { proof: string; ready: Promise<boolean>; connected: Promise<boolean>; arm(): void; dispose(): void } {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   const sandboxed = () => frame.sandbox.contains('allow-scripts') && !frame.sandbox.contains('allow-same-origin');

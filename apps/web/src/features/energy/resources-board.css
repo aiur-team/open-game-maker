@@ -1,0 +1,356 @@
+/* Resources board port (ticket 3050), generated from docs/design/ux-canvas/project/workcard.css and resources.css, scoped to
+   .ogm-board; colours from app tokens. Layout beyond the artboard lives in resources.css. */
+.ogm-board .wk {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ogm-board .wk > .wk-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--wk-w, 56%);
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  pointer-events: none;
+  -webkit-mask-image: var(--resources-art-4);
+  mask-image: var(--resources-art-4);
+}
+.ogm-board .wk.pic {
+  min-height: 76px;
+  padding-left: calc(var(--wk-w, 56%) * 0.4);
+  border: 0;
+}
+.ogm-board .wk.pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--resources-art-5);
+  -webkit-mask: var(--resources-art-2);
+  -webkit-mask-composite: xor;
+  mask: var(--resources-art-3);
+}
+.ogm-board .wk.pic::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.ogm-board .wk.pic .wk-t {
+  text-align: center;
+}
+.ogm-board .wk.pic .t,
+.ogm-board .wk.pic .s {
+  text-shadow:
+    0 1px 2px var(--resources-art-6),
+    0 0 14px var(--resources-art-7);
+}
+.ogm-board .wk.pic .wk-t .s {
+  color: var(--ink-2);
+}
+.ogm-board .wk.game {
+  --wk-w: 60%;
+  min-height: 84px;
+}
+.ogm-board .wk.game::before {
+  background: var(--resources-art-8);
+}
+.ogm-board .wk.pic.on::after {
+  background: var(--blue);
+}
+.ogm-board .wk-ph {
+  display: block;
+}
+.ogm-board .wk-ph.g0 {
+  background: var(--resources-art-9);
+}
+.ogm-board .wk-ph.g1 {
+  background: var(--resources-art-10);
+}
+.ogm-board .wk-ph.g2 {
+  background: var(--resources-art-11);
+}
+.ogm-board .wk-ph.g3 {
+  background: var(--resources-art-12);
+}
+.ogm-board .wk-ph.g4 {
+  background: var(--resources-art-13);
+}
+.ogm-board .wk-ph.g5 {
+  background: var(--resources-art-14);
+}
+.ogm-board .wk-ph.g6 {
+  background: var(--resources-art-15);
+}
+.ogm-board .wk-ph.g7 {
+  background: var(--resources-art-16);
+}
+.ogm-board .wk-ph.g8 {
+  background: var(--resources-art-17);
+}
+.ogm-board .wk-ph.g9 {
+  background: var(--resources-art-18);
+}
+.ogm-board .wk-ph.g10 {
+  background: var(--resources-art-19);
+}
+.ogm-board .wk-ph.g11 {
+  background: var(--resources-art-20);
+}
+.ogm-board .rs-body {
+  position: absolute;
+  inset: 76px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.ogm-board .rs-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ogm-board .rs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+}
+.ogm-board .rs-card.min {
+  background: color-mix(in srgb, var(--mineral-2) 12%, var(--glass-fill));
+}
+.ogm-board .rs-card.gas {
+  background: color-mix(in srgb, var(--gas-2) 12%, var(--glass-fill));
+}
+.ogm-board .rs-card .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ogm-board .rs-card .hd img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.ogm-board .rs-pct {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ogm-board .rs-pct b {
+  font: 700 calc(34px * var(--ogm-text-scale, 1))/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.ogm-board .rs-card .bar {
+  height: 10px;
+  border-radius: 5px;
+}
+.ogm-board .rs-card .bar > b {
+  border-radius: 5px;
+}
+.ogm-board .rs-card.min .bar > b {
+  background: var(--ogm-component-minerals-gradient);
+}
+.ogm-board .rs-card.gas .bar > b {
+  background: var(--ogm-component-gas-gradient);
+}
+.ogm-board .rs-reset {
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1.3 var(--body);
+  color: var(--muted);
+}
+.ogm-board .rs-reset span {
+  display: block;
+  color: var(--faint);
+}
+.ogm-board .rs-vals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  min-width: 64px;
+}
+.ogm-board .rs-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.ogm-board .rs-v img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.ogm-board .rs-v.none {
+  color: var(--faint);
+}
+.ogm-board .rs-share {
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 6px;
+  background: var(--reviews-art-9);
+  overflow: hidden;
+}
+.ogm-board .rs-share > b {
+  display: block;
+  height: 100%;
+  background: var(--ogm-component-minerals-gradient);
+}
+.ogm-board .rs-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  /* The board's font: 600 17px/1 var(--display) never applies there: glass.css:19 .g button{font:inherit} outranks
+     it, so the button takes .g's 600 15px/1.35 body font, inherited here from .ogm-board. */
+  width: 100%;
+  text-align: left;
+}
+.ogm-board .rs-more .grow {
+  flex: 1;
+}
+.ogm-board .rs-more svg {
+  transition: transform 0.2s var(--ease);
+}
+.ogm-board .rs-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.ogm-board .rs-crumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.ogm-board .rs-crumb .h3 {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ogm-board .rs-src {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ogm-board .rs-src .meter {
+  padding: 10px 12px;
+}
+.ogm-board .rs-src .meter .hd {
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.ogm-board .rs-src .meter .hd b {
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.ogm-board .rs-src .meter .bar.min > b {
+  background: var(--ogm-component-minerals-gradient);
+}
+.ogm-board .rs-src .meter .bar.gas > b {
+  background: var(--ogm-component-gas-gradient);
+}
+.ogm-board .rs-ini {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font: 700 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
+  color: var(--dark);
+  background: var(--gloss), var(--aqua);
+}
+.ogm-board .rs-kind {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--ogm-component-field-fill);
+  color: var(--gas-1);
+}
+.ogm-board .rs-tot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+.ogm-board .rs-tot .cap {
+  flex: 1;
+}
+.ogm-board.rs-desk .top {
+  height: 96px;
+  padding: 24px 40px 0;
+}
+.ogm-board.rs-desk .rs-body {
+  inset: 96px 40px 32px;
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  gap: 28px;
+  overflow: hidden;
+}
+.ogm-board.rs-desk .rs-top {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.ogm-board.rs-desk .rs-card {
+  padding: 22px;
+  gap: 12px;
+}
+.ogm-board.rs-desk .rs-card .hd img {
+  width: 40px;
+  height: 40px;
+}
+.ogm-board.rs-desk .rs-pct b {
+  font-size: calc(52px * var(--ogm-text-scale, 1));
+}
+.ogm-board.rs-desk .rs-card .bar {
+  height: 12px;
+}
+.ogm-board.rs-desk .rs-reset {
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+}
+.ogm-board .rs-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ogm-board .rs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ogm-board.rs-desk .rs-main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  min-height: 0;
+}
+.ogm-board.rs-desk .rs-col {
+  gap: 12px;
+  --lgap: 12px;
+  min-height: 0;
+  max-height: 100%;
+  align-self: start;
+  padding: 18px;
+  overflow-y: auto;
+}
+.ogm-board .row.on {
+  background: color-mix(in srgb, var(--blue) 16%, var(--card-fill-hi));
+  border-color: color-mix(in srgb, var(--blue) 60%, transparent);
+}

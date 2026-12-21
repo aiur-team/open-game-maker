@@ -38,6 +38,8 @@ test-py:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-vfx/tests/test_efkgen.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_mock_broker.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_image_cost.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_bakeoff_spend.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_provenance.py
 	$(MAKE) py-compile
 
 test-py-models:

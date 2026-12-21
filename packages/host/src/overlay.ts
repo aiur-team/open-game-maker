@@ -1,4 +1,5 @@
-import type { GameManifest } from '@ogm/contracts/game';
+import { readControllerLayout, type ControllerLayout } from '@ogm/contracts/controller';
+import type { GameManifest, PlayerSettings } from '@ogm/contracts/game';
 import type {
   ActionFrame,
   ActionValue,
@@ -10,11 +11,12 @@ import type {
 
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
-import { observeRaisedRow } from './overlay-appearance.js';
+import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
 import { OverlayModality, watchTouch } from './overlay-modality.js';
+import { ControllerPlacement } from './overlay-placement.js';
 import * as style from './overlay-style.js';
 
 export { actionIcon, actionLabel };
@@ -51,10 +53,11 @@ export class TouchOverlay {
   private readonly coarsePointer: () => boolean;
   private readonly hostWindow: Window;
   private readonly hostDocument: Document;
-  private readonly modality: OverlayModality;
+  readonly modality: OverlayModality;
   private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
   private inputs: GameManifest['inputs'];
+  private readonly placement: ControllerPlacement;
   private touch: TouchMode;
   private enabled = true;
   private touchSide: 'left' | 'right' = 'right';
@@ -77,6 +80,7 @@ export class TouchOverlay {
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
+    this.placement = new ControllerPlacement(options.layer, options.inputs, (game) => this.setInputs(game, this.touch));
     this.touch = options.touch;
     this.now = options.now ?? (() => performance.now());
     this.hostWindow = options.window ?? window;
@@ -100,10 +104,23 @@ export class TouchOverlay {
 
   setInputs(inputs: GameManifest['inputs'], touch: TouchMode): void {
     this.deactivate(true);
-    this.inputs = inputs;
+    this.inputs = this.placement.inputs(inputs);
     this.touch = touch;
     for (const action of Object.keys(this.actions)) delete this.actions[action];
     this.render();
+  }
+
+  /** A controller layout from the editor: its set replaces the gameplay set and its places pin controls anywhere. */
+  setControllerLayout(layout: ControllerLayout | undefined): void {
+    if (this.placement.set(layout)) this.setInputs(this.placement.gameInputs, this.touch);
+  }
+
+  /** The player's control settings, applied here; the rest go on to the game, which never sees the layout. */
+  applySettings({ controllerLayout, ...settings }: PlayerSettings): PlayerSettings {
+    this.setTouchSide(settings.touchSide ?? 'right');
+    this.setOnScreenControls(settings.onScreenControls ?? 'auto');
+    this.setControllerLayout(readControllerLayout(controllerLayout));
+    return settings;
   }
 
   setTouchSide(side: 'left' | 'right'): void {
@@ -184,11 +201,11 @@ export class TouchOverlay {
   }
 
   noteGamepadInput(at = this.now(), fresh = true): void {
-    this.modality.noteOther(at, fresh, !this.pointer);
+    this.modality.noteOther(at, fresh, !this.pointer, 'gamepad');
   }
 
-  noteKeyboardInput(at = this.now()): void {
-    this.modality.noteOther(at, true, !this.pointer);
+  noteKeyboardInput(at = this.now(), event?: Event): void {
+    this.modality.noteKey(at, !this.pointer, event);
   }
 
   acceptPointerGamepad(frame: ActionFrame, pad = 0): boolean {
@@ -204,6 +221,7 @@ export class TouchOverlay {
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
     this.stopTouch();
+    this.placement.dispose();
     this.modality.dispose();
     if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
     this.options.layer.replaceChildren();
@@ -294,6 +312,7 @@ export class TouchOverlay {
     let clusterMid: HTMLElement | undefined;
     /* Mid buttons leave the cluster without a gap: the next button takes the primary slot. */
     let midsBefore = 0;
+    const diamond = diamondPlaces(buttons, selected);
     buttons.forEach(([action, declaration], declared) => {
       const mid = declaration?.position === 'mid-left' || declaration?.position === 'mid-right';
       const index = declared - midsBefore;
@@ -301,21 +320,7 @@ export class TouchOverlay {
       /* A mid-right button mirrors with the cluster. Leave the outer slot in the raised second row clear. */
       const slot = aboveStick && midOnClusterSide && index === columns ? index + 1 : index;
       const button = this.createButton(action, slot, base, columns, declaration);
-      if (declaration?.position === 'bottom-center') {
-        /* Centred on the bottom edge whatever the hand, lifted over the home indicator. */
-        delete button.dataset.side;
-        delete button.dataset.ogmSafeSide;
-        Object.assign(button.style, {
-          left: '50%',
-          right: 'auto',
-          bottom: `${style.EDGE}px`,
-          width: '64px',
-          height: '64px',
-          transform: 'translate(-50%, calc(-1 * env(safe-area-inset-bottom, 0px)))',
-        });
-        layer.append(button);
-        return;
-      }
+      if (declaration?.position === 'bottom-center') return layer.append(pinBottomCentre(button));
       if (mid) {
         /* Inside the safe insets at its edge, mirrored with the rest of the controls for left hands. */
         layer.setAttribute('data-ogm-mid-controls', '');
@@ -338,8 +343,9 @@ export class TouchOverlay {
         layer.append(button);
         return;
       }
-      if (!aboveStick) button.dataset.ogmCompactButton = '';
-      if (aboveStick && midOnClusterSide && index < columns) raisedRow[index] = button;
+      if (diamond) placeInDiamond(button, diamond.shift()!, base, this.touchSide, layer);
+      else if (!aboveStick) button.dataset.ogmCompactButton = '';
+      else if (midOnClusterSide && index < columns) raisedRow[index] = button;
       if (!selected && !style.MENU_BUTTONS.includes(index)) this.outsideMenu.push(button);
       layer.append(button);
     });
@@ -825,27 +831,7 @@ export class TouchOverlay {
         badge?.remove();
         badge = undefined;
       } else {
-        if (!badge) {
-          badge = this.hostDocument.createElement('span');
-          badge.setAttribute('aria-hidden', 'true');
-          badge.dataset.badge = '';
-          Object.assign(badge.style, {
-            position: 'absolute',
-            top: '-4px',
-            right: '-4px',
-            boxSizing: 'border-box',
-            minWidth: '20px',
-            height: '20px',
-            padding: '0 5px',
-            borderRadius: '10px',
-            background: RIM,
-            color: INK,
-            font: '600 12px/20px system-ui, sans-serif',
-            textAlign: 'center',
-            pointerEvents: 'none',
-          });
-          button.append(badge);
-        }
+        if (!badge) button.append((badge = style.createBadge(this.hostDocument, RIM, INK)));
         badge.textContent = count > 99 ? '99+' : String(count);
       }
       button.setAttribute('aria-label', count === undefined ? label : `${label}, ${count}`);
@@ -883,6 +869,7 @@ export class TouchOverlay {
         : this.onScreenControls === 'hide' || (this.onScreenControls === 'auto' && this.modality.hidden()));
     this.options.layer.hidden = hidden;
     this.options.layer.setAttribute('aria-hidden', String(hidden));
+    if (!hidden) this.placement.place();
     this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
   }
@@ -928,6 +915,6 @@ export class TouchOverlay {
     }
   }
 
-  private readonly onKeydown = () => this.noteKeyboardInput();
+  private readonly onKeydown = (event: KeyboardEvent) => this.noteKeyboardInput(this.now(), event);
   private readonly preventGesture = (event: Event) => event.preventDefault();
 }

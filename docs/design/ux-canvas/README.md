@@ -23,6 +23,22 @@ host, run `gm qa drive --url <games-host-build-url> --journey <journey-file> --v
 Use a journey with a `shot` step at the scene shown on the artboard. Take the still from that run's journey folder
 after confirming `journey-result.json` passed for the serving build and viewport.
 
+## Catalogue filter proposal (#2844)
+
+`project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
+applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
+browser's illustrative fixtures, not a check of the real library. The open sheet shows up to two existing catalogue
+item images from the current view when a pack has at least two matches, and one image for a single match. The selected
+sheet keeps its single previews. On phone, transparent single previews have no tile background or border; stacks fan
+right with a thin outline around each image. Sub-pack labels omit SSI while it is the parent style in the breadcrumb.
+The desktop rail retains its approved round-3 appearance. The revised phone sheet awaits another look. Counts and stacked
+previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
+single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
+the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
+pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
+registered in the per-board registry, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
+label is not approval of this sheet. Labelled local stills are in `stills/2844/`.
+
 ## Canvas sync and file budget
 
 Claude Design consumes a single `canvas.json`, but the repository stores `project/canvas-meta.json` and one
@@ -117,7 +133,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 filter-sheet.test.mjs preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
 ```
 
 `export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
@@ -138,7 +154,7 @@ Copy in the previews to hear those tracks offline.
 - **New Game** (23): NgGenre, NgLook, NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat, ProdNewGenre, ProdNewVibe, ProdNewFamily, ProdNewWorld, ProdNewPlayers, ProdNewView, NgVibe, NgWorld, NgPlayers, NgLogo, NgLogoLandscape, NgLogoDesktop
 - **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
-- **Edit** (21): Conversation (pending, #3086/#2973), Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
+- **Edit** (22): Conversation (pending, #3086/#2973), Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver, EditorReviewLoop (pending, #3314)
 - **Editor v2** (36): V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop, V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop, V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop, V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop, V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop, V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop, V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop, V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay, V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry, V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape, V2NavCollapsed, V2NavCollapsedLandscape
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs

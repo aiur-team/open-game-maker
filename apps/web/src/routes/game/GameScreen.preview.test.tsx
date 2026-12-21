@@ -550,7 +550,7 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^Play$/ }));
+    for (let press = 0; press < 2; press++) fireEvent.click(await screen.findByRole('button', { name: /^Play$/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Menu$/ }));
     const pause = await screen.findByRole('dialog', { name: 'Paused' });
     fireEvent.click(within(pause).getByRole('button', { name: 'More' }));

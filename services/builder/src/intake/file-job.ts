@@ -1,7 +1,7 @@
 import { AiurHttpError } from '@ogm/aiur-client';
 import { CompleteTriage, JobPlan, Reservation, type TriageResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { and, eq, exists, inArray, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
 
 import { isDaemonLabel, STATE_SUFFIXES } from '@ogm/game-repo-template';
 
@@ -9,14 +9,15 @@ import { OutcomeUnknownError } from '../github/issues.js';
 import { scopeTicketForJob } from '../scope/file.js';
 import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } from './parent.js';
 import { createFeatureRoleRouter } from './feature-role-routing.js';
-import { PLANNER_TICKET_KEY, plannerIssue } from './planner-issue.js';
+import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
+import { recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
-import { renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
+import { creatorDefaultLabels, renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
+import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
 
 const DEFAULT_SWEEP_MS = 60_000;
 const SPEND_CAP_RETRY_MS = 5_000;
-const CREATOR_LANE_LABELS = ['slot:creator', 'priority:1'] as const;
 
 export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
@@ -76,7 +77,9 @@ export function createIntake(deps: IntakeDeps) {
       .get();
     if (!found) return { skipped: 'missing' };
     const plannerChild = (found.job.idempotencyKey ?? '').startsWith('planner:');
-    const queuedPlannerChild = found.job.state === 'queued' && plannerChild;
+    const parkedPlannerChild = plannerChild && found.game.test;
+    const queuedPlannerChild =
+      plannerChild && (found.job.state === 'queued' || (parkedPlannerChild && found.job.state === 'admitted'));
     const pendingPlanner =
       found.job.kind === 'new_game' && found.job.state === 'filed'
         ? deps.db
@@ -154,11 +157,11 @@ export function createIntake(deps: IntakeDeps) {
       }
       if (queuedPlannerChild && found.job.aiurIssueNumber !== null) {
         const staged = deps.db
-          .select({ todoAt: schema.jobTickets.todoAt })
+          .select({ todoAt: schema.jobTickets.todoAt, filedAt: schema.jobTickets.filedAt })
           .from(schema.jobTickets)
           .where(eq(schema.jobTickets.jobId, jobId))
           .get();
-        if (staged?.todoAt) return { skipped: 'staged' };
+        if (parkedPlannerChild ? staged?.filedAt : staged?.todoAt) return { skipped: 'staged' };
       }
     }
 
@@ -210,6 +213,7 @@ export function createIntake(deps: IntakeDeps) {
     if (standalone && labelPrefix.toLowerCase() === 'game')
       return failPreflight(found.job, ['standalone daemon tracker label prefix must not be game']);
     const todo = `${labelPrefix}:todo`;
+    const stageLabel = parkedPlannerChild ? `${labelPrefix}:parked` : todo;
     const statePrefix = `${labelPrefix.toLowerCase()}:`;
 
     if (found.job.kind === 'new_game') {
@@ -223,7 +227,7 @@ export function createIntake(deps: IntakeDeps) {
       }
       const parent = parentIssueFor(deps.db, found.job, found.game);
       if (parent === null) return failPreflight(found.job, ['new game request is missing its title']);
-      return fileParent(repo, found.job, parent, gameSlug, daemonSlug, todo);
+      return fileParent(repo, found.job, parent, gameSlug, daemonSlug, todo, found.game.test);
     }
 
     const plan = JobPlan.parse(JSON.parse(found.job.plan));
@@ -266,7 +270,12 @@ export function createIntake(deps: IntakeDeps) {
 
     try {
       await deps.issues.ensureLabel(repo, `feature:gm-${jobId}`, '0e8a16', 'OGM job');
-      await deps.issues.ensureLabel(repo, todo, '6f42c1', 'ready to be worked');
+      await deps.issues.ensureLabel(
+        repo,
+        stageLabel,
+        '6f42c1',
+        parkedPlannerChild ? 'QA plan held' : 'ready to be worked',
+      );
       if (standalone) await deps.issues.ensureLabel(repo, gameLabel);
       for (const label of CREATOR_LANE_LABELS) await deps.issues.ensureLabel(repo, label, 'ededed', 'creator job');
       if (found.job.kind === 'feature') {
@@ -364,7 +373,7 @@ export function createIntake(deps: IntakeDeps) {
         try {
           issue = await deps.issues.findByMarkers(repo, jobId, ticket.key);
           if (!issue) {
-            const labels = routingLabelsFor(ticket);
+            const labels = [...routingLabelsFor(ticket), ...creatorDefaultLabels(deps.db, found.job, rendered.labels)];
             await ensureRoutingLabels(labels);
             rendered.labels.push(...labels);
             try {
@@ -483,54 +492,23 @@ export function createIntake(deps: IntakeDeps) {
 
       if (queuedPlannerChild) {
         try {
-          if (!parentRow || !deps.issues.blockBy) throw new Error('planner gate unavailable');
-          await deps.issues.blockBy(repo, row.issueNumber, parentRow.issueNumber);
-          if (row.todoAt === null) {
-            const labels = await deps.issues.labels(repo, row.issueNumber);
-            const stateAfterLabels = deps.db
-              .select({ state: schema.jobs.state })
-              .from(schema.jobs)
-              .where(eq(schema.jobs.id, jobId))
-              .get()?.state;
-            if (stateAfterLabels !== 'queued' || cancellationRequested(jobId))
-              return { skipped: 'cancellation_requested' };
-            await ensureGameLabel(row.issueNumber, labels);
-            for (const label of CREATOR_LANE_LABELS) {
-              if (!labels.includes(label)) await deps.issues.addLabel(repo, row.issueNumber, label);
-            }
-            const beforeTodo = deps.db
-              .select({ state: schema.jobs.state })
-              .from(schema.jobs)
-              .where(eq(schema.jobs.id, jobId))
-              .get()?.state;
-            if (beforeTodo !== 'queued' || cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
-            const statePrefix = todo.slice(0, -'todo'.length);
-            if (labels.some((label) => label.startsWith(statePrefix) && label !== todo))
-              throw new Error('planner child state changed before queueing');
-            if (!labels.includes(todo)) await deps.issues.addLabel(repo, row.issueNumber, todo);
-            const todoAt = now().toISOString();
-            deps.db
-              .update(schema.jobTickets)
-              .set({ todoAt, filedAt: todoAt })
-              .where(and(eq(schema.jobTickets.jobId, jobId), eq(schema.jobTickets.key, ticket.key)))
-              .run();
-          }
+          return await stagePlannerChild({
+            deps,
+            row,
+            repo,
+            parentNumber: parentRow?.issueNumber,
+            label: stageLabel,
+            statePrefix,
+            parked: parkedPlannerChild,
+            amountMicroUsd: reservation.amountMicroUsd,
+            now,
+            cancellationRequested: () => cancellationRequested(jobId),
+            ensureGameLabel,
+          });
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
           return { deferred: 'github' };
         }
-        const updatedAt = now().toISOString();
-        deps.db
-          .update(schema.jobs)
-          .set({
-            aiurRepo: repo,
-            aiurIssueNumber: row.issueNumber,
-            aiurSpendCapMicroUsd: reservation.amountMicroUsd,
-            updatedAt,
-          })
-          .where(and(eq(schema.jobs.id, jobId), inArray(schema.jobs.state, ['queued', 'admitted'])))
-          .run();
-        return { filed: true, issues: [row.issueNumber] };
       }
 
       if (planner) {
@@ -666,6 +644,7 @@ export function createIntake(deps: IntakeDeps) {
     gameSlug: string,
     daemonSlug: string,
     todo: string,
+    testGame: boolean,
   ): Promise<FileResult> {
     try {
       await deps.issues.ensureLabel(repo, PARENT_LABEL, '0e8a16', 'new game request for the Executor');
@@ -712,25 +691,13 @@ export function createIntake(deps: IntakeDeps) {
         .get()!;
     }
 
-    // Pin the policy before creating the issue, so retries and later config changes keep the same bound.
-    const storedPlan = JSON.parse(job.plan) as Record<string, unknown>;
-    const storedLimit = storedPlan._plannerTicketLimit;
-    const ticketLimit =
-      typeof storedLimit === 'number' && Number.isSafeInteger(storedLimit) && storedLimit > 0
-        ? storedLimit
-        : (deps.plannerTicketLimit ?? 1);
-    if (storedLimit !== ticketLimit) {
-      deps.db
-        .update(schema.jobs)
-        .set({ plan: JSON.stringify({ ...storedPlan, _plannerTicketLimit: ticketLimit }) })
-        .where(eq(schema.jobs.id, job.id))
-        .run();
-    }
+    const ticketLimit = pinPlannerTicketLimit(deps.db, job, deps.plannerTicketLimit ?? 1);
     const rendered = plannerIssue({
       jobId: job.id,
       parentNumber: row.issueNumber,
       gameSlug,
       ticketLimit,
+      parkChildren: testGame,
     });
     let planner = deps.db
       .select()
@@ -834,29 +801,7 @@ export function createIntake(deps: IntakeDeps) {
   }
 
   async function failPreflight(job: typeof schema.jobs.$inferSelect, reasons: string[]): Promise<FileResult> {
-    const result = deps.db.transaction(
-      (tx): FileResult => {
-        const current = tx
-          .select({ state: schema.jobs.state })
-          .from(schema.jobs)
-          .where(eq(schema.jobs.id, job.id))
-          .get();
-        if (current?.state !== 'admitted') return { skipped: `state:${current?.state ?? 'missing'}` };
-        const ticket = tx
-          .select({ key: schema.jobTickets.key })
-          .from(schema.jobTickets)
-          .where(eq(schema.jobTickets.jobId, job.id))
-          .get();
-        if (ticket) return { deferred: 'aiur' };
-        deps.failJob(job.id);
-        return { failed: 'preflight', reasons };
-      },
-      { behavior: 'immediate' },
-    );
-    if ((job.idempotencyKey ?? '').startsWith('planner:')) return { deferred: 'aiur' };
-    if ('skipped' in result) return result;
-    await notify({ code: 'preflight_failed', jobId: job.id, reasons });
-    return result;
+    return recordPreflightFailure(deps, job, reasons);
   }
 
   async function sweep(): Promise<void> {

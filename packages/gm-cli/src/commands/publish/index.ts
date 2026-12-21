@@ -21,16 +21,17 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath } from 'node:url';
 
 import { ConfigError, loadEnv } from '@ogm/config';
-import { ROOT_GAME_PATH } from '@ogm/contracts';
+import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
+import { request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
-import { scanReferences, unlisted } from '../../references.js';
 import { saveMain, scanMain } from '../../used-in.js';
 import { mergePrototypeReviews, parsePrototypeReview } from '../../prototype-review.js';
+import { postPrototypeReview } from '../../prototype-review-posts.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
   publishChildEnv,
@@ -44,8 +45,8 @@ import { publishBuildHash } from '../../publish-build-hash.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
-import { publishAssetManifests, readPublishInventory } from '../../publish-inventory.js';
-import { safePublishTestScript } from '../../publish-test-script.js';
+import { publishAssetManifests } from '../../publish-inventory.js';
+import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
 import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
@@ -82,9 +83,6 @@ const ENV = {
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
 const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
-
-class RequestUncertain extends CommandError {}
-class RequestTimeout extends RequestUncertain {}
 
 /** `NAME=value` lines of one env file, read without sourcing it (the files also hold secrets). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -163,40 +161,8 @@ export function seedAssetCache(sourceGame: string, targetGame: string): void {
   copyRegularTree(source, join(targetGame, '.gm', 'cache', 'assets'));
 }
 
-/** fetch's own message is a bare "fetch failed"; the socket's reason sits on its cause. */
-function reason(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const cause = error.cause instanceof Error ? error.cause : null;
-  if (!cause) return error.message;
-  const code = (cause as { code?: unknown }).code;
-  return `${error.message} (${typeof code === 'string' ? `${code}: ` : ''}${cause.message})`;
-}
+export { request };
 
-/*
- * A connection that drops before an answer (#646: the first upload after a long build failed with "fetch failed" and
- * an immediate rerun published) is tried once more. A timeout is not, as the API may still be working on the request,
- * and nor is an answer that breaks off: the API has acted by then, and a second upload would publish a second build.
- */
-export async function request(url: string, init: RequestInit): Promise<{ status: number; body: string }> {
-  for (let attempt = 1; ; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(url, init);
-    } catch (error) {
-      const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-      if (attempt === 1 && !timedOut) continue;
-      if (timedOut) throw new RequestTimeout(`no answer from ${url}: ${reason(error)}`);
-      throw new RequestUncertain(`no answer from ${url}: ${reason(error)}`);
-    }
-    try {
-      return { status: response.status, body: await response.text() };
-    } catch (error) {
-      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-        throw new RequestTimeout(`the answer from ${url} timed out (HTTP ${response.status}): ${reason(error)}`);
-      throw new RequestUncertain(`the answer from ${url} broke off (HTTP ${response.status}): ${reason(error)}`);
-    }
-  }
-}
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
@@ -499,30 +465,19 @@ export const command: GmCommand = {
         checks.push({ name, result: 'failed' });
         await record(checks);
       };
-      let listed: string[];
-      let restricted: string[];
       const privateDelivery = facts.listed && facts.instanceAudience === 'private';
+      let sourceRefusal;
       try {
-        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, privateDelivery));
+        sourceRefusal = await checkPublishSource(game, facts.listed, facts.instanceAudience);
       } catch (error) {
         await failCheck('asset lock');
         throw new CommandError(
           `cannot read game asset lock: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
-      if (facts.listed && restricted.length > 0) {
-        await failCheck('asset lock');
-        throw new CommandError(
-          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nUse assets with redistribution rights, or use private-audience assets on a private instance.`,
-        );
-      }
-      const missingAssets = unlisted(listed, await scanReferences(game));
-      if (missingAssets.length > 0) {
-        await failCheck('asset references');
-        const lines = missingAssets.map(({ id, file }) => `${id} (${file})`).join('\n');
-        throw new CommandError(
-          `assets.lock.json does not list assets the code uses:\n${lines}\nTry: gm assets use <id>`,
-        );
+      if (sourceRefusal) {
+        await failCheck(sourceRefusal.name);
+        throw new CommandError(sourceRefusal.detail);
       }
       checks.push({ name: 'asset references', result: 'passed' });
 
@@ -546,15 +501,13 @@ export const command: GmCommand = {
         childEnv.npm_config_cache = npmCache;
         childEnv.npm_config_logs_max = '0';
       }
+      const scriptRefusal = checkPublishScripts(pkg.scripts, facts.repoPath || '.');
+      if (scriptRefusal) {
+        await failCheck(scriptRefusal.name);
+        throw new CommandError(scriptRefusal.detail);
+      }
       const script = pkg.scripts?.build ?? '';
-      if (!script) {
-        await failCheck('build script present');
-        throw new CommandError(`${facts.repoPath || '.'} has no build script`);
-      }
-      if (!pkg.scripts?.test) {
-        await failCheck('test script present');
-        throw new CommandError(`${facts.repoPath || '.'} has no game test script`);
-      }
+      const testScript = pkg.scripts?.test ?? '';
       const extra = [
         ...(script.includes('--base') ? [] : ['--base=./']),
         ...(script.includes('--mode') ? [] : ['--mode=published']),
@@ -660,14 +613,11 @@ export const command: GmCommand = {
 
       // The SDK strips its test hooks from published builds. A gm test script needs a test-mode build,
       // while the immutable production snapshot remains outside the game sandbox.
-      const needsTestBuild = /^\s*gm\s+test(?:\s|$)/u.test(pkg.scripts.test);
-      if (needsTestBuild && recipe && !pkg.scripts['ogm:test-build']) {
-        await failCheck('test configuration');
-        throw new CommandError('an npm fork using gm test needs an ogm:test-build script');
-      }
-      if (needsTestBuild && !safePublishTestScript(pkg.scripts.test)) {
-        await failCheck('test configuration');
-        throw new CommandError('gm test must use the default dist directory and simple arguments');
+      const needsTestBuild = /^\s*gm\s+test(?:\s|$)/u.test(testScript);
+      const testRefusal = checkPublishTestConfiguration(testScript, Boolean(recipe), pkg.scripts?.['ogm:test-build']);
+      if (testRefusal) {
+        await failCheck(testRefusal.name);
+        throw new CommandError(testRefusal.detail);
       }
       let testBuildHash: string | undefined;
       if (needsTestBuild) {
@@ -715,13 +665,9 @@ export const command: GmCommand = {
       if (!test.ok && !test.timedOut && onlyTimeouts(`${test.out}\n${test.err}`) && saturated()) {
         const first = test.failure;
         const files =
-          needsTestBuild || !namesTestFiles(pkg.scripts.test)
-            ? null
-            : failedTestFiles(`${test.out}\n${test.err}`, game);
+          needsTestBuild || !namesTestFiles(testScript) ? null : failedTestFiles(`${test.out}\n${test.err}`, game);
         /* A `gm test` script takes no vitest flags: it reruns on one worker only. */
-        const retryArgs = needsTestBuild
-          ? []
-          : retryTestArgs(pkg.scripts.test, files, env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS);
+        const retryArgs = needsTestBuild ? [] : retryTestArgs(testScript, files, env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS);
         ctx.err(
           `the game's tests timed out at host load ${load().toFixed(0)} on ${availableParallelism()} cores; ` +
             `running ${files ? files.join(' ') : 'them'} again on one worker` +
@@ -920,7 +866,7 @@ export const command: GmCommand = {
       };
       let upload: { status: number; body: string };
       try {
-        upload = await request(uploadUrl, {
+        upload = await waitingOutRestarts(ctx.err)(uploadUrl, {
           method: 'POST',
           headers: {
             'x-ogm-internal': token,
@@ -1186,7 +1132,7 @@ export const command: GmCommand = {
               publishAttention ||= 'The decision inventory could not be read; weigh-in ids are unavailable.';
             }
           }
-          const media: { kind: 'build' | 'clip' | 'still'; ref: string; hasAudio?: boolean; scenario?: string }[] = [
+          const media: ReviewSubmission['media'] = [
             { kind: 'build', ref: buildId, ...(review.scenario ? { scenario: review.scenario } : {}) },
           ];
           let clipStatus: 'captured' | 'unchecked' = 'unchecked';
@@ -1292,7 +1238,7 @@ export const command: GmCommand = {
           };
           const works = bounded(review.works, 'works');
           const limitations = bounded(review.limitations, 'limitations');
-          const submission = {
+          const submission: ReviewSubmission = {
             id: randomUUID(),
             track: 'prototype-publish',
             phase: 'build',
@@ -1307,44 +1253,23 @@ export const command: GmCommand = {
             decisionIds,
             clipStatus,
           };
-          const posted = await request(
-            `${api}/internal/operator/games/${encodeURIComponent(facts.slug)}/prototype-reviews`,
-            {
-              method: 'POST',
-              headers: { 'x-ogm-internal': token, 'content-type': 'application/json' },
-              body: JSON.stringify(submission),
-              signal: AbortSignal.timeout(30_000),
-            },
-          ).catch((error: unknown) => ({ status: 0, body: error instanceof Error ? error.message : String(error) }));
-          if (posted.status < 200 || posted.status >= 300) {
+          const posted = await postPrototypeReview(home, facts.slug, submission, { api, token, request });
+          if (posted.queueError) publishAttention = [publishAttention, posted.queueError].filter(Boolean).join(' ');
+          if (posted.result.state === 'failed') {
             reviewState = 'failed';
             publishAttention = [
               publishAttention,
-              `Published build ${buildId}, but prototype review posting failed (HTTP ${posted.status}): ${posted.body}`,
+              `Published build ${buildId}, but prototype review ${posted.result.reason}${posted.queued ? ' (queued for retry)' : ''}`,
             ]
               .filter(Boolean)
               .join(' ');
+          } else if (posted.result.state === 'waiting') {
+            /* The API holds the round until a phone play of this build passes; the hook below plays it. */
+            reviewState = 'waiting';
+            ctx.err(`prototype review waits: ${posted.result.reason ?? 'no passing phone gameplay check yet'}`);
           } else {
-            try {
-              const result = JSON.parse(posted.body) as { id?: string; state?: string; reason?: string };
-              if (result.state === 'waiting') {
-                /* The API holds the round until a phone play of this build passes; the hook below plays it. */
-                reviewState = 'waiting';
-                ctx.err(`prototype review waits: ${result.reason ?? 'no passing phone gameplay check yet'}`);
-              } else {
-                if (typeof result.id !== 'string' || !result.id.trim()) throw new Error('missing round id');
-                reviewState = result.state === 'existing' ? 'existing' : 'posted';
-                reviewRoundId = result.id;
-              }
-            } catch {
-              reviewState = 'failed';
-              publishAttention = [
-                publishAttention,
-                `Published build ${buildId}, but prototype review posting failed: response contained no round id.`,
-              ]
-                .filter(Boolean)
-                .join(' ');
-            }
+            reviewState = posted.result.state;
+            reviewRoundId = posted.result.roundId;
           }
         }
         if (awaitingRelease) {

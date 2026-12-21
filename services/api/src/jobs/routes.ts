@@ -19,6 +19,7 @@ import { acceptedView, budgetAudience, jobView, refusalView } from '../budget/au
 import { AdmissionRefused, admit } from './admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { createControlsRoutes, storedDaemonFor } from './controls.js';
+import { createWorkRoutes } from './work-routes.js';
 import { findJob, findJobRow, listJobs } from './repo.js';
 import { raiseCap } from './spend-cap.js';
 import { isTerminal } from './state.js';
@@ -56,6 +57,9 @@ function requireEdit(c: Context<ApiBindings>, gameId: string) {
 const routes = new Hono<ApiBindings>()
   .post('/jobs', async (c) => {
     const principal = requirePrincipal(c, ['user']);
+    const expectedUserId = c.req.header('x-ogm-expected-user-id');
+    if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+      throw new HttpError(409, 'account_changed');
     if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
     if (!allowJobCreate(c.get('deps'), principal.userId)) throw new HttpError(429, 'rate_limited');
     const body = await parseBody(c, CreateJobRequest);
@@ -201,6 +205,7 @@ const routes = new Hono<ApiBindings>()
     );
   });
 
+routes.route('/jobs', createWorkRoutes());
 routes.route(
   '/jobs',
   createControlsRoutes({ daemonFor: storedDaemonFor, issues: (deps) => deps.registry.issueStateWriter }),

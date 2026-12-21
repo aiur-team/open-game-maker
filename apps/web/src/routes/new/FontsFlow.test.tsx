@@ -6,8 +6,10 @@ import type { ScopeChoices } from '@ogm/contracts';
 import { NewGameScreen } from './NewGameScreen';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
-vi.mock('./catalog', () => ({
+vi.mock('./catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
+  lookThumbnail: () => undefined,
   styleChoices: () => [],
   adjustStyleChoices: () => [],
 }));
@@ -53,6 +55,8 @@ it('retains both font choices when moving back and sends them into the scope dra
   expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // Skip on the Logo tab moves to the Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toEqual({
     title: { assetId: 'a', bold: false, italic: false },

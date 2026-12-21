@@ -7,6 +7,7 @@ import { env, execPath } from 'node:process';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 
+import { DraftScopeBody } from '../../../services/api/src/new-game/draft-conversation';
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
 import { startLocalGamesHost } from '../../../services/games-host/test/system/local-host';
@@ -16,21 +17,18 @@ import { createLocalInstance } from './support/local-instance';
 const webOrigin = 'http://127.0.0.1:43179';
 
 async function completeLogoRequest(workspace: string, requestId: string) {
-  // The app and API exercise the normal queue, sheet validation, storage and serving paths.
-  const colors = await Promise.all(
-    ['red', 'blue'].map((background) =>
-      sharp({ create: { width: 102, height: 102, channels: 4, background } })
-        .png()
-        .toBuffer(),
-    ),
-  );
-  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
-    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
-    .png()
-    .toBuffer();
+  // The app and API exercise the normal queue, image validation, storage and serving paths.
   const output = join(workspace, '.gm-mock', 'new-game-logos');
   mkdirSync(output, { recursive: true });
-  writeFileSync(join(output, `${requestId}.png`), sheet);
+  for (const [index, background] of ['red', 'blue'].entries()) {
+    const input = await sharp({ create: { width: 102, height: 102, channels: 4, background } })
+      .png()
+      .toBuffer();
+    await sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+      .composite([{ input, left: 13, top: 13 }])
+      .png()
+      .toFile(join(output, `${requestId}-${index}.png`));
+  }
   writeFileSync(
     join(workspace, '.gm-mock', 'done', `${requestId}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
@@ -102,52 +100,23 @@ for (const viewport of [
     let web: ChildProcess | undefined;
     try {
       instance = createLocalInstance();
-      let draftId = '';
-      let suggestedTitle: string | undefined;
-      const delivered: string[] = [];
+      const heard: string[] = [];
       const scopeMessage = 'A small forest game with a helpful owl.';
       const agreed = JSON.parse(
         readFileSync(new URL('../../../packages/contracts/fixtures/scope/agreed.json', import.meta.url), 'utf8'),
       ) as Record<string, unknown>;
+      delete agreed.session_id;
+      delete agreed.revision;
+      const scope = DraftScopeBody.parse(agreed);
       api = await startLocalApi(root, {
         repoProvisioner: localProvisioner(instance.checkout, instance.bare),
-        aiurClientFor: () => ({
-          async message(ticket, text) {
-            if (ticket !== '42') throw new Error('unexpected scope ticket');
-            delivered.push(text);
-            return { request_id: 'system-test' };
-          },
-          async progress() {
-            throw new Error('unexpected progress request');
-          },
-          async decisions() {
-            throw new Error('unexpected decisions request');
-          },
-          async decision() {
-            throw new Error('unexpected decision request');
-          },
-          async decide() {
-            throw new Error('unexpected decide request');
-          },
-        }),
-        draftScopeAssistant: {
-          async create(input) {
-            draftId = input.draftId;
-            suggestedTitle = input.choices.title;
-            return { repo: 'instance/games', ticket: '42' };
-          },
-          async close() {},
-          async transcript() {
-            const hasMessage = delivered.includes(scopeMessage);
-            return [
-              {
-                body: hasMessage
-                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId, title: suggestedTitle ?? agreed.title })}\n\`\`\``
-                  : 'Tell me about the game.',
-                turn_id: hasMessage ? 'agreed' : 'initial',
-                role: 'assistant',
-              },
-            ];
+        draftConversation: {
+          async answer({ choices, turns }) {
+            const last = turns.at(-1);
+            if (last?.who !== 'creator') return { reply: 'Tell me about the game.' };
+            heard.push(last.text);
+            if (last.text !== scopeMessage) return { reply: 'Tell me more.' };
+            return { reply: 'Agreed.', scope: { ...scope, title: choices.title ?? scope.title } };
           },
         },
       });
@@ -203,28 +172,20 @@ for (const viewport of [
             (response) =>
               new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
           );
-        const defaultLogo = nextLogoRequest();
         await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
-        let logoRequest = await defaultLogo;
+        // Kevin, 2026-12-20: the logo step is a chat; nothing is made until the creator sends a message.
+        const directed = nextLogoRequest();
+        const direction = 'Frame the title with leafy branches and an owl.';
+        await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
+        await page.locator('[data-part="logo-chat"] aiur-composer [part="send"]').tap();
+        const logoRequest = await directed;
         expect(logoRequest.status()).toBe(202);
-        const chooseLogo = viewport.width === 390;
-        if (chooseLogo) {
-          const directed = nextLogoRequest();
-          const direction = 'Frame the title with leafy branches and an owl.';
-          await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
-          await tap('Send');
-          logoRequest = await directed;
-          expect(logoRequest.status()).toBe(202);
-          await expect(page.getByRole('log', { name: 'Logo chat' }).getByText(direction)).toBeVisible();
-        }
         const { title } = logoRequest.request().postDataJSON() as { title: string };
         const { id: logoRequestId } = (await logoRequest.json()) as { id: string };
         await completeLogoRequest(logoWorkspace, logoRequestId);
-        const optionLabel = chooseLogo ? 'Logo option 2' : 'Logo option 1';
-        const option = page.getByRole('button', { name: optionLabel, exact: true });
+        const option = page.getByRole('button', { name: 'Logo 1', exact: true });
         await expect(option).toBeVisible();
-        if (chooseLogo) await tap(optionLabel);
         await expect(option).toHaveAttribute('aria-pressed', 'true');
         const optionImage = option.locator('img.ogm-logo-artwork');
         await expect(optionImage).toHaveAttribute('src', /\S+/);
@@ -241,6 +202,11 @@ for (const viewport of [
           await route.continue();
         });
         await tap('Next');
+        await expect(page.getByRole('button', { name: 'Background', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await tap('Skip');
         const message = page.getByRole('textbox', { name: 'Type or talk' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);
@@ -258,7 +224,7 @@ for (const viewport of [
         ]);
         expect(sent.status()).toBe(201);
         await expect(page.getByText(scopeMessage)).toBeVisible();
-        await expect.poll(() => delivered).toContain(scopeMessage);
+        await expect.poll(() => heard).toContain(scopeMessage);
         await expect(page.getByText('Agreed.', { exact: true })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Make the plan', exact: true })).toBeEnabled({ timeout: 90_000 });
         const admission = page.waitForResponse(
@@ -493,7 +459,7 @@ test('review choice and note reach the worker and open its conversation', async 
     const sent: string[] = [];
     const answer: unknown[] = [];
     const decision = {
-      decision_id: 'd_review',
+      decision_id: 'dec_0000000000000042',
       version: 1,
       ticket: { identifier: '42' },
       kind: 'command',
@@ -547,22 +513,19 @@ test('review choice and note reach the worker and open its conversation', async 
     const deps = api.deps;
     deps.config.coreRepo = { owner: 'instance', name: 'core' };
     deps.registry.coreAiurClient = client as unknown as NonNullable<typeof deps.registry.coreAiurClient>;
+    const ticket = {
+      ticket: '42',
+      title: 'Choose design',
+      labels: ['agent:human-review'],
+      closedAt: null,
+      updatedAt: '2026-11-04T12:00:00Z',
+      outcome: 'Open',
+      url: 'https://example.test/42',
+    };
+    deps.registry.trackerTicket = async (_repo, id) => (id === ticket.ticket ? ticket : null);
     deps.registry.trackerTickets = async (_repo, state) => ({
       stale: false,
-      tickets:
-        state === 'open'
-          ? [
-              {
-                ticket: '42',
-                title: 'Choose design',
-                labels: ['agent:human-review'],
-                closedAt: null,
-                updatedAt: '2026-11-04T12:00:00Z',
-                outcome: 'Open',
-                url: 'https://example.test/42',
-              },
-            ]
-          : [],
+      tickets: state === 'open' ? [ticket] : [],
     });
     deps.registry.reviewLabels = async () => ['agent:human-review'];
     deps.registry.reviewHold = async () => false;
@@ -600,7 +563,7 @@ test('review choice and note reach the worker and open its conversation', async 
       expect(answer).toHaveLength(1);
       const conversation = page.getByRole('dialog', { name: 'Choose design' });
       await expect(conversation.getByText('More contrast', { exact: false })).toBeVisible({ timeout: 30_000 });
-      await expect(conversation.getByRole('status')).toHaveText('Working');
+      await expect(conversation.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       await expect(conversation.getByText('I will adjust it.')).toBeVisible();
     } finally {
       await context.close();

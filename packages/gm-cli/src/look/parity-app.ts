@@ -8,7 +8,7 @@ import { rejectSymlinkDirectories } from '../commands/capture/shell.js';
 import { appScreens, type AppScreen } from './app-screens.js';
 import { APP_BUILD_RECEIPT, verifiedAppBuild } from './parity-app-build.js';
 import { buildFingerprint } from './parity-build.js';
-import { captureDesign, designFile, designUrl, serveDesign } from './parity-design.js';
+import { captureDesign, designFile, designPath, designUrl, serveDesign } from './parity-design.js';
 import { captureApp, FONT_STYLESHEET, serveApp } from './parity-app-live.js';
 import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
@@ -17,7 +17,7 @@ import { image } from './score.js';
 type Size = { width: number; height: number };
 
 function committedResource(root: string, head: string, path: string): boolean {
-  const name = decodeURIComponent(path).replace(/^\/+/, '');
+  const name = designPath(decodeURIComponent(path)).replace(/^\/+/, '');
   const entries = execFileSync('git', ['--literal-pathspecs', 'ls-tree', '-z', head, '--', name], {
     cwd: root,
     encoding: 'utf8',

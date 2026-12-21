@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Railway env sync (#3323): pushes the `prod: true` names of packages/config/src/names.ts from the NUC's env files to
+// the Railway services. ~/.config/ogm/env stays the source of truth; Railway's variables are a copy.
+//
+// usage: ogm-railway-env sync [--dry-run]
+//
+// api gets the prod names of unit api and shared from api.env; rooms gets those of unit rooms and shared from
+// rooms.env. A blank or missing value is skipped, never cleared on Railway. Values go to the CLI on stdin, so they are
+// never in argv, and the CLI's own output is dropped; only names are printed. Each set uses --skip-deploys: the next
+// ogm-railway-deploy picks them up.
+//
+// Environment: OGM_ENV_DIR (default ~/.config/ogm/env), OGM_RAILWAY_TOKEN_FILE (default ~/.config/ogm/railway.token,
+// a project token), OGM_RAILWAY_BIN (default railway), OGM_RAILWAY_API_SERVICE / OGM_RAILWAY_ROOMS_SERVICE (default
+// api / rooms).
+// exit 0 synced (or dry run); 1 a set failed; 64 bad usage; 65 no token or registry build.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const stop = (message, code) => {
+  console.error(`ogm-railway-env: ${message}`);
+  process.exit(code);
+};
+
+const args = process.argv.slice(2);
+if (args[0] !== 'sync' || args.length > 2 || (args[1] !== undefined && args[1] !== '--dry-run')) {
+  stop('usage: ogm-railway-env sync [--dry-run]', 64);
+}
+const dryRun = args[1] === '--dry-run';
+
+const registry = new URL('../../packages/config/dist/names.js', import.meta.url);
+if (!existsSync(registry)) stop('build @ogm/config first (pnpm --filter @ogm/config build)', 65);
+const { OGM_ENV_NAMES } = await import(registry.href);
+
+const env = process.env;
+const envDir = env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
+const tokenFile = env.OGM_RAILWAY_TOKEN_FILE || join(homedir(), '.config/ogm/railway.token');
+const railway = env.OGM_RAILWAY_BIN || 'railway';
+let token = '';
+try {
+  token = readFileSync(tokenFile, 'utf8').trim();
+} catch {}
+if (!token && !dryRun) stop(`no Railway token in ${tokenFile}`, 65);
+
+// Reads KEY=VALUE lines without sourcing the file: env files hold secrets.
+function readEnvFile(path) {
+  let text = '';
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {}
+  const values = new Map();
+  for (const line of text.split(/\r?\n/u)) {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/u.exec(line);
+    if (match) values.set(match[1], match[2].replace(/^"(.*)"$/u, '$1').replace(/^'(.*)'$/u, '$1'));
+  }
+  return values;
+}
+
+const targets = [
+  { unit: 'api', service: env.OGM_RAILWAY_API_SERVICE || 'api' },
+  { unit: 'rooms', service: env.OGM_RAILWAY_ROOMS_SERVICE || 'rooms' },
+];
+let failed = 0;
+for (const { unit, service } of targets) {
+  const values = readEnvFile(join(envDir, `${unit}.env`));
+  const counts = { set: 0, unset: 0 };
+  for (const { name } of OGM_ENV_NAMES.filter((entry) => entry.prod && [unit, 'shared'].includes(entry.unit))) {
+    const value = values.get(name) ?? '';
+    if (value === '') {
+      counts.unset += 1;
+      console.log(`${service}: skip ${name} (blank in ${unit}.env)`);
+      continue;
+    }
+    if (dryRun) {
+      counts.set += 1;
+      console.log(`${service}: would set ${name}`);
+      continue;
+    }
+    const result = spawnSync(railway, ['variable', 'set', '--service', service, '--skip-deploys', '--stdin', name], {
+      input: value,
+      env: { ...env, RAILWAY_TOKEN: token },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    if (result.status === 0) {
+      counts.set += 1;
+      console.log(`${service}: set ${name}`);
+    } else {
+      failed += 1;
+      console.log(`${service}: FAILED ${name} (exit ${result.status ?? result.signal ?? result.error?.code})`);
+    }
+  }
+  console.log(`${service}: ${counts.set} ${dryRun ? 'to set' : 'set'}, ${counts.unset} blank`);
+}
+process.exit(failed > 0 ? 1 : 0);

@@ -1,5 +1,5 @@
-import { Icon } from '../../components/Icon';
-import { GlassButton, GlassSelectionDots } from '../../components/glass';
+import { GlassSelectionDots } from '../../components/glass';
+import { NewGameActions } from './NewGameFrame';
 import { STATIC_STEPS } from './options';
 
 export function GenreFooter({ count, onSkip, onNext }: { count: number; onSkip(): void; onNext(): void }) {
@@ -11,12 +11,7 @@ export function GenreFooter({ count, onSkip, onNext }: { count: number; onSkip()
         <GlassSelectionDots count={count} max={max} />
       </div>
       <div className="new-genre-actions">
-        <GlassButton material="catalogue" onClick={onSkip}>
-          Skip
-        </GlassButton>
-        <GlassButton tone="info" aria-label="Next" onClick={onNext}>
-          <Icon name="arrowRight" />
-        </GlassButton>
+        <NewGameActions onSkip={onSkip} onNext={onNext} />
       </div>
     </footer>
   );

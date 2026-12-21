@@ -61,7 +61,7 @@
 .build-chat-panel h3,
 .build-chat-chat-head h3 {
   margin: 0;
-  font: 700 17px var(--display);
+  font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .build-chat-native-conversation {
@@ -91,7 +91,7 @@
 
 .build-chat-summary-label,
 .build-chat-summary-percent {
-  font: 700 15px var(--display);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .build-chat-summary-percent,
@@ -102,7 +102,7 @@
 .build-chat-chevron {
   grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
   font-weight: 800;
 }
 
@@ -131,7 +131,7 @@
 
 .build-chat-job-main strong {
   overflow: hidden;
-  font: 600 14px var(--display);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -141,7 +141,7 @@
 .build-chat-queued-actions {
   grid-column: 1 / 3;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 
@@ -149,7 +149,7 @@
   grid-column: 3;
   grid-row: 2;
   color: var(--muted);
-  font: 700 12px var(--display);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .build-chat-queued-actions {
@@ -169,6 +169,22 @@
 
 .build-chat-landscape-list {
   display: none;
+}
+
+/* Isolate the root scroll view from iOS Safari's scroll-edge chrome while the
+   chat fills the viewport. Messages continue to scroll inside the dock. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
+    html:has(.app-chrome .game-screen):has(.build-chat-dock[data-state='chat']) {
+      overflow: hidden;
+    }
+
+    body:has(.app-chrome .game-screen):has(.build-chat-dock[data-state='chat']) {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+  }
 }
 
 @keyframes build-chat-rise {

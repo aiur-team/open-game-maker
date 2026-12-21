@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 
 import { Hono } from 'hono';
-import { withJobDispatchLock } from '@ogm/builder';
 import { z } from 'zod';
 
 import { IsoTime, ScopeChoices } from '@ogm/contracts';
@@ -16,11 +15,11 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
-import { isCommandOwner } from '../commands/owner.js';
+import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
 import { gameDrafts } from '../new-game/drafts.js';
-import { DraftDispatchUnknown, DraftScopeNotDispatched } from '../new-game/draft-assistant.js';
+import { scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
-import { clearPendingDispatch, markPendingDispatch } from './pending-dispatch.js';
+import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { AdmissionRefused } from '../jobs/admission.js';
@@ -28,9 +27,6 @@ import { isEnergyProbe } from '../qa/energy-probe.js';
 import { allowScopeStart } from '../scope/rate-limit.js';
 import { sizeClassRow } from '../budget/estimate.js';
 import { getBudgetSettings } from '../budget/settings.js';
-import { allowanceRemaining, platformRemaining } from '../budget/allowance.js';
-import { energySource } from '../energy/source.js';
-import { energyBlock } from '../energy/view.js';
 
 export const prefix = '/api/v1/game-drafts';
 
@@ -56,12 +52,10 @@ const routes = new Hono<ApiBindings>()
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
     const body = await parseBody(c, createBody);
     const deps = c.get('deps');
-    const assistant = deps.registry.draftScopeAssistant;
-    if (!assistant) throw new HttpError(503, 'draft_scope_unavailable');
-    let draft: ReturnType<typeof gameDrafts.create>;
-    let hardCapMicroUsd: number;
+    if (!deps.draftConversation) throw new HttpError(503, 'draft_scope_unavailable');
+    let opened: { draft: ReturnType<typeof gameDrafts.create>; chargeId: string };
     try {
-      ({ draft, hardCapMicroUsd } = deps.sqlite
+      opened = deps.sqlite
         .transaction(() => {
           const now = new Date();
           const weekly = weeklyJobs(deps.db, principal.userId, now, deps.config.resetZoneDefault);
@@ -83,31 +77,7 @@ const routes = new Hono<ApiBindings>()
           };
           const settings = getBudgetSettings(deps.db, defaults);
           const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
-          const allowance = allowanceRemaining({
-            db: deps.db,
-            userId: principal.userId,
-            now,
-            defaults,
-          });
-          const remaining = Math.min(allowance.remainingMicroUsd, platformRemaining(deps.db, now, defaults));
-          if (!Number.isSafeInteger(cap) || cap <= 0 || cap > remaining) {
-            throw new AdmissionRefused({
-              error: 'allowance_exceeded',
-              remainingMicroUsd: remaining,
-              resetsAt: allowance.resetsAt,
-              offers: ['ask_admin'],
-            });
-          }
-          const block = energyBlock(energySource({ db: deps.db, zone: defaults.resetZone }).snapshot(now), cap);
-          if (block) {
-            throw new AdmissionRefused({
-              error: 'energy_limit_reached',
-              remainingMicroUsd: 0,
-              resetsAt: block.resetsAt,
-              offers: ['ask_admin'],
-              window: block.window,
-            });
-          }
+          requireDraftTurnAllowance(deps, principal.userId, now, cap);
           const created = gameDrafts.create(deps.db, {
             creatorId: principal.userId,
             choices: body.choices,
@@ -119,71 +89,20 @@ const routes = new Hono<ApiBindings>()
               userId: principal.userId,
               capMicroUsd: cap,
               startedAt: now.toISOString(),
+              legacyAccounting: false,
             })
             .run();
-          return { draft: created, hardCapMicroUsd: cap };
+          return { draft: created, chargeId: recordDraftTurn(deps, created.id, now) };
         })
-        .immediate());
+        .immediate();
     } catch (error) {
       if (error instanceof AdmissionRefused) return c.json(refusalView(budgetAudience(c), error.body), 402);
       throw error;
     }
-    const repo = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`;
-    return withJobDispatchLock(`draft:${draft.id}`, async () => {
-      if (!gameDrafts.attachTicket(deps.db, draft.id, repo, null)) throw new HttpError(409, 'draft_not_open');
-      markPendingDispatch(deps.db, draft.id, repo);
-      try {
-        const ticket = await assistant.create({
-          draftId: draft.id,
-          choices: body.choices,
-          hardCapMicroUsd,
-          ...(isCommandOwner(deps, principal) ? { offerQuickReplies: true } : {}),
-          beforeDispatch: () => markPendingDispatch(deps.db, draft.id, repo, undefined, true),
-        });
-        if (!gameDrafts.attachTicket(deps.db, draft.id, ticket.repo, Number(ticket.ticket))) {
-          throw new DraftDispatchUnknown(ticket.ticket, new Error('draft_scope_attach_failed'));
-        }
-        clearPendingDispatch(deps.db, draft.id);
-        return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
-      } catch (error) {
-        if (error instanceof DraftDispatchUnknown) markPendingDispatch(deps.db, draft.id, repo, error.ticket, true);
-        let closed = error instanceof DraftScopeNotDispatched;
-        try {
-          if (!closed) {
-            await assistant.close({
-              repo,
-              draftId: draft.id,
-              ...(error instanceof DraftDispatchUnknown ? { ticket: error.ticket } : {}),
-            });
-            closed = true;
-          }
-        } catch (closeError) {
-          deps.log({ event: 'draft-scope-orphan-close-failed', draftId: draft.id, error: (closeError as Error).name });
-        }
-        if (closed) {
-          clearPendingDispatch(deps.db, draft.id);
-          if (error instanceof DraftScopeNotDispatched) {
-            deps.db.delete(schema.draftBudget).where(eq(schema.draftBudget.draftId, draft.id)).run();
-          } else {
-            deps.db
-              .update(schema.draftBudget)
-              .set({ settledAt: new Date().toISOString() })
-              .where(eq(schema.draftBudget.draftId, draft.id))
-              .run();
-          }
-          gameDrafts.delete(deps.db, draft.id);
-        }
-        const cause = (error as Error).cause;
-        deps.log({
-          event: 'draft-scope-create-failed',
-          draftId: draft.id,
-          error: (error as Error).name,
-          reason: (error as Error).message.slice(0, 200),
-          ...(cause instanceof Error ? { cause: cause.name, causeReason: cause.message.slice(0, 200) } : {}),
-        });
-        throw new HttpError(503, 'draft_scope_unavailable');
-      }
-    });
+    // The talk step is a ticketless conversation (#3435): no aiur, no ticket, no game until Finish.
+    const { draft, chargeId } = opened;
+    void scheduleDraftTurn(deps, draft.id, chargeId);
+    return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
   })
   .get('/:id', async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -266,6 +185,8 @@ const routes = new Hono<ApiBindings>()
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {
       if (draft.gameId !== gameId) throw new HttpError(409, 'draft_not_ready');
     }
+    // An older ticketed draft's worker runs until expiry, which settles it; a ticketless one settles here.
+    settleDraftReservation(deps.db, draft);
     return c.json({ draftId: draft.id, gameId });
   })
   .post('/:id/complete', async (c) => {

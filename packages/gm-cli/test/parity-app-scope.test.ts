@@ -96,10 +96,15 @@ it('selects the real app screen when its canvas, offline resources or visible ap
     'apps/web/public/brand/gm.webp',
     'apps/web/index.html',
     'apps/web/src/main.tsx',
+    'docs/design/ux-canvas/project/NgLogo.dc.html',
   ]) {
     const before = git('rev-parse', 'HEAD');
     commit({ [path]: 'changed' });
-    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out, path).toEqual(['app new-game']);
+    // Each screen owns its canvas; shared app files and offline resources select every screen that uses them.
+    const selected = (await gm(['design', 'changed', before, '--app'], { cwd: root })).out;
+    if (path.endsWith('NgLogo.dc.html')) expect(selected, path).toEqual(['app new-game-logo']);
+    else if (path.endsWith('NgGenre.dc.html')) expect(selected, path).toEqual(['app new-game']);
+    else expect(selected, path).toEqual(expect.arrayContaining(['app new-game', 'app new-game-logo']));
   }
   const before = git('rev-parse', 'HEAD');
   commit({

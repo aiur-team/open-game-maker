@@ -22,5 +22,5 @@ export async function cardGames(deps: AppDeps, headers: Headers) {
     undefined,
     headers,
   );
-  return games.map((game) => ({ ...gameResponse(game), ...media.get(game.id) }));
+  return games.map((game) => ({ ...gameResponse(game, deps.db), ...media.get(game.id) }));
 }

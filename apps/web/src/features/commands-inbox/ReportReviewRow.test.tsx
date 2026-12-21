@@ -17,7 +17,7 @@ it('distinguishes text-only reports by their own descriptions', () => {
     opened_at: '2026-12-14T12:00:00.000Z',
     options: [
       { id: 'approve', label: 'Approve' },
-      { id: 'decline', label: 'Decline' },
+      { id: 'archive', label: 'Archive' },
     ],
     report: {
       reporter: { role: 'player' },

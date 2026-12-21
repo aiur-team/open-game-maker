@@ -7,7 +7,7 @@
   /* Clears the app chrome's logo (top left) and menu orb (top right). */
   padding: 96px 16px 96px;
   color: var(--ogm-ink-ink);
-  font: 500 15px/1.45 var(--ogm-font-body);
+  font: 500 calc(15px * var(--ogm-text-scale, 1))/1.45 var(--ogm-font-body);
 }
 .ui-library-head {
   display: flex;
@@ -19,7 +19,7 @@
 .ui-library-head h1 {
   flex: 1;
   margin: 0;
-  font: 700 26px/1.1 var(--ogm-font-display);
+  font: 700 calc(26px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
 }
 .ui-library-nav {
   position: sticky;
@@ -52,7 +52,7 @@
 }
 .ui-collection > h2 {
   margin: 0 0 4px;
-  font: 700 22px/1.2 var(--ogm-font-display);
+  font: 700 calc(22px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
 }
 .ui-collection > h2 a {
   color: inherit;
@@ -80,7 +80,7 @@
 }
 .ui-entry-head h3 {
   margin: 0;
-  font: 700 17px/1.3 var(--ogm-font-body);
+  font: 700 calc(17px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
 }
 .ui-status.is-preferred {
   color: var(--ogm-ink-dark);
@@ -104,7 +104,7 @@
   color: var(--ogm-ink-ink-2);
   background: var(--ogm-component-field-fill);
   font:
-    500 13px/1.4 ui-monospace,
+    500 calc(13px * var(--ogm-text-scale, 1))/1.4 ui-monospace,
     monospace;
   white-space: nowrap;
 }

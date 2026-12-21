@@ -10,7 +10,6 @@ import { route } from './route';
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
-vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 
 const handheld: DeviceSummary = {
   deviceId: 'dev_01JF0000000000000000000000',
@@ -69,6 +68,18 @@ it('links through the normal Settings route and renders both active devices with
   expect(within(list).getByText(/Last seen/)).toHaveAttribute('datetime', handheld.lastSeenAt);
   expect(within(list).getByText(/Steam Deck · Never seen/)).toBeVisible();
   expect(fetch).toHaveBeenCalledWith('/api/v1/me/devices', expect.objectContaining({ credentials: 'include' }));
+});
+
+/* Kevin 12-18 (#3359 hierarchy board): Devices lists what is paired under its own caption, even when nothing is. */
+it('shows an empty Paired section as a row under its caption', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ devices: [] })),
+  );
+  open();
+  const list = screen.getByRole('region', { name: 'Paired devices' });
+  expect(within(list).getByRole('heading', { name: 'Paired' })).toBeVisible();
+  expect((await within(list).findByText('No paired devices')).closest('.settings-row')).not.toBeNull();
 });
 
 it('renames a device inline through its owner endpoint', async () => {

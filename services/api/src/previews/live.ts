@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { DesignDocSchema } from '@ogm/contracts';
@@ -80,6 +80,18 @@ async function resolveLiveGrant(deps: AppDeps, game: GameRow, ticket: string, ho
   const live = match.root;
   const version = await liveGeneration(live);
   if (!version) throw new HttpError(404, 'live_preview_not_found');
+  // `gm live-build` swaps the `current` link in last, so the link's own time is when this generation completed.
+  const pointer = join(live, 'current');
+  const built =
+    (await readlink(pointer).catch(() => '')) === `versions/${version}` ? await lstat(pointer).catch(() => null) : null;
+  if (built)
+    deps.events.emit('turnaround.stage', {
+      repo,
+      ticket: Number(ticket),
+      stage: 'live_ready',
+      at: built.mtime.toISOString(),
+      ref: version,
+    });
   return { match, live, version, secret };
 }
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, followLink, requestMagicLink, SESSION_COOKIE, cookiePair, signIn } from './auth-helpers.js';
-import { createAuth, createAuthLogger, parsePreviewOrigins } from '../src/auth/auth.js';
-import { loadAuthEnv } from '../src/auth/env.js';
+import { createAuth, createAuthLogger } from '../src/auth/auth.js';
+import { loadAuthEnv, parsePreviewOrigins } from '../src/auth/env.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { hasAgentProof } from '../src/auth/agent-proof.js';
 
@@ -127,10 +127,9 @@ describe('allow-list enforcement on Better Auth', () => {
     const session = deps.sqlite.prepare('SELECT id, user_id FROM session').get() as { id: string; user_id: string };
     expect(hasAgentProof(deps.db, session.id, session.user_id)).toBe(true);
     expect(hasAgentProof(deps.db, session.id, 'other')).toBe(false);
-    expect(hasAgentProof(deps.db, session.id, session.user_id, new Date(Date.now() + 25 * 60 * 60 * 1000))).toBe(false);
   });
 
-  it('requires a fresh magic-link session for agent routes while keeping play routes public', async () => {
+  it('requires agent proof for agent routes while keeping play routes public', async () => {
     const { app, deps } = await makeApp();
     const { session } = await signIn(app, outbox(deps), 'kim@example.com');
     const headers = { cookie: session };

@@ -36,6 +36,7 @@ import { isPictureReview, PictureReview } from './PictureReview';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
+import { choiceLabel } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
 // The short link the Executor pushes to the creator (#591): `/<slug>/review/<n>`, the game's slug and the Command's
@@ -63,12 +64,7 @@ export function ShortReviewScreen() {
   }
   if (number === undefined)
     return (
-      <ReviewList
-        key={JSON.stringify([session?.user.id, session?.session?.id])}
-        gameId={link.data.id}
-        slug={current}
-        title={link.data.title}
-      />
+      <ReviewList key={JSON.stringify([session?.user.id, session?.session?.id])} gameId={link.data.id} slug={current} />
     );
   // Keyed by the review so a deck's local view (its swipe, its open viewer) starts fresh; the votes themselves are
   // drafts kept per question, so moving between reviews never loses them or carries them across.
@@ -96,11 +92,23 @@ function numbered(commands: readonly GameCommand[]): GameCommand[] {
 
 // The glossy review surface: the games screen's drifting glows behind glass, with the app's own header for
 // getting around.
-function ReviewFrame({ head, children }: { head?: ReactNode; children?: ReactNode }) {
+function ReviewFrame({
+  head,
+  headClass,
+  glow,
+  children,
+}: {
+  head?: ReactNode;
+  headClass?: string;
+  glow?: 'studio' | 'canvas';
+  children?: ReactNode;
+}) {
   return (
     <div className="review-screen">
-      <GlowBackdrop presentation={head ? 'studio' : 'canvas'} />
-      {head && <GlassPinnedNav className="review-screen-head">{head}</GlassPinnedNav>}
+      <GlowBackdrop presentation={glow ?? (head ? 'studio' : 'canvas')} />
+      {head && (
+        <GlassPinnedNav className={['review-screen-head', headClass].filter(Boolean).join(' ')}>{head}</GlassPinnedNav>
+      )}
       {children}
     </div>
   );
@@ -108,26 +116,28 @@ function ReviewFrame({ head, children }: { head?: ReactNode; children?: ReactNod
 
 function CloseButton({ onClose }: { onClose(): void }) {
   return (
-    <GlassOrb className="review-screen-close" onClick={onClose} aria-label="Close">
-      <Icon name="close" />
+    <GlassOrb className="review-screen-close" material="canvas" onClick={onClose} aria-label="Close">
+      <Icon name="canvasClose" size={18} />
     </GlassOrb>
   );
 }
 
 // The game's inbox on its own screen: every open question as a row. The X goes back to the game.
-function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; title: string }) {
+function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
   const navigate = useNavigate();
   const { data: session } = useSession();
-  const { commands, isPending } = useGameCommands(gameId);
+  const { commands, isPending, isError, accessDenied, refetch } = useGameCommands(gameId);
   useServerDrafts(gameId);
   const rows = numbered(commands);
   const previews = usePreviews(gameId);
   const rounds = useReviewRounds(gameId);
   return (
     <ReviewFrame
+      headClass="review-screen-list-head"
+      glow="canvas"
       head={
         <>
-          <h1>{title}</h1>
+          <h1>Reviews</h1>
           <CloseButton onClose={() => navigate(`/all?spotlight=${encodeURIComponent(gameId)}`)} />
         </>
       }
@@ -150,8 +160,15 @@ function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; tit
             Previews could not be loaded.
           </p>
         ) : null}
+        {isError && !accessDenied && rows.length === 0 ? (
+          <div className="review-screen-state">
+            <p role="alert">Reviews could not be loaded.</p>
+            <GlassButton onClick={() => void refetch()}>Retry</GlassButton>
+          </div>
+        ) : null}
         {rows.length > 0 ? (
           <ReviewRows
+            canvas
             commands={rows}
             hrefOf={(command) => reviewPath(slug, command.review_number!)}
             actions={(command) =>
@@ -166,10 +183,15 @@ function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; tit
               )
             }
           />
-        ) : isPending || previews.isPending || previews.isError || rounds.isPending || rounds.isError ? null : (previews
-            .data?.previews.length ?? 0) === 0 && (rounds.data?.rounds?.length ?? 0) === 0 ? (
+        ) : isPending ||
+          (isError && !accessDenied) ||
+          previews.isPending ||
+          previews.isError ||
+          rounds.isPending ||
+          rounds.isError ? null : (previews.data?.previews.length ?? 0) === 0 &&
+          (rounds.data?.rounds?.length ?? 0) === 0 ? (
           <p className="review-screen-state" role="status">
-            That review is not open. It may already be answered.
+            No reviews right now.
           </p>
         ) : null}
       </div>
@@ -335,6 +357,7 @@ function ReviewScreen({
   }
 
   const answered = accessDenied ? undefined : (command ?? seen);
+  const displayedChoice = currentChoice || storedChoice;
   // While a change is open the earlier answer is still on record, but the deck is what the creator is answering.
   if (
     ((saved && saved === activeVersion.current) || spokenSave || (sentBefore && correcting === 0)) &&
@@ -351,7 +374,7 @@ function ReviewScreen({
         }
       >
         <div className="review-screen-body review-screen-steps">
-          {(currentChoice || storedChoice) && <GlassStatus tone="done">{currentChoice || storedChoice}</GlassStatus>}
+          {displayedChoice && <GlassStatus tone="done">{choiceLabel(displayedChoice)}</GlassStatus>}
           {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}
@@ -384,14 +407,14 @@ function ReviewScreen({
           </>
         }
       >
-        {isError ? (
+        {isError && !accessDenied ? (
           <div className="review-screen-state">
             <p role="alert">The review could not be loaded.</p>
             <GlassButton onClick={() => void refetch()}>Retry</GlassButton>
           </div>
         ) : (
           <p className="review-screen-state" role="status">
-            {isPending ? 'Loading the review…' : 'That review is not open. It may already be answered.'}
+            {isPending ? 'Loading the review…' : 'Nothing to review here.'}
           </p>
         )}
       </ReviewFrame>

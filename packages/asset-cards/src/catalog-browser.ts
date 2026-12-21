@@ -84,8 +84,8 @@ function audioPath(asset: CatalogAsset, pack: BrowserNode): BrowserNode[] {
 }
 
 /** A card's ancestry comes from the resolved intake card and the curated compatibility sets. */
-export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): BrowserNode[] {
-  const prior = cache.get(asset);
+export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string, cachePath = true): BrowserNode[] {
+  const prior = cachePath ? cache.get(asset) : undefined;
   if (prior) return prior;
   const pack = node(asset.pack.id, asset.pack.title);
   let path: BrowserNode[];
@@ -105,7 +105,7 @@ export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): 
       path = [animation, look, family, category];
     } else path = [visual, look, family, visualCategory(asset)];
   }
-  cache.set(asset, path);
+  if (cachePath) cache.set(asset, path);
   return path;
 }
 
@@ -117,17 +117,28 @@ export function browserViews(asset: CatalogAsset): readonly string[] {
 /** Keep saved pack paths working when curation moves a pack into a set. */
 export function browserPathForQuery(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): BrowserNode[] {
   const path = catalogBrowserPath(asset, inheritedSet);
-  const [branch, look, group] = path;
   const [requestedBranch, requestedLook, requestedGroup] = query.path;
+  if (requestedGroup !== asset.pack.id || requestedBranch !== path[0]?.id) return path;
+  return packPathForLook(asset, path, requestedLook);
+}
+
+function packPathForLook(asset: CatalogAsset, path: BrowserNode[], requestedLook: string | undefined): BrowserNode[] {
+  const [branch, look, group] = path;
   const pack = asset.pack;
-  if (requestedGroup !== pack.id || requestedBranch !== branch?.id || (branch !== visual && branch !== animation))
-    return path;
+  if (branch !== visual && branch !== animation) return path;
   const canonicalLook = look?.id === requestedLook;
   if (canonicalLook && (group?.id === pack.id || styles.has(pack.id))) return path;
   const aliasLook = canonicalLook ? look : unclassifiedLook(asset);
   return aliasLook?.id === requestedLook && aliasLook
     ? [branch, aliasLook, node(pack.id, pack.title), ...path.slice(3)]
     : path;
+}
+
+/** Third-level summaries also need the rows reachable through a legacy pack bookmark. */
+export function browserPackAliases(asset: CatalogAsset, path: BrowserNode[]): BrowserNode[][] {
+  if (path[0] !== visual && path[0] !== animation) return [];
+  const looks = new Set([path[1]?.id, unclassifiedLook(asset).id]);
+  return [...looks].map((look) => packPathForLook(asset, path, look)).filter((alias) => alias !== path);
 }
 
 export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {

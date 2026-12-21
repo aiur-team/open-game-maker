@@ -31,7 +31,7 @@ import { energyBlock } from '../energy/view.js';
 import { guardExternalIntegration } from '../external-games/admission.js';
 import type { AppEvents } from '../app/events.js';
 import { acceptedFor } from './repo.js';
-import { creatorHoldsSlot } from './creator-slot.js';
+import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
 
@@ -219,7 +219,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
       const targetAt = request.start === 'at_reset' ? resetAt : now;
       if (request.kind === 'new_game' && actor.platformRole === 'none' && deps.newGameDailyLimit !== undefined) {
         const daily = newGameDailyUsage(deps.db, actor.userId, targetAt, settings.resetZone);
-        if (!daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
+        if (!game.test && !daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
           refusal('energy_limit_reached', 0, daily.resetsAt, ['ask_admin'], 'day');
       }
       if (!deps.plannerChild) {
@@ -290,7 +290,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           and(
             eq(schema.jobs.creatorId, actor.userId),
             eq(schema.jobs.slot, slot),
-            eq(schema.jobs.state, 'queued'),
+            runnableQueue(deps.db),
             or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString())),
           ),
         )

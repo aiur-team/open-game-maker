@@ -4,7 +4,7 @@
    panel (large cover above the details), or on a phone the opened game fills the screen, details in a thin left
    column. Cards carry the .glass-controls rim (ticket 1578) and a soft drop shadow. */
 .games-screen {
-  --bar: calc(var(--safe-t) + 72px);
+  --bar: calc(var(--safe-t) + 64px);
   --peek: 72px;
   --gap: 14px;
   --pad: 14px;
@@ -102,7 +102,7 @@
   max-width: 100%;
   margin: 0;
   color: var(--ink);
-  font: 700 30px/1 var(--display);
+  font: 700 calc(30px * var(--ogm-text-scale, 1))/1 var(--display);
   text-align: center;
   text-shadow: 0 3px 14px var(--shadow-color-strong);
   white-space: normal;
@@ -129,7 +129,7 @@
   border-radius: 12px;
   background: var(--purple-b);
   color: var(--dark);
-  font: 800 12px/1 var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -247,15 +247,15 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink);
-  font: 700 24px/1.1 var(--display);
+  font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .games-screen .games-detail-meta {
   margin: -6px 0 0;
-  color: var(--muted);
-  font: 700 13px/1.2 var(--body);
+  color: var(--ogm-ink-muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -264,7 +264,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink-2);
-  font: 600 14px/1.4 var(--body);
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.4 var(--body);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -298,7 +298,7 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--tag-color) 16%, var(--games-tag-fill));
   color: var(--ink-2);
-  font: 700 12px/1 var(--body);
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
 }
 
@@ -314,20 +314,13 @@
   height: 100%;
 }
 
-/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
   --minimum-action-size: 50px;
   --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--action-size));
-  justify-content: start;
+  --ogm-pill-lg: var(--action-size);
+  --ogm-orb-md: var(--action-size);
+  display: flex;
   gap: 10px;
-}
-
-.games-screen .games-spotlight-actions > * {
-  width: 100%;
-  height: var(--action-size);
-  padding: 0;
 }
 
 .games-screen .games-edit > .icon > svg {
@@ -477,17 +470,17 @@
   }
 
   .games-screen .games-spotlight h1 {
-    font-size: 32px;
+    font-size: calc(32px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-tagline {
-    font-size: 16px;
+    font-size: calc(16px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-detail-tags li {
     min-height: 32px;
     padding: 0 12px 0 9px;
-    font-size: 14px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-spotlight-actions {
@@ -535,10 +528,12 @@
     flex: none;
     justify-content: safe center;
     width: var(--column);
-    /* Keep scrolled content between the GM logo and the pinned chat. */
-    margin-top: var(--bar);
-    margin-bottom: var(--executor-chat-clearance, 0px);
-    padding: 0 16px calc(14px + var(--safe-b)) calc(16px + var(--safe-l));
+    /* Keep scrolled content between the GM logo and the pinned chat, centred on the screen as on the board
+       (GamesLandscape.dc.html:84), stepping to 64px above 540px tall, where the logo grows from 34px to 52px. */
+    --open-bar: calc(var(--safe-t) + 56px + clamp(0px, (100vh - 540px) * 100, 8px));
+    margin-top: var(--open-bar);
+    margin-bottom: max(var(--open-bar), var(--executor-chat-clearance, 0px));
+    padding: 0 16px var(--safe-b) calc(16px + var(--safe-l));
   }
 
   .games-screen.is-open .games-close {
@@ -553,18 +548,23 @@
 
   .games-screen .games-spotlight h1 {
     display: -webkit-box;
-    font-size: 22px;
+    font-size: calc(22px * var(--ogm-text-scale, 1));
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 
   .games-screen .games-tagline {
-    font-size: 13px;
+    font-size: calc(13px * var(--ogm-text-scale, 1));
   }
 
   .games-screen .games-spotlight-actions {
     --minimum-action-size: 46px;
+    /* Play and both circles always fit the column: they shrink together before Play gets narrower than a circle. */
+    --action-size: min(
+      max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1))),
+      calc((var(--column) - 48px - var(--safe-l)) / 3)
+    );
     gap: 8px;
   }
 }

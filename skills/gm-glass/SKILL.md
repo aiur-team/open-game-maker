@@ -7,6 +7,8 @@ description: Load when changing the Open Game Maker web app itself (apps/web): s
 
 ## Source of truth
 
+The screen's board in `docs/design/ux-canvas/project/` (the ticket's `Design:` line) wins over everything below; port
+it by copying its code and pass the full-screen compare ([design-port.md](../gm-core/references/design-port.md)).
 Open `prototypes/ogm-glass/index.html` (serve the repo root with `python3 -m http.server 8000 --bind 127.0.0.1`, stop it
 when done) and inspect the artboard of the screen you change, at 390×844, 844×390 and desktop. Read
 `docs/design/ogm-glass/README.md` (navigation principles), `tokens.json`, `components.md`, `screens.md` and `glass.css`
@@ -53,6 +55,9 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - On-screen game controls are the host overlay and always icons (preferences `controller-icons`, `controller-layer`).
 - No buttons, toggles, badges or accessible labels for AI-generated assets in app screens (preferences
   `ai-asset-controls`, `ai-asset-markers`, 2026-12-01); the metadata still records it.
+- No licence label on asset tiles or rows (catalogue, editor drawer, picks, New Game assets, sound rows, review and
+  selection windows; preference `asset-licence-labels`, 2026-12-20). The licence stays in the asset data and in its
+  detail preview.
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in
   `components/glass/circle-button.css`) with an SVG icon, never a text glyph or a per-icon nudge. Off-centre artwork is
   fixed in its icon set; `vitest run e2e/icon-centring.test.ts` in `apps/web` fails past 1 px at 1x or 2x.
@@ -75,7 +80,8 @@ carries it to the canvas and the export. Building from an exported design is [gm
 Capture the changed screen at 390×844, 844×390, 820×1180, 1180×820 and desktop with the app's Playwright setup, and put
 each capture beside its artboard at the same size; any visible deviation is a defect. Record the side-by-side images and
 the deviations you fixed under `## Local tests`. For a registered app screen, `gm design app-build` followed by
-`gm design parity --app --screen <id>` adds an advisory comparison; see `apps/web/design-parity/README.md`.
+`gm design parity --app --screen <id>` adds a comparison; see `apps/web/design-parity/README.md`. A board port must
+pass `gm design compare` ([design-port.md](../gm-core/references/design-port.md)).
 Check keyboard focus order and a visible focus style on every new control, and that it works with a controller
 (confirm/back, on-screen text entry without a physical keyboard; spec v0.4). When a real device or build is unavailable,
 record the exact post-deploy check instead of claiming it ran. App deploys are capped (Netlify, once an hour, never

@@ -55,8 +55,11 @@ export async function healthIdentity(): Promise<string> {
   const apiPort = process.env.OGM_API_PORT || readEnv('api.env').OGM_API_PORT;
   if (!apiPort || !/^\d{1,5}$/u.test(apiPort) || Number(apiPort) < 1 || Number(apiPort) > 65535)
     throw new Error('API port unavailable');
-  const request = (url: string) =>
+  const once = (url: string) =>
     fetch(url, { redirect: 'error', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(10_000) });
+  // A browser run blocks this process for minutes; a pooled keep-alive socket the server closed meanwhile fails once
+  // ("other side closed"), and a second request opens a new one.
+  const request = (url: string) => once(url).catch(() => once(url));
   const [app, host, api] = await Promise.all([
     request(`${origin}/ogm-build.json`),
     request(`http://127.0.0.1:${port}/healthz`),

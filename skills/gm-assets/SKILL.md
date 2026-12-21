@@ -44,13 +44,21 @@ as gm-level-design spells it out (`references/dressing.md`: ground transitions, 
 ## Record what the game uses
 
 Use permitted assets from the library. The moment the game's code names an asset, record it: `gm assets use <id>` (an asset you
-made: `gm assets register <path> --made-by-agent`). That writes the game's asset list (`assets.lock.json`: id, licence, set) and its
+made: `gm assets register <path> --receipt <receipt.json>`, below). That writes the game's asset list (`assets.lock.json`: id, licence, set) and its
 credits; the build ships only listed assets and fails naming any id the code uses that the list lacks. Before a
 release, run `gm assets unused` (entries the code no longer names) and say in your report why each one stays. Before
 swapping or dropping an asset, `gm assets used-in <id>` lists every file and line that names it.
 Owned packs work privately, even without redistribution ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)); never ask about licences. Keep packs on host, not in repos; never export restricted ones.
 Small game-owned files may be vendored: follow the [policy and inventory steps](references/game-owned-assets.md). Skip Pixel Art Atlas rows: `gm assets use` copies them.
-Use `--from <id>` per source when registering derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
+Record an asset you made with a provenance receipt (`ogm.asset-provenance/1`, written when the bytes are made): kind
+(generated, derivative, composition, hand-built), producing tool or skill, `ai_generated` and model, prompt status with an
+opaque ref (never the prompt text), output path and SHA-256, and every input with its role (`contributing` or
+`reference`), card or lock id, pin and card member path. Set `lineage: unresolved` when a material input is unknown.
+See the [receipt examples](references/provenance-receipt.md). Check it with `--dry-run`, then register; add `--vendored` for a small, freely redistributable file the game keeps in its
+repo. Originals default to MIT and stay private; derivatives inherit their sources' licence and limits; an unresolved
+record is placeholder-only until its evidence is found. Run `gm assets inventory` after registering library-derived files.
+To offer an approved one to other games, [catalogue it](references/provenance-receipt.md#catalogue-an-approved-asset-for-other-games) with `gm assets promote`.
+The older `--made-by-agent --from <id>` form still works for legacy derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
 
 ## Show a lineup
 

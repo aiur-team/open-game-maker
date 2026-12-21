@@ -7,12 +7,18 @@ import type {
   EnergyPreference,
   EnergyView,
   EnergyWindowName,
+  ResourceAdminContexts,
+  ResourceContexts,
 } from '@ogm/contracts/browser';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 
-export const energyKeys = { view: () => ['energy'] as const, admin: () => ['energy', 'admin'] as const };
+export const energyKeys = {
+  view: () => ['energy'] as const,
+  admin: () => ['energy', 'admin'] as const,
+  resources: (context: 'games' | 'admin') => ['energy', 'resources', context] as const,
+};
 
 const REFRESH_MS = 60_000;
 
@@ -29,6 +35,24 @@ export function useEnergyAdmin() {
   return useQuery({
     queryKey: energyKeys.admin(),
     queryFn: () => api<EnergyAdminView>('/energy/admin'),
+    retry: false,
+  });
+}
+
+// Resources by context (#3050): the games the viewer edits, or every player and asset use for an admin.
+export function useResourceContexts() {
+  return useQuery({
+    queryKey: energyKeys.resources('games'),
+    queryFn: () => api<ResourceContexts>('/energy/resources'),
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+export function useResourceAdminContexts() {
+  return useQuery({
+    queryKey: energyKeys.resources('admin'),
+    queryFn: () => api<ResourceAdminContexts>('/energy/resources/admin'),
+    refetchInterval: REFRESH_MS,
     retry: false,
   });
 }

@@ -1,0 +1,172 @@
+/* Account screen: docs/design/ux-canvas/project/Account.dc.html lines 15-43 with glass.css .pane, .sec, .row, .tag,
+   .seg and .btn.sm, adapted to the library components, under the shared settings header. */
+.account-screen {
+  --ogm-glass-gloss: var(--access-art-1);
+}
+/* The board draws these with a plain border, not the library rim (Kevin 12-17: copy the board exactly). */
+.account-screen :is(.ogm-glass-orb, .ogm-glass-button).ogm-size-sm::after {
+  content: none;
+}
+.account-screen .ogm-glass-button.ogm-size-sm {
+  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
+  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+.account-screen .ogm-glass-segmented > button {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.account-screen .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+}
+.account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  /* Fills the screen below the header so Sign out sits at the bottom, as on the board. */
+  min-height: calc(100svh - var(--safe-t, 0px) - 80px - max(14px, var(--safe-b, 0px)));
+}
+/* The board's body inset is 14px at the bottom; the page's own bottom padding matches, so Account does not scroll. */
+.settings-glass:has(.account-body) {
+  padding-bottom: max(14px, var(--safe-b, 0px));
+}
+.account-profile {
+  --ogm-component-rim: var(--access-pane-edge);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+.account-avatar {
+  display: grid;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-component-account-avatar-fill);
+  font: 700 calc(24px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
+}
+.account-grow {
+  flex: 1;
+  min-width: 0;
+}
+.account-h3,
+.account-name .ogm-glass-input {
+  margin: 0;
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-name .ogm-glass-input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ogm-ink-ink);
+  text-overflow: ellipsis;
+}
+.account-sub {
+  color: var(--ogm-ink-muted);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+.account-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The board's captions are body type; settings.css gives .settings-screen headings the display face. */
+.account-body .account-sec > h2 {
+  font-family: var(--body);
+}
+.account-sec > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 6px;
+}
+/* Consecutive rows in a section join into one card (glass.css .sec>.row+.row). */
+.account-sec > .ogm-glass-row:has(+ .ogm-glass-row) {
+  border-bottom-color: transparent;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.account-sec > .ogm-glass-row + .ogm-glass-row {
+  margin-top: -8px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.account-tags {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-tags .ogm-glass-tag {
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-card-fill-hi);
+}
+.account-tags .account-role-player {
+  border-color: var(--ogm-role-go);
+}
+.account-tags .account-role-creator {
+  border-color: var(--ogm-role-create);
+}
+.account-tags .account-role-admin {
+  border-color: var(--ogm-role-agents);
+}
+.account-t {
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-s {
+  overflow: hidden;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-sec > [role='alert'] {
+  padding: 0 6px;
+}
+.account-screen .icon {
+  display: block;
+  flex: none;
+}
+.account-screen .account-sign-out {
+  margin-top: auto;
+  color: var(--ogm-role-danger-ink);
+}
+/* GitHub and its New games default sit last in Sign-in (SettingsHierarchy.dc.html line 79). */
+.account-sec > a.ogm-glass-row {
+  color: inherit;
+  text-decoration: none;
+}
+.settings-visibility-label {
+  flex: 0 0 84px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+.settings-visibility {
+  flex-wrap: wrap;
+}
+.settings-visibility > .ogm-glass-segmented {
+  flex: 1 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.settings-visibility-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font: var(--ogm-component-segment-font);
+}

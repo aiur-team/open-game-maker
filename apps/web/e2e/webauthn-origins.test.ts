@@ -34,6 +34,14 @@ describe('WebAuthn related origins in the app deploy', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ origins: ['https://preview.test.example:8444'] });
   });
 
+  it('keeps passkeys off the Cloudflare Tunnel preview, which signs in by email only', async () => {
+    const { status, file } = await run(
+      'OGM_WEB_PREVIEW_ORIGIN=https://preview.test.example:8444\nOGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://preview.example.test\n',
+    );
+    expect(status).toBe(0);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ origins: ['https://preview.test.example:8444'] });
+  });
+
   it('writes nothing without a preview and refuses a value that is not a bare https origin', async () => {
     const none = await run('');
     expect(none.status).toBe(0);

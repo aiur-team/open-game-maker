@@ -101,8 +101,8 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
-      makeAdmin(email: string) {
-        deps!.sqlite.prepare("UPDATE allowed_users SET role = 'admin' WHERE email = ?").run(email);
+      setAccountRole(email: string, role: 'admin' | 'player') {
+        deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },
       configureRooms(url: string, internalSecret: string, grantSecret: string) {
         deps!.config.roomsInternalUrl = url;
@@ -128,7 +128,7 @@ export async function startBrowserSystem(
         const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
         const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
         const directory = join(deps!.config.gamesRoot, gameId, buildId);
-        mkdirSync(directory, { recursive: true });
+        mkdirSync(join(directory, 'assets'), { recursive: true });
         // Match gm publish: Vite needs a relative base when served under /g/<game>/<build>/.
         if (buildDirectory) {
           cpSync(buildDirectory, directory, { recursive: true });

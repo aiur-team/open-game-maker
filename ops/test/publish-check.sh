@@ -10,32 +10,7 @@ reject_match() { if grep -q -- "$1" "$2"; then echo "unexpected match: $1" >&2; 
 executor=$tmp/executor
 repo=$tmp/repo
 mkdir -p "$executor" "$tmp/bin" "$tmp/home/.config/ogm/env" "$tmp/home/ogm-stack/packages/gm-cli" "$tmp/data"
-cp "$root"/ops/test/fixtures/affected-games/*.sh "$executor/"
-patch --batch --fuzz=0 -p0 -d "$executor" < "$root/ops/patches/og-affected-games.patch" > /dev/null
-patch --batch --fuzz=0 -p0 -d "$executor" < "$root/ops/patches/og-publish-check.patch" > /dev/null
-cp "$root/ops/patches/og-affected-games.ts" "$executor/"
-cp "$root/ops/patches/og-release-check.sh" "$executor/"
-python3 - "$executor/og-local-ci.sh" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-p.write_text(p.read_text().replace('/tmp/og-ci-', '${TMPDIR:-/tmp}/og-ci-'))
-PY
-python3 - "$executor/og-batch.sh" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-text = p.read_text().replace('U=https://github.com/its-everdred/Open-Games', 'U="$OG_TEST_REMOTE"')
-text = text.replace('rm -rf "$T" /tmp/og-ci-"$ID"-*', 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$T"')
-text = text.replace('/tmp/og-batch-', '${TMPDIR:-/tmp}/og-batch-').replace('/tmp/og-ci-', '${TMPDIR:-/tmp}/og-ci-')
-p.write_text(text)
-PY
-python3 - "$executor/og-merge.sh" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-p.write_text(p.read_text().replace('U=https://github.com/its-everdred/Open-Games', 'U="$OG_TEST_REMOTE"'))
-PY
+source "$root/ops/test/fixtures/publish-check/prepare.sh"
 ln -s "$root/packages/gm-cli/dist" "$tmp/home/ogm-stack/packages/gm-cli/dist"
 ln -s "$root/packages/gm-cli/node_modules" "$tmp/home/ogm-stack/packages/gm-cli/node_modules"
 printf 'OGM_BLOB_ROOT=%s\n' "$tmp/blobs" > "$tmp/home/.config/ogm/env/games.env"
@@ -45,14 +20,14 @@ printf '' > "$tmp/data/blocklist.txt"
 python3 - "$tmp/data/ogm.sqlite3" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
-    db.execute('CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT)')
+    db.execute("CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private')")
     db.execute('CREATE TABLE user (name TEXT, email TEXT)')
     db.execute('CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT NOT NULL)')
     db.execute('CREATE TABLE qa_users (email TEXT PRIMARY KEY REFERENCES allowed_users(email))')
-    db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private')")
-    db.execute("INSERT INTO games VALUES ('g_blobs', 'blobs', 'games/blobs', NULL, NULL, 'private')")
+    db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private', 'private')")
+    db.execute("INSERT INTO games VALUES ('g_blobs', 'blobs', 'games/blobs', NULL, NULL, 'private', 'private')")
 PY
 cat > "$tmp/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
@@ -113,6 +88,7 @@ case "$1 $2" in
     if [ -z "$head" ] && [ -n "${OG_TEST_REMOTE:-}" ]; then head=$(git --git-dir "$OG_TEST_REMOTE" rev-parse "refs/pull/$3/head"); fi
     if [[ "$*" == *'--json state,headRefOid'* ]]; then printf '%s\t%s\n' "${PR_STATE:-OPEN}" "$head"
     elif [[ "$*" == *'--json state,headRefName,headRefOid'* ]]; then printf '%s\taiur/88\t%s\n' "${PR_STATE:-OPEN}" "$head"
+    elif [[ "$*" == *'--json state,mergedAt'* ]]; then printf 'OPEN null\n'
     else echo "$head"; fi ;;
   'pr merge')
     [ "${FAIL_MERGE_PR:-}" != "$3" ] || exit 1
@@ -146,9 +122,10 @@ if VISIBILITY=invalid "$executor/og-release-check.sh" --visibility > /dev/null; 
 if "$executor/og-release-check.sh" --selection "$tmp/missing-selection" > /dev/null 2>&1; then exit 1; fi
 if printf '0\n../bad\n' | "$executor/og-release-check.sh" --selection - > /dev/null; then exit 1; fi
 
-# The actual CLI's legacy verdict reaches the preflight as a visible warning, not a retry.
+# The actual CLI's legacy rights refusal stops the preflight instead of passing as a warning.
 legacy_repo="$tmp/legacy-repo"
 mkdir -p "$legacy_repo/games/blobs/assets"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$legacy_repo/games/blobs/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$legacy_repo/games/blobs/assets.lock.json"
 dd if=/dev/zero of="$legacy_repo/games/blobs/assets/mock.png" bs=1024 count=33 status=none
 git -C "$legacy_repo" init -q -b main
@@ -156,14 +133,15 @@ git -C "$legacy_repo" remote add origin https://github.com/its-everdred/open-gam
 git -C "$legacy_repo" add -A
 git -C "$legacy_repo" commit -qm legacy
 legacy_sha=$(git -C "$legacy_repo" rev-parse HEAD)
-"$executor/og-release-check.sh" "$legacy_repo" "$legacy_sha" private blobs > "$tmp/legacy.log"
+legacy_rc=0
+"$executor/og-release-check.sh" "$legacy_repo" "$legacy_sha" private blobs > "$tmp/legacy.log" || legacy_rc=$?
+[ "$legacy_rc" = 1 ]
 grep -Fq 'asset bytes are not in assets.lock.json' "$tmp/legacy.log"
-grep -Fq 'https://github.com/its-everdred/open-games/issues/1961' "$tmp/legacy.log"
 
 mkdir -p "$repo/games/alpha/docs" "$repo/games/beta"
 printf '{}\n' > "$repo/package.json"
-printf '{}\n' > "$repo/games/alpha/package.json"
-printf '{}\n' > "$repo/games/beta/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/alpha/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/beta/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/alpha/assets.lock.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/beta/assets.lock.json"
 git -C "$repo" init -q -b main
@@ -178,6 +156,14 @@ clean=$(git -C "$repo" rev-parse HEAD)
 OG_CI_TREE="$repo" OG_CI_BASE="$base" "$executor/og-local-ci.sh" clean > "$tmp/clean.log" 2>&1
 grep -q '== alpha release gate' "$tmp/clean.log"
 reject_match '== beta release gate' "$tmp/clean.log"
+git -C "$repo" switch -qc removed "$clean"
+git -C "$repo" rm -qr games/alpha
+git -C "$repo" commit -qm 'remove selected game'
+rc=0
+OG_CI_TREE="$repo" OG_CI_BASE="$base" "$executor/og-local-ci.sh" removed > "$tmp/removed.log" 2>&1 || rc=$?
+[ "$rc" = 6 ]
+grep -Fq 'release commit does not contain the game folder' "$tmp/removed.log"
+git -C "$repo" switch -q main
 mkdir -p "$repo/packages/shared"
 printf 'shared\n' > "$repo/packages/shared/change.txt"
 git -C "$repo" add -A
@@ -251,7 +237,7 @@ grep -q 'tested head changed during install; retry' "$tmp/changed-head.log"
 # A singleton batch forwards the full refusal to rework and cannot merge either bad PR.
 git init -q --bare -b main "$tmp/remote.git"
 git -C "$repo" push -q "$tmp/remote.git" "$base:refs/heads/main" "$token:refs/pull/101/head" "$png:refs/pull/102/head"
-mkdir -p "$HOME/games" "$HOME/.aiur/w"
+mkdir -p "$HOME/games" "$HOME/.cache/og-ci"
 git clone -q "$tmp/remote.git" "$HOME/games/open-games"
 git -C "$HOME/games/open-games" remote set-url origin https://github.com/its-everdred/open-games.git
 export OG_TEST_REMOTE="$tmp/remote.git"
@@ -268,6 +254,14 @@ grep -Fq 'rework 88 Local CI red' "$CALLS"
 grep -Fq 'games/alpha/docs/mock.png: asset bytes are not in assets.lock.json' "$CALLS"
 reject_match '^gh pr merge ' "$CALLS"
 
+# The existing release-note guard remains authoritative before the new boundary gate.
+: > "$CALLS"
+RELEASE_NOTE_STATUS=1 OG_BATCH_ID=note "$executor/og-batch.sh" "101@$token@aiur/88" > "$tmp/batch-note.log" 2>&1
+grep -Fq 'release-note aiur/88' "$CALLS"
+grep -Fq 'release note check failed; PR blocked before merge' "$tmp/batch-note.log"
+reject_match '^gh pr merge ' "$CALLS"
+reject_match 'release gate' "$tmp/batch-note.log"
+
 # One safe prefix can merge and publish even when the next prefix is rejected.
 git -C "$repo" push -q "$tmp/remote.git" "$clean:refs/pull/301/head"
 git -C "$repo" reset --hard -q "$clean"
@@ -282,13 +276,16 @@ git -C "$repo" commit -qm success-c
 success_c=$(git -C "$repo" rev-parse HEAD)
 git -C "$repo" push -q "$tmp/remote.git" "$success_b:refs/pull/302/head" "$success_c:refs/pull/303/head"
 : > "$CALLS"
-FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bsuccess-check" OG_BATCH_ID=success \
+FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.cache/og-ci/og-ci-bsuccess-check" OG_BATCH_ID=success \
   "$executor/og-batch.sh" "301@$clean@manual/example" "302@$success_b@aiur/88" "303@$success_c@aiur/89" > "$tmp/batch-success.log" 2>&1
 grep -Fq "gh pr merge 301 --merge --match-head-commit $clean" "$CALLS"
 reject_match '^gh pr merge 302 ' "$CALLS"
 grep -Fq 'games/beta/docs/token.md: token-like string at line 1' "$CALLS"
 grep -q '^publish alpha$' "$CALLS"
 reject_match '^publish beta$' "$CALLS"
+grep -Fxq 'parity success-0 prs=301 302 303' "$CALLS"
+grep -Fxq 'approved-state alpha' "$CALLS"
+[ ! -e "$HOME/.cache/og-ci/og-ci-bsuccess-check" ]
 
 git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
 
@@ -433,10 +430,12 @@ grep -q 'candidate changed during prefix CI; retry' "$tmp/cancelled-head-red.log
 reject_match '^gh pr merge ' "$CALLS"
 reject_match '^rework ' "$CALLS"
 : > "$CALLS"
-FAKE_MERGE_SUCCESS=1 FAIL_MERGE_PR=308 FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bcancelled-check" OG_BATCH_ID=cancelled \
+FAKE_MERGE_SUCCESS=1 FAIL_MERGE_PR=308 FAKE_MERGE_WORKTREE="$HOME/.cache/og-ci/og-ci-bcancelled-check" OG_BATCH_ID=cancelled \
   "$executor/og-batch.sh" "307@$cancelled_a@manual/example" "308@$cancelled_b@aiur/89" > "$tmp/cancelled.log" 2>&1
 grep -q 'prefix affects untested games; running prefix CI' "$tmp/cancelled.log"
 grep -q '^pnpm --filter ./games/alpha --if-present run test$' "$CALLS"
+grep -Fxq 'parity cancelled-prefix-307 prs=307' "$CALLS"
+[ ! -e "$HOME/.cache/og-ci/og-ci-bcancelled-check" ]
 grep -q '^gh pr merge 307 ' "$CALLS"
 grep -q '^publish alpha$' "$CALLS"
 git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
@@ -444,7 +443,7 @@ git --git-dir "$tmp/remote.git" update-ref refs/heads/main "$base"
 # A newly added game makes a shared-change candidate require a fresh CI run.
 git -C "$repo" switch -q -c gamma-main "$base"
 mkdir -p "$repo/games/gamma"
-printf '{}\n' > "$repo/games/gamma/package.json"
+printf '{"scripts":{"build":"build","test":"test"}}\n' > "$repo/games/gamma/package.json"
 printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$repo/games/gamma/assets.lock.json"
 git -C "$repo" add -A
 git -C "$repo" commit -qm gamma-main
@@ -457,7 +456,7 @@ git -C "$repo" commit -qm shared-refresh
 shared_head=$(git -C "$repo" rev-parse HEAD)
 git -C "$repo" push -q "$tmp/remote.git" "$gamma_main:refs/heads/fixture-gamma" "$shared_head:refs/pull/306/head"
 : > "$CALLS"
-ADVANCE_MAIN_TO="$gamma_main" FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bselection-change-check" OG_BATCH_ID=selection-change \
+ADVANCE_MAIN_TO="$gamma_main" FAKE_MERGE_SUCCESS=1 FAKE_MERGE_WORKTREE="$HOME/.cache/og-ci/og-ci-bselection-change-check" OG_BATCH_ID=selection-change \
   "$executor/og-batch.sh" "306@$shared_head@manual/example" > "$tmp/selection-change.log" 2>&1
 grep -q 'prefix affects untested games; running prefix CI' "$tmp/selection-change.log"
 grep -q '^pnpm --filter ./games/gamma --if-present run test$' "$CALLS"
@@ -475,7 +474,7 @@ carried_beta=$(git -C "$repo" rev-parse HEAD)
 git -C "$repo" push -q "$tmp/remote.git" "$visibility_head:refs/pull/304/head" "$carried_beta:refs/pull/305/head"
 : > "$CALLS"
 VISIBILITY_COUNT="$tmp/carried-count" VISIBILITY_FLIP_AT=3 FAKE_MERGE_SUCCESS=1 \
-  FAKE_MERGE_WORKTREE="$HOME/.aiur/w/og-ci-bcarried-check" OG_BATCH_ID=carried \
+  FAKE_MERGE_WORKTREE="$HOME/.cache/og-ci/og-ci-bcarried-check" OG_BATCH_ID=carried \
   "$executor/og-batch.sh" "304@$visibility_head@manual/example" "305@$carried_beta@aiur/88" > "$tmp/carried.log" 2>&1
 grep -q '^gh pr merge 304 ' "$CALLS"
 grep -q 'a previously merged game no longer passes; retry' "$tmp/carried.log"

@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { sideBySide } from '@ogm/gm-verify';
@@ -10,7 +10,9 @@ import { joinMultiplayerRoom, RoomFailure } from './qa-multiplayer-room.js';
 import type { MultiplayerJourney, Pair, QaBrowser, QaContext, QaPage } from './qa-multiplayer-types.js';
 
 type Check = { name: string; ok: boolean; ms: number; detail?: string };
-type Client = { context: QaContext; page: QaPage; started: number };
+type Client = { context: QaContext; page: QaPage };
+const MATCH_VIEWPORT = { width: 960, height: 720 };
+const RECORDING_TIMEOUT_MS = 90_000;
 export type MultiplayerReport = { verdict: 'pass' | 'fail'; checks: Check[]; durationMs: number; out: string };
 
 /** Bound game-provided code so an abandoned journey cannot hold the browsers indefinitely. */
@@ -31,25 +33,22 @@ export async function withinDeadline<T>(action: Promise<T>, ms: number): Promise
 async function createClient(
   browser: QaBrowser,
   storageState: string,
-  dir: string,
   journey: MultiplayerJourney,
   errors: { count: number },
   proxy: string,
 ): Promise<Client> {
   const context = await browser.newContext({
     storageState,
-    viewport: { width: 960, height: 720 },
+    viewport: MATCH_VIEWPORT,
     serviceWorkers: 'block',
     proxy: { server: proxy, bypass: '<-loopback>' },
-    recordVideo: { dir, size: { width: 960, height: 720 } },
   });
   try {
     await withinDeadline(journey.install(context), 60_000);
-    const started = Date.now();
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     countConsoleErrors(page, errors);
-    return { context, page, started };
+    return { context, page };
   } catch (error) {
     await context.close();
     throw error;
@@ -60,54 +59,31 @@ async function finishClients(
   clients: Client[],
   dir: string,
   videoDir: string,
-  matchStarted?: number,
+  recordings?: string[],
 ): Promise<boolean> {
-  let ok = clients.length === 2 && matchStarted !== undefined;
-  const videos: string[] = [];
-  const started = Math.max(matchStarted ?? Infinity, ...clients.map((client) => client.started));
-  for (const [index, client] of clients.entries()) {
-    const video = client.page.video();
-    try {
-      if (matchStarted !== undefined) await client.page.screenshot({ path: join(dir, `player-${index + 1}.png`) });
-    } catch {
-      ok = false;
-    }
-    try {
-      await client.context.close();
-      if (!video) throw new Error('recording missing');
-      const path = resolve(await video.path());
-      if (dirname(path) !== resolve(videoDir)) throw new Error('unexpected recording path');
-      videos.push(path);
-    } catch {
-      ok = false;
-    }
-  }
+  const clip = join(dir, 'match.mp4');
   try {
-    if (!ok) throw new Error('missing capture');
-    sideBySide(
-      videos,
-      join(dir, 'match.mp4'),
-      true,
-      'ffmpeg',
-      clients.map((client) => (started - client.started) / 1000),
+    const closed = await Promise.allSettled(
+      clients.map(async ({ page, context }, index) => {
+        try {
+          if (recordings) {
+            await page.screenshot({ path: join(dir, `player-${index + 1}.png`) });
+            await withinDeadline(page.screencast.stop(), RECORDING_TIMEOUT_MS);
+          }
+        } finally {
+          await withinDeadline(context.close(), RECORDING_TIMEOUT_MS);
+        }
+      }),
     );
-    if (statSync(join(dir, 'match.mp4')).size === 0) throw new Error('empty recording');
+    if (!recordings || closed.some((client) => client.status === 'rejected')) return false;
+    sideBySide(recordings, clip, true);
+    return true;
   } catch {
-    ok = false;
+    rmSync(clip, { force: true });
+    return false;
+  } finally {
+    rmSync(videoDir, { recursive: true, force: true });
   }
-  try {
-    for (const file of readdirSync(videoDir, { withFileTypes: true })) {
-      if (!file.isFile()) {
-        ok = false;
-        continue;
-      }
-      unlinkSync(join(videoDir, file.name));
-    }
-    rmdirSync(videoDir);
-  } catch {
-    ok = false;
-  }
-  return ok;
 }
 
 /** A new private run directory prevents a failed run from being mistaken for an older pass. */
@@ -132,7 +108,7 @@ export async function qaMultiplayer(
   const checks: Check[] = [];
   const blocked = options.blocked ?? { count: 0 };
   const errors = { count: 0 };
-  let matchStarted: number | undefined;
+  let recordings: string[] | undefined;
   const check = async (name: string, action: () => Promise<void>) => {
     const at = Date.now();
     try {
@@ -151,13 +127,24 @@ export async function qaMultiplayer(
   try {
     await check('two isolated browsers', async () => {
       for (const state of options.states)
-        clients.push(await createClient(browser, state, videoDir, options.journey, errors, options.proxy));
+        clients.push(await createClient(browser, state, options.journey, errors, options.proxy));
     });
     const pages = clients.map((client) => client.page) as Pair<QaPage>;
     await check('fixed accounts, same room, ready and start', () =>
       joinMultiplayerRoom(pages, options.origin, options.slug, options.accountDomain),
     );
-    matchStarted = Date.now();
+    await check('start match recording', async () => {
+      // Start after the lobby closes so neither recording contains invite or sign-in screens.
+      const paths = pages.map((_, index) => join(videoDir, `player-${index + 1}.webm`));
+      const captures = await Promise.allSettled(
+        pages.map((page, index) =>
+          withinDeadline(page.screencast.start({ path: paths[index]!, size: MATCH_VIEWPORT }), RECORDING_TIMEOUT_MS),
+        ),
+      );
+      if (captures.some((capture) => capture.status === 'rejected'))
+        throw new RoomFailure('a browser could not start its match recording');
+      recordings = paths;
+    });
     await check('crossed attack and both end screens', async () => {
       if (!validMatchEvidence(await withinDeadline(options.journey.play(pages), 10 * 60_000)))
         throw new Error('match evidence missing');
@@ -168,7 +155,7 @@ export async function qaMultiplayer(
     const at = Date.now();
     checks.push({
       name: 'stills and side-by-side clip',
-      ok: await finishClients(clients, dir, videoDir, matchStarted),
+      ok: await finishClients(clients, dir, videoDir, recordings).catch(() => false),
       ms: Date.now() - at,
     });
     checks.push({ name: 'no console errors', ok: errors.count === 0, ms: 0 });

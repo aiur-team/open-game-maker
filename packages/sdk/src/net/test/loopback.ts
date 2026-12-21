@@ -97,8 +97,7 @@ export function createLoopbackMatch(options: LoopbackOptions): LoopbackMatch {
   const seatList = Array.from({ length: seats }, (_value, index) => index);
   const spectatorList = Array.from({ length: spectators }, (_value, index) => seats + index);
   const allSeats = [...seatList, ...spectatorList];
-  // Each seat simulates tick t at `startAt + (t + inputDelayTicks) × STEP_MS`, so a frame sent at t has arrived by
-  // the time t is stepped. That delay is the design's deadline (§3.3), reduced to what a loopback needs.
+  // Each seat simulates tick t at `startAt + (t + inputDelayTicks) × STEP_MS`, once every input for it has arrived.
   const inputDelayTicks = options.manifest.net?.inputDelayTicks ?? 3;
   const rngs = new Map<string, SeededRng>();
   const clocks = new Map<number, SeatClock>();
@@ -148,7 +147,7 @@ export function createLoopbackMatch(options: LoopbackOptions): LoopbackMatch {
 
   function enqueue(sender: number, type: string, payload: unknown): void {
     for (const recipient of allSeats) {
-      if (recipient === sender) continue;
+      if (recipient === sender || !routed(type, payload, recipient)) continue;
       const rng = pairRng(sender, recipient);
       if (lossPct > 0 && rng.next() * 100 < lossPct) continue;
       const jitter = jitterMs > 0 ? rng.next() * jitterMs : 0;
@@ -162,6 +161,13 @@ export function createLoopbackMatch(options: LoopbackOptions): LoopbackMatch {
         payload,
       });
     }
+  }
+
+  /** As the room does: a recovery request reaches only the seat that answers it. */
+  function routed(type: string, payload: unknown, recipient: number): boolean {
+    if (type !== 'net.recovery.request') return true;
+    const { scope, seat } = payload as { scope: string; seat?: number };
+    return recipient === (scope === 'shared' ? (options.primary ?? 0) : seat);
   }
 
   /** An addressed payload is meant for one recipient; a recipient only accepts the copy that names it. */
@@ -180,12 +186,8 @@ export function createLoopbackMatch(options: LoopbackOptions): LoopbackMatch {
     for (const message of due) {
       const index = queue.indexOf(message);
       if (index >= 0) queue.splice(index, 1);
-      delivered.push({
-        sender: message.sender,
-        recipient: message.recipient,
-        type: message.type,
-        payload: message.payload,
-      });
+      const { sender, recipient, type, payload } = message;
+      delivered.push({ sender, recipient, type, payload });
       if (addressedTo(message.payload, message.recipient)) {
         sniff(message.recipient, message.type, message.payload);
       }
@@ -217,15 +219,12 @@ export function createLoopbackMatch(options: LoopbackOptions): LoopbackMatch {
     entry.controller.gate(nowMs());
     if (clock.paused) return;
 
-    // Sample for the current wall tick and simulate the tick `inputDelayTicks` behind it, so this seat's frame
-    // reaches the others before they step that tick.
-    entry.controller.sampleLocal((options.input ?? defaultInput)(entry.seat, state.tick));
-
     const dueTick = state.tick - inputDelayTicks;
-    if (clock.tick >= dueTick) return;
+    if (clock.tick >= dueTick || !entry.controller.canStep(clock.tick + 1)) return;
     clock.tick += 1;
     const tick = clock.tick;
-    const frames: ActionFrame[] = [];
+    // As the runtime does: one sample per step, which the controller stamps its input delay ahead.
+    const frames = [(options.input ?? defaultInput)(entry.seat, tick + inputDelayTicks)];
     entry.controller.beforeStep(tick, frames);
     entry.game.step(tick, frames);
     entry.controller.afterStep(tick);

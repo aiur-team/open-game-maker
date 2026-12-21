@@ -37,6 +37,7 @@ it('keeps dictation available while preventing live voice from starting an untra
   );
   await waitFor(() => expect(capture).toHaveBeenCalled());
   expect(capture.mock.lastCall?.[0]).toMatchObject({
+    placeholder: 'Message the agent',
     voiceTarget: undefined,
     dictationTarget: { kind: 'edit', game_id: 'g_1' },
   });
@@ -62,4 +63,15 @@ it('keeps active integration follow-ups on the terminal-checked text path', asyn
       dictationTarget: { kind: 'edit', job_id: 'j_1' },
     }),
   );
+});
+
+it('blocks sending and live voice while the current job is still being checked', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat draft={{ gameId: 'g_1', branchId: 'main', title: 'Forest' }} awaitingAdmittedJob onBack={() => {}} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(capture.mock.lastCall?.[0]).toMatchObject({ sendDisabled: true, voiceTarget: undefined }));
 });

@@ -15,6 +15,7 @@ import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
 import './glass-segmented-touch.css';
+import './glass-board-editor.css';
 
 type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
 export function GlassSegmented({
@@ -29,6 +30,7 @@ export function GlassSegmented({
   appearance = 'default',
   spatialFocus,
   variant,
+  className,
 }: {
   label: string;
   value: string;
@@ -41,6 +43,7 @@ export function GlassSegmented({
   appearance?: 'default' | 'glossy' | 'icons' | 'touch-icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
+  className?: string;
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
@@ -51,6 +54,7 @@ export function GlassSegmented({
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
         rim === 'glass' && 'ogm-segment-glass-rim',
+        className,
       ]
         .filter(Boolean)
         .join(' ')}

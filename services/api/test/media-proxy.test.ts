@@ -51,6 +51,27 @@ it('streams game media through the configured host with a proof header and range
   expect(fetch.mock.calls[0]![1].headers.get('range')).toBe('bytes=0-3');
 });
 
+// #3356: card variants and loading music were no-store, so every open of a game downloaded them again. The browser
+// now keeps them for an hour, then asks again, so a revoked viewer is refused rather than served from the cache.
+it("lets the browser keep a complete build's media while revalidation still passes the access check", async () => {
+  const fetch = vi.fn().mockImplementation(async () => new Response('png'));
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const path = `/api/v1/artifacts/media/d/game/build/media/ogm-variants/${'a'.repeat(64)}.png`;
+  const response = await app.request(path);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
+  const tag = response.headers.get('etag')!;
+  expect(tag).toBe(`"build/media/ogm-variants/${'a'.repeat(64)}.png"`);
+
+  const unchanged = await app.request(path, { headers: { 'if-none-match': tag } });
+  expect([unchanged.status, await unchanged.text()]).toEqual([304, '']);
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  vi.mocked(authorizedGrant).mockResolvedValue(false);
+  expect((await app.request(path, { headers: { 'if-none-match': tag } })).status).toBe(404);
+});
+
 it('rejects executable paths and upstream redirects', async () => {
   const fetch = vi
     .fn()

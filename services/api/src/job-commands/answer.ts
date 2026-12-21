@@ -10,8 +10,9 @@ import { isDesignJob, latestForCommand, tryRecordDesignDecision } from '../desig
 import { reviewDecisionFields, reviewProblem } from '../reviews/review-answer.js';
 import { jobTitle, tryRecordReview } from '../reviews/store.js';
 import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
-import { correctAnswer } from './correction.js';
+import { correctAnswer, linkedFor } from './correction.js';
 import { commandRuntime } from './runtime.js';
+import { withJobRoundDelivery } from './round-delivery.js';
 
 // How an answer reached the Command: the player chose it, the player skipped the question and took the recommendation,
 // or the provisional default answered it after the wait. The source is what the decision history records as `origin`.
@@ -37,6 +38,7 @@ export type AnswerInput = {
   // anything is answered, so a client cannot name a card the Command does not have.
   review?: CommandReview;
   creatorId?: string;
+  roundPrincipalId?: string;
   // Where the player gave the answer. A spoken answer from two-way voice takes this same path, so the chat row, the
   // inbox, the decision history and aiur all hold one record whichever way the creator answered.
   channel?: 'chat' | 'voice';
@@ -128,9 +130,7 @@ async function recordAnswer(
   if (late) await notifyExecutor(deps, job.aiur?.daemonSlug, job.gameId, { kind: 'superseded', decision, previous });
 }
 
-// A review's reasons land in the game's review ledger beside the decision, once the answer is taken. A ledger write that
-// fails is logged by the recorder and must not undo the answer; #567 reads these rows to build the game's
-// design/feedback.json.
+// Retain review reasons in the game's feedback ledger without undoing an accepted answer.
 function recordReviewOf(input: AnswerInput, command: StoredCommand, optionId: string): void {
   const { review } = input;
   if (review === undefined) return;
@@ -175,7 +175,7 @@ export async function answerCommand(input: AnswerInput): Promise<AnswerOutcome> 
   await previous;
   try {
     const row = getChatRow(input.deps.sqlite, key);
-    return row ? await answerCommandLocked({ ...input, row }) : { kind: 'not_linked' };
+    return row ? await withJobRoundDelivery({ ...input, row }, answerCommandLocked) : { kind: 'not_linked' };
   } finally {
     release();
     if (answerLocks.get(key) === current) answerLocks.delete(key);
@@ -185,7 +185,7 @@ export async function answerCommand(input: AnswerInput): Promise<AnswerOutcome> 
 async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   const { deps, job, row, optionId } = input;
   const command = parseCommand(row);
-  if (command === null || command.decision_id === '' || command.version === undefined || job.aiur === null) {
+  if (command === null || command.decision_id === '' || command.version === undefined || !linkedFor(job, command)) {
     return { kind: 'not_linked' };
   }
   const draft = job.jobId.startsWith('draft:');
@@ -211,7 +211,6 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     if (standing === optionId) return { kind: 'answered', decisionId: command.decision_id, optionId };
     if (draft || command.option_id === undefined) return { kind: 'conflict', status: 'answered' };
     if (!design) {
-      const job = input.job as typeof input.job & { aiur: NonNullable<typeof input.job.aiur> };
       if (!(await correctAnswer(deps, job, row, command, optionId))) return { kind: 'client_unavailable' };
       recordReviewOf(input, command, optionId);
       return { kind: 'superseded', decisionId: command.decision_id, optionId, supersedes: null };
@@ -233,6 +232,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     };
   }
 
+  if (!job.aiur) return { kind: 'not_linked' };
   const client = await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
   if (!client) return { kind: 'client_unavailable' };
   const commandId = command.command_id ?? row.id;

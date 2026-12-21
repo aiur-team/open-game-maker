@@ -18,7 +18,7 @@ import {
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
-import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
+import { ActivityTicketChat, type ConversationTarget } from './ActivityTicketModal';
 import { parseTicketLink, ticketLinkTarget } from '../../features/worker-builds/ticket-link';
 import { BuildOrder } from '../../features/worker-builds/BuildOrder';
 import { usePastTickets } from '../../features/worker-builds/usePastTickets';
@@ -326,15 +326,8 @@ export function ActivityScreen() {
       <GlassPinnedNav className="activity-header">
         <GlassOrb
           aria-label="Back"
-          onClick={() =>
-            navigate(
-              location.state?.fromAdmin === true
-                ? '/admin'
-                : location.state?.activityBack === 'games'
-                  ? '/all'
-                  : '/settings',
-            )
-          }
+          /* Activity opens from the menu orb or the Games tracker, not Settings (#3359 hierarchy). */
+          onClick={() => navigate(location.state?.fromAdmin === true ? '/admin' : '/all')}
         >
           <Icon name="caretLeft" />
         </GlassOrb>
@@ -434,11 +427,11 @@ export function ActivityScreen() {
               scopedGames.some(
                 (game) => 'gameId' in conversation.target && game.id === conversation.target.gameId,
               )) && (
-              <TicketConversation
+              <ActivityTicketChat
                 key={`${'source' in conversation.target ? `core:${conversation.target.daemon ?? 'core'}` : conversation.target.gameId}:${conversation.target.ticket}`}
                 ticket={conversation.target}
                 creatorId={creatorId}
-                showArtifacts
+                activity={desktop ? { entries, order } : undefined}
                 initialTab={conversation.initialTab}
                 onClose={closeConversation}
               />

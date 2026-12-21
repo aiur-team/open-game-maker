@@ -1,19 +1,18 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { createLibraryInventory } from '@ogm/asset-cards';
+import { createLibraryInventory, provenanceRecordDigest } from '@ogm/asset-cards';
 import { BoundaryVerdict } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
+import { legacyPublishRightsIssue } from '../src/legacy-publish-rights.js';
 import { gm, tempDir } from './helpers.js';
 import { git } from './publish-game-fixture.js';
-
-const migration = 'https://github.com/its-everdred/open-games/issues/1961';
 
 function fixture(slug: string, repository = 'its-everdred/open-games') {
   const root = tempDir('legacy-rights-');
@@ -47,15 +46,18 @@ function fixture(slug: string, repository = 'its-everdred/open-games') {
   );
   writeFileSync(join(envDir, 'api.env'), `OGM_INSTANCE_REPO=${repository}\n`);
   writeFileSync(join(envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${data}\n`);
+  writeFileSync(join(game, 'package.json'), JSON.stringify({ scripts: { build: 'build', test: 'test' } }));
   writeFileSync(join(data, 'blocklist.txt'), '');
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec(`
-    CREATE TABLE games (slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT);
+    CREATE TABLE games (slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private');
     CREATE TABLE user (name TEXT, email TEXT);
     CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT);
     CREATE TABLE qa_users (email TEXT PRIMARY KEY);
   `);
-  db.prepare("INSERT INTO games VALUES (?, ?, NULL, NULL, 'private')").run(slug, `games/${slug}`);
+  db.prepare(
+    "INSERT INTO games (slug, github_path, github_owner, github_repo, repo_visibility) VALUES (?, ?, NULL, NULL, 'private')",
+  ).run(slug, `games/${slug}`);
   db.close();
   git(repo, 'init', '-q');
   git(repo, 'remote', 'add', 'origin', `https://github.com/${repository}.git`);
@@ -69,28 +71,25 @@ function fixture(slug: string, repository = 'its-everdred/open-games') {
       home: root,
       env: { OGM_DATA_DIR: data, ...env },
     });
-  return { root, repo, game, commit, check };
+  return { root, repo, game, data, envDir, commit, check };
 }
 
 it.each(['blobs', 'restorebound'])(
-  'reports legacy rights findings without failing only for Open Games %s',
+  'refuses the same legacy rights findings as hosted publication for Open Games %s',
   async (slug) => {
     const legacy = fixture(slug);
     legacy.commit();
     const result = await legacy.check(['--json']);
     const verdict = BoundaryVerdict.parse(JSON.parse(result.out[0]!));
-    expect(result.code).toBe(0);
+    expect(result.code).toBe(1);
     expect(verdict.allowed).toBe(false);
     expect(verdict.reasons).toContainEqual(
       expect.objectContaining({ code: 'rights', detail: 'asset inventory manifest is missing' }),
     );
-    expect(result.err).toEqual([
-      `${slug}: legacy rights allowlist applies to checks only; publishing remains blocked: ${migration}`,
-    ]);
+    expect(result.err).toEqual([]);
     const human = await legacy.check();
-    expect(human.code).toBe(0);
+    expect(human.code).toBe(1);
     expect(human.err.join('\n')).toContain('asset inventory manifest is missing');
-    expect(human.err.join('\n')).toContain(migration);
 
     const other = fixture('other');
     other.commit();
@@ -124,13 +123,14 @@ it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an
   const added = join(library, 'packs', 'uncarded', '1', 'extracted');
   mkdirSync(added, { recursive: true });
   writeFileSync(join(added, 'pack.json'), 'changed library');
+  writeFileSync(join(legacy.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${legacy.data}\nOGM_ASSETS_ROOT=${library}\n`);
 
   const result = await legacy.check(['--json'], { OGM_ASSETS_ROOT: library });
-  expect(result.code).toBe(0);
+  expect(result.code, result.err.join('\n')).toBe(1);
   expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!)).reasons).toContainEqual(
     expect.objectContaining({ code: 'rights', detail: 'asset inventory mismatch with the host library' }),
   );
-  expect(result.err.join('\n')).toContain(migration);
+  expect(result.err).toEqual([]);
 
   const { sha, request } = committedGitTree(legacy.repo, 'HEAD', 'games/');
   const gate = new RealBoundaryGate({
@@ -151,3 +151,70 @@ it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an
     expect.objectContaining({ code: 'rights', detail: 'asset inventory mismatch with the host library' }),
   );
 });
+
+it.each(['blobs', 'restorebound'])(
+  'reports an ungranted agent-made asset in %s as a legacy rights finding, but publish and the hosted gate refuse it',
+  async (slug) => {
+    const legacy = fixture(slug);
+    const bytes = 'agent-made token';
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const receipt = {
+      schema: 'ogm.asset-provenance/1' as const,
+      kind: 'generated' as const,
+      producer: { type: 'skill' as const, name: 'gm-image-mock' },
+      ai_generated: true,
+      prompt: { status: 'unavailable' as const },
+      output: { kind: 'ui' as const, path: 'art/token.png', sha256 },
+      inputs: [],
+      lineage: 'complete' as const,
+    };
+    writeFileSync(join(legacy.game, 'art', 'token.png'), bytes);
+    const lock = JSON.parse(readFileSync(join(legacy.game, 'assets.lock.json'), 'utf8'));
+    lock.assets = [
+      {
+        ...lock.assets[0],
+        id: `t3:${slug}/art/token`,
+        path: 'art/token.png',
+        sha256,
+        license: 'MIT',
+        provenance: { receipt, digest: provenanceRecordDigest(receipt), license_source: 'default', status: 'asserted' },
+      },
+    ];
+    writeFileSync(join(legacy.game, 'assets.lock.json'), JSON.stringify(lock));
+    rmSync(join(legacy.game, 'art', 'asset.txt'));
+    legacy.commit();
+    const ungranted = expect.objectContaining({
+      code: 'rights',
+      detail: expect.stringContaining(`t3:${slug}/art/token: rights grants are unavailable on this host`),
+    });
+
+    const result = await legacy.check(['--json']);
+    expect(result.code).toBe(1);
+    const verdict = BoundaryVerdict.parse(JSON.parse(result.out[0]!));
+    expect(verdict.reasons).toContainEqual(ungranted);
+    // Publish staging reads the committed snapshot under the game folder, so it looks up this game's grants.
+    expect(verdict.reasons).toContainEqual(
+      expect.objectContaining({ detail: expect.stringContaining(`provenance-grants/${slug}.json`) }),
+    );
+    // Compatibility CI reports the rights-only finding against the migration issue instead of failing.
+    expect(legacyPublishRightsIssue('its-everdred/open-games', slug, `games/${slug}`, verdict)).toBe(
+      'https://github.com/its-everdred/open-games/issues/1961',
+    );
+
+    const { sha, request } = committedGitTree(legacy.repo, 'HEAD', 'games/');
+    const gate = new RealBoundaryGate({
+      app: contextWith(request).app,
+      api: { activeRepositories: async () => [], piiTerms: async () => [] },
+      blocklist: { load: async () => new Set() },
+    });
+    const hosted = await gate.evaluate({
+      kind: 'release',
+      gameId: slug,
+      repository: { owner: 'its-everdred', name: 'open-games', visibility: 'private' },
+      sha,
+      gamePath: `games/${slug}`,
+    });
+    expect(hosted.allowed).toBe(false);
+    expect(hosted.reasons).toContainEqual(ungranted);
+  },
+);

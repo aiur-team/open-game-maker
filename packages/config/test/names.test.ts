@@ -54,4 +54,13 @@ describe('OGM_ENV_NAMES', () => {
       },
     ]);
   });
+
+  it('flags only api, rooms and shared values for Railway, never ports, paths or NUC-only names', () => {
+    const prod = OGM_ENV_NAMES.filter(({ prod }) => prod);
+
+    expect(prod.map(({ name }) => name)).toEqual(expect.arrayContaining(['OGM_SESSION_SECRET', 'OGM_WS_TOKEN_SECRET']));
+    expect(prod.every(({ unit }) => ['api', 'rooms', 'shared'].includes(unit))).toBe(true);
+    expect(prod.filter(({ kind }) => kind === 'port' || kind === 'path')).toEqual([]);
+    expect(prod.filter(({ name }) => /^(OGM_API_ROLE|OGM_\w+_INTERNAL_URL|AIUR_\w+)$/u.test(name))).toEqual([]);
+  });
 });

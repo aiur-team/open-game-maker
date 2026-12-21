@@ -1,0 +1,64 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+import type { Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+
+import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
+import type { OperationContext } from './ops/context.js';
+
+type RefuseCaller = (context: Context) => Response | undefined;
+
+export function internalCallerGuard(
+  token: string,
+  remoteAddress: (context: Context) => string | undefined,
+): RefuseCaller {
+  return (context) => {
+    const address = remoteAddress(context);
+    if (address !== '127.0.0.1' && address !== '::1' && address !== '::ffff:127.0.0.1')
+      return context.json({ error: 'loopback required' }, 403);
+    const authorization = context.req.header('authorization');
+    if (!authorization?.startsWith('Bearer ')) return context.json({ error: 'unauthorized' }, 401);
+    const expected = createHash('sha256').update(token).digest();
+    const received = createHash('sha256').update(authorization.slice('Bearer '.length)).digest();
+    if (!timingSafeEqual(expected, received)) return context.json({ error: 'unauthorized' }, 401);
+    return undefined;
+  };
+}
+
+function validExternalUpdate(value: unknown): value is Omit<ExternalUpdateInput, 'gameId'> {
+  if (!value || typeof value !== 'object') return false;
+  const input = value as Record<string, unknown>;
+  return (
+    Object.keys(input).length === 4 &&
+    typeof input.upstream === 'string' &&
+    input.upstream.length <= 140 &&
+    /^[a-z\d-]+\/[a-z\d._-]+$/iu.test(input.upstream) &&
+    Number.isSafeInteger(input.sourceId) &&
+    Number(input.sourceId) > 0 &&
+    Number.isSafeInteger(input.targetId) &&
+    Number(input.targetId) > 0 &&
+    typeof input.importedRevision === 'string' &&
+    /^[a-f0-9]{40}$/u.test(input.importedRevision)
+  );
+}
+
+export function registerExternalUpdateRoute(
+  app: Hono,
+  refuseCaller: RefuseCaller,
+  dependencies: Pick<OperationContext, 'app' | 'repos'>,
+): void {
+  const check = createExternalUpdateChecker(dependencies);
+  app.post('/internal/external-games/:gameId/update', bodyLimit({ maxSize: 2048 }), async (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    const gameId = context.req.param('gameId');
+    const input: unknown = await context.req.json().catch(() => null);
+    if (!/^g_[a-f0-9-]{36}$/u.test(gameId) || !validExternalUpdate(input))
+      return context.json({ error: 'invalid_external_update' }, 400);
+    try {
+      return context.json(await check({ ...input, gameId }));
+    } catch {
+      return context.json({ error: 'external_update_unavailable' }, 503);
+    }
+  });
+}

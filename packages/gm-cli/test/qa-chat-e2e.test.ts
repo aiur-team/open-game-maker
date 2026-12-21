@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+
+import { newChatWork } from '../src/qa-chat-audit.js';
+import { chatSendPath, chatWriteGuard } from '../src/qa-chat-e2e.js';
+import type { ChatTarget } from '../src/qa-chat-surfaces.js';
+
+const origin = 'https://preview.example.test';
+const sha = 'a'.repeat(40);
+const prompt = 'Can you answer this question?';
+
+describe('preview chat write guard', () => {
+  const surfaces = [
+    [{ surface: 'editor', gameId: 'qa-game' }, '?branch=main', { message: prompt }],
+    [{ surface: 'game', gameId: 'qa-game' }, '?branch=main', { message: prompt }],
+    [{ surface: 'executor' }, '', { text: prompt }],
+    [{ surface: 'ticket', gameId: 'qa-game', ticket: '12' }, '', { text: prompt }],
+  ] satisfies [ChatTarget, string, Record<string, string>][];
+
+  it.each(surfaces)('allows only one intended turn on %o', (target, query, body) => {
+    const guard = chatWriteGuard(origin, target, prompt, sha);
+    const url = new URL(chatSendPath(target) + query, origin);
+    expect(guard.allow('POST', url, body, sha)).toBe(false);
+    guard.arm();
+    expect(guard.allow('POST', url, body, 'b'.repeat(40))).toBe(false);
+    expect(guard.allow('POST', url, { text: 'other' }, sha)).toBe(false);
+    expect(guard.allow('POST', new URL(url.pathname + url.search, 'https://other.example.test'), body, sha)).toBe(
+      false,
+    );
+    expect(guard.allow('POST', new URL('/api/v1/jobs', origin), body, sha)).toBe(false);
+    expect(guard.allow('POST', url, body, sha)).toBe(true);
+    expect(guard.allow('POST', url, body, sha)).toBe(false);
+  });
+
+  it('allows automatic token probes for the selected ticket or legacy Executor without admitting a voice call', () => {
+    const url = new URL('/api/v1/voice/token', origin);
+    const ticket = { kind: 'ticket', game_id: 'qa-game', ticket: '12', creator_id: 'qa-owner' };
+    const guard = chatWriteGuard(origin, { surface: 'ticket', gameId: 'qa-game', ticket: '12' }, prompt, sha);
+    expect(guard.allow('POST', url, { target: ticket }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...ticket, ticket: '13' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...ticket, game_id: 'other-game' } }, sha)).toBe(false);
+    const executor = { kind: 'executor', game_id: 'core', creator_id: 'qa-owner' };
+    const legacy = chatWriteGuard(origin, { surface: 'executor' }, prompt, sha);
+    expect(legacy.allow('POST', url, { target: executor }, sha)).toBe(true);
+    expect(
+      legacy.allow('POST', url, { target: { ...executor, session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd' } }, sha),
+    ).toBe(false);
+    expect(legacy.allow('POST', url, { target: ticket }, sha)).toBe(false);
+  });
+
+  it.each(['editor', 'game'] as const)(
+    'permits %s setup but refuses an edit-branch mismatch or work confirmation',
+    (surface) => {
+      const target = { surface, gameId: 'qa-game' } as const;
+      const guard = chatWriteGuard(origin, target, prompt, sha);
+      guard.arm();
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/branches/main/lease', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/play', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/another-game/play', origin), {}, null)).toBe(false);
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/saves/lease/heartbeat', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/another-game/saves/lease/heartbeat', origin), {}, null)).toBe(
+        false,
+      );
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/play-events', origin), {}, null)).toBe(true);
+      expect(guard.allow('PUT', new URL('/api/v1/games/qa-game/saves/auto', origin), {}, null)).toBe(
+        surface === 'game',
+      );
+      expect(guard.allow('PUT', new URL('/api/v1/games/other-game/saves/auto', origin), {}, null)).toBe(false);
+      expect(guard.allow('PUT', new URL('/api/v1/games/qa-game/saves/1', origin), {}, null)).toBe(false);
+      expect(guard.allow('POST', new URL('/api/v1/artifacts/frame-bindings', origin), { game: 'qa-game' }, null)).toBe(
+        true,
+      );
+      expect(guard.allow('POST', new URL('/api/v1/analytics/events', origin), { events: [] }, null)).toBe(true);
+      const path = chatSendPath(target);
+      expect(guard.allow('POST', new URL(path + '?branch=other', origin), { message: prompt }, sha)).toBe(false);
+      expect(guard.allow('POST', new URL(path + '/turn/confirm?branch=main', origin), {}, sha)).toBe(false);
+    },
+  );
+});
+
+it('detects new jobs and issues even if another disappears or issue numbers overlap across trackers', () => {
+  expect(
+    newChatWork(
+      { jobs: ['job-old', 'job-kept'], tickets: ['test/core#1', 'test/game#2'] },
+      { jobs: ['job-kept', 'job-new'], tickets: ['test/core#1', 'test/core#2'] },
+    ),
+  ).toEqual({ jobs: 1, tickets: 1 });
+});

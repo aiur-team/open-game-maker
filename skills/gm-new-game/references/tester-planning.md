@@ -17,8 +17,9 @@ no more child tickets than that limit permits. Do not interpret the limit as per
 Write this game's decision inventory under `games/<slug>/docs/decisions.json` and its rendered markdown beside it, so
 the planner stays within its game workspace. Preserve existing IDs and answers when merging the supplied context.
 Run `gm decisions` commands from `games/<slug>/` so they select this inventory.
-Create the game epic and aiur feature. Submit each child through the host admission relay below; never create or queue
-child issues directly. The relay reserves budget and enforces the per-game limit atomically, then the normal intake
+Create the game epic and aiur feature. For a QA plan-only run named on the planner ticket, use the existing request
+parent and omit the extra epic and feature. Submit each child through the host admission relay below; never create
+or queue child issues directly. The relay reserves budget and enforces the per-game limit atomically, then the normal intake
 sets the spend cap before dispatch. Before submitting children, commit the inventory and plan on the planner branch
 and any existing `games/<slug>/design/decisions.json` ledger, and push that branch. Assign each decision ID to at most
 one child. After the checkpoint, leave new creator questions to their assigned child and do not ask them again on the
@@ -37,8 +38,15 @@ children omit the field. The creator's playable notification
 waits for that child's tested build to land.
 Use only privacy-safe summaries. Commit and push the planner checkpoint before submitting the first child. Run `node .claude/skills/gm-new-game/scripts/child.mjs <planner-ticket> <game-slug>
 <child.json>` for each child; retry with the same key after an uncertain result. It reports the filed issue number.
-Add each issue to the game feature and parent Build Order. Use
+Add each issue to the game feature and parent Build Order (QA plan-only runs omit the feature). Use
 `gm plan check --tickets <file> --game <slug> --first-playable --max-tickets <limit>` after filing, so later
 decisions can stay unassigned while the check verifies the child count, roles and decision IDs.
 The planning ticket is complete once its inventory and plan are in its PR, the epic and feature exist, and the bounded
-children are filed and queued for dispatch. Do not wait for those children to merge; the full-game Done rule in `planning.md` is for the parent.
+children are filed and queued for dispatch. Do not wait for those children to merge; the full-game Done rule in
+`planning.md` is for the parent.
+
+For a QA plan-only run, the relay files children with the parked state. Add every filed child to the existing
+parent issue under `## Build Order`, with one `- [ ] #<issue> <privacy-safe title>` line per child in plan order.
+Preserve the parent’s existing body and marker. Read the label and issue number of every child back to confirm they
+are parked, then close the planner ticket as completed. Leave the pushed checkpoint for QA cleanup without opening
+a PR or starting a game build.

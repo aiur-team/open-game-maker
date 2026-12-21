@@ -1,7 +1,10 @@
+export type ControlInputModality = 'touch' | 'gamepad' | 'keyboard';
+
 export class OverlayModality {
   private suppressedUntil = -Infinity;
   private showTimer: ReturnType<typeof setTimeout> | undefined;
-  private touch = false;
+  private input: ControlInputModality | undefined;
+  private readonly subscribers = new Set<() => void>();
 
   constructor(
     private readonly now: () => number,
@@ -10,19 +13,31 @@ export class OverlayModality {
     private readonly refresh: () => void,
   ) {}
 
-  noteOther(at: number, fresh = true, deactivate = true): void {
-    if (this.touch && !fresh) return;
+  readonly getSnapshot = (): ControlInputModality => this.input ?? (this.coarsePointer() ? 'touch' : 'keyboard');
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.subscribers.add(listener);
+    return () => this.subscribers.delete(listener);
+  };
+
+  noteOther(at: number, fresh = true, deactivate = true, input: 'gamepad' | 'keyboard' = 'keyboard'): void {
+    if (this.input === 'touch' && !fresh) return;
     if (deactivate) this.deactivate();
-    this.touch = false;
+    if (fresh) this.setInput(input);
     this.suppressedUntil = Math.max(this.suppressedUntil, at + 2_000);
     if (this.showTimer) clearTimeout(this.showTimer);
     this.showTimer = setTimeout(this.refresh, Math.max(0, this.suppressedUntil - this.now()));
     this.refresh();
   }
 
+  /** The app relays gamepad presses as keydowns marked `ogmGamepad`; those count as the pad. */
+  noteKey(at: number, deactivate: boolean, event?: Event): void {
+    this.noteOther(at, true, deactivate, event && Reflect.get(event, 'ogmGamepad') ? 'gamepad' : 'keyboard');
+  }
+
   noteTouch(): void {
-    if (this.touch) return;
-    this.touch = true;
+    if (this.input === 'touch') return;
+    this.setInput('touch');
     this.suppressedUntil = -Infinity;
     if (this.showTimer) clearTimeout(this.showTimer);
     this.showTimer = undefined;
@@ -34,11 +49,18 @@ export class OverlayModality {
   }
 
   hidden(): boolean {
-    return (!this.coarsePointer() && !this.touch) || this.suppressed();
+    return (!this.coarsePointer() && this.input !== 'touch') || this.suppressed();
   }
 
   dispose(): void {
     if (this.showTimer) clearTimeout(this.showTimer);
+    this.subscribers.clear();
+  }
+
+  private setInput(input: ControlInputModality): void {
+    if (this.input === input) return;
+    this.input = input;
+    for (const listener of this.subscribers) listener();
   }
 }
 

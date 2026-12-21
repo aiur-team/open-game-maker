@@ -16,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -83,6 +84,10 @@ function isNewGameDictation(target: VoiceTokenRequest['target']): boolean {
   );
 }
 
+function isBugReportDictation(c: Context<ApiBindings>, target: VoiceTokenRequest['target']): boolean {
+  return target.kind === 'edit' && !target.job_id && !target.branch_id && c.req.query('briefing') === 'false';
+}
+
 async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) {
   const principal = requirePrincipal(c, ['user']);
   const { target, executor_point, executor_resume } = await parseBody(c, VoiceTokenRequest);
@@ -105,10 +110,10 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
     });
     return { principal, target };
   }
-  // The Executor thread (#2490) is the instance owner's, and needs the core daemon its messages go to.
+  // Dictation just transcribes the owner's words. Live calls use the same thread backend as typed sends.
   if (target.kind === 'executor') {
     requireCommandOwner(c);
-    executorClient(c.get('deps'));
+    if (!coreDictation && !aiurOff(c.get('deps'))) executorClient(c.get('deps'));
     return { principal, target, executor_point, executor_resume };
   }
   // Core reviews have no game. This reserved edit target is accepted only for dictation and only for the instance owner.
@@ -120,6 +125,12 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
   // moment (#2284). This reserved target is dictation-only and needs only the right to start a game.
   if (coreDictation && isNewGameDictation(target)) {
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
+    return { principal, target };
+  }
+  // A bug report is voice-first for every player (#3038). Without a briefing, a dictation token only returns the
+  // caller's own words to the caller, so the right to play the game is enough.
+  if (coreDictation && isBugReportDictation(c, target)) {
+    authorizedGameById(c, 'game.play', target.game_id);
     return { principal, target };
   }
   if (target.kind === 'scope') {

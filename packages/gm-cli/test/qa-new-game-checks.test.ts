@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertQaRepositories, cleanupFailure, parentFailure, qaCleanupRepository } from '../src/qa-new-game-checks.js';
+import { assertQaRepository, cleanupFailure, parentFailure } from '../src/qa-new-game-checks.js';
 
-it('selects only the isolated or legacy repository for QA cleanup', () => {
-  expect(qaCleanupRepository('owner/qa', 'owner/qa', 'owner/games')).toBe('owner/qa');
-  expect(qaCleanupRepository(null, 'owner/qa', 'owner/games')).toBe('owner/games');
-  expect(() => qaCleanupRepository('other/repo', 'owner/qa', 'owner/games')).toThrow(/unexpected repository/);
-});
-
-it('refuses a different production repository before legacy cleanup', () => {
-  expect(() =>
-    assertQaRepositories({ repo: 'owner/QA', instanceRepo: 'owner/other' }, 'owner/qa', 'owner/games'),
-  ).toThrow(/repositories/);
-  expect(() =>
-    assertQaRepositories({ repo: 'owner/QA', instanceRepo: 'owner/Games' }, 'owner/qa', 'owner/games'),
-  ).not.toThrow();
+it('requires the selected API to use the configured instance repository', () => {
+  expect(() => assertQaRepository({ instanceRepo: 'owner/other' }, 'owner/games')).toThrow(/repository/);
+  expect(() => assertQaRepository({ instanceRepo: 'owner/Games' }, 'owner/games')).not.toThrow();
 });
 
 describe('New Game parent verification', () => {
@@ -34,6 +24,13 @@ describe('New Game parent verification', () => {
   };
 
   it('requires one parent with the opaque reference and both creator turns in private context', () => {
+    const spoken = 'Make the sky blue.';
+    const withVoice = { ...context, messages: [...context.messages, { actor: 'creator', text: spoken }] };
+    expect(parentFailure([issue], withVoice, 'g_qa-123', [...turns, spoken])).toBeNull();
+    expect(parentFailure([issue], context, 'g_qa-123', [...turns, spoken])).toMatch(/private context/);
+    expect(
+      parentFailure([{ ...issue, body: `${issue.body}\n${spoken}` }], withVoice, 'g_qa-123', [...turns, spoken]),
+    ).toMatch(/raw/);
     expect(parentFailure([issue], context, 'g_qa-123', turns)).toBeNull();
     expect(parentFailure([issue, issue], context, 'g_qa-123', turns)).toMatch(/exactly one/);
     expect(parentFailure([{ ...issue, body: `${issue.body}\n${turns[0]}` }], context, 'g_qa-123', turns)).toMatch(
@@ -69,7 +66,14 @@ describe('New Game parent verification', () => {
 
 describe('New Game cleanup safety', () => {
   const report = {
-    game: { id: 'g_qa-123', slug: 'qa-test', path: 'games/qa-test', repoUrl: 'https://github.com/example/games' },
+    game: {
+      id: 'g_qa-123',
+      slug: 'qa-test',
+      path: 'games/qa-test',
+      repoUrl: 'https://github.com/example/games',
+      repository: 'example/games',
+      test: true,
+    },
     daemon: null,
     tickets: [{ jobId: 'j_qa-123', key: 'new-game', repo: 'example/games', issue: 42 }],
     sessions: [],
@@ -88,6 +92,13 @@ describe('New Game cleanup safety', () => {
   it('refuses paths, repositories, or active jobs that cannot be safely cleaned up', () => {
     expect(cleanupFailure(report, 'example/games')).toBeNull();
     expect(cleanupFailure(report, 'Example/Games')).toBeNull();
+    expect(cleanupFailure({ ...report, game: { ...report.game, test: false } }, 'example/games')).toMatch(/test game/);
+    expect(cleanupFailure({ ...report, game: { ...report.game, path: 'games/real-game' } }, 'example/games')).toMatch(
+      /folder/,
+    );
+    expect(
+      cleanupFailure({ ...report, game: { ...report.game, repository: 'example/other' } }, 'example/games'),
+    ).toMatch(/repository/);
     expect(
       cleanupFailure(
         { ...report, tickets: [{ jobId: 'j_qa-123', key: 'scope', repo: 'example/games', issue: 42 }] },

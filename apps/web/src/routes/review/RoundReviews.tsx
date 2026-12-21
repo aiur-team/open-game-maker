@@ -7,7 +7,10 @@ import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/
 import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
+import { usePromotionStep } from './usePromotionStep';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
+import type { CreatorCommand } from '@ogm/contracts/browser';
+import { answerCommand } from '../../features/commands-inbox/commands';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -97,6 +100,7 @@ export function RoundCard({
   isNew = false,
   readOnly = false,
   creatorId,
+  taskCommand,
 }: {
   gameId: string;
   round: Round;
@@ -107,6 +111,7 @@ export function RoundCard({
   isNew?: boolean;
   readOnly?: boolean;
   creatorId?: string;
+  taskCommand?: CreatorCommand;
 }) {
   const [note, setNote] = useState('');
   const [reReview, setReReview] = useState(false);
@@ -120,18 +125,33 @@ export function RoundCard({
       note: string;
       reReview?: boolean;
     }) =>
-      api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
-        method: 'POST',
-        reauthenticate: true,
-        ...(creatorId ? { expectedUserId: creatorId } : {}),
-        json: {
-          verdict,
-          ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-            ? { reReview: requested ?? false }
-            : {}),
-          ...(answerNote.trim() ? { note: answerNote } : {}),
-        },
-      }),
+      taskCommand
+        ? answerCommand(
+            gameId,
+            taskCommand,
+            verdict,
+            {
+              likes: [verdict],
+              dislikes: [],
+              ...(answerNote.trim() ? { notes: answerNote } : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
+                ? { reReview: requested ?? false }
+                : {}),
+            },
+            creatorId,
+          )
+        : api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
+            method: 'POST',
+            reauthenticate: true,
+            ...(creatorId ? { expectedUserId: creatorId } : {}),
+            json: {
+              verdict,
+              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
+                ? { reReview: requested ?? false }
+                : {}),
+              ...(answerNote.trim() ? { note: answerNote } : {}),
+            },
+          }),
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
@@ -151,6 +171,7 @@ export function RoundCard({
     refetchInterval: 30_000,
     retry: false,
   });
+  const promotion = usePromotionStep(gameId, round.id, answer.isSuccess && answer.variables.verdict === 'approved');
   const needsPreview =
     Boolean(round.buildId) && round.track !== 'prototype-publish' && round.buildId !== `live-${round.id}`;
   const media = (
@@ -168,6 +189,7 @@ export function RoundCard({
         </div>
       ) : null}
       {round.question ? <p>{round.question}</p> : null}
+      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
       {round.playUrl ? (
         <p>
           {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}
@@ -261,6 +283,7 @@ export function RoundCard({
           {delivery.data?.nextPhase
             ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`
             : ''}
+          {promotion ? ` · ${promotion}` : ''}
         </p>
       )}
       {answer.isError ? <p role="alert">The review may not have sent. Tap the same verdict to retry.</p> : null}
