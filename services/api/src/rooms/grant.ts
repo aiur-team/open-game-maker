@@ -22,7 +22,7 @@ function requireName(name: string): string {
 }
 
 function roomsUrl(deps: AppDeps): string {
-  return `${deps.config.publicOrigin.replace(/\/$/, '')}/ws/rooms`;
+  return deps.config.roomsPublicUrl?.replace(/\/$/, '') ?? `${deps.config.publicOrigin.replace(/\/$/, '')}/ws/rooms`;
 }
 
 export async function grantResponse(

@@ -45,7 +45,10 @@ export async function verifyNewGameQaTarget(
   const sha = await webDeploymentSha(addresses.origin, request);
   if (expectedSha && !sha.startsWith(expectedSha.toLowerCase()))
     throw new Error(`preview is serving ${sha}; use its deployed SHA`);
-  assertQaRepository(await api.games(), config.repo);
+  const inventory = await api.games();
+  assertQaRepository(inventory, config.repo);
+  if (inventory.plannerChildrenParked !== true)
+    throw new Error('QA host does not yet support parked New Game plans; deploy the parked-plan guard first');
   const [previewUser, apiUser] = await Promise.all([
     fixedMakerAt(addresses.origin, config, request),
     fixedMakerAt(addresses.api, config, request),

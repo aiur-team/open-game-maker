@@ -22,7 +22,8 @@ import { createApp } from './app/app.js';
 import { aiurEndpoint, aiurFleet, every, startAiurLoops } from './app/aiur-loops.js';
 import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
-import { API_HOST, loadApiEnv } from './app/env.js';
+import { API_HOST, identitySyncConfig, loadApiEnv } from './app/env.js';
+import { roomsConfig } from './app/rooms-env.js';
 import { createAppEvents } from './app/events.js';
 import { createRegistry } from './app/registry.js';
 import { scanRoutes } from './app/routes-scan.js';
@@ -119,13 +120,13 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
+    ...identitySyncConfig(env),
     artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
     publicOrigin: env.OGM_PUBLIC_ORIGIN,
-    roomsInternalUrl: env.OGM_ROOMS_INTERNAL_URL,
-    roomsInternalSecret: env.OGM_ROOMS_INTERNAL_SECRET,
+    ...roomsConfig(env),
     roomGrantSecret: env.OGM_WS_TOKEN_SECRET,
     gamesOrigin: env.OGM_GAMES_ORIGIN,
     commitInternalUrl: env.OGM_COMMIT_INTERNAL_URL,
@@ -221,7 +222,6 @@ const reviewIssues = registerReviewIssues(deps.registry, env.OGM_INTAKE_GITHUB_T
 deps.registry.plannerBaseVerifier = plannerBaseVerifier(env.OGM_INTAKE_GITHUB_TOKEN);
 deps.registry.ticketJobResolver = ticketJobResolver(db);
 startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));
-
 const budgetDefaults = {
   dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
   creatorJobLimit: deps.config.creatorJobLimit,

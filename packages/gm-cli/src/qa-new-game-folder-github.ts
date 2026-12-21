@@ -1,6 +1,8 @@
 import { qaFolderRemovals, type QaFolderGit } from './qa-new-game-folder.js';
 import { QaGitHubError } from './qa-new-game-gh-request.js';
 import { sameQaRepo } from './qa-new-game-checks.js';
+import { qaBlobText, removeQaLockImporter, verifyQaRemovalLock } from './qa-new-game-lockfile.js';
+import { verifyQaRemovalCommit } from './qa-new-game-removal-commit.js';
 
 export type GitHubRequest = (method: string, path: string, body?: unknown) => Promise<unknown>;
 type ObjectValue = Record<string, unknown>;
@@ -35,6 +37,7 @@ export function createQaFolderGit(
     ? `Remove the QA game folder ${folder} and its scope artifacts.`
     : `Remove the QA game folder ${folder}.`;
   let opened: { number: number; head: string } | undefined;
+  let baseLock: { sha: string; lockfile: string } | undefined;
 
   async function deleteBranch(expected: string) {
     const refs = await request('GET', `${root}/git/matching-refs/heads/${branch}`);
@@ -67,43 +70,12 @@ export function createQaFolderGit(
         throw new Error('invalid GitHub tree entry');
       return { path: entry.path, mode: entry.mode, type: entry.type };
     });
-    return { sha: head, tree, truncated: response.truncated };
-  }
-
-  async function verifyOrphan(head: string) {
-    const commit = object(await request('GET', `${root}/git/commits/${head}`));
-    if (commit.message !== `Remove QA game ${slug}` || !Array.isArray(commit.parents) || commit.parents.length !== 1)
-      throw new Error('QA cleanup branch has an unexpected commit');
-    const parent = object(await request('GET', `${root}/git/commits/${sha(object(commit.parents[0]).sha)}`));
-    async function leaves(tree: unknown) {
-      const result = object(await request('GET', `${root}/git/trees/${sha(object(tree).sha)}?recursive=1`));
-      if (result.truncated !== false || !Array.isArray(result.tree)) throw new Error('QA cleanup tree is incomplete');
-      const entries = new Map<string, string>();
-      for (const item of result.tree) {
-        const entry = object(item);
-        if (entry.type === 'tree') continue;
-        if (typeof entry.path !== 'string' || typeof entry.mode !== 'string' || typeof entry.type !== 'string')
-          throw new Error('invalid QA cleanup tree');
-        if (entry.path.split('/').some((part) => !part || part === '.' || part === '..'))
-          throw new Error('invalid QA cleanup path');
-        if (entries.has(entry.path)) throw new Error('duplicate QA cleanup path');
-        entries.set(entry.path, JSON.stringify([entry.mode, entry.type, sha(entry.sha)]));
-      }
-      return entries;
-    }
-    const before = await leaves(parent.tree);
-    const after = await leaves(commit.tree);
-    let removed = 0;
-    for (const [path, value] of before) {
-      if (after.get(path) === value) {
-        after.delete(path);
-        continue;
-      }
-      if (after.has(path) || (!path.startsWith(`${folder}/`) && !scopePaths.includes(path)))
-        throw new Error('QA cleanup branch changes other files');
-      removed += 1;
-    }
-    if (!removed || after.size) throw new Error('QA cleanup branch changes other files');
+    const lockEntry = response.tree.map(object).find((entry) => entry.path === 'pnpm-lock.yaml');
+    if (lockEntry && (lockEntry.type !== 'blob' || lockEntry.mode !== '100644'))
+      throw new Error('invalid root QA lockfile');
+    const lockfile = lockEntry ? await qaBlobText(root, sha(lockEntry.sha), request) : undefined;
+    baseLock = lockfile === undefined ? undefined : { sha: head, lockfile };
+    return { sha: head, tree, truncated: response.truncated, lockfile };
   }
 
   return {
@@ -129,7 +101,7 @@ export function createQaFolderGit(
         if (exact.length > 1) throw new Error('QA cleanup branch is ambiguous');
         if (exact.length === 1) {
           const head = sha(object(object(exact[0]).object).sha);
-          await verifyOrphan(head);
+          await verifyQaRemovalCommit(root, folder, scopePaths, head, request);
           await deleteBranch(head);
         }
         return null;
@@ -167,14 +139,18 @@ export function createQaFolderGit(
           const file = object(value);
           return (
             typeof file.filename !== 'string' ||
-            (!file.filename.startsWith(`${folder}/`) && !scopePaths.includes(file.filename)) ||
+            (!file.filename.startsWith(`${folder}/`) &&
+              !scopePaths.includes(file.filename) &&
+              file.filename !== 'pnpm-lock.yaml') ||
             file.filename.split('/').some((part) => !part || part === '.' || part === '..') ||
-            file.status !== 'removed' ||
+            file.status !== (file.filename === 'pnpm-lock.yaml' ? 'modified' : 'removed') ||
             typeof file.previous_filename === 'string'
           );
         })
       )
         throw new Error('QA cleanup pull diff is not confined to the game folder');
+      if (files.some((value) => object(value).filename === 'pnpm-lock.yaml'))
+        await verifyQaRemovalLock(root, folder, headSha, request);
       opened = { number, head: headSha };
       if (typeof pull.merged_at === 'string') {
         await deleteBranch(headSha);
@@ -189,14 +165,27 @@ export function createQaFolderGit(
       return { pull: number, head: headSha, merged: false };
     },
     readMain,
-    async openRemovalPull(base, entries) {
+    async openRemovalPull(base, entries, lockUpdate) {
       sha(base);
       const expected = qaFolderRemovals(folder, entries, false, scopePaths);
-      if (entries.length === 0 || expected.length !== entries.length || entries.some((entry) => entry.sha !== null))
+      const expectedLock =
+        baseLock?.sha === base ? (removeQaLockImporter(baseLock.lockfile, folder) ?? undefined) : undefined;
+      if (
+        (entries.length === 0 && lockUpdate === undefined) ||
+        expected.length !== entries.length ||
+        entries.some((entry) => entry.sha !== null) ||
+        lockUpdate !== expectedLock
+      )
         throw new Error('invalid QA folder removal');
       const baseCommit = object(await request('GET', `${root}/git/commits/${base}`));
       const tree = object(
-        await request('POST', `${root}/git/trees`, { base_tree: sha(object(baseCommit.tree).sha), tree: entries }),
+        await request('POST', `${root}/git/trees`, {
+          base_tree: sha(object(baseCommit.tree).sha),
+          tree:
+            lockUpdate === undefined
+              ? entries
+              : [...entries, { path: 'pnpm-lock.yaml', type: 'blob', mode: '100644', content: lockUpdate }],
+        }),
       );
       const commit = object(
         await request('POST', `${root}/git/commits`, {
@@ -250,7 +239,10 @@ export function createQaFolderGit(
     async folderExists(path) {
       if (path !== folder) throw new Error('QA folder changed');
       const main = await readMain();
-      return qaFolderRemovals(folder, main.tree, main.truncated, scopePaths).length > 0;
+      return (
+        qaFolderRemovals(folder, main.tree, main.truncated, scopePaths).length > 0 ||
+        (main.lockfile !== undefined && removeQaLockImporter(main.lockfile, folder) !== null)
+      );
     },
   };
 }

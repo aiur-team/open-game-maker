@@ -763,6 +763,13 @@ Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`
 (`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
 `ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
 
+Rooms cutover (#3309): set `OGM_ROOMS_PUBLIC_URL` on the Railway api service to the rooms service's public https origin
+(the Railway domain or a `rooms.` hostname, with no `/ws/rooms` suffix: rooms serves at its root). Set it on Railway
+itself, not in the NUC's `api.env`: the studio API keeps creating rooms on the NUC. Grants then send clients there;
+they verify with the shared `OGM_WS_TOKEN_SECRET`, so rooms needs nothing from the NUC. While it is unset, grants keep
+the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`, which stays up as the fallback. The deploy's smoke check fails, and
+rolls back, when the grant's `roomsUrl` is not on `OGM_RAILWAY_ROOMS_ORIGIN`.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
@@ -770,27 +777,27 @@ Confirm which backend serves it before changing host configuration. QA games use
 `games/<slug>`, with the test flag and the fixed QA account as owner. Sign in with `ops/bin/ogm-qa-session`, which also
 provisions the persistent QA Review game's folder if needed. Run `gm qa new-game-e2e --preflight --sha <sha>` on the host.
 Preflight checks the served SHA, the loopback API's
-instance repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
+instance repository configuration, parked-plan support, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
-Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
-scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
-Sound, visits Logo, sends two text turns, finishes creation, checks the private context and privacy-safe parent issue,
-and opens the starter in Edit. It records the status shown during the flow, stills, MP4s, the verified preview SHA and
-private recovery state under `assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json`
-to locate the current run's media under `runs/`.
+Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host after
+parked-plan support, scope planning and the automatic Logo request are deployed. The smoke creates one game at 390 × 844
+and one at 844 × 390, visits each wizard step, selects Sound and a generated Logo, and completes Talk and Finish. It checks
+the private context and privacy-safe parent issue, then waits for the planner's implementation tickets. Each test-game child
+must be open with `agent:parked`, the correct game, role, parent and job labels, a filed checkpoint without a dispatch
+checkpoint, and no previous dispatch label in GitHub history. The planner may run to file the plan. The implementation
+children must stay parked. The smoke stops at the filed plan, without starting a game build.
 
-For the launch acceptance, check generated Logo options and a voice turn in Talk on that deployed SHA. The existing
-`gm qa voice-e2e` exercises New Game dictation. Check delivery of the media-backed choices in the instance owner's
-Requests. Use the creator's phone to confirm the full launch path, including the
-first agent build's notification. Reserve a QA game for the first-agent-build check separately from this smoke, whose
-cleanup is limited to New Game and scope jobs. In Development Activity, open the game's first build ticket and check
-its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
-game opens. A phone notification also requires a subscribed device.
+The run records stills, MP4s, parked-ticket receipts, verified preview SHA and private recovery state under
+`assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json` to locate both orientations' media
+and `parkedPlan` receipts under `runs/`. Review both recordings and the receipts before sending the creator the phone
+walkthrough. The existing `gm qa voice-e2e` also exercises New Game dictation in Chromium and WebKit. Physical phone
+acceptance awaits the creator's run.
 
-It removes the QA games and their own game folders, scope and issue artifacts, including earlier QA leftovers in the instance repository.
-Cleanup requires verified fixed QA ownership, the test flag, and the exact `games/<slug>` folder before deleting anything. Cleanup
-can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
-cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
+Cleanup removes only the games recorded in this run's recovery manifest and their own verified artifacts. It completes
+portrait cleanup before admitting the landscape game, leaving earlier QA games alone. Cleanup requires verified fixed QA
+ownership, the test flag, and the exact `games/<slug>` folder before deleting anything. Cleanup can wait up to 40 minutes
+for a game daemon or create operation to stop. The commit service fences each QA game while cleanup runs. A failed or
+interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
 If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
 repository change stops cleanup for inspection. `--out` selects another evidence directory. `--origin` verifies the
 configured QA app origin and `--api` selects the loopback API. The internal QA routes accept only the internal token.
@@ -1021,12 +1028,14 @@ read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work 
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
 ```
 
-The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
-in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
+the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
+main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
 issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
 or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.

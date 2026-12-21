@@ -60,6 +60,30 @@ export function listNewQaGames(db: Db, config: QaConfig) {
     .all();
 }
 
+function qaPlannerDetails(kind: string, plan: string) {
+  const empty = { plannerBase: null, plannerRole: null };
+  if (kind !== 'feature') return empty;
+  try {
+    const data = JSON.parse(plan) as {
+      _plannerBase?: { branch?: unknown; sha?: unknown };
+      tickets?: { skills?: unknown }[];
+    };
+    const base = data._plannerBase;
+    const skills = data.tickets?.[0]?.skills;
+    return {
+      plannerBase:
+        typeof base?.branch === 'string' && typeof base.sha === 'string'
+          ? { branch: base.branch, sha: base.sha }
+          : null,
+      plannerRole: Array.isArray(skills)
+        ? (skills.find((skill): skill is string => typeof skill === 'string' && skill.startsWith('role:')) ?? null)
+        : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 /** The host needs the exact QA game's folder and filed requests to verify and clean up its run. */
 export function newGameQaReport(db: Db, id: string, config: QaConfig) {
   const { game, slug } = cleanupTarget(db, id, config);
@@ -67,14 +91,19 @@ export function newGameQaReport(db: Db, id: string, config: QaConfig) {
     .select({
       id: schema.jobs.id,
       kind: schema.jobs.kind,
+      complexity: schema.jobs.complexity,
       state: schema.jobs.state,
       releasedAt: schema.jobs.releasedAt,
       repo: schema.jobs.aiurRepo,
       issue: schema.jobs.aiurIssueNumber,
+      idempotencyKey: schema.jobs.idempotencyKey,
+      aiurRunId: schema.jobs.aiurRunId,
+      plan: schema.jobs.plan,
     })
     .from(schema.jobs)
     .where(eq(schema.jobs.gameId, id))
-    .all();
+    .all()
+    .map(({ plan, ...job }) => ({ ...job, ...qaPlannerDetails(job.kind, plan) }));
   const daemon = db
     .select({ status: schema.gameDaemons.status, repo: schema.gameDaemons.repo })
     .from(schema.gameDaemons)
@@ -112,7 +141,10 @@ function qaScopeSessions(db: Db, gameId: string): QaSession[] {
     .all();
 }
 
-function qaJobTickets(db: Db, ids: string[]): QaTicket[] {
+function qaJobTickets(
+  db: Db,
+  ids: string[],
+): (QaTicket & { sig: string; filedAt: string | null; todoAt: string | null })[] {
   if (ids.length === 0) return [];
   return db
     .select({
@@ -120,6 +152,9 @@ function qaJobTickets(db: Db, ids: string[]): QaTicket[] {
       key: schema.jobTickets.key,
       repo: schema.jobTickets.repo,
       issue: schema.jobTickets.issueNumber,
+      sig: schema.jobTickets.sig,
+      filedAt: schema.jobTickets.filedAt,
+      todoAt: schema.jobTickets.todoAt,
     })
     .from(schema.jobTickets)
     .where(inArray(schema.jobTickets.jobId, ids))
@@ -128,6 +163,20 @@ function qaJobTickets(db: Db, ids: string[]): QaTicket[] {
 
 function ticketKeys(tickets: QaTicket[]): string[] {
   return tickets.map(({ jobId, key, repo, issue }) => JSON.stringify([jobId, key, repo, issue])).sort();
+}
+
+/** QA deletion may include only the original scope/plan jobs and their never-dispatched planner children. */
+function allowedCleanupJob(job: typeof schema.jobs.$inferSelect, jobs: (typeof schema.jobs.$inferSelect)[], db: Db) {
+  if (job.kind === 'scope' || job.kind === 'new_game') return true;
+  if (job.kind !== 'feature' || job.aiurRunId !== null) return false;
+  const parent = /^planner:(j_[A-Za-z0-9_-]+):[A-Za-z0-9_-]{1,60}$/u.exec(job.idempotencyKey ?? '')?.[1];
+  return (
+    jobs.some(
+      (candidate) => candidate.id === parent && candidate.kind === 'new_game' && candidate.creatorId === job.creatorId,
+    ) &&
+    ['cancelled', 'failed'].includes(job.state) &&
+    qaJobTickets(db, [job.id]).every((ticket) => ticket.todoAt === null)
+  );
 }
 
 export function deleteQaNewGame(
@@ -154,7 +203,7 @@ export function deleteQaNewGame(
       ) !== JSON.stringify(expected.sessions.map((s) => JSON.stringify([s.id, s.jobId])).sort()) ||
       jobs.some(
         (job) =>
-          !['scope', 'new_game'].includes(job.kind) ||
+          !allowedCleanupJob(job, jobs, tx) ||
           !['cancelled', 'done', 'failed'].includes(job.state) ||
           job.releasedAt === null,
       )
