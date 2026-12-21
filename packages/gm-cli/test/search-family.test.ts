@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { AssetCard } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { gm, library, tempDir } from './helpers.js';
+import { addCollection, addSmallScaleCard } from './search-family-fixture.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 const DRUMS = 't1:sidetrax-pack-60-battle/war-drums@v1';
@@ -29,65 +29,6 @@ const eventsIn = (file: string) =>
     .map((line) => JSON.parse(line) as { event: string; payload: Record<string, unknown> });
 
 const rows = (out: string[]) => out.map((line) => line.split('  ')[0]);
-
-/** Give each synthetic sprite a real collection so rights can be inherited safely. */
-function addCollection(root: string, pack: string): void {
-  const collection = JSON.parse(
-    readFileSync(join(root, 'packs', 'kenney-mini-dungeon', 'collection.card.json'), 'utf8'),
-  ) as AssetCard;
-  const directory = join(root, 'packs', pack);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, 'collection.card.json'),
-    JSON.stringify({
-      ...collection,
-      id: `t1:${pack}@1.0`,
-      title: pack,
-      describe: { ...collection.describe, description: `Synthetic ${pack} collection` },
-    }),
-  );
-}
-
-function addSmallScaleCard(root: string, pack: string, title: string, action?: string): string {
-  type FixtureCard = {
-    describe: Record<string, unknown>;
-    source: { files: Array<Record<string, unknown>>; [key: string]: unknown };
-    sprite: Record<string, unknown>;
-    [key: string]: unknown;
-  };
-  const fixture = JSON.parse(
-    readFileSync(join(root, 'packs', 'kenney-tiny-dungeon', 'cards', 'tiles', 'tile-0097.card.json'), 'utf8'),
-  ) as FixtureCard;
-  addCollection(root, pack);
-  const id = `t1:${pack}/characters/${title.toLowerCase().replaceAll(' ', '-')}@1.0`;
-  const card = {
-    ...fixture,
-    id,
-    title,
-    collection: `t1:${pack}@1.0`,
-    describe: {
-      ...fixture.describe,
-      description: 'Vendor sprite character action sheet.',
-      objects: ['sprite'],
-      style_family: 'isometric-2d',
-      set: 'smallscaleint',
-    },
-    source: { ...fixture.source, files: [{ ...fixture.source.files[0], path: `Sprites/${title}.png` }] },
-    sprite: { ...fixture.sprite, ...(action ? { animations: [{ name: action, frames: [0, 1] }] } : {}) },
-  };
-  const path = join(
-    root,
-    'packs',
-    pack,
-    'cards',
-    'characters',
-    `${title.toLowerCase().replaceAll(' ', '-')}.card.json`,
-  );
-  mkdirSync(join(root, 'packs', pack, 'cards', 'characters'), { recursive: true });
-  writeFileSync(path, JSON.stringify(card));
-  rmSync(join(root, 'index', 'cards.index.json'), { force: true });
-  return id;
-}
 
 describe('gm assets search in a game repo (R55 family default)', () => {
   it('does not let all-use searches bypass a game lock', async () => {
