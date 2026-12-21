@@ -219,7 +219,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
       const targetAt = request.start === 'at_reset' ? resetAt : now;
       if (request.kind === 'new_game' && actor.platformRole === 'none' && deps.newGameDailyLimit !== undefined) {
         const daily = newGameDailyUsage(deps.db, actor.userId, targetAt, settings.resetZone);
-        if (!daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
+        if (!game.test && !daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
           refusal('energy_limit_reached', 0, daily.resetsAt, ['ask_admin'], 'day');
       }
       if (!deps.plannerChild) {
