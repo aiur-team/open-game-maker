@@ -10,6 +10,13 @@ export type ChatTarget =
   | { surface: 'executor' }
   | { surface: 'ticket'; gameId: string; ticket: string };
 
+export function chatSendPath(target: ChatTarget): string {
+  if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
+  const game = encodeURIComponent(target.gameId);
+  if (target.surface === 'editor' || target.surface === 'game') return `/api/v1/games/${game}/conversation/messages`;
+  return `/api/v1/games/${game}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
+}
+
 const ACTION_TIMEOUT = 60_000;
 
 /** Real phone input for controls whose animation never reaches Playwright's stable-element state. */
@@ -59,7 +66,9 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       const rail = page
         .getByRole('navigation', { name: 'Editor panels' })
         .getByRole('button', { name: 'Chat', exact: true });
-      if (!(await chat.isVisible())) await tapChatButton(page, bubble.or(rail).first());
+      // Panel editors keep the composer visible with the transcript hidden until the rail's Chat button is tapped.
+      if (!(await chat.getByRole('log', { name: '', exact: true }).isVisible()))
+        await tapChatButton(page, bubble.or(rail).first());
       break;
     }
     case 'game': {
