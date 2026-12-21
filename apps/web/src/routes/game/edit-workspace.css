@@ -387,7 +387,7 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
 }
 
 /* Kevin 2026-12-20 (#3499): the open chat keeps the message bar's margins, and its status lines sit inside them too. */
-.edit-workspace-chat:not(.library-composer) aiur-composer {
+.edit-workspace-chat:not(.library-composer, .ticket-chat) aiur-composer {
   margin: 0 12px calc(var(--safe-b) + 14px);
 }
 /* Chat's admission lines sit in a display: contents wrapper, outside the message log. */
