@@ -114,7 +114,7 @@ it('retains the original task messages and the answered task turn across reopeni
   await send('Add a second gate');
   expect(await screen.findByText('On it: adding a second gate.')).toBeVisible();
   expect(await screen.findByRole('button', { name: /Building/u })).toBeVisible();
-  expect(api.mock.calls.filter(([path, init]) => init?.method === 'POST').map(([path]) => path)).toEqual([
+  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST').map(([path]) => path)).toEqual([
     taskPath,
     taskPath,
   ]);
