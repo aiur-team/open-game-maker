@@ -692,11 +692,9 @@ describe('NewGameScreen', () => {
     expect(button('Skip')).toBeVisible();
     fireEvent.click(button('Select Wilder'));
     expect(button('Select Wilder')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(button('Allow the selection'));
-    expect(button('Review Wilder, thumbs up')).toBeVisible();
-    fireEvent.click(button('Select Wilder, Allowed'));
     fireEvent.click(button('Add a note to the selection'));
     const review = screen.getByRole('dialog', { name: '1 selected' });
+    fireEvent.click(within(review).getByRole('button', { name: 'Thumbs up' }));
     fireEvent.change(within(review).getByRole('textbox', { name: 'Note' }), { target: { value: 'Use for the hub.' } });
     fireEvent.click(within(review).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 selected' })).toBeNull());

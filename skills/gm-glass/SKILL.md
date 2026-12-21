@@ -55,6 +55,9 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - On-screen game controls are the host overlay and always icons (preferences `controller-icons`, `controller-layer`).
 - No buttons, toggles, badges or accessible labels for AI-generated assets in app screens (preferences
   `ai-asset-controls`, `ai-asset-markers`, 2026-12-01); the metadata still records it.
+- No licence label on asset tiles or rows (catalogue, editor drawer, picks, New Game assets, sound rows, review and
+  selection windows; preference `asset-licence-labels`, 2026-12-20). The licence stays in the asset data and in its
+  detail preview.
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in
   `components/glass/circle-button.css`) with an SVG icon, never a text glyph or a per-icon nudge. Off-centre artwork is
   fixed in its icon set; `vitest run e2e/icon-centring.test.ts` in `apps/web` fails past 1 px at 1x or 2x.
