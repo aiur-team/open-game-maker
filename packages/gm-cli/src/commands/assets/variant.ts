@@ -5,7 +5,13 @@ import { dirname, extname, join } from 'node:path';
 import type { Document, Node } from '@gltf-transform/core';
 import { mergeDocuments, unpartition } from '@gltf-transform/functions';
 import { loadIndex } from '@ogm/asset-cards';
-import { assetProvenanceReceiptSchema, type AssetsLock, type LockEntry, type ProvenanceInput } from '@ogm/contracts';
+import {
+  assetProvenanceReceiptSchema,
+  type AssetProvenanceReceipt,
+  type AssetsLock,
+  type LockEntry,
+  type ProvenanceInput,
+} from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
@@ -108,9 +114,10 @@ function attach(document: Document, prop: Document, joint: Node): void {
 function variantReceipt(
   inputs: ProvenanceInput[],
   path: string,
-  sha256: string,
+  bytes: Uint8Array,
   made: { recoloured: boolean; props: number },
-) {
+): AssetProvenanceReceipt {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
   const components = inputs.filter((input) => input.role === 'contributing');
   const [source, ...rest] = components;
   const actions = [
@@ -126,6 +133,12 @@ function variantReceipt(
     name: 'gm assets variant',
   });
   return assetProvenanceReceiptSchema.parse(receipt);
+}
+
+/** Register through the shared writer, refusing an unresolved draft: every input was pinned and checked first. */
+function registerVariant(ctx: GmContext, receipt: AssetProvenanceReceipt, game: unknown): Promise<string> {
+  const options = { file: receipt, vendored: false, dryRun: false, resolved: true };
+  return registerFile(ctx, receipt.output.path!, [], game, undefined, options);
 }
 
 /**
@@ -249,16 +262,8 @@ export const command: GmCommand = {
     });
     let id: string;
     try {
-      const receipt = variantReceipt(inputs, path, createHash('sha256').update(bytes).digest('hex'), {
-        recoloured: recolours.length > 0,
-        props: props.length,
-      });
-      id = await registerFile(ctx, path, [], flags.game, undefined, {
-        file: receipt,
-        vendored: false,
-        dryRun: false,
-        resolved: true,
-      });
+      const made = { recoloured: recolours.length > 0, props: props.length };
+      id = await registerVariant(ctx, variantReceipt(inputs, path, bytes, made), flags.game);
     } catch (error) {
       await rm(absolute, { force: true });
       throw error;
