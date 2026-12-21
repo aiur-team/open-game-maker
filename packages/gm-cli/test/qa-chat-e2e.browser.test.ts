@@ -43,6 +43,18 @@ const surfaces = [
     button: '<button id="menu">Menu</button><button id="ask" hidden>Ask for a change</button>',
     chat: 'class="build-chat-chat" hidden',
   },
+  {
+    target: {
+      surface: 'ticket',
+      gameId: 'g_qa',
+      terminalJob: { id: 'j_failed', branchId: 'old', title: 'Failed task' },
+    },
+    page: '/all/activity?game=g_qa',
+    send: '/api/v1/games/g_qa/conversation/messages?branch=old&job=j_failed',
+    key: 'message',
+    button: '<section aria-label="Completed"><button><span>Failed task</span> Failed</button></section>',
+    chat: 'class="build-chat-chat" hidden',
+  },
 ] satisfies { target: ChatTarget; page: string; send: string; key: string; button: string; chat: string }[];
 
 type Surface = (typeof surfaces)[number];
@@ -55,14 +67,17 @@ function fixtureHtml(
   voiceProbe: boolean | 'call' = false,
 ) {
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; } [hidden] { display: none !important; }</style>
+    <style>
+      textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; }
+      [hidden], .library-composer [role=log] { display: none !important; }
+    </style>
     ${surface.button}
-    <div id="chat-dock-slot"><section ${surface.chat}>
+    <div id="chat-dock-slot" ${'terminalJob' in surface.target ? 'class="job-conversation-models"' : ''}><section ${surface.chat}>
       <div role="log" style="min-height: 40px"></div>
       <aiur-composer><textarea></textarea><button disabled>Send</button></aiur-composer>
     </section></div>
     <script>
-      const section = document.querySelector('section');
+      const section = document.querySelector('#chat-dock-slot section');
       const open = document.querySelector('button:not(aiur-composer button)');
       if (${surface.target.surface === 'game'}) {
         const ask = document.querySelector('#ask');
@@ -71,7 +86,11 @@ function fixtureHtml(
           if (${switchToEdit}) window.history.replaceState(null, '', '?mode=edit');
           section.hidden = false;
         };
-      } else if (open) open.onclick = () => { section.hidden = false; };
+      } else if (open) open.onclick = () => {
+        section.hidden = false;
+        section.classList.remove('library-composer');
+        if (${'terminalJob' in surface.target}) load();
+      };
       function render(turn) {
         if (!turn) return;
         const prompt = document.createElement('p');
@@ -93,7 +112,7 @@ function fixtureHtml(
       const send = document.querySelector('aiur-composer button');
       const setup = ${JSON.stringify(surface.target.surface === 'editor' ? editorSetup : [])};
       const probes = ${Boolean(voiceProbe)} ? [fetch('/api/v1/voice/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: { kind: 'ticket', game_id: 'g_qa', ticket: '42', creator_id: 'qa-owner' } }) })] : [];
-      Promise.all([fetch(path), ...setup.map((url) => fetch(url, { method: 'POST' })), ...probes]).then(async ([history, ...receipts]) => {
+      function load() { return Promise.all([fetch(path), ...setup.map((url) => fetch(url, { method: 'POST' })), ...probes]).then(async ([history, ...receipts]) => {
         if (receipts.some((response) => !response.ok)) return;
         if (${voiceProbe === 'call'}) {
           const { url } = await receipts.at(-1).json();
@@ -104,7 +123,8 @@ function fixtureHtml(
         }
         render(await history.json());
         send.disabled = false;
-      });
+      }); }
+      if (${!('terminalJob' in surface.target)}) load();
       send.onclick = async () => {
         const prompt = document.querySelector('textarea').value;
         const options = {
@@ -199,7 +219,11 @@ async function serveFixture(
     socket.destroy();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { server, writes, observations: () => ({ documents, savedHistoryReads, aliasRequests, voiceUpgrades }) };
+  return {
+    server,
+    writes,
+    observations: () => ({ documents, savedHistoryReads, aliasRequests, voiceUpgrades, prompt: turn?.prompt }),
+  };
 }
 
 async function runFixture(
@@ -245,6 +269,14 @@ async function runFixture(
   }
 }
 
+// Panel editors render the composer immediately, with their transcript hidden until Chat is opened.
+const panelEditor = {
+  ...surfaces[0]!,
+  button: '<nav aria-label="Editor panels"><button>Chat</button></nav>',
+  chat: 'id="edit-chat" class="library-composer"',
+};
+const replySurfaces = [...surfaces, panelEditor];
+
 describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for MP4 evidence)', () => {
   let browser: Awaited<ReturnType<typeof launchWebkit>>;
   beforeAll(async () => {
@@ -254,8 +286,8 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
     await browser?.close();
   });
 
-  it.each(surfaces)('sends once and reloads persisted history from $target.surface chat', async (surface) => {
-    const { result, writes, documents, savedHistoryReads, out } = await runFixture(browser, surface);
+  it.each(replySurfaces)('sends once and reloads persisted history from $target.surface chat', async (surface) => {
+    const { result, writes, documents, savedHistoryReads, out, prompt } = await runFixture(browser, surface);
     expect(result).toMatchObject({
       ok: true,
       surface: surface.target.surface,
@@ -265,6 +297,9 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
       mp4: join(out, 'chat.mp4'),
     });
     expect(writes.filter((path) => path === surface.send)).toEqual([surface.send]);
+    if ('terminalJob' in surface.target) {
+      expect(prompt).toMatch(/please don't retry or change anything\. Can you explain how this task ended\?/u);
+    }
     const setupWrites = surface.target.surface === 'editor' ? [...editorSetup, ...editorSetup] : [];
     expect(writes.filter((path) => path !== surface.send).sort()).toEqual(setupWrites.sort());
     expect(documents).toBe(2);
@@ -274,14 +309,17 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
     expect(JSON.parse(readFileSync(join(out, 'chat-e2e.json'), 'utf8'))).toEqual(result);
   });
 
-  it('blocks a duplicate turn and a legacy job POST before they reach the server', async () => {
-    const surface = surfaces[0]!;
-    const { result, writes } = await runFixture(browser, surface, { tryExtraWrites: true });
-    expect(writes.filter((path) => !editorSetup.includes(path))).toEqual([surface.send]);
-    expect(result.ok).toBe(false);
-    expect(result.failures).toEqual([expect.stringContaining('POST /api/v1/games/g_qa/conversation/messages')]);
-    expect(result.failures[0]).toContain('POST /api/v1/jobs');
-  });
+  it.each([surfaces[0]!, surfaces.find(({ target }) => 'terminalJob' in target)!])(
+    'blocks duplicate turns and legacy job admission from $target.surface chat',
+    async (surface) => {
+      const { result, writes, savedHistoryReads } = await runFixture(browser, surface, { tryExtraWrites: true });
+      expect(writes.filter((path) => !editorSetup.includes(path))).toEqual([surface.send]);
+      expect(result.ok).toBe(false);
+      expect(result.failures).toEqual([expect.stringContaining('POST /api/v1/games/g_qa/conversation/messages')]);
+      expect(result.failures[0]).toContain('POST /api/v1/jobs');
+      expect(savedHistoryReads).toBe(1);
+    },
+  );
 
   it.each(['open', 'reload'] as const)('fails if game chat switches to the editor on %s', async (switchToEdit) => {
     const surface = surfaces.find(({ target }) => target.surface === 'game')!;

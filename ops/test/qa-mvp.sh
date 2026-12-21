@@ -23,6 +23,10 @@ fake() {
 }
 fake "$OGM_QA_MVP_BIN/ogm-qa-origin" 'printf "https://host.tailnet.test:8444\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-session" 'printf "session %s\n" "$*" >> "$OGM_TEST_CALLS"'
+fake "$OGM_QA_MVP_BIN/ogm-qa-chat-session" '
+printf "chat-session %s\n" "$*" >> "$OGM_TEST_CALLS"
+[[ -z ${OGM_TEST_CHAT_SETUP_DOWN:-} ]] || { printf "cannot refresh chat session\n"; exit 1; }
+touch "$OGM_ENV_DIR/qa-chat.env"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-health-sessions" 'printf "health-sessions %s\n" "$*" >> "$OGM_TEST_CALLS"; printf "renewed qa-maker@example.test\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-game-health" '
 printf "health %s\n" "$*" >> "$OGM_TEST_CALLS"
@@ -32,6 +36,12 @@ case $* in
 esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
+if [[ $* == *chat-e2e* ]]; then
+  [[ -f $OGM_ENV_DIR/qa-chat.env ]] || exit 1
+  if [[ $* == *"chat-e2e editor"* && -n ${OGM_TEST_CHAT_DISABLED:-} ]]; then
+    printf "qa chat-e2e: unchecked: conversation unavailable\n"; exit 3
+  fi
+fi
 [[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_INSTANCE_REPO in api.env\n"; exit 1; }
 [[ $* == *catalogue-check* ]] && { printf "qa catalogue-check: deployment identity unavailable\n"; exit 3; }
 exit 0'
@@ -58,6 +68,7 @@ for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deploym
 done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
+assert_grep 'chat-session ' "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa voice-e2e --target executor --origin https://host.tailnet.test:8444 --sha $sha" "$OGM_TEST_CALLS"
 assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
@@ -93,4 +104,19 @@ third=$(printf 'd%.0s' {1..40})
 OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$repo" > /dev/null 2> "$scratch/gh-down.err" || :
 assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
 assert_grep 'could not look up the issue for goblin-cellar' "$scratch/gh-down.err"
+
+# A disabled answerer must be reported as unchecked without filing a reply failure.
+fourth=$(printf 'e%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+rm -f "$OGM_ENV_DIR/qa-chat.env"
+OGM_TEST_CHAT_DISABLED=1 OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$repo" > /dev/null || :
+assert_grep '- unchecked chat-editor: qa chat-e2e: unchecked: conversation unavailable' "$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md"
+assert_not_grep 'MVP preview check fails: chat-editor' "$OGM_TEST_CALLS"
+
+# A retained private config cannot authorize a chat send if session refresh fails.
+fifth=$(printf 'f%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+OGM_TEST_CHAT_SETUP_DOWN=1 OGM_TEST_SERVED=$fifth "$mvp" "$fifth" --repo "$repo" > /dev/null || :
+assert_grep '- fail chat-editor: cannot refresh chat session' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
+assert_not_grep 'gm qa chat-e2e' "$OGM_TEST_CALLS"
 printf 'qa-mvp: ok\n'

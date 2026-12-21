@@ -329,3 +329,29 @@ it('keeps an upstream integration draft separate from another saved game edit', 
     ),
   );
 });
+
+it('reports the send attempt even when the admission fails', async () => {
+  admit.mockRejectedValue(new Error('offline'));
+  const onAttempt = vi.fn();
+  const onAdmitted = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat
+          draft={{ gameId: 'g_1', branchId: 'main', title: 'Blobs', initialDraft: 'Add a door' }}
+          onBack={() => {}}
+          onAttempt={onAttempt}
+          onAdmitted={onAdmitted}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const composer = document.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  await act(async () => {
+    await composer.send();
+  });
+  expect(admit).toHaveBeenCalledOnce();
+  expect(onAttempt).toHaveBeenCalledOnce();
+  expect(onAdmitted).not.toHaveBeenCalled();
+});

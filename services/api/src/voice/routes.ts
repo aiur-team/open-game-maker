@@ -16,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -109,10 +110,10 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
     });
     return { principal, target };
   }
-  // The Executor thread (#2490) is the instance owner's, and needs the core daemon its messages go to.
+  // Dictation just transcribes the owner's words. Live calls use the same thread backend as typed sends.
   if (target.kind === 'executor') {
     requireCommandOwner(c);
-    executorClient(c.get('deps'));
+    if (!coreDictation && !aiurOff(c.get('deps'))) executorClient(c.get('deps'));
     return { principal, target, executor_point, executor_resume };
   }
   // Core reviews have no game. This reserved edit target is accepted only for dictation and only for the instance owner.
@@ -140,7 +141,8 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
           ownerId: draft.creatorId,
         }),
       );
-      if (!['open', 'agreed'].includes(draft.status)) throw new HttpError(404, 'scope_not_in_game');
+      if (draft.gameId !== null || !['open', 'agreed'].includes(draft.status))
+        throw new HttpError(404, 'scope_not_in_game');
       return { principal, target };
     }
   }

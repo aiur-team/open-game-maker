@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
@@ -12,16 +11,19 @@ import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequest } from '../energy/saved-request';
 import { Conversation } from './Conversation';
+import { FinishedTaskConversation } from './FinishedTaskConversation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
-import { editAdmissionKey, editJobRequest } from './edit';
+import { editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
 import { useJobTicketViews } from './JobTicketViews';
-import { reduceMessages, subscribeChat, type StreamedChatMessage } from './stream';
+import type { StreamedChatMessage } from './stream';
+import { postChatText, useBuildChatMessages } from './useBuildChatMessages';
 import { useEditComposerEstimate } from './useEditComposerEstimate';
+import { useFinishedTaskDraft } from './useFinishedTaskDraft';
 import './chat.css';
 
 type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
@@ -37,6 +39,7 @@ export function Chat({
   onRetryJobRead,
   onBack,
   onAdmitted,
+  onAttempt,
   onMessages,
   heading = true,
   conversationTitle,
@@ -58,6 +61,8 @@ export function Chat({
   onRetryJobRead?(): void;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
+  /** Every send attempt, whether the server admits, refuses or fails it. */
+  onAttempt?(): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
@@ -75,31 +80,28 @@ export function Chat({
     ? { gameId: job.gameId, branchId: job.branchId, title: job.plan.title }
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
   const title = conversationTitle ?? target.title;
-  const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
+  const terminalJob = job && job.id === streamId && isTerminal(job.state) ? job : undefined;
+  const canPost = streamId !== undefined && !terminalJob;
   const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId, draft?.scopeKey);
-  const composerRef = useRef<ComposerElement>(null);
-  const estimateGameId =
-    showEditEstimate && !canPost && !awaitingAdmittedJob && target.branchId === 'main' ? target.gameId : undefined;
+  const { composerRef, restoreDraft } = useFinishedTaskDraft(job, streamId);
+  const canStart = !canPost && !terminalJob && !awaitingAdmittedJob;
+  const estimateGameId = showEditEstimate && canStart && target.branchId === 'main' ? target.gameId : undefined;
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
-  const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
+  const scopedGameId = draft?.scopeKey ? target.gameId : undefined;
+  const { messages, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
   const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible, messages);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [admissionError, setAdmissionError] = useState('');
-  const since = useRef(0);
   const admittingRef = useRef(false);
   const admissionKeyRef = useRef<{ text: string; key: string }>(undefined);
   const admissionReused = useRef(false);
   const mountedRef = useRef(true);
   const openingStarted = useRef(false);
-  // A request refused at zero Minerals is kept for this conversation: the sheet shows it until the reset, and the
-  // composer offers it again after (#2255).
-  const limitScope = draft
-    ? `edit-${target.gameId}-${target.branchId}${draft.scopeKey ? `-${draft.scopeKey}` : ''}`
-    : `job-${job?.id ?? streamId ?? ''}`;
+  const limitScope = savedRequestScope(draft && target, draft?.scopeKey, job?.id ?? streamId);
   const [savedRequest] = useState(() => readSavedRequest(limitScope));
   const savedReady = savedRequest !== undefined && Date.parse(savedRequest.resetsAt) <= Date.now();
   const [limit, setLimit] = useState<SavedRequest | undefined>(() => (savedReady ? undefined : savedRequest));
@@ -117,22 +119,6 @@ export function Chat({
       mountedRef.current = false;
     };
   }, []);
-  useEffect(() => {
-    if (streamId === undefined) return;
-    since.current = 0;
-    return subscribeChat(streamId, since.current, (message, sequence) => {
-      since.current = Math.max(since.current, sequence);
-      setMessages((current) => reduceMessages(current, message));
-    });
-  }, [streamId]);
-  useEffect(() => {
-    if (streamId !== undefined) onMessages?.(streamId, messages);
-  }, [streamId, messages, onMessages]);
-  const addMessage = (message: StreamedChatMessage) => setMessages((current) => reduceMessages(current, message));
-  const removeMessage = (messageId: string) => {
-    setMessages((current) => current.filter(({ id }) => id !== messageId));
-    if (draft?.scopeKey) void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(target.gameId) });
-  };
   const { voiceTarget, editTarget } = useChatVoiceTarget({
     job,
     canPost,
@@ -144,8 +130,10 @@ export function Chat({
     start: 'now' | 'at_reset',
     assets: readonly ChatAsset[] = [],
   ): Promise<string | undefined> => {
+    if (terminalJob) throw new Error('Finished tasks cannot admit chat messages');
     if (admittingRef.current) throw new Error('admission in flight');
     admittingRef.current = true;
+    onAttempt?.();
     setSubmitting(true);
     setAdmissionError('');
     // One key per instruction, so a retry after a lost response finds the job the first request created.
@@ -258,45 +246,51 @@ export function Chat({
       )}
       {ticketViews.content}
       <div style={{ display: ticketViews.showChat ? 'contents' : 'none' }}>
-        <Conversation
-          composerVisible={ticketViews.showChat}
-          beforeComposer={admissionStatus}
-          composer={{
-            reading: composerReading,
-            publishedChat: messages,
-            placeholder:
-              ticketViews.ticketChat || draft?.scopeKey ? 'Message the agent' : draft ? 'Ask for a change' : undefined,
-            initialDraft:
-              streamId || openingRequest ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
-            dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
-            sendDisabled:
-              awaitingAdmittedJob ||
-              Boolean(openingRequest && !streamId) ||
-              Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
-            jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
-            voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
-            assetDraftKey,
-            assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
-            postText: postChatText,
-            draftRef: composerRef,
-            startJob: canPost && !draft?.scopeKey ? undefined : start,
-            wasAdmissionReused: () => admissionReused.current,
-            onOptimistic: addMessage,
-            onPosted: addMessage,
-            onFailed: removeMessage,
-          }}
-        >
-          <MessageRows messages={messages} />
-        </Conversation>
+        {terminalJob && !draft?.scopeKey ? (
+          <FinishedTaskConversation
+            job={terminalJob}
+            messages={messages}
+            visible={ticketViews.showChat}
+            reading={composerReading}
+            restoreDraft={restoreDraft}
+          />
+        ) : (
+          <Conversation
+            composerVisible={ticketViews.showChat}
+            beforeComposer={admissionStatus}
+            composer={{
+              reading: composerReading,
+              publishedChat: messages,
+              placeholder:
+                ticketViews.ticketChat || draft?.scopeKey
+                  ? 'Message the agent'
+                  : draft
+                    ? 'Ask for a change'
+                    : undefined,
+              initialDraft:
+                streamId || openingRequest ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
+              dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
+              sendDisabled:
+                awaitingAdmittedJob ||
+                Boolean(openingRequest && !streamId) ||
+                Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
+              jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
+              voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
+              assetDraftKey,
+              assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
+              postText: postChatText,
+              draftRef: composerRef,
+              startJob: terminalJob || (canPost && !draft?.scopeKey) ? undefined : start,
+              wasAdmissionReused: () => admissionReused.current,
+              onOptimistic: addMessage,
+              onPosted: addMessage,
+              onFailed: removeMessage,
+            }}
+          >
+            <MessageRows messages={messages} />
+          </Conversation>
+        )}
       </div>
     </section>
   );
-}
-
-async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {
-  return api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
-    method: 'POST',
-    reauthenticate: true,
-    json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
-  });
 }

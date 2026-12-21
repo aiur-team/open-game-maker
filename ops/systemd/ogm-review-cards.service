@@ -1,0 +1,13 @@
+[Unit]
+Description=Discover creator review rounds and audit OGM publication
+After=network-online.target ogm-api.service
+Wants=network-online.target
+ConditionPathExists=%h/.config/ogm/review-cards.json
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+ExecStart=/usr/bin/env node @REPO@/tools/review-page/src/ogm-host.ts
+TimeoutStartSec=8min
+NoNewPrivileges=yes
+UMask=0077

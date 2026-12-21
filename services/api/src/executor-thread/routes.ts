@@ -21,7 +21,8 @@ import { findVisibleGame } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
 import { elementContext } from './element-context.js';
 import { configureExecutorThread } from './inbox-config.js';
-import { holdsMedia, listMessages, sendMessage, THREAD_INFO, type StoredMedia } from './ogm-thread.js';
+import { BLOB_HEX, MEDIA_TYPE, mediaKind, storedMedia } from './media.js';
+import { holdsMedia, listMessages, sendMessage, THREAD_INFO } from './ogm-thread.js';
 
 // The creator's conversation with the Executor (#854), on the core daemon's thread API (aiur-team/aiur#8034). Only the
 // instance owner reaches it, as with the core Commands: the Executor is the owner's operator, not any creator's.
@@ -34,8 +35,6 @@ export const setup = (deps: AppDeps) => configureExecutorThread(deps);
 const PAGE_LIMIT = 100;
 // How long a send waits for its answer before returning, so the web's pull right after shows the reply.
 const ANSWER_WAIT_MS = 25_000;
-const BLOB_HEX = /^[0-9a-f]{64}$/u;
-const MEDIA_TYPE = /^(image|audio|video)\/[a-z0-9.+-]{1,60}$/u;
 export const MAX_THREAD_UPLOAD_BYTES = 50 * 1024 * 1024;
 const ATTACHMENT_ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -72,14 +71,6 @@ const SendBody = z
 type ThreadMedia = { id: string; kind: 'image' | 'audio' | 'video'; mime: string | null; url: string };
 
 export type ThreadMessage = Omit<ExecutorThreadMessage, 'attachments'> & { attachments: ThreadMedia[] };
-
-function mediaKind(kind: string | null | undefined, mime: string | null | undefined): ThreadMedia['kind'] | null {
-  const family = (mime ?? '').split('/')[0];
-  if (kind === 'image' || kind === 'screenshot' || family === 'image') return 'image';
-  if (kind === 'audio' || family === 'audio') return 'audio';
-  if (kind === 'video' || family === 'video') return 'video';
-  return null;
-}
 
 // aiur's media carry an opaque id; the app fetches each through this API. Anything else (a URL locator) is dropped:
 // an operator message never needs one, and an Executor reply's files are always attachments.
@@ -146,21 +137,6 @@ function mediaResponse(body: ReadableStream, mime: string): Response {
       'content-security-policy': "default-src 'none'; sandbox",
     },
   });
-}
-
-// A send's uploads while aiur is off: blobs this API stored, of a media type.
-async function storedMedia(
-  deps: AppDeps,
-  attachments: NonNullable<z.output<typeof SendBody>['attachments']>,
-): Promise<StoredMedia[]> {
-  return Promise.all(
-    attachments.map(async (item) => {
-      const ref = BLOB_HEX.test(item.upload_id) ? await deps.blobStore.head(`sha256:${item.upload_id}`) : null;
-      const kind = mediaKind(item.kind, ref?.mime);
-      if (!ref || !kind || !MEDIA_TYPE.test(ref.mime)) throw new HttpError(400, 'invalid_attachment');
-      return { hash: ref.hash, kind, mime: ref.mime };
-    }),
-  );
 }
 
 async function ownMedia(deps: AppDeps, userId: string, id: string): Promise<Response> {
