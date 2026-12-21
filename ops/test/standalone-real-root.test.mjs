@@ -33,14 +33,14 @@ test('standalone policy accepts a safe commit and refuses an unsafe commit', () 
 });
 
 test(
-  'runs the real offline root scripts and local Chromium ready gate for the tested candidate',
+  'runs the real offline root scripts with a staged granted blob and local Chromium ready gate',
   { timeout: 120_000 },
   () => {
-    const f = fixture({ realGates: true });
+    const f = fixture({ realGates: true, blob: 'granted' });
     const ci = JSON.parse(f.invoke('check'));
     assert.equal(ci.head, f.head);
     assert.equal(ci.base, f.base);
-    assert.deepEqual(ci.steps, ['install', 'typecheck', 'lint', 'build', 'test', 'ready', 'release']);
+    assert.deepEqual(ci.steps, ['release', 'install', 'typecheck', 'lint', 'build', 'test', 'ready']);
     assert.equal(f.callsRead().filter((call) => call.candidateGate).length, 1);
     assert.deepEqual(
       f
@@ -59,5 +59,15 @@ test('the real local publish policy refuses an unsafe candidate', { timeout: 120
   const verdict = JSON.parse(f.callsRead().find((call) => call.policyOutput).policyOutput);
   assert.equal(verdict.allowed, false);
   assert(verdict.reasons.some((reason) => reason.code === 'secret' && reason.path === 'unsafe.txt'));
+  assert.equal(f.callsRead().filter((call) => call.realStep).length, 0);
   assert.equal(f.callsRead().filter((call) => call.publish).length, 0);
+});
+
+test('the real local publish policy refuses an ungranted blob before running game scripts', () => {
+  const f = fixture({ realGates: true, blob: 'ungranted' });
+  assert.throws(() => f.invoke('check'));
+  const verdict = JSON.parse(f.callsRead().find((call) => call.policyOutput).policyOutput);
+  assert.equal(verdict.allowed, false);
+  assert(verdict.reasons.some((reason) => reason.detail.includes('no trusted per-game authorization')));
+  assert.equal(f.callsRead().filter((call) => call.realStep).length, 0);
 });

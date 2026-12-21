@@ -34,6 +34,7 @@ import { postPrototypeReview } from '../../prototype-review-posts.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
   publishChildEnv,
+  publishProtectedRoots,
   publishSandboxEnv,
   sandboxExecutable,
   sandboxPath,
@@ -82,6 +83,7 @@ const ENV = {
   OGM_GAMES_ORIGIN: { kind: 'url', required: false },
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_BLOB_ROOT: { kind: 'path', required: false },
+  OGM_DATA_DIR: { kind: 'path', required: false },
   OGM_PUBLISH_BUILD_TIMEOUT_MS: { kind: 'int', default: '1800000' },
   // 1-minute load, as % of the cores, at which a test timeout counts as the host's, not the game's (og#1641).
   OGM_PUBLISH_SATURATED_LOAD_PCT: { kind: 'int', default: '200' },
@@ -335,6 +337,9 @@ export const command: GmCommand = {
     }
     if (binding) assertForwardStandalonePublish(commit, facts, git);
     say(`building ${facts.repoPath || '.'} at ${commit}`);
+    const assetsRoot = ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (env.OGM_ASSETS_ROOT ?? ctx.assetsRoot);
+    const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
+    const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], binding && checkout, env.OGM_DATA_DIR);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
@@ -342,11 +347,6 @@ export const command: GmCommand = {
     const work = join(scratch, facts.slug);
     sandbox.profile = join(scratch, 'sandbox-profile');
     mkdirSync(sandbox.profile, { mode: 0o700 });
-    const assetsRoot = ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (env.OGM_ASSETS_ROOT ?? ctx.assetsRoot);
-    const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
-    const protectedRoots = [assetsRoot, blobRoot]
-      .filter((root): root is string => !!root)
-      .flatMap((root) => (existsSync(root) ? [root, realpathSync(root)] : [root]));
     const stagedAssets = join(scratch, 'assets');
     const npmCache = join(scratch, 'npm-cache');
     mkdirSync(npmCache, { recursive: true });

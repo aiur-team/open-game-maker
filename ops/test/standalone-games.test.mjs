@@ -8,7 +8,7 @@ import { fixture } from './standalone-fixture.mjs';
 test('checks the root candidate and publishes the actual verified merge with matching QA evidence', () => {
   const f = fixture();
   const ci = JSON.parse(f.invoke('check'));
-  assert.deepEqual(ci.steps, ['install', 'typecheck', 'lint', 'build', 'test', 'ready', 'release']);
+  assert.deepEqual(ci.steps, ['release', 'install', 'typecheck', 'lint', 'build', 'test', 'ready']);
   assert.equal(ci.head, f.head);
   assert.equal(ci.base, f.base);
   assert.equal(f.git(f.checkout, 'for-each-ref', '--format=%(refname)', 'refs/ogm-standalone/'), '');
@@ -132,7 +132,7 @@ test('accepts player passes when optional health roles lack access', () => {
 test('runs the same root gates using a standalone npm recipe', () => {
   const f = fixture({ manager: 'npm' });
   const ci = JSON.parse(f.invoke('check'));
-  assert.deepEqual(ci.steps, ['install', 'typecheck', 'lint', 'build', 'test', 'ready', 'release']);
+  assert.deepEqual(ci.steps, ['release', 'install', 'typecheck', 'lint', 'build', 'test', 'ready']);
   assert.deepEqual(
     f
       .callsRead()

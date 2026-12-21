@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
-import { legacyBlobGrants, stagePublishAssets, stagingError } from './publish-assets.js';
+import { legacyBlobGrants, stagePublishAssets, stagingError, type PublishBlobGrant } from './publish-assets.js';
 import { forkBuildRecipe, readGamePackage } from './fork-build.js';
 import { publishAssetManifests, readPublishInventory } from './publish-inventory.js';
 import { isScannedSource } from './references.js';
@@ -107,6 +107,7 @@ async function checkSnapshot(
     visibility: 'public' | 'private';
     assetsRoot: string | null;
     blobRoot: string | null;
+    standaloneGrants: ReadonlyMap<string, PublishBlobGrant> | undefined;
     standalone: boolean;
     gamePath: string;
     checkout: string;
@@ -135,8 +136,7 @@ async function checkSnapshot(
   const assets = inventory.lock?.assets ?? [];
   if (entries.some(({ path }) => path === 'assets.inventory.json') || assets.some(({ source }) => source === 'library'))
     requireHostRoot(options.assetsRoot, 'asset library');
-  if (!options.standalone && assets.some(({ source }) => source === 'blob'))
-    requireHostRoot(options.blobRoot, 'blob store');
+  if (assets.some(({ source }) => source === 'blob')) requireHostRoot(options.blobRoot, 'blob store');
   const pinned = new Set(
     assets
       .filter((entry) => (entry.source ?? 'vendored') === 'vendored')
@@ -156,9 +156,9 @@ async function checkSnapshot(
       snapshot,
       null,
       options.assetsRoot,
-      options.standalone ? null : options.blobRoot,
+      options.blobRoot,
       privateDelivery ? 'private' : options.visibility,
-      options.standalone ? undefined : await legacyBlobGrants(snapshot),
+      options.standalone ? options.standaloneGrants : await legacyBlobGrants(snapshot),
       null,
       snapshot,
     );
@@ -184,6 +184,7 @@ export async function checkCommittedSource(options: {
   visibility: 'public' | 'private';
   assetsRoot: string | null;
   blobRoot: string | null;
+  standaloneGrants: ReadonlyMap<string, PublishBlobGrant> | undefined;
 }): Promise<SourceRefusal | undefined> {
   const git: Git = (args, input) =>
     execFileSync('git', ['-C', options.checkout, ...args], {

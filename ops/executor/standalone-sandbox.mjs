@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { stageReadyRuntime } from './standalone-ready-runtime.mjs';
 
 function protectedRoots(home, configured) {
@@ -12,6 +11,7 @@ function protectedRoots(home, configured) {
     join(home, 'games'),
     join(home, 'github'),
     join(home, '.aiur'),
+    join(home, '.local/state/ogm/publish'),
     process.env.XDG_RUNTIME_DIR,
     process.getuid ? `/run/user/${process.getuid()}` : undefined,
     configured.OGM_ASSETS_ROOT,
@@ -27,30 +27,57 @@ function inside(parent, child) {
   return !part || (part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part));
 }
 
-function registeredRoots(data) {
-  if (!data || !isAbsolute(data)) throw new Error('host game registry is unavailable');
-  const db = new DatabaseSync(join(data, 'ogm.sqlite3'), { readOnly: true });
-  try {
-    return db
-      .prepare('select checkout_path from game_daemons')
-      .all()
-      .map((row) => {
-        if (typeof row.checkout_path !== 'string' || !isAbsolute(row.checkout_path))
-          throw new Error('registered game checkout is invalid');
-        return existsSync(row.checkout_path) ? realpathSync(row.checkout_path) : resolve(row.checkout_path);
-      });
-  } finally {
-    db.close();
-  }
+async function sandboxRoots(home, configured, checkout, tree, stateRoot) {
+  const { readApiEnv } = await import('../bin/release-check-host.ts');
+  const { registeredPublishRoots } = await import('../../packages/gm-cli/dist/publish-sandbox.js');
+  const roots = protectedRoots(home, configured);
+  const data = process.env.OGM_DATA_DIR || readApiEnv().OGM_DATA_DIR;
+  roots.push(...registeredPublishRoots(data));
+  roots.push(checkout);
+  if (
+    roots.some((root) => inside(root, tree) || inside(tree, root) || inside(root, stateRoot) || inside(stateRoot, root))
+  )
+    throw new Error('candidate workspace overlaps a host asset store');
+  return roots;
 }
 
-export async function prepareSandbox(tree, state, target) {
+async function stageCandidateAssets(tree, scratch, home, configured, registration) {
+  const { stagePublishAssets } = await import('../../packages/gm-cli/dist/publish-assets.js');
+  const { standaloneBlobGrants } = await import('../../packages/gm-cli/dist/standalone-blob-grants.js');
+  const { createPublishMetadataSnapshot } = await import('../../packages/gm-cli/dist/stage-game-manifest.js');
+  const staged = join(scratch, 'assets');
+  const cache = join(scratch, 'asset-cache');
+  const snapshot = createPublishMetadataSnapshot(tree, scratch, true);
+  const visibility =
+    registration.listed && registration.instanceAudience === 'private' ? 'private' : registration.repoVisibility;
+  await stagePublishAssets(
+    tree,
+    staged,
+    configured.OGM_ASSETS_ROOT ?? null,
+    configured.OGM_BLOB_ROOT ?? null,
+    visibility,
+    await standaloneBlobGrants(home, registration),
+    null,
+    snapshot,
+  );
+  mkdirSync(cache, { mode: 0o700 });
+  return {
+    roots: [staged, cache],
+    env: {
+      OGM_ASSETS_ROOT: staged,
+      OGM_PUBLISH_STAGED_ASSETS: staged,
+      OGM_BLOB_ROOT: join(staged, 'blob-store'),
+      GM_ASSET_CACHE_DIR: cache,
+    },
+  };
+}
+
+export async function prepareSandbox(tree, state, target, registration) {
   const { publishSandboxEnv, sandboxExecutable, sandboxPath, trustedExecutable, writePublishSandbox } =
     await import('../../packages/gm-cli/dist/publish-sandbox.js');
   const { hostEnv } = await import('../../packages/gm-cli/dist/commands/publish/index.js');
   const { forkBuildRecipe } = await import('../../packages/gm-cli/dist/fork-build.js');
   const { copyStandaloneDependencySeed } = await import('../../packages/gm-cli/dist/publish-cache.js');
-  const { readApiEnv } = await import('../bin/release-check-host.ts');
   const home = homedir();
   const workspaces = [target.checkout, tree];
   const safePath = sandboxPath(workspaces, process.env.PATH ?? '/usr/bin:/bin');
@@ -61,13 +88,9 @@ export async function prepareSandbox(tree, state, target) {
   const systemd = trustedExecutable('systemd-run', workspaces, safePath);
   const envCommand = trustedExecutable('env', workspaces, safePath);
   const flock = trustedExecutable('flock', workspaces, safePath);
-  const roots = protectedRoots(home, hostEnv({ env: process.env }, home));
-  const data = process.env.OGM_DATA_DIR || readApiEnv().OGM_DATA_DIR;
-  roots.push(...registeredRoots(data), existsSync(data) ? realpathSync(data) : resolve(data));
-  roots.push(target.checkout);
-  if (roots.some((root) => inside(root, tree) || inside(tree, root) || inside(root, state) || inside(state, root)))
-    throw new Error('candidate workspace overlaps a host asset store');
-  const scratch = mkdtempSync(join(state, 'sandbox-work-'));
+  const configured = hostEnv({ env: process.env }, home);
+  const roots = await sandboxRoots(home, configured, target.checkout, tree, state.root);
+  const scratch = mkdtempSync(join(state.dir, 'sandbox-work-'));
   const profile = join(scratch, 'sandbox');
   const temp = join(scratch, 'tmp');
   const store = join(scratch, `${manager}-store`);
@@ -77,13 +100,14 @@ export async function prepareSandbox(tree, state, target) {
     mkdirSync(temp, { recursive: true, mode: 0o700 });
     copyStandaloneDependencySeed(home, manager, target.repo, target.slug, store);
     mkdirSync(join(store, 'projects'), { recursive: true });
+    const assets = await stageCandidateAssets(tree, scratch, home, configured, registration);
     writePublishSandbox(
       profile,
       home,
-      state,
+      state.root,
       tree,
       roots,
-      [temp],
+      [temp, ...assets.roots],
       manager === 'pnpm' ? store : undefined,
       manager === 'npm' ? store : undefined,
     );
@@ -95,6 +119,7 @@ export async function prepareSandbox(tree, state, target) {
         XDG_RUNTIME_DIR: temp,
         CI: 'true',
         NODE_ENV: 'production',
+        ...assets.env,
         ...(manager === 'npm' ? { OGM_BUILD_OUTPUT_DIR: join(tree, 'dist') } : {}),
         ...(manager === 'npm'
           ? { npm_config_cache: store, npm_config_logs_max: '0' }
@@ -127,7 +152,7 @@ export async function prepareSandbox(tree, state, target) {
         writePublishSandbox(
           profile,
           home,
-          state,
+          state.root,
           tree,
           roots,
           [temp, ready, ...(runtime ? [runtime] : [])],
@@ -194,14 +219,15 @@ function runGate(sandbox, lock, cwd, profile, command) {
 }
 
 /** Run untrusted game scripts in the same offline profiles as the publisher. */
-export async function rootGates(tree, state, target, verifySource, workerLock) {
+export async function rootGates(tree, state, target, registration, verifySource, workerLock) {
   const { assertForkBuildOutput, assertRegularBuildFiles, readGamePackage } =
     await import('../../packages/gm-cli/dist/fork-build.js');
   const { publishBuildHash } = await import('../../packages/gm-cli/dist/publish-build-hash.js');
   const { publishBuildArgs } = await import('../../packages/gm-cli/dist/publish-build-args.js');
   const { safePublishTestScript } = await import('../../packages/gm-cli/dist/publish-test-script.js');
-  const sandbox = await prepareSandbox(tree, state, target);
+  const sandbox = await prepareSandbox(tree, state, target, registration);
   try {
+    verifySource();
     const { executable, manager } = sandbox;
     const pkg = readGamePackage(tree, true);
     if (!pkg.scripts?.build || !pkg.scripts?.test) throw new Error('standalone game needs build and test scripts');

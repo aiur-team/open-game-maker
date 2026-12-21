@@ -67,16 +67,18 @@ replacing the illustrative digest and rights with the operator's reviewed values
 ```
 
 Hash the lowercase `owner/repo` string without a newline. Include companion file hashes separately. The registered
-blob store must contain the authorized bytes. The publisher checks each grant against the game's lock and verifies the
-staged bytes; a lock entry alone is not a grant. Keep grant files, credentials, and private bytes off the repository and
-out of fixture CI. Standalone preview and daemon hook builds still reject shared blobs without their own authorization
-path; this grant enables the trusted operator publish path.
+blob store must contain the authorized bytes. The Executor pre-merge policy check and the publisher check each grant
+against the game's lock, and the Executor stages only the verified inputs into disposable build directories. A lock
+entry alone is not a grant. Keep grant files, credentials, and private bytes off the repository and out of fixture CI.
+Standalone preview and daemon hook builds still reject shared blobs without their own authorization path.
 
 Use the registered canonical checkout path and its daemon port. Save the currently serving build and release IDs
 before checking the fixture PR. The check logs the full `head` and `base` before the root gates and saves both in the
-passing receipt. It tests the merge of those commits in a detached worktree and runs frozen offline install, typecheck,
-lint, build, tests and the same phone and tablet boot verifier used by `gm check boot`, then rechecks the ready PR and
-source. The trusted ready-check runtime is staged separately from the masked core checkout. Receipts and locks live under
+passing receipt. It tests the merge of those commits in a detached worktree, checks the release policy before executing
+game code, and runs frozen offline install, typecheck, lint, build, tests and the same phone and tablet boot verifier
+used by `gm check boot`, then rechecks the ready PR and source. Game scripts only see staged inputs and their own
+disposable working directories. The trusted ready-check runtime is staged separately from the masked core checkout.
+Receipts and locks live under
 `~/.local/state/ogm/standalone/<repo-hash>/<head>/<base>/` and contain no private bytes.
 
 Deploy the matching API and CLI before installing this flow. Enable the existing release-health and artifact release

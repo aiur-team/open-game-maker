@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { prepareSandbox } from '../executor/standalone-sandbox.mjs';
+import { blobBytes, blobHash, writeBlobFixture } from './standalone-input-fixture.mjs';
 
 async function assertSocketHidden(run, runtime) {
   const socket = join(runtime, 'fixture.sock');
@@ -51,11 +52,47 @@ function assertReadyRuntime(sandbox, tree, core, run) {
   assert.equal(gate.status, 0, gate.stderr);
 }
 
+function assertStagedBlob(sandbox, blobs) {
+  const { OGM_ASSETS_ROOT, OGM_PUBLISH_STAGED_ASSETS, OGM_BLOB_ROOT, GM_ASSET_CACHE_DIR } = sandbox.env;
+  assert.equal(OGM_ASSETS_ROOT, OGM_PUBLISH_STAGED_ASSETS);
+  assert.equal(OGM_BLOB_ROOT, join(sandbox.scratch, 'assets', 'blob-store'));
+  assert.equal(GM_ASSET_CACHE_DIR, join(sandbox.scratch, 'asset-cache'));
+  assert.notEqual(OGM_BLOB_ROOT, blobs);
+  assert.equal(readFileSync(join(OGM_BLOB_ROOT, 'blobs/sha256', blobHash), 'utf8'), blobBytes);
+}
+
+function otherScratch(state, home) {
+  const paths = [join(state.root, 'other-receipt'), join(home, '.local/state/ogm/publish', 'other-game')];
+  for (const path of paths) {
+    mkdirSync(path, { recursive: true, mode: 0o700 });
+    writeFileSync(join(path, 'private'), 'another game staging directory');
+  }
+  return paths;
+}
+
+function assertSandboxProfiles(run, checkout, otherRoots) {
+  for (const profile of ['gamebuilder', 'npminstall', 'gametest']) {
+    const gate = run(
+      [
+        'sh',
+        '-c',
+        'test -d "$TMPDIR" && test -r "$OGM_BLOB_ROOT/blobs/sha256/$1" && shift && for path; do test ! -r "$path/private" || exit 1; done',
+        'sh',
+        blobHash,
+        checkout,
+        ...otherRoots,
+      ],
+      profile,
+    );
+    assert.equal(gate.status, 0, gate.stderr);
+  }
+}
+
 test('real CI profiles hide host inputs and isolate the dependency store', { timeout: 90_000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'standalone-sandbox-'));
   const home = join(root, 'home');
-  const state = join(root, 'state');
-  const tree = join(state, 'game');
+  const state = { root: join(root, 'state'), dir: join(root, 'state/receipt') };
+  const tree = join(state.dir, 'game');
   const checkout = join(root, 'registered-checkout');
   const outside = join(root, 'outside');
   const assets = join(root, 'assets');
@@ -78,6 +115,8 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   writeFileSync(join(checkout, 'private'), 'unverified checkout content');
   writeFileSync(join(outside, 'private'), 'another game');
   writeFileSync(join(core, 'private'), 'core checkout');
+  writeBlobFixture(tree, blobs, home, true);
+  const otherRoots = otherScratch(state, home);
   const envDir = join(home, '.config/ogm/env');
   const repoHash = createHash('sha256').update('example/lantern').digest('hex');
   const seed = join(home, '.config/ogm/pnpm-ci-store', repoHash, 'lantern');
@@ -94,11 +133,18 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   let sandbox;
   try {
     try {
-      sandbox = await prepareSandbox(tree, state, { checkout, repo: 'example/lantern', slug: 'lantern' });
+      const registration = {
+        gameId: 'g_lantern',
+        slug: 'lantern',
+        repo: { owner: 'example', name: 'lantern' },
+        repoVisibility: 'private',
+      };
+      sandbox = await prepareSandbox(tree, state, { checkout, repo: 'example/lantern', slug: 'lantern' }, registration);
     } catch (error) {
       if (String(error).includes('no trusted codex executable')) return t.skip('Codex sandbox unavailable');
       throw error;
     }
+    assertStagedBlob(sandbox, blobs);
     assert.deepEqual(readdirSync(outside), ['private']);
     const run = (args, profile = 'gameinstall', cwd = tree) =>
       spawnSync(
@@ -128,10 +174,7 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
       outside,
     ]);
     assert.equal(result.status, 0, result.stderr);
-    for (const profile of ['gamebuilder', 'npminstall', 'gametest']) {
-      const gate = run(['sh', '-c', 'test -d "$TMPDIR" && test ! -r "$1/private"', 'sh', checkout], profile);
-      assert.equal(gate.status, 0, gate.stderr);
-    }
+    assertSandboxProfiles(run, checkout, otherRoots);
     assertReadyRuntime(sandbox, tree, core, run);
     await assertSocketHidden(run, runtime);
   } finally {

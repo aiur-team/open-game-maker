@@ -1,10 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 
-import { publishChildEnv, publishSandboxEnv, writePublishSandbox } from '../src/publish-sandbox.js';
+import {
+  publishChildEnv,
+  publishSandboxEnv,
+  registeredPublishRoots,
+  writePublishSandbox,
+} from '../src/publish-sandbox.js';
 import { tempDir } from './helpers.js';
 
 it('clears host credentials and inherited staging trust before running a publish child', () => {
@@ -22,7 +28,10 @@ it('constructs a network-off profile input without host credentials in the game 
   const config = readFileSync(join(profile, 'config.toml'), 'utf8');
   expect(config).toContain('"/sandbox/user/.config/ogm" = "deny"');
   expect(config).toContain('"/sandbox/user/.local/state/ogm/prototype-review-posts" = "deny"');
+  expect(config).toContain('"/sandbox/user/.local/state/ogm/standalone" = "deny"');
+  expect(config).toContain('"/sandbox/user/.local/state/ogm/publish" = "deny"');
   expect(config).toContain('"/sandbox/user/.cache/ogm/assets" = "deny"');
+  expect(config).toContain('"/sandbox/user/.cache/ogm/publish-assets" = "deny"');
   expect(config).toContain(`${JSON.stringify(profile)} = "deny"`);
   expect(config).toContain('"/sandbox/user/publish" = "deny"');
   expect(config).toContain('"/sandbox/user/publish/this-game" = "write"');
@@ -30,6 +39,29 @@ it('constructs a network-off profile input without host credentials in the game 
   expect(config).not.toContain('pnpm');
   const env = publishSandboxEnv({ PATH: '/bin', GITHUB_TOKEN: 'private', OGM_INTERNAL_TOKEN: 'private' }, profile);
   expect(env).toEqual({ PATH: '/bin', CODEX_HOME: profile, GIT_TERMINAL_PROMPT: '0' });
+});
+
+it('resolves every registered checkout and the registry itself for sandbox masks', () => {
+  const root = tempDir('publish-registered-roots-');
+  const data = join(root, 'data');
+  const game = join(root, 'game');
+  const alias = join(root, 'alias');
+  mkdirSync(data);
+  mkdirSync(game);
+  symlinkSync(game, alias);
+  const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
+  try {
+    db.exec('create table game_daemons (checkout_path text not null)');
+    const insert = db.prepare('insert into game_daemons (checkout_path) values (?)');
+    insert.run(game);
+    insert.run(alias);
+    expect(registeredPublishRoots(data)).toEqual([data, game]);
+    insert.run('relative-checkout');
+    expect(() => registeredPublishRoots(data)).toThrow('host game registry is unavailable');
+  } finally {
+    db.close();
+  }
+  expect(() => registeredPublishRoots(undefined)).toThrow('host game registry is unavailable');
 });
 
 it('writes each sandbox path once when a checkout or npm cache overlaps another grant', () => {
@@ -66,19 +98,25 @@ it('keeps the checkout Git metadata read-only while allowing build output', () =
 
 it('runs an install in the real publish sandbox when sandboxing is available', ({ skip }) => {
   const root = tempDir('publish-install-integration-');
-  const workRoot = join(root, 'publish');
+  const workRoot = join(root, '.local/state/ogm/publish');
+  const other = join(root, '.local/state/ogm/standalone/other');
+  const otherCache = join(root, '.cache/ogm/publish-assets/other');
   const profile = join(workRoot, 'job', 'sandbox-profile');
   const checkout = join(workRoot, 'job', 'game');
   const assets = join(workRoot, 'job', 'assets');
   mkdirSync(profile, { recursive: true });
   mkdirSync(checkout, { recursive: true });
   mkdirSync(assets, { recursive: true });
+  mkdirSync(other, { recursive: true });
+  mkdirSync(otherCache, { recursive: true });
   writeFileSync(join(assets, 'blob'), 'staged');
+  writeFileSync(join(other, 'blob'), 'other');
+  writeFileSync(join(otherCache, 'blob'), 'other cached asset');
   const pnpm = join(checkout, 'pnpm');
   // #1548: the build must see its staged assets under the denied work root; a "read" carve-out hid them.
   writeFileSync(
     pnpm,
-    `#!/bin/sh\n[ "$1" = install ] || exit 1\n[ ! -r "$CODEX_HOME/config.toml" ] || exit 2\n[ "$(cat ${JSON.stringify(join(assets, 'blob'))})" = staged ] || exit 3\ntouch installed\n`,
+    `#!/bin/sh\n[ "$1" = install ] || exit 1\n[ ! -r "$CODEX_HOME/config.toml" ] || exit 2\n[ "$(cat ${JSON.stringify(join(assets, 'blob'))})" = staged ] || exit 3\n[ ! -r ${JSON.stringify(join(other, 'blob'))} ] || exit 4\n[ ! -r ${JSON.stringify(join(otherCache, 'blob'))} ] || exit 5\ntouch installed\n`,
   );
   chmodSync(pnpm, 0o755);
   writePublishSandbox(profile, root, workRoot, checkout, [], [assets]);

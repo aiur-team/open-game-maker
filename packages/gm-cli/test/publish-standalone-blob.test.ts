@@ -4,6 +4,7 @@ import { appendFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from '
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 
 import type { GmContext } from '../src/command.js';
@@ -69,7 +70,7 @@ function bindingFor(game: string) {
   ).toString('base64url');
 }
 
-function writeSandboxStubs(bin: string) {
+function writeSandboxStubs(bin: string, denied: string[]) {
   writeFileSync(
     join(bin, 'pnpm'),
     `#!/usr/bin/env bash
@@ -92,7 +93,15 @@ exec sh build.sh "$@"
   );
   writeFileSync(
     join(bin, 'codex'),
-    '#!/usr/bin/env bash\nwhile [[ "$1" != -- ]]; do shift; done\nshift\n[[ "$1" == unshare ]] && shift 2\nexec "$@" >/dev/null 2>&1\n',
+    `#!/usr/bin/env node
+const fs = require('node:fs');
+const config = fs.readFileSync(process.env.CODEX_HOME + '/config.toml', 'utf8');
+const denied = ${JSON.stringify(denied.map((path) => `${JSON.stringify(path)} = "deny"`))};
+if (!denied.every((line) => config.includes(line))) process.exit(37);
+const args = process.argv.slice(process.argv.indexOf('--') + 1);
+if (args[0] === 'unshare') args.splice(0, 2);
+process.exit(require('node:child_process').spawnSync(args[0], args.slice(1), { stdio: 'ignore' }).status ?? 1);
+`,
     { mode: 0o755 },
   );
 }
@@ -104,7 +113,15 @@ function setupStandaloneGame() {
   const home = join(root, 'home');
   const bin = join(root, 'bin');
   const blobRoot = join(root, 'blob-root');
-  for (const path of [seed, game, home, bin]) mkdirSync(path, { recursive: true });
+  const data = join(root, 'registry');
+  const neighbour = join(root, 'neighbour');
+  for (const path of [seed, game, home, bin, data, neighbour]) mkdirSync(path, { recursive: true });
+  const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
+  db.exec('create table game_daemons (checkout_path text not null)');
+  const register = db.prepare('insert into game_daemons (checkout_path) values (?)');
+  register.run(game);
+  register.run(neighbour);
+  db.close();
   writeGame(seed, 'standalone');
   cpSync(join(seed, 'games/blobs'), game, { recursive: true });
   writeFileSync(join(game, '.gitignore'), 'node_modules/\ndist/\n');
@@ -169,9 +186,15 @@ function setupStandaloneGame() {
   mkdirSync(join(home, '.config/ogm/env'), { recursive: true });
   writeFileSync(
     join(home, '.config/ogm/env/api.env'),
-    'OGM_INTERNAL_TOKEN=fixture-token-12345678\nOGM_APP_ORIGIN=https://play.example\nOGM_GAMES_ORIGIN=https://games.example\n',
+    `OGM_INTERNAL_TOKEN=fixture-token-12345678\nOGM_APP_ORIGIN=https://play.example\nOGM_GAMES_ORIGIN=https://games.example\nOGM_DATA_DIR=${data}\n`,
   );
-  writeSandboxStubs(bin);
+  writeSandboxStubs(bin, [
+    game,
+    neighbour,
+    data,
+    join(home, '.local/state/ogm/standalone'),
+    join(home, '.local/state/ogm/publish'),
+  ]);
   return { root, game, home, bin, blobRoot, previousSha, sha, newerSha };
 }
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { blobBytes, blobHash, writeBlobFixture } from './standalone-input-fixture.mjs';
 
 const script = resolve(fileURLToPath(new URL('../executor/standalone-ci.mjs', import.meta.url)));
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -66,7 +67,7 @@ function installTools({ dir, bin, bare, meta, factsPath, calls, assets, blobs, u
   return { publisher, gm, health, gameHealth };
 }
 
-function writeRealGame(source) {
+function writeRealGame(source, blob) {
   json(join(source, 'assets.lock.json'), { version: 1, minor: 0, family: 'any', pov: 'iso', assets: [] });
   json(join(source, 'package.json'), {
     name: 'lantern',
@@ -84,16 +85,19 @@ function writeRealGame(source) {
   );
   writeFileSync(join(source, 'game.css'), 'body{margin:0;background:#132}div{width:60vw;height:60vh;background:#e90}');
   writeFileSync(join(source, 'game.js'), 'window.__ready = true;');
+  const inputCheck = blob
+    ? `const path=require('node:path'); assert.equal(process.env.OGM_ASSETS_ROOT,process.env.OGM_PUBLISH_STAGED_ASSETS); assert.equal(process.env.OGM_BLOB_ROOT,path.join(process.env.OGM_ASSETS_ROOT,'blob-store')); assert.equal(fs.readFileSync(path.join(process.env.OGM_BLOB_ROOT,'blobs/sha256',${JSON.stringify(blobHash)}),'utf8'),${JSON.stringify(blobBytes)}); assert(fs.existsSync(process.env.GM_ASSET_CACHE_DIR));`
+    : '';
   writeFileSync(
     join(source, 'gate.cjs'),
-    `const fs=require('node:fs'); const assert=require('node:assert/strict'); const step=process.argv[2]; assert.equal(fs.readFileSync('source.txt','utf8'),'candidate\\n'); assert.equal(fs.readFileSync('base-only.txt','utf8'),'base update\\n'); assert.equal(process.env.NODE_ENV,'production'); if(step==='build'){assert(process.argv.includes('--base=./'));assert(process.argv.includes('--mode=published'));fs.mkdirSync('dist');for(const f of ['index.html','game.css','game.js'])fs.copyFileSync(f,'dist/'+f)} if(step==='test')assert(fs.readFileSync('dist/game.js','utf8').includes('__ready'));`,
+    `const fs=require('node:fs'); const assert=require('node:assert/strict'); const step=process.argv[2]; assert.equal(fs.readFileSync('source.txt','utf8'),'candidate\\n'); assert.equal(fs.readFileSync('base-only.txt','utf8'),'base update\\n'); assert.equal(process.env.NODE_ENV,'production'); ${inputCheck} if(step==='build'){assert(process.argv.includes('--base=./'));assert(process.argv.includes('--mode=published'));fs.mkdirSync('dist');for(const f of ['index.html','game.css','game.js'])fs.copyFileSync(f,'dist/'+f)} if(step==='test')assert(fs.readFileSync('dist/game.js','utf8').includes('__ready'));`,
   );
 }
 
-function setupRepo({ dir, source, bare, checkout, git, manager, testScript, realGates, unsafe }) {
+function setupRepo({ dir, source, bare, checkout, git, manager, testScript, realGates, unsafe, home, blobs, blob }) {
   git(source, 'init', '-q', '-b', 'main');
   writeFileSync(join(source, '.gitignore'), 'node_modules/\ndist/\ngenerated/\n.gm/\nsneaky.txt\n');
-  if (realGates) writeRealGame(source);
+  if (realGates) writeRealGame(source, blob);
   else
     writeFileSync(
       join(source, 'package.json'),
@@ -108,6 +112,7 @@ function setupRepo({ dir, source, bare, checkout, git, manager, testScript, real
         },
       }),
     );
+  if (blob) writeBlobFixture(source, blobs, home, blob === 'granted');
   writeFileSync(join(source, 'source.txt'), 'base\n');
   if (manager === 'npm') {
     writeFileSync(join(source, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
@@ -206,9 +211,9 @@ function createHostRegistry(data, unrelated) {
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec('create table game_daemons (checkout_path text not null)');
   db.exec(
-    'create table games (slug text, github_path text, github_owner text, github_repo text, repo_visibility text, visibility text)',
+    'create table games (id text, slug text, github_path text, github_owner text, github_repo text, repo_visibility text, visibility text)',
   );
-  db.exec("insert into games values ('lantern', '', 'example', 'lantern', 'private', 'listed')");
+  db.exec("insert into games values ('g_lantern', 'lantern', '', 'example', 'lantern', 'private', 'listed')");
   db.exec('create table user (name text, email text)');
   db.exec('create table allowed_users (email text, added_by text)');
   db.exec('create table qa_users (email text)');
@@ -236,8 +241,7 @@ function makeDirectories() {
   return { dir, home, bin, source, bare, checkout, executor, assets, alias, blobs, unrelated, data };
 }
 
-export function fixture({ manager = 'pnpm', testScript = 'true', realGates = false, unsafe = false } = {}) {
-  const { dir, home, bin, source, bare, checkout, executor, assets, alias, blobs, unrelated, data } = makeDirectories();
+function fixtureEnvironment({ dir, home, bin, alias, blobs, data }) {
   const envDir = join(home, '.config/ogm/env');
   const repoHash = createHash('sha256').update('example/lantern').digest('hex');
   mkdirSync(envDir, { recursive: true, mode: 0o700 });
@@ -261,13 +265,32 @@ export function fixture({ manager = 'pnpm', testScript = 'true', realGates = fal
   delete env.GIT_CONFIG;
   delete env.OGM_ASSETS_ROOT;
   delete env.OGM_BLOB_ROOT;
+  return env;
+}
+
+export function fixture({ manager = 'pnpm', testScript = 'true', realGates = false, unsafe = false, blob } = {}) {
+  const { dir, home, bin, source, bare, checkout, executor, assets, alias, blobs, unrelated, data } = makeDirectories();
+  const env = fixtureEnvironment({ dir, home, bin, alias, blobs, data });
   const git = (cwd, ...args) =>
     execFileSync(realGit, ['-C', cwd, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', ...args], {
       env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
-  const { head, base } = setupRepo({ dir, source, bare, checkout, git, manager, testScript, realGates, unsafe });
+  const { head, base } = setupRepo({
+    dir,
+    source,
+    bare,
+    checkout,
+    git,
+    manager,
+    testScript,
+    realGates,
+    unsafe,
+    home,
+    blobs,
+    blob,
+  });
   const meta = join(dir, 'pr.json');
   const factsPath = join(dir, 'facts.json');
   const calls = join(dir, 'calls');
@@ -291,6 +314,7 @@ export function fixture({ manager = 'pnpm', testScript = 'true', realGates = fal
     releaseState: 'released',
     repoPath: '',
     repoVisibility: 'private',
+    instanceAudience: 'public',
     checkout,
     daemonPort: 4210,
     repo: { owner: 'example', name: 'lantern' },

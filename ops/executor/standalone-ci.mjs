@@ -113,9 +113,6 @@ async function checkCandidate(tree, state, before, registration, head, base) {
   };
   verify();
   process.stderr.write(`Checking ${target.repo}#${target.pr} head ${head} against main base ${base}\n`);
-  const steps = await locked(join(state.root, 'ci.lock'), () =>
-    rootGates(tree, state.dir, target, verify, join(state.root, 'ci-worker.lock')),
-  );
   const visibility = repositoryVisibility(target);
   if (visibility !== registration.repoVisibility) throw new Error('repository visibility changed');
   const boundary = JSON.parse(
@@ -133,10 +130,18 @@ async function checkCandidate(tree, state, before, registration, head, base) {
   );
   if (boundary.allowed !== true || !Array.isArray(boundary.reasons) || boundary.reasons.length)
     throw new Error('candidate failed the publish policy gate');
-  steps.push('release');
+  const steps = await locked(join(state.root, 'ci.lock'), () =>
+    rootGates(tree, state, target, registration, verify, join(state.root, 'ci-worker.lock')),
+  );
+  steps.unshift('release');
   checkReady(target, before, prInfo(target));
   const current = currentFacts(publisher, target);
-  if (current.gameId !== gameId || current.repoVisibility !== registration.repoVisibility)
+  if (
+    current.gameId !== gameId ||
+    current.repoVisibility !== registration.repoVisibility ||
+    current.instanceAudience !== registration.instanceAudience ||
+    repositoryVisibility(target) !== visibility
+  )
     throw new Error('registered game changed during CI');
   verify();
   const receipt = {
