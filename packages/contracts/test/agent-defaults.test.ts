@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { AgentDefault, agentDefaultLabels, agentFromLabels, type AgentOption } from '../src/agent-defaults.js';
+import {
+  AgentDefault,
+  agentDefaultLabels,
+  agentFromLabels,
+  effortFromLabels,
+  type AgentOption,
+} from '../src/agent-defaults.js';
 
 // aiur reads `model:<backend>-<variant>` and `model:<effort>` (model_grammar.ex); GitHub caps a label at 50 characters.
 describe('agent default labels (#2158)', () => {
@@ -48,5 +54,6 @@ describe("a ticket's model labels read back (#2158)", () => {
   it('ignores a model label the configured options do not name', () => {
     expect(agentFromLabels(['model:gemini-pro', 'model:high'], options)).toBeNull();
     expect(agentFromLabels(['model:max'], options)).toBeNull();
+    expect(effortFromLabels(['phase:mock', 'model:low'])).toBe('low');
   });
 });

@@ -14,7 +14,13 @@ export async function installTicketModel(page: Page): Promise<unknown[]> {
   await page.route(`**/api/v1/games/${gameId}/tickets/12/model*`, async (route) => {
     if (route.request().method() === 'PUT') picked.push((value = route.request().postDataJSON()));
     await route.fulfill({
-      json: { value, default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' }, options },
+      json: {
+        value,
+        effort: null,
+        default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
+        options,
+        editable: true,
+      },
     });
   });
   return picked;

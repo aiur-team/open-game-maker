@@ -41,10 +41,17 @@ export function TicketModel({
   if (!options?.length) return null;
   const value = save.isPending ? save.variables : (view.data?.value ?? null);
   const fallback = view.data?.default ?? null;
+  // A rung's effort label with no model label yet: the first model picked keeps it.
+  const effort = view.data?.effort ?? null;
   return (
     <GlassRow className="agent-defaults ticket-model" data-part="ticket-inline">
       <p className="agent-defaults-summary">This ticket</p>
-      <AgentChoices value={value} options={options} disabled={save.isPending} onPick={save.mutate} />
+      <AgentChoices
+        value={value ?? (effort ? { backend: '', model: null, effort } : null)}
+        options={options}
+        disabled={save.isPending || !view.data?.editable}
+        onPick={save.mutate}
+      />
       {(value || fallback) && (
         <p className="agent-defaults-summary" data-part="ticket-summary">
           {value && (

@@ -7,6 +7,7 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // One ticket's model, class and effort in its chat's Ticket tab (#2158): read from and written to its `model:` labels.
 const owner = 'u_21580000-0000-4000-8000-000000000001';
 const outsider = 'u_21580000-0000-4000-8000-000000000002';
+const qa = 'u_21580000-0000-4000-8000-000000000003';
 const game = 'g_21580000-0000-4000-8000-000000000001';
 const at = '2026-12-21T10:00:00.000Z';
 const routes = [
@@ -19,7 +20,7 @@ const options = [
   { backend: 'codex', models: ['gpt-6.1-terra'], efforts },
 ];
 
-async function setup(labels: string[]) {
+async function setup(labels: string[], routesRead: () => Promise<unknown> = async () => ({ observed_at: at, routes })) {
   const deps = makeDeps();
   deps.config.instanceOwnerId = owner;
   deps.db
@@ -38,10 +39,10 @@ async function setup(labels: string[]) {
     .run();
   installUsers(
     deps,
-    [owner, outsider].map((userId) => ({
+    [owner, outsider, qa].map((userId) => ({
       kind: 'user' as const,
       userId,
-      platformRole: 'none' as const,
+      platformRole: userId === qa ? ('qa' as const) : ('none' as const),
       capability: 'creator' as const,
       email: `${userId}@example.test`,
     })),
@@ -64,7 +65,7 @@ async function setup(labels: string[]) {
         : [],
   });
   deps.registry.coreAiurClient = {
-    configuredModelRoutes: async () => ({ observed_at: at, routes }),
+    configuredModelRoutes: routesRead,
   } as unknown as AiurClient;
   const reviewLabels = vi.fn(async () => labels);
   const ticketModelWriter = vi.fn(async (_repo: string, _ticket: string, next: string[]) => {
@@ -91,9 +92,29 @@ it("reads the ticket's labels back as its model, beside the reader's Settings de
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
+    effort: null,
     default: null,
     options,
+    editable: true,
   });
+});
+
+it("keeps a rung's effort label when the ticket has no model label yet", async () => {
+  const { get } = await setup(['game:forest', 'phase:mock', 'model:low']);
+  expect(await (await get()).json()).toMatchObject({ value: null, effort: 'low' });
+});
+
+it('fails closed when the labels cannot be written or the routes read', async () => {
+  const value = { backend: 'claude', model: 'opus-5-5', effort: 'high' };
+  const failing = await setup(['model:claude']);
+  failing.ticketModelWriter.mockRejectedValueOnce(new Error('github down'));
+  expect((await failing.put(value)).status).toBe(503);
+  const unread = await setup(['model:claude'], async () => {
+    throw new Error('aiur down');
+  });
+  expect((await unread.put(value)).status).toBe(503);
+  expect(await (await unread.get()).json()).toMatchObject({ value: null, options: null });
+  expect(unread.ticketModelWriter).not.toHaveBeenCalled();
 });
 
 it('replaces the ticket model labels with the pick, and refuses one aiur does not list', async () => {
@@ -114,5 +135,8 @@ it("keeps another maker out of the ticket's model", async () => {
   expect((await get(outsider)).status).toBe(404);
   expect((await put({ backend: 'claude', model: null, effort: null }, outsider)).status).toBe(404);
   expect((await get(owner, '99')).status).toBe(404);
+  // A QA account outside the game is refused both ways.
+  expect((await get(qa)).status).toBe(403);
+  expect((await put({ backend: 'claude', model: null, effort: null }, qa)).status).toBe(403);
   expect(ticketModelWriter).not.toHaveBeenCalled();
 });

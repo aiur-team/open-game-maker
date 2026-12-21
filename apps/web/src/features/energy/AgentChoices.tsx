@@ -14,9 +14,10 @@ export function summary(value: AgentDefault): string {
   return value.effort ? `${name} · ${value.effort}` : name;
 }
 
-// A new backend starts on its first class and keeps the effort step, capped at the new backend's last one.
+// A new backend starts on its first class and keeps the effort step, capped at the new backend's last one; with no
+// backend yet (a ticket with only an effort label) the effort is kept when the new backend offers it.
 export function switchBackend(current: AgentDefault | null, from: AgentOption | undefined, to: AgentOption) {
-  const step = current?.effort && from ? from.efforts.indexOf(current.effort) : -1;
+  const step = current?.effort ? (from ?? to).efforts.indexOf(current.effort) : -1;
   const effort = step < 0 ? null : (to.efforts[Math.min(step, to.efforts.length - 1)] ?? null);
   return { backend: to.backend, model: to.models[0] ?? null, effort } satisfies AgentDefault;
 }

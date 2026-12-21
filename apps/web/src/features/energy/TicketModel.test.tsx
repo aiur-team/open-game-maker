@@ -16,8 +16,10 @@ const fetcher = vi.fn();
 beforeEach(() => {
   stored = {
     value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
+    effort: null,
     default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
     options,
+    editable: true,
   };
   fetcher.mockReset().mockImplementation(async (_url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') stored = { ...stored, value: JSON.parse(String(init.body)) };
@@ -51,9 +53,24 @@ it("shows this ticket's model beside the Settings default and saves a change to 
 });
 
 it('stays out of the Ticket tab when there is nothing to choose from', async () => {
-  stored = { value: null, default: null, options: null };
+  stored = { value: null, effort: null, default: null, options: null, editable: false };
   const { container } = open();
   await waitFor(() => expect(fetcher).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(container).toBeEmptyDOMElement();
+});
+
+it("keeps a rung's effort when the first model is picked, and locks the picker for a reader", async () => {
+  stored = { ...stored, value: null, effort: 'medium' };
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Codex' }));
+  await waitFor(() =>
+    expect(fetcher.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body).toBe(
+      JSON.stringify({ backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' }),
+    ),
+  );
+  cleanup();
+  stored = { ...stored, editable: false };
+  open();
+  expect(await screen.findByRole('button', { name: 'Codex' })).toBeDisabled();
 });
