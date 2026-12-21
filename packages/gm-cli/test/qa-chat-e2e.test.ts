@@ -76,7 +76,9 @@ describe('preview chat write guard', () => {
       expect(guard.allow('POST', new URL(path + '/turn/confirm?branch=main', origin), {}, sha)).toBe(false);
     },
   );
+});
 
+describe('preview private conversation voice guard', () => {
   it.each(['editor', 'game'] as const)(
     'allows a private %s voice probe only for the selected game and branch',
     (surface) => {

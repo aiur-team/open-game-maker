@@ -30,12 +30,12 @@ async function setup() {
     voiceInternalSecret: SECRET,
     voiceTokenSecret: 'ogm-test-secret-0123456789abcdef0123',
     voiceWsUrl: 'wss://voice.example.test/ws/voice',
-    previewOrigins: [PREVIEW],
   });
   deps.registry.coreAiurClient = null;
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
   deps.gameConversation = { answer };
   const { app } = await makeApp(deps);
+  deps.config.previewOrigins = [PREVIEW];
   const post = (path: string, body: unknown, headers: Record<string, string>) =>
     app.request(path, {
       method: 'POST',
@@ -48,9 +48,10 @@ async function setup() {
 }
 
 async function expectToken(response: Response, scope: string, expectedTarget: VoiceTarget = target) {
-  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(response.status, JSON.stringify(result.error ?? '')).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
-  const body = VoiceTokenResponse.parse(await response.json());
+  const body = VoiceTokenResponse.parse(result);
   const claims = JSON.parse(Buffer.from(body.token.split('.')[1]!, 'base64url').toString('utf8'));
   expect(claims).toMatchObject({ scope, sub: ids.creator, target: expectedTarget });
   expect(new URL(body.url).searchParams.get('mode')).toBe(scope === 'dictate' ? 'dictate' : null);
