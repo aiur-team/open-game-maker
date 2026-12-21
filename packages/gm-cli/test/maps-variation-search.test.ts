@@ -46,6 +46,10 @@ it('indexes every image variation and ranks model judgments in ordinary map sear
 
   const env = { OGM_ASSETS_ROOT: root };
   expect((await gm(['maps', 'index'], { env })).code).toBe(0);
+  const indexed = JSON.parse(readFileSync(join(root, 'index/maps.index.json'), 'utf8')) as { rows: LayoutRow[] };
+  expect(indexed.rows.find((row) => row.id === cardId('night-gridded'))?.search_text).toEqual(
+    expect.arrayContaining(['furnace', 'eerie']),
+  );
   const result = await gm(['maps', 'search', '--maps', 'moonlight fog furnace eerie heist', '--json'], { env });
   expect(result.code).toBe(0);
   const rows: LayoutRow[] = result.out.map((line) => JSON.parse(line) as LayoutRow);
@@ -56,6 +60,6 @@ it('indexes every image variation and ranks model judgments in ordinary map sear
     layout_id: null,
     rooms: null,
     tagger: 'qwen',
-    search_text: expect.arrayContaining(['furnace', 'eerie']),
   });
+  expect(rows[0]?.search_text).toBeUndefined();
 });
