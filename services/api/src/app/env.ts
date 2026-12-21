@@ -4,6 +4,7 @@ import { ConfigError, loadEnv } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
+import { roomsEnvSpec } from './rooms-env.js';
 
 export const API_HOST = '127.0.0.1';
 const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -38,9 +39,7 @@ export const apiEnvSpec = {
   OGM_BLOB_SIGNING_KEY: { kind: 'secret' },
   OGM_PUBLIC_ORIGIN: { kind: 'url' },
   OGM_APP_ORIGIN: { kind: 'url' },
-  OGM_ROOMS_INTERNAL_URL: { kind: 'url' },
-  OGM_ROOMS_PUBLIC_URL: { kind: 'url', required: false },
-  OGM_ROOMS_INTERNAL_SECRET: { kind: 'secret' },
+  ...roomsEnvSpec,
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_COMMIT_INTERNAL_URL: { kind: 'url' },
   OGM_COMMIT_SERVICE_TOKEN: { kind: 'secret' },

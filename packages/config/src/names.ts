@@ -192,12 +192,6 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   },
   { name: 'OGM_ROOMS_INTERNAL_URL', unit: 'api', kind: 'url', doc: 'http://127.0.0.1:4302 (loopback rooms service)' },
   {
-    name: 'OGM_ROOMS_PUBLIC_URL',
-    unit: 'api',
-    kind: 'url',
-    doc: 'rooms URL clients connect to, e.g. the Railway rooms domain (unset: <OGM_PUBLIC_ORIGIN>/ws/rooms via Funnel)',
-  },
-  {
     name: 'OGM_VOICE_TOKEN_SECRET',
     unit: 'shared',
     kind: 'secret',

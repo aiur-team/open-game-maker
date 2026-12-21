@@ -23,6 +23,7 @@ import { aiurEndpoint, aiurFleet, every, startAiurLoops } from './app/aiur-loops
 import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
 import { API_HOST, loadApiEnv } from './app/env.js';
+import { roomsConfig } from './app/rooms-env.js';
 import { createAppEvents } from './app/events.js';
 import { createRegistry } from './app/registry.js';
 import { scanRoutes } from './app/routes-scan.js';
@@ -124,9 +125,7 @@ const deps: AppDeps = {
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
     publicOrigin: env.OGM_PUBLIC_ORIGIN,
-    roomsInternalUrl: env.OGM_ROOMS_INTERNAL_URL,
-    roomsPublicUrl: env.OGM_ROOMS_PUBLIC_URL,
-    roomsInternalSecret: env.OGM_ROOMS_INTERNAL_SECRET,
+    ...roomsConfig(env),
     roomGrantSecret: env.OGM_WS_TOKEN_SECRET,
     gamesOrigin: env.OGM_GAMES_ORIGIN,
     commitInternalUrl: env.OGM_COMMIT_INTERNAL_URL,
