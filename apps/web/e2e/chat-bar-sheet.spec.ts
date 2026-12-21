@@ -54,7 +54,14 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   await assets.getByRole('button', { name: 'Attach files', exact: true }).click();
   await (await fileChooser).setFiles([]);
   await expect(assets).toBeHidden();
-  await dialog.getByRole('textbox').fill('Hello Executor');
+  const textbox = dialog.getByRole('textbox');
+  const emptyInput = (await textbox.boundingBox())!;
+  await textbox.fill('Make the torches flicker like real flames with a gentler transition between the colours.');
+  await expect.poll(async () => (await textbox.boundingBox())?.height).toBeCloseTo(emptyInput.height);
+  await expectSendInsideComposer(page);
+  await textbox.fill('First line\nSecond line');
+  await expect.poll(async () => (await textbox.boundingBox())!.height).toBeGreaterThan(emptyInput.height);
+  await textbox.fill('Hello Executor');
   await expect(mic).toBeVisible();
   await expectSendInsideComposer(page);
   const draftMicBox = await mic.boundingBox();

@@ -333,7 +333,9 @@ function CommandCard({ command, onOpen }: { command: CreatorCommand; onOpen(): v
       role="article"
       aria-labelledby={titleId}
     >
-      <div id={titleId}>{command.summary ?? command.title}</div>
+      <div className="chat-pick-head" id={titleId}>
+        {command.summary ?? command.title}
+      </div>
       <div className="build-chat-options chat-picks">
         {command.options.map((option) => {
           const media =

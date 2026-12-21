@@ -37,6 +37,14 @@
   padding: 8px max(12px, var(--safe-r, 0px)) 8px max(18px, var(--safe-l, 0px));
 }
 
+/* Unlike a navigation overlay, this header occupies its own row above the scrollable thread. */
+.chat-sheet .chat-head::before {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  content: none;
+}
+
 .chat-sheet .chat-head .tt {
   flex: 1;
   min-width: 0;
@@ -48,6 +56,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: none;
 }
 
 .chat-sheet .chat-head .meta {
@@ -63,7 +72,7 @@
 }
 
 .chat-sheet .chat-activity-icon {
-  color: var(--ogm-role-chat);
+  color: var(--ogm-role-agents);
 }
 
 .chat-sheet .chat-thread {
@@ -78,6 +87,15 @@
   margin-block-start: auto;
 }
 
+/* The AgentChat board's conversation material (chat.css lines 14–15). */
+.chat-sheet .ogm-message-self:not(.ogm-message-failed) {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+
+.chat-sheet .ogm-message-agent:not(.ogm-message-failed) {
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+}
+
 .chat-sheet .chat-foot {
   position: relative;
   flex: none;
@@ -90,6 +108,23 @@
   padding: 0 max(10px, var(--safe-r, 0px)) max(12px, var(--safe-b, 0px)) max(10px, var(--safe-l, 0px));
 }
 
+.chat-sheet .ogm-glass-composer {
+  --aiur-composer-bg: var(--ogm-glass-fill);
+}
+
+/* The board's input remains a 40px row for a single line. Explicit newlines can still grow the textarea. */
+.chat-sheet aiur-composer:not([data-recording], [data-live-call])::part(input) {
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chat-sheet aiur-composer:not(:focus-within, [data-recording], [data-live-call])::part(input) {
+  overflow-x: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Keep the caption, attachments and send controls reachable when the viewport is short. */
 @media (orientation: landscape) and (max-height: 540px) {
   .ogm-glass-sheet.chat-sheet {
@@ -100,6 +135,16 @@
 .chat-sheet .chat-pick-card {
   width: 100%;
   max-width: 100%;
+}
+
+/* ComposerCost.dc.html and ComposerCostOver.dc.html put the quote beside the question. */
+.chat-sheet .chat-pick-head:has(.glass-composer-cost-pills) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-right: -6px;
 }
 
 .chat-sheet .chat-picks {
@@ -118,16 +163,22 @@
   --ogm-component-choice-badge-size: 28px;
   --ogm-component-choice-badge-font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
   border-radius: 14px;
+  background: var(--ogm-component-cover-fill);
 }
 
 .chat-sheet .pick > :is(img, video) {
   height: 100%;
 }
 
+/* glass.css's `.msg img` applies the board's top inset inside the square pick. */
+.chat-sheet .pick > img {
+  margin-top: 8px;
+}
+
 .chat-sheet .pick .ogm-choice-letter {
-  top: 6px;
-  left: 6px;
-  background: var(--card-gloss, var(--ogm-glass-card-gloss)), var(--ogm-role-needs-you);
+  top: 8px;
+  left: 8px;
+  background: var(--ogm-glass-gloss), var(--ogm-role-needs-you);
 }
 
 .chat-sheet .pick[data-recommended] {

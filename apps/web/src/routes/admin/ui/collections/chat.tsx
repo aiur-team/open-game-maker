@@ -25,7 +25,12 @@ function ChatSheetDemo() {
         >
           <div className="ui-demo-chat chat-thread">
             <GlassChatMessage tone="self">Make the torches warmer.</GlassChatMessage>
-            <GlassChatMessage tone="agent">The new look is ready.</GlassChatMessage>
+            <GlassChatMessage tone="agent" className="chat-pick-card">
+              <div className="chat-pick-head">
+                <span>Estimated change</span>
+                <GlassComposerCost quote={{ cost: '2–4%' }} />
+              </div>
+            </GlassChatMessage>
           </div>
         </GlassChatSheet>
       )}
@@ -89,7 +94,7 @@ export const CHAT_COLLECTION: Collection = {
       id: 'glass-chat-sheet',
       name: 'GlassChatSheet',
       status: 'preferred',
-      rule: 'Use the AgentChat bottom sheet above the current screen, with pinned heading, optional status and activity, and the shared Conversation composer.',
+      rule: 'Use the AgentChat bottom sheet above the current screen, with pinned heading, optional status and activity, glossy message fills and the shared Conversation composer.',
       importLine: lib('GlassChatSheet'),
       exports: ['GlassChatSheet'],
       material: 'glass',
