@@ -1,0 +1,137 @@
+import { touchIconSchema, type GameManifest, type TouchIcon } from '@ogm/contracts/browser';
+import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
+import { useId } from 'react';
+
+import { GlassButton, GlassOrb, GlassRow, GlassSegmented, GlassSelect, GlassSlider } from '../../../components/glass';
+import type { DesignControl } from './design-model';
+
+/** The host's button icons plus No icon first, the default for every new control. Drawings shared by two icons show once. */
+function IconGrid({ value, onChange }: { value?: TouchIcon; onChange(icon: TouchIcon | undefined): void }) {
+  const seen = new Set<string>();
+  const icons = touchIconSchema.options.filter((icon) => {
+    const fresh = !seen.has(TOUCH_ICON_SVG[icon]);
+    seen.add(TOUCH_ICON_SVG[icon]);
+    return fresh || icon === value;
+  });
+  return (
+    <GlassRow className="ogm-controller-row ogm-controller-icon-row">
+      <span>Icon</span>
+      <div className="ogm-controller-icons" role="group" aria-label="Icon">
+        <GlassOrb size="sm" aria-label="No icon" pressed={!value} onClick={() => onChange(undefined)}>
+          <span className="ogm-design-no-icon" />
+        </GlassOrb>
+        {icons.map((icon) => (
+          <GlassOrb
+            key={icon}
+            size="sm"
+            aria-label={actionLabel(icon)}
+            pressed={icon === value}
+            onClick={() => onChange(icon)}
+          >
+            <span className="ogm-controller-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[icon] }} />
+          </GlassOrb>
+        ))}
+      </div>
+    </GlassRow>
+  );
+}
+
+/**
+ * Settings of the tapped control: its type, icon, size and game action; a joystick adds Fixed or Floating, and a
+ * floating one asks for its area on the canvas.
+ */
+export function DesignInspector({
+  inputs,
+  control,
+  marking,
+  onEdit,
+  onMarkArea,
+  onRemove,
+}: {
+  inputs: GameManifest['inputs'];
+  control: DesignControl;
+  marking: boolean;
+  onEdit(patch: Partial<Omit<DesignControl, 'id' | 'group'>>): void;
+  onMarkArea(): void;
+  onRemove(): void;
+}) {
+  const sizeId = useId();
+  const actionId = useId();
+  const stick = control.type === 'stick';
+  const actions = Object.keys(inputs.actions).filter((action) => inputs.actions[action] === control.type);
+  return (
+    <div className="ogm-controller-rows" aria-label="Control settings" role="group">
+      {control.group && <p className="ogm-design-note">In a set of four. Drag the centre handle to move the set.</p>}
+      <GlassRow className="ogm-controller-row">
+        <span>Type</span>
+        <GlassSegmented
+          label="Type"
+          block
+          value={control.type}
+          options={[
+            { value: 'button', label: 'Button' },
+            { value: 'stick', label: 'Joystick' },
+          ]}
+          onValueChange={(type) => onEdit({ type: type as DesignControl['type'] })}
+        />
+      </GlassRow>
+      {stick && (
+        <GlassRow className="ogm-controller-row">
+          <span>Place</span>
+          <GlassSegmented
+            label="Place"
+            block
+            value={control.float ? 'float' : 'fixed'}
+            options={[
+              { value: 'fixed', label: 'Fixed' },
+              { value: 'float', label: 'Floating' },
+            ]}
+            onValueChange={(place) => {
+              onEdit({ float: place === 'float' });
+              if (place === 'float' && !control.zone) onMarkArea();
+            }}
+          />
+        </GlassRow>
+      )}
+      {stick && control.float && (
+        <GlassRow className="ogm-controller-row">
+          <span>Area</span>
+          <GlassButton size="sm" pressed={marking} onClick={onMarkArea}>
+            {marking ? 'Drag on the preview' : control.zone ? 'Mark again' : 'Mark area'}
+          </GlassButton>
+        </GlassRow>
+      )}
+      <IconGrid value={control.icon} onChange={(icon) => onEdit({ icon })} />
+      <GlassRow className="ogm-controller-row">
+        <label htmlFor={sizeId}>Size</label>
+        <GlassSlider
+          id={sizeId}
+          min={60}
+          max={160}
+          step={5}
+          value={control.size}
+          displayValue={`${control.size}%`}
+          onChange={(event) => onEdit({ size: Number(event.target.value) })}
+        />
+      </GlassRow>
+      <GlassRow className="ogm-controller-row">
+        <label htmlFor={actionId}>Does</label>
+        <GlassSelect
+          id={actionId}
+          value={control.action ?? ''}
+          onChange={(event) => onEdit({ action: event.target.value || undefined })}
+        >
+          <option value="">Nothing yet</option>
+          {actions.map((action) => (
+            <option key={action} value={action}>
+              {actionLabel(action)}
+            </option>
+          ))}
+        </GlassSelect>
+      </GlassRow>
+      <GlassButton block onClick={onRemove}>
+        Remove control
+      </GlassButton>
+    </div>
+  );
+}

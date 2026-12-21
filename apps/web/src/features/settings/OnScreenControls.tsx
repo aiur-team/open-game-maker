@@ -5,6 +5,8 @@ import type { GameManifest, PlayerSettings } from '@ogm/contracts/browser';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassRow, GlassSegmented } from '../../components/glass';
 import { ControllerEditor } from '../controller-editor/ControllerEditor';
+import { ControllerDesignMock } from '../controller-editor/mock/ControllerDesignMock';
+import { controllerDesignMock } from '../controller-editor/mock/flag';
 import './on-screen-controls.css';
 
 /* The On-screen and Buttons rows of the GameControls and SettingsControls boards
@@ -93,7 +95,10 @@ export function OnScreenControls({
   return (
     <>
       {groupClassName ? <div className={groupClassName}>{rows}</div> : rows}
-      {inputs && editing && !hidden && (
+      {inputs && editing && !hidden && controllerDesignMock() && (
+        <ControllerDesignMock inputs={inputs} frame={{ width: window.innerWidth, height: window.innerHeight }} />
+      )}
+      {inputs && editing && !hidden && !controllerDesignMock() && (
         <ControllerEditor
           inputs={inputs}
           frame={{ width: window.innerWidth, height: window.innerHeight }}

@@ -1,0 +1,193 @@
+/* Round-4 controller design mock (ticket 3402): presets above an empty phone canvas, controls drawn on it. */
+.ogm-design-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ogm-space-2);
+}
+
+.ogm-design-preset {
+  gap: var(--ogm-space-1);
+  touch-action: none;
+}
+
+.ogm-design-preset svg,
+.ogm-design-ghost {
+  width: 32px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.ogm-design-mock {
+  position: relative;
+}
+
+/* Absolute in the editor: the sheet's backdrop filter would make a fixed ghost land in the wrong place. */
+.ogm-design-ghost {
+  position: absolute;
+  z-index: 3;
+  width: 64px;
+  height: 48px;
+  color: var(--ogm-role-focus);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.ogm-design-canvas {
+  position: relative;
+  align-self: center;
+  inline-size: min(100%, calc(56svh * var(--ratio)));
+  overflow: hidden;
+  border: 1px solid var(--ogm-glass-edge);
+  border-radius: var(--ogm-radius-lg);
+  background: var(--ogm-ground-night);
+  container-type: size;
+  touch-action: none;
+}
+
+.ogm-design-canvas[data-marking] {
+  cursor: crosshair;
+}
+
+.ogm-design-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  place-items: center;
+  color: var(--ogm-ink-muted);
+  font-family: var(--ogm-font-display);
+  pointer-events: none;
+}
+
+.ogm-design-control {
+  position: absolute;
+  display: grid;
+  width: calc(var(--d) * 1cqmin);
+  height: calc(var(--d) * 1cqmin);
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--ogm-ink-ink);
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-fill);
+  cursor: grab;
+  transform: translate(-50%, -50%);
+}
+
+.ogm-design-control[data-type='stick'] {
+  border-width: 1px;
+  border-color: var(--ogm-ink-muted);
+}
+
+.ogm-design-control[data-float] {
+  border-style: dashed;
+}
+
+.ogm-design-control[data-selected] {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: 4px;
+}
+
+.ogm-design-knob {
+  grid-area: 1 / 1;
+  width: 42%;
+  height: 42%;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-ink-muted);
+}
+
+.ogm-design-icon {
+  grid-area: 1 / 1;
+  display: block;
+  width: 46%;
+  height: 46%;
+}
+
+.ogm-design-control[data-type='stick'] .ogm-design-icon {
+  width: 26%;
+  height: 26%;
+  color: var(--ogm-ground-night);
+}
+
+.ogm-design-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--ogm-role-focus);
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-role-focus);
+  background: var(--ogm-ground-night);
+  cursor: move;
+  transform: translate(-50%, -50%);
+}
+
+/* The handle takes taps over 44px while it looks 30px. */
+.ogm-design-handle::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.ogm-design-handle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ogm-design-zone {
+  position: absolute;
+  display: grid;
+  padding-block-start: var(--ogm-space-1);
+  place-items: start center;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  border: 2px dashed var(--ogm-role-focus);
+  border-radius: var(--ogm-radius-md);
+  color: var(--ogm-role-focus);
+  font-family: var(--ogm-font-display);
+  pointer-events: none;
+}
+
+.ogm-design-note {
+  margin: 0;
+  color: var(--ogm-ink-muted);
+  text-align: center;
+}
+
+.ogm-design-no-icon {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: var(--ogm-radius-pill);
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* A sideways phone leaves too little height for presets above the canvas, so they stack beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ogm-design-mock {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ogm-design-presets {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ogm-design-mock > :not(.ogm-design-presets, .ogm-design-canvas, .ogm-design-ghost) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
