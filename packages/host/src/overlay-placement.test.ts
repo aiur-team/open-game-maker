@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ControllerLayout } from '@ogm/contracts/controller';
+import type { GameManifest } from '@ogm/contracts/game';
+
+import { TouchOverlay } from './overlay.js';
+import { needsRedraw, withLayoutSet } from './overlay-placement.js';
+
+/*
+ * Kevin, 2026-12-18 (#3402): "OGM owns controller setup, games just store config ... let players set controller layout,
+ * button size, mapping". 2026-12-20: "users should be capable of placing buttons anywhere, not just the preset layouts".
+ */
+
+afterEach(() => document.body.replaceChildren());
+
+const inputs: GameManifest['inputs'] = {
+  actions: { move: 'stick', attack: 'button', block: 'button' },
+  controls: {
+    gameplay: {
+      layout: 'stick',
+      stick: 'move',
+      buttons: [
+        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+        { action: 'block', icon: 'block', label: 'Block', behavior: 'hold' },
+      ],
+    },
+  },
+};
+
+function mount(shape: 'portrait' | 'landscape' = 'portrait') {
+  const layer = document.createElement('div');
+  const [width, height] = shape === 'portrait' ? [390, 844] : [844, 390];
+  Object.defineProperty(layer, 'clientWidth', { value: width });
+  Object.defineProperty(layer, 'clientHeight', { value: height });
+  document.body.append(layer);
+  const overlay = new TouchOverlay({
+    layer,
+    inputs,
+    touch: 'stick',
+    playerIndex: 0,
+    onFrame: vi.fn(),
+    coarsePointer: () => true,
+  });
+  overlay.setOnScreenControls('show');
+  const control = (selector: string) => layer.querySelector<HTMLElement>(selector)!;
+  return { overlay, control };
+}
+
+const pinned = (element: HTMLElement) => ({
+  left: element.style.getPropertyValue('left'),
+  top: element.style.getPropertyValue('top'),
+  scale: element.style.getPropertyValue('scale'),
+  important: element.style.getPropertyPriority('left'),
+});
+
+describe('controller layout placement', () => {
+  it('pins a placed control anywhere on screen at its size, over the host’s own place', () => {
+    const { overlay, control } = mount();
+    const before = control('[data-action="attack"]').style.right;
+    overlay.setControllerLayout({ version: 1, portrait: { 'button:block': { x: 0.25, y: 0.1, size: 1.5 } } });
+    expect(pinned(control('[data-action="block"]'))).toEqual({
+      left: '25%',
+      top: '10%',
+      scale: '1.5',
+      important: 'important',
+    });
+    /* An unplaced control keeps the host's place. */
+    expect(control('[data-action="attack"]').style.right).toBe(before);
+  });
+
+  it('places by the screen’s shape: landscape places on a landscape screen only', () => {
+    const layout: ControllerLayout = { version: 1, portrait: { 'stick:move': { x: 0.5, y: 0.5 } } };
+    const landscape = mount('landscape');
+    landscape.overlay.setControllerLayout(layout);
+    expect(landscape.control('[data-stick="move"]').style.getPropertyValue('top')).toBe('');
+    landscape.overlay.setControllerLayout({ ...layout, landscape: { 'stick:move': { x: 0.2, y: 0.7 } } });
+    expect(pinned(landscape.control('[data-stick="move"]')).left).toBe('20%');
+  });
+
+  it('redraws the host’s own place when a control loses its place (Reset)', () => {
+    const { overlay, control } = mount();
+    const host = control('[data-action="block"]').style.right;
+    overlay.setControllerLayout({ version: 1, portrait: { 'button:block': { x: 0.25, y: 0.1 } } });
+    overlay.setControllerLayout(undefined);
+    expect(control('[data-action="block"]').style.right).toBe(host);
+    expect(control('[data-action="block"]').style.getPropertyValue('top')).toBe('');
+  });
+
+  it('draws the layout’s set in place of the game’s (a preset), keeping the game’s other screens', () => {
+    const { overlay, control } = mount();
+    overlay.setControllerLayout({
+      version: 1,
+      set: {
+        layout: 'dpad',
+        stick: 'move',
+        buttons: [{ action: 'block', icon: 'block', label: 'Block', behavior: 'hold' }],
+      },
+    });
+    expect(control('[data-ogm-dpad]')).not.toBeNull();
+    expect(control('[data-action="attack"]')).toBeNull();
+  });
+
+  it('ignores a set naming an action the game no longer declares, so the game’s own controls show', () => {
+    const stale: ControllerLayout = { version: 1, set: { layout: 'stick', stick: 'walk', buttons: [] } };
+    expect(withLayoutSet(inputs, stale)).toBe(inputs);
+  });
+
+  it('moving a placed control re-pins it without a redraw; a changed set redraws', () => {
+    const a: ControllerLayout = { version: 1, portrait: { 'button:block': { x: 0.1, y: 0.1 } } };
+    expect(needsRedraw(a, { version: 1, portrait: { 'button:block': { x: 0.9, y: 0.9 } } })).toBe(false);
+    expect(needsRedraw(a, { version: 1 })).toBe(true);
+    expect(needsRedraw(undefined, { version: 1, set: { layout: 'dpad', stick: 'move', buttons: [] } })).toBe(true);
+  });
+
+  it('applies the player’s layout and never passes it on to the game; an invalid one is ignored', () => {
+    const { overlay, control } = mount();
+    const layout = { version: 1, portrait: { 'button:block': { x: 0.5, y: 0.5 } } } as const;
+    const settings = { mute: false, volume: 1, textScale: 1, reduceMotion: false };
+    expect(overlay.applySettings({ ...settings, controllerLayout: layout })).toEqual(settings);
+    expect(pinned(control('[data-action="block"]')).left).toBe('50%');
+    overlay.applySettings({ ...settings, controllerLayout: { version: 2 } as never });
+    expect(control('[data-action="block"]').style.getPropertyPriority('left')).toBe('');
+  });
+});
+
+describe('controller layout on a turning screen', () => {
+  it('releases a held button when the screen turns, so a redraw never leaves the game holding it', () => {
+    let turn = () => undefined as void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          turn = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const size = { width: 390, height: 844 };
+    const layer = document.createElement('div');
+    Object.defineProperty(layer, 'clientWidth', { get: () => size.width });
+    Object.defineProperty(layer, 'clientHeight', { get: () => size.height });
+    document.body.append(layer);
+    const onFrame = vi.fn();
+    const overlay = new TouchOverlay({
+      layer,
+      inputs,
+      touch: 'stick',
+      playerIndex: 0,
+      onFrame,
+      coarsePointer: () => true,
+    });
+    overlay.setOnScreenControls('show');
+    overlay.setControllerLayout({ version: 1, landscape: { 'button:block': { x: 0.5, y: 0.5 } } });
+    turn();
+    const block = layer.querySelector<HTMLElement>('[data-action="block"]')!;
+    const down = Object.assign(new Event('pointerdown', { bubbles: true, cancelable: true }), {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+    });
+    block.dispatchEvent(down);
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ block: true }) }),
+    );
+    Object.assign(size, { width: 844, height: 390 });
+    turn();
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ block: false }) }),
+    );
+    expect(layer.querySelector<HTMLElement>('[data-action="block"]')!.style.getPropertyValue('left')).toBe('50%');
+    overlay.dispose();
+    vi.unstubAllGlobals();
+  });
+});
