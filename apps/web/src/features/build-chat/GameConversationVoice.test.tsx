@@ -209,3 +209,17 @@ it('ends a hidden call and never speaks its late saved response when another vie
   await act(async () => resolve(turn));
   expect(fake.speech).not.toHaveBeenCalled();
 });
+
+it('preserves dictation without starting a game live call in a finished-task conversation', async () => {
+  fake.api.mockImplementation(async (path) => {
+    if (path.startsWith(`${messagePath}?branch=main&job=j_task&after=`))
+      return { messages: [fixtureReply({ requestId: 'saved-task-turn', message: 'Task follow-up' })], nextAfter: 1 };
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(renderChat(<GameConversation {...owner} taskJobId="j_task" />));
+  expect(await screen.findByText('Task follow-up')).toBeVisible();
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  expect(composer.adapters.dictation).toBeDefined();
+  expect(composer.adapters.voice).toBeUndefined();
+  expect(fake.api.mock.calls.some(([path]) => path === '/voice/token')).toBe(false);
+});

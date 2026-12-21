@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 
-import { chatSendPath, openChatSurface, revealChatSurface, type ChatTarget } from './qa-chat-surfaces.js';
+import {
+  chatSendPath,
+  matchesChatScope,
+  openChatSurface,
+  revealChatSurface,
+  type ChatTarget,
+} from './qa-chat-surfaces.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { CLIPS, installFakeMic, startVoiceConversation, tallyFrames } from './qa-voice-e2e.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
@@ -62,12 +68,19 @@ async function awaitCheck(check: () => boolean | Promise<boolean>, failure: stri
   }
 }
 
-async function reloadVoiceTurn(page: Page, target: ChatTarget, turn: SavedTurn): Promise<void> {
+async function reloadVoiceTurn(page: Page, origin: string, target: ChatTarget, turn: SavedTurn): Promise<void> {
   const path = chatSendPath(target);
   const [history, reopened] = await Promise.all([
     page.waitForResponse(
       async (response) => {
-        if (response.request().method() !== 'GET' || !response.ok() || new URL(response.url()).pathname !== path)
+        const url = new URL(response.url());
+        if (
+          response.request().method() !== 'GET' ||
+          !response.ok() ||
+          url.origin !== origin ||
+          url.pathname !== path ||
+          !matchesChatScope(url, target)
+        )
           return false;
         const data = (await response.json().catch(() => null)) as { messages?: SavedTurn[] } | null;
         return Boolean(
@@ -137,7 +150,15 @@ export async function checkEditorVoice(
   // Prevent an unrelated old reply from satisfying the completed-speech assertion.
   await page.evaluate(() => ((window as unknown as VoiceWindow).__ogmSpokenReplies.length = 0));
   const response = page.waitForResponse(
-    (item) => item.request().method() === 'POST' && new URL(item.url()).pathname === path,
+    (item) => {
+      const url = new URL(item.url());
+      return (
+        item.request().method() === 'POST' &&
+        url.origin === config.origin &&
+        url.pathname === path &&
+        matchesChatScope(url, config.target)
+      );
+    },
     { timeout: TIMEOUT },
   );
   arm();
@@ -166,7 +187,7 @@ export async function checkEditorVoice(
     throw new Error('private voice received incomplete input, socket errors or a provider-generated reply');
   await finishVoiceLiveCall(live, thread, TIMEOUT, () => still('voice'));
   await still('voice-stopped');
-  await reloadVoiceTurn(page, config.target, turn);
+  await reloadVoiceTurn(page, config.origin, config.target, turn);
   await still('voice-history');
   return replyMs;
 }

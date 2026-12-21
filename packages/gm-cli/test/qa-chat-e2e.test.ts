@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { newChatWork } from '../src/qa-chat-audit.js';
 import { chatSendPath, chatWriteGuard } from '../src/qa-chat-e2e.js';
-import type { ChatTarget } from '../src/qa-chat-surfaces.js';
+import { matchesChatScope, type ChatTarget, type TerminalChatTarget } from '../src/qa-chat-surfaces.js';
 import { editorReplyWasSpoken, isEditorVoicePhrase } from '../src/qa-editor-voice.js';
 
 const origin = 'https://preview.example.test';
 const sha = 'a'.repeat(40);
 const prompt = 'Can you answer this question?';
+const terminal: TerminalChatTarget = {
+  surface: 'ticket',
+  gameId: 'qa-game',
+  terminalJob: { id: 'j_closed', branchId: 'branch-old', title: 'Finished task' },
+};
 
 describe('preview chat write guard', () => {
   const surfaces = [
@@ -15,6 +20,7 @@ describe('preview chat write guard', () => {
     [{ surface: 'game', gameId: 'qa-game' }, '?branch=main', { message: prompt }],
     [{ surface: 'executor' }, '', { text: prompt }],
     [{ surface: 'ticket', gameId: 'qa-game', ticket: '12' }, '', { text: prompt }],
+    [terminal, '?branch=branch-old&job=j_closed', { message: prompt }],
   ] satisfies [ChatTarget, string, Record<string, string>][];
 
   it.each(surfaces)('allows only one intended turn on %o', (target, query, body) => {
@@ -30,6 +36,29 @@ describe('preview chat write guard', () => {
     expect(guard.allow('POST', new URL('/api/v1/jobs', origin), body, sha)).toBe(false);
     expect(guard.allow('POST', url, body, sha)).toBe(true);
     expect(guard.allow('POST', url, body, sha)).toBe(false);
+  });
+
+  it('matches only the selected terminal job and branch for both sends and history', () => {
+    const guard = chatWriteGuard(origin, terminal, prompt, sha);
+    guard.arm();
+    const address = (query: string) => new URL(chatSendPath(terminal) + query, origin);
+    for (const query of [
+      '?branch=branch-old',
+      '?branch=main&job=j_closed',
+      '?branch=branch-old&job=j_other',
+      '?branch=branch-old&job=j_closed&job=j_other',
+    ]) {
+      expect(matchesChatScope(address(query), terminal)).toBe(false);
+      expect(guard.allow('POST', address(query), { message: prompt }, sha)).toBe(false);
+    }
+    const exact = address('?branch=branch-old&job=j_closed');
+    expect(guard.allow('POST', exact, { text: prompt }, sha)).toBe(false);
+    expect(guard.allow('POST', new URL('/api/v1/jobs/j_closed/chat', origin), { text: prompt }, sha)).toBe(false);
+    expect(guard.allow('POST', exact, { message: prompt }, sha)).toBe(true);
+    expect(matchesChatScope(address('?job=j_closed&branch=branch-old&after=8'), terminal)).toBe(true);
+    expect(matchesChatScope(address('?branch=main&job=j_closed'), { surface: 'editor', gameId: 'qa-game' })).toBe(
+      false,
+    );
   });
 
   it('allows automatic token probes for the selected ticket or legacy Executor without admitting a voice call', () => {

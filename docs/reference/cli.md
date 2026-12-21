@@ -204,7 +204,10 @@ For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks t
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
-jobs or tickets with the isolated QA configuration. `game` opens Ask for a change from a published QA game's play menu.
+jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu.
+For a finished task, use `ticket --terminal-job <job-id>` to check the Activity card and its own chat history.
+Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
+conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
@@ -353,7 +356,7 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
-gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
@@ -387,7 +390,10 @@ changes and body edits; existing game repositories need their CI template update
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
-open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` alongside `agent:todo` and excluding any
+other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
+`--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
+`--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
 it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
