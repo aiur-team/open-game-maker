@@ -7,21 +7,21 @@ import { DesignInspector } from './DesignInspector';
 import {
   addPreset,
   BASE,
-  cloneDesign,
+  canAdd,
+  canBecome,
   controlNames,
   editControl,
   moveControl,
   moveGroup,
   removeControl,
   zoneFrom,
-  type CloneItem,
   type Design,
   type Frame,
   type PresetKind,
   type Zone,
 } from './design-model';
 import '../controller-editor.css';
-import './controller-design-mock.css';
+import './controller-designer.css';
 
 type Point = { x: number; y: number };
 type Gesture = { pointer: number } & (
@@ -60,26 +60,39 @@ const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
 ];
 
 /**
- * Round-5 clickable mock of the controller designer (core #3402), behind a dev flag in the real Controls page. The
- * Edit row above picks Custom (an empty canvas) or a game whose controls are copied without their actions. The + at
- * the canvas's bottom right opens the three sets as icons; a chosen set lands in the middle to move and set up. Every
- * placed button and stick is listed below the canvas; tap one there or on the canvas for its settings. Simulated:
- * the canvas is drawn here, not by the host overlay, and the design is neither saved nor played.
+ * The controller designer on the in-game Controls page (core #3402, approved as the round-5 mock). The Edit row above
+ * picks what the canvas starts from. The + at the canvas's bottom right opens the three sets as icons; a chosen set
+ * lands in the middle to move and set up. Every placed button and stick is listed below the canvas; tap one there or
+ * on the canvas for its settings. Each change is saved once it lands (a drag when the finger lifts).
  */
-export function ControllerDesignMock({
+/* A drag's moves stay on the canvas when it ends or is cancelled; a fresh design object makes the save effect store them. */
+const dragged = (now: Gesture) => now.kind === 'group' || (now.kind === 'control' && now.moving);
+
+export function ControllerDesigner({
   inputs,
   seed,
+  frame,
+  onSave,
   hidden,
 }: {
   inputs: GameManifest['inputs'];
-  seed: CloneItem[];
+  /** The design the canvas starts from; a new Edit choice remounts the designer with its own. */
+  seed: Design;
+  frame: Frame;
+  onSave(design: Design): void;
   /** On-screen controls set to Hide: the designer stays mounted, so its work comes back with Show. */
   hidden?: boolean;
 }) {
-  const frame = useViewport();
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture>(undefined);
-  const [design, setDesign] = useState<Design>(() => cloneDesign(seed, frame));
+  const [design, setDesign] = useState<Design>(seed);
+  /* Save each change except the moves of a drag in progress; the drag saves when the finger lifts. */
+  const saved = useRef(seed);
+  useEffect(() => {
+    if (gesture.current || saved.current === design) return;
+    saved.current = design;
+    onSave(design);
+  });
   const [selected, setSelected] = useState<string>();
   const [markRequest, setMarking] = useState(false);
   const [draft, setDraft] = useState<Zone>();
@@ -116,7 +129,6 @@ export function ControllerDesignMock({
     const point = fraction(event.clientX, event.clientY);
     /* One finger drives the canvas at a time; a second touch never takes over the first one's drag. */
     if (!point || gesture.current) return;
-    if ((event.target as HTMLElement).closest('.ogm-design-add')) return;
     setAdding(false);
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-design-id], [data-design-group]');
     const pointer = event.pointerId;
@@ -149,6 +161,7 @@ export function ControllerDesignMock({
     const now = gesture.current;
     if (now?.pointer !== event.pointerId) return;
     gesture.current = undefined;
+    if (dragged(now)) setDesign((current) => ({ ...current }));
     if (now.kind === 'zone') {
       const { zone } = now;
       if (zone.width > 0.05 && zone.height > 0.05 && selected)
@@ -159,78 +172,83 @@ export function ControllerDesignMock({
     else if (now.kind === 'canvas') select(undefined);
   };
   const canvasCancel = (event: PointerEvent<HTMLDivElement>) => {
-    if (gesture.current?.pointer !== event.pointerId) return;
+    const now = gesture.current;
+    if (now?.pointer !== event.pointerId) return;
     gesture.current = undefined;
+    if (dragged(now)) setDesign((current) => ({ ...current }));
     setDraft(undefined);
   };
 
   const ratio = frame.width / frame.height;
+  const usedActions = new Set(design.controls.flatMap((item) => (item.action ? [item.action] : [])));
   return (
-    <div className="ogm-controller-editor ogm-design-mock" hidden={hidden}>
-      <div
-        ref={canvas}
-        className="ogm-design-canvas"
-        data-marking={marking || undefined}
-        style={{ aspectRatio: `${frame.width} / ${frame.height}`, '--ratio': ratio } as CSSProperties}
-        onPointerDown={canvasDown}
-        onPointerMove={canvasMove}
-        onPointerUp={canvasUp}
-        onPointerCancel={canvasCancel}
-        role="application"
-        aria-label="Controller preview: tap a control to edit it, drag to move it"
-      >
-        {design.controls.map(
-          (item) =>
-            item.float &&
-            item.zone && (
-              <span
-                key={`zone-${item.id}`}
-                role="img"
-                aria-label="Floating area"
-                className="ogm-design-zone"
-                style={zoneStyle(item.zone)}
-              />
-            ),
-        )}
-        {draft && <span className="ogm-design-zone" data-draft style={zoneStyle(draft)} />}
-        {design.controls.map((item) => (
-          <span
-            key={item.id}
-            role="img"
-            className="ogm-design-control"
-            data-design-id={item.id}
-            data-type={item.type}
-            data-float={item.float || undefined}
-            data-selected={item.id === selected || undefined}
-            aria-label={`${item.type === 'stick' ? 'Joystick' : 'Button'}${item.action ? `, ${actionLabel(item.action)}` : ''}`}
-            style={
-              {
-                left: `${item.x * 100}%`,
-                top: `${item.y * 100}%`,
-                '--d': BASE[item.type] * item.size,
-              } as CSSProperties
-            }
-          >
-            {item.type === 'stick' && <span className="ogm-design-knob" />}
-            {item.icon && (
-              <span className="ogm-design-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[item.icon] }} />
-            )}
-          </span>
-        ))}
-        {design.groups.map((group) => (
-          <span
-            key={group.id}
-            role="img"
-            className="ogm-design-handle"
-            data-design-group={group.id}
-            aria-label="Move set"
-            style={{ left: `${group.x * 100}%`, top: `${group.y * 100}%` }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
-            </svg>
-          </span>
-        ))}
+    <div className="ogm-controller-editor ogm-designer" hidden={hidden}>
+      <div className="ogm-design-stage" style={{ '--ratio': ratio } as CSSProperties}>
+        <div
+          ref={canvas}
+          className="ogm-design-canvas"
+          data-marking={marking || undefined}
+          style={{ aspectRatio: `${frame.width} / ${frame.height}`, '--frame': frame.width } as CSSProperties}
+          onPointerDown={canvasDown}
+          onPointerMove={canvasMove}
+          onPointerUp={canvasUp}
+          onPointerCancel={canvasCancel}
+          role="application"
+          aria-label="Controller preview: tap a control to edit it, drag to move it"
+        >
+          {design.controls.map(
+            (item) =>
+              item.float &&
+              item.zone && (
+                <span
+                  key={`zone-${item.id}`}
+                  role="img"
+                  aria-label="Floating area"
+                  className="ogm-design-zone"
+                  style={zoneStyle(item.zone)}
+                />
+              ),
+          )}
+          {draft && <span className="ogm-design-zone" data-draft style={zoneStyle(draft)} />}
+          {design.controls.map((item) => (
+            <span
+              key={item.id}
+              role="img"
+              className="ogm-design-control"
+              data-design-id={item.id}
+              data-type={item.type}
+              data-float={item.float || undefined}
+              data-selected={item.id === selected || undefined}
+              aria-label={`${item.type === 'stick' ? 'Joystick' : 'Button'}${item.action ? `, ${actionLabel(item.action)}` : ''}`}
+              style={
+                {
+                  left: `${item.x * 100}%`,
+                  top: `${item.y * 100}%`,
+                  '--d': BASE[item.type] * item.size,
+                } as CSSProperties
+              }
+            >
+              {item.type === 'stick' && <span className="ogm-design-knob" />}
+              {item.icon && (
+                <span className="ogm-design-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[item.icon] }} />
+              )}
+            </span>
+          ))}
+          {design.groups.map((group) => (
+            <span
+              key={group.id}
+              role="img"
+              className="ogm-design-handle"
+              data-design-group={group.id}
+              aria-label="Move set"
+              style={{ left: `${group.x * 100}%`, top: `${group.y * 100}%` }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
+              </svg>
+            </span>
+          ))}
+        </div>
         <div
           ref={addArea}
           className="ogm-design-add"
@@ -249,7 +267,13 @@ export function ControllerDesignMock({
           {adding && (
             <GlassMenu label="Add a control" layout="list" className="ogm-design-add-menu">
               {PRESETS.map(({ kind, label, hint }) => (
-                <GlassOrb key={kind} size="sm" aria-label={`${label}: ${hint}`} onClick={() => add(kind)}>
+                <GlassOrb
+                  key={kind}
+                  size="sm"
+                  aria-label={`${label}: ${hint}`}
+                  disabled={!canAdd(design, kind)}
+                  onClick={() => add(kind)}
+                >
                   <svg viewBox="0 0 32 24" aria-hidden="true">
                     {PRESET_GLYPHS[kind]}
                   </svg>
@@ -281,6 +305,8 @@ export function ControllerDesignMock({
           inputs={inputs}
           control={control}
           marking={marking}
+          canBe={(type) => canBecome(design, control.id, type)}
+          takenActions={new Set([...usedActions].filter((action) => action !== control.action))}
           onEdit={(patch) => setDesign((current) => editControl(current, control.id, patch))}
           onMarkArea={() => setMarking(true)}
           onRemove={() => {
@@ -301,7 +327,7 @@ const zoneStyle = (zone: Zone): CSSProperties => ({
 });
 
 /* The canvas follows the phone's shape live, so turning it mid-edit redraws the preview in the new orientation. */
-function useViewport(): Frame {
+export function useViewport(): Frame {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight });
   const [frame, setFrame] = useState<Frame>(read);
   useEffect(() => {

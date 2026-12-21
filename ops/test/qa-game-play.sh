@@ -251,7 +251,7 @@ assert_grep 'exit=1 qa-game-play' "$scratch/out"
 assert_eq 1 "$(wc -l < "$attention")" 'one attention line for the one failing game'
 grep -qE "qa-game-play failed: $line" "$attention" || fail 'attention line lacks the failure, trace, load and stills'
 
-# The publish hook plays only the game it published.
+source "$test_dir/fixtures/qa-game-play-exclusions.sh"
 : > "$scratch/calls"
 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
 assert_eq "qa play-check g_ok build_new --out $stack/assets-local/review/app/play-check/build_new" "$(cat "$scratch/calls")" \

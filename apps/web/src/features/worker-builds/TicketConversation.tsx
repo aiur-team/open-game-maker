@@ -215,12 +215,7 @@ export function TicketConversation({
               artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
           </Conversation>
           {tab === 'ticket' && !('source' in ticket) && (
-            <TicketWorkflow
-              gameId={ticket.gameId}
-              ticket={ticket.ticket}
-              creatorId={creatorId}
-              activity={showArtifacts}
-            />
+            <TicketWorkflow {...ticket} creatorId={creatorId} activity={showArtifacts} />
           )}
           {tab === 'chat' && !conversation.isError && sendError && (
             <p role="alert">Message delivery could not be confirmed. Try again.</p>

@@ -775,11 +775,22 @@ and New Game preflight. Release checklist cases with no check yet (create, edit 
 online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
 for the ticket chat item.
 
+When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
+`ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
+visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
+rooms, games cache and boot, Executor notifications, catalogue playback and published game play. Blobs and Goblin Cellar
+get their device and role play matrix from the MVP checks. The hook reports checks delegated to MVP and paths that did
+not change as skipped. In normal mode the service deploy hook owns these checks and the preview report records that skip.
+The hourly game health and catalogue audit timers are independent of this run.
+
 It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
-`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
-comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
-take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
-`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing MVP item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`.
+Supplemental hook failures use the existing hook attention messages and are included in the report. Runs
+take turns; a run whose SHA the preview has already replaced records a skip. The next preview-only run checks the
+changes since the last completed preview hook, including ranges missed by superseded runs. The hook's per-check exits
+and skips are retained with the MVP report. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
+deleting that SHA's report. Follow a run with
 `journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
 ## Deploy main to Railway prod
@@ -1078,8 +1089,8 @@ Run the WebKit text checks against the private shared preview as the fixed QA ma
 `ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
 `qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
 both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
-access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check also needs an existing QA
-ticket with a worker listening for messages. The pinned Executor chat requires instance ownership; a refused QA
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs either an existing QA
+ticket with a worker listening for messages or a finished QA job. The pinned Executor chat requires instance ownership; a refused QA
 session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
@@ -1087,11 +1098,15 @@ gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id>
 ```
 
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
-main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
+card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
+own conversation on its original branch, including jobs with no tracker issue. Each sends one question, waits up to
+60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game

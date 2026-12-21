@@ -5,7 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { requireCatalogueDeployment } from '../../qa-catalogue-check.js';
-import { requireChatAvailable, requireQaChatIdentity } from '../../qa-chat-access.js';
+import { requireChatAvailable, requireQaChatIdentity, resolveTerminalChat } from '../../qa-chat-access.js';
 import { chatWorkSnapshot, qaChatGameOwner, withChatAuditLocks } from '../../qa-chat-audit.js';
 import { chatE2e } from '../../qa-chat-e2e.js';
 import type { ChatTarget } from '../../qa-chat-surfaces.js';
@@ -15,18 +15,27 @@ import { withWebkit } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
 
 const HELP = 'gm help qa chat-e2e';
+type ChatSelection = ChatTarget | { surface: 'ticket'; gameId: string; terminalJobId: string };
 
-function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget {
+function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelection {
   const [surface] = args;
   if (
     args.length !== 1 ||
     (surface !== 'editor' && surface !== 'game' && surface !== 'executor' && surface !== 'ticket')
   )
     throw new UsageError('choose one surface: editor, game, executor or ticket', HELP);
+  const terminalJobId = flags['terminal-job'];
+  if (terminalJobId !== undefined && surface !== 'ticket')
+    throw new UsageError('--terminal-job is only for ticket chat', HELP);
   if (surface === 'executor') return { surface };
   const gameId = flags.game;
   if (typeof gameId !== 'string' || !gameId.trim()) throw new UsageError('--game is required', HELP);
   if (surface === 'editor' || surface === 'game') return { surface, gameId };
+  if (terminalJobId !== undefined) {
+    if (typeof terminalJobId !== 'string' || !/^j_[A-Za-z0-9_-]+$/u.test(terminalJobId) || flags.ticket !== undefined)
+      throw new UsageError('use --terminal-job <job id> without --ticket', HELP);
+    return { surface, gameId, terminalJobId };
+  }
   const ticket = flags.ticket;
   if (typeof ticket !== 'string' || !/^[1-9]\d*$/u.test(ticket))
     throw new UsageError('--ticket must be an existing positive issue number', HELP);
@@ -36,16 +45,18 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget 
 export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
-  usage: 'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--out <dir>]',
+  usage:
+    'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number> | --terminal-job <id>] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
     sha: { type: 'string', help: 'the 40-character SHA served by the preview' },
     game: { type: 'string', help: 'editable QA game ID (with a published build for game chat)' },
     ticket: { type: 'string', help: 'existing worker-backed QA issue number for ticket chat' },
+    'terminal-job': { type: 'string', help: 'existing done, failed or cancelled QA job; opens its Activity card' },
     out: { type: 'string', help: 'private evidence directory (default: assets-local/review/app/chat-e2e/<sha>/<run>)' },
   },
   async run(ctx, args, flags) {
-    const target = targetFrom(args, flags);
+    const selected = targetFrom(args, flags);
     const sha = flags.sha;
     if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/u.test(sha))
       throw new UsageError('--sha must be a full deployed SHA', HELP);
@@ -54,7 +65,7 @@ export const command: GmCommand = {
     const qa = readEnvFile(join(envDir, 'qa-chat.env'));
     const session = readEnvFile(join(envDir, 'qa.env'));
     const done = (code: number) => {
-      ctx.out(`exit=${code} qa-chat-e2e-${target.surface}`);
+      ctx.out(`exit=${code} qa-chat-e2e-${selected.surface}`);
       return code;
     };
     const { OGM_QA_CHAT_ORIGIN: configuredOrigin, OGM_QA_CHAT_DB: db, OGM_QA_CHAT_REPOS: tracker } = qa;
@@ -75,7 +86,7 @@ export const command: GmCommand = {
       ctx.err('qa chat-e2e: refresh qa-chat.env from the current QA session');
       return done(EXIT.failed);
     }
-    if (target.surface !== 'executor' && target.gameId !== gameId) {
+    if (selected.surface !== 'executor' && selected.gameId !== gameId) {
       ctx.err('qa chat-e2e: only the dedicated QA game is allowed');
       return done(EXIT.failed);
     }
@@ -106,7 +117,12 @@ export const command: GmCommand = {
       const origin = qaAppOrigin(env, configuredOrigin);
       const request: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'error' });
       await requireCatalogueDeployment(origin, sha, request);
-      await requireQaChatIdentity(origin, qaChatGameOwner(db, gameId), qa, request);
+      const ownerId = qaChatGameOwner(db, gameId);
+      await requireQaChatIdentity(origin, ownerId, qa, request);
+      const target =
+        'terminalJobId' in selected
+          ? await resolveTerminalChat(origin, gameId, selected.terminalJobId, ownerId, qa, request)
+          : selected;
       await requireChatAvailable(origin, target, qa, request);
       const { encodeMp4, hasFfmpeg } = await import('@ogm/gm-verify');
       if (!hasFfmpeg()) throw new Error('ffmpeg is required to record the chat check');

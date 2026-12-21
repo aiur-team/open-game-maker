@@ -48,14 +48,20 @@ function setup(chatSession = session) {
     blobRoot: null,
     blocklistFile: null,
   };
-  return { ctx, run: (game = 'g_qa') => command.run(ctx, ['editor'], { sha, game }) };
+  return {
+    ctx,
+    run: (game = 'g_qa') => command.run(ctx, ['editor'], { sha, game }),
+    runTerminal: () => command.run(ctx, ['ticket'], { sha, game: 'g_qa', 'terminal-job': 'j_failed' }),
+  };
 }
 
-function serveChat(history: Response) {
+function serveChat(history: Response, job?: unknown) {
   const request = vi.fn(async (url: string) => {
     if (url === `${origin}/ogm-build.json`) return Response.json({ sha });
     if (url === `${origin}/api/v1/me`) return Response.json({ user: { id: 'qa-owner', email }, capability: 'creator' });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=main`) return history;
+    if (url === `${origin}/api/v1/jobs/j_failed`) return Response.json(job);
+    if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=branch-old&job=j_failed`) return history;
     throw new Error('unexpected URL');
   });
   vi.stubGlobal('fetch', request);
@@ -70,6 +76,49 @@ beforeEach(() => {
     return { ok: true, failures: [], replyMs: 10 };
   });
 });
+
+const job = {
+  id: 'j_failed',
+  gameId: 'g_qa',
+  creatorId: 'qa-owner',
+  state: 'failed',
+  branchId: 'branch-old',
+  plan: { title: 'Restyle the QA title' },
+};
+
+it('resolves the real terminal Activity job before opening its scoped conversation', async () => {
+  const request = serveChat(Response.json({ messages: [] }), job);
+  const { runTerminal, ctx } = setup();
+  expect(await runTerminal()).toBe(EXIT.ok);
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/jobs/j_failed`,
+    expect.objectContaining({ redirect: 'error' }),
+  );
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/games/g_qa/conversation/messages?branch=branch-old&job=j_failed`,
+    expect.objectContaining({ redirect: 'error' }),
+  );
+  expect(chatE2e).toHaveBeenCalledWith(
+    {},
+    expect.objectContaining({
+      target: {
+        surface: 'ticket',
+        gameId: 'g_qa',
+        terminalJob: { id: job.id, branchId: job.branchId, title: job.plan.title },
+      },
+    }),
+  );
+  expect(chatWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), ['example/games'], 'g_qa');
+});
+
+it.each([{ creatorId: 'another-owner' }, { gameId: 'another-game' }, { id: 'j_another' }, { state: 'running' }])(
+  'refuses the terminal check when the returned task differs by %o',
+  async (mismatch) => {
+    serveChat(Response.json({ messages: [] }), { ...job, ...mismatch });
+    expect(await setup().runTerminal()).toBe(EXIT.failed);
+    expect(withWebkit).not.toHaveBeenCalled();
+  },
+);
 
 afterEach(() => {
   vi.unstubAllGlobals();

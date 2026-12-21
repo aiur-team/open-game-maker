@@ -47,8 +47,6 @@ export async function healthIdentity(): Promise<string> {
     return validIdentity(result.stdout.trim());
   }
   const origin = qaAppOrigin({ ...process.env, OGM_QA_ALLOW_PUBLIC: undefined });
-  const hostname = new URL(origin).hostname.replace(/\.+$/u, '');
-  if (/(?:^|\.)(?:makeopen\.games|netlify\.app)$/u.test(hostname)) throw new Error('public QA origin refused');
   const port = process.env.OGM_GAMES_PORT || readEnv('games.env').OGM_GAMES_PORT;
   if (!port || !/^\d{1,5}$/u.test(port) || Number(port) < 1 || Number(port) > 65535)
     throw new Error('games host port unavailable');

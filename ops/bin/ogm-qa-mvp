@@ -2,11 +2,14 @@
 # MVP post-deploy check (#3430): after each tailnet preview deploy, play the MVP path on the preview and report one line
 # per item. `ogm-web-preview ensure` queues it in ogm-games.slice (4 GB cap) once a new preview build is live.
 #
-# usage: ogm-qa-mvp <sha> [--repo <checkout>] [--attention <file>]
+# usage: ogm-qa-mvp <sha> [--repo <checkout>] [--have <sha>] [--attention <file>]
 #
 #   <sha>        the 40-character SHA the preview serves (its /ogm-build.json)
 #   --repo       the checkout whose gm CLI and ops scripts run the checks (default: this script's repository)
+#   --have       the previous preview SHA, when known (recorded in the report)
 #   --attention  the Executor inbox; gets one summary line (default: $OGM_QA_ATTENTION, else the hook's attention-path)
+# OGM_PREVIEW_ONLY=1 (the default for manual runs) adds the other deployment checks in this unit. The automatic
+# deploy passes its mode explicitly; in normal mode the service release owns the hook.
 #
 # Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
 # iPhone WebKit and Android Chromium), chat replies as the QA maker on the Executor, editor and ticket surfaces, dictation and Talk in
@@ -14,14 +17,14 @@
 # have no check yet (create-edit-play, a delayed chat reply, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
 # files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
-# One report per SHA; a run whose SHA the preview no longer serves stops without one.
+# One report per SHA; a superseded run records skipped.log so it can still be replayed if the SHA is served again.
 #
 # exit 0 every item passed (or nothing to do); 1 an item failed or was unchecked; 64 bad usage.
 
 set -uo pipefail
 
 usage() {
-  printf 'usage: ogm-qa-mvp <sha> [--repo <checkout>] [--attention <file>]\n' >&2
+  printf 'usage: ogm-qa-mvp <sha> [--repo <checkout>] [--have <sha>] [--attention <file>]\n' >&2
   exit 64
 }
 
@@ -29,9 +32,10 @@ ops_bin=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd -- "$ops_bin/../.." && pwd)
 attention=${OGM_QA_ATTENTION:-}
 sha=
+have=
 while (($#)); do
   case $1 in
-    --repo | --attention)
+    --repo | --attention | --have)
       [[ $# -ge 2 ]] || usage
       declare "${1#--}=$2"
       shift 2
@@ -45,6 +49,7 @@ while (($#)); do
   esac
 done
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+[[ -z $have || $have =~ ^[0-9a-f]{40}$ ]] || usage
 repo=$(cd -- "$repo" 2> /dev/null && pwd) || usage
 
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
@@ -57,6 +62,9 @@ bin=${OGM_QA_MVP_BIN:-$repo/ops/bin}
 gm=${OGM_QA_GM:-node $repo/packages/gm-cli/dist/index.js}
 gh_cmd=${OGM_QA_GH:-gh}
 limit=${OGM_QA_TIMEOUT_SEC:-1800}
+preview_only=${OGM_PREVIEW_ONLY:-1}
+[[ $preview_only == 0 || $preview_only == 1 ]] || usage
+baseline=$qa_root/mvp/last-hook-sha
 
 # Read one value by name; the env files hold secrets, so never source them.
 value() {
@@ -64,6 +72,7 @@ value() {
 }
 
 mkdir -p "$qa_root/mvp" || exit 64
+source "$ops_bin/qa-review-selection.sh" || exit 70
 # One run at a time; a queued run for an older deploy waits here and then finds itself superseded.
 exec 9> "$qa_root/mvp/.lock"
 flock 9
@@ -71,15 +80,31 @@ if [[ -s $report ]]; then
   printf 'ogm-qa-mvp: %s already reported: %s\n' "$short" "$report"
   exit 0
 fi
-origin=$(env -u OGM_QA_ALLOW_PUBLIC "$bin/ogm-qa-origin") || {
+unset OGM_QA_ALLOW_PUBLIC OGM_APP_ORIGIN
+origin=$("$bin/ogm-qa-origin" --preview) || {
   printf 'ogm-qa-mvp: no tailnet preview origin configured\n' >&2
+  mkdir -p "$out" || exit 64
+  skip_supplemental_checks 'preview origin unavailable' | tee -a "$out/skipped.log"
   exit 1
 }
-served=$(curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origin/ogm-build.json" |
-  node -e 'try { console.log(JSON.parse(require("node:fs").readFileSync(0, "utf8")).sha ?? "") } catch {}')
+export OGM_QA_APP_ORIGIN=$origin
+preview_sha() {
+  curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origin/ogm-build.json" |
+    node -e 'try { const { sha } = JSON.parse(require("node:fs").readFileSync(0, "utf8")); if (typeof sha === "string" && /^[0-9a-f]{40}$/.test(sha)) console.log(sha) } catch {}'
+}
+served=$(preview_sha)
+preview_stale=0
+preview_current() {
+  ((preview_stale == 0)) || return 1
+  [[ $(preview_sha) == "$sha" ]] && return 0
+  preview_stale=1
+  return 1
+}
 # A newer deploy owns the report; an unreachable preview is a failure of this one.
 if [[ -n $served && $served != "$sha" ]]; then
-  printf 'ogm-qa-mvp: preview serves %s, not %s; superseded\n' "$served" "$sha"
+  mkdir -p "$out" || exit 64
+  printf 'ogm-qa-mvp: preview serves %s, not %s; superseded\n' "$served" "$sha" | tee -a "$out/skipped.log"
+  skip_supplemental_checks 'preview superseded' | tee -a "$out/skipped.log"
   exit 0
 fi
 
@@ -108,8 +133,16 @@ summary() {
 check() {
   local item=$1 kind=$2 log=$logs/$1.log result=fail rc
   shift 2
+  if ! preview_current; then
+    unchecked "$item" 'preview changed or became unavailable before the check'
+    return
+  fi
   (cd "$repo" && timeout --kill-after=30 "$limit" "$@") > "$log" 2>&1
   rc=$?
+  if ! preview_current; then
+    unchecked "$item" 'preview changed or became unavailable during the check'
+    return
+  fi
   if ((rc == 0)); then
     result=pass
   elif ((rc == 75 || rc == 3 || rc == 124 || rc == 137)) || [[ $kind == health && $rc == 2 ]]; then
@@ -129,8 +162,66 @@ check_chat() {
   check "$item" plain bash -c '"$1/ogm-qa-chat-session" && shift && exec "$@"' _ "$bin" $gm qa chat-e2e "$@"
 }
 
+post_deploy_log=
+skip_post_deploy() {
+  post_deploy_log=$logs/post-deploy-skipped.log
+  skip_supplemental_checks "$2" > "$post_deploy_log"
+  printf 'post-deploy\t%s\t%s\n' "$1" "$2" >> "$rows"
+}
+
+# Run the rest of the deployment hook under this unit's existing lock and memory cap. Compare against the last
+# completed hook rather than the previous preview: a superseded deploy may have contained a matching path.
+post_deploy() {
+  local log=$logs/post-deploy.log from= rc result=fail baseline_tmp previous_range
+  if ((preview_only == 0)); then
+    rm -f -- "$baseline"
+    skip_post_deploy skipped 'service deployment hook owns these checks'
+    return
+  fi
+  if ! preview_current; then
+    skip_post_deploy unchecked 'preview changed before the deployment hook; the next run retains this range'
+    return
+  fi
+  [[ ! -f $baseline ]] || IFS= read -r from < "$baseline" || :
+  # Removing a previous report is the manual replay path. Keep the range of that run, including skipped deploys.
+  if [[ $from == "$sha" && -f $log ]]; then
+    IFS= read -r previous_range < "$log" || :
+    if [[ $previous_range =~ ^range\ ([0-9a-f]{40})\.\.$sha$ ]]; then from=${BASH_REMATCH[1]}; fi
+  fi
+  if [[ ! $from =~ ^[0-9a-f]{40}$ ]] || ! git -C "$repo" cat-file -e "$from^{tree}" 2> /dev/null; then
+    # First preview-only run (or an unavailable history): cover all current paths.
+    from=$(git -C "$repo" hash-object -t tree /dev/null) || {
+      unchecked post-deploy 'could not resolve the deployment range'
+      return
+    }
+  fi
+  printf 'range %s..%s\n' "$from" "$sha" > "$log"
+  post_deploy_log=$log
+  local args=("$from" "$sha" --preview --repo "$repo")
+  [[ -z $attention ]] || args+=(--attention "$attention")
+  "$bin/ogm-qa-review-hook" "${args[@]}" >> "$log" 2>&1
+  rc=$?
+  if ! preview_current; then
+    skip_supplemental_checks 'preview changed during the deployment hook' "$log" >> "$log"
+    unchecked post-deploy 'preview changed during the deployment hook; the next run retains this range'
+    return
+  fi
+  if ((rc == 0 || rc == 1)) && grep -qFx 'complete qa-preview-hook' "$log"; then
+    ((rc != 0)) || result=pass
+    if ! baseline_tmp=$(mktemp "$qa_root/mvp/.last-hook-sha.XXXXXX") ||
+      ! printf '%s\n' "$sha" > "$baseline_tmp" || ! mv -f -- "$baseline_tmp" "$baseline"; then
+      unchecked post-deploy 'could not record the completed hook range; see logs/post-deploy.log'
+      return
+    fi
+  else
+    skip_supplemental_checks 'deployment hook did not report a result' "$log" >> "$log"
+  fi
+  printf 'post-deploy\t%s\tdeployment hook exit %s; see logs/post-deploy.log\n' "$result" "$rc" >> "$rows"
+}
+
 if [[ -z $served ]]; then
   printf 'preview\tfail\tthe preview did not serve /ogm-build.json\n' >> "$rows"
+  skip_post_deploy unchecked 'preview unavailable'
 else
   evidence=$repo/assets-local/review/app/mvp/$short
   # The maker session, and fresh role sessions for game health and the catalogue owner browse: an unexpired role
@@ -167,13 +258,22 @@ else
   unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
   unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
   unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
+  # Keep the existing MVP checks ahead of the potentially long all-game and catalogue sweeps. The supplemental
+  # hook runs its every-deploy checks first and excludes the games whose role matrix was already attempted above.
+  post_deploy
 fi
 
 {
   printf '# MVP preview check %s\n\n' "$short"
   printf 'Preview `%s`, checks from `%s`, started %s, finished %s. Logs: `%s`.\n\n' "$sha" \
     "$(git -C "$repo" rev-parse --short=12 HEAD 2> /dev/null)" "$started" "$(date -u +%FT%TZ)" "$logs"
+  [[ -z $have ]] || printf 'Previous preview `%s`.\n\n' "$have"
   awk -F'\t' '{ printf "- %s %s: %s\n", $2, $1, ($3 == "" ? "-" : $3) }' "$rows"
+  if [[ -n $post_deploy_log ]]; then
+    printf '\nPost-deploy hook log\n\n```text\n'
+    grep -E '^(range |exit=[0-9]+ qa-|skip qa-|complete qa-)' "$post_deploy_log" | redact
+    printf '```\n'
+  fi
 } | sed "s#$HOME#~#g" > "$report"
 cat "$report"
 
@@ -183,7 +283,8 @@ line=$(awk -F'\t' '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $1, $2 }' "$rows")
 
 # File or update one issue per failing item, in the checkout's repository.
 while IFS=$'\t' read -r item result detail; do
-  [[ $result == fail ]] || continue
+  # The deployment hook already reports its failures to the Executor's attention file.
+  [[ $result == fail && $item != post-deploy ]] || continue
   title="MVP preview check fails: $item"
   body=$(printf 'Preview `%s` failed `%s` (#3430).\n\n%s\n\nReport: `%s`; log: `%s`.\n' "$sha" "$item" \
     "${detail:-no output}" "${report/#$HOME/\~}" "${logs/#$HOME/\~}/$item.log")
@@ -203,4 +304,4 @@ while IFS=$'\t' read -r item result detail; do
   fi
 done < "$rows"
 
-! awk -F'\t' '$2 != "pass" { bad = 1 } END { exit !bad }' "$rows"
+! awk -F'\t' '$2 != "pass" && $2 != "skipped" { bad = 1 } END { exit !bad }' "$rows"
