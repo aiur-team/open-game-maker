@@ -147,7 +147,9 @@ export async function cropAround(
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(rect.width * scale);
     canvas.height = Math.round(rect.height * scale);
-    const context = canvas.getContext('2d');
+    // This short-lived canvas is read back immediately for the screenshot.
+    // Prefer CPU rasterization to avoid a costly GPU readback of the SVG.
+    const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return undefined;
     // WebKit misplaces positioned SVG foreignObject descendants if its viewBox
     // is cropped or scaled. Render the viewport at its original bounds first.
