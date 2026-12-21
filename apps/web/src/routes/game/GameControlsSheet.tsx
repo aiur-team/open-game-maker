@@ -110,9 +110,13 @@ export function GameControlsSheet({
           </GlassOrb>
         </header>
         <div className="game-controls-body">
-          <div className="game-controls-group grp">
-            <OnScreenControls settings={settings} onChange={onChange} material="card" />
-          </div>
+          <OnScreenControls
+            settings={settings}
+            onChange={onChange}
+            material="card"
+            inputs={manifest?.inputs}
+            groupClassName="game-controls-group grp"
+          />
           <GameControlList rows={rows} />
           <ControlsPage
             actions={actions}

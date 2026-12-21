@@ -4,6 +4,7 @@ import type { Patch } from './bridge.js';
 import type { ArenaUpdate, ControlDecl } from './game-editor.js';
 import type { MultiplayerHooks } from './game-multiplayer.js';
 import type { GameManifest } from './game.js';
+import type { ControllerLayout } from './controller.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
 import type { TextEntryOptions } from './portable.js';
@@ -157,6 +158,8 @@ export type PlayerSettings = {
   effectIntensity?: number;
   gameOptions?: Record<string, boolean | string | number>;
   keyboardBindings?: Record<string, string>;
+  /** The player's own controller layout for this game (core #3402); the host applies it and never sends it to the game. */
+  controllerLayout?: ControllerLayout;
 };
 
 /** One bundled game worker with replaceable pending input and output. */

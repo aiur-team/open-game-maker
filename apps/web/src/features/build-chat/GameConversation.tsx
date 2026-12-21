@@ -2,8 +2,6 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 
-import type { ChatAttachment } from '@ogm/contracts';
-
 import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
@@ -12,12 +10,8 @@ import { preflightFailureLine, refusalLine, resultLine, useChatWork, workingLine
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
-import {
-  awaitingWork,
-  refusedGameConversationMessage,
-  useGameConversation,
-  type ShownAttachment,
-} from './useGameConversation';
+import { attachmentType } from './attachments';
+import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;
@@ -54,17 +48,14 @@ export function GameConversation({
     element: ComposerElement;
     text: string;
     attachments: ComposerAttachment[];
-    refused?: boolean;
   }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
-  const { turns, loading, historyError, accessDenied, reload, send, upload } = useGameConversation({
+  const { turns, loading, historyError, accessDenied, reload, send, sendDraft } = useGameConversation({
     gameId,
     branchId,
     viewerId,
     active,
   });
-  // Local previews of the images being sent, by upload id, until the stored message brings its own.
-  const previews = useRef(new Map<string, string>());
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
   const lastReply = turns.reduce((latest, { repliedAt }) => (repliedAt && repliedAt > latest ? repliedAt : latest), '');
@@ -72,38 +63,23 @@ export function GameConversation({
     if (lastReply) onReply?.(lastReply);
   }, [lastReply, onReply]);
 
-  const uploaded = useRef(new Map<string, ChatAttachment>()).current;
-  const uploadImage = async (_: string, file: File, type: string): Promise<ChatAttachment> => {
-    if (!type.startsWith('image/')) throw new Error('Only images can be attached here');
-    const attachment = await upload(file, type);
-    uploaded.set(attachment.id, attachment);
-    previews.current.set(attachment.id, URL.createObjectURL(file));
-    return attachment;
-  };
-
-  const sendMessage = async (text: string, requestId: string, attachmentIds: readonly string[] = []) => {
-    if (!text.trim() && !attachmentIds.length) return;
+  const submitDraft = async (text: string, attachments: ComposerAttachment[], originalText: string) => {
+    const files = attachments.map(({ file }) => {
+      if (!(file instanceof File) || !attachmentType(file)?.startsWith('image/'))
+        throw new Error('Only images can be attached here');
+      return file;
+    });
+    const element = draftRef.current;
+    if (!element || (!text.trim() && !files.length)) return;
+    element.clear();
     onSent?.();
-    const shown = attachmentIds.map((id) => ({ ...uploaded.get(id)!, url: previews.current.get(id) ?? '' }));
-    // Delivery errors leave an idempotent retry row. Refused messages return to the draft.
-    await send(text, requestId, shown).catch((error: unknown) => {
-      // Only the game's owner gets agent replies (#3488); everyone else keeps the server's refusal.
+    try {
+      await sendDraft(text, crypto.randomUUID(), files);
+    } catch (error) {
+      // Access refusals never leave a retryable turn. Restore the draft once the composer unlocks.
       if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
         setOwnerOnly(true);
-      if (refusedGameConversationMessage(error)) throw error;
-    });
-  };
-
-  const postDraft = async (_: string, text: string, attachmentIds?: string[]) => {
-    const draft = sendingDraft.current;
-    const original = draft?.text;
-    // send inserts the user's turn synchronously, then waits for the agent reply.
-    const delivery = sendMessage(original?.trim() === text ? original : text, crypto.randomUUID(), attachmentIds);
-    draft?.element.clear();
-    try {
-      await delivery;
-    } catch (error) {
-      if (draft) draft.refused = true;
+      sendingDraft.current = { element, text: originalText, attachments };
       throw error;
     }
   };
@@ -121,17 +97,12 @@ export function GameConversation({
           maxLength: 16_000,
           draftRef,
           sendDisabled: accessDenied,
-          uploadAttachment: uploadImage,
-          postText: postDraft,
+          submitDraft,
           onSendingChange: (sending) => {
-            if (sending) {
-              const element = draftRef.current;
-              if (element) sendingDraft.current = { element, text: element.value, attachments: element.attachments };
-              return;
-            }
+            if (sending) return;
             const draft = sendingDraft.current;
             sendingDraft.current = undefined;
-            if (draft?.refused && draft.element === draftRef.current)
+            if (draft && draft.element === draftRef.current)
               restoreComposerDraft(draft.element, draft.text, draft.attachments);
           },
         }}
@@ -171,7 +142,7 @@ export function GameConversation({
               </GlassChatMessage>
               {(turn.delivery === 'failed' || retryStart) && (
                 <GlassChatMessage tone="agent" role="alert">
-                  {retryStart ? "I couldn't confirm that change started." : 'No reply yet.'}{' '}
+                  {retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.'}{' '}
                   <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
                     Retry message
                   </GlassButton>

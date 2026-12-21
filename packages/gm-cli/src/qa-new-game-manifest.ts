@@ -28,7 +28,8 @@ const Manifest = z
   .refine(
     (state) =>
       new Set(state.baseline).size === state.baseline.length &&
-      new Set(state.games.map((game) => game.id)).size === state.games.length,
+      new Set(state.games.map((game) => game.id)).size === state.games.length &&
+      state.games.every((game) => !state.baseline.includes(game.id)),
   );
 
 export type QaManifest = z.infer<typeof Manifest>;

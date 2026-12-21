@@ -40,6 +40,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/',
+  '/internal/sync', // identity-sync
   '/internal',
   '/api/v1',
   '/api/v1/jobs',
@@ -51,6 +52,8 @@ export const shippedPrefixes = [
   '/internal/operator',
   '/api/v1/games', // play-tokens
   '/api/v1',
+  '/internal/operator',
+  '/',
   '/internal/qa',
   '/',
   '/api/v1/reports',

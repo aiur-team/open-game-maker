@@ -10,6 +10,14 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'studio (default) or prod (player routes only)',
   },
+  {
+    name: 'OGM_PROMOTION_TOKEN',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'bearer token for studio to prod game promotion (unset: promotion is off)',
+  },
+  { name: 'OGM_PROD_API_URL', unit: 'api', kind: 'url', doc: 'the prod API base URL the studio calls' },
   { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
   {
     name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
@@ -42,5 +50,24 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     unit: 'api',
     kind: 'path',
     doc: "the worker launcher's per-ticket run log folder, read for task chat history (unset: none)",
+  },
+  {
+    name: 'OGM_PROD_API_URL',
+    unit: 'api',
+    kind: 'url',
+    doc: 'prod API base URL the studio dials out to (unset: no sync)',
+  },
+  {
+    name: 'OGM_IDENTITY_SOURCE',
+    unit: 'api',
+    kind: 'string',
+    doc: 'prod: the studio pulls accounts and grants from prod and refuses local writes to them (unset: local)',
+  },
+  {
+    name: 'OGM_PLAY_TOKEN_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'HMAC key (32+ bytes) for CDN play tokens; the games Worker holds the same value as PLAY_TOKEN_SECRET',
   },
 ];

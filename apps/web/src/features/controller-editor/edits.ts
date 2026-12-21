@@ -1,4 +1,4 @@
-import type { TouchIcon } from '@ogm/contracts/browser';
+import type { ControllerLayout, TouchIcon } from '@ogm/contracts/browser';
 
 import type { ControlId } from './layout';
 import type { ControlSet } from './presets';
@@ -56,8 +56,14 @@ export function setTap(set: ControlSet, action: string | undefined): ControlSet 
   return next;
 }
 
-/** Carry a control's move and size over when it is remapped, since its id follows its action. */
-export function rekey<T>(adjust: Readonly<Record<string, T>>, from: string, to: string): Record<string, T> {
-  const { [from]: moved, ...rest } = adjust;
-  return moved === undefined ? rest : { ...rest, [to]: moved };
+/** Carry a control's places over when it is remapped, since its id follows its action. */
+export function rekey(layout: ControllerLayout, from: ControlId, to: ControlId): ControllerLayout {
+  const next = { ...layout };
+  for (const shape of ['portrait', 'landscape'] as const) {
+    const places = layout[shape];
+    const moved = places?.[from];
+    if (!places || !moved) continue;
+    next[shape] = { ...Object.fromEntries(Object.entries(places).filter(([key]) => key !== from)), [to]: moved };
+  }
+  return next;
 }

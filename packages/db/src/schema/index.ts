@@ -51,3 +51,4 @@ export * from './game-conversation.js';
 export * from './review-task-lifecycle.js';
 export * from './work-events.js';
 export * from './executor-messages.js';
+export * from './game-promotions.js';
