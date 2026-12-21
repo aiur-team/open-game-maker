@@ -68,11 +68,26 @@ it('keeps requests and earlier verdicts scoped to this conversation', () => {
   });
   render(
     <NeedsYou
-      workers={[]}
+      workers={[{ ticket: 'g1:1', title: 'Road construction', percent: 40, etaSeconds: null }]}
       reviews={[review('g1', '1', 'Forest road'), review('g1', '2', 'Knight'), review('g2', '1', 'Dungeon')]}
       commands={[]}
       targets={[]}
-      decisions={[]}
+      decisions={[
+        {
+          game_id: 'g1',
+          game_title: 'Helm',
+          decision_id: 'road-detail',
+          command_id: 'road-detail',
+          version: 1,
+          job_id: null,
+          ticket: '1',
+          title: 'Road detail',
+          question: 'How wide?',
+          blocking: false,
+          text_only: true,
+          options: [{ id: 'a', label: 'Wide' }],
+        } as CreatorCommand,
+      ]}
       directCommands={[]}
       sessions={[]}
       scopeContext={{ gameId: 'g1', ticket: '1', title: 'Road' }}
@@ -99,10 +114,11 @@ it('keeps requests and earlier verdicts scoped to this conversation', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Requests, 3 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 4 open/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(within(list).queryByRole('group', { name: 'Tasks scope' })).toBeNull();
   expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
+  expect(within(within(list).getByRole('button', { name: /^Road construction/ })).getByText('2')).toBeVisible();
   expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
   expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
   expect(within(list).getByText('Picked Golden path')).toHaveClass('pill', 'done');

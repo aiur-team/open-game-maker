@@ -5,6 +5,8 @@ import { reviewCards, firstQuestion, decisionSub } from './model';
 import { reviewAge } from './review-age';
 import { cardKind, ReviewThumbnail, TaskThumbnail } from './ReviewThumbnail';
 import { taskGameName, type TaskRowShared } from './TaskRowParts';
+import { taskQuestionSession } from './taskFeedRows';
+import { isOriginal } from '../worker-builds/review-matrix-rows';
 
 export function TaskDecisionRow({
   command,
@@ -26,9 +28,11 @@ export function TaskDecisionRow({
     !command.decision_id.startsWith('report:') && !shared.readOnlyReviewGames.includes(command.game_id);
   const card = reviewCards([], [command], [])[0]!;
   const work = shared.taskImages.get(`${command.game_id}:${command.ticket}`);
+  const request = !command.report && !taskQuestionSession(command);
   return (
     <GlassTaskCard
-      optionCount={command.report ? undefined : command.options.length}
+      optionCount={request ? command.options.filter((option) => !isOriginal(option)).length : undefined}
+      requestBadge={request ? `Round ${command.review_number ?? 1}` : undefined}
       selected={shared.scope === 'chat'}
       data-decision-pending={!shared.readOnlyReviewGames.includes(command.game_id) ? '' : undefined}
       data-task-row-key={key}
@@ -37,19 +41,20 @@ export function TaskDecisionRow({
       kind={cardKind(card, work)}
       media={<ReviewThumbnail card={card} cover={shared.gameCovers.get(command.game_id)} work={work} />}
       question={title}
-      game={game}
+      game={request ? undefined : game}
       gameId={gameDescription}
       age={reviewAge(command.opened_at, shared.now)}
-      meta={decisionSub(command)}
+      meta={request ? undefined : decisionSub(command)}
       openLabel={[
         title,
         shared.multipleGames ? game : undefined,
         command.title,
         command.ticket ? `ticket ${command.ticket}` : undefined,
+        request ? decisionSub(command) : undefined,
       ]
         .filter(Boolean)
         .join(', ')}
-      openDescribedBy={game && !shared.multipleGames ? gameDescription : undefined}
+      openDescribedBy={!request && game && !shared.multipleGames ? gameDescription : undefined}
       disabled={shared.busy}
       shift={swiping ? shared.swipe!.offset : undefined}
       onOpen={() => onOpen(command)}

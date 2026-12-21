@@ -31,10 +31,13 @@ test('a review card plays its slice inline, straight into the scenario', async (
   await page.goto('/fall/review');
 
   const card = page.getByRole('region', { name: 'Review for ticket publish' });
-  const slice = card.frameLocator('iframe.review-slice');
+  await card.getByRole('button', { name: /Open .*: Playable build/ }).click();
+  const viewer = page.getByRole('dialog', { name: 'Playable build' });
+  await viewer.getByRole('button', { name: 'Play' }).click();
+  const slice = viewer.frameLocator('iframe.review-slice');
   const play = slice.getByRole('button', { name: 'Play' });
   await expect(play).toBeEnabled({ timeout: 20_000 });
-  await expect(card.locator('iframe.review-slice')).toHaveAttribute(
+  await expect(viewer.locator('iframe.review-slice')).toHaveAttribute(
     'src',
     `/g/${gameId}/play?build=b_wave&scenario=endless%2Fwave-3`,
   );

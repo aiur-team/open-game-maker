@@ -38,12 +38,15 @@ export type ReviewCardProps = {
   actions?: ReactNode;
   onReply?(itemId?: string): void;
   disabled?: boolean;
+  /** A previously recorded answer can be retried but its contents cannot be changed. */
+  draftLocked?: boolean;
   initialDraft?: Partial<ReviewCardDraft>;
   onDraftChange?(draft: ReviewCardDraft): void;
   dictationTarget?: VoiceTarget;
   playUrl?: string;
   onPlay?(): void;
   children?: ReactNode;
+  playControl?: ReactNode;
   advanceLabel?: string;
   version?: number;
   error?: string;

@@ -119,5 +119,8 @@ export function groupRequests(
     );
   for (const decision of decisions) get(decision.game_id, decision.ticket, decision.job_id)?.decisions.push(decision);
   for (const session of sessions) if (scope !== 'chat') get(session.game_id)?.sessions.push(session);
-  return [...groups.values()];
+  if (scope !== 'all') return [...groups.values()];
+  // Keep the library's game order even when the current feed mixes rounds and Commands.
+  const ordered = [...gameTitles.keys(), ...groups.keys()];
+  return [...new Set(ordered)].flatMap((id) => (groups.has(id) ? [groups.get(id)!] : []));
 }

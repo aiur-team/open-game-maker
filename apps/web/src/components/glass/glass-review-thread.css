@@ -38,6 +38,18 @@
 .past-w {
   touch-action: pan-y;
 }
+.review-ticket-dialog .history-thread .ogm-message-agent {
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+}
+.review-ticket-dialog .history-thread .ogm-message-self {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+.review-ticket-dialog .ticket-review-task {
+  min-height: 92px;
+}
+.review-ticket-dialog .ticket-request-list {
+  background: transparent;
+}
 .re {
   align-self: flex-end;
   max-width: 84%;
@@ -102,18 +114,55 @@
 .fixbar.on {
   border-radius: 28px;
   background: color-mix(in srgb, var(--ogm-ground-night-2) 50%, var(--ogm-ground-night-3));
-  box-shadow: var(--ogm-component-pane-shadow);
-  border: 1px solid var(--ogm-ink-rule);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ogm-ink-ink) 20%, transparent),
+    0 -10px 34px color-mix(in srgb, var(--shadow-color-strong) 75%, transparent);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 26px);
+}
+/* A request can have twelve options, comparisons or audio. Keep its heading and the collapse control fixed
+   in the dock while the body scrolls if it needs more space than this chat's available height. */
+.fixbar.on .review-dock-inner,
+.fixbar.on .review-dock-inner > div,
+.fixbar.on .review-dock-inner > div > fieldset,
+.fixbar.on .review-dock-inner .review-deck {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.fixbar.on .review-dock-inner .review-deck {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  gap: 0;
 }
 .fixbar.on .rv {
+  flex: 0 1 auto;
+  min-height: 0;
   border-radius: 0;
   box-shadow: none;
   background: none;
   border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .fixbar.on .rv::before {
   display: none;
+}
+.fixbar.on .rv-hd {
+  flex: none;
+}
+.fixbar.on .rv-body {
+  min-height: 0;
+  flex: 0 1 auto;
+}
+.fixbar.on .rv-body:not([data-collapsed]) .rv-clip {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
 }
 .fixbar .cfold {
   display: grid;
@@ -130,8 +179,16 @@
 .fixbar.on .ogm-glass-composer {
   margin: 0;
 }
-.fixbar.on .ogm-glass-composer > * {
+.fixbar.on .ogm-glass-composer aiur-composer::part(card) {
   border-radius: 0 0 28px 28px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.fixbar.on .ogm-glass-composer aiur-composer::part(card)::before {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .fixbar .cfold {

@@ -89,23 +89,25 @@ test('shows a jobless Command’s still, clip and sample on their cards', async 
   await installApi(page);
   await page.goto('/blobs/review/1');
 
-  const deck = page.getByRole('region', { name: 'Review Blobs staging' });
+  const deck = page.getByRole('article', { name: command.question });
   await expect(deck).toBeVisible();
-  const still = deck.locator('.review-deck-card img.review-deck-media');
+  const still = deck.getByAltText('Lie flat on a table');
   await expect(still).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/flat');
   await expect.poll(() => still.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(480);
   await capture(page, testInfo, 'jobless-still');
 
-  await page.getByRole('button', { name: 'Like', exact: true }).click();
-  const clip = deck.locator('.review-deck-card video.review-deck-media');
+  await deck.getByRole('button', { name: 'Open B: Roll across the floor' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Roll across the floor' });
+  const clip = viewer.locator('video');
   await expect(clip).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/roll');
-  // The deck's one audio element has nothing to play for a clip.
-  await expect(deck.locator('audio')).not.toHaveAttribute('src');
+  await expect(viewer.locator('audio')).toHaveCount(0);
   await capture(page, testInfo, 'jobless-clip');
 
-  await page.getByRole('button', { name: 'Like', exact: true }).click();
-  await expect(deck.locator('audio')).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/hum');
-  await expect(page.locator('.review-deck-length').first()).toHaveText('0:02');
+  await viewer.getByRole('button', { name: 'Next' }).click();
+  const sample = page.getByRole('dialog', { name: 'Hum while resting' });
+  const audio = sample.locator('audio');
+  await expect(audio).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/hum');
+  await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).duration)).toBe(2);
   await capture(page, testInfo, 'jobless-sample');
 });
 

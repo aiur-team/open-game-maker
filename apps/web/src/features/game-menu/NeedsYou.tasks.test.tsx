@@ -43,7 +43,7 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
       onQuestions={onQuestions}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   const row = screen.getByRole('button', { name: /Which palette\?.*ticket 42/i });
   expect(row).toHaveTextContent('2 options');
   expect(row).not.toHaveTextContent(command.decision_id);

@@ -7,6 +7,7 @@ import './glass-work-card.css';
 
 type Props = {
   title: string;
+  titleBadge?: ReactNode;
   detail?: string;
   image?: string | null;
   fallbackKey?: string;
@@ -39,6 +40,7 @@ type Props = {
 /** A readable title and metrics over an optional, decorative cover from the work itself. */
 export function GlassWorkCard({
   title,
+  titleBadge,
   detail,
   image,
   fallbackKey,
@@ -125,7 +127,10 @@ export function GlassWorkCard({
       )}
       <span className="ogm-work-card-copy">
         <span className="ogm-work-card-heading">
-          <span className="ogm-work-card-title">{title}</span>
+          <span className="ogm-work-card-title">
+            {title}
+            {titleBadge ? <> {titleBadge}</> : null}
+          </span>
           {!percentAtBottom && percentLabel}
         </span>
         {!ticketCard && detail && <small>{detail}</small>}

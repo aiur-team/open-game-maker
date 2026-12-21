@@ -2,6 +2,7 @@ import type { ReviewCommand } from './review-command';
 import type { SentReview } from './useAnsweredReviews';
 import type { WorkerReview } from './useWorkerReviews';
 import { rememberPreviewHistory } from './preview-history';
+import type { GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 
 export type RecentTicketAnswer = (
   | { kind: 'command'; command: ReviewCommand; review: SentReview; at: string; previousLedgerIds?: string[] }
@@ -10,7 +11,7 @@ export type RecentTicketAnswer = (
 
 export type ConversationTarget = (
   { gameId: string; ticket: string; title: string } | { source: 'core'; daemon?: 'pc'; ticket: string; title: string }
-) & { recentAnswer?: RecentTicketAnswer; reviewKey?: string };
+) & { recentAnswer?: RecentTicketAnswer; reviewKey?: string; replyTo?: GlassReplyQuote };
 
 export function commandConversation(
   command: ReviewCommand,

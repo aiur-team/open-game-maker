@@ -2,13 +2,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import {
-  openReviewDeck,
-  openReviewItem,
-  optionFailures,
-  swipeDeckFailures,
-} from '../../../packages/gm-cli/src/qa-review-checks';
-import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
@@ -141,7 +134,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   });
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Tasks, 2 open' }).click();
+  await page.getByRole('button', { name: 'Requests, 2 open' }).click();
   const list = page.getByRole('dialog', { name: 'Tasks' });
   await expect(list).toContainText('3h');
   await expect(list).toContainText('2d');
@@ -160,8 +153,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     await capturePhone(page, testInfo, `reviews-${viewport.width}x${viewport.height}`);
     if (viewport.width === 1440)
       await page
-        .getByRole('dialog', { name: 'Needs Review' })
-        .getByRole('button', { name: 'Close', exact: true })
+        .getByRole('article', { name: question })
+        .getByRole('button', { name: 'Collapse', exact: true })
         .click();
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -174,7 +167,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await expect(list.getByText(question, { exact: true })).toBeVisible();
 });
 
-test('reviews a queue with swipe, undo, notes and an option pick', async ({ page }, testInfo) => {
+test('reviews an inline queue with source media, notes and an option pick', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true });
   await stubBrandArt(page);
@@ -199,10 +192,12 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
     return authenticatedJson(route, { status: 'answered' });
   });
   await page.goto('/all');
-  // The prod review E2E's own step (#891): if this path changes, the prod run would break, so CI fails here first.
-  const dialog = await openReviewDeck(page, 20_000, 'Review?', ['Review?', 'Missing?', 'Which?']);
-  await expect(dialog.getByText('3 left')).toBeVisible();
-  await expect(dialog.getByLabel('Concept target and review')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Requests, 3 open' }).click();
+  const list = page.getByRole('dialog', { name: 'Tasks' });
+  await list.getByRole('button', { name: /^Review\?/ }).click();
+  const round = list.getByRole('article', { name: 'Review?' });
+  await expect(round.getByRole('region', { name: 'Original and candidate' })).toBeVisible();
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
@@ -210,97 +205,45 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
     { width: 1180, height: 820 },
   ]) {
     await page.setViewportSize(viewport);
-    await expect(dialog.getByRole('button', { name: 'Looks good' })).toBeInViewport();
-    await expect(dialog.getByRole('button', { name: 'Needs changes' })).toBeInViewport();
+    await round.getByRole('button', { name: 'Open B: Option B' }).click();
+    const viewer = page.getByRole('dialog', { name: /Option B/ });
+    await expect(viewer.getByRole('button', { name: 'B, thumbs up' })).toBeInViewport();
+    await expect(viewer.getByRole('button', { name: 'Needs changes' })).toBeInViewport();
+    await viewer.getByRole('button', { name: 'Close' }).click();
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(dialog.locator('video')).toHaveAttribute('loop');
-  await expect(dialog.locator('audio')).toHaveCount(1);
+  await round.getByRole('button', { name: 'Open C: Option C' }).click();
+  let viewer = page.getByRole('dialog', { name: /Option C/ });
+  await expect.poll(() => viewer.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
+  await viewer.getByRole('button', { name: 'Next' }).click();
+  viewer = page.getByRole('dialog', { name: /Option D/ });
+  await expect.poll(() => viewer.locator('audio').evaluate((audio) => audio.duration)).toBeGreaterThan(1);
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await round.getByRole('textbox', { name: 'Review note' }).fill('More contrast');
+  await round.getByRole('button', { name: 'Send review' }).click();
   await expect
-    .poll(() => dialog.locator('img[alt="Review"]').evaluate((image) => (image as HTMLImageElement).naturalWidth))
-    .toBeGreaterThan(0);
-  await expect.poll(() => dialog.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
-  await expect.poll(() => dialog.locator('audio').evaluate((audio) => audio.duration)).toBeGreaterThan(1);
-  expect(await swipeDeckFailures(page, dialog)).toEqual([]);
-  const roundStill = testInfo.outputPath('review-round.png');
-  await page.screenshot({ path: roundStill });
-  await testInfo.attach('review-round', { path: roundStill, contentType: 'image/png' });
-  await expect.poll(() => asked).toBe(1);
-  const media = dialog.locator('.review-deck-playable').first();
-  const touch = await page.context().newCDPSession(page);
-  const scroller = dialog.locator('.worker-review-swipe');
-  const startBox = (await media.boundingBox())!;
-  const startX = startBox.x + startBox.width / 2;
-  const startY = startBox.y + startBox.height * 0.8;
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] });
-  for (let step = 1; step <= 5; step++) {
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x: startX, y: startY - 25 * step }],
-    });
-    await page.waitForTimeout(20);
-  }
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await touch.detach();
-  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await swipeReviewMedia(page, true, '.worker-review-swipe video');
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await swipeReviewMedia(page, true);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  expect(roundAnswer).toBeUndefined();
-  await swipeReviewMedia(page, false);
-  await page.getByLabel('Note (optional)').fill('More contrast');
-  await page.getByRole('button', { name: 'Send changes' }).click();
-  await expect
-    .poll(() => roundAnswer, { timeout: 10_000 })
+    .poll(() => roundAnswer)
     .toMatchObject({
       option_id: 'needs_work',
       version: 1,
       review: { likes: ['needs_work'], dislikes: [], notes: 'More contrast', reReview: false },
     });
-  const conversation = page.getByRole('dialog', { name: 'Ticket 41' });
-  await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Next' }).click();
-  await expect(dialog.getByText('Asked the agent for media in the next round.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await openReviewItem(page, 'Which?');
-  expect(await optionFailures(dialog, 3)).toEqual([]);
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
-    { width: 820, height: 1180 },
-    { width: 1180, height: 820 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await swipeReviewMedia(page, false, '.worker-review-option img');
-    await expect(dialog.getByRole('button', { name: 'View option B' })).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => dialog.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
-    await swipeReviewMedia(page, true, '.worker-review-option video');
-    await expect(dialog.getByRole('button', { name: 'View option A' })).toHaveAttribute('aria-pressed', 'true');
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await swipeReviewMedia(page, false, '.worker-review-option img');
-  await expect(dialog.getByRole('button', { name: 'View option B' })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => dialog.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
-  await swipeReviewMedia(page, false, '.worker-review-option video');
-  await expect(dialog.getByRole('button', { name: 'View option C' })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => dialog.locator('audio').evaluate((audio) => audio.duration)).toBeGreaterThan(1);
-  const optionStill = testInfo.outputPath('review-option-c.png');
-  await page.screenshot({ path: optionStill });
-  await testInfo.attach('review-option-c', { path: optionStill, contentType: 'image/png' });
-  await dialog.getByRole('button', { name: 'View option B' }).click();
-  await dialog.getByRole('button', { name: 'Pick B: B' }).click();
-  const choiceNote = page.getByRole('dialog', { name: 'Pick B: B' });
-  await choiceNote.getByRole('textbox').fill('Keep blue');
-  await choiceNote.getByRole('button', { name: 'Send choice' }).click();
+  await expect(round).toHaveCount(0);
+  await list.getByRole('button', { name: /^Missing\?/ }).click();
+  await expect(list.getByText('Asked the agent for media in the next round.')).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  await list.getByRole('button', { name: 'Close', exact: true }).click();
+  await list.getByRole('button', { name: /^Which\?/ }).click();
+  const options = list.getByRole('article', { name: 'Which?' });
+  await expect(options.locator('.rv-ab .cell')).toHaveCount(3);
+  await options.getByRole('button', { name: 'Open B: B' }).click();
+  const choice = page.getByRole('dialog', { name: /B/ });
+  await expect.poll(() => choice.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
+  await choice.getByRole('button', { name: 'B, thumbs up' }).click();
+  await choice.getByRole('button', { name: 'Close' }).click();
+  await options.getByRole('textbox', { name: 'Review note' }).fill('Keep blue');
+  await capturePhone(page, testInfo, 'review-option-b');
+  await options.getByRole('button', { name: 'Send review' }).click();
   await expect.poll(() => choiceAnswer).toMatchObject({ option_id: 'b', review: { notes: 'Keep blue' } });
 });
 
@@ -455,7 +398,7 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-badge');
 
   await trigger.click();
-  await page.getByRole('button', { name: 'Tasks, 3 open' }).click();
+  await page.getByRole('button', { name: 'Requests, 3 open' }).click();
   const topics = page.getByRole('dialog', { name: 'Tasks' });
   await expect(topics).toContainText('Which colours should the blobs be?');
   await expect(topics).toContainText('How should a jump feel?');
@@ -463,18 +406,22 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-menu');
 
   await page.getByRole('button', { name: /^Which colours should the blobs be/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Blob colours' })).toBeVisible();
+  const colours = topics.getByRole('article', { name: 'Which colours should the blobs be?' });
+  await expect(colours).toBeVisible();
   await capturePhone(page, testInfo, 'decisions-deck-1');
-  await page.getByRole('button', { name: 'Pastel' }).click();
-  await page.getByRole('button', { name: 'Next decision' }).click();
-  await expect(page.getByRole('dialog', { name: 'Jump feel' })).toBeVisible();
-  await page.getByRole('button', { name: 'Snappy' }).click();
+  await colours.getByRole('button', { name: 'B, thumbs up' }).click();
+  await colours.getByRole('button', { name: 'Send review' }).click();
+  await expect(colours).toHaveCount(0);
+  await page.getByRole('button', { name: /^How should a jump feel/ }).click();
+  const jump = topics.getByRole('article', { name: 'How should a jump feel?' });
+  await jump.getByRole('button', { name: 'B, thumbs up' }).click();
+  await jump.getByRole('button', { name: 'Send review' }).click();
+  await expect(jump).toHaveCount(0);
   await capturePhone(page, testInfo, 'decisions-deck-next');
-  await page.getByRole('button', { name: 'Next decision' }).click();
-  const lastDecision = page.getByRole('dialog', { name: 'Level length' });
-  await lastDecision.getByRole('button', { name: 'One minute' }).click();
-  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('One minute');
-  await lastDecision.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: /^How long should a level be/ }).click();
+  const lastDecision = topics.getByRole('article', { name: 'How long should a level be?' });
+  await lastDecision.getByRole('button', { name: 'A, thumbs up' }).click();
+  await lastDecision.getByRole('button', { name: 'Send review' }).click();
   await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([
     { decision: taskCommandId(1), option: 'o2' },
@@ -525,7 +472,7 @@ for (const [orientation, viewport] of [
 
     await trigger.click();
     const menu = page.getByRole('dialog', { name: 'Menu' });
-    await expect(menu.getByRole('button', { name: 'Tasks, 2 open' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Requests, 2 open' })).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Activity', exact: true })).toBeVisible();
     await capturePhone(page, testInfo, `${orientation}-open`);
 

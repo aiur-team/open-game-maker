@@ -96,9 +96,10 @@ function historicalReview(
       items,
       answer: {
         votes,
-        notes: Object.fromEntries(
-          entry.dislikes.flatMap(({ option_id, reason }) => (reason ? [[option_id, reason]] : [])),
-        ),
+        notes: Object.fromEntries([
+          ...entry.likes.flatMap(({ option_id, note }) => (note ? [[option_id, note]] : [])),
+          ...entry.dislikes.flatMap(({ option_id, reason }) => (reason ? [[option_id, reason]] : [])),
+        ]),
         note: entry.notes ?? '',
         again: false,
       },

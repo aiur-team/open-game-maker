@@ -1,6 +1,7 @@
 import { blobUrl } from '../../lib/blob-url';
 import type { ReviewCardDraft, ReviewCardItem } from '../../features/worker-builds/ReviewCard';
 import type { Round } from './RoundReviews';
+import { MediaMeta } from '../../features/worker-builds/MediaMeta';
 
 export function roundCardItems(media: readonly Round['media'][number][]): ReviewCardItem[] {
   return media.map((item, index) => {
@@ -11,6 +12,7 @@ export function roundCardItems(media: readonly Round['media'][number][]): Review
       label: item.role === 'target' ? 'Concept target' : `Option ${String.fromCharCode(65 + index)}`,
       ...(item.kind === 'still' ? { image: url } : item.kind === 'clip' ? { video: url } : { audio: url }),
       ...(item.role === 'target' ? { original: true } : {}),
+      ...(item.meta ? { detail: <MediaMeta meta={item.meta} /> } : {}),
     };
   });
 }

@@ -102,13 +102,13 @@ for (const viewport of viewports) {
     await menu.click();
     const dialog = page.getByRole('dialog', { name: 'Menu' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Tasks, 1 open' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Requests, 1 open' })).toBeVisible();
     await page.waitForTimeout(800);
     await artifactShot(page, { path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
-    await dialog.getByRole('button', { name: 'Tasks, 1 open' }).click();
+    await dialog.getByRole('button', { name: 'Requests, 1 open' }).click();
     const reviews = page.getByRole('dialog', { name: 'Tasks' });
     await expect(reviews).toContainText('Liquid orbs, round 4');
-    await reviews.getByRole('button', { name: 'Back' }).click();
+    await reviews.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Ticket 2155: the game's work and versions open in place; Energy waits in More.
     await dialog.getByRole('button', { name: /^Activity/ }).click();

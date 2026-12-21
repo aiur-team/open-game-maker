@@ -120,6 +120,7 @@ export {
   GlassReviewChoice,
   GlassReviewOutcome,
   GlassReviewOrb,
+  GlassReviewPlay,
   GlassReviewViewer,
   ReviewGlyph,
   type ReviewVerdict,

@@ -12,6 +12,7 @@ export type TaskHistoryItem = {
   choice?: string;
   at: string;
   decisionId?: string;
+  saved?: SessionAnsweredCommand;
 };
 export type PreviewChange = { id: string; postedAt: string; sha: string };
 
@@ -64,13 +65,14 @@ export function taskHistory(
   const items: TaskHistoryItem[] = [
     ...scopedAnswers
       .filter((item) => item.review?.choice && !paired.has(item))
-      .map(({ command, review, at }) => ({
-        id: `session:${command.decision_id}:${command.version}`,
-        decisionId: command.decision_id,
-        title: command.question || command.title,
-        choice: review!.choice,
-        summary: review!.notes ?? '',
-        at: at ?? command.opened_at,
+      .map((saved) => ({
+        id: `session:${saved.command.decision_id}:${saved.command.version}`,
+        decisionId: saved.command.decision_id,
+        title: saved.command.question || saved.command.title,
+        choice: saved.review!.choice,
+        summary: saved.review!.notes ?? '',
+        at: saved.at ?? saved.command.opened_at,
+        saved,
       })),
     ...answered.map((entry) => ({
       id: `answer:${entry.id}`,
@@ -89,6 +91,7 @@ export function taskHistory(
           : ledgerChoice(entry)),
       summary: [answeredRound(entry.decision_id), ledgerSummary(entry)].filter(Boolean).join(' · '),
       at: entry.at,
+      saved: matches.get(entry.id),
     })),
     ...rounds
       .filter((round) => round.verdict || round.superseded)

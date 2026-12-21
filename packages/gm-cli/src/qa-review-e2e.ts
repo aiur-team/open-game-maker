@@ -1,18 +1,11 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ReviewAnswerPayload } from '@ogm/contracts';
-import { decodeQaMedia, reviewOptionImageReady, reviewRoundMediaReady } from './qa-review-media.js';
-import { swipeReviewMedia as swipe } from './qa-review-touch.js';
+import { decodeQaMedia } from './qa-review-media.js';
+import { legacyReviewSteps } from './qa-review-legacy-steps.js';
+import { sharedReviewSteps } from './qa-review-card-steps.js';
 
-import {
-  mediaFailures,
-  captureQaStill,
-  openReviewDeck,
-  openReviewItem,
-  optionFailures,
-  settleMedia,
-  swipeDeckFailures,
-} from './qa-review-checks.js';
+import { captureQaStill, openReviewDeck } from './qa-review-checks.js';
 import { ticketDetailSteps } from './qa-ticket-detail-e2e.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -53,7 +46,8 @@ export const PICK_NOTE = 'QA pick';
 const MEDIA_DIR = new URL('../qa/review-e2e/', import.meta.url);
 
 // A regression a deploy could ship: the round's note box is gone, so "Needs changes" can no longer carry a note.
-const REGRESSION_CSS = '[aria-label="Note (optional)"], label:has(> textarea) { display: none !important; }';
+const REGRESSION_CSS =
+  '[aria-label="Review note"], [aria-label="Note (optional)"], label:has(> textarea) { display: none !important; }';
 
 class StepFailed extends Error {}
 
@@ -236,98 +230,23 @@ async function runViewport(
     const dialog = page.getByRole('dialog', { name: 'Needs Review' });
     const timeout = { timeout: 20_000 };
 
-    await step('open the review deck', async () => {
+    const review = await step('open the review deck', async () => {
       await page.goto(`${config.origin}/all`, { waitUntil: 'load', timeout: 60_000 });
-      await openReviewDeck(
+      return openReviewDeck(
         page,
         timeout.timeout,
         'QA review round',
-        ['QA review round', 'QA review'],
+        ['QA review round', ['QA review', 'QA: which one?']],
         'QA running ticket',
       );
     });
-    await step('wait for round question', () => dialog.getByText('QA review round').waitFor(timeout));
-    await step('wait for round video', () => dialog.locator('video').first().waitFor(timeout));
-    await step('wait for round audio', () =>
-      dialog
-        .locator('audio')
-        .first()
-        .waitFor({ state: 'attached', ...timeout }),
-    );
-    await step('show the round', async () => {
-      await settleMedia(dialog);
-      await still('round');
-      const failures = [...(await mediaFailures(dialog, 'the round')), ...(await swipeDeckFailures(page, dialog))];
-      if (failures.length) throw new StepFailed(failures.join('; '));
-    });
-    await step('load the round image, video and audio', async () => {
-      await page.waitForFunction(reviewRoundMediaReady, null, timeout);
-    });
-    await step('swipe the round right and undo', async () => {
-      await swipe(page, true);
-      await page.getByRole('button', { name: 'Undo' }).click(timeout);
-    });
-    await step('swipe the round left with a note', async () => {
-      await swipe(page, false);
-      await page.getByLabel('Note (optional)').fill(NOTE, timeout);
-      await page.getByRole('button', { name: 'Send changes' }).click(timeout);
-      await dialog.getByRole('status').filter({ hasText: 'sent to agent' }).waitFor({ timeout: 90_000 });
-    });
-    await still('round-sent');
-    await step('pick B on the Command with a note', async () => {
-      await dialog.getByRole('button', { name: 'Close' }).click(timeout);
-      await openReviewItem(page, 'QA review', timeout.timeout);
-      await step('wait for Command question', () => dialog.getByText('QA: which one?').waitFor(timeout));
-      await settleMedia(dialog);
-      await still('command');
-      await step('wait for Command image', () => page.waitForFunction(reviewOptionImageReady, null, timeout));
-      const failures = [
-        ...(await mediaFailures(dialog, 'the Command')),
-        ...(typeof seeded.options === 'number'
-          ? await optionFailures(dialog, seeded.options)
-          : ['the fixture seed did not say how many options the Command carries']),
-      ];
-      if (failures.length) throw new StepFailed(failures.join('; '));
-      await swipe(page, false, '.worker-review-option img');
-      await dialog.getByRole('button', { name: 'View option B', pressed: true }).waitFor(timeout);
-      await step('wait for Command video', () => dialog.locator('video').first().waitFor(timeout));
-      await step('wait for playable Command video', () =>
-        page.waitForFunction(
-          () => {
-            const video = document.querySelector('.worker-review-option video') as HTMLVideoElement | null;
-            return Boolean(video && video.readyState >= 2);
-          },
-          null,
-          timeout,
-        ),
-      );
-      await still('command-b');
-      await swipe(page, false, '.worker-review-option video');
-      await dialog.getByRole('button', { name: 'View option C', pressed: true }).waitFor(timeout);
-      await step('wait for Command audio', () =>
-        page.waitForFunction(
-          () => {
-            const audio = document.querySelector('.worker-review-option audio') as HTMLAudioElement | null;
-            return Boolean(audio && audio.duration > 1);
-          },
-          null,
-          timeout,
-        ),
-      );
-      await still('command-c');
-      await dialog.getByRole('button', { name: 'View option B' }).click(timeout);
-      await dialog.getByRole('button', { name: /^Pick B/ }).click(timeout);
-      const noteSheet = page.getByRole('dialog', { name: /^Pick B/ });
-      await noteSheet.getByLabel('Note (optional)').fill(PICK_NOTE, timeout);
+    const sendCommand = async (button: ReturnType<Page['locator']>) => {
       await step('send the Command answer directly to aiur', async () => {
         const answerResponse = page.waitForResponse(
           (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === answerPath,
           timeout,
         );
-        const [response] = await Promise.all([
-          answerResponse,
-          noteSheet.getByRole('button', { name: 'Send choice' }).click(timeout),
-        ]);
+        const [response] = await Promise.all([answerResponse, button.click(timeout)]);
         if (!response.ok()) throw new StepFailed(`the Command answer route returned ${response.status()}`);
         const result = (await response.json()) as { status?: unknown; option_id?: unknown };
         if (result.status !== 'answered' || result.option_id !== 'b')
@@ -336,14 +255,28 @@ async function runViewport(
         const failure = commandReached(immediate);
         if (failure) throw new StepFailed(`${failure} when the direct answer route acknowledged`);
       });
-    });
+    };
+    const inline = review && (await review.getAttribute('data-review-card')) !== null;
+    if (inline) {
+      await sharedReviewSteps({
+        page,
+        card: review,
+        expected: Number(seeded.options),
+        roundNote: NOTE,
+        pickNote: PICK_NOTE,
+        capture: still,
+        sendCommand,
+      });
+    } else {
+      await legacyReviewSteps(page, dialog, still, sendCommand, seeded.options, NOTE, PICK_NOTE);
+    }
     const report = await poll(
       async () => (await internal(config, `/review-fixtures/${run}`)) as Report,
       (value) => reached(value) === null,
       30_000,
     );
     await still('command-sent');
-    const alert = dialog.getByRole('alert');
+    const alert = (inline ? page.getByRole('dialog', { name: 'Tasks' }) : dialog).getByRole('alert');
     const failure = (await alert.count()) ? `the deck showed: ${await alert.first().innerText()}` : reached(report);
     if (config.breakMedia && !broke)
       return { viewport: name, ok: false, failure: '--break-media broke no picture', stills };

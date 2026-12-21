@@ -78,34 +78,27 @@ test.beforeEach(() => {
   answerBodies.length = 0;
 });
 
-test('plays each Blob’s voice and answers once all eight have a vote', async ({ page }, testInfo) => {
+test('opens each Blob’s voice and sends all eight verdicts together', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await openDeck(page);
-
-  const deck = page.getByRole('region', { name: 'Review Blobs character voices' });
-  const audio = deck.locator('audio');
+  const deck = page.getByRole('article', { name: voicesCommand().question });
   await expect(deck.getByAltText("Pip's voice")).toBeVisible();
   await capture(page, testInfo, 'voices-card-1');
-
-  // The first card plays on a tap; every later card's voice starts inside the vote that brought it in.
-  await deck.locator('.review-deck-card').click({ position: { x: 30, y: 60 } });
   for (const [index, name] of NAMES.entries()) {
-    await expect(deck.getByAltText(`${name}'s voice`)).toBeVisible();
+    const letter = String.fromCharCode(65 + index);
+    const label = `${name}'s voice`;
+    await deck.getByRole('button', { name: `Open ${letter}: ${label}` }).click();
+    const viewer = page.getByRole('dialog', { name: label });
+    await expect(viewer.getByAltText(label)).toBeVisible();
+    const audio = viewer.locator('audio');
     await expect(audio).toHaveAttribute('src', `https://api.example.test/blobs/sha256/${index}.wav`);
-    await expect.poll(() => audio.evaluate((element) => !(element as HTMLAudioElement).paused)).toBe(true);
+    await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).duration)).toBeGreaterThan(0.5);
     if (index === 3) await capture(page, testInfo, 'voices-card-4');
-    if (index % 3 === 1) {
-      await page.getByRole('button', { name: 'Dislike', exact: true }).click();
-      await page
-        .getByRole('dialog', { name: /^Why did you dislike/ })
-        .getByRole('button', { name: 'Skip' })
-        .click();
-    } else {
-      await page.getByRole('button', { name: 'Like', exact: true }).click();
-    }
+    await viewer.getByRole('button', { name: `${letter}, thumbs ${index % 3 === 1 ? 'down' : 'up'}` }).click();
+    await viewer.getByRole('button', { name: 'Close' }).click();
   }
-
-  // The eighth vote answered the Command through the game's own route; aiur took it (200).
+  expect(answerBodies).toEqual([]);
+  await deck.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
   expect(answerBodies).toEqual([
     {
@@ -133,43 +126,21 @@ const SIZES: Array<[string, number, number]> = [
   [`${name}-landscape`, height, width] as [string, number, number],
 ]);
 
-test('fits the whole card on every phone, portrait and landscape, with nothing to scroll', async ({
-  page,
-}, testInfo) => {
+test('fits an expanded picture and its controls on every phone, portrait and landscape', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'the matrix sets its own sizes; one project covers it');
   testInfo.setTimeout(180_000);
   await openDeck(page);
-  const deck = page.getByRole('region', { name: 'Review Blobs character voices' });
-  await expect(deck.getByAltText("Pip's voice")).toBeVisible();
-
+  const deck = page.getByRole('article', { name: voicesCommand().question });
+  await deck.getByRole('button', { name: "Open A: Pip's voice" }).click();
+  const viewer = page.getByRole('dialog', { name: "Pip's voice" });
   for (const [name, width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(100);
-    const view = { width, height };
-    const inside = async (selector: string) => {
-      const box = (await page.locator(selector).first().boundingBox())!;
-      expect(box, `${selector} at ${name}`).not.toBeNull();
-      expect(box.x, `${selector} left at ${name}`).toBeGreaterThanOrEqual(0);
-      expect(box.y, `${selector} top at ${name}`).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, `${selector} right at ${name}`).toBeLessThanOrEqual(view.width + 0.5);
-      expect(box.y + box.height, `${selector} bottom at ${name}`).toBeLessThanOrEqual(view.height + 0.5);
-      return box;
-    };
-    const card = await inside('.review-deck-card');
-    await inside('.review-deck-label');
-    for (const control of ['Undo the last swipe', 'Dislike', 'Like']) {
-      const box = (await page.getByRole('button', { name: control, exact: true }).boundingBox())!;
-      expect(box.y + box.height, `${control} at ${name}`).toBeLessThanOrEqual(height + 0.5);
-      expect(box.x + box.width, `${control} at ${name}`).toBeLessThanOrEqual(width + 0.5);
+    await expect(viewer.getByAltText("Pip's voice")).toBeInViewport({ ratio: 1 });
+    await expect(viewer.getByAltText("Pip's voice")).toHaveCSS('object-fit', 'contain');
+    for (const control of ['Close', 'Previous', 'Next', 'A, thumbs up', 'A, thumbs down', 'Needs changes']) {
+      await expect(viewer.getByRole('button', { name: control, exact: true })).toBeInViewport({ ratio: 1 });
     }
-    // The card takes the portrait's own shape, so the image is never cropped, and it is big enough to judge.
-    expect(Math.abs(card.width / card.height - 600 / 800), `card shape at ${name}`).toBeLessThan(0.02);
-    expect(card.height, `card height at ${name}`).toBeGreaterThan(Math.min(height * 0.4, 400));
-    // Nothing to scroll.
-    const scrolls = await page
-      .locator('.review-screen')
-      .evaluate((element) => element.scrollHeight - element.clientHeight);
-    expect(scrolls, `scroll at ${name}`).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await capture(page, testInfo, `fit-${name}`);
   }
 });

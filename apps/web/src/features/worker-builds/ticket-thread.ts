@@ -37,24 +37,28 @@ export function orderThread<T extends Row>(messages: readonly TicketMessage[], r
   return [...rows, ...said].sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)) || time(a.at) - time(b.at));
 }
 
-/** The still that stands for an option: its picture or its clip's poster, when it is one of OGM's blobs. */
+function reviewImageUrl(url: string | undefined): string | undefined {
+  if (!url || !/^(?:https?:\/\/|\/(?!\/))/u.test(url)) return undefined;
+  const hash = url.match(/\/blobs\/sha256\/([0-9a-f]{64})(?:[?#]|$)/u)?.[1];
+  return hash ? blobUrl(`sha256:${hash}`) : url;
+}
+
+/** The still that stands for an option: its picture or its clip's poster. */
 export function optionImage(option: GameCommand['options'][number] | undefined): string | undefined {
   const media = option?.media;
   if (!media || mediaKindOf(media) === 'audio') return undefined;
   const url = mediaKindOf(media) === 'video' ? media.poster : media.url;
-  const hash = url?.match(/\/blobs\/sha256\/([0-9a-f]{64})(?:[?#]|$)/u)?.[1];
-  return blobUrl(hash && `sha256:${hash}`);
+  return reviewImageUrl(url);
 }
 
-/** The picked option's still from this session, or the round's only still; several stills never guess the pick. */
-export function decisionImage(
-  decisionId: string,
-  answers: readonly SessionAnsweredCommand[],
-  round: Round | undefined,
-) {
-  const answer = [...answers].reverse().find(({ command }) => command.decision_id === decisionId);
+/** Prefer the picked option's still; otherwise use representative artwork for the request. */
+export function decisionImage(answer: SessionAnsweredCommand | undefined, round: Round | undefined) {
   const picked = answer?.review?.optionId ?? answer?.review?.likes[0];
-  return optionImage(answer?.command.options.find(({ id }) => id === picked)) ?? roundImage(round);
+  return (
+    optionImage(answer?.command.options.find(({ id }) => id === picked)) ??
+    answer?.command.options.map(optionImage).find(Boolean) ??
+    roundImage(round)
+  );
 }
 
 /**
@@ -79,5 +83,5 @@ export function askedByCommand(
 
 export function roundImage(round: Round | undefined): string | undefined {
   const stills = round?.media.filter((item) => item.kind === 'still' && item.role !== 'target') ?? [];
-  return stills.length === 1 ? blobUrl(stills[0]!.id) : undefined;
+  return stills.map(({ id, url }) => blobUrl(id) ?? reviewImageUrl(url)).find(Boolean);
 }

@@ -4,6 +4,7 @@ import { GlassRow } from '../../components/glass/Glass';
 import { GlassMenuItem } from '../../components/glass/GlassChrome';
 import { GlassReviewOutcome, GlassReviewOrb, ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { withoutLinks, letterOf } from '../commands-inbox/review';
+import { CheckedPlayLink } from '../commands-inbox/review-play-gate';
 import { ReviewCard, type ReviewCardDraft } from './ReviewCard';
 import { commandCardDraft, commandCardItems } from './command-card-adapter';
 import { useCommandCardAnswer, type CommandAnswerCallbacks } from './useCommandCardAnswer';
@@ -20,6 +21,7 @@ const nextRung = (phase: FidelityPhase): CommandAdvance =>
 export type ReviewCommandCardProps = CommandAnswerCallbacks & {
   command: ReviewCommand;
   readOnly?: boolean;
+  disabled?: boolean;
   initialChoice?: { optionId?: string; note?: string };
   initialDraft?: Partial<ReviewCardDraft>;
   onDraftChange?(draft: ReviewCardDraft): void;
@@ -35,6 +37,7 @@ export type ReviewCommandCardProps = CommandAnswerCallbacks & {
 export function ReviewCommandCard({
   command,
   readOnly,
+  disabled,
   initialChoice,
   initialDraft,
   onDraftChange,
@@ -65,6 +68,7 @@ export function ReviewCommandCard({
       version={command.version}
       items={commandCardItems(command)}
       answer={result ? commandCardDraft(result) : undefined}
+      disabled={disabled}
       onSubmit={readOnly ? undefined : (draft, approve) => sending.submit(draft, approve ? advance : undefined)}
       initialDraft={{
         ...(initialChoice?.optionId ? { votes: { [initialChoice.optionId]: 'up' } } : {}),
@@ -73,7 +77,11 @@ export function ReviewCommandCard({
       }}
       onDraftChange={onDraftChange}
       dictationTarget={dictationTarget}
-      playUrl={command.options.some((option) => option.playable) ? undefined : command.play_url}
+      playControl={
+        command.play_url && !command.options.some((option) => option.playable) ? (
+          <CheckedPlayLink gameId={commandSource(command)} url={command.play_url} reviewCard />
+        ) : undefined
+      }
       collapsed={collapsed}
       onToggleCollapsed={onToggleCollapsed}
       pendingCount={pendingCount}

@@ -9,6 +9,7 @@ import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
+import './round-media.css';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -186,10 +187,25 @@ export function RoundCard({
   const needsPreview =
     Boolean(round.buildId) && round.track !== 'prototype-publish' && round.buildId !== `live-${round.id}`;
   const items = roundCardItems(round.media);
-  if (round.sliceUrl) items.push({ id: 'play', label: 'Playable build', playUrl: inAppPath(round.sliceUrl) });
+  if (round.sliceUrl) {
+    items.push({
+      id: 'play',
+      label: 'Playable build',
+      playable: (
+        <div className="review-deck-playable">
+          <iframe
+            allow="autoplay; fullscreen; gamepad"
+            className="review-slice"
+            src={inAppPath(round.sliceUrl)}
+            title={`Play the build for ticket ${round.ticket}`}
+          />
+        </div>
+      ),
+    });
+  }
   if (!items.length) items.push({ id: 'round', label: 'Review this round' });
   const stored =
-    round.verdict && round.verdict !== 'dismissed'
+    !taskCommand && round.verdict && round.verdict !== 'dismissed'
       ? {
           votes: Object.fromEntries(
             items
@@ -245,14 +261,7 @@ export function RoundCard({
         onDraftChange={onDraftChange}
         disabled={disabled || answer.isPending || needsPreview}
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
-        onPlay={
-          round.playUrl && onPlay
-            ? () => {
-                onPlay();
-                window.location.assign(inAppPath(round.playUrl!));
-              }
-            : undefined
-        }
+        onPlay={round.playUrl ? onPlay : undefined}
       >
         {round.playUnchecked && <p role="status">Not checked on iPhone</p>}
         {round.buildId && !round.playUrl && !round.sliceUrl && (
@@ -267,6 +276,11 @@ export function RoundCard({
         {round.limitations?.length ? (
           <p>
             <strong>Known limitations:</strong> {round.limitations.join('; ')}
+          </p>
+        ) : null}
+        {round.decisionIds?.length ? (
+          <p>
+            <strong>Weigh in on:</strong> {round.decisionIds.join(', ')}
           </p>
         ) : null}
       </ReviewCard>

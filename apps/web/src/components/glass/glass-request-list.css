@@ -1,47 +1,87 @@
 /* Approved review-everywhere R2: the Activity row art fades in from the right,
    with option letters in place of its progress metric. */
-.task-screen .request-card {
-  min-height: 76px;
+:is(.task-screen .task-list, .task-screen.task-list) .request-card {
+  min-height: 92px;
+  border: 0;
+  margin-top: 0;
+  background: var(--card-fill);
+  box-shadow: none;
 }
-.task-screen .request-card .task-open {
-  min-height: 76px;
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::before,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::before {
+  background: var(--ogm-glass-card-gloss);
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
+  padding: 1px;
+  background: var(--ogm-component-work-card-attention-rim);
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card.request-past::after {
+  background: var(--ogm-component-rim);
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card.selected::after {
+  background: var(--blue);
+}
+.task-screen .task-list[data-scope] .request-card .task-open,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-open {
+  min-height: 92px;
   align-items: center;
   padding: 10px 14px;
 }
-.task-screen .request-card .task-preview {
+.task-screen .task-list[data-scope] .request-card .task-preview,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-preview {
   position: absolute;
   inset: 0 0 0 auto;
   width: 46%;
   height: 100%;
   border-radius: 0;
   background: none;
-  mask-image: var(--ogm-component-work-card-image-mask);
-  transform: scaleX(-1);
+  mask-image: var(--ogm-component-activity-card-image-mask);
 }
-.task-screen .request-card .task-preview > * {
-  transform: scaleX(-1);
-}
-.task-screen .request-card .task-copy {
+.task-screen .task-list[data-scope] .request-card .task-copy,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-copy {
   position: relative;
-  max-width: calc(100% - 84px);
+  max-width: calc(100% - 46% * 0.62);
   flex: 1;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
 }
-.task-screen .request-card .task-question {
+.task-screen .task-list[data-scope] .request-card .task-question,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-question {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  white-space: normal;
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   color: var(--ink);
   text-shadow: 0 1px 2px var(--shadow-color-strong);
 }
 .task-screen .request-card .request-options {
-  position: relative;
-  margin-inline-start: auto;
-  flex: none;
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
   display: grid;
   grid-template-columns: repeat(3, 24px);
   gap: 4px;
   justify-content: end;
+}
+.task-screen .request-card:has(.task-dismiss) .request-options {
+  right: 52px;
+}
+.task-screen .request-card:has(.task-dismiss) .task-copy {
+  max-width: calc(100% - 88px);
 }
 .task-screen .request-card .request-options:has(> :only-child) {
   grid-template-columns: 24px;
@@ -57,7 +97,7 @@
   place-items: center;
   font: 700 13px/1 var(--display);
   color: var(--dark);
-  background: var(--ink);
+  background: var(--gloss), var(--ink);
 }
 .task-screen .request-options .icon {
   width: 14px;
@@ -66,8 +106,16 @@
 .task-screen .request-card .task-dismiss {
   align-self: center;
 }
-.task-screen .request-card .task-meta {
-  color: var(--ink-2);
+.task-screen .task-list[data-scope] .request-card .task-meta,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-meta {
+  gap: 8px;
+  color: var(--muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--body);
+}
+.task-screen .request-card .task-meta .pill.you,
+.task-screen .request-list-switch .cnt {
+  background: var(--orange);
+  color: var(--dark);
 }
 .task-screen .request-list-switch {
   flex: 1;
@@ -79,43 +127,85 @@
   justify-content: center;
   gap: 6px;
 }
+.task-screen .request-list-switch .scope.seg button {
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.request-screen .task-list {
+  scrollbar-width: none;
+}
+.request-screen.g:not([data-task-scope='game']) {
+  background: var(--night);
+}
+.request-screen.g:not([data-task-scope='game'])::before {
+  display: none;
+}
 
-/* The editor keeps its game visible behind the existing request sheet. */
-.request-screen[data-task-scope='game'] {
+/* The editor keeps its game visible behind the approved request sheet. */
+.request-screen.g[data-task-scope='game'] {
   inset: max(76px, var(--safe-t)) 0 0;
+  width: auto;
+  height: auto;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
-  background: var(--surface-card);
+  background: var(--glass-fill-strong);
 }
 .request-screen[data-task-scope='game'] .task-content {
-  top: 66px;
+  position: static;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 14px 0;
+  max-width: none;
+  width: 100%;
+  gap: 12px;
 }
-@media (min-width: 900px) and (orientation: landscape) {
-  .request-screen[data-task-scope='game'] {
+.request-screen .request-editor-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 8px 18px;
+}
+.request-screen .request-editor-head .h3 {
+  flex: 1;
+}
+.request-screen .request-editor-head .ogm-glass-orb {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (min-width: 1000px) {
+  .request-screen.g[data-task-scope='game'] {
     inset: max(84px, var(--safe-t)) 16px 84px auto;
     width: min(392px, calc(100vw - 32px));
     border-radius: var(--ogm-radius-lg);
   }
 }
-.request-screen.g[data-task-scope='game'] {
-  width: auto;
-  height: auto;
-}
-.request-screen.g[data-task-scope='game'] .top {
-  left: 0;
-  right: 0;
-  width: auto;
-  height: 66px;
-  transform: none;
-  padding-top: 10px;
-}
 @media (min-width: 900px) and (orientation: landscape) {
-  .request-screen.g[data-task-scope='game'] {
-    width: min(392px, calc(100vw - 32px));
+  body:not(:has(.studio-review-detail)) .request-screen[data-task-scope='all'] .top {
+    left: 50%;
+    right: auto;
+    width: min(760px, 100vw);
+    transform: translateX(-50%);
   }
-  body:not(:has(.studio-review-detail)) .request-screen.g[data-task-scope='game'] .top {
-    left: 0;
-    right: 0;
-    width: auto;
-    transform: none;
-  }
+}
+/* The task and request rows use the same Activity card arrangement at all widths. */
+:is(.review-task, .ticket-review-task).ogm-work-card-activity {
+  min-height: 92px;
+  padding-inline: 14px;
+  --ogm-work-card-image-width: 46%;
+}
+:is(.review-task, .ticket-review-task).ogm-work-card-activity.ogm-work-card-illustrated .ogm-work-card-media {
+  inset: 0 0 0 auto;
+  mask-image: var(--ogm-component-activity-card-image-mask);
+}
+:is(.review-task, .ticket-review-task).ogm-work-card-activity .ogm-work-card-copy {
+  text-align: start;
+  max-width: calc(100% - var(--ogm-work-card-image-width) * 0.62);
+}
+:is(.review-task, .ticket-review-task).ogm-work-card-activity .ogm-work-card-percent {
+  position: absolute;
+  inset: 50% 16px auto auto;
+  transform: translateY(-50%);
+  font-size: calc(24px * var(--ogm-text-scale, 1));
 }

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { GlassOrb } from './Glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import './glass-review-thread.css';
 
 export type GlassReplyQuote = { key: string; text: string; image?: string };
@@ -39,7 +40,7 @@ export function GlassReplyButton({ review, onReply }: { review?: boolean; onRepl
 function QuoteContent({ quote }: { quote: GlassReplyQuote }) {
   return (
     <>
-      {quote.image && <img src={quote.image} alt="" />}
+      {quote.image && <img {...apiMediaProps(quote.image)} alt="" />}
       <span className="re-t">{quote.text}</span>
     </>
   );
@@ -104,7 +105,7 @@ export function GlassReviewDock({
 }) {
   return (
     <div className={`fixbar${active ? ' on' : ''}${open ? ' open' : ''}`} hidden={hidden}>
-      <div ref={dockRef} />
+      <div className="review-dock-inner" ref={dockRef} />
       <div className="cfold" inert={open} aria-hidden={open || undefined}>
         <div className="cclip">{children}</div>
       </div>

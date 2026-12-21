@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
@@ -39,14 +39,25 @@ export function Conversation({
     last.current = { height: list.scrollHeight, first: firstKey };
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = log.current;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(() => {
-      if (pinned.current) list.scrollTop = list.scrollHeight;
-    });
-    resize.observe(list);
-    return () => resize.disconnect();
+    if (!list) return;
+    const keepLatest = () => {
+      const height = list.scrollHeight;
+      if (pinned.current) list.scrollTop = height;
+      last.current.height = height;
+    };
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
+    resize?.observe(list);
+    // Reviews and other asynchronous children render inside the log without resizing its fixed scroll box.
+    const mutations = new MutationObserver(keepLatest);
+    mutations.observe(list, { childList: true, subtree: true, characterData: true });
+    list.addEventListener('load', keepLatest, true);
+    return () => {
+      resize?.disconnect();
+      mutations.disconnect();
+      list.removeEventListener('load', keepLatest, true);
+    };
   }, []);
 
   return (

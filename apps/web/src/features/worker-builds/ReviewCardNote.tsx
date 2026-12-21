@@ -12,6 +12,7 @@ export function ReviewCardNote({
   ready,
   onSend,
   disabled,
+  readOnly,
   dictationTarget,
   perItem = false,
 }: {
@@ -23,6 +24,7 @@ export function ReviewCardNote({
   ready: boolean;
   onSend(): void;
   disabled?: boolean;
+  readOnly?: boolean;
   dictationTarget?: VoiceTarget;
   perItem?: boolean;
 }) {
@@ -42,7 +44,7 @@ export function ReviewCardNote({
           aria-label="Ask for another round"
           className="again"
           aria-pressed={again}
-          disabled={disabled}
+          disabled={disabled || readOnly}
           onClick={onAgain}
         >
           <ReviewGlyph name="recycle" />
@@ -54,12 +56,13 @@ export function ReviewCardNote({
             maxLength={perItem ? 1000 : 2000}
             value={value}
             disabled={disabled || voice.phase !== 'idle'}
+            readOnly={readOnly}
             onChange={(event) => onChange(event.target.value)}
           />
           <GlassReviewOrb
-            aria-label="Dictate"
+            aria-label={voice.phase === 'recording' ? 'Stop dictation' : 'Dictate'}
             aria-pressed={voice.phase === 'recording'}
-            disabled={!voice.available || disabled || voice.phase === 'transcribing'}
+            disabled={!voice.available || disabled || readOnly || voice.phase === 'transcribing'}
             onClick={voice.toggle}
           >
             <ReviewGlyph name="mic" />

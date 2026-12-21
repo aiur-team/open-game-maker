@@ -13,7 +13,7 @@ export async function captureQaStill(page: Page, path: string, timeout = QA_SCRE
   await page.screenshot({ path, timeout });
 }
 
-async function reviewStep<T>(name: string, run: () => Promise<T>): Promise<T> {
+export async function reviewStep<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -88,27 +88,40 @@ export async function openClosedTicket(page: Page, title: string, timeout = 20_0
  * reaches the prod E2E (#891).
  */
 // Tasks rows: the AppTaskScopes port (.task-open) and the earlier markup, which deployed builds may still serve.
-const TASK_ROW = '.task-open, .game-menu-rev';
+const TASK_ROW = '.task-open:not(.request-past .task-open), .game-menu-rev';
+
+// Support the inline card and the older deployed review dialogue during the rollout.
+async function openedReview(page: Page, timeout: number): Promise<Locator> {
+  const card = page.locator('[data-review-card]:visible');
+  const legacy = page.getByRole('dialog', { name: 'Needs Review' });
+  await reviewStep('wait for review card', () => card.or(legacy).first().waitFor({ timeout }));
+  return (await card.isVisible()) ? card : legacy;
+}
+
+type ReviewTitle = string | readonly string[];
+
+const titleText = (title: ReviewTitle) =>
+  typeof title === 'string'
+    ? title
+    : new RegExp(`^(?:${title.map((name) => name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')})$`, 'u');
 
 /** Select a review row in the grouped reviews list. */
-export async function openReviewItem(page: Page, title: string, timeout = 20_000): Promise<Locator> {
+export async function openReviewItem(page: Page, title: ReviewTitle, timeout = 20_000): Promise<Locator> {
   await reviewStep(`select review row ${title}`, () =>
     page
       .getByRole('dialog', { name: 'Tasks' })
       .locator(TASK_ROW)
-      .filter({ has: page.getByText(title, { exact: true }) })
+      .filter({ has: page.getByText(titleText(title), { exact: true }) })
       .click({ timeout }),
   );
-  const dialog = page.getByRole('dialog', { name: 'Needs Review' });
-  await reviewStep('wait for review dialog', () => dialog.waitFor({ timeout }));
-  return dialog;
+  return openedReview(page, timeout);
 }
 
 export async function openReviewDeck(
   page: Page,
   timeout = 20_000,
   title?: string,
-  expected?: string[],
+  expected?: ReviewTitle[],
   activeTitle?: string,
 ): Promise<Locator> {
   if (activeTitle) {
@@ -129,7 +142,9 @@ export async function openReviewDeck(
     );
     if ((await menu.getAttribute('aria-expanded')) !== 'true')
       await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
-    await reviewStep('open Tasks', () => page.getByRole('button', { name: /^Tasks, \d+ open/ }).click({ timeout }));
+    await reviewStep('open Requests', () =>
+      page.getByRole('button', { name: /^(Tasks|Requests), \d+ open/ }).click({ timeout }),
+    );
   }
   const items = group.locator(TASK_ROW);
   if (expected) {
@@ -137,16 +152,14 @@ export async function openReviewDeck(
       await reviewStep(`wait for review row ${name}`, () =>
         group
           .locator(TASK_ROW)
-          .filter({ has: page.getByText(name, { exact: true }) })
+          .filter({ has: page.getByText(titleText(name), { exact: true }) })
           .waitFor({ timeout }),
       );
     if ((await items.count()) !== expected.length) throw new Error('filtered review list has an unexpected item count');
   }
   if (title) return openReviewItem(page, title, timeout);
   await reviewStep('select first review row', () => items.first().click({ timeout }));
-  const dialog = page.getByRole('dialog', { name: 'Needs Review' });
-  await reviewStep('wait for review dialog', () => dialog.waitFor({ timeout }));
-  return dialog;
+  return openedReview(page, timeout);
 }
 
 /** Waits up to `timeoutMs` for the media under `root` to load; returns once it has or the time is up. */

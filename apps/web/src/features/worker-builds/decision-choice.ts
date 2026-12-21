@@ -79,6 +79,10 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
       (card) =>
         (card.reason ?? '') === (review.dislikes.find((item) => item.option_id === card.option_id)?.reason ?? ''),
     ) &&
+    entry.likes.every(
+      (card) =>
+        (card.note ?? '') === (review.liked_notes?.find((item) => item.option_id === card.option_id)?.reason ?? ''),
+    ) &&
     [...entry.likes, ...entry.dislikes].every(
       (card) => item.command.options.find(({ id }) => id === card.option_id)?.label === card.label,
     )

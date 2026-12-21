@@ -34,7 +34,8 @@ import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
-import { TicketScenes } from '../../features/worker-builds/TicketScenes';
+import { TicketConversation } from '../../features/worker-builds/TicketConversation';
+import { commandReviewKey } from '../../features/worker-builds/review-row-key';
 import { choiceLabel } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
@@ -292,6 +293,7 @@ function ReviewScreen({
   const [speaking, setSpeaking] = useState(false);
   const [reportSending, setReportSending] = useState(false);
   const [reviewSending, setReviewSending] = useState(false);
+  const [conversation, setConversation] = useState(false);
   const [reportSaved, setReportSaved] = useState<{ version: string; verdict: ReportVerdict }>();
   const currentReportSaved = reportSaved?.version === activeVersion.current ? reportSaved.verdict : undefined;
   useDucking(speaking);
@@ -437,21 +439,39 @@ function ReviewScreen({
       }
     >
       <div className="review-screen-body review-screen-deck">
-        <ReviewDeck
-          key={`${shown.version}:${correcting}`}
-          gameId={gameId}
-          command={shown}
-          owner={session?.user.id ? { creatorId: session.user.id, sessionId: session.session?.id } : undefined}
-          voice={voice}
-          onAnswered={onAnswered}
-          onSendingChange={setReviewSending}
-          correcting={correcting > 0}
-        />
+        {!conversation && (
+          <ReviewDeck
+            key={`${shown.version}:${correcting}`}
+            gameId={gameId}
+            command={shown}
+            owner={session?.user.id ? { creatorId: session.user.id, sessionId: session.session?.id } : undefined}
+            voice={
+              <>
+                {voice}
+                {shown.ticket && (
+                  <GlassOrb size="sm" aria-label="Show in chat" onClick={() => setConversation(true)}>
+                    <Icon name="chat" />
+                  </GlassOrb>
+                )}
+              </>
+            }
+            onAnswered={onAnswered}
+            onSendingChange={setReviewSending}
+            correcting={correcting > 0}
+          />
+        )}
         <details className="review-screen-question">
           <summary>{withoutLinks(shown.question)}</summary>
         </details>
-        {shown.ticket && <TicketScenes gameId={gameId} ticket={shown.ticket} />}
       </div>
+      {conversation && shown.ticket && (
+        <TicketConversation
+          creatorId={session?.user.id}
+          ticket={{ gameId, ticket: shown.ticket, title: shown.title, reviewKey: commandReviewKey(shown) }}
+          reviewVoice={voiceController.available || voiceController.checkingAvailability ? voice : undefined}
+          onClose={() => setConversation(false)}
+        />
+      )}
     </ReviewFrame>
   );
 }

@@ -7,12 +7,14 @@ export function RequestListHeading({
   gameName,
   count,
   listKind,
+  busy,
   onChange,
 }: {
   scope: TaskScope;
   gameName: string;
   count: number;
   listKind: ListKind;
+  busy?: boolean;
   onChange(kind: ListKind): void;
 }) {
   if (scope !== 'all')
@@ -27,8 +29,12 @@ export function RequestListHeading({
         label="List"
         value={listKind}
         options={[
-          { value: 'tasks', label: 'Tasks' },
-          { value: 'requests', label: <>Requests {count > 0 && <span className="cnt">{count}</span>}</> },
+          { value: 'tasks', label: 'Tasks', disabled: busy },
+          {
+            value: 'requests',
+            label: <>Requests {count > 0 && <span className="cnt">{count}</span>}</>,
+            disabled: busy,
+          },
         ]}
         onValueChange={onChange}
       />

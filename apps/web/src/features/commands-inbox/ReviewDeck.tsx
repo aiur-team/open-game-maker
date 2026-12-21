@@ -46,7 +46,7 @@ function ReviewDeckCard({
   correcting = false,
   readOnly = false,
 }: ReviewDeckProps) {
-  useServerDrafts(gameId);
+  const draftLoading = useServerDrafts(gameId);
   const prior = useReviewDraft(command);
   const notified = useRef(false);
   const token = useRef<string | undefined>(undefined);
@@ -61,12 +61,15 @@ function ReviewDeckCard({
   const initialDraft: Partial<ReviewCardDraft> = {
     note: prior.deck.note,
     again: prior.deck.reReview,
-    votes: Object.fromEntries(
-      prior.deck.cards.map(({ optionId, verdict, reason }) => [
-        optionId,
-        verdict === 'like' ? 'up' : reason?.startsWith('Needs changes') ? 'changes' : 'down',
-      ]),
-    ),
+    votes: {
+      ...(prior.picture ? { [prior.picture]: 'up' as const } : {}),
+      ...Object.fromEntries(
+        prior.deck.cards.map(({ optionId, verdict, reason }) => [
+          optionId,
+          verdict === 'like' ? 'up' : reason?.startsWith('Needs changes') ? 'changes' : 'down',
+        ]),
+      ),
+    },
     notes: Object.fromEntries(
       prior.deck.cards.flatMap(({ optionId, reason }) =>
         reason ? [[optionId, reason.replace(/^Needs changes(?:: )?/, '')]] : [],
@@ -79,7 +82,8 @@ function ReviewDeckCard({
       command={reviewCommand}
       useJobEndpoint
       creatorId={owner?.creatorId}
-      readOnly={readOnly || Boolean(prior.pendingToken) || (prior.sent && !correcting)}
+      readOnly={readOnly || Boolean(prior.pendingToken && token.current === undefined) || (prior.sent && !correcting)}
+      disabled={Boolean(owner && draftLoading)}
       actions={voice}
       initialChoice={{ optionId: prior.picture, note: prior.deck.note }}
       initialDraft={initialDraft}

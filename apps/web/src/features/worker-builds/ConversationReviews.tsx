@@ -8,7 +8,6 @@ import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/con
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import type { Round } from '../../routes/review/RoundReviews';
-import { pairLedgerAnswers } from './decision-choice';
 import { taskHistory } from '../game-menu/taskHistory';
 import {
   addCompletedAnswers,
@@ -161,7 +160,6 @@ export function ConversationReviews({
     ...commandEntries.map(({ item }) => item),
     ...sessionAnswers.map(({ command, at }) => ({ ...command, answeredAt: at })),
   ];
-  const paired = pairLedgerAnswers(answered, sessionAnswers);
   const entries = orderThread(messages, [
     ...commandEntries,
     ...reviews.reviews
@@ -188,22 +186,12 @@ export function ConversationReviews({
         at: item.kind === 'standalone-preview' ? item.preview.createdAt : (item.round.postedAt ?? ''),
         item,
       })),
-    ...pastAnswers.map((item) => {
-      const saved = item.id.startsWith('answer:')
-        ? paired.get(item.id.slice('answer:'.length))
-        : sessionAnswers.find(
-            ({ command }) =>
-              commandSource(command) === gameId &&
-              (command.ticket === ticket || (!command.ticket && jobId && command.job_id === jobId)) &&
-              item.id === `session:${command.decision_id}:${command.version}`,
-          );
-      return {
-        kind: 'answered' as const,
-        at: item.at,
-        item,
-        reviewKey: saved ? commandReviewKey(saved.command) : undefined,
-      };
-    }),
+    ...pastAnswers.map((item) => ({
+      kind: 'answered' as const,
+      at: item.at,
+      item,
+      reviewKey: item.saved ? commandReviewKey(item.saved.command) : undefined,
+    })),
     ...(recentReview && !recorded
       ? [
           {
@@ -240,7 +228,6 @@ export function ConversationReviews({
     messages,
     renderMessage,
     rounds: history.data?.rounds ?? [],
-    sessionAnswers,
     ledgerEntries: answered,
     scopeKey,
     gameId,

@@ -129,7 +129,7 @@ it('opens a game ticket in the board’s desktop window with its phases and neig
   expect(dialog.parentElement).toHaveClass('history-desk', 'tk-scrim');
   expect(within(dialog).getByRole('log')).toHaveClass('thread', 'history-thread');
   await waitFor(() => expect(dialog.querySelector('.tkm-h img')).toHaveAttribute('src', expect.stringContaining(hash)));
-  expect(await within(dialog).findByText('Working')).toHaveClass('pill', 'work');
+  expect(await within(dialog).findByText('Working', { selector: '.pill.work' })).toBeVisible();
   expect(await within(dialog).findByText('Wave 2')).toBeVisible();
   expect(within(dialog).getByText('~4 h')).toBeVisible();
   expect(within(dialog).getByRole('link', { name: 'Pull request 2168' })).toBeVisible();
@@ -191,9 +191,14 @@ it('keeps a scoped selection and note while opening the same request from the Ti
     target: { value: 'Keep this note' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Open request: Which bend reads better?' }, { timeout: 30_000 }),
+  const collapsed = await screen.findByRole(
+    'button',
+    { name: 'Open request: Which bend reads better?' },
+    { timeout: 30_000 },
   );
+  expect(collapsed).toHaveTextContent('Round 3');
+  expect(collapsed.querySelector('img')).toHaveAttribute('src', expect.stringContaining(hash));
+  fireEvent.click(collapsed);
   const inList = screen.getByRole('article', { name: 'Which bend reads better?' });
   expect(within(inList).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(inList).getByRole('textbox', { name: 'Review note' })).toHaveValue('Keep this note');

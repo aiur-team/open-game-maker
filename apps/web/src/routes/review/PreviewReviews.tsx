@@ -233,6 +233,14 @@ export function PreviewCard({
   );
   const items = roundCardItems(media);
   if (!items.length) items.push({ id: 'preview', label: 'Playable build' });
+  const pendingDraft: ReviewCardDraft | undefined = pending
+    ? {
+        note: actualNote,
+        again: actualReReview,
+        notes: {},
+        votes: { [items[0]!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
+      }
+    : undefined;
   const submit = async (draft: ReviewCardDraft) => {
     const data = legacyRoundAnswer(draft, items);
     if (data.verdict === 'kill' && !pending) throw new Error('This legacy preview does not support rejection.');
@@ -248,7 +256,7 @@ export function PreviewCard({
         answerNote: pending ? actualNote : data.note,
         reReview: pending ? actualReReview : data.reReview,
       });
-      setSaved(draft);
+      setSaved(pendingDraft ?? draft);
     } finally {
       onPendingChange?.(false);
     }
@@ -270,18 +278,11 @@ export function PreviewCard({
         answer={saved}
         onSubmit={readOnly ? undefined : submit}
         disabled={disabled || answer.isPending}
+        draftLocked={Boolean(pending)}
         onDraftChange={onDraftChange}
         onPlay={gate.checked ? () => setPlaying(true) : undefined}
         version={pending ? 2 : 1}
-        initialDraft={
-          pending
-            ? {
-                note: actualNote,
-                again: actualReReview,
-                votes: { [items[0]!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
-              }
-            : initialDraft
-        }
+        initialDraft={pendingDraft ?? initialDraft}
       >
         {playing ? playable : !gate.checked ? <p role="status">Not checked on iPhone</p> : null}
       </ReviewCard>

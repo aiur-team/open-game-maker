@@ -77,6 +77,54 @@ function show(data: {
   return { ...view, client };
 }
 
+it('opens each historical decision version with its own image even when the votes match', async () => {
+  const versions = [1, 2].map((version) => ({
+    command: {
+      ...command,
+      version,
+      question: `Direction ${version}`,
+      options: command.options.map((option) => ({
+        ...option,
+        media: { ...option.media!, url: `/version-${version}.png` },
+      })),
+    },
+    review: { likes: ['a'], dislikes: [], optionId: 'a', choice: 'Picked First' },
+    at: `2026-01-0${version}T00:00:00Z`,
+    previousLedgerIds: version === 1 ? [] : ['answer-1'],
+  }));
+  sessionStorage.setItem(scopedAnswerKey('owner', 'session'), JSON.stringify(versions));
+  const ledger = versions.map(({ command: item, at }) => ({
+    id: `answer-${item.version}`,
+    game_id: 'g',
+    ticket: '12',
+    job_id: 'j',
+    title: item.question,
+    question: item.question,
+    command_id: item.command_id,
+    decision_id: item.decision_id,
+    option_id: 'a',
+    likes: [{ option_id: 'a', label: 'First' }],
+    dislikes: [],
+    notes: null,
+    at,
+  }));
+  installResponses({ reviews: ledger });
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <TicketConversation ticket={{ gameId: 'g', ticket: '12', title: 'Build' }} creatorId="owner" onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.getQueryState(['game-review-ledger', 'owner', 'g'])?.status).toBe('success'));
+  const old = await screen.findByRole('button', { name: /^Direction 1/ });
+  expect(old.querySelector('img')).toHaveAttribute('src', '/version-1.png');
+  fireEvent.click(old);
+  expect((await screen.findByRole('article', { name: 'Direction 1' })).querySelector('img')).toHaveAttribute(
+    'src',
+    '/version-1.png',
+  );
+});
+
 it.each([false, true])(
   'does not reopen a just-answered decision while the command feed is stale (ledger pending: %s)',
   async (ledgerPending) => {
@@ -303,10 +351,10 @@ it('keeps the picked preview choice on the changed-per-notes row', async () => {
     </QueryClientProvider>,
   );
   await screen.findByText(/^Changed per notes/);
-  expect((await screen.findByText('Needs work', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+  expect((await screen.findByText('Needs changes', { selector: '.pill.wait' })).closest('.past')).toHaveTextContent(
     'Changed per notes',
   );
-  expect(screen.getAllByText('Needs work', { selector: '.pill.done' })).toHaveLength(1);
+  expect(screen.getAllByText('Needs changes', { selector: '.pill.wait' })).toHaveLength(1);
   view.unmount();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -314,7 +362,7 @@ it('keeps the picked preview choice on the changed-per-notes row', async () => {
     </QueryClientProvider>,
   );
   await screen.findByText(/^Changed per notes/);
-  expect((await screen.findByText('Needs work', { selector: '.pill.done' })).closest('.past')).toHaveTextContent(
+  expect((await screen.findByText('Needs changes', { selector: '.pill.wait' })).closest('.past')).toHaveTextContent(
     'Changed per notes',
   );
 });

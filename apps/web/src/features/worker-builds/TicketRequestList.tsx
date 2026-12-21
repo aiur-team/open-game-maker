@@ -1,6 +1,9 @@
 import { GlassTaskCard } from '../../components/glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import { withoutLinks } from '../commands-inbox/review';
 import { optionImage, roundImage } from './ticket-thread';
+import { isOriginal } from './review-matrix-rows';
+import { reviewAge } from '../game-menu/review-age';
 import { ConversationReviewRows } from './ConversationReviewRows';
 import { isOpenReview, reviewRowKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
@@ -21,19 +24,31 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
   )
     return <ConversationReviewRows {...rows} mode="list" entries={[entry]} />;
   const command = entry.kind === 'command' ? entry.item : undefined;
-  const round = entry.kind === 'review' && entry.item.kind !== 'standalone-preview' ? entry.item.round : undefined;
+  const round =
+    entry.kind === 'review' && entry.item.kind !== 'standalone-preview'
+      ? entry.item.round
+      : command &&
+        rows.rounds.find(
+          (item) => item.id === command?.review_round_id || item.decisionIds?.includes(command.decision_id),
+        );
   const title =
     command?.question ??
     round?.question ??
     (entry.kind === 'review' && entry.item.kind !== 'round' ? entry.item.preview.title : undefined) ??
     'Review';
-  const image = command ? optionImage(command.options?.[0]) : roundImage(round);
+  const items = command?.options?.filter((item) => !isOriginal(item));
+  const image = items?.map(optionImage).find(Boolean) ?? roundImage(round);
   return (
     <GlassTaskCard
       kind={image ? 'Image' : 'Question'}
       question={withoutLinks(title)}
-      media={image && <img src={image} alt="" />}
-      optionCount={command?.options?.length ?? round?.media?.length ?? 1}
+      media={image && <img {...apiMediaProps(image)} alt="" />}
+      optionCount={items?.length ?? (round?.media.length || 1)}
+      requestBadge={`Round ${command?.review_number ?? round?.round ?? 1}`}
+      age={reviewAge(entry.at)}
+      selected={
+        layout.tab === 'chat' && key === (layout.activeKey ?? reviewRowKey(rows.entries.find(isOpenReview) ?? entry))
+      }
       openLabel={`Open request: ${withoutLinks(title)}`}
       onOpen={() => {
         if (layout.tab === 'chat') layout.selectOpen(key);
@@ -45,9 +60,9 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
 
 export function TicketRequestList(rows: Rows) {
   const open = rows.entries.filter(isOpenReview);
-  const earlier = rows.entries.filter(
-    (entry) => entry.kind !== 'message' && entry.kind !== 'command' && entry.kind !== 'review',
-  );
+  const earlier = rows.entries
+    .filter((entry) => entry.kind !== 'message' && entry.kind !== 'command' && entry.kind !== 'review')
+    .sort((a, b) => b.at.localeCompare(a.at));
   return (
     <div className="ticket-request-list task-list task-screen ogm-board" aria-label="Ticket requests">
       {open.length > 0 && (

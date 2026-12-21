@@ -2,13 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Conversation } from '../build-chat/Conversation';
 import { ConversationReviews } from './ConversationReviews';
 import { CoreMessages, Message } from './TicketConversationMessages';
-import { TicketMedia } from './TicketDetail';
+import { TICKET_STATUS, TicketMedia } from './TicketDetail';
 import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 import { TicketComposerDock, type TicketReviewLayout } from './TicketReviewLayout';
 import { TicketWorkflow } from './TicketWorkflow';
 import { TicketHeading, TicketWindowSide } from './TicketWindow';
 import type { useTicketConversationData } from './useTicketConversationData';
-import { GlassWorkCard } from '../../components/glass';
+import { GlassStatus, GlassWorkCard } from '../../components/glass';
 import { GlassReviewDesktopHeading } from '../../components/glass/GlassReviewThread';
 import { useTicketReviewHeader } from './useTicketReviewHeader';
 import type { ConversationTarget } from './review-conversation-target';
@@ -16,22 +16,28 @@ import type { ConversationTarget } from './review-conversation-target';
 function TicketTabTask({
   title,
   image,
-  percent,
+  header,
   onSelect,
 }: {
   title: string;
   image?: string;
-  percent?: number;
+  header: ReturnType<typeof useTicketConversationData>['header'];
   onSelect(): void;
 }) {
+  const { percent, detail } = header;
+  const tone = percent === 100 ? 'done' : 'work';
+  const status = detail?.status && TICKET_STATUS[detail.status];
   return (
     <GlassWorkCard
       variant="activity"
-      title={title}
+      className="ticket-review-task"
+      title={detail?.title ?? title}
       image={image}
       progress={percent}
       onSelect={onSelect}
-      progressTone={percent === 100 ? 'done' : 'work'}
+      progressTone={tone}
+      status={status && <GlassStatus tone={tone}>{status}</GlassStatus>}
+      detail={detail?.summary ?? detail?.activity ?? undefined}
     />
   );
 }
@@ -139,7 +145,7 @@ export function TicketConversationBody({
             <TicketTabTask
               title={ticket.title}
               image={latestImage ?? game?.coverUrl ?? undefined}
-              percent={header.percent}
+              header={header}
               onSelect={() => setShowDetails((current) => !current)}
             />
             <div ref={layout.setList} />
@@ -164,7 +170,7 @@ export function TicketConversationBody({
             <TicketTabTask
               title={ticket.title}
               image={latestImage ?? game?.coverUrl ?? undefined}
-              percent={header.percent}
+              header={header}
               onSelect={() => setShowDetails((current) => !current)}
             />
             <div ref={layout.setList} />

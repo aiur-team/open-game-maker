@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { askedByCommand, decisionImage, orderThread } from './ticket-thread';
+import { askedByCommand, decisionImage, optionImage, orderThread } from './ticket-thread';
 import type { Round } from '../../routes/review/RoundReviews';
 
 const row = (kind: string, at: string, id: string) => ({ kind, at, item: { id } });
@@ -44,11 +44,26 @@ it('keeps only the creator’s words from a message whose decision has a row', (
   expect(read(orderThread(messages, []))).toEqual(messages.map(({ text }) => text));
 });
 
-it('shows a round still only when it is the round’s single picture', () => {
+it('shows representative round artwork, excluding a concept target', () => {
   const still = (fill: string) => ({ kind: 'still' as const, id: `sha256:${fill.repeat(64)}` });
   const round = (media: Round['media']): Round => ({ id: 'r', ticket: '12', question: null, media });
-  expect(decisionImage('d', [], round([still('a'), { ...still('b'), role: 'target' }]))).toContain('a'.repeat(64));
-  expect(decisionImage('d', [], round([still('a'), still('b')]))).toBeUndefined();
+  expect(decisionImage(undefined, round([still('a'), { ...still('b'), role: 'target' }]))).toContain('a'.repeat(64));
+  expect(decisionImage(undefined, round([still('a'), still('b')]))).toContain('a'.repeat(64));
+  expect(decisionImage(undefined, round([{ kind: 'still', url: '/older-round.png' }]))).toBe('/older-round.png');
+});
+
+it('retains a legacy direct image or video poster and excludes unsafe schemes', () => {
+  const poster = 'https://example.test/art.png?signature=abc';
+  expect(
+    optionImage({
+      id: 'clip',
+      label: 'Clip',
+      media: { url: 'https://example.test/clip.mp4', kind: 'video', poster, width: 1, height: 1 },
+    }),
+  ).toBe(poster);
+  expect(
+    optionImage({ id: 'image', label: 'Image', media: { url: 'javascript:alert(1)', width: 1, height: 1 } }),
+  ).toBeUndefined();
 });
 
 it('shows a round and its decision once, unless only the round has the media', () => {

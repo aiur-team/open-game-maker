@@ -13,7 +13,10 @@ const titles = new Map([
 ]);
 it('groups the root request list by game rather than by the request category', () => {
   expect(
-    groupRequests('all', undefined, cards, [], [], titles).map((group) => [group.title, group.cards.length]),
+    groupRequests('all', undefined, [...cards].reverse(), [], [], titles).map((group) => [
+      group.title,
+      group.cards.length,
+    ]),
   ).toEqual([
     ['Goblin Cellar', 2],
     ['Blobs', 1],

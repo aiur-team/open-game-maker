@@ -35,17 +35,22 @@ function useReviewDraftStore() {
   return { draftProps, sendingProps };
 }
 
-export function useTicketReviewLayout(tab: Tab, setTab: (tab: Tab) => void, initialKey?: string) {
+export function useTicketReviewLayout(
+  tab: Tab,
+  setTab: (tab: Tab) => void,
+  initialKey?: string,
+  initialReply?: GlassReplyQuote,
+) {
   const id = useId();
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const { draftProps, sendingProps } = useReviewDraftStore();
   const [requestCount, setRequestCount] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(Boolean(initialReply));
   const [activeKey, setActiveKey] = useState(initialKey);
   const [expandedPast, setExpandedPast] = useState<string>();
   const [expandedList, setExpandedList] = useState<string>();
-  const [reply, setReply] = useState<GlassReplyQuote>();
+  const [reply, setReply] = useState(initialReply);
   const [jump, setJump] = useState(initialKey);
   const sourceId = useCallback((key: string) => `${id}-${key}`, [id]);
   const showInChat = (key: string, isOpen = false) => {

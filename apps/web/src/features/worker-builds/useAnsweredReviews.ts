@@ -9,6 +9,7 @@ import { decisionIdentity, sameDecision } from './useHistorySending';
 
 const storageKey = 'ogm:answered-review-commands';
 const gameIdsStorageKey = 'ogm:answered-review-game-ids';
+const answerChanges = new EventTarget();
 export type AnsweredCommand = { id: string; gameId: string; review: CommandReviewEntry };
 export type SentReview = {
   likes: string[];
@@ -51,16 +52,7 @@ export function rememberScopedAnswer(
   previousLedgerIds?: string[],
 ) {
   const key = scopedAnswerKey(creatorId, sessionId);
-  try {
-    sessionStorage.setItem(
-      key,
-      JSON.stringify(
-        appendAnswer(readSessionCommands(key), command, review, localChoice, awaitingLedger, previousLedgerIds),
-      ),
-    );
-  } catch {
-    /* Persistence is best effort. */
-  }
+  saveAnswer(key, command, review, localChoice, awaitingLedger, previousLedgerIds);
 }
 
 export type AnsweredScope = {
@@ -100,13 +92,11 @@ export function useAnsweredReviews(
   const suffix = scope ? `:${scope.creatorId ?? 'none'}:${scope.sessionId ?? 'none'}` : '';
   const commandStorage = storageKey + suffix;
   const gameStorage = gameIdsStorageKey + suffix;
-  const [sessionAnsweredCommands, setSessionAnsweredCommands] = useState<SessionAnsweredCommand[]>(() =>
-    readSessionCommands(commandStorage),
-  );
-  const [knownGameIds, setKnownGameIds] = useState<string[]>(() => readKnownGameIds(gameStorage));
+  const sessionAnsweredCommands = useSessionAnsweredCommands(commandStorage);
   const [ledgerPages, setLedgerPages] = useState<Record<string, CommandReviewEntry[]>>({});
   const ledgerSnapshots = useRef(new Map<string, string[] | undefined>());
   const visibleGameIds = commands.filter((command) => !('source' in command)).map(commandSource);
+  const knownGameIds = useKnownGameIds(gameStorage, visibleGameIds);
   const gameIds = Array.from(
     new Set([
       ...knownGameIds,
@@ -125,16 +115,6 @@ export function useAnsweredReviews(
         scope.games.includes(gameId) &&
         (scope.scope === 'all' || scope.context?.gameId === gameId)),
   );
-  useEffect(() => {
-    const next = Array.from(new Set([...knownGameIds, ...visibleGameIds]));
-    if (next.length === knownGameIds.length) return;
-    setKnownGameIds(next);
-    try {
-      sessionStorage.setItem(gameStorage, JSON.stringify(next));
-    } catch {
-      /* Persistence is best effort. */
-    }
-  }, [knownGameIds, visibleGameIds.join('\u0000'), gameStorage]);
   useEffect(() => {
     let active = true;
     const refresh = () => {
@@ -177,8 +157,14 @@ export function useAnsweredReviews(
     const key = commandKey(command);
     const previousLedgerIds = ledgerSnapshots.current.get(key);
     ledgerSnapshots.current.delete(key);
-    setSessionAnsweredCommands((previous) =>
-      persistSessionAnswer(commandStorage, previous, command, review, awaitingLedger, previousLedgerIds),
+    saveAnswer(
+      commandStorage,
+      command,
+      review,
+      awaitingLedger,
+      awaitingLedger,
+      previousLedgerIds,
+      sessionAnsweredCommands,
     );
   };
   return {
@@ -189,6 +175,42 @@ export function useAnsweredReviews(
     rememberCommand,
     snapshotCommand,
   };
+}
+
+function useKnownGameIds(gameStorage: string, visibleGameIds: string[]) {
+  const [knownGameIds, setKnownGameIds] = useState<string[]>(() => readKnownGameIds(gameStorage));
+  useEffect(() => {
+    const next = Array.from(new Set([...knownGameIds, ...visibleGameIds]));
+    if (next.length === knownGameIds.length) return;
+    setKnownGameIds(next);
+    try {
+      sessionStorage.setItem(gameStorage, JSON.stringify(next));
+    } catch {
+      /* Persistence is best effort. */
+    }
+  }, [knownGameIds, visibleGameIds.join('\u0000'), gameStorage]);
+  return knownGameIds;
+}
+
+/** All mounted review surfaces see answer changes for their current account and browser session. */
+function useSessionAnsweredCommands(commandStorage: string) {
+  const [sessionAnswers, setSessionAnswers] = useState(() => ({
+    key: commandStorage,
+    answers: readSessionCommands(commandStorage),
+  }));
+  const sessionAnsweredCommands =
+    sessionAnswers.key === commandStorage ? sessionAnswers.answers : readSessionCommands(commandStorage);
+  useEffect(() => {
+    const refresh = (event: Event) =>
+      setSessionAnswers({
+        key: commandStorage,
+        answers: (event as CustomEvent<SessionAnsweredCommand[]>).detail,
+      });
+    answerChanges.addEventListener(commandStorage, refresh);
+    setSessionAnswers({ key: commandStorage, answers: readSessionCommands(commandStorage) });
+    return () => answerChanges.removeEventListener(commandStorage, refresh);
+  }, [commandStorage]);
+  return sessionAnsweredCommands;
 }
 
 function commandKey(command: ReviewCommand): string {
@@ -204,21 +226,30 @@ function snapshotLedger(
     .map((entry) => entry.id);
 }
 
-function persistSessionAnswer(
+function saveAnswer(
   key: string,
-  previous: SessionAnsweredCommand[],
   command: ReviewCommand,
-  review: SentReview | undefined,
-  awaitingLedger: boolean,
+  review?: SentReview,
+  localChoice = false,
+  awaitingLedger = false,
   previousLedgerIds?: string[],
-): SessionAnsweredCommand[] {
-  const next = appendAnswer(previous, command, review, awaitingLedger, awaitingLedger, previousLedgerIds);
+  fallback?: SessionAnsweredCommand[],
+) {
+  const answers = appendAnswer(
+    readSessionCommands(key, fallback),
+    command,
+    review,
+    localChoice,
+    awaitingLedger,
+    previousLedgerIds,
+  );
   try {
-    sessionStorage.setItem(key, JSON.stringify(next));
+    sessionStorage.setItem(key, JSON.stringify(answers));
   } catch {
     /* Persistence is best effort. */
   }
-  return next;
+  // Storage events do not fire in the document that wrote sessionStorage.
+  answerChanges.dispatchEvent(new CustomEvent(key, { detail: answers }));
 }
 
 function appendAnswer(
@@ -244,7 +275,7 @@ function appendAnswer(
   ];
 }
 
-export function readSessionCommands(key: string): SessionAnsweredCommand[] {
+export function readSessionCommands(key: string, fallback: SessionAnsweredCommand[] = []): SessionAnsweredCommand[] {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
     if (!Array.isArray(value)) return [];
@@ -258,7 +289,7 @@ export function readSessionCommands(key: string): SessionAnsweredCommand[] {
         typeof item.command.decision_id === 'string',
     );
   } catch {
-    return [];
+    return fallback;
   }
 }
 

@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import type { CommandReviewEntry, GameCommand } from '@ogm/contracts';
-import { GlassTaskPast, GlassOrb, GlassButton } from '../../components/glass';
-import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
+import { apiMediaProps } from '../../lib/api/origin';
+import { GlassTaskPast, GlassTaskCard, GlassOrb } from '../../components/glass';
+import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { Icon } from '../../components/Icon';
 import { GlassReplyButton } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
@@ -10,7 +11,7 @@ import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
 import { reviewAge } from '../game-menu/review-age';
-import { choiceLabel, pairLedgerAnswers } from './decision-choice';
+import { choiceLabel } from './decision-choice';
 import { HistoricalReviewCard } from './HistoricalReviewCard';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import type { RecentTicketAnswer } from './review-conversation-target';
@@ -29,6 +30,31 @@ export type ConversationReviewEntry =
   | { kind: 'recent-answer'; at: string; item: RecentReview }
   | { kind: 'changed-preview'; at: string; item: PreviewChange }
   | { kind: 'answered-round'; at: string; item: Round };
+
+/** A request's verdict stays distinct in its compact history row and the illustrated request list. */
+function decisionBadge(
+  choice?: string,
+  entry?: CommandReviewEntry,
+):
+  | {
+      tone: 'done' | 'fail' | 'wait';
+      label: string;
+      icon?: 'up' | 'down';
+    }
+  | undefined {
+  if (
+    choice === 'Needs changes' ||
+    choice === 'Needs work' ||
+    entry?.dislikes.some(({ reason }) => reason?.startsWith('Needs changes'))
+  )
+    return { tone: 'wait', label: 'Needs changes' };
+  if (choice === 'Looks right' || choice === 'Approved') return { tone: 'done', label: choice, icon: 'up' };
+  if (choice === 'Thumbs down' || choice === 'Stopped' || (!choice && entry?.dislikes.length))
+    return { tone: 'fail', label: 'Thumbs down', icon: 'down' };
+  if (choice) return { tone: 'done', label: choice };
+  if (entry) return { tone: 'wait', label: 'Note' };
+  return undefined;
+}
 
 /** An earlier decision, as the approved board draws it (TicketChatHistory.dc.html lines 60 and 62). */
 export function DecisionRow({
@@ -58,14 +84,14 @@ export function DecisionRow({
 }) {
   const layout = useReviewLayout();
   const quote = rowKey ? { key: rowKey, text: title, image } : undefined;
-  const verdict =
-    choice === 'Looks right' || choice === 'Approved' ? (
-      <span role="img" aria-label="Thumbs up" className="review-outcome-icon">
-        <ReviewGlyph name="up" size={14} />
-      </span>
-    ) : (
-      choice
-    );
+  const badge = decisionBadge(choice, ledgerEntry);
+  const verdict = badge?.icon ? (
+    <span role="img" aria-label={badge.icon === 'up' ? 'Thumbs up' : 'Thumbs down'} className="review-outcome-icon">
+      <ReviewGlyph name={badge.icon} size={14} />
+    </span>
+  ) : (
+    badge?.label
+  );
   if (expanded && rowKey)
     return (
       <HistoricalReviewCard
@@ -80,6 +106,28 @@ export function DecisionRow({
         onToggle={onToggle}
       />
     );
+  if (inList && onToggle)
+    return (
+      <GlassTaskCard
+        kind={image ? 'Image' : 'Question'}
+        question={title}
+        media={image && <img {...apiMediaProps(image)} alt="" />}
+        requestPast
+        optionCount={0}
+        requestBadge={
+          badge?.icon ? (
+            <GlassReviewOutcome verdict={badge.icon} />
+          ) : badge?.tone === 'wait' ? (
+            <GlassReviewOutcome verdict={badge.label === 'Needs changes' ? 'changes' : undefined} />
+          ) : (
+            badge?.label
+          )
+        }
+        age={[round?.round ? `Round ${round.round}` : undefined, reviewAge(at)].filter(Boolean).join(' · ')}
+        openLabel={`Open request: ${title}${badge ? `, ${badge.icon === 'up' ? 'Thumbs up' : badge.label}` : ''}`}
+        onOpen={onToggle}
+      />
+    );
   return (
     <div
       className="history-part task-screen ogm-board past-w"
@@ -88,17 +136,13 @@ export function DecisionRow({
       <GlassTaskPast
         question={title}
         verdict={verdict}
+        verdictTone={badge?.tone}
         onOpen={onToggle}
         expanded={expanded}
         when={[...facts, reviewAge(at)].filter(Boolean).join(' · ') || undefined}
         image={image}
       />
       {quote && layout && <GlassReplyButton review onReply={() => layout.beginReply(quote)} />}
-      {expanded && inList && rowKey && layout && (
-        <GlassButton size="sm" onClick={() => layout.showInChat(rowKey)}>
-          <Icon name="chat" /> Show in chat
-        </GlassButton>
-      )}
     </div>
   );
 }
@@ -108,7 +152,6 @@ type RowProps = {
   messages: readonly TicketMessage[];
   renderMessage?(message: TicketMessage): ReactNode;
   rounds: readonly Round[];
-  sessionAnswers: readonly SessionAnsweredCommand[];
   ledgerEntries?: readonly CommandReviewEntry[];
   scopeKey: string;
   gameId: string;
@@ -144,7 +187,6 @@ function ConversationReviewRow({
   messages,
   renderMessage,
   rounds,
-  sessionAnswers,
   ledgerEntries = [],
   scopeKey,
   gameId,
@@ -248,13 +290,11 @@ function ConversationReviewRow({
     );
   if (entry.kind === 'answered') {
     const { item } = entry;
-    const round = roundOf(item.decisionId);
+    const saved = item.saved;
+    const round = historyRound(rounds, item, saved);
     const said = messages.some(({ decision }) => item.id === `answer:${decision?.id}`);
     // ponytail: "You" is any answer on the creator's side, as the chat bubbles read; the ledger stores no name.
     const ledgerEntry = ledgerEntries.find(({ id }) => item.id === `answer:${id}`);
-    const saved =
-      (ledgerEntry ? pairLedgerAnswers([ledgerEntry], sessionAnswers).get(ledgerEntry.id) : undefined) ??
-      sessionAnswers.find(({ command, at }) => command.decision_id === item.decisionId && at === item.at);
     if (expanded && saved?.review)
       return (
         <div id={source} key={rowKey}>
@@ -271,7 +311,7 @@ function ConversationReviewRow({
               layout?.beginReply({
                 key: rowKey,
                 text: item.title,
-                image: optionImage(option) ?? decisionImage(saved.command.decision_id, sessionAnswers, round),
+                image: optionImage(option) ?? decisionImage(saved, round),
               });
             }}
             actions={
@@ -299,7 +339,7 @@ function ConversationReviewRow({
         at={item.at}
         round={round}
         ledgerEntry={ledgerEntry}
-        image={item.decisionId ? decisionImage(item.decisionId, sessionAnswers, round) : undefined}
+        image={decisionImage(saved, round)}
       />
     );
   }
@@ -351,6 +391,16 @@ function ConversationReviewRow({
       )}
     </div>
   );
+}
+
+function historyRound(rounds: readonly Round[], item: TaskHistoryItem, saved?: SessionAnsweredCommand) {
+  const linked = rounds.find((round) => round.id === saved?.command.review_round_id);
+  if (linked) return linked;
+  const candidates = item.decisionId ? rounds.filter((round) => round.decisionIds?.includes(item.decisionId!)) : [];
+  if (candidates.length === 1) return candidates[0];
+  return candidates
+    .filter((round) => round.postedAt && round.postedAt <= item.at)
+    .sort((a, b) => b.postedAt!.localeCompare(a.postedAt!))[0];
 }
 
 function AnsweredRound({

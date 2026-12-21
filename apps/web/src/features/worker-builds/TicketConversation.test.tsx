@@ -6,6 +6,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { TicketConversation } from './TicketConversation';
 
 vi.mock('./HistoryCommandCard', () => ({ HistoryCommandCard: () => <input aria-label="Review note" /> }));
+vi.mock('../../routes/games/useGames', () => ({ useGames: () => ({ data: undefined }) }));
 
 afterEach(() => {
   cleanup();
@@ -402,4 +403,29 @@ it('keeps an unsent message when switching to Ticket and back', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(document.querySelector('aiur-composer')).toBe(draft);
   expect(draft.value).toBe('Do not lose this');
+});
+
+it('opens the chat with a quoted reply from an earlier request', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ messages: [] })),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        ticket={{
+          gameId: 'game',
+          ticket: '12',
+          title: 'Build',
+          replyTo: { key: 'answered:answer:old', text: 'Earlier direction', image: '/still.png' },
+        }}
+        initialTab="reviews"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('Earlier direction')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel reply' }));
+  expect(screen.queryByText('Earlier direction')).toBeNull();
 });

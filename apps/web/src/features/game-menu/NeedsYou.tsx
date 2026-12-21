@@ -1,16 +1,7 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
-import {
-  GlassMenuItem,
-  GlassPinnedNav,
-  GlassStatus,
-  GlassTaskBack,
-  GlassTaskLoading,
-  GlassTaskMenu,
-  GlassTaskMessage,
-  GlassTaskToast,
-} from '../../components/glass';
+import { GlassMenuItem, GlassStatus, GlassTaskLoading, GlassTaskMessage, GlassTaskToast } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { openTaskDecision, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
@@ -20,7 +11,7 @@ import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
 import { RequestListRows } from './RequestListRows';
-import { RequestListHeading } from './RequestListHeading';
+import { RequestListFrame } from './RequestListFrame';
 import { RequestHistoryList } from './RequestHistoryList';
 import {
   groupRequests,
@@ -174,7 +165,20 @@ export function NeedsYou({
       visibleDecisions.filter((item) => item.game_id === entryGameId).length +
       visibleSessions.filter((item) => item.game_id === entryGameId).length
     : cards.length + visibleDecisions.length + visibleSessions.length;
-  const groups = groupRequests(scope, scopeContext, cards, visibleDecisions, visibleSessions, gameTitles);
+  const retainSelection =
+    selected &&
+    (incomplete || error || busy) &&
+    (authorizedGames.includes(taskCardGame(selected)) || taskCardGame(selected).startsWith('core')) &&
+    !cards.some((card) => card.key === selected.key) &&
+    !visibleDecisions.some((command) => `${command.game_id}:${command.decision_id}` === selected.key);
+  const groups = groupRequests(
+    scope,
+    scopeContext,
+    retainSelection && selected ? [...cards, selected] : cards,
+    visibleDecisions,
+    visibleSessions,
+    gameTitles,
+  );
   const scopedCards = groups.flatMap((group) => group.cards);
   const scopedKeys = [
     ...scopedCards.flatMap((card) =>
@@ -191,6 +195,14 @@ export function NeedsYou({
     ...groups.flatMap((group) =>
       group.decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
     ),
+    ...workers.flatMap(({ ticket: key }) => {
+      const gameId = key.slice(0, key.lastIndexOf(':'));
+      const ticket = key.slice(key.lastIndexOf(':') + 1);
+      const included =
+        (scope === 'all' && listKind === 'tasks') ||
+        (gameId === scopeContext?.gameId && (scope === 'game' || ticket === scopeContext.ticket));
+      return included && ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
+    }),
     ...(scope === 'chat' && scopeContext?.ticket ? [{ gameId: scopeContext.gameId, ticket: scopeContext.ticket }] : []),
   ];
   const ticketsKey = JSON.stringify(open ? ticketRefs : []);
@@ -371,11 +383,12 @@ export function NeedsYou({
   const workRows = (
     <RequestWorkRows
       workers={workers}
-      cards={cards}
+      cards={[...cards, ...reviewCards([], visibleDecisions, [])]}
       scope={scope}
       context={scopeContext}
       gameTitles={gameTitles}
       gameCovers={gameCovers}
+      taskImages={taskImages}
       creatorId={creatorId}
     />
   );
@@ -430,6 +443,11 @@ export function NeedsYou({
       }}
     />
   );
+  const close = () => {
+    setSelected(undefined);
+    setOpen(false);
+    requestAnimationFrame(() => entry.current?.focus());
+  };
   return (
     <section className="game-menu-sec studio-needs-you" aria-label="Tasks">
       <GlassMenuItem
@@ -447,76 +465,20 @@ export function NeedsYou({
       </GlassMenuItem>
       {open &&
         createPortal(
-          <div
-            ref={page}
-            className="studio-reviews-page g task-screen request-screen"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tasks"
-            data-task-scope={scope}
-            data-studio-menu-boundary
-            data-gm-overlay-allowed
+          <RequestListFrame
+            page={page}
+            back={back}
+            scope={scope}
+            gameName={gameName}
+            count={count}
+            listKind={listKind}
+            onListKindChange={setListKind}
+            menuBadge={menuBadge}
+            menuProgress={menuProgress}
+            busy={busy}
             onFocusCapture={onFocusCapture}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.stopPropagation();
-                if (busy) return;
-                setSelected(undefined);
-                setOpen(false);
-                entry.current?.focus();
-              } else if (event.key === 'Tab') {
-                event.stopPropagation();
-                const buttons = [
-                  ...(page.current?.querySelectorAll<HTMLElement>(
-                    'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-                  ) ?? []),
-                ];
-                if (event.shiftKey && document.activeElement === buttons[0]) {
-                  event.preventDefault();
-                  buttons.at(-1)?.focus();
-                } else if (!event.shiftKey && document.activeElement === buttons.at(-1)) {
-                  event.preventDefault();
-                  buttons[0]?.focus();
-                }
-              }
-            }}
+            onClose={close}
           >
-            <div className="glows" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <GlassPinnedNav className="top ogm-pinned-nav-column">
-              <GlassTaskBack
-                ref={back}
-                aria-label="Back to menu"
-                disabled={busy}
-                onClick={() => {
-                  setSelected(undefined);
-                  setOpen(false);
-                  entry.current?.focus();
-                }}
-              />
-              <RequestListHeading
-                scope={scope}
-                gameName={gameName}
-                count={count}
-                listKind={listKind}
-                onChange={setListKind}
-              />
-              <GlassTaskMenu
-                aria-label="Menu"
-                badge={menuBadge || undefined}
-                percent={menuProgress}
-                disabled={busy}
-                onClick={() => {
-                  setSelected(undefined);
-                  setOpen(false);
-                  entry.current?.focus();
-                }}
-              />
-            </GlassPinnedNav>
             <main className="task-content">
               <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
                 {error ? (
@@ -548,7 +510,7 @@ export function NeedsYou({
                 )}
                 {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && workRows}
                 {scope !== 'chat' && listKind === 'requests' && (
-                  <RequestHistoryList scope={historyScope} gameTitles={gameTitles} />
+                  <RequestHistoryList scope={historyScope} gameTitles={gameTitles} gameCovers={gameCovers} />
                 )}
                 {scope === 'chat' && historyLoading && (
                   <p className="sub" role="status">
@@ -616,7 +578,7 @@ export function NeedsYou({
               />
             )}
             {isReport && detail}
-          </div>,
+          </RequestListFrame>,
           document.body,
         )}
     </section>

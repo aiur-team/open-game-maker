@@ -15,6 +15,10 @@ vi.mock('../../lib/api/client', async (original) => ({
 }));
 const getEditorScenes = vi.hoisted(() => vi.fn().mockResolvedValue({ scenes: [] }));
 vi.mock('../editor/api', () => ({ getEditorScenes }));
+vi.mock('../../lib/api/session', async (original) => ({
+  ...(await original<typeof import('../../lib/api/session')>()),
+  useSession: () => ({ data: { user: { id: 'creator' }, session: { id: 'session' } } }),
+}));
 afterEach(() => {
   cleanup();
   queryClient.clear();
@@ -49,6 +53,26 @@ it('keeps re-review on a note-only answer', async () => {
     version: 2,
     review: { likes: [], dislikes: [], notes: 'Adjust the color', reReview: true },
   });
+});
+
+it('shows the approved Play pill only after the exact live generation is checked', async () => {
+  let finish!: (value: unknown) => void;
+  api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const url = `${window.location.origin}/live/demo/42?scenario=yard`;
+  const generation = '00000000-0000-0000-0000-000000000000';
+  render(card({ command: { ...command, play_url: url } }));
+  expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+  await waitFor(() => expect(api).toHaveBeenCalledWith(`/games/g/review-play-check?url=${encodeURIComponent(url)}`));
+  finish({ state: 'pass', generation });
+  const play = await screen.findByRole('link', { name: 'Play' });
+  expect(play).toHaveClass('btn', 'sm');
+  expect(play).toHaveAttribute('href', `${url}&generation=${generation}`);
 });
 
 it('keeps a checked re-review with a liked option', async () => {

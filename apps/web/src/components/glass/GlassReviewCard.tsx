@@ -11,9 +11,11 @@ const verdictName = { up: 'thumbs up', down: 'thumbs down', changes: 'needs chan
 export function ReviewGlyph({
   name,
   size = 18,
+  strokeWidth = name === 'send' || name === 'changes' ? 2.4 : name === 'mic' || name === 'play' ? 2 : 2.2,
 }: {
   name: 'up' | 'down' | 'changes' | 'recycle' | 'send' | 'fold' | 'reply' | 'play' | 'mic' | 'back' | 'next' | 'close';
   size?: number;
+  strokeWidth?: number;
 }) {
   if (name === 'up' || name === 'down') return <Icon name={name === 'up' ? 'thumbsUp' : 'thumbsDown'} size={size} />;
   const paths = {
@@ -57,7 +59,7 @@ export function ReviewGlyph({
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -87,6 +89,34 @@ export function GlassReviewOrb({
   return (
     <GlassBoardButton {...props} className={`orb ${large ? '' : 'sm'} ${className}`}>
       {children}
+    </GlassBoardButton>
+  );
+}
+
+export function GlassReviewPlay({ onPlay, url }: { onPlay?(): void; url?: string }) {
+  const label = (
+    <>
+      <ReviewGlyph name="play" />
+      Play
+    </>
+  );
+  if (url) {
+    const external = new URL(url, window.location.href).origin !== window.location.origin;
+    return (
+      <a
+        className="btn sm"
+        href={url}
+        onClick={onPlay}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noopener noreferrer' : undefined}
+      >
+        {label}
+      </a>
+    );
+  }
+  return (
+    <GlassBoardButton className="btn sm" onClick={onPlay}>
+      {label}
     </GlassBoardButton>
   );
 }
@@ -140,6 +170,7 @@ export function GlassReviewChoice({
   answered,
   original,
   disabled,
+  voteDisabled,
   single,
   children,
   onOpen,
@@ -151,6 +182,7 @@ export function GlassReviewChoice({
   answered?: boolean;
   original?: boolean;
   disabled?: boolean;
+  voteDisabled?: boolean;
   single?: boolean;
   children: ReactNode;
   onOpen(): void;
@@ -179,7 +211,7 @@ export function GlassReviewChoice({
           className={`k ${verdict ?? ''}`}
           aria-label={`${letter}, thumbs up`}
           aria-pressed={verdict === 'up'}
-          disabled={disabled}
+          disabled={disabled || voteDisabled}
           onClick={onPick}
         >
           {face}

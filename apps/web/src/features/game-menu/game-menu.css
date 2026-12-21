@@ -395,3 +395,9 @@
 .mf-more .studio-menu-tray.is-global .studio-menu-slot:empty {
   display: none;
 }
+
+/* The editor's scoped Requests sheet is already a modal over the playable editor. */
+body:has(.request-screen[data-task-scope='game']) .mf-shade[data-editor-asset-overlay-host] {
+  visibility: hidden;
+  pointer-events: none;
+}

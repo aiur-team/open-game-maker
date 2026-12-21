@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { Conversation } from './Conversation';
@@ -71,4 +71,32 @@ it('keeps the latest reply visible through a resize unless the reader scrolled a
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('follows asynchronous history rows only while pinned to the latest message', async () => {
+  render(
+    <Conversation>
+      <div data-testid="history">Messages</div>
+    </Conversation>,
+  );
+  const log = screen.getByRole('log');
+  const history = screen.getByTestId('history');
+  scrollable(log, 600);
+  fireEvent.scroll(log);
+
+  await act(async () => {
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+    history.append(document.createElement('p'));
+  });
+  expect(log.scrollTop).toBe(1300);
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+
+  scrollable(log, 100);
+  fireEvent.scroll(log);
+  await act(async () => {
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1400 });
+    history.append(document.createElement('p'));
+  });
+  expect(log.scrollTop).toBe(100);
+  expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
 });

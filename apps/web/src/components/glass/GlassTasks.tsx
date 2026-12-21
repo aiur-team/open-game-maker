@@ -10,6 +10,7 @@ import './glass-tasks.css';
 import './glass-task-list.css';
 import './glass-request-list.css';
 import { Icon } from '../Icon';
+import { apiMediaProps } from '../../lib/api/origin';
 
 /* The Tasks screen's parts, copied from docs/design/ux-canvas/project/AppTaskScopes.dc.html (markup 75-109). */
 
@@ -153,6 +154,8 @@ function KindIcon({ kind }: { kind: GlassTaskKind }) {
 export function GlassTaskCard({
   selected,
   optionCount,
+  requestBadge,
+  requestPast,
   kind,
   media,
   question,
@@ -173,8 +176,10 @@ export function GlassTaskCard({
   ...props
 }: HTMLAttributes<HTMLElement> & {
   selected?: boolean;
-  /** The round-two request row uses Activity-style art and letter pills. */
+  /** Approved round-two request rows use Activity-style art and letter pills. */
   optionCount?: number;
+  requestBadge?: ReactNode;
+  requestPast?: boolean;
   kind: GlassTaskKind;
   media?: ReactNode;
   question: ReactNode;
@@ -197,7 +202,13 @@ export function GlassTaskCard({
   return (
     <article
       {...props}
-      className={join('task-card', optionCount !== undefined && 'request-card', selected && 'selected', className)}
+      className={join(
+        'task-card',
+        optionCount !== undefined && 'request-card',
+        requestPast && 'request-past',
+        selected && 'selected',
+        className,
+      )}
       data-task-card
     >
       <button
@@ -206,6 +217,7 @@ export function GlassTaskCard({
         type="button"
         aria-label={openLabel}
         aria-describedby={openDescribedBy}
+        aria-expanded={optionCount !== undefined ? false : undefined}
         disabled={disabled}
         style={style}
         onClick={(event) => onOpen(event.currentTarget)}
@@ -216,12 +228,18 @@ export function GlassTaskCard({
         <span className="task-copy">
           <span className="task-question">{question}</span>
           <span className="task-meta">
+            {requestBadge !== undefined &&
+              (typeof requestBadge === 'string' ? (
+                <span className={join('pill', requestPast ? 'done' : 'you')}>{requestBadge}</span>
+              ) : (
+                requestBadge
+              ))}
             {game ? (
               <span data-game-name id={gameId}>
                 {game}
               </span>
             ) : null}
-            {age ? <span className="task-age">{age}</span> : null}
+            {age ? <span className={optionCount === undefined ? 'task-age' : 'request-age'}>{age}</span> : null}
             {meta ? <span>{meta}</span> : null}
           </span>
         </span>
@@ -268,6 +286,7 @@ export function GlassTaskCard({
 export function GlassTaskPast({
   question,
   verdict,
+  verdictTone = 'done',
   when,
   image,
   onOpen,
@@ -275,6 +294,7 @@ export function GlassTaskPast({
 }: {
   question: ReactNode;
   verdict?: ReactNode;
+  verdictTone?: 'done' | 'fail' | 'wait';
   when?: string;
   /** The picked still (TicketChatHistory.dc.html lines 60 and 62) in place of the tick. */
   image?: string;
@@ -285,7 +305,7 @@ export function GlassTaskPast({
     <>
       <span className="past-icon" aria-hidden="true">
         {image ? (
-          <img src={image} alt="" />
+          <img {...apiMediaProps(image)} alt="" />
         ) : (
           <svg
             viewBox="0 0 24 24"
@@ -304,7 +324,7 @@ export function GlassTaskPast({
       <span className="past-copy">
         <b>{question}</b>
         <span className="past-meta">
-          {verdict ? <span className="pill done">{verdict}</span> : null}
+          {verdict ? <span className={`pill ${verdictTone}`}>{verdict}</span> : null}
           {when ? <span>{when}</span> : null}
         </span>
       </span>

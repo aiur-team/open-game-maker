@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { GlassButton, GlassChatMessage, GlassChatStep, GlassStatus } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
+import { apiMediaProps } from '../../lib/api/origin';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
 import { DecisionRow } from './ConversationReviewRows';
@@ -120,7 +121,7 @@ export function CoreMessages({
             choice={review?.choice && choiceLabel(review.choice)}
             facts={['You', review?.notes]}
             at={at}
-            image={decisionImage(command.decision_id, answers, undefined)}
+            image={decisionImage({ command, review, at }, undefined)}
           />
         ))}
       {(layout ? (active ? [active] : []) : pending).map((command) => {
@@ -188,7 +189,12 @@ export function Message({
         </GlassStatus>
       )}
       {message.images?.map((image) => (
-        <img key={image.id} className="ticket-conversation-image" src={blobUrl(image.id)} alt={image.name} />
+        <img
+          key={image.id}
+          className="ticket-conversation-image"
+          {...apiMediaProps(blobUrl(image.id))}
+          alt={image.name}
+        />
       ))}
       {message.pending && (
         <>

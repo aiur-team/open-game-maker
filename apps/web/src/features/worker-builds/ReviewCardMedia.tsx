@@ -1,29 +1,10 @@
 import type { CSSProperties } from 'react';
-import { GlassButton } from '../../components/glass/Glass';
 import { GlassReviewChoice, ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCardDraft, ReviewCardItem } from './review-card-model';
 import { letter } from './review-card-model';
 
-export function ReviewPlay({ onPlay, url }: { onPlay?(): void; url?: string }) {
-  return (
-    <GlassButton
-      size="sm"
-      material="canvas"
-      onClick={
-        onPlay ??
-        (() => {
-          if (url) window.open(url, '_blank', 'noopener,noreferrer');
-        })
-      }
-    >
-      <ReviewGlyph name="play" />
-      Play
-    </GlassButton>
-  );
-}
-
-export function ReviewThumbnail({ item }: { item: ReviewCardItem }) {
+export function ReviewThumbnail({ item, single }: { item: ReviewCardItem; single: boolean }) {
   return (
     <>
       {item.image ? (
@@ -33,7 +14,7 @@ export function ReviewThumbnail({ item }: { item: ReviewCardItem }) {
       )}
       {item.video && (
         <span className="vid">
-          <ReviewGlyph name="play" size={32} />
+          <ReviewGlyph name="play" size={single ? 64 : 32} strokeWidth={1.8} />
         </span>
       )}
     </>
@@ -58,6 +39,7 @@ export function ReviewCardGrid({
   draft,
   answered,
   disabled,
+  voteDisabled,
   onOpen,
   onPick,
 }: {
@@ -66,6 +48,7 @@ export function ReviewCardGrid({
   draft: ReviewCardDraft;
   answered?: boolean;
   disabled?: boolean;
+  voteDisabled?: boolean;
   onOpen(index: number): void;
   onPick(id: string): void;
 }) {
@@ -85,10 +68,11 @@ export function ReviewCardGrid({
             verdict={draft.votes[item.id]}
             answered={answered}
             disabled={disabled}
+            voteDisabled={voteDisabled}
             onOpen={() => onOpen(indexes[index]!)}
             onPick={() => onPick(item.id)}
           >
-            <ReviewThumbnail item={item} />
+            <ReviewThumbnail item={item} single={items.length === 1} />
           </GlassReviewChoice>
         ))}
       </div>

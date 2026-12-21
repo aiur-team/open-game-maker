@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import type { ReviewVerdict } from '../../components/glass/GlassReviewCard';
-import { GlassReviewOrb, GlassReviewViewer, ReviewGlyph } from '../../components/glass/GlassReviewCard';
-import { GlassButton } from '../../components/glass/Glass';
+import {
+  GlassReviewOrb,
+  GlassReviewPlay,
+  GlassReviewViewer,
+  ReviewGlyph,
+} from '../../components/glass/GlassReviewCard';
 import { GlassBoardButton } from '../../components/glass/GlassBoard';
 import { apiMediaProps } from '../../lib/api/origin';
 import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-card-model';
-import { ReviewAudio, ReviewPlay } from './ReviewCardMedia';
+import { ReviewAudio } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 
 export function ReviewCardViewer({
@@ -35,7 +39,7 @@ export function ReviewCardViewer({
 }) {
   const [playing, setPlaying] = useState(false);
   const [big, setBig] = useState(false);
-  const { items, title, answer, onReply, dictationTarget } = props;
+  const { items, title, answer, onReply, dictationTarget, draftLocked } = props;
   const item = items[index]!;
   const vote = draft.votes[item.id];
   const name = letter(index);
@@ -87,7 +91,7 @@ export function ReviewCardViewer({
             </GlassReviewOrb>
           )}
           {(item.playUrl || item.onPlay || item.playable) && (
-            <ReviewPlay url={item.playUrl} onPlay={item.playable ? () => setPlaying(true) : item.onPlay} />
+            <GlassReviewPlay url={item.playUrl} onPlay={item.playable ? () => setPlaying(true) : item.onPlay} />
           )}
           {items.length > 1 && (
             <GlassReviewOrb large className="vw-s next" aria-label="Next" onClick={() => step(1)}>
@@ -102,7 +106,11 @@ export function ReviewCardViewer({
           {answer || item.original ? (
             <>
               {vote && (
-                <span className={`k ${vote}`} role="img" aria-label={vote}>
+                <span
+                  className={`k ${vote}`}
+                  role="img"
+                  aria-label={`${name}, ${vote === 'up' ? 'thumbs up' : vote === 'down' ? 'thumbs down' : 'needs changes'}`}
+                >
                   <ReviewGlyph name={vote} />
                 </span>
               )}
@@ -126,7 +134,7 @@ export function ReviewCardViewer({
                 className={vote === 'up' ? 'go' : ''}
                 aria-label={`${name}, thumbs up`}
                 aria-pressed={vote === 'up'}
-                disabled={locked}
+                disabled={locked || draftLocked}
                 onClick={() => onVote(item.id, 'up')}
               >
                 <ReviewGlyph name="up" size={22} />
@@ -136,20 +144,19 @@ export function ReviewCardViewer({
                 className={vote === 'down' ? 'rec' : ''}
                 aria-label={`${name}, thumbs down`}
                 aria-pressed={vote === 'down'}
-                disabled={locked}
+                disabled={locked || draftLocked}
                 onClick={() => onVote(item.id, 'down')}
               >
                 <ReviewGlyph name="down" size={22} />
               </GlassReviewOrb>
-              <GlassButton
-                size="sm"
-                material="canvas"
+              <GlassBoardButton
+                className="btn sm"
                 aria-pressed={vote === 'changes'}
-                disabled={locked}
+                disabled={locked || draftLocked}
                 onClick={() => onVote(item.id, 'changes')}
               >
                 Needs changes
-              </GlassButton>
+              </GlassBoardButton>
             </>
           )}
         </div>
@@ -159,12 +166,13 @@ export function ReviewCardViewer({
             label={`Note on ${name}`}
             value={draft.notes[item.id] ?? ''}
             onChange={(note) => onNote(item.id, note)}
-            dictationTarget={dictationTarget}
+            dictationTarget={draftLocked ? undefined : dictationTarget}
             again={draft.again}
             onAgain={onAgain}
             ready={ready}
             onSend={onSend}
             disabled={locked}
+            readOnly={draftLocked}
           />
         )}
         {props.error && <p role="alert">{props.error}</p>}

@@ -1,3 +1,4 @@
+import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { legacyRoundAnswer, roundCardItems } from './round-card-adapter';
 
@@ -26,4 +27,23 @@ it('keeps rejection distinct from a change request and does not add a note to a 
     note: '',
     reReview: false,
   });
+});
+
+// Metadata and content-addressed media now belong to the shared card's data adapter.
+it('keeps how each still and clip was made and resolves their content IDs', () => {
+  const hash = 'a'.repeat(64);
+  const items = roundCardItems([
+    { kind: 'still', id: `sha256:${hash}`, role: 'target', meta: { kind: 'pack original', cost_usd: null } },
+    { kind: 'clip', url: '/clip.mp4', meta: { kind: 'in-game capture', tool: 'playwright' } },
+  ]);
+  expect(items[0]?.image).toBe(`/blobs/sha256/${hash}`);
+  render(
+    <>
+      {items.map(({ id, detail }) => (
+        <div key={id}>{detail}</div>
+      ))}
+    </>,
+  );
+  expect(screen.getByText('pack original · free')).toBeVisible();
+  expect(screen.getByText('in-game capture · playwright')).toBeVisible();
 });

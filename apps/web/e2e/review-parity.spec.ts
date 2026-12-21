@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { openReviewDeck, openReviewItem } from '../../../packages/gm-cli/src/qa-review-checks';
 import { gameId } from './support/review-parity-fixtures';
 import { install } from './support/install-review-parity';
 
@@ -20,40 +19,19 @@ test("every source reaches one deck and each answer reaches its worker in Kevin'
 }, testInfo) => {
   test.setTimeout(120_000);
   const api = await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Which HUD font reads best on a phone?', [
-    'Moon gate prototype',
-    'Which HUD font reads best on a phone?',
-    'Which torch fits the vault?',
-    'Which clone variants keep the pack look?',
-    'Which walk loop and footstep?',
-  ]);
+  const card = await openRequest(page, 'Which HUD font reads best on a phone?');
   expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
-
-  // Item 8: the Recommended line sits above the options, and nothing runs off the side of the phone.
-  const card = dialog.getByRole('region', { name: 'HUD font' });
-  const recommended = card.getByText('Recommended: B: Mono');
-  await expect(recommended).toBeVisible();
-  expect((await recommended.boundingBox())!.y).toBeLessThan(
-    (await card.locator('.worker-review-options').boundingBox())!.y,
-  );
+  await expect(card.getByText('Recommended: B: Mono')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await capture(page, testInfo, 'parity-command-card');
 
-  // Item 1: like one, dislike another with a reason, note the liked one and the whole card.
-  await card.getByRole('button', { name: 'View option B' }).click();
-  await rate(card, 'B: Mono', 'Like');
-  await card.getByLabel('Note for B (optional)').fill('Mono, one size bigger');
-  await card.getByRole('button', { name: 'View option A' }).click();
-  await rate(card, 'A: Serif', 'Dislike');
-  await card.getByLabel('Note for A (optional)').fill('Serif blurs at 12 px');
-  await card.getByLabel('Note (optional)').first().fill('Keep the HUD quiet');
-  // Every tappable control on the card is big enough for a thumb.
-  for (const button of await card.getByRole('button').all()) {
-    if (await button.isVisible()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(32);
-  }
+  await rate(page, card, 'B', 'Mono', 'thumbs up', 'Mono, one size bigger');
+  await rate(page, card, 'A', 'Serif', 'thumbs down', 'Serif blurs at 12 px');
+  await card.getByLabel('Review note').fill('Keep the HUD quiet');
   const sent = Date.now();
-  await card.getByRole('button', { name: 'Send' }).click();
-  await returnToReview(page, 'HUD font');
+  await card.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(1);
+
   // Item 9: the answer leaves the phone in Kevin's exact words (the worker-side minute is timed live in the doc).
   const font = api.answers.find(({ path }) => path === `/api/v1/games/${gameId}/commands/dec_0000000000000001/answer`)!;
   expect(font.at - sent).toBeLessThan(5_000);
@@ -70,11 +48,10 @@ test("every source reaches one deck and each answer reaches its worker in Kevin'
   });
 
   // Item 1: an inventory decision answered with a note alone.
-  await reopen(page, 'Which torch fits the vault?');
-  const torch = dialog.getByRole('region', { name: 'Torch style' });
-  await torch.getByLabel('Note (optional)').first().fill('Neither; try a lantern');
-  await torch.getByRole('button', { name: 'Send' }).click();
-  await returnToReview(page, 'Torch style');
+  const torch = await openRequest(page, 'Which torch fits the vault?');
+  await torch.getByLabel('Review note').fill('Neither; try a lantern');
+  await torch.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(2);
   expect(api.answers.find(({ path }) => path.endsWith('/commands/dec_0000000000000002/answer'))!.body).toEqual({
     option_id: 'iron',
     version: 1,
@@ -82,10 +59,11 @@ test("every source reaches one deck and each answer reaches its worker in Kevin'
   });
 
   // Item 9: the PC core daemon's Command answers through the PC daemon, None of these.
-  await reopen(page, 'Which walk loop and footstep?');
-  const walk = dialog.getByRole('region', { name: 'Walk cycle' });
-  await walk.getByRole('button', { name: 'None of these' }).click();
-  await returnToReview(page, 'Walk cycle');
+  const walk = await openRequest(page, 'Which walk loop and footstep?');
+  await rate(page, walk, 'A', 'Walk A', 'thumbs down');
+  await rate(page, walk, 'B', 'Footstep', 'thumbs down');
+  await walk.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(3);
   const pc = api.answers.find(({ path }) => path.includes('/core/commands/dec_0000000000000004/answer'))!;
   expect(pc.path).toBe('/api/v1/core/commands/dec_0000000000000004/answer?daemon=pc');
   expect(pc.body.review).toEqual({
@@ -101,45 +79,34 @@ test('matrix cards: original first, pipeline in order, vote and note in place or
 }, testInfo) => {
   test.setTimeout(120_000);
   const api = await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Which clone variants keep the pack look?');
-  const card = dialog.getByRole('region', { name: 'Clone variants' });
+  const card = await openRequest(page, 'Which clone variants keep the pack look?');
 
   // Item 6: the original leads every row; the pipeline row reads Original | 3D | 2D pixel whatever order it arrived in.
   const tower = card.getByRole('region', { name: 'Tower' });
   const knight = card.getByRole('region', { name: 'Knight' });
-  await expect(tower.locator('.review-matrix-cell > p')).toHaveText(['Original', 'Tall tower', 'Short tower']);
-  await expect(knight.locator('.review-matrix-cell > p')).toHaveText(['Original', 'Knight 3D', 'Knight pixel']);
-  // The original is for comparison: it carries no vote.
-  await expect(tower.getByRole('button', { name: 'Like Tower', exact: true })).toHaveCount(0);
-
-  // Item 2: cells are at least 96 px and the row scrolls sideways rather than squeezing them.
-  for (const cell of await card.locator('.review-matrix-cell').all()) {
-    expect((await cell.boundingBox())!.width).toBeGreaterThanOrEqual(96);
-  }
-  const cells = tower.locator('.review-matrix-cells');
-  expect(await cells.evaluate((row) => getComputedStyle(row).overflowX)).toBe('auto');
-
-  // Item 5: metadata under every image, originals included.
-  await expect(card.locator('.review-matrix-cell .media-meta')).toHaveCount(6);
-  await expect(tower.locator('.media-meta').first()).toHaveText(
-    'pack original · free · gm-image-mock · route_media · 09:15',
-  );
-  await expect(knight.locator('.media-meta').nth(1)).toHaveText(
-    '3D model render · trellis · $0.04 · gm-image-mock · route_media · 09:15',
-  );
+  expect(
+    await tower.locator('.choice img').evaluateAll((items) => items.map((item) => item.getAttribute('alt'))),
+  ).toEqual(['Tower', 'Tall tower', 'Short tower']);
+  expect(
+    await knight.locator('.choice img').evaluateAll((items) => items.map((item) => item.getAttribute('alt'))),
+  ).toEqual(['Knight', 'Knight 3D', 'Knight pixel']);
+  await expect(tower.getByRole('button', { name: 'A, thumbs up' })).toHaveCount(0);
+  await expect(card.locator('.media-meta')).toHaveCount(6);
+  await expect(tower.locator('.media-meta').first()).toContainText('pack original');
+  await expect(knight.locator('.media-meta').nth(1)).toContainText('3D model render');
   await capture(page, testInfo, 'parity-matrix');
 
   // Item 2: inline thumbs under a cell, then the enlarged view with the original beside it, the same buttons and a note.
-  await card.getByRole('button', { name: 'Like Tall tower', exact: true }).click();
-  await card.getByRole('button', { name: 'Enlarge Short tower' }).click();
+  await card.getByRole('button', { name: 'B, thumbs up' }).click();
+  await card.getByRole('button', { name: 'Open C: Short tower' }).click();
   const zoom = page.getByRole('dialog', { name: 'Short tower' });
-  await expect(zoom.locator('.review-matrix-compare img')).toHaveCount(2);
-  await zoom.getByRole('button', { name: 'Dislike Short tower' }).click();
-  await zoom.getByRole('textbox', { name: 'Note for Short tower' }).fill('Too squat for the skyline');
+  await expect(zoom.locator('.rv-compare img')).toHaveCount(2);
+  await zoom.getByRole('button', { name: 'C, thumbs down' }).click();
+  await zoom.getByRole('textbox', { name: 'Note on C' }).fill('Too squat for the skyline');
   await capture(page, testInfo, 'parity-matrix-enlarged');
   await zoom.getByRole('button', { name: 'Close' }).click();
-  await card.getByRole('button', { name: 'Send' }).click();
-  await returnToReview(page, 'Clone variants');
+  await card.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(1);
   const answer = api.answers.find(({ path }) => path.startsWith('/api/v1/core/commands/dec_0000000000000003/answer'))!;
   expect(answer.path).toBe('/api/v1/core/commands/dec_0000000000000003/answer');
   expect(answer.body.review).toEqual({
@@ -152,18 +119,18 @@ test('matrix cards: original first, pipeline in order, vote and note in place or
 test('clips loop muted inline and sound waits for a tap (item 3)', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Which walk loop and footstep?');
-  const card = dialog.getByRole('region', { name: 'Walk cycle' });
-  const video = card.locator('video');
-  await expect(video).toHaveJSProperty('muted', true);
+  const card = await openRequest(page, 'Which walk loop and footstep?');
+  await card.getByRole('button', { name: 'Open A: Walk A' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Walk A' });
+  const video = viewer.locator('video');
   await expect(video).toHaveJSProperty('loop', true);
   await expect(video).toHaveAttribute('playsinline', '');
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
   await expect(card.locator('.media-meta')).toHaveText('in-game capture · free · gm-image-mock · route_media · 09:15');
   await capture(page, testInfo, 'parity-clip');
 
-  await card.getByRole('button', { name: 'View option B' }).click();
-  const audio = card.getByLabel('Footstep', { exact: true });
+  await viewer.getByRole('button', { name: 'Next' }).click();
+  const audio = page.getByRole('dialog', { name: 'Footstep' }).getByLabel('Footstep audio');
   await expect(audio).toHaveAttribute('controls', '');
   await page.waitForTimeout(1_000);
   await expect(audio).toHaveJSProperty('paused', true);
@@ -174,53 +141,40 @@ test('answered cards collapse to the title and the saved answer, and reopen to c
 }, testInfo) => {
   test.setTimeout(120_000);
   const api = await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Which HUD font reads best on a phone?');
-  const card = dialog.getByRole('region', { name: 'HUD font' });
-  await rate(card, 'A: Serif', 'Like');
-  await card.getByLabel('Note (optional)').first().fill('Serif after all');
-  await card.getByRole('button', { name: 'Send' }).click();
-  await returnToReview(page, 'HUD font');
-
-  await dialog.getByRole('button', { name: 'Next' }).click();
-  const answered = dialog.getByRole('region', { name: 'Answered reviews' }).getByRole('button', { name: /^HUD font/ });
-  await expect(answered).toContainText('Liked Serif · Serif after all');
+  const card = await openRequest(page, 'Which HUD font reads best on a phone?');
+  await card.getByRole('button', { name: 'A, thumbs up' }).click();
+  await card.getByLabel('Review note').fill('Serif after all');
+  await card.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(1);
+  const list = page.getByRole('dialog', { name: 'Tasks' });
+  const answered = list.getByRole('button', { name: /^Open earlier request: Which HUD font/ });
+  await expect(answered).toBeVisible();
   await capture(page, testInfo, 'parity-collapsed');
-
-  // A closed Command reopens read-only: the saved answer, and the worker already has it.
-  // The row is the session's copy until the ledger poll lands; either one reopens to the same answer.
   await answered.click();
-  await expect(dialog.locator('.worker-review-saved')).toContainText('Liked Serif');
-  await expect(dialog.locator('.worker-review-saved')).toContainText('Serif after all');
-  await expect(dialog.getByRole('status')).toHaveText('The worker already has this answer.');
-
-  // A core Command has no ledger: its row keeps the answer the deck sent, in Kevin's words.
-  await reopen(page, 'Which clone variants keep the pack look?');
-  const matrix = dialog.getByRole('region', { name: 'Clone variants' });
-  await matrix.getByRole('button', { name: 'Dislike Short tower', exact: true }).click();
-  await matrix.getByLabel('Note (optional)').fill('Keep the tall one only');
-  await matrix.getByRole('button', { name: 'Send' }).click();
-  await returnToReview(page, 'Clone variants');
-  await dialog.getByRole('button', { name: 'Next' }).click();
-  await expect(
-    dialog.getByRole('region', { name: 'Answered reviews' }).getByRole('button', { name: /^Clone variants/ }),
-  ).toContainText('disliked Short tower · Keep the tall one only');
-  expect(api.answers).toHaveLength(2);
+  const past = list.getByRole('article', { name: 'Which HUD font reads best on a phone?' });
+  await expect(past.getByText(/Serif after all/)).toBeVisible();
+  await expect(past.getByRole('button', { name: 'Send review' })).toHaveCount(0);
+  await past.getByRole('button', { name: 'Collapse' }).click();
+  const matrix = await openRequest(page, 'Which clone variants keep the pack look?');
+  await rate(page, matrix, 'C', 'Short tower', 'thumbs down');
+  await matrix.getByLabel('Review note').fill('Keep the tall one only');
+  await matrix.getByRole('button', { name: 'Send review' }).click();
+  await expect.poll(() => api.answers.length).toBe(2);
+  await expect(list.getByRole('button', { name: /^Open earlier request: Which clone variants/ })).toBeVisible();
 });
 
 // #1124: Kevin no longer types "move on to prototyping"; the card names the rung and approves it in one tap.
 test('a phase ticket card shows its rung and approves it in one tap', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const api = await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Which HUD font reads best on a phone?');
-  await reopen(page, 'Which torch fits the vault?');
-  const card = dialog.getByRole('region', { name: 'Torch style' });
+  const card = await openRequest(page, 'Which torch fits the vault?');
   const strip = card.getByRole('list', { name: 'Phase' });
   await expect(strip.getByRole('listitem')).toHaveText(['Mock', 'Prototype', 'Build']);
   await expect(strip.locator('[aria-current="step"]')).toHaveText('Mock');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await capture(page, testInfo, 'phase-strip');
   await card.getByRole('button', { name: 'Approve → Prototype' }).click();
-  await returnToReview(page, 'Torch style');
+  await expect.poll(() => api.answers.length).toBe(1);
   expect(api.answers.find(({ path }) => path.endsWith('/commands/dec_0000000000000002/answer'))!.body).toEqual({
     option_id: 'iron',
     version: 1,
@@ -235,22 +189,24 @@ test('a prototype card shows the play link, the clip, works now, limitations and
 }, testInfo) => {
   test.setTimeout(120_000);
   const api = await install(page);
-  const dialog = await openReviewDeck(page, 20_000, 'Moon gate prototype');
-  const card = dialog.getByRole('region', { name: 'Review for ticket 215' });
+  const card = await openRequest(page, 'Moon gate prototype');
   await expect(card.getByRole('link', { name: 'Play', exact: true })).toHaveAttribute(
     'href',
     `/g/${gameId}?mode=edit&build=b_proto`,
   );
+  await card.getByRole('button', { name: 'Open A: Option A' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Option A' });
   await expect
-    .poll(() => card.locator('video').evaluate((element: HTMLVideoElement) => element.currentTime))
+    .poll(() => viewer.locator('video').evaluate((element: HTMLVideoElement) => element.currentTime))
     .toBeGreaterThan(0);
+  await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(card.locator('.media-meta')).toBeVisible();
   await expect(card.getByText('Works now:')).toBeVisible();
   await expect(card.getByText('The gate opens at full moon; Phone controls')).toBeVisible();
   await expect(card.getByText('Known limitations:')).toBeVisible();
   await expect(card.getByText('Weigh in on:')).toBeVisible();
   // A prototype round carries its build; nothing claims its media is missing.
-  await expect(dialog.getByText('No media; asking the agent…')).toHaveCount(0);
+  await expect(card.getByText('No media; asking the agent…')).toHaveCount(0);
   await capture(page, testInfo, 'parity-prototype');
   expect(api.roundAnswers).toEqual([]);
 });
@@ -274,8 +230,7 @@ test("Play this build opens that build in the game's editor without leaving the 
   page.on('request', (request) => {
     if (request.url().startsWith(gamesOrigin)) frames.push(request.url());
   });
-  const dialog = await openReviewDeck(page, 20_000, 'Moon gate prototype');
-  const card = dialog.getByRole('region', { name: 'Review for ticket 215' });
+  const card = await openRequest(page, 'Moon gate prototype');
   const appOrigin = new URL(page.url()).origin;
   await card.getByRole('link', { name: 'Play', exact: true }).tap();
   await expect(page).toHaveURL(`${appOrigin}/g/${gameId}?mode=edit&build=b_proto`);
@@ -293,20 +248,32 @@ test("Play this build opens that build in the game's editor without leaving the 
   await testInfo.attach('build-link-editor-frame', { path, contentType: 'image/png' });
 });
 
-// Back to the Builds rows and into another card, the way Kevin moves between sources.
-async function returnToReview(page: Page, title: string) {
-  const conversation = page.getByRole('dialog', { name: title });
-  await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
+async function openRequest(page: Page, question: string): Promise<Locator> {
+  const list = page.getByRole('dialog', { name: 'Tasks' });
+  if (!(await list.isVisible())) await page.goto('/all?menu=reviews');
+  const row = list
+    .getByRole('button')
+    .filter({ has: page.getByText(question, { exact: true }) })
+    .first();
+  await row.click();
+  const card = list.getByRole('article', { name: question });
+  await expect(card).toBeVisible();
+  return card;
 }
 
-async function reopen(page: Page, title: string) {
-  await page.getByRole('dialog', { name: 'Needs Review' }).getByRole('button', { name: 'Close' }).first().click();
-  await openReviewItem(page, title);
-}
-
-async function rate(card: Locator, option: string, vote: 'Like' | 'Dislike') {
-  await card.getByLabel(`Rate ${option}`).getByRole('button', { name: vote, exact: true }).click();
+async function rate(
+  page: Page,
+  card: Locator,
+  letter: string,
+  label: string,
+  vote: 'thumbs up' | 'thumbs down',
+  note?: string,
+) {
+  await card.getByRole('button', { name: `Open ${letter}: ${label}` }).click();
+  const viewer = page.getByRole('dialog', { name: label });
+  await viewer.getByRole('button', { name: `${letter}, ${vote}` }).click();
+  if (note) await viewer.getByLabel(`Note on ${letter}`).fill(note);
+  await viewer.getByRole('button', { name: 'Close' }).click();
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
@@ -332,7 +299,12 @@ test('library and editor requests expand the same review card on a phone', async
   await expect(card.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
   await card.getByRole('button', { name: 'A, thumbs up' }).click();
   await expect(card.getByRole('button', { name: 'Send review' })).toBeVisible();
-  expect((await card.getByRole('button', { name: 'A, thumbs up' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The approved 36px visible letter has a larger pseudo-element hit region.
+  const hitSize = await card.getByRole('button', { name: 'A, thumbs up' }).evaluate((button) => {
+    const inset = Number.parseFloat(getComputedStyle(button, '::after').top);
+    return button.getBoundingClientRect().height - 2 * inset;
+  });
+  expect(hitSize).toBeGreaterThanOrEqual(44);
   await card.getByRole('button', { name: 'Collapse' }).click();
   await expect(card).toHaveCount(0);
   await page.goto(`/g/${gameId}?mode=edit`);

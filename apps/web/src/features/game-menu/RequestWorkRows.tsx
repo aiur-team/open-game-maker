@@ -5,6 +5,7 @@ import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { TaskScope, TaskContext } from './taskScopes';
 import type { ReviewCard } from './model';
 import { taskCardGame, taskCardTicket } from './taskScopes';
+import type { TaskImage } from './taskImages';
 
 export function RequestWorkRows({
   workers,
@@ -13,6 +14,7 @@ export function RequestWorkRows({
   context,
   gameTitles,
   gameCovers,
+  taskImages,
   creatorId,
 }: {
   workers: readonly WorkerBuild[];
@@ -21,6 +23,7 @@ export function RequestWorkRows({
   context?: TaskContext;
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers: ReadonlyMap<string, string | null | undefined>;
+  taskImages: ReadonlyMap<string, TaskImage>;
   creatorId?: string;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
@@ -33,7 +36,9 @@ export function RequestWorkRows({
     items.map((worker) => {
       const source = worker.ticket.slice(0, worker.ticket.lastIndexOf(':'));
       const ticket = worker.ticket.slice(worker.ticket.lastIndexOf(':') + 1);
-      const waiting = cards.filter((card) => taskCardGame(card) === source && taskCardTicket(card) === ticket).length;
+      const requests = cards.filter((card) => taskCardGame(card) === source && taskCardTicket(card) === ticket);
+      const waiting = requests.length;
+      const workImage = taskImages.get(worker.ticket);
       const target: ConversationTarget = source.startsWith('core')
         ? { source: 'core', ...(source === 'core:pc' ? { daemon: 'pc' as const } : {}), ticket, title: worker.title }
         : { gameId: source, ticket, title: worker.title };
@@ -41,8 +46,14 @@ export function RequestWorkRows({
         <GlassWorkCard
           key={worker.ticket}
           variant="activity"
+          className="review-task"
           title={worker.title}
-          image={gameCovers.get(source)}
+          image={
+            (workImage && !workImage.clip ? workImage.url : undefined) ??
+            requests.find((card) => card.image && card.imageKind !== 'clip')?.image ??
+            gameCovers.get(source)
+          }
+          fallbackKey={worker.ticket}
           progress={worker.percent}
           progressTone={worker.percent === 100 ? 'done' : 'work'}
           status={
@@ -51,7 +62,7 @@ export function RequestWorkRows({
             </GlassStatus>
           }
           detail={scope === 'all' ? gameTitles.get(source) : worker.last}
-          metrics={scope !== 'all' && waiting > 0 ? <GlassStatus tone="you">{waiting}</GlassStatus> : undefined}
+          titleBadge={scope !== 'all' && waiting > 0 ? <GlassStatus tone="you">{waiting}</GlassStatus> : undefined}
           onSelect={() => setConversation(target)}
         />
       );

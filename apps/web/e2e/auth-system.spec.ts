@@ -396,8 +396,8 @@ for (const viewport of [
       await page.goto('/test-game/review', { waitUntil: 'domcontentloaded' });
       const review = page.getByRole('region', { name: 'Review for ticket 42' });
       await expect(review.getByText('Is the lantern ready?')).toBeVisible({ timeout: 30_000 });
-      await review.getByLabel('Note (optional)').fill('Make the glow softer');
-      await review.getByRole('button', { name: 'Needs work' }).tap();
+      await review.getByLabel('Review note').fill('Make the glow softer');
+      await review.getByRole('button', { name: 'Send review' }).tap();
       await expect
         .poll(() => system.reviewVerdict())
         .toMatchObject({ verdict: 'needs_work', notes: 'Make the glow softer' });

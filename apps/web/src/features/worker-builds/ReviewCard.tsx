@@ -4,10 +4,11 @@ import {
   GlassReviewFrame,
   GlassReviewOrb,
   GlassReviewOutcome,
+  GlassReviewPlay,
   ReviewGlyph,
   type ReviewVerdict,
 } from '../../components/glass/GlassReviewCard';
-import { ReviewCardGrid, ReviewPlay } from './ReviewCardMedia';
+import { ReviewCardGrid } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { ReviewCardViewer } from './ReviewCardViewer';
 import {
@@ -34,9 +35,11 @@ export function ReviewCard(props: ReviewCardProps) {
     actions,
     onReply,
     disabled,
+    draftLocked,
     dictationTarget,
     playUrl,
     onPlay,
+    playControl,
     advanceLabel,
     version,
   } = props;
@@ -61,7 +64,11 @@ export function ReviewCard(props: ReviewCardProps) {
   useEffect(() => {
     if (previousVersion.current === version) return;
     previousVersion.current = version;
-    setDraft((current) => ({ ...initialReviewDraft(props.initialDraft), note: current.note }));
+    setDraft((current) =>
+      draftLocked
+        ? initialReviewDraft(props.initialDraft)
+        : { ...initialReviewDraft(props.initialDraft), note: current.note },
+    );
     setViewer(undefined);
     setError('');
   }, [version]);
@@ -69,19 +76,22 @@ export function ReviewCard(props: ReviewCardProps) {
   const ready = reviewDraftReady(draft);
   const locked = sending || disabled;
   const onVote = (id: string, vote: ReviewVerdict) => {
-    if (locked || answer) return;
+    if (locked || draftLocked || answer) return;
     dirty.current = true;
     setDraft((current) => ({ ...current, votes: chooseReviewVote(current.votes, id, vote, props.pick) }));
   };
   const onAgain = () => {
+    if (draftLocked) return;
     dirty.current = true;
     setDraft((current) => ({ ...current, again: !current.again }));
   };
   const onNote = (id: string, note: string) => {
+    if (draftLocked) return;
     dirty.current = true;
     setDraft((current) => ({ ...current, notes: { ...current.notes, [id]: note } }));
   };
   const onRoundNote = (note: string) => {
+    if (draftLocked) return;
     dirty.current = true;
     setDraft((current) => ({ ...current, note }));
   };
@@ -115,12 +125,13 @@ export function ReviewCard(props: ReviewCardProps) {
         label="Review note"
         value={draft.note}
         onChange={onRoundNote}
-        dictationTarget={collapsed || viewer !== undefined ? undefined : dictationTarget}
+        dictationTarget={collapsed || draftLocked || viewer !== undefined ? undefined : dictationTarget}
         again={draft.again}
         onAgain={onAgain}
         ready={ready}
         onSend={() => void send()}
         disabled={locked || !onSubmit}
+        readOnly={draftLocked}
       />
     );
   const canAdvance =
@@ -183,6 +194,7 @@ export function ReviewCard(props: ReviewCardProps) {
               draft={shown}
               answered={!!answer || !onSubmit}
               disabled={locked}
+              voteDisabled={draftLocked}
               onOpen={setViewer}
               onPick={(id) => onVote(id, 'up')}
             />
@@ -202,9 +214,9 @@ export function ReviewCard(props: ReviewCardProps) {
             {answer.note && <div className="rv-said">{answer.note}</div>}
           </>
         )}
-        {(footer || playUrl || onPlay) && (
+        {(footer || playControl || playUrl || onPlay) && (
           <div className="rv-bt">
-            {(playUrl || onPlay) && <ReviewPlay url={playUrl} onPlay={onPlay} />} {footer}
+            {playControl ?? ((playUrl || onPlay) && <GlassReviewPlay url={playUrl} onPlay={onPlay} />)} {footer}
           </div>
         )}
         {!answer && advanceLabel && (

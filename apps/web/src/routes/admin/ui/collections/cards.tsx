@@ -4,6 +4,7 @@ import {
   GlassReviewChoice,
   GlassReviewOutcome,
   GlassReviewOrb,
+  GlassReviewPlay,
   ReviewGlyph,
   GlassReplyButton,
   GlassTicketWindowHeader,
@@ -134,7 +135,7 @@ export const CARDS_COLLECTION: Collection = {
       id: 'glass-task-parts',
       name: 'Tasks screen parts',
       status: 'use',
-      rule: 'Only for the Tasks screen (AppTaskScopes board): rows, earlier rounds, header orbs, scope switch, messages and the dismiss toast. Wrap them in .task-screen.',
+      rule: 'For Tasks and Requests: use the Activity-style request row with option letters or a historical verdict for the approved review layout. Wrap these parts in .task-screen.',
       importLine: lib(...TASK_PARTS),
       exports: [...TASK_PARTS],
       material: 'glass',
@@ -156,6 +157,27 @@ export const CARDS_COLLECTION: Collection = {
             onDismiss={() => {}}
           />
           <GlassTaskPast question="Which way should the road bend?" verdict="Picked B" when="Round 2 · 2d" />
+          <div className="task-list" data-scope="all">
+            <GlassTaskCard
+              kind="Image"
+              question="Which bend reads better?"
+              optionCount={3}
+              requestBadge="Round 3"
+              age="5m"
+              openLabel="Open request: Which bend reads better?"
+              onOpen={() => {}}
+            />
+            <GlassTaskCard
+              kind="Image"
+              question="Do the doors sit right now?"
+              optionCount={0}
+              requestPast
+              requestBadge={<GlassReviewOutcome verdict="up" />}
+              age="1h"
+              openLabel="Open earlier request: Do the doors sit right now?"
+              onOpen={() => {}}
+            />
+          </div>
         </div>
       ),
     },
@@ -169,6 +191,7 @@ export const CARDS_COLLECTION: Collection = {
         'GlassReviewChoice',
         'GlassReviewOutcome',
         'GlassReviewOrb',
+        'GlassReviewPlay',
         'GlassReviewViewer',
         'GlassReviewDetail',
         'ReviewGlyph',
@@ -182,6 +205,7 @@ export const CARDS_COLLECTION: Collection = {
         'GlassReviewChoice',
         'GlassReviewOutcome',
         'GlassReviewOrb',
+        'GlassReviewPlay',
         'GlassReviewViewer',
         'GlassReviewDetail',
         'ReviewGlyph',
@@ -210,6 +234,7 @@ export const CARDS_COLLECTION: Collection = {
                 <span>Tight bend</span>
               </GlassReviewChoice>
             </div>
+            <GlassReviewPlay onPlay={() => {}} />
           </GlassReviewFrame>
           <div className="ui-demo-row">
             <GlassReviewOutcome verdict="up" />

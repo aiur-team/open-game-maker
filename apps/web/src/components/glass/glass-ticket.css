@@ -46,7 +46,8 @@
 }
 
 /* TicketChatHistory.dc.html lines 17-25 and 30 */
-.history-thread > * {
+.history-thread > *,
+.history-thread .conversation-inline-reviews > * {
   flex: none;
 }
 .history-part .past,
