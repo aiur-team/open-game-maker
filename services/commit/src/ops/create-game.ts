@@ -6,6 +6,7 @@ import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { excludedFromCopy, gameFolderExists, readGameFolder } from './game-folder.js';
 import { createCommit, createTree, createTreeFromFiles, type TreeEntry } from './git-data.js';
+import { instanceGameFiles } from './instance-game-files.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
 type CommitData = { tree: { sha: string } };
@@ -213,6 +214,47 @@ async function copyBlob(
  * A fork copies the source game's folder instead of rendering the template.
  */
 export async function createGame(op: ExtractCommitOp<'create_game'>, context: OperationContext): Promise<CommitResult> {
+  // All creation attempts read the same immutable base for the game and shared lock. If another game or a
+  // core bump advances main, rebuild on the new base instead of merging a stale dependency graph.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await createGameAttempt(op, context);
+    if (result !== 'base-moved') return result;
+  }
+  throw new Error('instance main kept moving while preparing the game');
+}
+
+// A squash merge may combine a stale importer with a lock whose snapshots were pruned. The gated branch
+// has one commit; fast-forward main atomically and retry when the base has advanced.
+async function fastForwardCreation(
+  request: GitHubRequest,
+  repository: GameRepository,
+  sha: string,
+): Promise<CommitResult | 'base-moved'> {
+  try {
+    await request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
+      ...repository,
+      repo: repository.name,
+      ref: 'heads/main',
+      sha,
+      force: false,
+    });
+    return { ok: true, sha };
+  } catch (error) {
+    if (
+      error instanceof GitHubRequestError &&
+      error.status === 422 &&
+      /fast.?forward|reference update failed/iu.test(error.message)
+    ) {
+      return 'base-moved';
+    }
+    throw error;
+  }
+}
+
+async function createGameAttempt(
+  op: ExtractCommitOp<'create_game'>,
+  context: OperationContext,
+): Promise<CommitResult | 'base-moved'> {
   const folder = gameFolder(op.slug);
   const repository = await context.repos.resolve(op.gameId);
   if (repository.path !== folder) {
@@ -237,15 +279,21 @@ export async function createGame(op: ExtractCommitOp<'create_game'>, context: Op
   }
 
   let tree: string;
+  let updatesRootLock = false;
   if (op.from === undefined) {
     const rendered = await context.templates.render(op.templateRef, {
       gameId: op.gameId,
       owner: repository.owner,
       visibility: op.visibility,
     });
-    const files = rendered.files
-      .filter((file) => !repoLevel(file.path))
-      .map(({ path, content, mode }) => ({ path: `${folder}/${path}`, content, mode }));
+    const files = await instanceGameFiles(
+      { request: github.request, repository, sha: head.data.object.sha },
+      folder,
+      op.slug,
+      rendered.files.filter((file) => !repoLevel(file.path)),
+    );
+    if (!Array.isArray(files)) return files;
+    updatesRootLock = files.some(({ path }) => path === 'pnpm-lock.yaml');
     tree = await createTreeFromFiles(github.request, repository, files, base.data.tree.sha);
   } else {
     const copied = await copiedEntries(op, context, repository, folder);
@@ -256,7 +304,7 @@ export async function createGame(op: ExtractCommitOp<'create_game'>, context: Op
   const identity = await context.app.identity();
   const message =
     op.from === undefined
-      ? `chore: add game ${op.slug}`
+      ? `chore: add game ${op.slug}${updatesRootLock ? `\n\n${marker}` : ''}`
       : `fork: ${op.from.gameId}@${op.from.sha}\n\nForked-From: ${op.from.gameId}@${op.from.sha}`;
   const sha = await createCommit(github.request, repository, message, tree, identity, [head.data.object.sha]);
 
@@ -275,6 +323,7 @@ export async function createGame(op: ExtractCommitOp<'create_game'>, context: Op
   await moveGameBranch(github.request, repository, branch, sha);
   const title = op.from === undefined ? `Add game ${op.slug}` : `Fork ${op.from.gameId} into ${op.slug}`;
   const pull = await openPull(github.request, repository, branch, title);
+  if (updatesRootLock) return fastForwardCreation(github.request, repository, sha);
   const merged = await github.request<MergeResponse>('PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge', {
     ...repository,
     repo: repository.name,

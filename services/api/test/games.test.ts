@@ -1158,7 +1158,7 @@ describe('games routes', () => {
       deps.registry.creationRetryDelaysMs = [0, 0];
       const { app } = await makeApp(deps);
       const response = await createGame(app);
-      expect(timeout).toHaveBeenCalledWith(20_000);
+      expect(timeout).toHaveBeenCalledWith(180_000);
       expect(response.status).toBe(502);
       expect(await response.json()).toEqual({
         error: 'repo_provisioning_failed',

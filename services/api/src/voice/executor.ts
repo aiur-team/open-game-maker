@@ -3,10 +3,13 @@ import { createHash } from 'node:crypto';
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import type { VoiceExecutorPoint, VoiceTarget, VoiceTranscriptRequest, VoiceTranscriptResponse } from '@ogm/contracts';
 
+import { aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { coreDaemon } from '../commands/core.js';
 import { elementContext } from '../executor-thread/element-context.js';
+import { storedMedia } from '../executor-thread/media.js';
+import { sendMessage } from '../executor-thread/ogm-thread.js';
 import { VOICE_TOKEN_TTL_SEC } from './token.js';
 
 type ExecutorTarget = Extract<VoiceTarget, { kind: 'executor' }>;
@@ -89,7 +92,7 @@ export async function deliverExecutorTurn(
   const delivery = session.last.then(async () => {
     if (session.point && !point && !session.pointAcknowledged)
       throw new HttpError(503, 'executor_voice_delivery_pending');
-    const receipt = await sendExecutorTurn(deps, request.text, requestId, point);
+    const receipt = await sendExecutorTurn(deps, target.creator_id, request.text, requestId, point);
     if (point) session.pointAcknowledged = true;
     return receipt;
   });
@@ -105,6 +108,7 @@ export async function deliverExecutorTurn(
 
 async function sendExecutorTurn(
   deps: AppDeps,
+  ownerId: string,
   text: string,
   requestId: string,
   point: VoiceExecutorPoint | undefined,
@@ -113,10 +117,36 @@ async function sendExecutorTurn(
   const turnMarker = requestId.slice(0, 16);
   const context = ['two-way voice', `turn ${turnMarker}`];
   if (point) context.push(`screen ${point.context.screen}`, ...elementContext(point.context.element));
+  const contextLine = `[Sent from Open Game Maker: ${context.join(', ')}]`;
+  if (aiurOff(deps)) {
+    const message = await sendMessage(
+      deps,
+      ownerId,
+      {
+        text,
+        clientRequestId: `ogm:voice:${requestId}`,
+        context: point?.context,
+        contextLine,
+        pointed: point !== undefined,
+        attachments: await storedMedia(deps, point?.attachment ? [point.attachment] : []),
+      },
+      // The voice host has a 12-second callback deadline. Acknowledge the durable row now; the journal supplies the
+      // model's reply as soon as it finishes, using the same ordered answer queue as typed chat.
+      0,
+    );
+    return {
+      status: message.delivery,
+      message_id: message.id,
+      message_pos: message.pos,
+      request_id: message.pos,
+      turn_marker: turnMarker,
+      pointed: point !== undefined,
+    };
+  }
   const message = await executorClient(deps)
     .sendExecutorThreadMessage(
       {
-        text: `${text}\n\n[Sent from Open Game Maker: ${context.join(', ')}]`,
+        text: `${text}\n\n${contextLine}`,
         client_request_id: `ogm:voice:${requestId}`,
         ...(point?.attachment ? { attachments: [point.attachment] } : {}),
       },

@@ -69,8 +69,10 @@ export const assetCardMetaDefs: Record<string, object> = {
           "3d-render",
           "image-gen",
           "2d-edit",
-          "procedural"
-        ]
+          "procedural",
+          "receipt"
+        ],
+        "description": "receipt: promoted from a game's verified asset-provenance record; recipe.path names the record beside the asset."
       },
       "derived_from": {
         "type": "array",
@@ -1174,7 +1176,10 @@ export interface Rights {
  */
 export interface Generated {
   made_by: "ogm";
-  method: "3d-render" | "image-gen" | "2d-edit" | "procedural";
+  /**
+   * receipt: promoted from a game's verified asset-provenance record; recipe.path names the record beside the asset.
+   */
+  method: "3d-render" | "image-gen" | "2d-edit" | "procedural" | "receipt";
   derived_from: string[];
   agent: {
     backend: string;

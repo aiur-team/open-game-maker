@@ -9,6 +9,8 @@ export type ScopeSessionResponse = {
   chatJobId: string;
   choices?: ScopeChoices;
   scope?: AgreedScope;
+  thinking?: boolean;
+  attached?: boolean;
 };
 
 export type ScopeTransport = {

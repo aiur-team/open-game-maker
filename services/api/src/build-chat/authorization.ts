@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { BuildChatMessage } from '@ogm/contracts';
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
 
@@ -11,6 +11,7 @@ import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGameById } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { gameDrafts } from '../new-game/drafts.js';
 
 // Review administrators may read any game's chat; writing to it still needs edit rights on the game.
 export async function authorizedChatJob(c: Context<ApiBindings>, read = false): Promise<ChatJob> {
@@ -23,7 +24,16 @@ export async function authorizedChatJob(c: Context<ApiBindings>, read = false): 
   if (read && isReviewAdmin(c.get('deps'), principal)) return job;
   if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
   authorizeChatJobAccess(c, job);
+  if (!read) requireDraftChatOpen(c.get('deps').db, jobId);
   return job;
+}
+
+// Finish leaves the transcript readable for retries, but the plan attached to a game is now frozen.
+export function requireDraftChatOpen(db: Db, jobId: string): void {
+  if (!jobId.startsWith('draft:')) return;
+  const draft = gameDrafts.get(db, jobId.slice('draft:'.length));
+  if (!draft || draft.status === 'abandoned') throw new HttpError(404, 'draft_not_found');
+  if (draft.gameId !== null || draft.status === 'promoted') throw new HttpError(409, 'draft_already_finished');
 }
 
 export function authorizeChatJobAccess(c: Context<ApiBindings>, job: ChatJob): void {

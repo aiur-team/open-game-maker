@@ -353,7 +353,7 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
-gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
@@ -387,7 +387,10 @@ changes and body edits; existing game repositories need their CI template update
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
-open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` alongside `agent:todo` and excluding any
+other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
+`--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
+`--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
 it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
@@ -1195,6 +1198,7 @@ gm assets used-in [<id>] [--games-dir <dir>] [--write] [--json]
 gm assets vendor <id...>
 gm assets register <path> --made-by-agent [--from <id>...] --game <id>
 gm assets register <path> --receipt <file> [--vendored] [--license <id>] [--dry-run] --game <id>
+gm assets promote <t3-id> --cards <dir> --verdict <quote> --ticket <n>
 ```
 
 `gm assets use` normally records library references in `assets.lock.json` without copying bytes into the game repo.
@@ -1275,6 +1279,33 @@ voice id, from the record `request-mock.py` keeps beside a broker voice line, wi
 `hand-built` performance. `imported` (`derivative`) and `assembled` (`composition`) list each library sample with
 `--from <id>=<pin>[=<member>]`. A generated or recorded file without `--rights` evidence, or a sample without a pin,
 registers as unresolved.
+
+`gm assets promote` catalogues an approved agent-made lock entry for reuse by other games. Run it in the source
+game folder. The record must verify for the `catalogue` operation against a grant for that folder, every receipt input
+must be a library card, and the effective rights must allow in-game use and some redistribution. The card templates in
+`--cards` must name a generated set (`t1:<set>@<version>`, `t1:<set>/<slug>@<version>`) whose licence, rights, credit
+and AI flag match the record. It copies the verified bytes, writes the record as `provenance.json` and links a card with
+`generated.method: receipt`. `gm assets use` (including `--refresh`), the editor's library lock, `gm check assets`
+and `gm publish` in every game that locks the card, and receipts that cite it as an input, re-check that record and
+refuse changed library bytes, revoked sources and withdrawn grants. The grant must cover the audience of the recorded
+rights.
+
+```text
+gm sprite-forge receipt <path> (--recipe <recipe.json> | --master <master.json> | --parent <receipt.json>... | --source <id>[=<member>]...) [--reference <id>...] [--action <name>] [--kind sprite] [--out <file>]
+gm sprite-forge handoff <card-id>... --route <local|mock-broker|route>
+```
+
+`gm sprite-forge receipt` writes the receipt for a finished file from what made it: a Sprite Forge recipe (its
+`derived_from` cards contribute, `reference_card_ids` only guided, each pinned from `source_pins`), a generate2dsprite
+`master.json` (references named by the library card with the same digest), earlier receipts, or card and lock files
+used as pixels. It hashes the file and appends `--action` tied to each selection it started from, so a crop of a
+recolour keeps the source pin and both steps in `actions`; several lineages make a `composition`, and an input used as
+pixels anywhere is `contributing`. A missing pin or an unnamed reference leaves the receipt unresolved. A master from
+the `mock-broker` route keeps the broker as producer so the gate applies its reference exception. `gm assets variant`
+registers through the same receipt and takes `--reference <id>` for a card that only guided the look.
+`gm sprite-forge handoff` checks pack cards before a model sees them: each needs `style-reference`, also
+`vision-input` on any route but `mock-broker`, and a `local-only` card passes only on `local` or `mock-broker`. It
+exits 1 with the reasons, or prints the cards as pinned `reference` inputs for the receipt.
 
 A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
 `--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset

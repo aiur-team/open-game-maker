@@ -7,7 +7,7 @@ import { suggestedGameTitle, type NewGameChoices } from './options';
 
 type GameResponse = { id: string };
 // `draftId` attaches the agreed answers to the game as it is created, so a stopped creation can be resumed.
-type GameDetails = { title: string; logo?: LogoSelection; draftId?: string };
+type GameDetails = { title: string; logo?: LogoSelection; draftId?: string; draftRevision?: number };
 
 export function useCreateGame() {
   const game = useRef<{
