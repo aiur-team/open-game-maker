@@ -1028,13 +1028,13 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 
 ## Check real chat replies on the preview
 
-Run the WebKit text checks from the host of an isolated QA preview with a real agent connection, an editable QA
-game on its main branch, and an existing ticket with a worker listening for messages. Use an isolated
-instance-owner session for the pinned Executor chat. Set up a mode-0600 `qa-chat.env` in the host's env directory.
-Set `OGM_QA_CHAT_ORIGIN` to the private HTTPS preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
-SQLite database, and `OGM_QA_CHAT_REPOS` to every tracker repository the isolated instance can file in, separated by
-spaces. Set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` from the isolated session. The host also needs
-read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work off the isolated instance during the run.
+Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
+`ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
+`qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
+both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check also needs an existing QA
+ticket with a worker listening for messages. The pinned Executor chat requires instance ownership; a refused QA
+session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
@@ -1046,9 +1046,10 @@ gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
 main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
-page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
-issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
-or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+page to check that the question and answer persist. For game and ticket conversations, the work audit compares
+SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
+including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
+fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.

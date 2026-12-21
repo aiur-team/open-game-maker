@@ -5,7 +5,13 @@ import { VoiceTokenRequest, VoiceTokenResponse } from '@ogm/contracts';
 
 import { qaAppCookie } from './qa-app-routes.js';
 import { newChatWork, type ChatWork } from './qa-chat-audit.js';
-import { openChatSurface, revealChatSurface, tapChatButton, type ChatTarget } from './qa-chat-surfaces.js';
+import {
+  chatSendPath,
+  openChatSurface,
+  revealChatSurface,
+  tapChatButton,
+  type ChatTarget,
+} from './qa-chat-surfaces.js';
 import { isPublicAppOrigin } from './qa-origin.js';
 import { IPHONE_UA } from './qa-voice-e2e.js';
 
@@ -37,12 +43,7 @@ type Config = {
   encode: (webm: string, mp4: string, start: number) => void;
 };
 
-export function chatSendPath(target: ChatTarget): string {
-  if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
-  const game = encodeURIComponent(target.gameId);
-  if (target.surface === 'editor' || target.surface === 'game') return `/api/v1/games/${game}/conversation/messages`;
-  return `/api/v1/games/${game}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
-}
+export { chatSendPath } from './qa-chat-surfaces.js';
 
 /** Mounting a live-voice composer probes a token; this does not open a call. */
 function isVoiceProbe(target: ChatTarget, body: unknown): boolean {

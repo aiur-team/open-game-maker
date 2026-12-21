@@ -1,8 +1,28 @@
 import { execFile } from 'node:child_process';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
+import { CheckUnavailable } from './qa-executor-access.js';
 
 export type ChatWork = { jobs: string[]; tickets: string[] };
+
+/** Other QA checks seed temporary jobs on the same game. Keep them out of both work snapshots. */
+export async function withChatAuditLocks<T>(envDir: string, waitMs: number, run: () => Promise<T>): Promise<T> {
+  const { acquireSlot } = await import('@ogm/gm-verify');
+  const locks: { release(): void }[] = [];
+  try {
+    for (const name of ['qa-review-e2e-lock', 'qa-voice-e2e-lock']) {
+      locks.push(await acquireSlot({ runtimeDir: join(envDir, name), slots: 1, waitMs, pollMs: 1_000 }));
+    }
+    return await run();
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('no free capture slot'))
+      throw new CheckUnavailable('unchecked: another QA check is using the QA game');
+    throw error;
+  } finally {
+    for (const lock of locks.reverse()) lock.release();
+  }
+}
 
 export function newChatWork(before: ChatWork, after: ChatWork) {
   const jobs = new Set(before.jobs);
@@ -13,15 +33,66 @@ export function newChatWork(before: ChatWork, after: ChatWork) {
   };
 }
 
+function qaGame(db: DatabaseSync, gameId: string) {
+  const row = db
+    .prepare(
+      `SELECT owner_id, slug, github_owner, github_repo FROM games
+       JOIN app_meta ON key = 'qa:review'
+         AND json_extract(value, '$.gameId') = games.id
+         AND json_extract(value, '$.userId') = games.owner_id
+       WHERE games.id = ? AND games.test = 1`,
+    )
+    .get(gameId);
+  if (typeof row?.owner_id !== 'string' || !row.owner_id)
+    throw new Error("the chat target must be the QA maker's own test game");
+  if (typeof row.slug !== 'string' || !row.slug || !row.github_owner || !row.github_repo)
+    throw new Error('the QA game must have a provisioned repository');
+  return { ownerId: row.owner_id, slug: row.slug, repo: `${row.github_owner}/${row.github_repo}`.toLowerCase() };
+}
+
+/** Verify the game in the local preview database before signing in or sending anything. */
+export function qaChatGameOwner(database: string, gameId: string): string {
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    return qaGame(db, gameId).ownerId;
+  } finally {
+    db.close();
+  }
+}
+
 /** Read every job state and the authoritative tracker, including issues that immediately closed. */
-export async function chatWorkSnapshot(database: string, repos: readonly string[]): Promise<ChatWork> {
+export async function chatWorkSnapshot(database: string, repos: readonly string[], gameId?: string): Promise<ChatWork> {
   const db = new DatabaseSync(database, { readOnly: true });
   let jobs: string[];
+  let label: string | undefined;
+  let jobTickets: string[] = [];
   try {
-    jobs = db
-      .prepare('SELECT id FROM jobs')
-      .all()
-      .map(({ id }) => String(id));
+    if (gameId !== undefined) {
+      const game = qaGame(db, gameId);
+      if (!repos.some((repo) => repo.toLowerCase() === game.repo))
+        throw new Error('the QA game repository is missing from the chat trackers');
+      label = `game:${game.slug}`;
+      jobs = db
+        .prepare('SELECT id FROM jobs WHERE game_id = ?')
+        .all(gameId)
+        .map(({ id }) => String(id));
+      // Job tickets may lack a game label on a managed route. Include their durable mappings, including older jobs.
+      jobTickets = db
+        .prepare(
+          `SELECT job_tickets.repo, job_tickets.issue_number FROM job_tickets
+           JOIN jobs ON jobs.id = job_tickets.job_id WHERE jobs.game_id = ?
+           UNION
+           SELECT aiur_repo, aiur_issue_number FROM jobs
+           WHERE game_id = ? AND aiur_repo IS NOT NULL AND aiur_issue_number IS NOT NULL`,
+        )
+        .all(gameId, gameId)
+        .map(({ repo, issue_number }) => `${String(repo).toLowerCase()}#${issue_number}`);
+    } else {
+      jobs = db
+        .prepare('SELECT id FROM jobs')
+        .all()
+        .map(({ id }) => String(id));
+    }
   } finally {
     db.close();
   }
@@ -39,18 +110,19 @@ export async function chatWorkSnapshot(database: string, repos: readonly string[
           'state=all',
           '-f',
           'per_page=100',
+          ...(label ? ['-f', `labels=${label}`] : []),
           '--jq',
           '.[] | select(has("pull_request") | not) | .number',
         ],
         { timeout: 30_000, maxBuffer: 1_000_000 },
       ).catch(() => {
-        throw new Error('could not read the isolated tracker issue IDs');
+        throw new Error('could not read the tracker issue IDs');
       });
       return stdout
         .split(/\s+/u)
         .filter(Boolean)
-        .map((id) => `${repo}#${id}`);
+        .map((id) => `${repo.toLowerCase()}#${id}`);
     }),
   );
-  return { jobs, tickets: tickets.flat() };
+  return { jobs, tickets: [...new Set([...tickets.flat(), ...jobTickets])] };
 }
