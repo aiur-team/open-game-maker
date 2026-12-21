@@ -31,9 +31,17 @@ export function isPublicAppOrigin(origin: string, extra: readonly (string | unde
   } catch {
     return false;
   }
-  const host = url.hostname;
-  if (host === 'makeopen.games' || host.endsWith('.makeopen.games') || host.endsWith('.netlify.app')) return true;
-  return extra.some((value) => !!value && URL.canParse(value) && new URL(value).origin === url.origin);
+  const host = url.hostname.toLowerCase().replace(/\.+$/u, '');
+  if (
+    host === 'makeopen.games' ||
+    host.endsWith('.makeopen.games') ||
+    host === 'netlify.app' ||
+    host.endsWith('.netlify.app')
+  )
+    return true;
+  return extra.some(
+    (value) => !!value && URL.canParse(value) && new URL(value).hostname.toLowerCase().replace(/\.+$/u, '') === host,
+  );
 }
 
 export function qaAppOrigin(env: Record<string, string | undefined> = process.env, explicit?: string): string {
@@ -56,6 +64,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config', 'ogm', 'env');
       const preview = envFile(join(dir, 'web.env')).OGM_WEB_PREVIEW_ORIGIN;
       if (!preview) throw new Error('no QA preview origin: set OGM_WEB_PREVIEW_ORIGIN in web.env');
+      if (!['https:', 'http:'].includes(new URL(preview).protocol)) throw new Error('invalid QA preview origin');
       console.log(qaAppOrigin({ ...process.env, OGM_QA_ALLOW_PUBLIC: undefined }, preview));
     } else {
       console.log(qaAppOrigin(process.env, process.argv[2]));

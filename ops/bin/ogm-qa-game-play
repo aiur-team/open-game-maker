@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """OGM game play check (#1272): play each game's live build in the QA app shell.
 
-Serving files is insufficient (#1252, #1266, #1267). `gm qa play-check` plays each released, tested build, including
-private games with QA invites, excluding QA games. It checks the bridge handshake, first frame, first tap path and input
-at 390x844 and 844x390. Each orientation has a load-adjusted budget capped at 340 s. Failures are replayed once.
+`gm qa play-check` covers tested released builds, including invited private games but excluding QA games (#1252, #1266, #1267).
+It checks the bridge, first frame, tap path and input at 390x844 and 844x390 with a load-adjusted 340 s cap and one retry.
 
-First, WebKit frames the first build on the QA origin (the tailnet preview, #2999). Missing config fails this; only an
-instance with no tested build skips it. Then WebKit checks cards (thumbnail and logo remain visible for 5 s, #1312).
-These global checks also run with --frames-only; each is retried once on failure.
+WebKit frames the first tested build on the QA origin (tailnet preview, #2999) and checks cards (logo and thumbnail visible for 5 s, #1312).
+Missing config fails; no tested build skips frame checks. Both global checks run with --frames-only and retry failures once.
 
 usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--repo <checkout>] [--attention <file>]
                         [--exclude-game <slug> ... | --frames-only | --held-review | --release-check --release-rev <rev>]
@@ -19,13 +17,11 @@ usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--r
   --release-rev    main design revision to verify with --release-check
   --attention    append one line per failing game: its failures, bridge trace, play-check.json and stills
   --frames-only  run only the frame check (web deploys)
-Stills and play-check.json land in <repo>/assets-local/review/app/play-check/<build>/. Prints one line per game, a
-`frames` line, and `exit=<n> qa-game-play`: 0 all selected games passed; 1 a game or frame check failed; 64 bad usage;
-70 check crashed; 75 host/check problem (unavailable API, browser setup, or missing/invalid play evidence).
+Stills and play-check.json: <repo>/assets-local/review/app/play-check/<build>/. Prints game, frame and exit results.
+Exit: 0 pass; 1 game/frame failure; 64 bad usage; 70 crash; 75 host/check problem (API, browser or invalid play evidence).
 
-A host exit or `inconclusive-host` report is retried when 1-minute load per CPU falls to OGM_QA_LOAD_MAX (default 1.0)
-within OGM_QA_LOAD_WAIT_SEC (default 600 s). It never counts as a pass or failure. Counts in <OGM_QA_ROOT>/play-inconclusive.json
-trigger a single `qa-game-play inconclusive-host` attention line on the second such play (#2150).
+Host exits or `inconclusive-host` reports retry when load per CPU falls to OGM_QA_LOAD_MAX (1.0) within OGM_QA_LOAD_WAIT_SEC (600 s).
+They never count as pass/fail; <OGM_QA_ROOT>/play-inconclusive.json triggers a single attention on the second such play (#2150).
 """
 
 import fcntl

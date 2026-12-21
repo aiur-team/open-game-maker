@@ -49,6 +49,9 @@ if [[ $* == *chat-e2e* ]]; then
     printf "qa chat-e2e: unchecked: conversation unavailable\n"; exit 3
   fi
 fi
+if [[ $* == *new-game-e2e* && -n ${OGM_TEST_CHANGE_DURING_MVP:-} ]]; then
+  printf "%s\n" "$OGM_TEST_CHANGE_DURING_MVP" > "$OGM_TEST_SERVED_FILE"
+fi
 [[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_INSTANCE_REPO in api.env\n"; exit 1; }
 [[ $* == *catalogue-check* ]] && { printf "qa catalogue-check: deployment identity unavailable\n"; exit 3; }
 exit 0'
@@ -61,6 +64,7 @@ if git -C "$5" diff --name-only "$1" "$2" -- services/api/src/review-rounds | gr
 else
     printf "skip qa-review-creator-e2e: no matching changes\n"
 fi
+[[ -z ${OGM_TEST_OMIT_RECEIPT:-} ]] || exit 0
 printf "complete qa-preview-hook\n"
 if [[ -n ${OGM_TEST_CHANGE_DURING_HOOK:-} ]]; then
     printf "%s\n" "$OGM_TEST_CHANGE_DURING_HOOK" > "$OGM_TEST_SERVED_FILE"
@@ -81,6 +85,7 @@ mvp=$repo/ops/bin/ogm-qa-mvp
 OGM_TEST_SERVED=$(printf 'b%.0s' {1..40}) "$mvp" "$sha" --repo "$checkout" > "$scratch/superseded.out"
 assert_grep 'superseded' "$scratch/superseded.out"
 assert_grep 'superseded' "$OGM_QA_ROOT/mvp/${sha:0:12}/skipped.log"
+assert_grep 'skip qa-phone-performance: preview superseded' "$OGM_QA_ROOT/mvp/${sha:0:12}/skipped.log"
 [[ ! -e $OGM_TEST_CALLS ]] || fail 'a run for a SHA the preview no longer serves should check nothing'
 
 if "$mvp" "$sha" --repo "$checkout" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
@@ -155,17 +160,37 @@ assert_grep '- unchecked post-deploy: preview changed during the deployment hook
 assert_grep '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
 assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'a replacement cannot advance the checked range'
 
+# A replacement before the hook still records named skips, even when an earlier receipt exists on disk.
+fifth_report=$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md
+rm -- "$fifth_report" "$scratch/served"
+OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURING_MVP=$sixth \
+  "$mvp" "$fifth" --repo "$checkout" --have "$fourth" > /dev/null || :
+assert_grep 'skip qa-test-games: preview changed before the deployment hook' "$fifth_report"
+assert_not_grep 'complete qa-preview-hook' "$fifth_report"
+
+# A zero exit without the completion receipt must not advance the checked range.
+OGM_TEST_SERVED=$sixth OGM_TEST_OMIT_RECEIPT=1 "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
+sixth_report=$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md
+assert_grep '- fail post-deploy: deployment hook exit 0' "$sixth_report"
+assert_grep 'skip qa-rooms-e2e: deployment hook did not report a result' "$sixth_report"
+assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'missing completion receipt cannot advance the range'
+
 # With normal service deployments enabled, the service hook is the owner and the preview reports the deliberate skip.
+# Manual replay of a previously checked SHA must not display its previous hook receipt.
+rm -- "$sixth_report"
 hook_calls=$(grep -c '^hook ' "$OGM_TEST_CALLS")
 OGM_PREVIEW_ONLY=0 OGM_TEST_SERVED=$sixth "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
 assert_eq "$hook_calls" "$(grep -c '^hook ' "$OGM_TEST_CALLS")" 'normal deploys must not repeat the service hook'
 assert_grep '- skipped post-deploy: service deployment hook owns these checks' "$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md"
+assert_grep 'skip qa-phone-performance: service deployment hook owns these checks' "$sixth_report"
+assert_not_grep 'exit=0 qa-phone-performance' "$sixth_report"
 [[ ! -e $OGM_QA_ROOT/mvp/last-hook-sha ]] || fail 'normal mode must clear the preview-only hook baseline'
 # A preview that serves nothing is a failed deploy, reported and filed, not a superseded one.
 other=$(printf 'c%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
 if OGM_TEST_SERVED= "$mvp" "$other" --repo "$checkout" > "$scratch/down.out"; then fail 'an unreachable preview must fail'; fi
 assert_grep '- fail preview: the preview did not serve /ogm-build.json' "$OGM_QA_ROOT/mvp/${other:0:12}/report.md"
+assert_grep 'skip qa-test-games: preview unavailable' "$OGM_QA_ROOT/mvp/${other:0:12}/report.md"
 assert_grep 'gh issue create --title MVP preview check fails: preview' "$OGM_TEST_CALLS"
 assert_not_grep 'session' "$OGM_TEST_CALLS"
 

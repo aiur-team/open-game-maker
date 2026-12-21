@@ -10,8 +10,7 @@
 # Every deploy also checks the QA account's Activity, Resources and review screens, and that paid APIs stay refused
 # to games while the admin setting is off (ops/bin/ogm-qa-paid-apis), and that an admin's game lists hold no test game
 # (ops/bin/ogm-qa-test-games).
-# The host's auto-update calls it right after a successful deploy with the commits it
-# deployed from and to.
+# Auto-update supplies the successful deploy's base and head commits.
 #
 # usage: ogm-qa-review-hook <have> <want> [--daily|--web|--preview] [--repo <checkout>] [--attention <file>]
 #        ogm-qa-review-hook --game-publish <slug> <build-id> [--api <url>] [--repo <checkout>] [--attention <file>]
@@ -424,7 +423,7 @@ for kind in "${runs[@]}"; do
       play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --repo "$repo")
       if ((preview)); then
         play+=(--exclude-game blobs --exclude-game goblin-cellar)
-        printf 'Blobs and Goblin Cellar: played by the MVP role matrix\n' >> "$log"
+        printf 'Blobs and Goblin Cellar: see their MVP role matrix results\n' >> "$log"
       fi
       [[ -z $attention ]] || play+=(--attention "$attention")
       timeout --kill-after=30 "$limit" "${play[@]}" >> "$log" 2>&1
@@ -458,6 +457,11 @@ for kind in "${runs[@]}"; do
       fi
     fi
   fi
+  if ((preview && session_rc == 0)) && ! preview_current; then
+    skip_check "$kind" 'preview changed during check'
+    preview_incomplete=1; worst=1
+    continue
+  fi
   if [[ $kind == game-play ]] && ((rc == 75 && session_rc == 0)); then
     worst=1
     [[ -n $attention ]] && ! only_inconclusive "$log" && printf '%s qa-game-play incomplete on %s: check/host problem, not a game failure (exit 75): %s\n' "$(date -u +%FT%TZ)" "$sha" "$log" >> "$attention"
@@ -470,10 +474,6 @@ for kind in "${runs[@]}"; do
     if ((session_rc != 0)); then
       skip_check "$kind" "QA session failed (exit $session_rc)"
       preview_incomplete=1
-    elif ! preview_current; then
-      skip_check "$kind" 'preview changed during check'
-      preview_incomplete=1
-      worst=1
     elif [[ $kind == paid-apis && $rc == 0 ]] && grep -Fxq 'paid APIs during gameplay are on: nothing to refuse' "$log"; then
       skip_check "$kind" 'paid APIs during gameplay are on'
     else

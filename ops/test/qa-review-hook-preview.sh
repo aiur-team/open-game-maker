@@ -27,6 +27,9 @@ cat > "$scratch/check" <<'CHECK'
 [[ ${OGM_QA_APP_ORIGIN:-} == https://preview.example.test && ! ${OGM_QA_ALLOW_PUBLIC+x} && ! ${OGM_APP_ORIGIN+x} ]] || exit 98
 name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$OGM_TEST_CALLS"
+if [[ $name == phone && -n ${OGM_TEST_REPLACE_PREVIEW:-} ]]; then
+  printf '%s\n' "$OGM_TEST_REPLACE_PREVIEW" > "$OGM_TEST_PREVIEW_FILE"
+fi
 [[ $name != session ]] || exit "${OGM_TEST_SESSION_RC:-0}"
 [[ $name != phone ]] || exit "${OGM_TEST_PHONE_RC:-0}"
 [[ $name != paid || ${OGM_TEST_PAID_ENABLED:-0} != 1 ]] || echo "paid APIs during gameplay are on: nothing to refuse"
@@ -38,7 +41,9 @@ done
 cat > "$scratch/curl" <<'CURL'
 #!/usr/bin/env bash
 [[ ${!#} == 'https://preview.example.test/ogm-build.json' ]] || exit 98
-printf '{"sha":"%s"}\n' "$OGM_TEST_PREVIEW_SHA"
+served=$OGM_TEST_PREVIEW_SHA
+[[ -z ${OGM_TEST_PREVIEW_FILE:-} || ! -f $OGM_TEST_PREVIEW_FILE ]] || IFS= read -r served < "$OGM_TEST_PREVIEW_FILE"
+printf '{"sha":"%s"}\n' "$served"
 CURL
 chmod +x "$scratch/curl"
 export PATH=$scratch:$PATH OGM_TEST_CALLS=$scratch/calls OGM_QA_ROOT=$scratch/state OGM_ENV_DIR=$scratch/env
@@ -119,6 +124,16 @@ for name in phone-performance paid-apis app-routes test-games catalogue-check; d
 done
 assert_not_grep 'complete qa-preview-hook' "$scratch/out"
 
+# A check that fails on a changed preview is skipped, without an alert blaming its old SHA.
+: > "$attention"
+rc=0
+OGM_TEST_PHONE_RC=2 OGM_TEST_PREVIEW_FILE=$scratch/served OGM_TEST_REPLACE_PREVIEW=$base \
+  run "$base" "$head" || rc=$?
+assert_eq 1 "$rc" 'replacement makes the hook incomplete'
+assert_grep 'skip qa-phone-performance: preview changed during check' "$scratch/out"
+assert_not_grep 'complete qa-preview-hook' "$scratch/out"
+[[ ! -s $attention ]] || fail 'stale check sent a failure alert'
+
 # A newer preview or a public-only origin must not be used to run the checks.
 : > "$OGM_TEST_CALLS"
 rc=0
@@ -127,9 +142,14 @@ assert_eq 1 "$rc" 'superseded preview reports incomplete'
 assert_grep 'skip qa-paid-apis: preview' "$scratch/out"
 assert_not_grep 'complete qa-preview-hook' "$scratch/out"
 [[ ! -s $OGM_TEST_CALLS ]] || fail 'checks ran for the wrong preview'
-rc=0
-printf 'OGM_WEB_PREVIEW_ORIGIN=https://example.netlify.app\n' > "$OGM_ENV_DIR/web.env"
-run "$base" "$head" || rc=$?
-assert_eq 1 "$rc" 'public override cannot bypass preview mode'
+for public in https://example.netlify.app https://example.netlify.app. https://public.example.test:8444; do
+  rc=0
+  printf 'OGM_WEB_PREVIEW_ORIGIN=%s\nOGM_PUBLIC_APP_ORIGIN=https://public.example.test\n' "$public" > "$OGM_ENV_DIR/web.env"
+  "$repo/ops/bin/ogm-qa-origin" --preview > /dev/null 2>&1 || rc=$?
+  assert_eq 65 "$rc" 'public origin refused before network access'
+  rc=0
+  run "$base" "$head" || rc=$?
+  assert_eq 1 "$rc" 'public override cannot bypass preview mode'
+done
 [[ ! -s $OGM_TEST_CALLS ]] || fail 'checks ran against a public origin'
 echo 'qa-review-hook-preview: ok'
