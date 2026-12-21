@@ -22,8 +22,8 @@ export function writeVoiceReport(path: string, evidence: Record<string, unknown>
   return write;
 }
 
-export async function openVoiceRecording(browser: Browser, out: string, webkit: boolean) {
-  const clip = join(out, 'voice-e2e.webm');
+export async function openVoiceRecording(browser: Browser, out: string, webkit: boolean, clipName = 'voice-e2e.webm') {
+  const clip = join(out, clipName);
   await rm(clip, { force: true });
   const dir = await mkdtemp(join(out, '.voice-video-'));
   try {

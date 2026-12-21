@@ -9,12 +9,15 @@ import { TicketConversationBody } from './TicketConversationBody';
 import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
 
+export type TicketTaskDetails = (titleId: string, onCloseDetails?: () => void) => ReactNode;
+
 export function TicketConversation({
   ticket,
   creatorId,
   showArtifacts = false,
   initialTab = 'chat',
   reviewVoice,
+  modal,
   onClose,
 }: {
   ticket: ConversationTarget;
@@ -22,6 +25,8 @@ export function TicketConversation({
   showArtifacts?: boolean;
   initialTab?: 'chat' | 'reviews';
   reviewVoice?: ReactNode;
+  /** Activity's ticket details, revealed through the review screen's existing task row. */
+  modal?: TicketTaskDetails;
   onClose(): void;
 }) {
   const [openTab, setTab] = useState<'chat' | 'ticket' | 'reviews'>(
@@ -38,10 +43,24 @@ export function TicketConversation({
         title={ticket.title}
         className={`conversation-dialog ticket-conversation-dialog ticket-chat${'source' in ticket ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
         backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
+        closeOnBackdrop={desktop}
         onClose={onClose}
         renderHeading={(_heading, id) => (
           <TicketConversationBody
-            {...{ ticket, creatorId, showArtifacts, reviewVoice, onClose, desktop, tab, setTab, layout, data, id }}
+            {...{
+              ticket,
+              creatorId,
+              showArtifacts,
+              reviewVoice,
+              modal,
+              onClose,
+              desktop,
+              tab,
+              setTab,
+              layout,
+              data,
+              id,
+            }}
           />
         )}
       />

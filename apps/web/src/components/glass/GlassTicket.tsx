@@ -40,6 +40,7 @@ export function GlassTicketWindowHeader({
   copied,
   onCopy,
   onClose,
+  closeLabel = 'Close',
 }: {
   titleId?: string;
   ticket: string;
@@ -53,6 +54,7 @@ export function GlassTicketWindowHeader({
   copied: boolean;
   onCopy(): void;
   onClose(): void;
+  closeLabel?: string;
 }) {
   return (
     <header className="tkm-h">
@@ -105,7 +107,7 @@ export function GlassTicketWindowHeader({
                 </>,
               )}
         </button>
-        <button className="orb" type="button" aria-label="Close" onClick={onClose}>
+        <button className="orb" type="button" aria-label={closeLabel} onClick={onClose}>
           {stroke(20, 2.2, <path d="M6 6l12 12M18 6 6 18" />)}
         </button>
       </div>

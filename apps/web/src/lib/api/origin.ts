@@ -26,6 +26,12 @@ export const assetOrigin = configuredOrigin(import.meta.env?.VITE_ASSET_ORIGIN, 
 /** Hashed game blobs are read here before the NUC (#3307). Must end in `/`; unset, every byte comes from the NUC. */
 export const assetCdnRoot = configuredRoot(import.meta.env?.VITE_ASSET_CDN_ROOT);
 
+/** Prod: published game frames load from this CDN games origin with an API play token (#3324). Unset: the NUC. */
+const gamesCdnOrigin = configuredOrigin(import.meta.env?.VITE_GAMES_CDN_ORIGIN, 'VITE_GAMES_CDN_ORIGIN') || undefined;
+
+/** What the authenticated frame reads from the CDN. */
+export const frameCdn = { assetCdnRoot, gamesCdnOrigin };
+
 function configuredRoot(raw: string | undefined): string | undefined {
   const value = raw?.trim();
   if (!value) return undefined;

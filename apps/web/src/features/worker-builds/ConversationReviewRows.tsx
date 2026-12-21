@@ -61,6 +61,7 @@ export function DecisionRow({
   title,
   choice,
   facts = [],
+  note,
   at,
   image,
   rowKey,
@@ -68,11 +69,14 @@ export function DecisionRow({
   onToggle,
   inList,
   round,
+  roundNumber = round?.round,
   ledgerEntry,
 }: {
   title: string;
   choice?: string;
   facts?: (string | undefined | false)[];
+  note?: string;
+  roundNumber?: number;
   at?: string;
   image?: string;
   rowKey?: string;
@@ -99,7 +103,7 @@ export function DecisionRow({
         rowKey={rowKey}
         choice={choice}
         image={image}
-        note={facts.filter(Boolean).join(' · ')}
+        note={note ?? facts.filter(Boolean).join(' · ')}
         round={round}
         entry={ledgerEntry}
         inList={inList}
@@ -123,7 +127,7 @@ export function DecisionRow({
             badge?.label
           )
         }
-        age={[round?.round ? `Round ${round.round}` : undefined, reviewAge(at)].filter(Boolean).join(' · ')}
+        age={[roundNumber ? `Round ${roundNumber}` : undefined, reviewAge(at)].filter(Boolean).join(' · ')}
         openLabel={`Open request: ${title}${badge ? `, ${badge.icon === 'up' ? 'Thumbs up' : badge.label}` : ''}`}
         onOpen={onToggle}
       />
@@ -292,6 +296,7 @@ function ConversationReviewRow({
     const { item } = entry;
     const saved = item.saved;
     const round = historyRound(rounds, item, saved);
+    const roundNumber = round?.round ?? saved?.command.review_number;
     const said = messages.some(({ decision }) => item.id === `answer:${decision?.id}`);
     // ponytail: "You" is any answer on the creator's side, as the chat bubbles read; the ledger stores no name.
     const ledgerEntry = ledgerEntries.find(({ id }) => item.id === `answer:${id}`);
@@ -331,11 +336,13 @@ function ConversationReviewRow({
         title={item.title}
         choice={item.choice && choiceLabel(item.choice)}
         facts={[
-          round?.round ? `Round ${round.round}` : undefined,
+          roundNumber ? `Round ${roundNumber}` : undefined,
           'You',
-          !said && item.summary,
+          !toggle && !said && item.summary,
           saved?.review?.pendingMessage,
         ]}
+        note={item.summary}
+        roundNumber={roundNumber}
         at={item.at}
         round={round}
         ledgerEntry={ledgerEntry}

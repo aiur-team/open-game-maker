@@ -56,6 +56,45 @@ it('opens as a library dialog sheet', () => {
   expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
+// Activity.dc.html lines 258-290: on desktop Activity the ticket opens as the full modal, its header and side column
+// around the same chat, with no phone header or Messages/Ticket switch.
+it('lays the chat out inside the Activity ticket modal when one is given', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ messages: [{ text: 'Placing tree clusters', id: 'm1' }] }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+    ),
+  );
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }}
+        modal={(titleId) => (
+          <>
+            <h2 id={titleId}>#41 Forest road</h2>
+            <aside aria-label="Ticket details" />
+          </>
+        )}
+        onClose={onClose}
+      />
+    </QueryClientProvider>,
+  );
+  const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
+  expect(dialog).toHaveClass('activity-ticket-modal');
+  expect(dialog).not.toHaveClass('ticket-conversation-dialog');
+  expect(within(dialog).getByRole('complementary', { name: 'Ticket details' })).toBeInTheDocument();
+  expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
+  expect(dialog.querySelector('aiur-composer')).not.toBeNull();
+  expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('group', { name: 'Conversation' })).not.toBeInTheDocument();
+  fireEvent.click(document.querySelector('.activity-ticket-scrim')!);
+  expect(onClose).toHaveBeenCalled();
+});
+
 const composer = async () => {
   const element = document.querySelector('aiur-composer') as ComposerElement;
   await waitFor(() => expect(element.onSend).toBeTypeOf('function'), { timeout: 30000 });

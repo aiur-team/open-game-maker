@@ -5,6 +5,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
   { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
   {
+    name: 'OGM_LISTEN_HOST',
+    unit: 'shared',
+    kind: 'string',
+    doc: 'address the api and rooms listen on (default 127.0.0.1; containers set :: for private networking)',
+  },
+  {
     name: 'OGM_API_ROLE',
     unit: 'api',
     kind: 'string',
@@ -16,6 +22,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     prod: true,
     doc: 'bearer token for studio to prod game promotion (unset: promotion is off)',
+  },
+  {
+    name: 'OGM_PROD_API_URL',
+    unit: 'api',
+    kind: 'url',
+    doc: 'the prod API base URL the studio calls (unset: no promotion or sync)',
   },
   { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
   {
@@ -49,5 +61,18 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     unit: 'api',
     kind: 'path',
     doc: "the worker launcher's per-ticket run log folder, read for task chat history (unset: none)",
+  },
+  {
+    name: 'OGM_IDENTITY_SOURCE',
+    unit: 'api',
+    kind: 'string',
+    doc: 'prod: the studio pulls accounts and grants from prod and refuses local writes to them (unset: local)',
+  },
+  {
+    name: 'OGM_PLAY_TOKEN_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'HMAC key (32+ bytes) for CDN play tokens; the games Worker holds the same value as PLAY_TOKEN_SECRET',
   },
 ];

@@ -1,7 +1,27 @@
 import { schema, type Db } from '@ogm/db';
-import { and, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, ne, not, or, sql } from 'drizzle-orm';
 
 import { SLOT_STATES } from './state.js';
+
+/** Test-game planner children are filed for QA evidence but never admitted to the build queue. */
+function qaPlannerChild(db: Db) {
+  return exists(
+    db
+      .select({ id: schema.games.id })
+      .from(schema.games)
+      .where(
+        and(
+          eq(schema.games.id, schema.jobs.gameId),
+          eq(schema.games.test, true),
+          sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
+        ),
+      ),
+  );
+}
+
+export function runnableQueue(db: Db) {
+  return and(eq(schema.jobs.state, 'queued'), not(qaPlannerChild(db)));
+}
 
 // A budget release does not prove every ticket in a job has stopped.
 export function hasUnfinishedTickets(db: Db) {
@@ -18,7 +38,10 @@ export function hasUnfinishedTickets(db: Db) {
 }
 
 export function jobHasOutstandingWork(db: Db) {
-  return or(and(inArray(schema.jobs.state, SLOT_STATES), isNull(schema.jobs.releasedAt)), hasUnfinishedTickets(db));
+  return and(
+    or(ne(schema.jobs.state, 'queued'), not(qaPlannerChild(db))),
+    or(and(inArray(schema.jobs.state, SLOT_STATES), isNull(schema.jobs.releasedAt)), hasUnfinishedTickets(db)),
+  );
 }
 
 // Called inside the admission transaction, so concurrent requests cannot both claim a creator's slot.

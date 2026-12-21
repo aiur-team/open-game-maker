@@ -45,7 +45,7 @@ export function statusTone(entry: ActivityEntry) {
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
 }
 
-function ActivityStatus({ entry }: { entry: ActivityEntry }) {
+export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
 }
 

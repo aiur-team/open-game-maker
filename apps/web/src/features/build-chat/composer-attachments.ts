@@ -8,8 +8,11 @@ function assignFiles(picker: HTMLInputElement, files: readonly File[]) {
   picker.files = transfer.files;
 }
 
-/** Restore the original files through the vendor's normal attachment adapter once the composer is unlocked. */
+const restoring = new WeakSet<AiurComposer>();
+
+/** Restore the original files through the vendor's normal attachment adapter, even during confirmation. */
 export function restoreComposerDraft(element: AiurComposer, text: string, attachments: ComposerAttachment[]) {
+  element.clear();
   element.value = text;
   if (!attachments.length) return;
   const picker = element.shadowRoot?.querySelector<HTMLInputElement>('input[type="file"]');
@@ -26,9 +29,11 @@ export function restoreComposerDraft(element: AiurComposer, text: string, attach
   const adapters = element.adapters;
   let index = 0;
   element.adapters = { ...adapters, upload: async () => originals[index++]!.attachment };
+  restoring.add(element);
   try {
     picker.dispatchEvent(new Event('change', { bubbles: true }));
   } finally {
+    restoring.delete(element);
     element.adapters = adapters;
   }
 }
@@ -41,7 +46,7 @@ export function bindComposerAttachments(element: AiurComposer, input: HTMLTextAr
       .filter((file) => file.size > 0 && attachmentType(file))
       .slice(0, Math.max(0, MAX_CHAT_ATTACHMENTS - element.attachments.length));
   const select = (event: Event) => {
-    if (element.disabled) {
+    if (element.disabled && !restoring.has(element)) {
       event.stopImmediatePropagation();
       picker.value = '';
       return;

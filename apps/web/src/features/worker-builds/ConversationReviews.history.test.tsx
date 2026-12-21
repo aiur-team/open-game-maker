@@ -88,7 +88,7 @@ it('opens each historical decision version with its own image even when the vote
         media: { ...option.media!, url: `/version-${version}.png` },
       })),
     },
-    review: { likes: ['a'], dislikes: [], optionId: 'a', choice: 'Picked First' },
+    review: { likes: ['a'], dislikes: [], optionId: 'a', choice: 'Picked First', notes: 'Keep the lighting' },
     at: `2026-01-0${version}T00:00:00Z`,
     previousLedgerIds: version === 1 ? [] : ['answer-1'],
   }));
@@ -105,7 +105,7 @@ it('opens each historical decision version with its own image even when the vote
     option_id: 'a',
     likes: [{ option_id: 'a', label: 'First' }],
     dislikes: [],
-    notes: null,
+    notes: 'Keep the lighting',
     at,
   }));
   installResponses({ reviews: ledger });
@@ -118,11 +118,13 @@ it('opens each historical decision version with its own image even when the vote
   await waitFor(() => expect(client.getQueryState(['game-review-ledger', 'owner', 'g'])?.status).toBe('success'));
   const old = await screen.findByRole('button', { name: /^Direction 1/ });
   expect(old.querySelector('img')).toHaveAttribute('src', '/version-1.png');
+  expect(old).not.toHaveTextContent('Keep the lighting');
   fireEvent.click(old);
   expect((await screen.findByRole('article', { name: 'Direction 1' })).querySelector('img')).toHaveAttribute(
     'src',
     '/version-1.png',
   );
+  expect(screen.getByRole('article', { name: 'Direction 1' })).toHaveTextContent('Keep the lighting');
 });
 
 it.each([false, true])(

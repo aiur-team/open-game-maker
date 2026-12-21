@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import type { VoiceTarget } from '@ogm/contracts';
+import { useState } from 'react';
 import { api, ApiError } from '../../lib/api/client';
 import type { TicketDetailView } from './TicketDetail';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketSend } from './useTicketSend';
 import { useTicketChatHeader } from './useTicketChatHeader';
+import { useTicketDictationTarget } from './useTicketDictationTarget';
 import { blobUrl } from '../../lib/blob-url';
 import type { ConversationTarget } from './review-conversation-target';
 
@@ -19,8 +19,7 @@ export function useTicketConversationData(
   const queryClient = useQueryClient();
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
   const gameId = 'source' in ticket ? 'core' : ticket.gameId;
-  const daemon = 'source' in ticket ? ticket.daemon : undefined;
-  const dictationTarget = useTicketDictation(creatorId, gameId, ticket.ticket, daemon);
+  const dictationTarget = useTicketDictationTarget(ticket, creatorId);
   const voiceTarget = reviewVoice == null ? dictationTarget : undefined;
   const path =
     'source' in ticket
@@ -100,21 +99,4 @@ export function useTicketConversationData(
     resend,
     showConversationError,
   };
-}
-
-function useTicketDictation(creatorId: string | undefined, gameId: string, ticket: string, daemon?: 'pc') {
-  // Two-way voice with this ticket (#2275): the composer's voice switch talks about it and sends what is agreed.
-  return useMemo<VoiceTarget | undefined>(
-    () =>
-      creatorId
-        ? {
-            kind: 'ticket',
-            game_id: gameId,
-            ticket,
-            ...(daemon ? { daemon } : {}),
-            creator_id: creatorId,
-          }
-        : undefined,
-    [creatorId, daemon, gameId, ticket],
-  );
 }

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 
 import { GlassOrb, GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
 import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
+import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { Icon } from '../../components/Icon';
 import './ticket-chat.css';
 
@@ -19,6 +20,7 @@ export function TicketChatHeader({
   conversationSlot = false,
   issueUrl,
   requestsElsewhere,
+  backLabel = 'Back',
   onBack,
 }: {
   title: string;
@@ -31,6 +33,7 @@ export function TicketChatHeader({
   conversationSlot?: boolean;
   issueUrl?: string;
   requestsElsewhere?: number;
+  backLabel?: string;
   onBack(): void;
 }) {
   const issue = issueUrl && /^https?:\/\//iu.test(issueUrl) ? issueUrl : undefined;
@@ -40,8 +43,8 @@ export function TicketChatHeader({
       data-image={image ? '' : undefined}
       style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
     >
-      <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={onBack}>
-        <Icon name="caretLeft" />
+      <GlassOrb size="sm" className="orb sm" aria-label={backLabel} onClick={onBack}>
+        {requestsElsewhere === undefined ? <Icon name="caretLeft" /> : <ReviewGlyph name="back" />}
       </GlassOrb>
       <div className="ticket-chat-title ticket-title request-card">
         <div className="wk-t">

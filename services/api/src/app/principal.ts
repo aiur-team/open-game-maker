@@ -91,6 +91,7 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         (c.req.path === '/api/v1/artifacts/access' ||
           c.req.path === '/api/v1/artifacts/frame-bindings' ||
           c.req.path === '/api/v1/artifacts/frame-bindings/renew' ||
+          /^\/api\/v1\/games\/[^/]+\/play-token$/u.test(c.req.path) ||
           (deps.config.allowLegacyFrameAssets === true && c.req.path === '/api/v1/artifacts/grant'));
       // Catalogue browse uses a POST body for its read-only filters.
       const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';

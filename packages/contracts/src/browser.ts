@@ -15,6 +15,7 @@ export { BoundaryVerdict, CommitOp, CommitResult } from './commit.js';
 export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';
+export * from './controller.js';
 export * from './assets.js';
 export * from './credits.js';
 export type { InputFrame, Phase } from './room.js';

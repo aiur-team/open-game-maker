@@ -1,0 +1,84 @@
+/* Activity.dc.html's task details, revealed in the review-everywhere ticket's existing side column. */
+.activity-ticket-details {
+  min-width: 0;
+}
+.activity-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 14px 14px;
+  border-bottom: 1px solid var(--ogm-ink-rule);
+}
+
+.activity-ticket-head > .ogm-work-card.activity-ticket-thumb {
+  flex: none;
+  width: 104px;
+  height: 60px;
+  border-radius: 14px;
+}
+
+.activity-ticket-title {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+}
+
+.activity-ticket-title h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+  font: 600 calc(24px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-ticket-title h2 > span {
+  margin-right: 8px;
+  color: var(--ogm-ink-muted);
+  font-size: calc(18px * var(--ogm-text-scale, 1));
+}
+
+.activity-ticket-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-body);
+}
+
+.activity-ticket-meta > .activity-number {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+.activity-ticket-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-ticket-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.activity-ticket-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* The ticket's stages and timeline stand where the board lists its work phases (Activity.dc.html line 274). */
+.activity-ticket-details .activity-ticket-side > .ticket-workflow {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}

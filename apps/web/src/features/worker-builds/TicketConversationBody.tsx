@@ -12,6 +12,7 @@ import { GlassStatus, GlassWorkCard } from '../../components/glass';
 import { GlassReviewDesktopHeading } from '../../components/glass/GlassReviewThread';
 import { useTicketReviewHeader } from './useTicketReviewHeader';
 import type { ConversationTarget } from './review-conversation-target';
+import type { TicketTaskDetails } from './TicketConversation';
 
 function TicketTabTask({
   title,
@@ -47,6 +48,7 @@ export function TicketConversationBody({
   creatorId,
   showArtifacts,
   reviewVoice,
+  modal,
   onClose,
   desktop,
   tab,
@@ -59,6 +61,7 @@ export function TicketConversationBody({
   creatorId?: string;
   showArtifacts: boolean;
   reviewVoice?: ReactNode;
+  modal?: TicketTaskDetails;
   onClose(): void;
   desktop: boolean;
   tab: 'chat' | 'ticket' | 'reviews';
@@ -148,8 +151,10 @@ export function TicketConversationBody({
               header={header}
               onSelect={() => setShowDetails((current) => !current)}
             />
-            <div ref={layout.setList} />
-            {showDetails && game && (
+            {showDetails && modal && (
+              <div className="activity-ticket-details">{modal(id + '-task', () => setShowDetails(false))}</div>
+            )}
+            {showDetails && !modal && game && (
               <TicketHeading
                 ticket={ticket}
                 titleId={id + '-task'}
@@ -158,11 +163,13 @@ export function TicketConversationBody({
                 image={latestImage}
                 desktop
                 onClose={() => setShowDetails(false)}
+                closeLabel="Close ticket details"
               />
             )}
-            {showDetails && (
+            {showDetails && !modal && (
               <TicketWindowSide gameId={ticket.gameId} ticket={ticket.ticket} creatorId={creatorId} header={header} />
             )}
+            <div ref={layout.setList} />
           </aside>
         )}
         {!desktop && tab !== 'chat' && !('source' in ticket) && (
@@ -173,7 +180,6 @@ export function TicketConversationBody({
               header={header}
               onSelect={() => setShowDetails((current) => !current)}
             />
-            <div ref={layout.setList} />
             {showConversationError && <p role="alert">Could not load this conversation.</p>}
             {tab === 'ticket' && showDetails && game && (
               <TicketHeading
@@ -184,6 +190,7 @@ export function TicketConversationBody({
                 image={latestImage}
                 desktop={false}
                 onClose={() => setShowDetails(false)}
+                closeLabel="Close ticket details"
               />
             )}
             {tab === 'ticket' && showDetails && (
@@ -194,6 +201,7 @@ export function TicketConversationBody({
                 activity={showArtifacts}
               />
             )}
+            <div ref={layout.setList} />
             {showArtifacts &&
               tab === 'reviews' &&
               canReadReviews &&

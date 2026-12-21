@@ -8,6 +8,7 @@ import type { GameRow } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
 import { backgroundFile } from './backgrounds.js';
+import { storedLogoProvenance } from './logo-provenance.js';
 import { findRequest, logoMeta, settleLogoOptions, type LogoRequest } from './logos.js';
 
 const table = schema.newGameLogoRequests;
@@ -44,8 +45,12 @@ export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, L
 function readyGameLogo(request: LogoRequest | undefined, index: number) {
   const generated = request?.generated;
   const hash = generated?.hashes[index];
-  if (request && generated && hash)
-    return { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source };
+  if (request && generated && hash) {
+    const provenance = storedLogoProvenance(generated.provenance?.[index]);
+    // Only a receipt for exactly the selected bytes is carried; another option's or a stale one is dropped.
+    const carried = provenance?.receipt.output.blob === hash ? { provenance } : {};
+    return { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source, ...carried };
+  }
 }
 
 export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {

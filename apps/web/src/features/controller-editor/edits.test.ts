@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { isFloating, rekey, remap, setControls, setFloating, setIcon, setTap } from './edits';
 import type { ControlSet } from './presets';
 
-const DEFAULT = { size: 100, offset: { x: 0, y: 0 } };
 const set: ControlSet = {
   layout: 'two-stick',
   stick: 'move',
@@ -41,12 +40,13 @@ describe('controller edits', () => {
     expect(setTap(set, 'block').secondStickTap).toBe('block');
   });
 
-  it('keeps a control’s move and size when it is remapped to another action', () => {
-    const moved = { size: 140, offset: { x: 4, y: 0 } };
-    expect(rekey({ 'button:block': moved, 'stick:move': DEFAULT }, 'button:block', 'button:use')).toEqual({
-      'stick:move': DEFAULT,
-      'button:use': moved,
+  it('keeps a control’s place in both orientations when it is remapped to another action', () => {
+    const moved = { x: 0.5, y: 0.2, size: 1.4 };
+    const layout = { version: 1 as const, portrait: { 'button:block': moved, 'stick:move': { x: 0.2, y: 0.8 } } };
+    expect(rekey(layout, 'button:block', 'button:use')).toEqual({
+      version: 1,
+      portrait: { 'stick:move': { x: 0.2, y: 0.8 }, 'button:use': moved },
     });
-    expect(rekey({ 'stick:move': DEFAULT }, 'button:block', 'button:use')).toEqual({ 'stick:move': DEFAULT });
+    expect(rekey({ version: 1 }, 'button:block', 'button:use')).toEqual({ version: 1 });
   });
 });

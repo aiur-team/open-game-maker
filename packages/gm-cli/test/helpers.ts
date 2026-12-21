@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { run, type RunOptions } from '../src/cli.js';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 
+export { blenderOptIn } from './blender-opt-in.js';
+
 const FIXTURE = fileURLToPath(new URL('../../asset-cards/test/fixtures/library', import.meta.url));
 
 export function tempDir(prefix = 'gm-cli-'): string {

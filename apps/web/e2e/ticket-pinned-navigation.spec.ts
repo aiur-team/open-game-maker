@@ -51,6 +51,15 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await expect(dialog.getByText('Ticket message 19')).toBeVisible();
   await log.evaluate((el) => (el.scrollTop = 180));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  if (info.project.name === 'desktop') {
+    // Desktop opens the Activity ticket modal (Activity.dc.html lines 258-290): the thread sits under its header, and
+    // the ticket's own details stand in the side column instead of behind a Messages/Ticket switch.
+    await expectBelow(log, dialog.locator('.activity-ticket-head'));
+    await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    return;
+  }
   // PR 3149 board: the thread starts under the header and the Messages/Ticket switch, so nothing scrolls behind them.
   await expectBelow(log, desktop ? header : dialog.locator('.ticket-chat-tabs'));
   if (!desktop) {

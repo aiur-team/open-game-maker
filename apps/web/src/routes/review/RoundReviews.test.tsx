@@ -263,6 +263,25 @@ it('reports that the agent was sent the verdict only after the reconciler confir
   ).toBeVisible();
 });
 
+// #3326: a thumbs-up on a creator edit promotes it; the card follows the promotion to Live.
+it('shows the promotion an approval started', async () => {
+  send.mockImplementation(async (path: string) =>
+    path.endsWith('/promotion')
+      ? { promotion: { step: 'live' } }
+      : path.endsWith('/status')
+        ? { status: 'sent' }
+        : { status: 'answered' },
+  );
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect(await screen.findByText('Saved · sent to agent · Live')).toBeVisible();
+});
+
 it('builds the note, Re-review and verdicts from the UI library', () => {
   render(
     <MemoryRouter>

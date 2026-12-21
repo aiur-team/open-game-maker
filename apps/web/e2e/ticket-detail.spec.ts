@@ -195,9 +195,10 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
   if (isMobile) await conversation.getByRole('button', { name: 'Ticket' }).click();
-  if (isMobile) await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
+  await conversation.getByRole('button', { name: /^Forest backdrop/ }).click();
+  await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Reviews' })).toHaveCount(0);
-  await conversation.getByRole('button', { name: /^(Back|Close)$/ }).click();
+  await conversation.getByRole('button', { name: isMobile ? 'Back' : 'Close', exact: true }).click();
   await expect(timeline).toHaveAttribute('aria-pressed', 'true');
   await buildOrder.click();
   await expect(buildOrder).toHaveAttribute('aria-pressed', 'true');
@@ -213,7 +214,7 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   );
   await buildOrderTicket.click();
   await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: /^(Back|Close)$/ }).click();
+  await conversation.getByRole('button', { name: isMobile ? 'Back' : 'Close', exact: true }).click();
   await list.click();
   await scope.selectOption('all');
   await expect(list).toHaveAttribute('aria-pressed', 'true');

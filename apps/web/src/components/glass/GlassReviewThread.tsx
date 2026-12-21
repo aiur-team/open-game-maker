@@ -124,8 +124,8 @@ export function GlassReviewMenuLink({ count, compact = false }: { count: number;
     >
       <svg
         viewBox="0 0 24 24"
-        width={compact ? 18 : 22}
-        height={compact ? 18 : 22}
+        width={22}
+        height={22}
         fill="none"
         stroke="currentColor"
         strokeWidth="2"

@@ -76,12 +76,20 @@ export function emailSignInPlugins(deps: {
         body: { email, type: 'sign-in' },
         context: ctx.context,
       });
+      const inline = Boolean(ctx.headers?.get('x-ogm-expected-user-id'));
       try {
         await mail.send({
           to: email,
-          subject: 'Your Open Game Maker sign-in link',
-          text: `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n\nOr enter this code on the sign-in screen: ${code}\n`,
+          subject: inline ? 'Your Open Game Maker confirmation code' : 'Your Open Game Maker sign-in link',
+          text: inline
+            ? `Enter this code in your Open Game Maker chat to confirm your sign-in: ${code}\n\nIt works once, for 15 minutes.\n`
+            : `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n\nOr enter this code on the sign-in screen: ${code}\n`,
         });
+        // A chat confirmation only needs the mailed code. Discard the unused magic-link credential.
+        if (inline)
+          db.delete(schema.verification)
+            .where(eq(schema.verification.identifier, `magic-link:${token}`))
+            .run();
       } catch {
         // Only this request's link and code: another request for the same address may have been delivered.
         const { identifier, value } = schema.verification;

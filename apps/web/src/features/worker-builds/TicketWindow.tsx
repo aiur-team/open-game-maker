@@ -39,6 +39,7 @@ function TicketWindowHeader({
   header,
   image,
   onClose,
+  closeLabel,
 }: {
   gameId: string;
   ticket: string;
@@ -48,6 +49,7 @@ function TicketWindowHeader({
   header: Header;
   image?: string;
   onClose(): void;
+  closeLabel?: string;
 }) {
   const { item } = useTicketOrder(gameId, ticket, creatorId);
   const [copied, setCopied] = useState(false);
@@ -80,6 +82,7 @@ function TicketWindowHeader({
           .catch(() => {})
       }
       onClose={onClose}
+      closeLabel={closeLabel}
     />
   );
 }
@@ -93,6 +96,7 @@ export function TicketHeading({
   image,
   desktop,
   onClose,
+  closeLabel,
 }: {
   ticket: ConversationTarget;
   titleId: string;
@@ -101,6 +105,7 @@ export function TicketHeading({
   image?: string;
   desktop: boolean;
   onClose(): void;
+  closeLabel?: string;
 }) {
   const shared = { title: ticket.title, titleId, image };
   if (desktop && !('source' in ticket))
@@ -112,6 +117,7 @@ export function TicketHeading({
         creatorId={creatorId}
         header={header}
         onClose={onClose}
+        closeLabel={closeLabel}
       />
     );
   return (
@@ -121,6 +127,7 @@ export function TicketHeading({
       conversationUrl={'source' in ticket ? undefined : `/g/${encodeURIComponent(ticket.gameId)}?mode=edit`}
       issueUrl={header.issueUrl}
       onBack={onClose}
+      backLabel={closeLabel}
     />
   );
 }
