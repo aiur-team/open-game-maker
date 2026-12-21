@@ -27,7 +27,8 @@ import {
 } from './options';
 import { useNewGameAssetChoices } from './useNewGameAssetChoices';
 import { useNewGameFinish } from './useNewGameFinish';
-import { TalkStep } from './TalkStep';
+import { TalkStep, talkScopeChoices } from './TalkStep';
+import { WizardScopeSession } from '../../features/scope-chat';
 import { NewGameAssetStep } from './NewGameAssetStep';
 import './new-wizard-header.css';
 
@@ -156,15 +157,20 @@ export function NewGameScreen({
     else go(STEP_ORDER[stepIndex - 1]!);
   };
 
+  const activeScopeChoices =
+    step === 'talk' ? talkScopeChoices(choices, camera, fonts, logo.confirmed?.title, assets.preferences) : undefined;
+
   if (step === 'logo') {
     return (
-      <LogoStep
-        model={logo}
-        step={stepIndex + 1}
-        total={STEP_ORDER.length}
-        onBack={back}
-        onContinue={() => go('talk')}
-      />
+      <WizardScopeSession>
+        <LogoStep
+          model={logo}
+          step={stepIndex + 1}
+          total={STEP_ORDER.length}
+          onBack={back}
+          onContinue={() => go('talk')}
+        />
+      </WizardScopeSession>
     );
   }
 
@@ -196,12 +202,14 @@ export function NewGameScreen({
   const showSkip = current !== undefined || step === 'fonts';
   if (step === 'fonts') {
     return (
-      <FontsStep
-        {...{ step: stepIndex + 1, total: STEP_ORDER.length, onBack: back, onSkip: skip, onNext: next }}
-        background={lookThumbnail([selectedFamily, ...families])}
-        value={fonts}
-        onChange={setFonts}
-      />
+      <WizardScopeSession>
+        <FontsStep
+          {...{ step: stepIndex + 1, total: STEP_ORDER.length, onBack: back, onSkip: skip, onNext: next }}
+          background={lookThumbnail([selectedFamily, ...families])}
+          value={fonts}
+          onChange={setFonts}
+        />
+      </WizardScopeSession>
     );
   }
   const title =
@@ -213,7 +221,7 @@ export function NewGameScreen({
     current?.title ??
     '';
 
-  return (
+  const frame = (
     <NewGameFrame
       step={step}
       index={stepIndex}
@@ -259,12 +267,9 @@ export function NewGameScreen({
         {step === 'talk' ? (
           <TalkStep
             choices={choices}
-            fonts={fonts}
+            scopeChoices={activeScopeChoices}
             lookLabel={lookLabel}
-            camera={camera}
             canAnswerCommands={canAnswerCommands}
-            title={logo.confirmed?.title}
-            assetPreferences={assets.preferences}
             onFinish={finish}
             onSession={(sessionId) => {
               testState.sessionId = sessionId;
@@ -372,6 +377,7 @@ export function NewGameScreen({
       </div>
     </NewGameFrame>
   );
+  return <WizardScopeSession choices={activeScopeChoices}>{frame}</WizardScopeSession>;
 }
 
 function validStep(value: string | null): StepKey {

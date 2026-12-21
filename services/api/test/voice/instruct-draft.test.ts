@@ -5,6 +5,8 @@ import { createChatJobDirectory } from '../../src/build-chat/job-directory.js';
 import { listSince } from '../../src/build-chat/store.js';
 import type { VoiceTarget } from '../../src/voice/briefing-push.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
+import { createGameRow } from '../../src/games/games.js';
+import { agreedBody } from '../game-drafts/ticketless-setup.js';
 import { ids, NOW } from '../budget/fixture.js';
 import { worked } from './access-fixture.js';
 import { makeApp } from '../helpers.js';
@@ -69,5 +71,14 @@ describe('POST /internal/voice/instruct into a New Game draft', () => {
       expect.objectContaining({ turns: [{ who: 'creator', text: 'Add a nighttime bakery' }] }),
     );
     expect(message).not.toHaveBeenCalled();
+
+    const game = createGameRow(deps.db, { ownerId: ids.creator, title: 'Bakery', repoVisibility: 'private' });
+    gameDrafts.agree(deps.db, draft.id, { ...agreedBody, session_id: draft.id, revision: 1 });
+    expect(gameDrafts.attachGame(deps.db, draft.id, game.id)).toBe(true);
+    const finished = await request(target, 'One more change', 'voice-after-finish');
+    expect(finished.status).toBe(403);
+    expect(await finished.json()).toMatchObject({ error: 'voice_access_revoked' });
+    expect(listSince(deps.sqlite, `draft:${draft.id}`, 0)).toHaveLength(2);
+    expect(answer).toHaveBeenCalledTimes(1);
   });
 });

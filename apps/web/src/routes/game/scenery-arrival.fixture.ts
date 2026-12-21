@@ -16,3 +16,15 @@ const tree = {
 };
 export const emptyScenery = { scene, assets: [] };
 export const plantedScenery = { scene: { ...scene, items: [tree] }, assets: [] };
+/* A no-build game with nothing in its scene shows coming soon (#3499); scene-editor tests start from a placed path. */
+export const placedPath = [
+  {
+    id: 'path',
+    kind: 'path' as const,
+    points: [
+      [0, 0, 0],
+      [1, 0, 0],
+    ] as [number, number, number][],
+    width: 1,
+  },
+];

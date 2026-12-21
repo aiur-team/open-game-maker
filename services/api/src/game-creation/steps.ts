@@ -2,7 +2,9 @@ import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
+import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
+import { draftTurnPending } from '../new-game/draft-turns.js';
 import { gameDrafts, type GameDraft } from '../new-game/drafts.js';
 
 /*
@@ -64,9 +66,15 @@ export function pendingCreationStep(db: Db, game: GameRow): CreationStep | null 
 }
 
 /** The game a Finish already created for this draft, so a retried Finish whose response was lost reuses it. */
-export function draftGame(db: Db, draftId: string, ownerId: string): GameRow | undefined {
+export function draftGame(deps: AppDeps, draftId: string, ownerId: string, revision?: number): GameRow | undefined {
+  const { db } = deps;
   const draft = gameDrafts.get(db, draftId);
-  if (!draft?.gameId || draft.creatorId !== ownerId) return undefined;
+  if (!draft || draft.creatorId !== ownerId) throw new HttpError(404, 'draft_not_found');
+  if (revision !== undefined && draft.revision !== revision) throw new HttpError(409, 'draft_not_ready');
+  if (!draft.gameId) {
+    if (draft.status !== 'agreed' || draftTurnPending(deps, draft)) throw new HttpError(409, 'draft_not_ready');
+    return undefined;
+  }
   return db.select().from(schema.games).where(eq(schema.games.id, draft.gameId)).get();
 }
 

@@ -28,6 +28,8 @@ type GameConversationProps = {
   onOpenJob?(jobId: string): void;
   onReply?(at: string): void;
   onSent?(): void;
+  /** Called once the stored conversation holds a turn, so the creator has sent before. */
+  onHistory?(): void;
 };
 
 export function GameConversation({
@@ -43,6 +45,7 @@ export function GameConversation({
   onOpenJob,
   onReply,
   onSent,
+  onHistory,
 }: GameConversationProps) {
   const conversationId = useId();
   const draftRef = useRef<ComposerElement>(null);
@@ -61,6 +64,10 @@ export function GameConversation({
   });
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
+  const hasTurns = turns.length > 0;
+  useEffect(() => {
+    if (hasTurns) onHistory?.();
+  }, [hasTurns, onHistory]);
   const lastReply = turns.reduce((latest, { repliedAt }) => (repliedAt && repliedAt > latest ? repliedAt : latest), '');
   useEffect(() => {
     if (lastReply) onReply?.(lastReply);

@@ -106,6 +106,8 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
+import { gameUncreated, NoEditorStage, untilFirstBuild, untilCreated } from './no-editor';
+import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
@@ -219,12 +221,15 @@ export function GameScreen({
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
   const playerId = session?.user?.id ?? '';
+  /* Set once the coming-soon decision is made below; only that page polls for the creation and the first build. */
+  const awaitingEditor = useRef(false);
   const game = useQuery({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
     // Entry waits for fresh access data even when the last visit left a fresh cache entry.
     refetchOnMount: 'always',
+    refetchInterval: (query) => untilCreated(awaitingEditor.current, query.state.data),
   });
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
@@ -338,6 +343,8 @@ export function GameScreen({
     queryKey: designKey,
     queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
+    /* An editor waiting for its game's first build checks for it, so it opens by itself once the build lands. */
+    refetchInterval: (query) => untilFirstBuild(awaitingEditor.current, query.state.data?.snapshot.buildId),
     ...(publishedSlice ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
@@ -635,10 +642,12 @@ export function GameScreen({
     setAutoRetried(true);
     setFrameAttempt((attempt) => attempt + 1);
   }, [autoRetrying]);
+  /* A game with a build has an editor whatever its creation status says (a game without a repository still builds). */
+  const uncreated = mode === 'edit' && noBuild && gameUncreated(game.data);
   const stage = useQuery({
     queryKey: ['editor-stage', gameId, jobBranch],
     queryFn: () => getEditorStage(gameId, jobBranch),
-    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview,
+    enabled: gameId !== '' && noBuild && !waitingForPreview && !activePreview && !uncreated,
     refetchInterval: 60_000,
     retry: false,
   });
@@ -655,7 +664,7 @@ export function GameScreen({
       paletteBuildId ? getScenerySource(gameId, jobBranch, paletteBuildId) : getScenerySource(gameId, jobBranch),
     enabled:
       gameId !== '' &&
-      ((noBuild && !waitingForPreview && !waitingForStage && !activePreview) ||
+      ((noBuild && !waitingForPreview && !waitingForStage && !activePreview && !uncreated) ||
         (mode === 'edit' && (!!frameState.manifest?.capabilities.includes('scenery') || hasPaletteAssetIds))),
     retry: false,
     refetchInterval: noBuild && !activePreview ? 30_000 : false,
@@ -679,6 +688,10 @@ export function GameScreen({
     noBuild && !activePreview && !waitingForScenery && !(newerScenery && stage.data?.stage?.kind === 'image')
       ? (stage.data?.stage ?? undefined)
       : undefined;
+  /* Kevin 2026-12-20 (#3499): a game with nothing to edit yet (no build, preview, stage or scenery) shows coming soon. */
+  const bareNoBuild = noBuild && !waitingForPreview && !activePreview && !waitingForStage && !activeStage;
+  const noEditor = uncreated || (mode === 'edit' && bareNoBuild && scenerySource.data !== undefined && !hasScenery);
+  awaitingEditor.current = noEditor;
   const wasmRuntime = linkedSnapshot
     ? linkedSnapshot.wasmRuntime
     : activeStage
@@ -2083,39 +2096,20 @@ export function GameScreen({
       designLoadFailed ||
       linkedDesignUnavailable) &&
     !(mode === 'edit' && mapOpen);
-  useEffect(() => {
-    if (!holdingList) return;
-    const noFrame =
-      noBuild &&
-      !waitingForPreview &&
-      !waitingForStage &&
-      !waitingForScenery &&
-      !activePreview &&
-      !activeStage &&
-      !scenerySource.isPending &&
-      frameState.bridgeState === 'ready';
-    if (accessFailed) onEntryReady?.('ready');
-    else if (!accessPending && !canEdit && !roomPeer) onEntryReady?.('denied');
-    else if ((mode === 'edit' && (gameShown || noFrame)) || playFailed) onEntryReady?.('ready');
-  }, [
+  useEntryHold({
     holdingList,
-    mode,
-    gameShown,
-    noBuild,
-    waitingForPreview,
-    waitingForStage,
-    waitingForScenery,
-    activePreview,
-    activeStage,
-    scenerySource.isPending,
-    frameState.bridgeState,
-    playFailed,
-    accessPending,
+    onEntryReady,
     accessFailed,
+    accessPending,
     canEdit,
     roomPeer,
-    onEntryReady,
-  ]);
+    shown:
+      playFailed ||
+      (mode === 'edit' &&
+        (gameShown ||
+          noEditor ||
+          (bareNoBuild && !waitingForScenery && !scenerySource.isPending && frameState.bridgeState === 'ready'))),
+  });
   const { reportFault, reportRestoreError } = usePlayTelemetry({
     gameId,
     buildId: runningBuildId,
@@ -2590,7 +2584,7 @@ export function GameScreen({
         style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }}
         inert={!isGameRoute}
       >
-        {mode === 'edit' ? (
+        {mode === 'edit' && !noEditor ? (
           <EditPlayBar
             disabled={arena.pending > 0 || openingScene || (!arena.recoveryRequired && room.snapshot?.role === 'peer')}
             onRetryArenaClose={arena.recoveryRequired ? () => arena.close(true) : undefined}
@@ -2609,7 +2603,10 @@ export function GameScreen({
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
           panelChat={!!editorChrome && panelEditor}
-          game={gameStage}
+          barUntilSent={noEditor}
+          game={
+            noEditor ? <NoEditorStage game={game.data ?? listedGame ?? { title: '' }} gameId={gameId} /> : gameStage
+          }
           conversation={{
             gameId,
             branchId: jobBranch,
@@ -2617,7 +2614,7 @@ export function GameScreen({
             ...conversation,
             reading: searchParams.get('composer') === 'stacked' ? 'stacked' : 'inline',
           }}
-          editor={editorChrome}
+          editor={noEditor ? undefined : editorChrome}
         />
       </div>
       {/* The map maker edits the scene document, not the running build: a game that failed to load waits behind it. */}

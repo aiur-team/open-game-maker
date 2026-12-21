@@ -15,6 +15,7 @@ vi.mock('./catalog', async (importOriginal) => ({
 }));
 vi.mock('./useFontPreview', () => ({ useFontPreview: () => undefined }));
 vi.mock('../../features/scope-chat', () => ({
+  WizardScopeSession: ({ children }: { children: import('react').ReactNode }) => children,
   ScopeChat: ({ choices }: { choices: ScopeChoices }) => <output data-testid="scope">{JSON.stringify(choices)}</output>,
 }));
 afterEach(() => vi.unstubAllGlobals());

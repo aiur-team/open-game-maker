@@ -99,6 +99,49 @@ Two launchers exist for the same daemon: `ops/systemd/ogm-aiur@.service` runs `%
 Setup step 3 links `~/.local/bin/aiur` to `~/github/aiur/scripts/aiurdev`, so both start the same checkout. Which one is
 canonical is open (setup-site plan, open question 3) until Kevin answers.
 
+### App work while Aiur is paused
+
+The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
+app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
+launch queue. Creator work uses a load15 threshold of 60, with the existing worker cap, freeze, ownership, dependency,
+memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which the tick strips before
+launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their existing options. Parked
+planner children wait for their build order to be released.
+
+After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
+apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
+lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
+changing the file. If the dry run fails, reconcile the patch with the current host script before installing it.
+
+```sh
+fleet_state="$HOME/.local/state/ogm/scratch"
+fleet_patch="$PWD/ops/patches/fleet-tick-app-intake.patch"
+systemctl --user stop ogm-fleet-tick.timer
+flock "$fleet_state/fleet-tick.lock" bash -s -- "$fleet_state" "$fleet_patch" <<'SH'
+set -eu
+patch --batch --forward --fuzz=0 --dry-run -d "$1" -p1 < "$2"
+patch --batch --forward --fuzz=0 -d "$1" -p1 < "$2"
+SH
+systemctl --user start ogm-fleet-tick.timer
+```
+
+Run `gm work ingest --ready-only --json` to inspect pending app work without changing state. On the next tick, check
+`fleet-tick.log` in the scratch directory for `APP INTAKE prioritized` and a launch or a held queue line before regular
+fleet work. From the signed-in preview as a QA maker, complete New Game through Make the plan. Confirm the planner gets
+a worker without a queue edit, closes, leaves its children `agent:parked`, and adds the Build Order to the request parent.
+File an editor-chat change and verify that the new ticket reaches a worker without a queue edit.
+
+To roll back the patch, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
+After the reverse patch succeeds, remove discovery-created rows inside the same locked block before restarting the timer.
+Their GitHub tickets remain available for future intake. Preserve every manual and requeue row.
+
+```sh
+queue="$1/nuc-launch-queue.txt"
+if [ -f "$queue" ]; then
+  sed -i -E '/^(og|core) [1-9][0-9]* --app-intake$/d' "$queue"
+fi
+```
+
 ## Status
 
 ```
@@ -924,8 +967,11 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 ogm-qa-publish-review.service`.
 
    `ogm-qa-held-review.timer` retries phone checks for held reviews independently of release-health processing.
-   Its review plays run one at a time, so a slow play can delay other held rounds. A rejected release's queued post
-   is retained in the private retry directory's `rejected/` subdirectory for diagnosis.
+   The release sweep and this timer share a lock. Each sweep attempts up to two review plays and two stored-proof
+   posts concurrently, oldest attempt first within each group, with a five-minute per-game cooldown. Held plays verify
+   their exact build without repeating the global frame and card checks. The sweep stops starting work after three
+   minutes and lets running checks finish within their existing timeouts. A rejected release's queued
+   post is retained in the private retry directory's `rejected/` subdirectory for diagnosis.
 
 The host routes behind it, `/internal/qa/session`, `/internal/qa/review-fixtures[/<run>]`,
 `/internal/qa/ticket-fixtures[/<run>]` and `/internal/qa/voice-fixtures[/<run>]`, take only the internal
@@ -1028,13 +1074,13 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 
 ## Check real chat replies on the preview
 
-Run the WebKit text checks from the host of an isolated QA preview with a real agent connection, an editable QA
-game on its main branch, and an existing ticket with a worker listening for messages. Use an isolated
-instance-owner session for the pinned Executor chat. Set up a mode-0600 `qa-chat.env` in the host's env directory.
-Set `OGM_QA_CHAT_ORIGIN` to the private HTTPS preview origin, `OGM_QA_CHAT_DB` to the absolute path of that preview API's
-SQLite database, and `OGM_QA_CHAT_REPOS` to every tracker repository the isolated instance can file in, separated by
-spaces. Set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` from the isolated session. The host also needs
-read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work off the isolated instance during the run.
+Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
+`ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
+`qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
+both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check also needs an existing QA
+ticket with a worker listening for messages. The pinned Executor chat requires instance ownership; a refused QA
+session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
@@ -1046,9 +1092,10 @@ gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
 main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
-page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
-issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
-or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+page to check that the question and answer persist. For game and ticket conversations, the work audit compares
+SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
+including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
+fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.

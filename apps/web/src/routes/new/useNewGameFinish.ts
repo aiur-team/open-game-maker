@@ -35,10 +35,10 @@ export function useNewGameFinish(
   const finishOnce: FinishNewGame = async ({ sessionId, scope, attempt, start, retainDraft }) => {
     retainDraft();
     let gameId: string;
-    const title = scope.title;
+    const { title, revision: draftRevision } = scope;
     const logoSelection = await logo.finishSelection(title);
     try {
-      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId });
+      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId, draftRevision });
       const inventory = await loadAdjustInventory(assets.adjust, adjustStyles, true, {
         assetPacks: assets.assetPacks.current,
       });

@@ -18,11 +18,12 @@ import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
 import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
 import { gameDrafts } from '../new-game/drafts.js';
-import { scheduleDraftTurn } from '../new-game/draft-turns.js';
+import { draftTurnPending, scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
+import { budgetDefaults } from '../budget/accounts.js';
 import { AdmissionRefused } from '../jobs/admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { allowScopeStart } from '../scope/rate-limit.js';
@@ -71,11 +72,7 @@ const routes = new Hono<ApiBindings>()
           }
           if (isEnergyProbe(c, principal.userId)) throw new HttpError(409, 'qa_energy_probe_fenced');
           if (!allowScopeStart(deps, principal.userId)) throw new HttpError(429, 'scope_rate_limited');
-          const defaults = {
-            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
-            resetZone: deps.config.resetZoneDefault,
-          };
-          const settings = getBudgetSettings(deps.db, defaults);
+          const settings = getBudgetSettings(deps.db, budgetDefaults(deps));
           const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
           requireDraftTurnAllowance(deps, principal.userId, now, cap);
           const created = gameDrafts.create(deps.db, {
@@ -159,6 +156,8 @@ const routes = new Hono<ApiBindings>()
       sessionId: latest.id,
       status: latest.status,
       revision: latest.revision,
+      thinking: draftTurnPending(deps, latest),
+      attached: latest.gameId !== null,
       chatJobId: `draft:${latest.id}`,
       choices: JSON.parse(latest.choices) as unknown,
       ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
@@ -179,9 +178,8 @@ const routes = new Hono<ApiBindings>()
     const draft = requireOwner(gameDrafts.get(deps.db, c.req.param('id')), principal);
     const { gameId } = await parseBody(c, attachGameBody);
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-    if (!game || game.ownerId !== draft.creatorId) {
-      throw new HttpError(404, 'game_not_found');
-    }
+    if (!game || game.ownerId !== draft.creatorId) throw new HttpError(404, 'game_not_found');
+    if (draftTurnPending(deps, draft)) throw new HttpError(409, 'draft_not_ready');
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {
       if (draft.gameId !== gameId) throw new HttpError(409, 'draft_not_ready');
     }

@@ -88,10 +88,11 @@ export function scopedLockfile(baseText: string, headText: string, gamePath: str
       )
         return false;
     }
-    const oldPackages = object(beforePackagesValue),
-      packages = object(afterPackagesValue);
-    const oldSnapshots = object(beforeSnapshotsValue),
-      snapshots = object(afterSnapshotsValue);
+    // pnpm omits these maps entirely for an empty instance workspace.
+    const oldPackages = object(beforePackagesValue === undefined ? {} : beforePackagesValue),
+      packages = object(afterPackagesValue === undefined ? {} : afterPackagesValue);
+    const oldSnapshots = object(beforeSnapshotsValue === undefined ? {} : beforeSnapshotsValue),
+      snapshots = object(afterSnapshotsValue === undefined ? {} : afterSnapshotsValue);
     if ([oldPackages, packages, oldSnapshots, snapshots].some((entries) => Object.keys(entries).length > 20_000)) {
       return false;
     }

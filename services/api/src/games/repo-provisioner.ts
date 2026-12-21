@@ -80,7 +80,8 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
           visibility: game.visibility,
           templateRef: this.#templateRef,
         }),
-        signal: AbortSignal.timeout(20_000),
+        // A new vendored core set can require downloading its archives and resolving the lockfile before merge.
+        signal: AbortSignal.timeout(180_000),
       });
     } catch (error) {
       throw new ProvisioningOutcomeUnknownError('commit outcome is unknown', { cause: error });

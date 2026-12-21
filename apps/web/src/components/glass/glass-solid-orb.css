@@ -1,0 +1,5 @@
+/* Overlay controls keep text beneath them from showing through the glass. */
+.ogm-glass-orb.ogm-orb-solid {
+  --ogm-component-orb-fill: var(--ogm-ground-night-3);
+  --ogm-component-orb-blur: none;
+}

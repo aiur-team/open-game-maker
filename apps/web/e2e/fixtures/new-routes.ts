@@ -5,7 +5,7 @@ import type { Page, Route } from '@playwright/test';
 const catalog = JSON.parse(readFileSync(new URL('./style-families.json', import.meta.url), 'utf8')) as unknown;
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const sessionId = 's_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
-const scopeJobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
+const scopeJobId = `draft:${sessionId}`;
 const knight = {
   id: 'e2e:smallscaleint-knight',
   title: 'Knight',
@@ -44,6 +44,7 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   };
   let scopeAgreed = false;
   let scopePromoted = false;
+  const scopeTurns = [message('m_builder', 'agent', 'Three small islands will make a good first version.')];
 
   await page.route('**/api/catalog/style-families', (route) => json(route, catalog));
   await page.route('**/api/catalog/browser', (route) => {
@@ -179,12 +180,23 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
       const body = route.request().postDataJSON() as { text: string };
       state.scopeMessages.push(body.text);
       scopeAgreed = true;
-      return json(route, message('m_creator', 'creator', body.text, new Date().toISOString()), 201);
+      const sent = message(`m_creator_${scopeTurns.length}`, 'creator', body.text, new Date().toISOString());
+      scopeTurns.push(
+        sent,
+        message(
+          `m_builder_${scopeTurns.length}`,
+          'agent',
+          'We have enough for the first plan.',
+          new Date(Date.now() + 1).toISOString(),
+        ),
+      );
+      return json(route, sent, 201);
     }
-    const event = `id: 1\nevent: message\ndata: ${JSON.stringify(
-      message('m_builder', 'agent', 'Three small islands will make a good first version.'),
-    )}\n\n`;
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: event });
+    const since = Number(new URL(route.request().url()).searchParams.get('since') ?? 0);
+    const events = scopeTurns
+      .slice(since)
+      .map((turn, index) => `id: ${since + index + 1}\nevent: message\ndata: ${JSON.stringify(turn)}\n\n`);
+    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: events.join('') || ': waiting\n\n' });
   });
   await page.route('**/api/v1/jobs', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
