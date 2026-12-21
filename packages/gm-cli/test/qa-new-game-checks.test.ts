@@ -24,6 +24,13 @@ describe('New Game parent verification', () => {
   };
 
   it('requires one parent with the opaque reference and both creator turns in private context', () => {
+    const spoken = 'Make the sky blue.';
+    const withVoice = { ...context, messages: [...context.messages, { actor: 'creator', text: spoken }] };
+    expect(parentFailure([issue], withVoice, 'g_qa-123', [...turns, spoken])).toBeNull();
+    expect(parentFailure([issue], context, 'g_qa-123', [...turns, spoken])).toMatch(/private context/);
+    expect(
+      parentFailure([{ ...issue, body: `${issue.body}\n${spoken}` }], withVoice, 'g_qa-123', [...turns, spoken]),
+    ).toMatch(/raw/);
     expect(parentFailure([issue], context, 'g_qa-123', turns)).toBeNull();
     expect(parentFailure([issue, issue], context, 'g_qa-123', turns)).toMatch(/exactly one/);
     expect(parentFailure([{ ...issue, body: `${issue.body}\n${turns[0]}` }], context, 'g_qa-123', turns)).toMatch(

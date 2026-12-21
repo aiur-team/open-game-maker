@@ -759,27 +759,26 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchProbeAt = Date.now();
     this.broadcast('net.pause.probe', { epoch: this.state.epoch });
     this.matchProbeTimer?.clear();
-    this.matchProbeTimer = this.clock.setTimeout(() => {
-      this.matchProbeTimer = undefined;
-      this.fallBackFromSilentProbe();
-    }, MATCH_PROBE_TIMEOUT_MS);
+    this.matchProbeTimer = this.clock.setTimeout(() => this.fallBackFromSilentProbe(), MATCH_PROBE_TIMEOUT_MS);
   }
 
   /**
-   * An SDK answers a probe as the message arrives, so a connected seat that stays silent runs an SDK built before
-   * the barrier (Blobs ships one). The match then pauses the way those builds understand: at the room's tick, now.
+   * A silent seat that never announced the barrier runs an SDK built before it (Blobs): pause at the room's tick, now.
+   * One that announced it is only slow (a starved CPU, #3352) and gets the rejoin window to answer, as to acknowledge.
    */
   private fallBackFromSilentProbe(): void {
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0) return;
-    const silent = this.clients.some((peer) => {
+    const silent = this.clients.filter((peer) => {
       const peerSeat = this.seatFor(peer);
       return peerSeat !== undefined && !peerSeat.forfeited && !this.matchPausePositions.has(peer.sessionId);
     });
-    if (!silent) return;
+    if (silent.length === 0) return;
+    const left = this.matchProbeAt + this.timings.seatReconnectSec * 1_000 - Date.now();
+    if (left > 0 && silent.every((peer) => peer.userData?.barrier === true))
+      return void (this.matchProbeTimer = this.clock.setTimeout(() => this.fallBackFromSilentProbe(), left));
     this.matchUsesBarrier = false;
     this.matchPausePositions.clear();
-    const now = Date.now();
-    this.state.pausedAt = now;
+    const now = (this.state.pausedAt = Date.now());
     this.broadcast('net.pause', {
       epoch: this.state.epoch,
       tick: tickAt(this.state, now),
@@ -806,6 +805,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private recordMatchPosition(client: Client, epoch: string, tick: number): void {
+    if (epoch === this.state.epoch) client.userData = { ...client.userData, barrier: true };
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0 || epoch !== this.state.epoch)
       return;
     const seat = this.seatFor(client);

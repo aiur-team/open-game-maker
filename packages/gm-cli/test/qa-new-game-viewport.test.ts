@@ -62,15 +62,16 @@ describe('New Game viewport cleanup', () => {
           cookie: { name: 'test', value: 'test' },
           out,
           viewport: { width: 844, height: 390 },
-          verify: async (_page, gameId, requestId, at, still) => {
+          verify: async (_page, gameId, requestId, at, still, turns) => {
             expect({ gameId, requestId, at }).toEqual({ gameId: 'g_test', requestId: 'j_test', at: finishedAt });
+            expect(turns).toEqual(['typed', 'dictated']);
             await still('progress');
             await still('editor');
           },
           cleanup: vi.fn(),
         },
         {
-          steps: async () => ({ gameId: 'g_test', requestId: 'j_test', finishedAt }),
+          steps: async () => ({ gameId: 'g_test', requestId: 'j_test', finishedAt, turns: ['typed', 'dictated'] }),
           encode: vi.fn(async (_source, path) => {
             writeFileSync(path, fail ? 'partial encode' : 'QA film');
             if (fail) throw new Error('ffmpeg timed out');

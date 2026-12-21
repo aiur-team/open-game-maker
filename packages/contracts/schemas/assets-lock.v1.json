@@ -1439,8 +1439,10 @@
                       "3d-render",
                       "image-gen",
                       "2d-edit",
-                      "procedural"
-                    ]
+                      "procedural",
+                      "receipt"
+                    ],
+                    "description": "receipt: promoted from a game's verified asset-provenance record; recipe.path names the record beside the asset."
                   },
                   "derived_from": {
                     "type": "array",
@@ -1777,6 +1779,27 @@
                       "required": [
                         "role",
                         "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "actions": {
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "action"
                       ],
                       "additionalProperties": false
                     }

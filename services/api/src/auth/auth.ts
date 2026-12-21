@@ -12,9 +12,15 @@ import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { databaseHooks } from './ownership-hooks.js';
+import {
+  databaseHooks,
+  finishInlineConfirmation,
+  guardAccountSession,
+  verifiedGoogleProvider,
+} from './ownership-hooks.js';
 import { appPasskey, guardPasskeyManagement, previewPasskeyRouter } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
+import { alignAgentProofs } from './agent-proof.js';
 
 export { MAGIC_LINK_TTL_SEC };
 export const MAGIC_LINK_RESPONSE = {
@@ -68,6 +74,7 @@ type RateLimit = ReturnType<typeof createRateLimiter>;
 type AuthLimits = { magicLinkPerIp: RateLimit; magicLinkPerEmail: RateLimit; codeTry: RateLimit };
 
 export function createAuth(deps: AuthDeps): Auth {
+  alignAgentProofs(deps.db);
   const limits = {
     magicLinkPerIp: createRateLimiter(10),
     magicLinkPerEmail: createRateLimiter(10),
@@ -97,10 +104,6 @@ function createAuthInstance(
   const { db, env, mail, isAllowed, log } = deps;
   const appOrigin = new URL(env.OGM_APP_ORIGIN).origin;
   const previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
-  const google =
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
-      : {};
   const auth = betterAuth({
     appName: 'Open Game Maker',
     baseURL: publicApi?.origin ?? appOrigin,
@@ -123,7 +126,7 @@ function createAuthInstance(
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
-    socialProviders: google,
+    socialProviders: verifiedGoogleProvider(env),
     plugins: [
       ...emailSignInPlugins({ db, mail, previewOrigins: publicApi ? [] : previewOrigins, log, codeTry }),
       passkeyOrigin ? appPasskey(passkeyOrigin, []) : appPasskey(appOrigin, previewOrigins),
@@ -131,6 +134,7 @@ function createAuthInstance(
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        await guardAccountSession(ctx);
         if (ctx.path === '/sign-in/magic-link') {
           const email = normalizeEmail(String((ctx.body as { email?: unknown } | undefined)?.email ?? ''));
           if (!magicLinkPerIp(clientIp(ctx.headers ?? new Headers())) || !magicLinkPerEmail(email)) {
@@ -142,19 +146,11 @@ function createAuthInstance(
           }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
         }
-        if (ctx.path === '/sign-out') {
-          const expectedSessionId = ctx.headers?.get('x-ogm-expected-session-id');
-          if (expectedSessionId) {
-            // Read the same cookie as Better Auth's sign-out route. A revoked session can be signed out again.
-            const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
-            const session = token && (await ctx.context.internalAdapter.findSession(token));
-            if (session && session.session.id !== expectedSessionId)
-              throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
-          }
-        }
         if (ctx.path.startsWith('/passkey/')) await guardPasskeyManagement(ctx, isAllowed);
       }),
       after: createAuthMiddleware(async (ctx) => {
+        const confirmed = finishInlineConfirmation(db, ctx);
+        if (confirmed) return confirmed;
         if (ctx.path === '/sign-in/magic-link' && !(ctx.context.returned instanceof APIError)) {
           return ctx.json(MAGIC_LINK_RESPONSE);
         }

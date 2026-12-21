@@ -34,6 +34,7 @@ const NAMESPACED_COMMANDS = new Set([
   'scene',
   'scenery',
   'sprite',
+  'sprite-forge',
   'prefs',
 ]);
 

@@ -53,8 +53,9 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
-unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "57" "$unit_count" "installer should render all unit files"
+expected_units=$(find "$repo/ops/systemd" -maxdepth 1 -type f ! -name '*.socket' ! -name '.*' -printf '%f\n' | LC_ALL=C sort)
+rendered_units=$(find "$unit_dir" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
+assert_eq "$expected_units" "$rendered_units" "installer should render every nonsocket unit file"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -183,6 +184,10 @@ assert_grep 'UMask=0077' "$unit_dir/ogm-qa-screenshot-refresh.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-qa-screenshot-refresh --repo $repo" "$unit_dir/ogm-qa-screenshot-refresh.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-milestone-unblock" "$unit_dir/ogm-milestone-unblock.service"
 assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-milestone-unblock.timer"
+assert_grep "ExecStart=$repo/ops/bin/ogm-sync-identities" "$unit_dir/ogm-sync-identities.service"
+assert_grep 'EnvironmentFile=%h/.config/ogm/env/api.env' "$unit_dir/ogm-sync-identities.service"
+assert_grep 'OnUnitInactiveSec=5min' "$unit_dir/ogm-sync-identities.timer"
+assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-sync-identities.timer"
 assert_grep 'OnCalendar=*-*-* 05:00:00 America/Los_Angeles' "$unit_dir/ogm-web-deploy-nightly.timer"
 assert_grep 'Persistent=false' "$unit_dir/ogm-web-deploy-nightly.timer"
 assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-web-deploy-nightly.timer"

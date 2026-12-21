@@ -107,6 +107,8 @@ export function frameHashStore(
     liveTicket?: string;
     /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
     cdnRoot?: string;
+    /** The play token the games Worker asks for on a private build (#3324). */
+    cdnToken?: () => string | undefined;
   },
   fetchFile: FetchFile,
 ) {
@@ -157,7 +159,9 @@ export function frameHashStore(
     };
     const key = scope.cdnRoot && !cdnFailed ? cdnKey(path) : undefined;
     if (key) {
-      const blob = await readCdnBlob(scope.cdnRoot + key, { hash, maxBytes: limit, size }, signal, progress);
+      const token = scope.cdnToken?.();
+      const url = `${scope.cdnRoot}${key}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
+      const blob = await readCdnBlob(url, { hash, maxBytes: limit, size }, signal, progress);
       if (blob) {
         claim.save(blob.body, blob.type);
         return { response: blobResponse(blob, range) };

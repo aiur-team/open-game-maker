@@ -73,7 +73,8 @@ name=\${url##*/}
 case \$url in
   */auth/get-session) [[ \$cookie == 'cookie: ogm.session=cookie-value-xyz' ]] && echo '{"user":{"id":"qa"}}' > "\$out" ;;
   */healthz) printf '{"ok":true,"uptimeSec":%s}\n' "\$(cat '$scratch/uptime' 2> /dev/null || echo 0)" > "\$out" ;;
-  */api/v1/rooms/room-1/grant) echo '{"roomId":"room-1","grant":"jwt"}' > "\$out" ;;
+  */api/v1/rooms/room-1/grant) printf '{"roomId":"room-1","grant":"jwt","roomsUrl":"%s"}\n' \
+    "\$(cat '$scratch/rooms-url' 2> /dev/null || echo https://rooms.prod.example)" > "\$out" ;;
   *) echo '{"ok":true}' > "\$out" ;;
 esac
 printf 200
@@ -139,6 +140,7 @@ up api in $sha2
 up rooms in $sha2" "$(grep -v '^ssh' "$calls")" 'notes deployments, then api before rooms, from the SHA'
 assert_eq 'ssh api' "$(head -n 1 "$calls")" 'the snapshot comes first'
 assert_grep 'smoke: PASS room grant' "$scratch/out"
+assert_grep 'smoke: PASS grant roomsUrl' "$scratch/out"
 assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")" 'records the prod SHA'
 assert_not_grep 'cookie-value-xyz' "$scratch/out"
 assert_not_grep 'cookie-value-xyz' "$scratch/curl-argv"
@@ -178,6 +180,21 @@ run "$sha3"
 assert_eq 1 "$code" 'an old instance fails the smoke check'
 assert_grep 'smoke: FAIL healthz https://api.prod.example' "$scratch/out"
 rm "$scratch/uptime"
+sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+
+# A grant that still sends clients to the Funnel /ws/rooms route (OGM_ROOMS_PUBLIC_URL unset) fails and rolls back.
+rm -f "$calls"
+echo 'https://api.prod.example/ws/rooms' > "$scratch/rooms-url"
+run "$sha3"
+assert_eq 1 "$code" 'a grant off the Railway rooms origin fails the smoke check'
+assert_grep 'smoke: FAIL grant roomsUrl' "$scratch/out"
+assert_eq 'api id=dep-api-old
+api id=dep-rooms-old' "$(grep '^api' "$calls")" 'a Funnel roomsUrl rolls both back'
+echo 'https://rooms.prod.example.evil' > "$scratch/rooms-url"
+sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+run "$sha3"
+assert_grep 'smoke: FAIL grant roomsUrl' "$scratch/out"
+rm "$scratch/rooms-url"
 sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
 
 # No earlier deployment to roll back to (after a first deploy): refuse before any up.
