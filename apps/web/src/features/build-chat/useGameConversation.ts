@@ -19,14 +19,16 @@ export type GameConversationTurn = {
   repliedAt: string | null;
   proposal: { kind: 'feature' | 'repair'; complexity: number; plan: JobPlan } | null;
   jobId: string | null;
+  ticket?: { state: string; number: number | null; url: string | null } | null;
   admissionError: string | null;
   /** The chat-started job this message asked to stop. */
   stopJobId: string | null;
   attachments: ShownAttachment[];
   delivery?: 'sending' | 'failed';
+  starting?: boolean;
 };
 
-type HistoryPage = { messages: GameConversationTurn[]; nextAfter: number };
+type HistoryPage = { messages: GameConversationTurn[]; nextAfter: number; answering?: string[] };
 type ThreadScope = { gameId: string; branchId?: string; viewerId: string };
 type ThreadState = {
   turns: GameConversationTurn[];
@@ -36,6 +38,7 @@ type ThreadState = {
   accessDenied: boolean;
 };
 const POLL_MS = 30_000;
+const ANSWERING_POLL_MS = 2_000;
 // An unsent echo sorts last until the server returns the stored turn.
 const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
 
@@ -59,17 +62,41 @@ function mergeTurns(
   current: GameConversationTurn[],
   incoming: GameConversationTurn[],
   sending: ReadonlyMap<string, unknown>,
+  answering?: ReadonlySet<string>,
 ): GameConversationTurn[] {
   const byRequest = new Map(current.map((turn) => [turn.requestId, turn]));
   for (const turn of incoming) {
     const previous = byRequest.get(turn.requestId);
     // A history read can be in flight when a send finishes with the work it started.
     if (previous?.jobId && !turn.jobId) continue;
+    if (previous?.admissionError && !turn.admissionError && !turn.jobId) continue;
+    if (previous?.ticket && previous.ticket.state !== 'filing' && (!turn.ticket || turn.ticket.state === 'filing'))
+      continue;
     if (previous?.reply && !turn.reply) continue;
-    const delivery = turn.reply ? undefined : sending.has(turn.requestId) ? 'sending' : 'failed';
-    byRequest.set(turn.requestId, { ...turn, delivery });
+    byRequest.set(turn.requestId, withDelivery(turn, sending, answering));
   }
   return [...byRequest.values()].sort((left, right) => left.seq - right.seq);
+}
+
+export function awaitingWork(turn: GameConversationTurn): boolean {
+  return Boolean(
+    turn.reply &&
+    turn.proposal &&
+    !turn.jobId &&
+    !turn.admissionError &&
+    (!turn.ticket || turn.ticket.state === 'filing'),
+  );
+}
+
+function withDelivery(
+  turn: GameConversationTurn,
+  sending: ReadonlyMap<string, unknown>,
+  answering?: ReadonlySet<string>,
+): GameConversationTurn {
+  const active = sending.has(turn.requestId) || answering?.has(turn.id);
+  const delivery = turn.reply ? undefined : active ? 'sending' : 'failed';
+  const starting = awaitingWork(turn) && active ? true : undefined;
+  return turn.delivery === delivery && turn.starting === starting ? turn : { ...turn, delivery, starting };
 }
 
 export function lostGameConversationAccess(error: unknown): boolean {
@@ -102,11 +129,20 @@ function historyReader(
           expectedUserId,
           signal: AbortSignal.timeout(15_000),
         });
-        store.setState((state) => ({
-          turns: mergeTurns(state.turns, page.messages, sending),
-          after: Math.max(after, page.nextAfter),
-          accessDenied: false,
-        }));
+        const answering = new Set(page.answering);
+        const caughtUp = page.nextAfter <= after;
+        store.setState((state) => {
+          if (!caughtUp)
+            for (const turn of state.turns) if (turn.delivery === 'sending' || turn.starting) answering.add(turn.id);
+          const turns = mergeTurns(state.turns, page.messages, sending, answering);
+          // An answer can end without a stored reply (or an expired lease can clear). Reconcile known turns even on
+          // an empty page, after reading every change so a newly saved reply does not briefly look like a failure.
+          return {
+            turns: caughtUp ? turns.map((turn) => withDelivery(turn, sending, answering)) : turns,
+            after: Math.max(after, page.nextAfter),
+            accessDenied: false,
+          };
+        });
         if (page.nextAfter <= after) break;
         after = page.nextAfter;
       }
@@ -251,16 +287,18 @@ export function useGameConversation({
 }) {
   const thread = useMemo(() => gameThread({ gameId, branchId, viewerId }), [gameId, branchId, viewerId]);
   const { turns, loading, historyError, accessDenied } = useStore(thread.store);
+  const answering = turns.some((turn) => turn.delivery === 'sending' || turn.starting);
   useEffect(() => {
     if (!active) return;
     void thread.reload();
-    const stop = awakeInterval(() => void thread.reload(), POLL_MS);
     window.addEventListener('online', thread.reload);
     return () => {
-      stop();
       window.removeEventListener('online', thread.reload);
     };
   }, [thread, active]);
+  useEffect(() => {
+    if (active) return awakeInterval(() => void thread.reload(), answering ? ANSWERING_POLL_MS : POLL_MS);
+  }, [thread, active, answering]);
   return {
     turns,
     loading,

@@ -59,6 +59,9 @@ async function setup(adapter?: GameConversationAdapter) {
       id: gameId,
       ownerId: editor,
       title: 'Example',
+      slug: 'forest',
+      githubOwner: 'example',
+      githubRepo: 'forest',
       visibility: 'listed',
       repoVisibility: 'private',
       publishedReleaseId: 'release-1',
@@ -119,18 +122,29 @@ it('saves a greeting and a single reply without making a build or a ticket', asy
 });
 
 it('retries a failed reply with the same turn receipt and protects the history from another player', async () => {
+  let fail!: (error: Error) => void;
   const answer = vi
     .fn()
-    .mockRejectedValueOnce(new Error('daemon unavailable'))
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)))
     .mockResolvedValueOnce({ reply: 'Find the silver key.' });
   const { app, post } = await setup({ answer });
-  expect((await post(path, editor, request)).status).toBe(502);
+  const pending = post(path, editor, request);
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
+  const firstPage = await (await app.request(path, { headers: asUser(editor) })).json();
+  const id = firstPage.messages[0].id;
+  expect(firstPage.answering).toEqual([id]);
+  const readNew = () => app.request(`${path}?after=${firstPage.nextAfter}`, { headers: asUser(editor) });
+  expect(await (await readNew()).json()).toMatchObject({ messages: [], answering: [id] });
+  const stranger = await app.request(path, { headers: asUser(guest) });
+  expect(stranger.status).toBe(200);
+  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0, answering: [] });
+  fail(new Error('daemon unavailable'));
+  expect((await pending).status).toBe(502);
+  // A failed answer did not change the row, but an incremental read still reports that it is no longer in flight.
+  expect(await (await readNew()).json()).toMatchObject({ messages: [], answering: [] });
   const recovered = await post(path, editor, request);
   expect(recovered.status).toBe(200);
   expect(answer.mock.calls[0]?.[0].turnId).toBe(answer.mock.calls[1]?.[0].turnId);
-  const stranger = await app.request(path, { headers: asUser(guest) });
-  expect(stranger.status).toBe(200);
-  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0 });
 });
 
 it('fences history and sends to the account the browser expected', async () => {
@@ -286,6 +300,15 @@ it('says in the turn when its work could not start for a reason other than a ref
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });
 
+it('refuses a change before admission when the game is not provisioned', async () => {
+  const { app, deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
+  deps.db.update(schema.games).set({ githubRepo: null }).run();
+  const turn = await (await post(editPath, editor, request)).json();
+  expect(turn).toMatchObject({ admissionError: 'game_not_ready', jobId: null });
+  expect(await (await app.request(editPath, { headers: asUser(editor) })).json()).toMatchObject({ messages: [turn] });
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+});
+
 it('drops an agent proposal in player chat and never falls back to ticket creation when unavailable', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Find the silver key.', proposal });
   const { deps, post } = await setup({ answer });
@@ -406,6 +429,7 @@ it('returns replies and started work after an incremental history cursor', async
   await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
   const first = await (await app.request(editPath, { headers: asUser(editor) })).json();
   expect(first.messages).toMatchObject([{ reply: null, jobId: null }]);
+  expect(first.answering).toEqual([first.messages[0].id]);
 
   finish({ reply: 'Shall I queue it?', proposal });
   const sent = await pending;
@@ -413,6 +437,7 @@ it('returns replies and started work after an incremental history cursor', async
   const turn = await sent.json();
   const replied = await (await app.request(`${editPath}&after=${first.nextAfter}`, { headers: asUser(editor) })).json();
   expect(replied.messages).toMatchObject([{ id: turn.id, reply: 'Shall I queue it?', proposal, jobId: turn.jobId }]);
+  expect(replied.answering).toEqual([]);
   expect(turn.jobId).toEqual(expect.any(String));
 });
 

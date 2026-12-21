@@ -108,7 +108,67 @@ it('says a refused start in the chat', async () => {
   api.mockReset().mockResolvedValue({ messages: [refused], nextAfter: 1 });
   render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
   expect(await screen.findByText("I couldn't start that: today's allowance is used up.")).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
   expect(screen.queryByRole('status', { name: /…/u })).toBeNull();
+});
+
+it('says why an unprovisioned game cannot take work, without promising to start', async () => {
+  const refused = { ...started, jobId: null, admissionError: 'game_not_ready' };
+  api.mockReset().mockResolvedValue({ messages: [refused], nextAfter: 1 });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(
+    await screen.findByText(
+      "I couldn't start that change because this game isn't ready for editing yet. Try again once it's ready.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+});
+
+it('explains a failed start check without exposing internal details or promising to start', async () => {
+  let state = job('admitted');
+  api.mockReset().mockImplementation(async (path) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+    if (path === '/jobs/j_1') return state;
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: /Starting/u })).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  state = { ...job('failed'), failureReasons: ['preflight_studio_not_ready', '/private/internal/config'] };
+  await queryClient.invalidateQueries({ queryKey: chatWorkQueryKey('j_1') });
+  expect(
+    await screen.findByText(
+      "I couldn't start that change because the studio couldn't get a worker ready. Try again later.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  expect(screen.queryByText(/private\/internal/u)).toBeNull();
+});
+
+it('waits for a saved proposal to settle before saying work started', async () => {
+  const proposal = { ...started, jobId: null };
+  let active = true;
+  api.mockReset().mockImplementation(async (path) => ({
+    messages: path.endsWith('after=0') ? [proposal] : [],
+    nextAfter: 1,
+    answering: active ? [proposal.id] : [],
+  }));
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: 'Starting…' })).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  active = false;
+  fireEvent(window, new Event('online'));
+  expect(await screen.findByText("I couldn't start that change. Try asking for the change again.")).toBeVisible();
+  expect(screen.queryByRole('status', { name: 'Starting…' })).toBeNull();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+});
+
+it('shows the reply for a proposal that filed work directly as a ticket', async () => {
+  const filed = { ...started, jobId: null, ticket: { state: 'working', number: 12, url: null } };
+  api.mockReset().mockResolvedValue({ messages: [filed], nextAfter: 1, answering: [] });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByText(started.reply!)).toBeVisible();
+  expect(screen.queryByText(/couldn't start/u)).toBeNull();
 });
 
 it('stops the started work through the job stop path when the agent took the message as "stop"', async () => {
@@ -303,4 +363,21 @@ it('keeps a stored turn visible when its retry is refused after the server saved
   // The server holds this message; dropping it would hide it until a reload and invite a duplicate send.
   expect(await screen.findByText('Hello')).toBeVisible();
   expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+});
+
+it.each([true, false])('shows the correct status of a stored unanswered turn (answering: %s)', async (answering) => {
+  const stored = { ...answer, reply: null, repliedAt: null };
+  api.mockReset().mockImplementation(async (path) => ({
+    messages: path.endsWith('after=0') ? [stored] : [],
+    nextAfter: 1,
+    answering: answering ? [stored.id] : [],
+  }));
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  if (answering) {
+    expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
+  } else {
+    expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+    expect(screen.queryByRole('status', { name: 'Thinking…' })).toBeNull();
+  }
 });
