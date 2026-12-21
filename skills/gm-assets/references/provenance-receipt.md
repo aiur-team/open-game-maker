@@ -45,6 +45,7 @@ A recolour of one file inside a pack card, with a style reference:
   or this game's `t3:` lock id; `pin` is the card file's or lock entry's sha256; `member` names a non-primary card file.
 - Set `"lineage": "unresolved"` when a material input is unknown; optional `rights_evidence` is an opaque ref, and
   `license` declares a supported licence for an original.
+- Hand-built media, audio (`gm assets audio-receipt`) and runtime-only generators: [hand-built-receipt.md](hand-built-receipt.md).
 
 ## Catalogue an approved asset for other games
 

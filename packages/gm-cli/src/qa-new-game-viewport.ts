@@ -48,6 +48,7 @@ export type NewGameViewportConfig = {
     requestId: string,
     finishedAt: number,
     still: (name: string) => Promise<void>,
+    turns: readonly string[],
   ) => Promise<void>;
   cleanup: (game: CreatedGame) => Promise<void>;
 };
@@ -71,6 +72,7 @@ export async function newGameViewport(
     viewport: config.viewport,
     deviceScaleFactor: 2,
     hasTouch: true,
+    serviceWorkers: 'block',
     recordVideo: { dir: videoDir, size: config.viewport },
   });
   const failures: string[] = [];
@@ -92,7 +94,7 @@ export async function newGameViewport(
       await config.onCreated?.(value);
       game = value;
     });
-    await config.verify(page, result.gameId, result.requestId, result.finishedAt, still);
+    await config.verify(page, result.gameId, result.requestId, result.finishedAt, still, result.turns);
   } catch (error) {
     failures.push(error instanceof Error ? error.message.split('\n')[0]! : 'browser run failed');
   } finally {

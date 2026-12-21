@@ -12,7 +12,10 @@
   z-index: auto;
 }
 
-.ogm-glass-sheet.game-controls-sheet {
+/* The frame's .g makes the sheet a board .pane, whose position: relative (glass-board-controls.css) would turn these
+   insets into a shift: a full-width sheet pushed 10px right and cut off. The frame prefix keeps it absolute. */
+.game-controls-frame > .ogm-glass-sheet.game-controls-sheet {
+  position: absolute;
   top: max(60px, var(--safe-t, 0px));
   right: max(10px, var(--safe-r, 0px));
   bottom: max(10px, var(--safe-b, 0px));
@@ -38,6 +41,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The sheet's rim (.g .pane::before) is drawn above the scrolling body, so content scrolled to the edge (the
+   editor's preview in landscape) passes under the border instead of covering it. The body is one layer below it. */
+.game-controls-frame > .ogm-glass-sheet.game-controls-sheet::before {
+  z-index: 1;
+}
+
 /* GameControls.dc.html:35: padding 4px 14px 16px, a column with 16px gaps. */
 .game-controls-body {
   display: flex;
@@ -48,6 +57,7 @@
   padding: 4px 14px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  isolation: isolate;
 }
 
 .game-controls-body > * {

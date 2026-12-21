@@ -1,7 +1,6 @@
 --- og-local-ci.sh
 +++ og-local-ci.sh
-@@ -19,3 +19,16 @@
- export OGM_BLOB_ROOT="$(python3 -c 'import re,sys;print(next((m.group(1).strip().strip("\"\x27") for l in open(sys.argv[1]) for m in [re.match(r"\s*(?:export\s+)?OGM_BLOB_ROOT=(.*)",l)] if m),""))' $HOME/.config/ogm/env/games.env)"   # blob-backed assets fail the build tests without it (2026-11-13)
+@@ -32,2 +32,15 @@
 -r=0; pnpm install --frozen-lockfile > /tmp/og-ci-$P-install.log 2>&1 || { r=1; echo "== install failed"; tail -25 /tmp/og-ci-$P-install.log; }
 +# Pin the tested merge tree before any dependency script can modify the checkout.
 +release_head=$(git -C "$W" rev-parse --verify 'HEAD^{commit}') || { echo "release head unavailable"; cd /; [ -n "${OG_CI_TREE:-}" ] || git -C "$OG" worktree remove --force "$W"; echo "exit=2 og-ci $P"; exit 2; }
@@ -18,7 +17,7 @@
 +  echo "tested head changed during install; retry"; cd /; [ -n "${OG_CI_TREE:-}" ] || git -C "$OG" worktree remove --force "$W"; echo "exit=2 og-ci $P"; exit 2
 +fi
  # Selection is computed from the exact tree tested and retained for og-merge.
-@@ -28,4 +41,17 @@
+@@ -40,4 +53,17 @@
  fi
 -mine=$(printf '%s\n' "$selection" | tail -n +2)
 +d=$(dirname "$(readlink -f "$0")")
@@ -39,7 +38,7 @@
  run_step(){ # <game> <step>
 --- og-batch.sh
 +++ og-batch.sh
-@@ -31,2 +31,13 @@
+@@ -33,2 +33,13 @@
  ticket(){ echo "${BR[$1]}" | sed -n 's#^aiur/\([0-9][0-9]*\).*#\1#p'; }
 +# Rework only a still-open PR at the exact tested head. A failed lookup or rework retries.
 +release_rework(){ local P=$1 why=$2 info state current t held
@@ -49,11 +48,11 @@
 +  [ "$current" = "${SHA[$P]}" ] || return 5
 +  t=$(ticket "$P"); [ -n "$t" ] || return 0
 +  held=$(timeout 60 gh issue view "$t" -R "$R" --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null) || return 2
-+  [ "$held" = true ] && return 0
++  if [ "$held" = true ]; then plog "$P" "red, but ticket #$t is paused or on hold; not reworked"; return 0; fi
 +  "$D/og-rework.sh" "$t" "Local CI red at ${SHA[$P]:0:9} on main ${BASE:0:9} (executor/og-merge-$P.log): $why -- fix it, run the game's whole suite (pnpm --filter @game/<game> test) and its production build, then mark the PR ready again; it merges and publishes automatically on green." || return 2
 +}
  # Final outcome of one PR. Every outcome but a retry writes its done key, as host-steps did before batching.
-@@ -67,2 +78,12 @@
+@@ -103,2 +114,12 @@
 -
 +
 +# Verify repository visibility once for this batch; the offline CLI cannot discover it.
@@ -67,21 +66,23 @@
 +fi
 +
  # 2-3. CI on the whole set, then bisect red sets in halves. A set is a space-separated PR list; set k's tree is og-ci-b<id>-<k>.
-@@ -81,3 +102,3 @@
+@@ -117,3 +138,3 @@
      echo "$(date -u +%FT%TZ) CI set $k [$set] (parallel $par, load $(cut -d' ' -f1 /proc/loadavg))"
--    ( cd /; OG_CI_TREE=$HOME/.aiur/w/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
-+    ( cd /; OG_PUBLISH_CHECK_LOG= OG_REPO_VISIBILITY="$batch_visibility" OG_CI_TREE=$HOME/.aiur/w/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
+-    ( cd /; OG_CI_PRS="$set" OG_CI_TREE=$HOME/.cache/og-ci/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
++    ( cd /; OG_PUBLISH_CHECK_LOG= OG_REPO_VISIBILITY="$batch_visibility" OG_CI_PRS="$set" OG_CI_TREE=$HOME/.cache/og-ci/og-ci-b$ID-$k OG_CI_BASE=$BASE "$D/og-local-ci.sh" "$ID-$k" > "$T/$k.log" 2>&1; echo $? > "$T/$k.rc" ) &
      labels+=("$k"); pids+=($!)
-@@ -95,3 +116,3 @@
+@@ -131,3 +152,3 @@
      if [ "$rc" = 0 ]; then greens+=("$k2")
 -    elif [ "$rc" = 2 ] || [ "$rc" = 137 ] || [ "$rc" = 143 ] || tail -5 "$T/$k2.log" | grep -qaE "$NET"; then   # not the PRs' fault: retry, rework nobody (#410, 2026-11-14)
 +    elif [ "$rc" = 2 ] || [ "$rc" = 137 ] || [ "$rc" = 143 ] || { [ "$rc" != 6 ] && tail -5 "$T/$k2.log" | grep -qaE "$NET"; }; then   # not the PRs' fault: retry, rework nobody (#410, 2026-11-14)
        for P in $set; do plog "$P" "network failure or kill (exit $rc); retrying next batch"; fin "$P" 2; done
-@@ -103,5 +124,14 @@
+@@ -139,7 +160,14 @@
            [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) host-steps: core bump PR #$P red at ${SHA[$P]:0:9} (exit $rc); read executor/og-merge-$P.log and fix or file in core" >> "$HS_ATTENTION"
 -        elif [ -n "$t" ] && [ "$(timeout 60 gh pr view "$P" -R $R --json state -q .state 2>/dev/null)" = OPEN ]; then
 -          why=$(cat "$T/$k2.log" /tmp/og-ci-"$ID-$k2"-*.log 2>/dev/null | grep -aE ' FAIL |Error|error TS|✗|×|exit=[1-9]' | grep -av console | head -12 | cut -c1-220)
--          "$D/og-rework.sh" "$t" "Local CI red at ${SHA[$P]:0:9} on main ${BASE:0:9} (executor/og-merge-$P.log): $why -- fix it, run the game's whole suite (pnpm --filter @game/<game> test) and its production build, then mark the PR ready again; it merges and publishes automatically on green."
+-          # c35 2026-12-06: a held ticket (agent:paused or hold:*) is not reworked: og#1410, paused behind core#2110's parity harness gap, was resumed by this rework at ~09:48Z.
+-          if timeout 60 gh issue view "$t" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null | grep -qx true; then echo "#$P: red, but ticket #$t is paused or on hold; not reworked"
+-          else "$D/og-rework.sh" "$t" "Local CI red at ${SHA[$P]:0:9} on main ${BASE:0:9} (executor/og-merge-$P.log): $why -- fix it, run the game's whole suite (pnpm --filter @game/<game> test) and its production build, then mark the PR ready again; it merges and publishes automatically on green."; fi
 +        else
 +          if [ "$rc" = 6 ]; then
 +            remote_main=$(timeout --kill-after=5s 120s git -C "$OG" "${GH[@]}" ls-remote --exit-code "$U" refs/heads/main) || { fin "$P" 2; continue; }
@@ -95,20 +96,21 @@
 +          release_rework "$P" "$why"; rework_rc=$?
 +          if [ "$rework_rc" != 0 ]; then fin "$P" "$rework_rc"; continue; fi
          fi
-@@ -129,6 +159,92 @@
-   for i in 1 2 3 4 5 6; do v=$(cd "$HOME/ogm-stack" && node packages/gm-cli/dist/index.js review close-check "$g" "$1" "$s" 2>>"$D/og-merge-$P.closecheck.log" | tail -1); [ -n "$v" ] && break; sleep 30; done; echo "$v"; }
--merged=(); pubg=""
-+merged=(); pubg=""; checked_games=""
+@@ -173,4 +201,11 @@
+     [ -z "$(comm -12 <(echo "$mf") <(prfiles "$Q"))" ] || return 1; done; return 0; }
+-merged=(); pubg=""; pubfail=""
++merged=(); pubg=""; pubfail=""; checked_games=""
 +# A green set can publish any prefix if a later GitHub merge fails. Recheck every
 +# actual prefix against the latest main, including all games already merged here.
-+Wcheck=$HOME/.aiur/w/og-ci-b$ID-check
++Wcheck="${W0%-0}-check"  # Use the same worktree directory as the existing batch cleanup.
 +if [ ${#chosen[@]} -gt 0 ] && ! git -C "$OG" worktree add -q --detach "$Wcheck" "$BASE"; then
 +  echo "prefix check worktree unavailable; retry"; for g in "${chosen[@]}"; do for P in $(cat "$T/$g.set"); do fin "$P" 2; done; done; exit 2
 +fi
  for g in "${chosen[@]}"; do stop=""
 +  tested_games=$("$D/og-release-check.sh" --selection "$T/$g.selection") || { for P in $(cat "$T/$g.set"); do fin "$P" 2; done; continue; }
    for P in $(cat "$T/$g.set"); do
-     [ -n "$stop" ] && { plog "$P" "an earlier PR of its tested set did not merge; retries next batch"; fin "$P" 2; continue; }
+@@ -181,2 +216,81 @@
+       [ -n "${HS_ATTENTION:-}" ] && echo "- $(date -u +%H:%MZ) og-batch: PR #$P was merged outside og-batch at ${ms#* } (not gated by its batch CI); find the merger" >> "$HS_ATTENTION"; fi
 +    if ! timeout --kill-after=5s 120s git -C "$OG" "${GH[@]}" fetch -q "$U" "+main:refs/remotes/og-batch/check-main" ||
 +       ! git -C "$Wcheck" reset --hard -q refs/remotes/og-batch/check-main ||
 +       ! git -C "$Wcheck" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then
@@ -127,7 +129,7 @@
 +      plog "$P" "prefix affects untested games; running prefix CI"
 +      prefix_visibility=$("$D/og-release-check.sh" --visibility) || { fin "$P" 2; stop=1; continue; }
 +      exec {prefix_fd}> "$T/prefix-ci-$P.log" || { plog "$P" "prefix CI log unavailable; retry"; fin "$P" 2; stop=1; continue; }
-+      OG_PUBLISH_CHECK_LOG= OG_REPO_VISIBILITY="$prefix_visibility" OG_CI_TREE="$Wcheck" OG_CI_BASE="$checked_base"         "$D/og-local-ci.sh" "$ID-prefix-$P" >&"$prefix_fd" 2>&1; prefix_rc=$?
++      OG_PUBLISH_CHECK_LOG= OG_REPO_VISIBILITY="$prefix_visibility" OG_CI_PRS="$P" OG_CI_TREE="$Wcheck" OG_CI_BASE="$checked_base" "$D/og-local-ci.sh" "$ID-prefix-$P" >&"$prefix_fd" 2>&1; prefix_rc=$?
 +      exec {prefix_fd}>&-
 +      cat "$T/prefix-ci-$P.log" | tee -a "$D/og-merge-$P.log"
 +      if [ "$(git -C "$Wcheck" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" != "$candidate" ]; then
@@ -189,12 +191,12 @@
 +      stop=1; continue
 +    fi
      if ! gh pr merge "$P" --merge --match-head-commit "${SHA[$P]}" -R $R >> "$D/og-merge-$P.log" 2>&1; then
-@@ -138,3 +254,3 @@
+@@ -189,3 +303,3 @@
        stop=1; continue; fi
 -    plog "$P" "merged"; merged+=("$P")
 +    plog "$P" "merged"; merged+=("$P"); checked_games=$check_games
      # A PR body without "Closes #<n>" left its ticket open after merge (#328/#327); a review-phase ticket closes only once Kevin approved it (core #786); 'Refs #n' keeps it open (#440).
-@@ -148,6 +264,3 @@
+@@ -200,6 +314,3 @@
  # Publish the union of tested selections for sets that actually merged.
 -for P in "${merged[@]}"; do
 -  selected=$(tail -n +2 "$T/pr-$P.selection")

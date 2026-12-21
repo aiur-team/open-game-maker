@@ -1,3 +1,5 @@
+import { removeQaLockImporter } from './qa-new-game-lockfile.js';
+
 type TreeEntry = { path: string; type: string; mode: string };
 
 /** Build a deletion tree only from a complete GitHub tree and an exact game-folder boundary. */
@@ -33,8 +35,8 @@ export function qaFolderRemovals(
 export type QaFolderGit = {
   hasOpenCreationPull(): Promise<boolean>;
   recover?(): Promise<{ pull: number; head: string; merged: boolean } | null>;
-  readMain(): Promise<{ sha: string; tree: TreeEntry[]; truncated: boolean }>;
-  openRemovalPull(base: string, entries: ReturnType<typeof qaFolderRemovals>): Promise<number>;
+  readMain(): Promise<{ sha: string; tree: TreeEntry[]; truncated: boolean; lockfile?: string }>;
+  openRemovalPull(base: string, entries: ReturnType<typeof qaFolderRemovals>, lockUpdate?: string): Promise<number>;
   /** Resolves only after GitHub confirms the PR merged. */
   mergePull(number: number): Promise<void>;
   folderExists(folder: string): Promise<boolean>;
@@ -52,7 +54,10 @@ export async function removeQaFolder(
   if (await git.hasOpenCreationPull()) throw new Error('QA creation pull is still open');
   if (requireAbsent) {
     const main = await git.readMain();
-    if (qaFolderRemovals(folder, main.tree, main.truncated, scopePaths).length)
+    if (
+      qaFolderRemovals(folder, main.tree, main.truncated, scopePaths).length ||
+      (main.lockfile && removeQaLockImporter(main.lockfile, folder) !== null)
+    )
       throw new Error('unprovisioned QA folder appeared during cleanup');
     return { removed: false, pull: null };
   }
@@ -64,8 +69,12 @@ export async function removeQaFolder(
   }
   const main = await git.readMain();
   const removals = qaFolderRemovals(folder, main.tree, main.truncated, scopePaths);
-  if (removals.length === 0) return { removed: false, pull: null };
-  const pull = await git.openRemovalPull(main.sha, removals);
+  const lockUpdate = main.lockfile ? removeQaLockImporter(main.lockfile, folder) : null;
+  if (removals.length === 0 && lockUpdate === null) return { removed: false, pull: null };
+  const pull =
+    lockUpdate === null
+      ? await git.openRemovalPull(main.sha, removals)
+      : await git.openRemovalPull(main.sha, removals, lockUpdate);
   await git.mergePull(pull);
   if (await git.folderExists(folder)) throw new Error('QA folder still exists on main');
   return { removed: true, pull };

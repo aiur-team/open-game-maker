@@ -1,0 +1,13 @@
+[Unit]
+Description=Pull prod accounts, allow list and game grants into the studio DB
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=%h/.config/ogm/env/api.env
+ExecStart=@REPO@/ops/bin/ogm-sync-identities
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=2min

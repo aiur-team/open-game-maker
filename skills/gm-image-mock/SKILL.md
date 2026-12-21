@@ -35,6 +35,8 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
   Compare the masters and skip paid comparisons on their derivatives (preference `mock-bakeoff-size`). The Executor broker defaults to four paid comparisons per ticket per UTC day and skips derivative names in `--bakeoff auto`. See [the broker contract](references/broker.md) for `on`, `off` and receipt fields.
   When the comparison succeeds, show `<id>-nb3.png` beside the primary on the review card. Label each by model and US dollar cost (receipt `cost_usd`). A Codex image uses the API-equivalent estimate and its weekly window before/after (`codex_week_pct`, preference `image-model-and-bakeoff-cost`).
   A round that recreates or varies an existing asset shows the original beside every candidate.
+- **A selected image enters a game with its provenance receipt** (`<out>/<id>.receipt.json`, core #3218): register it
+  with `gm assets register --receipt`, or a derivative receipt after re-encoding ([broker contract](references/broker.md#provenance-receipts-adopting-a-mock-into-a-game)).
 - Functional controls stay where they are (preference `preserve-functional-controls`).
 
 ## Generation

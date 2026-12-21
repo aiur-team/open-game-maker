@@ -15,6 +15,12 @@ export type NewGamePrivateContext = {
   messages: { actor: string; text: string | null }[];
 };
 
+export function qaPlannerParent(job: QaGameReport['jobs'][number], jobs: QaGameReport['jobs']) {
+  if (job.kind !== 'feature') return undefined;
+  const parent = /^planner:(j_[A-Za-z0-9_-]+):[A-Za-z0-9_-]{1,60}$/u.exec(job.idempotencyKey ?? '')?.[1];
+  return jobs.find((candidate) => candidate.id === parent && candidate.kind === 'new_game');
+}
+
 /** Fail closed before touching GitHub or deleting a row; a null repo URL does not prove the folder is absent. */
 export function cleanupTargetFailure(report: QaGameReport, repo: string): string | null {
   if (!/^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/u.test(repo)) return 'invalid repository';
@@ -31,7 +37,16 @@ export function cleanupTargetFailure(report: QaGameReport, repo: string): string
   if (report.game.path !== `games/${report.game.slug}`) return 'game folder does not match its daemon slug';
   if (report.daemon && report.daemon.repo.toLowerCase() !== repo.toLowerCase())
     return 'daemon repository does not match';
-  if (report.jobs.some((job) => job.kind !== 'new_game' && job.kind !== 'scope')) return 'unexpected job on QA game';
+  if (
+    report.jobs.some(
+      (job) =>
+        !['new_game', 'scope'].includes(job.kind) &&
+        (!qaPlannerParent(job, report.jobs) ||
+          job.aiurRunId !== null ||
+          !['queued', 'cancelled', 'failed'].includes(job.state)),
+    )
+  )
+    return 'unexpected job on QA game';
   if (report.jobs.some((job) => job.repo !== null && job.repo.toLowerCase() !== repo.toLowerCase()))
     return 'job repository does not match';
   if (
@@ -44,7 +59,10 @@ export function cleanupTargetFailure(report: QaGameReport, repo: string): string
     new Set(report.sessions.map((session) => session.id)).size !== report.sessions.length ||
     new Set(report.sessions.map((session) => session.jobId)).size !== report.sessions.length ||
     report.tickets.some(
-      (ticket) => ticket.key === 'scope' && !report.sessions.some((session) => session.jobId === ticket.jobId),
+      (ticket) =>
+        ticket.key === 'scope' &&
+        report.jobs.some((job) => job.id === ticket.jobId && job.kind !== 'feature') &&
+        !report.sessions.some((session) => session.jobId === ticket.jobId),
     )
   )
     return 'QA scope session does not match its job';
@@ -59,7 +77,17 @@ export function cleanupTargetFailure(report: QaGameReport, repo: string): string
       seen.has(ticket.issue)
     )
       return 'unexpected QA ticket';
-    if (ticket.key !== (job.kind === 'scope' ? 'scope' : 'new-game')) return 'unexpected QA ticket';
+    if (
+      (job.kind === 'scope' && ticket.key !== 'scope') ||
+      (job.kind === 'new_game' &&
+        (!['new-game', 'new-game-plan'].includes(ticket.key) ||
+          (ticket.key === 'new-game-plan' && !/^[a-f0-9]{64}$/u.test(ticket.sig ?? '')))) ||
+      (job.kind === 'feature' &&
+        (!/^[A-Za-z0-9_-]{1,60}$/u.test(ticket.key) ||
+          ticket.todoAt !== null ||
+          !/^[a-f0-9]{64}$/u.test(ticket.sig ?? '')))
+    )
+      return 'unexpected QA ticket';
     seen.add(ticket.issue);
   }
   if (
@@ -81,7 +109,7 @@ export function cleanupFailure(report: QaGameReport, repo: string): string | nul
   return null;
 }
 
-/** Verify the parent belongs to this request and that its two test turns stayed in private context. */
+/** Verify the parent belongs to this request and that the test turns stayed in private context. */
 export function parentFailure(
   issues: NewGameParent[],
   context: NewGamePrivateContext,
@@ -123,6 +151,6 @@ export function parentFailure(
   )
     return 'the parent contains raw chat';
   if (turns.some((turn) => !context.messages.some((message) => message.actor === 'creator' && message.text === turn)))
-    return 'private context does not contain both creator turns';
+    return 'private context does not contain all creator turns';
   return null;
 }

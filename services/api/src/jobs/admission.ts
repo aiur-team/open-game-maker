@@ -31,7 +31,7 @@ import { energyBlock } from '../energy/view.js';
 import { guardExternalIntegration } from '../external-games/admission.js';
 import type { AppEvents } from '../app/events.js';
 import { acceptedFor } from './repo.js';
-import { creatorHoldsSlot } from './creator-slot.js';
+import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
 
@@ -290,7 +290,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           and(
             eq(schema.jobs.creatorId, actor.userId),
             eq(schema.jobs.slot, slot),
-            eq(schema.jobs.state, 'queued'),
+            runnableQueue(deps.db),
             or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString())),
           ),
         )

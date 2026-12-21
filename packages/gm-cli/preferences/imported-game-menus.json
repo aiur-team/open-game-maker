@@ -1,0 +1,16 @@
+{
+  "id": "imported-game-menus",
+  "date": "2026-12-17",
+  "quote": "no, this was a misunderstanding. all generalized controls like sound, controls, etc should live in the OGM top right menu. imported games should not have their menus adjusted during the import unless truly needed to make it playable.",
+  "source": "https://github.com/its-everdred/open-games/issues/1274#issuecomment-7818384759",
+  "scope": "role:import-game",
+  "topic": "imported-game-menus",
+  "value": "host-general-controls-preserve-native-menus",
+  "owner_ticket": 3364,
+  "compatible_with": ["controller-layer", "controller-icons", "menu-every-game", "preserve-functional-controls"],
+  "check": {
+    "kind": "review-only",
+    "reason": "Compare the import with its pinned upstream menus, verify generalized controls in OGM's top-right menu, and review whether each native menu adjustment is necessary for playability."
+  },
+  "status": "active"
+}

@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline';
 import { validateCard, type LockEntry } from '@ogm/contracts';
 
 import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasDatabasePath, isAtlasRenderedPath } from './atlas-identity.js';
-import { buildIndex } from './build.js';
+import { loadIndex } from './build.js';
 
 const LINE = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/;
 
@@ -339,7 +339,8 @@ export async function libraryMatches(
   if (matches.size === hashes.size) return matches;
   await validateCatalogue(root, packs);
   if (matches.size < hashes.size) {
-    const index = await buildIndex(root);
+    // loadIndex re-stats every card and re-reads only changed packs, so a warm index skips reading 300k+ cards.
+    const index = await loadIndex(root);
     for (const collection of Object.values(index.collections)) {
       const key = collection.collection_info?.hash_manifest;
       if (!key) continue;
