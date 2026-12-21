@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
+import { LIMITS_V2 } from '@ogm/contracts';
 import { build } from 'esbuild';
 
 import { connect, joinOptions, newRoom, startHarness } from '../../../services/rooms/test/helpers';
@@ -135,7 +136,8 @@ test('two SDK clients stop and resume on the same per-seat tick', async ({ brows
     buildId,
     maxPlayers: 2,
     startLeadMs: 1000,
-    timings: { idleDisposeSec: 120, seatReconnectSec: 5 },
+    // The product's rejoin window: a seat starved of CPU may take seconds to reach the boundary, and is not late (#3352).
+    timings: { idleDisposeSec: 120, seatReconnectSec: LIMITS_V2.seatReconnectSec },
   });
   const ownerGrant = await joinOptions(room, 'owner', 'owner');
   const peerGrant = await joinOptions(room, 'peer', 'player');

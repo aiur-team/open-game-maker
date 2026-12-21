@@ -70,6 +70,7 @@ export function workingLine(
   turns: readonly GameConversationTurn[],
   work: ReadonlyMap<string, MemberJob | null | undefined>,
 ): WorkingLine | undefined {
+  if (turns.some(({ delivery, uploading }) => delivery === 'sending' && uploading)) return { text: 'Sending…' };
   if (turns.some(({ delivery }) => delivery === 'sending')) return { text: 'Thinking…' };
   for (const turn of [...turns].reverse()) {
     if (turn.starting) return { text: 'Starting…' };

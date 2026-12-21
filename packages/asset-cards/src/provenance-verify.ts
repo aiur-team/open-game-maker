@@ -89,8 +89,10 @@ function materialFailures(check: ProvenanceCheck, entry: LockEntry, source: Reso
   if (check.audience === 'public' && rights.audience === 'private') {
     fails.push(`${source.id} is limited to a private audience`);
   }
-  if (check.operation === 'export' && rights.redistribution === 'none') {
-    fails.push(`${source.id} rights prohibit redistribution, so it cannot be exported`);
+  /* Exporting or cataloguing hands out the raw file, so material that may not be redistributed stays in its build. */
+  if (check.operation !== 'embed' && rights.redistribution === 'none') {
+    const verb = check.operation === 'export' ? 'exported' : 'catalogued for reuse';
+    fails.push(`${source.id} rights prohibit redistribution, so it cannot be ${verb}`);
   }
   if (rights.attribution !== null && !credited(entry.rights.attribution, rights.attribution)) {
     fails.push(`drops the credit ${source.id} requires`);

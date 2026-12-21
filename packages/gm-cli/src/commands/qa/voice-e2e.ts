@@ -110,8 +110,7 @@ export const command: GmCommand = {
     } finally {
       lock?.release();
     }
-    const captureFailure =
-      result.captureFailure ?? (target === 'build' && !result.clip ? 'missing the run clip' : null);
+    const captureFailure = result.captureFailure ?? (!result.clip ? 'missing the run clip' : null);
     const stepsPassed =
       target === 'executor' ? executorVoiceStepsPassed(result.steps) : voiceE2eStepsPassed(result.steps);
     const ok = stepsPassed && !captureFailure;

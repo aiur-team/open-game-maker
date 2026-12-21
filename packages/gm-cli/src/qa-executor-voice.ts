@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -9,7 +9,6 @@ import {
   dictationAttemptHealth,
   endVoiceConversation,
   installFakeMic,
-  IPHONE_UA,
   startVoiceConversation,
   tallyFrames,
   type VoiceE2eConfig,
@@ -17,19 +16,20 @@ import {
   type VoiceStep,
 } from './qa-voice-e2e.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
+import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
+import {
+  executorRoundTrip,
+  hasExecutorHandshake,
+  MESSAGE_PATH,
+  watchExecutorPage,
+  type JournalTurn,
+} from './qa-executor-voice-frames.js';
+
+export { executorRoundTrip, hasExecutorHandshake } from './qa-executor-voice-frames.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type StepName = 'executor-text' | 'executor-dictation' | 'executor-two-way';
 type SpeechProbeWindow = Window & { __ogmSpokenReplies: string[] };
-const MESSAGE_PATH = '/api/v1/me/executor/thread/messages';
-type JournalTurn = {
-  id: string;
-  pos?: number | null;
-  request_id?: number | null;
-  role: string;
-  text: string;
-};
-const TURN_MARKER = /\n+\[Sent from Open Game Maker: two-way voice, turn ([a-f0-9]{16})(?:, [^\]\n]+)?\]\s*$/u;
 
 function observeSpokenReplies() {
   const completed: string[] = [];
@@ -45,19 +45,20 @@ function observeSpokenReplies() {
 /** Runs only against a QA-owned Executor thread. Never grants the QA account owner access. */
 export async function executorVoiceE2e(browser: Browser, config: VoiceE2eConfig): Promise<VoiceE2eResult> {
   mkdirSync(config.out, { recursive: true });
+  const report = join(config.out, 'executor-voice-e2e.json');
+  rmSync(report, { force: true });
   const clips = Object.fromEntries(
     Object.entries(CLIPS).map(([name, file]) => [
       name,
       readFileSync(new URL(`../qa/voice-e2e/${file}`, import.meta.url)).toString('base64'),
     ]),
   );
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    hasTouch: true,
-    serviceWorkers: 'block',
-    ...(config.browser === 'webkit' ? { isMobile: true, userAgent: IPHONE_UA } : {}),
-  });
+  const { context, finish } = await openVoiceRecording(
+    browser,
+    config.out,
+    config.browser === 'webkit',
+    'executor-voice-e2e.webm',
+  );
   const steps: VoiceStep[] = [];
   const stills: string[] = [];
   const frames: string[] = [];
@@ -65,6 +66,9 @@ export async function executorVoiceE2e(browser: Browser, config: VoiceE2eConfig)
   const cost = { characters: null, audioSentSeconds: 0, callSeconds: 0 };
   const wait = config.timeoutMs ?? 60_000;
   let started: number | undefined;
+  let recordedPage: Awaited<ReturnType<typeof context.newPage>> | undefined;
+  let recording: VoiceEvidence;
+  let observations: ReturnType<typeof watchExecutorPage> | undefined;
   try {
     if (config.browser !== 'webkit')
       await context.grantPermissions(['local-network-access'], { origin: config.origin });
@@ -72,22 +76,9 @@ export async function executorVoiceE2e(browser: Browser, config: VoiceE2eConfig)
     await context.addInitScript(installFakeMic, clips);
     await context.addInitScript(observeSpokenReplies);
     if (config.browser === 'webkit') await context.addInitScript(disableBackdropFilter);
-    const page = await context.newPage();
+    const page = (recordedPage = await context.newPage());
     const turns = new Map<string, JournalTurn>();
-    page.on('response', async (response) => {
-      if (new URL(response.url()).pathname !== MESSAGE_PATH || response.request().method() !== 'GET' || !response.ok())
-        return;
-      const body = (await response.json().catch(() => null)) as { messages?: JournalTurn[] } | null;
-      for (const turn of body?.messages ?? []) turns.set(turn.id, turn);
-    });
-    page.on('websocket', (socket) => {
-      if (!socket.url().includes('/ws/voice')) return;
-      const dictation = new URL(socket.url()).searchParams.get('mode') === 'dictate' ? ([] as string[]) : undefined;
-      if (dictation) dictationSockets.push(dictation);
-      socket.on('framereceived', ({ payload }) => {
-        if (typeof payload === 'string') (dictation ?? frames).push(payload);
-      });
-    });
+    observations = watchExecutorPage(page, turns, frames, dictationSockets);
     const step = async (name: StepName, run: () => Promise<string>) => {
       try {
         const detail = await run();
@@ -188,84 +179,19 @@ export async function executorVoiceE2e(browser: Browser, config: VoiceE2eConfig)
     });
   } finally {
     if (started !== undefined) cost.callSeconds = (Date.now() - started) / 1000;
-    await context.close().catch(() => undefined);
+    recording = await finish(recordedPage);
   }
-  writeFileSync(join(config.out, 'executor-voice-e2e.json'), `${JSON.stringify({ steps, cost, stills }, null, 2)}\n`);
-  return { steps, cost, stills };
-}
-
-function hasFrame(frames: readonly string[], matches: (frame: Record<string, unknown>) => boolean): boolean {
-  return frames.some((raw) => {
-    try {
-      const frame: unknown = JSON.parse(raw);
-      return Boolean(frame && typeof frame === 'object' && matches(frame as Record<string, unknown>));
-    } catch {
-      return false;
-    }
-  });
-}
-
-export function hasExecutorHandshake(frames: readonly string[]): boolean {
-  return hasFrame(
-    frames,
-    ({ v, type, state, capabilities }) =>
-      v === 1 &&
-      type === 'state' &&
-      state === 'listening' &&
-      capabilities !== null &&
-      typeof capabilities === 'object' &&
-      'text' in capabilities &&
-      capabilities.text === true,
-  );
-}
-
-function deliveredTurn(frames: readonly string[], turn: JournalTurn): boolean {
-  return hasFrame(
-    frames,
-    ({ type, status, request_id, message_pos, turn_marker }) =>
-      type === 'delivery' &&
-      (status === 'delivered' || status === 'queued') &&
-      ((typeof message_pos === 'number' && message_pos === turn.pos) ||
-        (typeof request_id === 'number' && request_id === turn.request_id) ||
-        (typeof turn_marker === 'string' && turn_marker === TURN_MARKER.exec(turn.text)?.[1])),
-  );
-}
-
-export function executorRoundTrip(
-  frames: readonly string[],
-  turns: readonly JournalTurn[],
-  displayedReplies: readonly string[],
-  spoken: readonly string[],
-  replyMarker: string,
-): boolean {
-  const normalize = (text: string) =>
-    text
-      .toLocaleLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-  const transcripts = tallyFrames(frames).finalTranscripts.map(normalize);
-  const creator = turns.find(
-    (turn) =>
-      turn.role === 'operator' &&
-      deliveredTurn(frames, turn) &&
-      transcripts.some(
-        (expected) =>
-          /\bhello can you hear me\b/u.test(expected) && ` ${normalize(turn.text)} `.includes(` ${expected} `),
-      ),
-  );
-  if (creator?.pos == null) return false;
-  const position = creator.pos;
-  // The shared reader sends one utterance per sentence. Check the sequence rather than a single matching word.
-  const completedSpeech = normalize(spoken.join(' '));
-  return turns.some((reply) => {
-    if (reply.role !== 'executor' || (reply.pos ?? 0) <= position) return false;
-    const expected = normalize(reply.text);
-    return (
-      ` ${expected} `.includes(` ${normalize(replyMarker)} `) &&
-      displayedReplies.some((displayed) => normalize(displayed) === expected) &&
-      ` ${completedSpeech} `.includes(` ${expected} `)
-    );
-  });
+  const result = { steps, cost, stills, ...recording };
+  return {
+    ...result,
+    writeDeploymentVerdict: writeVoiceReport(report, {
+      sha: config.deploymentSha,
+      browser: config.browser,
+      threadSource: observations?.threadSource() ?? 'unknown',
+      ...result,
+      frames: tallyFrames(frames),
+    }),
+  };
 }
 
 export function executorVoiceStepsPassed(steps: readonly VoiceStep[]): boolean {
