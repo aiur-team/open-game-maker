@@ -4,6 +4,8 @@ import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aiurEndpoint, aiurFleet, startAiurLoops } from '../src/app/aiur-loops.js';
+import { createApp } from '../src/app/app.js';
+import buildOrder, { prefix as buildOrderPrefix } from '../src/build-order/routes.js';
 import { providerReadings } from '../src/energy/providers.js';
 import { hostProviderReadings } from '../src/energy/usage-watch.js';
 import { executorNotifyTick } from '../src/executor-thread/notify-loop.js';
@@ -105,9 +107,9 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
       ],
     }));
     deps.registry.trackerTickets = tracker;
-    const { app } = await makeApp(deps);
+    const app = createApp(deps).route(buildOrderPrefix, buildOrder);
     const url = `/api/v1/games/${ids.game}/build-order`;
-    expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(403);
+    expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(404);
     const response = await app.request(url, { headers: asUser(ids.owner) });
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
