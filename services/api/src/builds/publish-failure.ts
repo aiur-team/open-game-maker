@@ -31,11 +31,8 @@ async function frameRuntime(deps: AppDeps): Promise<string | undefined> {
  * then the frame runtime, entry and build ref the games Worker serves it with (#3324). A failure refuses the publish,
  * so the previous build stays live. No CDN configured: nothing to do.
  */
-export async function uploadBuildObjects(
-  deps: AppDeps,
-  files: string,
-  build: { gameId: string; buildId: string },
-): Promise<void> {
+export async function uploadBuildObjects(deps: AppDeps, files: string, gameId: string, buildId: string): Promise<void> {
+  const build = { gameId, buildId };
   let target: CdnTarget | undefined;
   try {
     target = deps.assetCdn ?? cdnTargetFromEnv('api');

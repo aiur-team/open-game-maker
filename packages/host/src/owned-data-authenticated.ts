@@ -6,6 +6,13 @@ import { listenForOwnedData, type OwnedDataFrameLaunch } from './owned-data.js';
 
 const AUTHENTICATED_TIMEOUT_MS = 6 * 60_000;
 
+export type FrameCdnOptions = {
+  /** CDN root for hashed blobs (#3307) */
+  assetCdnRoot?: string;
+  /** Prod: a published build's frame and blobs come from this CDN games origin with a play token (#3324). */
+  gamesCdnOrigin?: string;
+};
+
 /** This document and its two capabilities are authored by the app, never the game host. */
 function privateDocument(options: {
   appOrigin: string;

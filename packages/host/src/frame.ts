@@ -23,7 +23,7 @@ import { mountTextEntry } from './text-entry-view.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
 import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaunch } from './owned-data.js';
-import { navigateFrameAssets } from './owned-data-authenticated.js';
+import { navigateFrameAssets, type FrameCdnOptions } from './owned-data-authenticated.js';
 import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
@@ -39,9 +39,7 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
-  /** Prod: a published build's frame and blobs come from this CDN games origin with a play token (#3324). */
-  gamesCdnOrigin?: string;
+export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]: FrameCdnOptions[K] } & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;
