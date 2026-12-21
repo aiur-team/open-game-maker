@@ -31,6 +31,7 @@ import {
 } from '../../qa-play-check.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
+import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
@@ -240,7 +241,6 @@ async function runViewport(
     ctx.err('qa play-check: the QA session expired; run ops/bin/ogm-qa-session');
     return EXIT.host;
   }
-
   if (!api.OGM_INTERNAL_TOKEN || !api.OGM_API_PORT) {
     ctx.err('qa play-check: operator artifact access is not configured');
     return EXIT.host;
@@ -297,6 +297,8 @@ async function runViewport(
   let replayPath: string | undefined;
   let replayVerification: ReplayRunnerResult | { skipped: string } | undefined;
   let renderer: string | null = null;
+  let transfer: QaTransfer | undefined;
+  let readTransfer: (() => Promise<QaTransfer>) | undefined;
   let observedHostProblem: string | undefined;
   let missingArtifact: string | undefined;
   const report = (observation: PlayObservation, errors: string[], frameCount?: number, frameCheckFailed = false) => {
@@ -367,6 +369,7 @@ async function runViewport(
           viewport: viewport.name,
           ...(replayPath ? { replay: relative(out, replayPath) } : {}),
           ...(replayVerification ? { replayVerification } : {}),
+          transfer,
           ...record,
           ...verdict,
           observation: safeObservation,
@@ -442,7 +445,6 @@ async function runViewport(
     observation.stopped = 'the candidate manifest names no play tap path';
     return report(observation, []);
   }
-
   const verify = await import('@ogm/gm-verify');
   niceCapture();
   ctx.err('play-check: waiting for capture slot (up to 90 s)');
@@ -505,6 +507,7 @@ async function runViewport(
       // The route below must see the shell's API calls; a service worker would answer some of them itself.
       serviceWorkers: 'block',
     });
+    readTransfer = watchTransfer(context);
     await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
     await context.addInitScript(installPlayTrace, stall * 1000);
     await context.addInitScript(disableBackdropFilter);
@@ -866,6 +869,7 @@ async function runViewport(
         frameCheckFailed = true;
       }
     }
+    transfer = await readTransfer?.();
     try {
       await boundedResume(browser.close(), 8_000);
     } catch (error) {

@@ -41,3 +41,19 @@ export async function gm(
   });
   return { code, out, err };
 }
+
+/** The parts of a fake browser context that a test does not look at. */
+export const quietContext = {
+  on: () => {},
+  addCookies: async () => {},
+  addInitScript: async () => {},
+  grantPermissions: async () => {},
+  route: async () => {},
+};
+
+/** `openQaContext` for a fake browser: its own context, without a kept cache. */
+export const openFakeContext = async (browser: { newContext(): Promise<unknown> }) => ({
+  context: await browser.newContext(),
+  cache: 'off',
+  blockWrites: async () => {},
+});

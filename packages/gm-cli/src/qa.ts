@@ -1,6 +1,7 @@
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
-import type { Journey } from '@ogm/gm-verify';
+import type { Journey, QaCache } from '@ogm/gm-verify';
 import { z } from 'zod';
 
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
@@ -64,6 +65,15 @@ export async function readJourneyFlag(
         : String(error instanceof Error ? error.message : error);
     throw new UsageError(`cannot read journey ${flags.journey}: ${message}`, 'gm help qa drive');
   }
+}
+
+/**
+ * The kept HTTP cache for a check signed in as `account` (#3033). Host timers and hooks opt in with
+ * OGM_QA_BROWSER_CACHE=1; tests and manual runs start empty.
+ */
+export function qaBrowserCache(ctx: Pick<GmContext, 'env' | 'home'>, account: string): QaCache | undefined {
+  if (ctx.env?.OGM_QA_BROWSER_CACHE !== '1') return undefined;
+  return { root: join(ctx.home ?? homedir(), '.cache', 'ogm', 'qa-browser'), account };
 }
 
 /** One capture slot and one browser for the command, both released however it ends. */

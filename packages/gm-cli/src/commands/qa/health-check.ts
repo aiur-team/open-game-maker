@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
-import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   BLANK_STDDEV,
@@ -49,6 +49,8 @@ import {
 import { tapGameStep } from '../../qa-tap-path.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
+import { qaBrowserCache } from '../../qa.js';
+import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { samplePlayFrames } from '../../qa-play-frame-rate.js';
 import { measureScopedConcurrentFrames, sampleCanvasFrames } from '../../qa-concurrent-frame-control.js';
 
@@ -66,6 +68,28 @@ async function bounded<T>(promise: Promise<T>, milliseconds: number, stage: stri
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/** A fresh phone context; the Android check keeps its HTTP cache per session file when the host asks for it. */
+function openHealthContext(
+  verify: typeof import('@ogm/gm-verify'),
+  browser: Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>,
+  device: Device,
+  deviceScaleFactor: number,
+  ctx: GmContext,
+  sessionFile: string,
+) {
+  const options = {
+    viewport: { width: 390, height: 844 },
+    // Keep the CSS viewport while avoiding software WebKit's DPR 3 compositing starvation.
+    deviceScaleFactor,
+    isMobile: true,
+    hasTouch: true,
+    userAgent: USER_AGENTS[device],
+    serviceWorkers: 'block' as const,
+  };
+  const cache = qaBrowserCache(ctx, basename(sessionFile, '.env'));
+  return bounded(verify.openQaContext(browser, options, cache), 60_000, 'browser context');
 }
 
 export const command: GmCommand = {
@@ -192,6 +216,7 @@ export const command: GmCommand = {
       }
     };
     let apiRestartedAtMs: number | undefined;
+    let transfer: QaTransfer | undefined;
     const finish = () => {
       recordHttpFailures();
       const safeFailures = failures.map(safeText);
@@ -209,7 +234,7 @@ export const command: GmCommand = {
       const safeTrace = trace.map((entry) => ({ ...entry, t: safeText(entry.t) }));
       writeFileSync(
         join(out, 'health-check.json'),
-        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, observedReleaseIds: [...observedReleaseIds], missingBuildFiles: [...missingBuildFiles], gameFrameFaults: [...gameFrameFaults], buildDocumentLoaded, releaseTransportFailed, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
+        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, observedReleaseIds: [...observedReleaseIds], missingBuildFiles: [...missingBuildFiles], gameFrameFaults: [...gameFrameFaults], buildDocumentLoaded, releaseTransportFailed, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, transfer, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
       );
       if (ctx.json)
         printJson(ctx, {
@@ -224,6 +249,7 @@ export const command: GmCommand = {
           missingQaInvite,
           device,
           emulatedDeviceScaleFactor,
+          transfer,
           failures: safeFailures,
         });
       else {
@@ -237,10 +263,7 @@ export const command: GmCommand = {
     if (
       !app ||
       !games ||
-      !URL.canParse(app) ||
-      !URL.canParse(games) ||
-      !['http:', 'https:'].includes(new URL(app).protocol) ||
-      !['http:', 'https:'].includes(new URL(games).protocol)
+      ![app, games].every((origin) => URL.canParse(origin) && /^https?:$/u.test(new URL(origin).protocol))
     ) {
       failures.push('app or games origin is missing');
       return finish();
@@ -296,19 +319,9 @@ export const command: GmCommand = {
           hostInconclusive = true;
           throw new Error('inconclusive: host frame control failed or fell below 20 fps');
         }
-        const context = await bounded(
-          browser.newContext({
-            viewport: { width: 390, height: 844 },
-            // Keep the CSS viewport while avoiding software WebKit's DPR 3 compositing starvation.
-            deviceScaleFactor: emulatedDeviceScaleFactor,
-            isMobile: true,
-            hasTouch: true,
-            userAgent: USER_AGENTS[device],
-            serviceWorkers: 'block',
-          }),
-          30_000,
-          'browser context',
-        );
+        const opened = await openHealthContext(verify, browser, device, emulatedDeviceScaleFactor, ctx, sessionFile);
+        const { context } = opened;
+        const readTransfer = watchTransfer(context, opened.cache);
         await bounded(
           context.addCookies([
             { name: session.OGM_QA_SESSION_COOKIE_NAME, value: session.OGM_QA_SESSION_COOKIE, url: app },
@@ -349,11 +362,7 @@ export const command: GmCommand = {
             (prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
           );
         };
-        await context.route(isSaveUrl, async (route) => {
-          const method = route.request().method();
-          if (method === 'GET' || method === 'HEAD') return route.fallback();
-          return route.abort('blockedbyclient');
-        });
+        await opened.blockWrites(isSaveUrl);
         const page = await bounded(context.newPage(), 30_000, 'browser page');
         const deadline = setTimeout(
           () => {
@@ -766,6 +775,7 @@ export const command: GmCommand = {
           }
           await page.screenshot({ path: join(out, 'end.png'), scale: 'css', timeout: 5_000 }).catch(() => undefined);
           await drainResponses();
+          transfer = await readTransfer();
           await bounded(context.close(), 5_000, 'browser context close').catch(() => {
             failures.push('browser context did not close');
           });

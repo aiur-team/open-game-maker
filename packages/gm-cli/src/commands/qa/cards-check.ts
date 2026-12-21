@@ -7,6 +7,7 @@ import { printJson } from '../../context.js';
 import { cardFailures, cardList } from '../../qa-cards-check.js';
 import { runCardsCheck, type CardsResult } from '../../qa-cards-run.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
+import { transferLine, watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 
 /*
@@ -64,6 +65,7 @@ export const command: GmCommand = {
     const verify = await import('@ogm/gm-verify');
     const browser = await verify.launchWebkit();
     let run: CardsResult;
+    let transfer: QaTransfer;
     const errors: string[] = [];
     try {
       const context = await browser.newContext({
@@ -73,24 +75,27 @@ export const command: GmCommand = {
         hasTouch: true,
         serviceWorkers: 'block',
       });
+      const readTransfer = watchTransfer(context);
       await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message.slice(0, 300)));
       run = await runCardsCheck(page, app, { body, games, loadMs, holdMs });
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: join(out, 'cards.png'), timeout: 60_000 }).catch(() => undefined);
+      transfer = await readTransfer();
     } finally {
       await browser.close();
     }
     const failures = cardFailures(run.parts, loadMs, games.length, run.inconclusive);
     writeFileSync(
       join(out, 'cards-check.json'),
-      `${JSON.stringify({ viewport: '390x844', failures, parts: run.parts, errors }, null, 2)}\n`,
+      `${JSON.stringify({ viewport: '390x844', failures, parts: run.parts, errors, transfer }, null, 2)}\n`,
     );
     const shown = relative(ctx.cwd, out) || '.';
-    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures });
+    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures, transfer });
     else {
       for (const line of failures) ctx.out(`fail: ${line}`);
+      ctx.out(transferLine(transfer));
       ctx.out(`${failures.length ? 'fail' : 'pass'}: ${run.parts.length} card images; report in ${shown}`);
     }
     return failures.length ? EXIT.failed : EXIT.ok;
