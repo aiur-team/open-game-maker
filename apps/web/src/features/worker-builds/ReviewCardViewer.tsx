@@ -51,7 +51,7 @@ export function ReviewCardViewer({
     playing && item.playable ? (
       item.playable
     ) : item.video ? (
-      <video controls autoPlay playsInline loop {...apiMediaProps(item.video)} />
+      <video aria-label={item.label} controls autoPlay playsInline loop {...apiMediaProps(item.video)} />
     ) : item.image ? (
       <GlassBoardButton
         className="vw-zoom"
@@ -162,6 +162,7 @@ export function ReviewCardViewer({
         </div>
         {!answer && !item.original && (
           <ReviewCardNote
+            key={item.id}
             perItem
             label={`Note on ${name}`}
             value={draft.notes[item.id] ?? ''}

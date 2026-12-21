@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { ReviewCard } from '../../features/worker-builds/ReviewCard';
+import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { roundCardItems, legacyRoundAnswer } from './round-card-adapter';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { usePromotionStep } from './usePromotionStep';
@@ -127,6 +128,7 @@ export function RoundCard({
   disabled?: boolean;
 }) {
   const [saved, setSaved] = useState<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>();
+  const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const answer = useMutation({
     mutationFn: ({
       verdict,
@@ -261,6 +263,7 @@ export function RoundCard({
         pendingCount={pendingCount}
         initialDraft={initialDraft}
         onDraftChange={onDraftChange}
+        dictationTarget={dictationTarget}
         disabled={disabled || answer.isPending || needsPreview}
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={round.playUrl ? onPlay : undefined}

@@ -6,7 +6,11 @@ export const commandReviewKey = (command: GameCommand) =>
   `command:${command.command_id}:${command.decision_id}:${command.version}`;
 
 export const workerReviewKey = (review: WorkerReview) =>
-  review.kind === 'standalone-preview' ? `preview:${review.preview.buildId}` : `round:${review.round.id}`;
+  review.taskCommand
+    ? commandReviewKey(review.taskCommand)
+    : review.kind === 'standalone-preview'
+      ? `preview:${review.preview.buildId}`
+      : `round:${review.round.id}`;
 
 export function reviewRowKey(entry: ConversationReviewEntry) {
   if (entry.kind === 'message') return `message:${entry.key}`;

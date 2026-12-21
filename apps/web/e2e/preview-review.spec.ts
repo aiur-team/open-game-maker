@@ -8,7 +8,7 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   await page.goto('/blobs/review');
   const card = page.getByRole('region', { name: 'Preview for ticket 42' });
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Play' }).click();
+  await card.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(card.locator('iframe')).toBeVisible();
   await expect(page.frameLocator('iframe').getByText('Bridge fixture')).toBeVisible();
   await expect(page.frameLocator('iframe').locator('body')).toHaveAttribute('data-cache', 'blocked');
@@ -39,7 +39,7 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   // Previews poll every 30 s while awake (#3002): run the page clock to the next poll instead of waiting for it.
   await page.clock.fastForward(30_000);
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Play' }).click();
+  await card.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(card.locator('iframe')).not.toHaveAttribute('src');
   await expect
     .poll(() => page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/${second}/index.html`)))

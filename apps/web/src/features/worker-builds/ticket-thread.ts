@@ -5,6 +5,7 @@ import { mediaKindOf } from '../commands-inbox/review';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { SessionAnsweredCommand } from './useAnsweredReviews';
 import type { WorkerReview } from './useWorkerReviews';
+import { isRoundVerdictCommand } from './review-command';
 
 type Row = { kind: string; at: string; item: object };
 export type MessageEntry = { kind: 'message'; at: string; item: TicketMessage; key: string };
@@ -77,8 +78,29 @@ export function askedByCommand(
       (command.review_round_id === id ||
         (decisionIds?.includes(command.decision_id) &&
           !(command.answeredAt && postedAt && time(command.answeredAt) < time(postedAt)))) &&
+      (!isRoundVerdictCommand(command) || Boolean(command.answeredAt)) &&
       (!media.length || command.options.some(optionImage)),
   );
+}
+
+/** Keep a legacy round's real media and bind its live verdict command for answer delivery. */
+export function linkVerdictRounds(reviews: readonly WorkerReview[], commands: readonly GameCommand[]) {
+  const linkedCommands = new Set<GameCommand>();
+  const linkedReviews = reviews.flatMap((review): WorkerReview[] => {
+    if (review.kind === 'standalone-preview') return [review];
+    const linked = commands.filter(
+      (command) =>
+        isRoundVerdictCommand(command) &&
+        command.review_round_id === review.round.id &&
+        command.ticket === review.round.ticket,
+    );
+    if (!linked.length) return [review];
+    return linked.map((command) => {
+      linkedCommands.add(command);
+      return { ...review, taskCommand: { ...command, game_id: review.gameId, game_title: review.gameTitle ?? '' } };
+    });
+  });
+  return { linkedReviews, linkedCommands };
 }
 
 export function roundImage(round: Round | undefined): string | undefined {

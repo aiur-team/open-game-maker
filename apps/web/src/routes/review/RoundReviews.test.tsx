@@ -180,9 +180,10 @@ it('plays an expanded clip and sends the creator notes', async () => {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Option A' }));
-  expect(document.querySelector('video')).toHaveAttribute('src', '/capture.mp4');
-  expect(document.querySelector('video')).toHaveProperty('loop', true);
-  expect(document.querySelector('video')).toHaveProperty('autoplay', true);
+  const clip = screen.getByLabelText('Option A', { selector: 'video' });
+  expect(clip).toHaveAttribute('src', '/capture.mp4');
+  expect(clip).toHaveProperty('loop', true);
+  expect(clip).toHaveProperty('autoplay', true);
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));

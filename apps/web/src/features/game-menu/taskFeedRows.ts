@@ -1,5 +1,5 @@
 import type { CreatorCommand, QuestionSession, TaskIdentity, TaskItem } from '@ogm/contracts/browser';
-import { commandSource, type ReviewCommand } from '../worker-builds/review-command';
+import { commandSource, isRoundVerdictCommand, type ReviewCommand } from '../worker-builds/review-command';
 import type { TaskContext } from './taskScopes';
 import type { ReviewCard } from './model';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
@@ -64,19 +64,16 @@ export function taskFeedRows(
       game_title: task.game_title!,
       ...(task.question_session ? { taskQuestionSession: task.question_session } : {}),
     };
-    const round =
-      command.options.length === 2 &&
-      command.options.some((option) => option.id === 'approved') &&
-      command.options.some((option) => option.id === 'needs_work')
-        ? availableReviews.find(
-            (review) =>
-              review.kind !== 'standalone-preview' &&
-              review.gameId === gameId &&
-              review.round.id === command.review_round_id &&
-              review.round.ticket === ticket &&
-              !review.round.superseded,
-          )
-        : undefined;
+    const round = isRoundVerdictCommand(command)
+      ? availableReviews.find(
+          (review) =>
+            review.kind !== 'standalone-preview' &&
+            review.gameId === gameId &&
+            review.round.id === command.review_round_id &&
+            review.round.ticket === ticket &&
+            !review.round.superseded,
+        )
+      : undefined;
     if (round) {
       reviews.push({ ...round, taskCommand: command });
       continue;

@@ -1,8 +1,36 @@
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassBoardButton, GlassOrb } from '../../components/glass';
+import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { Icon } from '../../components/Icon';
 import { reviewConversation, type ConversationTarget } from './review-conversation-target';
 import type { ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
+import { workerReviewKey } from './review-row-key';
+
+export function RequestChatButton({
+  onClick,
+  disabled,
+  iconOnly,
+}: {
+  onClick(): void;
+  disabled?: boolean;
+  iconOnly?: boolean;
+}) {
+  const icon = <ReviewGlyph name="chat" />;
+  if (iconOnly)
+    return (
+      <GlassOrb size="sm" aria-label="Show in chat" disabled={disabled} onClick={onClick}>
+        {icon}
+      </GlassOrb>
+    );
+  return (
+    <div className="review-request-bar">
+      <GlassBoardButton className="btn sm" disabled={disabled} onClick={onClick}>
+        {icon}
+        Show in chat
+      </GlassBoardButton>
+    </div>
+  );
+}
 
 export function requestRowActions({
   inline,
@@ -32,32 +60,20 @@ export function requestRowActions({
     } else if (current) {
       setConversation({
         ...reviewConversation(current),
-        reviewKey:
-          current.kind === 'standalone-preview' ? `preview:${current.preview.buildId}` : `round:${current.round.id}`,
+        reviewKey: workerReviewKey(current),
       });
     }
   };
   const canJump = Boolean(command?.ticket || current);
   const actions = inline ? (
     <>
-      {!allGames && canJump && (
-        <GlassOrb size="sm" aria-label="Show in chat" disabled={busy} onClick={showConversation}>
-          <Icon name="chat" />
-        </GlassOrb>
-      )}
+      {!allGames && canJump && <RequestChatButton iconOnly disabled={busy} onClick={showConversation} />}
       <GlassOrb size="sm" aria-label="Collapse" disabled={busy} onClick={onClose}>
         <Icon name="caretUp" />
       </GlassOrb>
     </>
   ) : undefined;
   const jumpBar =
-    inline && allGames && canJump ? (
-      <div className="review-request-bar">
-        <GlassButton size="sm" disabled={busy} onClick={showConversation}>
-          <Icon name="chat" />
-          Show in chat
-        </GlassButton>
-      </div>
-    ) : null;
+    inline && allGames && canJump ? <RequestChatButton disabled={busy} onClick={showConversation} /> : null;
   return { actions, jumpBar };
 }

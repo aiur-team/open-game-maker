@@ -13,11 +13,14 @@ export async function captureQaStill(page: Page, path: string, timeout = QA_SCRE
   await page.screenshot({ path, timeout });
 }
 
+export class ReviewStepFailed extends Error {}
+
 export async function reviewStep<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    throw new Error(`${name}: ${(error as Error).message}`, { cause: error });
+    if (error instanceof ReviewStepFailed) throw error;
+    throw new ReviewStepFailed(`${name}: ${(error as Error).message}`, { cause: error });
   }
 }
 

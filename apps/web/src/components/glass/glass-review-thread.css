@@ -9,17 +9,19 @@
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--ogm-ink-muted);
+  color: var(--muted);
 }
 .history-part.past-w {
   display: block;
   position: relative;
   width: 100%;
   max-width: 732px;
+  background: transparent;
 }
 .past-w > .past {
   width: 100%;
   padding-right: 54px;
+  text-align: left;
 }
 .past-w > .reb {
   position: absolute;

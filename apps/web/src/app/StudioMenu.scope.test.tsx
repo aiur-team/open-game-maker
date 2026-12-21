@@ -192,6 +192,7 @@ it("shows only the edited game's work, reviews and badge in its editor", () => {
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   fireEvent.pointerDown(list);
   expect(list).toBeVisible();
+  expect(document.querySelector('.studio-menu-button .studio-menu-badge')).toHaveTextContent('1');
   expect(within(list).getByText('Helm sky')).toBeTruthy();
   expect(within(list).queryByText('Blobs colours')).toBeNull();
   expect(within(list).queryByText('Review the published blobs build')).toBeNull();

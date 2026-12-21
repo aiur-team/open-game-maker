@@ -9,6 +9,7 @@ import { queryClient } from '../../app/query';
 import { mountGameFrame } from '../../features/editor/frame';
 import { api } from '../../lib/api/client';
 import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
+import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { legacyRoundAnswer, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
@@ -110,6 +111,7 @@ export function PreviewCard({
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [saved, setSaved] = useState<ReviewCardDraft>();
+  const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
     taskCommand ? '' : (preview.pendingMessage ?? ''),
   );
@@ -280,6 +282,7 @@ export function PreviewCard({
         disabled={disabled || answer.isPending}
         draftLocked={Boolean(pending)}
         onDraftChange={onDraftChange}
+        dictationTarget={dictationTarget}
         onPlay={gate.checked ? () => setPlaying(true) : undefined}
         version={pending ? 2 : 1}
         initialDraft={pendingDraft ?? initialDraft}

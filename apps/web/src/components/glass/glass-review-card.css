@@ -242,6 +242,9 @@
   /* The viewer sits over the board, on its own dark media ground. */
   background: #0a0910;
 }
+.review-viewer-root.ogm-fullscreen::before {
+  display: none;
+}
 .review-viewer-root .vw-x {
   position: absolute;
   top: 14px;
@@ -329,6 +332,7 @@
 .rv-acts .fold > svg {
   transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);
 }
+.rv.sent .rv-acts .fold > svg,
 .rv-acts .fold[aria-expanded='false'] > svg {
   transform: rotate(180deg);
 }
@@ -443,7 +447,7 @@
   -webkit-mask-composite: xor;
   mask: var(--resources-art-3);
 }
-.review-viewer-root .vw-v .btn,
+.review-viewer-root .vw-v .btn.sm,
 .review-viewer-root .vw-nav .btn {
   min-height: 48px;
 }
@@ -459,8 +463,13 @@
   opacity: 0.45;
   filter: saturate(0.4);
 }
-.rv-row .rv-ft input {
+.rv-row .rv-ft input.input {
+  width: auto;
+  height: 44px;
   min-height: 44px;
+  padding: 0 2px;
+  border-radius: 0;
+  box-shadow: none;
 }
 .review-viewer-root .vw-zoom {
   display: grid;

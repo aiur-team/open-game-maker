@@ -5,7 +5,12 @@ import { decodeQaMedia } from './qa-review-media.js';
 import { legacyReviewSteps } from './qa-review-legacy-steps.js';
 import { sharedReviewSteps } from './qa-review-card-steps.js';
 
-import { captureQaStill, openReviewDeck } from './qa-review-checks.js';
+import {
+  captureQaStill,
+  openReviewDeck,
+  ReviewStepFailed as StepFailed,
+  reviewStep as step,
+} from './qa-review-checks.js';
 import { ticketDetailSteps } from './qa-ticket-detail-e2e.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -48,8 +53,6 @@ const MEDIA_DIR = new URL('../qa/review-e2e/', import.meta.url);
 // A regression a deploy could ship: the round's note box is gone, so "Needs changes" can no longer carry a note.
 const REGRESSION_CSS =
   '[aria-label="Review note"], [aria-label="Note (optional)"], label:has(> textarea) { display: none !important; }';
-
-class StepFailed extends Error {}
 
 async function internal(config: ReviewE2eConfig, path: string, init: RequestInit = {}) {
   const response = await fetch(`${config.api}/internal/qa${path}`, {
@@ -111,15 +114,6 @@ async function poll<T>(read: () => Promise<T>, done: (value: T) => boolean, time
     const value = await read();
     if (done(value) || Date.now() > until) return value;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-}
-
-async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof StepFailed) throw error;
-    throw new StepFailed(`${name}: ${(error as Error).message}`);
   }
 }
 

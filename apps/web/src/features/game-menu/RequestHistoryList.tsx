@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GlassTaskCard, GlassButton, GlassOrb } from '../../components/glass';
+import { GlassTaskCard, GlassOrb } from '../../components/glass';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { Icon } from '../../components/Icon';
 import { HistoricalReviewCard } from '../worker-builds/HistoricalReviewCard';
@@ -16,6 +16,7 @@ import type { CommandReviewEntry } from '@ogm/contracts';
 import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 import { TaskThumbnail } from './ReviewThumbnail';
 import { reviewAge } from './review-age';
+import { RequestChatButton } from '../worker-builds/request-row-actions';
 
 export function RequestHistoryList({
   scope,
@@ -55,20 +56,7 @@ export function RequestHistoryList({
             const reply = (itemId?: string) => setConversation(earlierReply(target, title, presentation, itemId));
             const toggle = () => setExpanded((current) => (current === row.key ? undefined : row.key));
             const canJump = Boolean(target);
-            const chat =
-              canJump &&
-              (scope.scope === 'all' ? (
-                <div className="review-request-bar">
-                  <GlassButton size="sm" onClick={jump}>
-                    <Icon name="chat" />
-                    Show in chat
-                  </GlassButton>
-                </div>
-              ) : (
-                <GlassOrb size="sm" aria-label="Show in chat" onClick={jump}>
-                  <Icon name="chat" />
-                </GlassOrb>
-              ));
+            const chat = canJump && <RequestChatButton iconOnly={scope.scope !== 'all'} onClick={jump} />;
             const collapse = (
               <GlassOrb size="sm" aria-label="Collapse" onClick={toggle}>
                 <Icon name="caretUp" />

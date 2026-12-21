@@ -28,7 +28,7 @@ import {
   type SessionAnsweredCommand,
 } from './useAnsweredReviews';
 import { useWorkerReviews, type WorkerReview } from './useWorkerReviews';
-import { askedByCommand, orderThread } from './ticket-thread';
+import { askedByCommand, linkVerdictRounds, orderThread } from './ticket-thread';
 import type { TicketMessage } from './TicketConversationMessages';
 import { decisionIdentity, historySendScope, useHistorySending } from './useHistorySending';
 import './review-inbox.css';
@@ -104,7 +104,10 @@ export function ConversationReviews({
     }
   };
   const rememberReview = (review: WorkerReview, choice?: string) => {
-    if (choice) {
+    if (review.taskCommand) {
+      void commands.refetch();
+      void ledger.refetch();
+    } else if (choice) {
       const answer = recentReviewAnswer(review, choice, session?.session?.id);
       if (answer.kind === 'preview' && creatorId && session?.user?.id === creatorId)
         rememberPreviewHistory(creatorId, session.session?.id, gameId, ticket, answer);
@@ -160,10 +163,14 @@ export function ConversationReviews({
     ...commandEntries.map(({ item }) => item),
     ...sessionAnswers.map(({ command, at }) => ({ ...command, answeredAt: at })),
   ];
+  const { linkedReviews, linkedCommands } = linkVerdictRounds(
+    reviews.reviews,
+    commandEntries.filter((entry) => !entry.hidden).map(({ item }) => item),
+  );
   const entries = orderThread(messages, [
-    ...commandEntries,
-    ...reviews.reviews
-      .filter((item) => !askedByCommand(item, asked))
+    ...commandEntries.filter(({ item }) => !linkedCommands.has(item)),
+    ...linkedReviews
+      .filter((item) => item.taskCommand || !askedByCommand(item, asked))
       .filter((item) => (item.kind === 'standalone-preview' ? item.preview.ticket : item.round.ticket) === ticket)
       .filter((item) =>
         item.kind === 'standalone-preview'

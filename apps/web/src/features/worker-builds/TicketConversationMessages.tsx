@@ -6,12 +6,11 @@ import { blobUrl } from '../../lib/blob-url';
 import { apiMediaProps } from '../../lib/api/origin';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
-import { DecisionRow } from './ConversationReviewRows';
+import { CoreAnswerRow } from './CoreAnswerRow';
 import { choiceLabel } from './decision-choice';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import { commandSource, type CoreReviewCommand, type ReviewCommand } from './review-command';
 import type { ConversationTarget } from './review-conversation-target';
-import { decisionImage } from './ticket-thread';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentReview } from './useAnsweredReviews';
 import { GlassReplyButton, GlassReplyMessage } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
@@ -98,10 +97,10 @@ export function CoreMessages({
     <>
       {props.messages.map((message, index) => {
         const label = allowed && message.review?.selectedLabel ? withoutLinks(message.review.selectedLabel) : '';
-        const choice =
-          allowed && message.review
-            ? answerFor(message.review)?.review?.choice || (label ? `Picked ${label}` : undefined)
-            : undefined;
+        const answered = allowed && message.review ? answerFor(message.review) : undefined;
+        if (answered?.review)
+          return <CoreAnswerRow key={commandReviewKey(answered.command)} answer={answered} creatorId={creatorId} />;
+        const choice = allowed && message.review ? (label ? `Picked ${label}` : undefined) : undefined;
         return <Message key={message.id ?? index} message={message} choice={choice} {...props} />;
       })}
       {answers
@@ -113,16 +112,8 @@ export function CoreMessages({
                 message.review?.decisionId === command.decision_id && message.review.version === command.version,
             ),
         )
-        .map(({ command, review, at }) => (
-          <DecisionRow
-            key={`${command.decision_id}:${command.version}`}
-            rowKey={commandReviewKey(command)}
-            title={command.question}
-            choice={review?.choice && choiceLabel(review.choice)}
-            facts={['You', review?.notes]}
-            at={at}
-            image={decisionImage({ command, review, at }, undefined)}
-          />
+        .map((answer) => (
+          <CoreAnswerRow key={commandReviewKey(answer.command)} answer={answer} creatorId={creatorId} />
         ))}
       {(layout ? (active ? [active] : []) : pending).map((command) => {
         const card = (

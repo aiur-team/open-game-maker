@@ -1,13 +1,69 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ConversationReviews } from './ConversationReviews';
+import { command } from './command-review-fixture';
 
+const active = vi.hoisted(() => ({ reviews: [] as import('./useWorkerReviews').WorkerReview[] }));
 vi.mock('../commands-inbox/commands', () => ({ useGameCommands: () => ({ commands: [], refetch: vi.fn() }) }));
-vi.mock('./useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [], loading: false, error: false }) }));
+vi.mock('./useWorkerReviews', () => ({
+  useWorkerReviews: () => ({ reviews: active.reviews, loading: false, error: false }),
+}));
 afterEach(() => {
   cleanup();
+  active.reviews = [];
   vi.unstubAllGlobals();
+});
+
+it('shows the real single clip for a linked legacy verdict command, even with posters on its options', async () => {
+  const round = {
+    id: 'trailer',
+    ticket: '12',
+    question: 'Trailer?',
+    media: [{ kind: 'clip' as const, url: '/trailer.mp4' }],
+  };
+  const linked = {
+    ...command,
+    review_round_id: round.id,
+    question: round.question,
+    options: ['approved', 'needs_work'].map((id) => ({
+      id,
+      label: id,
+      media: { kind: 'video', url: '/trailer.mp4', poster: '/poster.png', width: 100, height: 100 },
+    })),
+  };
+  active.reviews = [{ kind: 'round', gameId: 'game', round }];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: RequestInfo | URL) =>
+        new Response(
+          JSON.stringify(
+            String(url).includes('/commands')
+              ? { commands: [linked] }
+              : String(url).includes('/review-rounds')
+                ? { rounds: [round] }
+                : { reviews: [] },
+          ),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+    ),
+  );
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <ConversationReviews gameId="game" ticket="12" creatorId="owner" />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.getQueryState(['conversation-commands', 'owner', 'game'])?.status).toBe('success'));
+  const card = await screen.findByRole('article', { name: 'Trailer?' });
+  expect(card.querySelectorAll('.rv-ab > *')).toHaveLength(1);
+  expect(screen.getAllByRole('article', { name: 'Trailer?' })).toHaveLength(1);
+  fireEvent.click(within(card).getByRole('button', { name: 'Open A: Option A' }));
+  expect((await screen.findByRole('dialog', { name: 'Option A' })).querySelector('video')).toHaveAttribute(
+    'src',
+    '/trailer.mp4',
+  );
 });
 
 it('shows only this ticket’s reviews in chronological order', async () => {

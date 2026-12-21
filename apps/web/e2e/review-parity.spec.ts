@@ -116,7 +116,7 @@ test('matrix cards: original first, pipeline in order, vote and note in place or
   });
 });
 
-test('clips loop muted inline and sound waits for a tap (item 3)', async ({ page }, testInfo) => {
+test('clips loop inline and sound waits for a tap (item 3)', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await install(page);
   const card = await openRequest(page, 'Which walk loop and footstep?');

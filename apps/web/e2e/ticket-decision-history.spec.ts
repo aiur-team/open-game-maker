@@ -134,21 +134,24 @@ async function installAnswerRoutes(page: Page, baseURL?: string) {
     at: '2026-11-17T10:00:00Z',
   };
   await installReplyRoutes(page);
-  let answered = false;
+  let answeredAt: string | undefined;
+  let answeredNote: string | null = null;
   const answerRequests: unknown[] = [];
   await page.route(`**/api/v1/games/${gameId}/commands`, (route) =>
-    authenticatedJson(route, { commands: answered ? [] : [command] }),
+    authenticatedJson(route, { commands: answeredAt ? [] : [command] }),
   );
   await page.route(`**/api/v1/games/${gameId}/commands/forest-decision/answer`, (route) => {
-    answerRequests.push(route.request().postDataJSON());
+    const answer = route.request().postDataJSON() as { review: { notes?: string } };
+    answerRequests.push(answer);
     if (answerRequests.length === 1)
       return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"offline"}' });
-    answered = true;
+    answeredAt = new Date().toISOString();
+    answeredNote = answer.review.notes ?? null;
     return authenticatedJson(route, { status: 'answered' });
   });
   await page.route(`**/api/v1/games/${gameId}/reviews`, (route) =>
     authenticatedJson(route, {
-      reviews: answered
+      reviews: answeredAt
         ? [
             {
               ...previous,
@@ -157,7 +160,8 @@ async function installAnswerRoutes(page: Page, baseURL?: string) {
               question: command.question,
               option_id: 'blue',
               likes: [{ option_id: 'blue', label: 'Blue forest' }],
-              at: '2026-11-17T12:00:00Z',
+              notes: answeredNote,
+              at: answeredAt,
             },
             previous,
           ]

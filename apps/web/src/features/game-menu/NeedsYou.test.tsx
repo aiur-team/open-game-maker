@@ -288,7 +288,7 @@ it('opens grouped reviews from the counted menu entry', async () => {
   expect(list).toHaveAttribute('data-gm-overlay-allowed');
   expect(within(list).getByRole('button', { name: 'Back to menu' })).toHaveFocus();
   fireEvent.keyDown(within(list).getByRole('button', { name: 'Back to menu' }), { key: 'Tab', shiftKey: true });
-  expect(within(list).getByRole('button', { name: 'Dismiss: Quick voice chat' })).toHaveFocus();
+  expect(within(list).getByRole('button', { name: /Menu prototype/ })).toHaveFocus();
   expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('Blobs');
   expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('4 questions');
   fireEvent.click(within(list).getByRole('button', { name: /Menu prototype/ }));

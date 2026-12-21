@@ -6,6 +6,7 @@ import { TicketConversation } from './TicketConversation';
 import { ReviewInbox } from './ReviewInbox';
 import { rememberScopedAnswer } from './useAnsweredReviews';
 import { clearHistorySending } from './useHistorySending';
+import { commandReviewKey } from './review-row-key';
 
 const principal = vi.hoisted(() => ({ id: 'owner', sessionId: 'session' }));
 vi.mock('../../lib/api/session', () => ({
@@ -93,7 +94,7 @@ it('renders persisted core choices and only this ticket and daemon’s open deci
   );
   const view = show();
   expect(await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' })).toHaveClass('ogm-status-done');
-  expect(screen.getByText('Second', { selector: '.ogm-status-done, .pill.done' })).toHaveClass('ogm-status-done');
+  expect(screen.getByText('Second', { selector: '.ogm-status-done, .pill.done' })).toHaveClass('pill', 'done');
   expect(await screen.findByRole('article', { name: 'Which?' })).toHaveClass('rv');
   expect(screen.getAllByRole('article', { name: 'Which?' })).toHaveLength(1);
   principal.sessionId = 'new-session';
@@ -104,6 +105,34 @@ it('renders persisted core choices and only this ticket and daemon’s open deci
   );
   await screen.findByText('First', { selector: '.ogm-status-done, .pill.done' });
   expect(screen.queryByText('Second', { selector: '.ogm-status-done, .pill.done' })).toBeNull();
+});
+
+it('keeps a delivered core rejection anchored, expandable, and replyable with its red verdict', async () => {
+  rememberScopedAnswer('owner', 'session', core, {
+    likes: [],
+    dislikes: [{ option_id: 'a', reason: 'Use another version' }],
+    choice: 'Thumbs down',
+  });
+  installResponses(
+    [
+      {
+        text: 'Creator review:\nDisliked First: Use another version',
+        actor: 'creator',
+        review: { decisionId: core.decision_id, version: core.version },
+      },
+    ],
+    [],
+  );
+  const { container } = show();
+  const verdict = await screen.findByRole('img', { name: 'Thumbs down' });
+  expect(verdict.closest('.pill')).toHaveClass('fail');
+  const source = container.ownerDocument.querySelector(`[id$="${commandReviewKey(core)}"]`);
+  expect(source).toContainElement(verdict);
+  fireEvent.click(verdict.closest('button')!);
+  const card = await screen.findByRole('article', { name: core.question });
+  expect(card).toHaveTextContent('Use another version');
+  fireEvent.click(within(card).getByRole('button', { name: 'Reply to this review' }));
+  expect(screen.getByText(core.question, { selector: '.re-q .re-t' })).toBeVisible();
 });
 
 it('keeps an answer in core ticket history when the open command disappears during refresh', async () => {

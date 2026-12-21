@@ -11,6 +11,16 @@ export function hasReviewMedia(command: Pick<GameCommand, 'text_only' | 'options
 export function hasUnsupportedCorePlayable(command: ReviewCommand): boolean {
   return 'source' in command && command.options.some((option) => option.playable);
 }
+/** These options are the transport verdicts for the linked round, not its candidate media. */
+export function isRoundVerdictCommand(command: Pick<GameCommand, 'options' | 'review_round_id'>): boolean {
+  const ids = command.options.map(({ id }) => id);
+  return (
+    Boolean(command.review_round_id) &&
+    ids.includes('approved') &&
+    ids.includes('needs_work') &&
+    ids.every((id) => ['approved', 'needs_work', 'kill'].includes(id))
+  );
+}
 export function readOnlyGameIds(
   games: readonly { id: string; ownerId: string }[],
   userId: string | undefined,

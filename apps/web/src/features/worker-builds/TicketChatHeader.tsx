@@ -43,7 +43,13 @@ export function TicketChatHeader({
       data-image={image ? '' : undefined}
       style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
     >
-      <GlassOrb size="sm" className="orb sm" aria-label={backLabel} onClick={onBack}>
+      <GlassOrb
+        size="sm"
+        material={requestsElsewhere === undefined ? undefined : 'canvas'}
+        className="orb sm"
+        aria-label={backLabel}
+        onClick={onBack}
+      >
         {requestsElsewhere === undefined ? <Icon name="caretLeft" /> : <ReviewGlyph name="back" />}
       </GlassOrb>
       <div className="ticket-chat-title ticket-title request-card">

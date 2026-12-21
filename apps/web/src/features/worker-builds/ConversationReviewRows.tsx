@@ -1,9 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import type { CommandReviewEntry, GameCommand } from '@ogm/contracts';
-import { apiMediaProps } from '../../lib/api/origin';
-import { GlassTaskPast, GlassTaskCard, GlassOrb } from '../../components/glass';
+import { GlassTaskPast, GlassTaskCard } from '../../components/glass';
 import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassReviewCard';
-import { Icon } from '../../components/Icon';
+import { RequestChatButton } from './request-row-actions';
 import { GlassReplyButton } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
 import { reviewRowKey } from './review-row-key';
@@ -11,6 +10,7 @@ import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
 import { reviewAge } from '../game-menu/review-age';
+import { TaskThumbnail } from '../game-menu/ReviewThumbnail';
 import { choiceLabel } from './decision-choice';
 import { HistoricalReviewCard } from './HistoricalReviewCard';
 import { HistoryCommandCard } from './HistoryCommandCard';
@@ -115,7 +115,7 @@ export function DecisionRow({
       <GlassTaskCard
         kind={image ? 'Image' : 'Question'}
         question={title}
-        media={image && <img {...apiMediaProps(image)} alt="" />}
+        media={image && <TaskThumbnail image={image} kind="Image" />}
         requestPast
         optionCount={0}
         requestBadge={
@@ -277,9 +277,7 @@ function ConversationReviewRow({
             pendingCount={pendingCount}
             actions={
               inList && layout ? (
-                <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey, true)}>
-                  <Icon name="chat" />
-                </GlassOrb>
+                <RequestChatButton iconOnly onClick={() => layout.showInChat(rowKey, true)} />
               ) : undefined
             }
             onSend={(current) => ({
@@ -320,11 +318,7 @@ function ConversationReviewRow({
               });
             }}
             actions={
-              inList && layout ? (
-                <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey)}>
-                  <Icon name="chat" />
-                </GlassOrb>
-              ) : undefined
+              inList && layout ? <RequestChatButton iconOnly onClick={() => layout.showInChat(rowKey)} /> : undefined
             }
           />
         </div>
@@ -368,11 +362,7 @@ function ConversationReviewRow({
       : undefined,
     pendingCount,
     actions:
-      inList && layout ? (
-        <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey, true)}>
-          <Icon name="chat" />
-        </GlassOrb>
-      ) : undefined,
+      inList && layout ? <RequestChatButton iconOnly onClick={() => layout.showInChat(rowKey, true)} /> : undefined,
   };
   return (
     <div id={source} key={rowKey}>
@@ -383,6 +373,7 @@ function ConversationReviewRow({
           round={review.round}
           {...controls}
           creatorId={creatorId}
+          taskCommand={review.taskCommand}
           onAnswered={(choice) => onReviewAnswer(review, choice)}
         />
       ) : (
@@ -390,6 +381,7 @@ function ConversationReviewRow({
           key={`preview:${review.preview.buildId}`}
           gameId={gameId}
           creatorId={creatorId}
+          taskCommand={review.taskCommand}
           preview={review.preview}
           {...controls}
           onAnswered={(choice) => onReviewAnswer(review, choice)}

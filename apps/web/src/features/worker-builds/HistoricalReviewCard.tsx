@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CommandReviewEntry } from '@ogm/contracts';
-import { GlassOrb } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { RequestChatButton } from './request-row-actions';
 import { roundCardItems } from '../../routes/review/round-card-adapter';
 import type { Round } from '../../routes/review/RoundReviews';
 import { ReviewCard, type ReviewCardDraft, type ReviewCardItem } from './ReviewCard';
@@ -55,11 +54,7 @@ export function HistoricalReviewCard({
         onToggleCollapsed={onToggle}
         actions={
           actions ??
-          (inList && layout ? (
-            <GlassOrb size="sm" aria-label="Show in chat" onClick={() => layout.showInChat(rowKey)}>
-              <Icon name="chat" />
-            </GlassOrb>
-          ) : undefined)
+          (inList && layout ? <RequestChatButton iconOnly onClick={() => layout.showInChat(rowKey)} /> : undefined)
         }
       />
     </div>

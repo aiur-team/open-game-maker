@@ -117,7 +117,6 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   await expect
     .poll(() => cardImage.evaluate((element: HTMLImageElement) => element.naturalWidth), { timeout: 15_000 })
     .toBe(480);
-
   if (isMobile) {
     await board.tap();
   } else {

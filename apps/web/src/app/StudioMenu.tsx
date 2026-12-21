@@ -859,7 +859,7 @@ export function StudioMenu() {
           </svg>
         )}
         <CatalogueIcon name="menu" size={22} />
-        {badge > 0 && !open ? (
+        {badge > 0 && (!open || isEdit) ? (
           <span className="studio-menu-badge" aria-hidden="true">
             {badge}
           </span>

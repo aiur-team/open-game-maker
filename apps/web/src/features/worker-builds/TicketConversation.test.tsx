@@ -56,9 +56,13 @@ it('opens as a library dialog sheet', () => {
   expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
-// Activity.dc.html lines 258-290: on desktop Activity the ticket opens as the full modal, its header and side column
-// around the same chat, with no phone header or Messages/Ticket switch.
-it('lays the chat out inside the Activity ticket modal when one is given', async () => {
+// The review-everywhere board keeps Activity's details in the task row beside the desktop chat.
+it('uses the same desktop chat and reveals Activity ticket details from its task row', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1000px)',
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -73,25 +77,33 @@ it('lays the chat out inside the Activity ticket modal when one is given', async
     <QueryClientProvider client={new QueryClient()}>
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }}
-        modal={(titleId) => (
+        modal={(titleId, onCloseDetails) => (
           <>
             <h2 id={titleId}>#41 Forest road</h2>
-            <aside aria-label="Ticket details" />
+            <aside aria-label="Ticket details">
+              <button type="button" onClick={onCloseDetails}>
+                Close ticket details
+              </button>
+            </aside>
           </>
         )}
         onClose={onClose}
       />
     </QueryClientProvider>,
   );
-  const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
-  expect(dialog).toHaveClass('activity-ticket-modal');
-  expect(dialog).not.toHaveClass('ticket-conversation-dialog');
+  const dialog = screen.getByRole('dialog', { name: /Forest road/ });
+  expect(dialog).toHaveClass('ticket-conversation-dialog', 'tkm');
+  expect(within(dialog).queryByRole('complementary', { name: 'Ticket details' })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Forest road/ }));
   expect(within(dialog).getByRole('complementary', { name: 'Ticket details' })).toBeInTheDocument();
   expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
   expect(dialog.querySelector('aiur-composer')).not.toBeNull();
   expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   expect(within(dialog).queryByRole('group', { name: 'Conversation' })).not.toBeInTheDocument();
-  fireEvent.click(document.querySelector('.activity-ticket-scrim')!);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close ticket details' }));
+  expect(within(dialog).queryByRole('complementary', { name: 'Ticket details' })).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(document.querySelector('.history-desk.tk-scrim')!);
   expect(onClose).toHaveBeenCalled();
 });
 

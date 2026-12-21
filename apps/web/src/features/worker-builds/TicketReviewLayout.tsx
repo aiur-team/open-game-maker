@@ -128,9 +128,37 @@ export function useReviewLayout() {
   return useContext(ReviewLayoutContext);
 }
 
+function replyComposer(
+  composer: ComponentProps<typeof AiurComposer>,
+  reply: GlassReplyQuote | undefined,
+  onSent: () => void,
+): ComponentProps<typeof AiurComposer> {
+  const textWithReply = (text: string) => (reply ? encodeReply(reply, text) : text);
+  if (composer.submitDraft) {
+    const { submitDraft } = composer;
+    return {
+      ...composer,
+      submitDraft: async (text, attachments, originalText) => {
+        await submitDraft(textWithReply(text), attachments, originalText);
+        onSent();
+      },
+    };
+  }
+  const { postText } = composer;
+  return {
+    ...composer,
+    postText: async (job, text, ids) => {
+      const posted = await postText(job, textWithReply(text), ids);
+      onSent();
+      return posted;
+    },
+  };
+}
+
 export function TicketComposerDock({ composer }: { composer?: ComponentProps<typeof AiurComposer> }) {
   const layout = useReviewLayout()!;
   const open = layout.requestCount > 0 && !layout.collapsed;
+  const reply = layout.reply;
   return (
     <GlassReviewDock
       active={layout.requestCount > 0}
@@ -141,14 +169,12 @@ export function TicketComposerDock({ composer }: { composer?: ComponentProps<typ
       {layout.reply && <GlassReplyDraft quote={layout.reply} onCancel={() => layout.setReply(undefined)} />}
       {composer && (
         <AiurComposer
-          {...composer}
+          {...replyComposer(composer, reply, () => {
+            layout.setReply((current) => (current === reply ? undefined : current));
+            if (reply) layout.setExpandedPast((current) => (current === reply.key ? undefined : current));
+          })}
           isVisible={layout.tab === 'chat' && !open}
           autoFocus={Boolean(layout.reply)}
-          postText={async (job, text, ids) => {
-            const reply = layout.reply;
-            await composer.postText(job, reply ? encodeReply(reply, text) : text, ids);
-            layout.setReply((current) => (current?.key === reply?.key ? undefined : current));
-          }}
         />
       )}
     </GlassReviewDock>

@@ -18,7 +18,8 @@ function ReplyArrow() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4" />
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10a6 6 0 0 1 6 6v4" />
     </svg>
   );
 }
@@ -52,7 +53,7 @@ export function GlassReplyDraft({ quote, onCancel }: { quote: GlassReplyQuote; o
       <span className="re-l">
         <QuoteContent quote={quote} />
       </span>
-      <GlassOrb size="sm" aria-label="Cancel reply" onClick={onCancel}>
+      <GlassOrb material="canvas" size="sm" aria-label="Cancel reply" onClick={onCancel}>
         <svg
           viewBox="0 0 24 24"
           width="18"
@@ -119,7 +120,15 @@ export function GlassReviewMenuLink({ count, compact = false }: { count: number;
   return (
     <a
       href="/all?menu=reviews"
-      className={['orb', size, 'ogm-glass-orb', 'ogm-tone-glass', 'ogm-size-' + size, 'review-menu-link'].join(' ')}
+      className={[
+        'orb',
+        size,
+        'ogm-glass-orb',
+        'ogm-orb-canvas',
+        'ogm-tone-glass',
+        'ogm-size-' + size,
+        'review-menu-link',
+      ].join(' ')}
       aria-label={count ? 'Menu, ' + count + ' requests' : 'Menu'}
     >
       <svg

@@ -133,13 +133,13 @@
 }
 
 /* The board's pane has a plain rule edge on wide screens and no edge on phones. */
-.ogm-glass-sheet.ticket-chat:not(.activity-ticket-modal)::before {
+.ogm-glass-sheet.ticket-chat::before {
   display: none;
 }
 
 /* WorkflowProgress.dc.html lines 30 and 82: `.chat-pane` has no shadow and no blur of its own (Activity's desktop
    ticket modal is a strong glass pane, Activity.dc.html line 259). */
-.ogm-glass-sheet.ticket-chat:not(.activity-ticket-modal) {
+.ogm-glass-sheet.ticket-chat {
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -412,7 +412,7 @@
   grid-template-columns: 392px minmax(0, 1fr);
 }
 .ticket-chat .tkm-b.rvs > .tkm-side {
-  padding: 14px 17px 24px 17px;
+  padding: 17px 17px 24px;
 }
 .ogm-board.tkm .tkm-chat .fixbar .ogm-glass-composer {
   margin: 0;

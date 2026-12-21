@@ -1,9 +1,9 @@
 import { GlassTaskCard } from '../../components/glass';
-import { apiMediaProps } from '../../lib/api/origin';
 import { withoutLinks } from '../commands-inbox/review';
 import { optionImage, roundImage } from './ticket-thread';
 import { isOriginal } from './review-matrix-rows';
 import { reviewAge } from '../game-menu/review-age';
+import { TaskThumbnail } from '../game-menu/ReviewThumbnail';
 import { ConversationReviewRows } from './ConversationReviewRows';
 import { isOpenReview, reviewRowKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
@@ -37,13 +37,16 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
     (entry.kind === 'review' && entry.item.kind !== 'round' ? entry.item.preview.title : undefined) ??
     'Review';
   const items = command?.options?.filter((item) => !isOriginal(item));
-  const image = items?.map(optionImage).find(Boolean) ?? roundImage(round);
+  const image =
+    items?.map(optionImage).find(Boolean) ??
+    roundImage(round) ??
+    (entry.kind === 'review' ? entry.item.taskCommand?.options.map(optionImage).find(Boolean) : undefined);
   return (
     <GlassTaskCard
       kind={image ? 'Image' : 'Question'}
       question={withoutLinks(title)}
-      media={image && <img {...apiMediaProps(image)} alt="" />}
-      optionCount={items?.length ?? (round?.media.length || 1)}
+      media={image && <TaskThumbnail image={image} kind="Image" />}
+      optionCount={items?.length ?? (round?.media.filter((item) => item.role !== 'target').length || 1)}
       requestBadge={`Round ${command?.review_number ?? round?.round ?? 1}`}
       age={reviewAge(entry.at)}
       selected={
