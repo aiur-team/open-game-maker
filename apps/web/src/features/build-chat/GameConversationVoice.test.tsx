@@ -148,7 +148,10 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   utter('…', 'silence');
   utter('Can you hear me?');
   utter('Can you hear me?');
-  expect(await within(live).findByText('Yes, I can hear you.')).toBeVisible();
+  // The shared live captions split spoken assistant text into animated word spans.
+  await waitFor(() =>
+    expect(live.querySelector('[data-speaker="assistant"]')).toHaveTextContent('Yes, I can hear you.'),
+  );
   expect(within(live).getAllByText('Can you hear me?')).toHaveLength(1);
   expect(fake.api.mock.calls.filter(([, init]) => init?.method === 'POST' && init.expectedUserId === 'owner')).toEqual([
     [
@@ -186,7 +189,7 @@ it('keeps listening until work passes preflight and speaks the actual refusal wh
     });
   });
   const refusal = "I couldn't start that change because the studio couldn't get a worker ready. Try again later.";
-  expect(await within(live).findByText(refusal)).toBeVisible();
+  await waitFor(() => expect(live.querySelector('[data-speaker="assistant"]')).toHaveTextContent(refusal));
   expect(fake.speech).toHaveBeenCalledWith(refusal, expect.anything());
 });
 
