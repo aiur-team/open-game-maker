@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
+import { CommandError } from './command.js';
+import { committedOverlayDirectory } from './publish-overlay.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError, type PublishBlobGrant } from './publish-assets.js';
 import { forkBuildRecipe, readGamePackage } from './fork-build.js';
 import { publishAssetManifests, readPublishInventory } from './publish-inventory.js';
@@ -109,19 +111,21 @@ async function checkSnapshot(
     blobRoot: string | null;
     standaloneGrants: ReadonlyMap<string, PublishBlobGrant> | undefined;
     standalone: boolean;
+    overlay: '' | 'ogm';
     gamePath: string;
     checkout: string;
     commit: string;
   },
   git: Git,
 ): Promise<SourceRefusal | undefined> {
-  const packageRefusal = checkPackage(snapshot, options);
+  const metadataRoot = join(snapshot, options.overlay);
+  const packageRefusal = checkPackage(metadataRoot, { ...options, gamePath: options.overlay || options.gamePath });
   if (packageRefusal) return packageRefusal;
-  const sourceRefusal = await checkPublishSource(snapshot, options.listed, options.instanceAudience);
+  const sourceRefusal = await checkPublishSource(metadataRoot, options.listed, options.instanceAudience);
   if (sourceRefusal) return sourceRefusal;
   let pkg: ReturnType<typeof readGamePackage>;
   try {
-    pkg = readGamePackage(snapshot, options.standalone);
+    pkg = readGamePackage(metadataRoot, options.standalone);
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string') throw error;
     return {
@@ -130,11 +134,14 @@ async function checkSnapshot(
       detail: error instanceof Error ? error.message : 'invalid package metadata',
     };
   }
-  const scriptsRefusal = checkPublishScripts(pkg.scripts, options.gamePath || '.');
+  const scriptsRefusal = checkPublishScripts(pkg.scripts, options.overlay || options.gamePath || '.');
   if (scriptsRefusal) return scriptsRefusal;
-  const inventory = await readPublishInventory(snapshot);
+  const inventory = await readPublishInventory(metadataRoot);
   const assets = inventory.lock?.assets ?? [];
-  if (entries.some(({ path }) => path === 'assets.inventory.json') || assets.some(({ source }) => source === 'library'))
+  if (
+    entries.some(({ path }) => path === `${options.overlay ? `${options.overlay}/` : ''}assets.inventory.json`) ||
+    assets.some(({ source }) => source === 'library')
+  )
     requireHostRoot(options.assetsRoot, 'asset library');
   if (assets.some(({ source }) => source === 'blob')) requireHostRoot(options.blobRoot, 'blob store');
   const pinned = new Set(
@@ -158,9 +165,9 @@ async function checkSnapshot(
       options.assetsRoot,
       options.blobRoot,
       privateDelivery ? 'private' : options.visibility,
-      options.standalone ? options.standaloneGrants : await legacyBlobGrants(snapshot),
+      options.standalone ? options.standaloneGrants : await legacyBlobGrants(metadataRoot),
       null,
-      snapshot,
+      metadataRoot,
     );
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string') throw error;
@@ -168,7 +175,7 @@ async function checkSnapshot(
   }
   return checkPublishTestConfiguration(
     pkg.scripts?.test ?? '',
-    options.standalone && existsSync(join(snapshot, '.ogm-build.json')),
+    options.standalone && existsSync(join(metadataRoot, '.ogm-build.json')),
     pkg.scripts?.['ogm:test-build'],
   );
 }
@@ -194,7 +201,15 @@ export async function checkCommittedSource(options: {
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
   const gamePath = options.gamePath.replace(/\/+$/u, '');
+  let overlay: '' | 'ogm';
+  try {
+    overlay = committedOverlayDirectory((args) => git(args).toString('utf8'), options.commit, gamePath);
+  } catch (error) {
+    if (!(error instanceof CommandError)) throw error;
+    return { name: 'package', code: 'path', detail: error.message };
+  }
   const prefix = gamePath ? `${gamePath}/` : '';
+  const metadataPrefix = overlay ? `${overlay}/` : '';
   const tree = git(['ls-tree', '-r', '-t', '-z', '--full-tree', options.commit, ...(prefix ? ['--', prefix] : [])]);
   if (!Buffer.from(tree.toString('utf8'), 'utf8').equals(tree))
     return { name: 'package', code: 'path', detail: 'committed source paths must be valid UTF-8' };
@@ -208,16 +223,19 @@ export async function checkCommittedSource(options: {
     const path = match[4]!.slice(prefix.length);
     const entry = { sha: match[3]!, mode: match[1]!, type: match[2]!, path };
     entries.push(entry);
-    if (path === 'src' && entry.type !== 'tree')
+    if (!path.startsWith(metadataPrefix)) continue;
+    const metadataPath = path.slice(metadataPrefix.length);
+    if (metadataPath === 'src' && entry.type !== 'tree')
       return { name: 'asset lock', code: 'path', detail: 'src: publish source must be a directory' };
-    if (path === 'index.html' && entry.type === 'tree')
+    if (metadataPath === 'index.html' && entry.type === 'tree')
       return { name: 'asset lock', code: 'path', detail: 'index.html: publish source must be a regular file' };
-    if (match[1] === '120000' && (path === 'src' || path.startsWith('src/')))
+    if (match[1] === '120000' && (metadataPath === 'src' || metadataPath.startsWith('src/')))
       return { name: 'asset lock', code: 'path', detail: `${path}: publish source must be a regular file` };
-    const packagePath = path === 'package.json' || (!gamePath && packagePaths.has(path));
-    if (!inventoryPaths.has(path) && !packagePath && path !== 'src' && !isScannedSource(path)) continue;
+    const packagePath = metadataPath === 'package.json' || (!gamePath && packagePaths.has(metadataPath));
+    if (!inventoryPaths.has(metadataPath) && !packagePath && metadataPath !== 'src' && !isScannedSource(metadataPath))
+      continue;
     if (match[2] === 'tree') {
-      if (inventoryPaths.has(path) && path !== 'host-media')
+      if (inventoryPaths.has(metadataPath) && metadataPath !== 'host-media')
         return { name: 'asset lock', code: 'path', detail: `${path}: publish inventory must be a regular file` };
       if (packagePath)
         return { name: 'package', code: 'path', detail: `${path}: publish metadata must be a regular file` };
@@ -238,7 +256,7 @@ export async function checkCommittedSource(options: {
   try {
     mkdirSync(snapshot);
     for (const entry of selected) materialize(snapshot, entry, git);
-    return await checkSnapshot(snapshot, entries, { ...options, standalone: !gamePath }, git);
+    return await checkSnapshot(snapshot, entries, { ...options, standalone: !gamePath, overlay }, git);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

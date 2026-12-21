@@ -18,6 +18,7 @@ import { LABELS, type TemplateLabel } from './labels.js';
 import { checkedVendoredFiles } from './vendored-files.js';
 import { checkedStandaloneInventory } from './standalone-inventory.js';
 import { derivativeFailures, type DerivativeSource } from './derivative-rights.js';
+import { overlayFiles, overlayVendoredFiles, validateOverlayUpstream } from './standalone-overlay.js';
 
 export type FileMode = '100644' | '100755' | '120000';
 // A `120000` entry is a symlink whose content is its relative target.
@@ -90,6 +91,16 @@ function scaffold(engine: Engine, root: string, values: Record<string, string>):
   ];
 }
 
+export type StandaloneUpstreamPin = {
+  repository: string;
+  revision: string;
+  /** Directory in the fork that contains the unchanged upstream game. */
+  path: string;
+  license: string;
+  /** Repository-relative paths and their SHA-256 digests. */
+  files: Record<string, string>;
+};
+
 export type StandaloneCtx = {
   slug: string;
   title: string;
@@ -107,7 +118,7 @@ export type StandaloneCtx = {
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   /** Evidence produced by checking these exact files against the trusted host inventory. */
   libraryVerification?: LibraryVerification;
-};
+} & ({ layout?: 'root'; upstream?: never } | { layout: 'overlay'; upstream: StandaloneUpstreamPin });
 export type StandaloneFile = { path: string; content: string | Uint8Array; mode?: FileMode };
 export type StandaloneTemplate = Omit<RepoTemplate, 'files'> & { files: StandaloneFile[] };
 
@@ -141,7 +152,7 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 const strings = (value: unknown): string[] =>
   typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
-/** One game at the root of its own repository, pinned to the core release in `ctx.pin`. */
+/** One root-registered game, pinned to the core release in `ctx.pin`, optionally keeping its OGM layer in ogm/. */
 export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate {
   const { slug, title, repo, port, pin } = ctx;
   const scripts = pin.manifest.scripts;
@@ -186,24 +197,28 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     throw new Error(`asset entries carry private data: ${extra.join(', ') || 'a host path, signed URL or token'}`);
   }
 
-  const upstream = pin.upstream.content;
+  const overlay = ctx.layout === 'overlay' ? validateOverlayUpstream(ctx.upstream) : undefined;
+  if (overlay && strings(overlay).some((value) => PRIVATE_VALUE.test(value)))
+    throw new Error('upstream pin carries private data');
+  const fixtureEngine = pin.upstream.content;
   const manifest = gameManifestSchema.parse({
     ...JSON.parse(readTemplate('standalone/gm.manifest.json')),
     id: slug,
     title,
   });
   const source = {
-    upstream: {
+    ...(overlay ? { ogmDir: 'ogm' } : {}),
+    upstream: overlay ?? {
       repository: CORE_REPOSITORY,
       revision: pin.sha,
       path: pin.upstream.path,
       license: 'CC0-1.0',
-      files: { [UPSTREAM]: sha256(upstream) },
+      files: { [UPSTREAM]: sha256(fixtureEngine) },
     },
     toolchain: { node: '24.14.0', pnpm: '10.33.0' },
   };
 
-  const files: StandaloneFile[] = [
+  const rootFiles: StandaloneFile[] = [
     ...STANDALONE_FILES.map(([path, template]) => ({
       path,
       content: readTemplate(template),
@@ -221,12 +236,14 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     { path: 'package.json', content: json({ ...pin.manifest, name: slug }) },
     { path: 'pnpm-lock.yaml', content: pin.lock },
     { path: 'source.json', content: json(source) },
-    { path: UPSTREAM, content: upstream },
+    { path: UPSTREAM, content: fixtureEngine },
     ...pin.files,
   ];
   const hasVendored = lock.assets.some((entry) => entry.source === 'vendored');
-  if (hasVendored) files.push({ path: LIBRARY_INVENTORY_FILE, content: ctx.inventoryText ?? '' });
-  files.push(...checkedVendoredFiles(lock, ctx.vendoredFiles ?? [], files, ctx.libraryVerification));
+  if (hasVendored) rootFiles.push({ path: LIBRARY_INVENTORY_FILE, content: ctx.inventoryText ?? '' });
+  const files = overlay ? overlayFiles(rootFiles) : rootFiles;
+  const vendored = checkedVendoredFiles(lock, ctx.vendoredFiles ?? [], files, ctx.libraryVerification);
+  files.push(...(overlay ? overlayVendoredFiles(vendored, overlay) : vendored));
   if (hasVendored) checkedStandaloneInventory(lock, ctx.inventoryText, verifiedSources, ctx.inventoryVerification);
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),

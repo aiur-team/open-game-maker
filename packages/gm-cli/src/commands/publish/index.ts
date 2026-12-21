@@ -57,6 +57,11 @@ import {
 import { publishAssetManifests } from '../../publish-inventory.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
+import {
+  committedOverlayDirectory,
+  publishCaptureGuard,
+  publishSourceIntegrityProblem,
+} from '../../publish-overlay.js';
 import { coreOf } from '../../publish-core.js';
 import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
@@ -234,6 +239,7 @@ export const command: GmCommand = {
       }
       const sandboxTmp = sandboxed ? mkdtempSync(join(cwd, '.gm-publish-tmp-')) : '';
       // Node's output to a pipe arrives empty inside the sandbox, so the command writes it to files in its work dir.
+      const verifyCapture = sandboxed && standalone ? publishCaptureGuard(cwd, sandboxTmp) : undefined;
       const outFile = join(sandboxTmp, 'stdout');
       const errFile = join(sandboxTmp, 'stderr');
       /* gametest lifts the sandbox's socket filter; the loopback-only network namespace is what keeps it offline. */
@@ -284,6 +290,7 @@ export const command: GmCommand = {
           timeout,
         },
       );
+      verifyCapture?.();
       const captured = (file: string) => {
         if (!sandboxed) return '';
         let fd: number | undefined;
@@ -362,6 +369,15 @@ export const command: GmCommand = {
     let testArtifactSha256: string | undefined;
     let checkedSizes: string[] = [];
     try {
+      const overlay = committedOverlayDirectory(
+        (args) => {
+          const result = git(args);
+          if (!result.ok) throw new CommandError(`cannot inspect game layout at ${commit}`);
+          return result.out;
+        },
+        commit,
+        facts.repoPath,
+      );
       const rootPackage = git(['show', `${commit}:package.json`]);
       const games = git(['ls-tree', '-d', '-z', '--name-only', `${commit}:games`]);
       const sparse =
@@ -377,11 +393,13 @@ export const command: GmCommand = {
         const populated = exec('git', ['-C', work, 'reset', '--hard', commit], work);
         if (!populated.ok) throw new CommandError(`cannot populate sparse checkout: ${tail(populated.err, 3)}`);
       }
-      const game = join(work, facts.repoPath);
+      const sourceDirectory = join(work, facts.repoPath);
+      const game = join(sourceDirectory, overlay);
+      if (overlay) assertForkBuildOutput(sourceDirectory, game);
       if (!existsSync(join(game, 'package.json'))) {
-        throw new CommandError(`${facts.repoPath || '.'} has no package.json in ${checkout} at ${commit}`);
+        throw new CommandError(`${overlay || facts.repoPath || '.'} has no package.json in ${checkout} at ${commit}`);
       }
-      const recipe = forkBuildRecipe(work, game);
+      const recipe = forkBuildRecipe(overlay ? game : work, game);
       const manager = recipe?.packageManager ?? 'pnpm';
       let storePath: string | undefined;
       if (manager === 'pnpm') {
@@ -412,10 +430,13 @@ export const command: GmCommand = {
           .out.trim()
           .replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
       const usedIn =
-        assetsRoot && typeof flags.sha !== 'string' ? await scanMain(work, commit, repoSource, ctx.err) : null;
+        assetsRoot && typeof flags.sha !== 'string'
+          ? await scanMain(overlay ? game : work, commit, repoSource, ctx.err, overlay ? facts.slug : undefined)
+          : null;
+      const standaloneInventory = overlay ? `${overlay}/docs/decisions.json` : 'docs/decisions.json';
       const candidates =
-        standalone && git(['cat-file', '-e', `${commit}:docs/decisions.json`]).ok
-          ? ['docs/decisions.json']
+        standalone && git(['cat-file', '-e', `${commit}:${standaloneInventory}`]).ok
+          ? [standaloneInventory]
           : inventoryCandidates(facts.slug);
       const inventoryPaths = candidates.filter((path) => git(['cat-file', '-e', `${commit}:${path}`]).ok);
       if (!inventoryPaths.length)
@@ -470,7 +491,7 @@ export const command: GmCommand = {
         childEnv.npm_config_cache = npmCache;
         childEnv.npm_config_logs_max = '0';
       }
-      const scriptRefusal = checkPublishScripts(pkg.scripts, facts.repoPath || '.');
+      const scriptRefusal = checkPublishScripts(pkg.scripts, overlay || facts.repoPath || '.');
       if (scriptRefusal) {
         await failCheck(scriptRefusal.name);
         throw new CommandError(scriptRefusal.detail);
@@ -483,7 +504,7 @@ export const command: GmCommand = {
       try {
         rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
         await stagePublishAssets(
-          game,
+          sourceDirectory,
           stagedAssets,
           assetsRoot ?? null,
           blobRoot ?? null,
@@ -520,8 +541,8 @@ export const command: GmCommand = {
         manager,
         recipe
           ? ['ci', '--offline', '--include=dev', '--no-audit', '--no-fund']
-          : ['install', '--frozen-lockfile', '--offline'],
-        work,
+          : ['install', '--frozen-lockfile', '--offline', ...(overlay ? ['--ignore-workspace'] : [])],
+        overlay ? game : work,
         buildEnv,
         buildTimeout,
         recipe ? 'npminstall' : 'gameinstall',
@@ -531,6 +552,7 @@ export const command: GmCommand = {
         throw new CommandError(`${manager} install failed in the worktree:\n${install.failure}`);
       }
       checks.push({ name: 'dependency install', result: 'passed' });
+      if (overlay) assertForkBuildOutput(sourceDirectory, game);
       if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
       const build = exec(manager, publishBuildArgs(script, standalone, !!recipe), game, buildEnv, buildTimeout);
       if (!build.ok) await failCheck(`${manager} run build`);
@@ -551,6 +573,7 @@ export const command: GmCommand = {
       const dist = join(game, 'dist');
       const validateForkOutput = () => {
         if (!standalone) return;
+        if (overlay) assertForkBuildOutput(sourceDirectory, game);
         assertForkBuildOutput(game, dist);
         assertRegularBuildFiles(dist, 'fork publish builds');
       };
@@ -681,45 +704,15 @@ export const command: GmCommand = {
         await failCheck('production build integrity');
         throw new CommandError('the game checks changed the production build');
       }
-      const sourceIntegrityProblem = (extraOutput?: string): string | undefined => {
-        const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
-        const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
-        const sourcePaths = [
-          '--',
-          '.',
-          `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
-          ...(standalone ? [':(exclude)node_modules/**', ':(exclude)dist/**'] : []),
-          ...(extraOutput ? [`:(top,exclude,literal)${extraOutput}`] : []),
-        ];
-        const ignoredSource = standalone
-          ? exec(
-              'git',
-              [
-                'ls-files',
-                '--others',
-                '--ignored',
-                '--exclude-standard',
-                ...sourcePaths,
-                ':(exclude)public/a/**',
-                ':(exclude)public/assets/**',
-              ],
-              work,
-            )
-          : undefined;
-        const sourceStatus = exec('git', ['status', '--porcelain', '--untracked-files=all', ...sourcePaths], work);
-        if (ignoredSource && (!ignoredSource.ok || ignoredSource.out)) {
-          return 'the game checks left ignored files outside dependency, asset, and build output paths';
-        }
-        if (
-          !currentHead.ok ||
-          currentHead.out.trim() !== commit ||
-          !sourceDiff.ok ||
-          !sourceStatus.ok ||
-          sourceStatus.out
-        ) {
-          return 'the game checks changed the source commit or tracked files';
-        }
-      };
+      const sourceIntegrityProblem = (extraOutput?: string) =>
+        publishSourceIntegrityProblem(
+          (args) => exec('git', args, work),
+          commit,
+          basename(buildEnv.GM_ASSET_CACHE_DIR),
+          standalone,
+          overlay,
+          extraOutput,
+        );
       const sourceProblem = sourceIntegrityProblem();
       if (sourceProblem) {
         await failCheck('source integrity');
@@ -771,7 +764,11 @@ export const command: GmCommand = {
       });
 
       stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
-      stageReleaseArtifact(git, stage, productionSnapshot, commit, facts);
+      stageReleaseArtifact(git, stage, productionSnapshot, commit, {
+        ...facts,
+        ...(overlay ? { metadataPath: overlay } : {}),
+      });
+      // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);
       if (!tar.ok) throw new CommandError(`cannot archive the build: ${tail(tar.err, 3)}`);
       const artifactSha256 = createHash('sha256').update(readFileSync(archive)).digest('hex');
