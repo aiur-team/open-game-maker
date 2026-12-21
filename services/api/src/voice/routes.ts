@@ -141,7 +141,8 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
           ownerId: draft.creatorId,
         }),
       );
-      if (!['open', 'agreed'].includes(draft.status)) throw new HttpError(404, 'scope_not_in_game');
+      if (draft.gameId !== null || !['open', 'agreed'].includes(draft.status))
+        throw new HttpError(404, 'scope_not_in_game');
       return { principal, target };
     }
   }

@@ -72,6 +72,22 @@ export const gameDrafts = {
     return changed === 1 ? scope : null;
   },
 
+  // Ticketless Talk prepares a plan before the creator presses Make the plan. Until Finish attaches the draft,
+  // a later answer may revise it or ask for more information. Older ticket-backed drafts keep their agreement.
+  reopen(db: Db, id: string): void {
+    db.update(schema.gameDrafts)
+      .set({ status: 'open', scope: null, scopeHash: null, updatedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(schema.gameDrafts.id, id),
+          eq(schema.gameDrafts.status, 'agreed'),
+          isNull(schema.gameDrafts.ticketRepo),
+          isNull(schema.gameDrafts.gameId),
+        ),
+      )
+      .run();
+  },
+
   promote(db: Db, id: string, gameId: string, at = new Date().toISOString()): boolean {
     return (
       db

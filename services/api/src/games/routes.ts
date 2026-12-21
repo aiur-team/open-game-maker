@@ -38,6 +38,7 @@ import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
+import { createBody, patchBody } from './write-inputs.js';
 import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
 import { provisionWithRetry } from '../game-creation/resume.js';
 import { budgetDefaults } from '../budget/accounts.js';
@@ -52,7 +53,7 @@ import {
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
 import { gameLogoBytes, gameLogoMedia, gameLogoRequests, withWizardLogo } from '../new-game/game-logos.js';
-import { chooseGameLogo, logoChoice, logoImageResponse } from '../new-game/logos.js';
+import { chooseGameLogo, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
@@ -132,37 +133,6 @@ export function setup(deps: AppDeps): void {
   };
 }
 
-const createBody = z
-  .object({
-    title: z.string().trim().min(1).max(120),
-    repoVisibility: z.enum(['public', 'private']),
-    logo: logoChoice.optional(),
-    draftId: z.string().min(1).optional(),
-  })
-  .strict();
-const patchBody = z
-  .object({
-    title: z.string().trim().min(1).max(120).optional(),
-    logo: logoChoice.optional(),
-    preserveSlug: z.boolean().optional(),
-    preserveVisibility: z.boolean().optional(),
-    visibility: z.enum(['listed', 'private']).optional(),
-    releaseState: z.enum(['released', 'coming_soon']).optional(),
-    demo: z.boolean().optional(),
-    creatorName: z.string().trim().min(1).max(40).nullable().optional(),
-  })
-  .strict()
-  .refine(
-    (body) =>
-      body.title !== undefined ||
-      body.logo !== undefined ||
-      body.visibility !== undefined ||
-      body.releaseState !== undefined ||
-      body.demo !== undefined ||
-      body.creatorName !== undefined,
-    { message: 'no changes' },
-  );
-
 const routes = new Hono<ApiBindings>()
   .get('/games/:id/card-image/:token', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -187,7 +157,7 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const result = deps.sqlite
       .transaction(() => {
-        const existing = body.draftId ? draftGame(deps.db, body.draftId, principal.userId) : undefined;
+        const existing = body.draftId ? draftGame(deps, body.draftId, principal.userId, body.draftRevision) : undefined;
         if (existing) return { game: existing } as const;
         const zone = getBudgetSettings(deps.db, budgetDefaults(deps)).resetZone;
         const daily = newGameDailyUsage(deps.db, principal.userId, new Date(), zone);

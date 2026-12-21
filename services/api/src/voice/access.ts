@@ -33,7 +33,9 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
   if (target.kind === 'scope') {
     const draft = gameDrafts.get(db, target.session_id);
     if (draft?.id === target.game_id) {
-      return ['open', 'agreed'].includes(draft.status) && authorize(actor, 'game.edit', { ownerId: draft.creatorId }).ok
+      return draft.gameId === null &&
+        ['open', 'agreed'].includes(draft.status) &&
+        authorize(actor, 'game.edit', { ownerId: draft.creatorId }).ok
         ? actor
         : null;
     }
