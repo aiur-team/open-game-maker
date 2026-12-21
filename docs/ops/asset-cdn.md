@@ -44,17 +44,25 @@ Without `--target-dir` the command uses the R2 names from its environment.
 
 ## Storage report and budget alert
 
-`ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour egress and requests (`n/a`
-until the provider adapter reads them) and the month-to-date cost. Above the monthly cap it prints and appends
+`ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour R2 downloads and operations,
+and the estimated month-to-date storage and egress cost. Above the monthly cap it prints and appends
 `HS_ATTENTION cdn-budget: …` to the attention file.
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`.
 2. Create `~/.config/ogm/env/asset-cdn.env` (mode `0600`) with the store names above, `OGM_ASSET_CDN_DIR=` blank for
    R2, `OGM_ASSET_CDN_MONTHLY_CAP_USD=<cap>` and, from the R2 price page (recheck at setup),
    `OGM_ASSET_CDN_PRICING='{"storagePerGbMonth":0.015,"egressPerGb":0,"freeStorageGb":10,"minimumMonthly":0}'`.
-   Operation charges are not counted. Set `HS_ATTENTION` there if `qa-hook.env` does not.
+   Operation charges are excluded from this estimate. Set `HS_ATTENTION` there if `qa-hook.env` does not.
+   For R2 usage, add `OGM_ASSET_CDN_R2_ANALYTICS_TOKEN` to this file with a separate Cloudflare token scoped to
+   Account Analytics Read on the R2 account. Leave it blank until the token is provisioned.
 3. `systemctl --user enable --now ogm-asset-cdn-report.timer`; read results with
    `journalctl --user -u ogm-asset-cdn-report.service`.
+
+The [R2 analytics API](https://developers.cloudflare.com/r2/platform/metrics-analytics/) reports origin operations and
+download bytes for the configured bucket. Transfers below 100 KiB and bytes served from the edge cache are outside
+that bandwidth metric. Without the read-only token, usage fields show `n/a`. If the configured query fails, the
+storage estimate and budget alert still run, and the report exits non-zero so the hourly failure is visible.
+`--usage <file>` still supplies usage explicitly for a local fixture or another provider.
 
 ## Reading from the CDN
 
@@ -69,5 +77,4 @@ set it in the web build env to the Worker's https root ending in `/`, and allow 
 
 ## Not built yet
 
-Private and paid-pack asset access at the edge (the play-token Worker, #3324) and R2 usage numbers (egress and requests)
-in the report.
+Private and paid-pack asset access at the edge (the play-token Worker, #3324).

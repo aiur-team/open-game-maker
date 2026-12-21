@@ -20,7 +20,7 @@ export const OGM_ENV_UNITS = [
   'web',
   'core-bump',
 ] as const;
-export type EnvUnit = (typeof OGM_ENV_UNITS)[number] | 'shared';
+export type EnvUnit = (typeof OGM_ENV_UNITS)[number] | 'shared' | 'asset-cdn';
 export type EnvName = {
   readonly name: string;
   readonly unit: EnvUnit;
