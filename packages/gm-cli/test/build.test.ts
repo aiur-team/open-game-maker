@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -150,3 +151,18 @@ describe('gm build', () => {
     expect(result.err).toHaveLength(3);
   }, 60_000);
 });
+
+it('builds the overlay package from a registered fork root, leaving upstream dist intact', async () => {
+  const root = tempDir('gm-build-overlay-');
+  execFileSync('git', ['init', '-q', root]);
+  const ogm = join(root, 'ogm');
+  renameSync(game({ 'manifest.json': manifest, 'design/design.json': design }), ogm);
+  writeFileSync(join(ogm, 'gm.manifest.json'), '{}');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { build: 'exit 41' } }));
+  mkdirSync(join(root, 'dist'));
+  writeFileSync(join(root, 'dist/manifest.json'), 'upstream');
+  const result = await gm(['build'], { cwd: root });
+  expect(result.code, result.err.join('\n')).toBe(0);
+  expect(readFileSync(join(root, 'dist/manifest.json'), 'utf8')).toBe('upstream');
+  expect(JSON.parse(readFileSync(join(ogm, 'dist/manifest.json'), 'utf8')).id).toBe('fixture');
+}, 60_000);

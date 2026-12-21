@@ -1,9 +1,11 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assetGamePaths } from './asset-game-paths.js';
 import type { GmContext } from './command.js';
 import { command as shell } from './commands/look/shell.js';
 import { readPlayAreaConfig } from './play-area-config.js';
+import { playAreaResult } from './play-area-report.js';
 import { rejectSymlinkDirectories, runChild } from './commands/capture/shell.js';
 import {
   assertForkBuildOutput,
@@ -44,8 +46,10 @@ export async function checkPlayArea(
   const output: string[] = [];
   let scratch: string | undefined;
   let locked = false;
+  let repository = game;
   const lock = join(game, '.gm-play-area-lock');
   try {
+    if (standalone) repository = assetGamePaths(game).files;
     const options = readPlayAreaConfig(game);
     try {
       mkdirSync(lock);
@@ -59,7 +63,7 @@ export async function checkPlayArea(
       throw error;
     }
     const recipe = lstatSync(join(game, '.ogm-build.json'), { throwIfNoEntry: false })
-      ? forkBuildRecipe(workspaceRoot(game, ctx.env ?? {}), game)
+      ? forkBuildRecipe(standalone ? game : workspaceRoot(game, ctx.env ?? {}), game)
       : null;
     const pkg = readGamePackage(game, recipe !== null || standalone);
     const script = pkg.scripts?.build;
@@ -81,7 +85,10 @@ export async function checkPlayArea(
         const parent = join(game, '.gm', 'tmp');
         ensureForkDirectory(game, parent);
         const buildDir = mkdtempSync(join(parent, 'play-area-'));
-        cleanupBuild = () => rmSync(buildDir, { recursive: true, force: true });
+        cleanupBuild = () => {
+          if (repository !== game) assertForkBuildOutput(repository, game);
+          rmSync(buildDir, { recursive: true, force: true });
+        };
         dist = join(buildDir, 'dist');
         const history = recipe
           ? await buildForkSnapshot(game, forkEnv, dist, 600_000, recipe.packageManager)
@@ -140,63 +147,7 @@ export async function checkPlayArea(
           'max-offset': options === false ? undefined : options.maxOffset,
         },
       );
-      if (code !== 0 && reportOutput.length === 0) return { ok: false, output };
-      const report = JSON.parse(reportOutput.join('\n')) as {
-        playArea: {
-          viewport: string;
-          screen?: string;
-          ok: boolean;
-          skipped?: boolean;
-          inactive?: boolean;
-          fill?: number;
-          offset?: number;
-          error?: string;
-        }[];
-        distortions: {
-          element: string;
-          file: string;
-          natural: number;
-          drawn: number;
-          viewport: string;
-          screen: string;
-          error?: string;
-        }[];
-        pixelScales?: { viewport: string; screen: string; x: number; y: number; ok: boolean }[];
-        pixelScaleUnchecked?: { viewport: string; screen: string; reason: string }[];
-        hud?: { viewport: string; screen: string; problem: string }[];
-      };
-      const hud = report.hud ?? [];
-      const pixelScales = report.pixelScales ?? [];
-      return {
-        ok:
-          code === 0 &&
-          report.playArea.every((item) => item.ok) &&
-          report.distortions.length === 0 &&
-          hud.length === 0 &&
-          pixelScales.every((item) => item.ok),
-        output: [
-          ...output,
-          ...report.playArea.map((item) =>
-            item.skipped
-              ? `play area: no active board at ${item.viewport} (${item.screen}): skipped`
-              : item.error
-                ? `play area: ${item.inactive && item.error.includes('not declared') ? 'not declared' : item.error} at ${item.viewport} (${item.screen}): fail`
-                : `board fill ${item.fill!.toFixed(2)} at ${item.viewport} (${item.screen}), offset ${item.offset!.toFixed(2)}: ${item.ok ? 'pass' : 'fail'}`,
-          ),
-          ...report.distortions.map(
-            (item) =>
-              `image distortion: ${item.element} ${item.file} ${item.error ?? `natural ${item.natural.toFixed(3)} drawn ${item.drawn.toFixed(3)}`} at ${item.viewport} (${item.screen}): fail`,
-          ),
-          ...(report.pixelScaleUnchecked ?? []).map(
-            (item) => `pixel scale: ${item.reason} at ${item.viewport} (${item.screen}): unchecked`,
-          ),
-          ...pixelScales.map(
-            (item) =>
-              `pixel scale: ${item.x.toFixed(3)} × ${item.y.toFixed(3)} at ${item.viewport} (${item.screen}): ${item.ok ? 'pass' : 'fail'}`,
-          ),
-          ...hud.map((item) => `hud: ${item.problem} at ${item.viewport} (${item.screen}): fail`),
-        ],
-      };
+      return playAreaResult(code, reportOutput, output);
     } finally {
       cleanupBuild?.();
     }
@@ -205,6 +156,6 @@ export async function checkPlayArea(
     return { ok: false, output };
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
-    if (locked) rmdirSync(lock);
+    if (locked && (repository === game || lstatSync(game, { throwIfNoEntry: false })?.isDirectory())) rmdirSync(lock);
   }
 }

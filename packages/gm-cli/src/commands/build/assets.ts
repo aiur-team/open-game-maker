@@ -1,16 +1,16 @@
 import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
 
 import { buildPackIndex, packOf } from '@ogm/asset-cards';
 import type { AssetsLock, Tier } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { assetGamePaths } from '../../asset-game-paths.js';
 import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { entrySource } from '../../resolve.js';
 import { command as checkAssetsCommand } from '../check/assets.js';
 import { buildAudio } from './assets/audio.js';
-import { budgetReport, profileBudgetReports, type ProfileBudgetReport } from './assets/budget.js';
+import { profileBudgetReports, type ProfileBudgetReport } from './assets/budget.js';
 import {
   assetCacheDir,
   assetCacheMaxBytes,
@@ -27,6 +27,7 @@ import { buildKit } from './assets/kit.js';
 import { assembleManifest, writeManifest } from './assets/manifest.js';
 import { buildModel } from './assets/model.js';
 import { parseBudget, parseTiers } from './assets/options.js';
+import { assetBudgetReports } from './assets/budget-reports.js';
 import { planBuild } from './assets/plan.js';
 import type { AssetBudgetReport, BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
 import { vendoredFailures } from './assets/vendored.js';
@@ -140,6 +141,8 @@ export const command: GmCommand = {
       }
       throw new UsageError('KTX2 encoding is not available in V1', 'gm build assets without --ktx2');
     }
+    const { metadata, files } = assetGamePaths(ctx.cwd);
+    ctx = { ...ctx, cwd: metadata };
     const tiers = parseTiers(flags.tier);
     const budgetTier = parseBudget(flags.budget, tiers);
     const outDir = resolveOutputDir(ctx.cwd, flags.out as string);
@@ -158,7 +161,7 @@ export const command: GmCommand = {
     await assertNoSymlinks(ctx.cwd, outDir);
     await assertNoSymlinks(ctx.cwd, manifestDir);
     await assertNoSymlinks(ctx.cwd, join(ctx.cwd, '.gm/cache/assets'));
-    const policyFailures = await vendoredFailures(ctx.cwd, ctx.assetsRoot, lock, ctx);
+    const policyFailures = await vendoredFailures(files, ctx.assetsRoot, lock, ctx, metadata);
     if (policyFailures.length) {
       reportBuildFailures(ctx, { tiers, failures: strict ? policyFailures.slice(0, 1) : policyFailures, strict });
       return EXIT.failed;
@@ -174,7 +177,7 @@ export const command: GmCommand = {
       lock,
       tiers,
       cacheDir,
-      { cwd: ctx.cwd, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot, collections },
+      { cwd: files, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot, collections },
       { lod: flags.lod === true },
     );
     const failures: BuildFailure[] = [...planned.failures];
@@ -230,52 +233,7 @@ export const command: GmCommand = {
       results,
       planned.jobs.flatMap((job) => job.items.map((item) => item.entry.id)),
     );
-    let lazyBudgets: Record<string, { mobile?: number; desktop?: number }> = {};
-    try {
-      const game = JSON.parse(await readFile(join(ctx.cwd, 'gm.manifest.json'), 'utf8')) as {
-        assetBudgets?: { lazy?: typeof lazyBudgets };
-      };
-      lazyBudgets = game.assetBudgets?.lazy ?? {};
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
-    const phases = [
-      'boot',
-      ...new Set(
-        Object.values(manifest.assets)
-          .map((asset) => asset.phase ?? 'boot')
-          .filter((phase) => phase !== 'boot'),
-      ),
-    ];
-    const reports = tiers
-      .filter((tier) => tier !== 'mini')
-      .flatMap((tier) =>
-        phases.map((phase) => {
-          const group = phase.slice('lazy:'.length);
-          const groupKey = lazyBudgets[group] ? group : group.split('-')[0]!;
-          const configured = lazyBudgets[groupKey];
-          const groupEntries = cachePlan.entries.filter((entry) =>
-            entry.ids?.some((id) => manifest.assets[id]?.phase === phase),
-          );
-          const streamOnly =
-            groupEntries.some((entry) => entry.phase === 'stream') &&
-            !groupEntries.some((entry) => entry.phase === 'ready');
-          const ceiling = streamOnly ? (tier === 'desktop' ? 64 : 32) : tier === 'desktop' ? 4 : 1.5;
-          const defaultLimit = tier === 'desktop' ? 4 : 1.5;
-          const limit =
-            phase === 'boot'
-              ? undefined
-              : (configured?.[tier === 'desktop' ? 'desktop' : 'mobile'] ?? defaultLimit * 1024 * 1024);
-          if (limit !== undefined && (!Number.isFinite(limit) || limit < 0 || limit > ceiling * 1024 * 1024))
-            throw new Error(
-              `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
-            );
-          const report = budgetReport(manifest, details, tier, phase, limit, cachePlan);
-          if (phase === 'boot') return report;
-          const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
-          return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };
-        }),
-      );
+    const reports = await assetBudgetReports(ctx.cwd, tiers, manifest, cachePlan, details);
     const profileReports = profileBudgetReports(cachePlan);
     await writeIfChanged(join(manifestDir, 'budget.json'), `${JSON.stringify(reports, null, 2)}\n`, ctx.cwd);
     await writeIfChanged(
