@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema } from '@ogm/contracts';
+import { ownSdkVersion, resolvedSdk } from '@gm/sdk/vite';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -25,7 +26,10 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(join(outDir,
 
 describe('the build writes the files a published build needs', () => {
   it('dist/manifest.json is the game manifest', () => {
-    expect(gameManifestSchema.parse(readJson('manifest.json'))).toEqual(manifest);
+    expect(gameManifestSchema.parse(readJson('manifest.json'))).toEqual({
+      ...manifest,
+      sdk: resolvedSdk(manifest.sdk, ownSdkVersion()),
+    });
   });
 
   it('dist/design/design.json is the folded template design', () => {

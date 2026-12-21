@@ -33,6 +33,18 @@ const check = (base: unknown, head: ReturnType<typeof locks>['head']) => {
 };
 
 describe('game lockfile scope', () => {
+  it('allows the first game in an instance with no resolved packages yet', () => {
+    const base = { lockfileVersion: '9.0', importers: { '.': {} } };
+    const head = {
+      ...base,
+      importers: { ...base.importers, 'games/a': { dependencies: { zod: { specifier: '4.6.7', version: '4.6.7' } } } },
+      packages: { 'zod@4.6.7': { resolution: { integrity: 'new' } } },
+      snapshots: { 'zod@4.6.7': {} },
+    };
+    expect(
+      scopedLockfile(stringify(base), stringify(head), 'games/a', JSON.stringify({ dependencies: { zod: '4.6.7' } })),
+    ).toBe(true);
+  });
   it('allows a game to add or replace its own dependency', () => {
     const { base, head } = locks();
     expect(check(base, head)).toBe(true);
