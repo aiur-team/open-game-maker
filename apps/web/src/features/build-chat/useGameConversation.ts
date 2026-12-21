@@ -263,7 +263,7 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
   return { prepare, drafts, uploadAll, release, dispose };
 }
 
-function firstSendRefused(error: unknown): boolean {
+export function firstSendRefused(error: unknown): boolean {
   return (
     lostGameConversationAccess(error) &&
     !(
@@ -451,5 +451,7 @@ export function useGameConversation({
     reload: thread.reload,
     send: thread.send,
     sendDraft: thread.sendDraft,
+    observe: (listener: (turns: readonly GameConversationTurn[], accessDenied: boolean) => void) =>
+      thread.store.subscribe(({ turns, accessDenied }) => listener(turns, accessDenied)),
   };
 }

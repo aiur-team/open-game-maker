@@ -1041,6 +1041,7 @@ session is reported as unchecked, as is a game conversation whose answerer is ex
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
@@ -1053,6 +1054,12 @@ page to check that the question and answer persist. For game and ticket conversa
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
+and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's
+saved reply and the browser to finish speaking that reply, ends the call, and reloads to verify the spoken turn persists.
+Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require the
+owner's iPhone check in the editor chat.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.

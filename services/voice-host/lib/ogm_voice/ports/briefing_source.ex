@@ -30,6 +30,9 @@ defmodule OgmVoice.Ports.BriefingSource do
   def describe_target(%{"kind" => "edit", "game_id" => game} = target),
     do: %{id: key!(target), kind: :scope, title: "Edit #{game}"}
 
+  def describe_target(%{"kind" => "game_conversation", "game_id" => game} = target),
+    do: %{id: key!(target), kind: :scope, title: "Game conversation for #{game}"}
+
   def describe_target(%{"kind" => "ticket", "ticket" => ticket} = target),
     do: %{id: key!(target), kind: :build, title: "Ticket #{ticket}"}
 
@@ -37,7 +40,7 @@ defmodule OgmVoice.Ports.BriefingSource do
     do: %{id: key!(target), kind: :build, title: "The Executor"}
 
   @impl true
-  def brief(%{"kind" => "executor"} = target) do
+  def brief(%{"kind" => kind} = target) when kind in ["executor", "game_conversation"] do
     with {:ok, entry} <- entry(target), do: {:ok, entry.briefing}
   end
 

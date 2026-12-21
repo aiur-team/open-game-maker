@@ -1,6 +1,4 @@
 import { Id, MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
-import { schema } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -20,6 +18,7 @@ import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope, type TurnImage } from './adapter.js';
+import { conversationBranch } from './branch.js';
 import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
 import {
@@ -104,16 +103,8 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
     scope = { kind: 'play', releaseId: game.publishedReleaseId };
   } else {
     if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
-    let canonical = branch;
-    if (branch !== 'main') {
-      const row = deps.db
-        .select({ name: schema.branches.name })
-        .from(schema.branches)
-        .where(and(eq(schema.branches.gameId, game.id), eq(schema.branches.id, branch)))
-        .get();
-      if (!row) throw new HttpError(404, 'branch_not_found');
-      if (row.name === 'main') canonical = 'main';
-    }
+    const canonical = conversationBranch(deps.db, game.id, branch);
+    if (canonical === null) throw new HttpError(404, 'branch_not_found');
     scope = { kind: 'edit', branch: canonical };
   }
   const thread = {

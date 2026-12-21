@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
 import { isTerminal } from './jobs';
-import { lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
+import { awaitingWork, lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
 
 const POLL_MS = 5_000;
 
@@ -50,6 +50,14 @@ export function preflightFailureLine(job: MemberJob | null | undefined): string 
     return "I couldn't start that change because I couldn't prepare a valid plan. Try asking for the change again.";
   if (job.failureReasons?.includes('preflight_studio_not_ready'))
     return "I couldn't start that change because the studio couldn't get a worker ready. Try again later.";
+}
+
+/** The initial reply is safe to present only once its proposed work has settled and passed startup checks. */
+export function settledConversationReply(turn: GameConversationTurn, job: MemberJob | null | undefined) {
+  if (awaitingWork(turn) || (turn.jobId && (!job || job.state === 'queued' || job.state === 'admitted')))
+    return undefined;
+  if (turn.admissionError) return refusalLine(turn.admissionError);
+  return preflightFailureLine(job) ?? turn.reply ?? undefined;
 }
 
 /** The agent's closing message once the work ends; nothing while it runs. */

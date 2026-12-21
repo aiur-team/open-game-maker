@@ -1,13 +1,22 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { ChatSignIn } from './ChatSignIn';
-import { preflightFailureLine, refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
+import {
+  preflightFailureLine,
+  refusalLine,
+  resultLine,
+  settledConversationReply,
+  useChatWork,
+  workingLine,
+} from './chat-work';
+import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
@@ -21,6 +30,7 @@ type GameConversationProps = {
   viewerId: string;
   title: string;
   active?: boolean;
+  composerVisible?: boolean;
   onBack?(): void;
   composerReading?: 'inline' | 'stacked';
   initialDraft?: string;
@@ -38,6 +48,7 @@ export function GameConversation({
   viewerId,
   title,
   active = true,
+  composerVisible = true,
   onBack,
   composerReading,
   initialDraft,
@@ -55,13 +66,34 @@ export function GameConversation({
     attachments: ComposerAttachment[];
   }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
+  const queries = useQueryClient();
   const { confirming, finish, withConfirmation } = useChatConfirmation(JSON.stringify([viewerId, gameId, branchId]));
-  const { turns, loading, historyError, accessDenied, reload, send, sendDraft } = useGameConversation({
+  const { turns, loading, historyError, accessDenied, reload, send, sendDraft, observe } = useGameConversation({
     gameId,
     branchId,
     viewerId,
     active,
   });
+  const voiceEnabled = Boolean(dictationTarget && branchId && !loading && !historyError && !accessDenied);
+  const voiceTarget = useMemo<VoiceTarget | undefined>(
+    () =>
+      voiceEnabled && branchId
+        ? {
+            kind: 'game_conversation',
+            game_id: gameId,
+            branch_id: branchId,
+            creator_id: viewerId,
+            session_id: crypto.randomUUID(),
+          }
+        : undefined,
+    [voiceEnabled, branchId, gameId, viewerId],
+  );
+  const sendVoice = (message: string, requestId: string) => {
+    onSent?.();
+    return send(message, requestId);
+  };
+  const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
+    startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
   const hasTurns = turns.length > 0;
@@ -108,6 +140,7 @@ export function GameConversation({
       {onBack && <ChatHead title={title} onBack={onBack} />}
       <Conversation
         beforeComposer={confirming && <ChatSignIn viewerId={viewerId} onFinish={finish} />}
+        composerVisible={composerVisible}
         composerLocked={confirming}
         composer={{
           jobId: conversationId,
@@ -115,6 +148,8 @@ export function GameConversation({
           reading: composerReading,
           initialDraft,
           dictationTarget,
+          voiceTarget,
+          openGameVoice,
           maxLength: 16_000,
           draftRef,
           sendDisabled: accessDenied || confirming,
@@ -151,10 +186,9 @@ export function GameConversation({
           const job = turn.jobId ? work.get(turn.jobId) : null;
           const result = resultLine(job, title);
           // An admitted request may still fail its start checks. Wait for dispatch before promising work.
-          const starting = turn.jobId && (!job || job.state === 'queued' || job.state === 'admitted');
           const unsettled = awaitingWork(turn);
           const retryStart = unsettled && !turn.starting;
-          const showReply = turn.reply && !turn.admissionError && !unsettled && !starting && !preflightFailureLine(job);
+          const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
           return (
             <Fragment key={turn.requestId}>
               <GlassChatMessage tone="self" className="build-chat-row text creator">

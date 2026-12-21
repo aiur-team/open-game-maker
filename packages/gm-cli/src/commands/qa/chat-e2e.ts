@@ -36,16 +36,18 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget 
 export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
-  usage: 'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--out <dir>]',
+  usage: 'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--voice] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
     sha: { type: 'string', help: 'the 40-character SHA served by the preview' },
     game: { type: 'string', help: 'editable QA game ID (with a published build for game chat)' },
     ticket: { type: 'string', help: 'existing worker-backed QA issue number for ticket chat' },
+    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback on the private editor' },
     out: { type: 'string', help: 'private evidence directory (default: assets-local/review/app/chat-e2e/<sha>/<run>)' },
   },
   async run(ctx, args, flags) {
     const target = targetFrom(args, flags);
+    if (flags.voice && target.surface !== 'editor') throw new UsageError('--voice requires the editor surface', HELP);
     const sha = flags.sha;
     if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/u.test(sha))
       throw new UsageError('--sha must be a full deployed SHA', HELP);
@@ -117,6 +119,7 @@ export const command: GmCommand = {
             origin,
             sha,
             target,
+            voice: Boolean(flags.voice),
             cookie: { name, value },
             out,
             publicOrigins,
