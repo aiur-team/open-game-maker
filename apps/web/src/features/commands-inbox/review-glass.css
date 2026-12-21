@@ -74,6 +74,13 @@
   }
 }
 
+/* The game screen covers the studio glows while a game is open. Left drifting, they kept a software compositor
+   drawing every frame and starved the page under CPU load (issue 3351). */
+.app-chrome.is-game-playing > .studio-backdrop .glow-backdrop span {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
 @keyframes glow-drift {
   0% {
     transform: translate(0, 0) scale(1);

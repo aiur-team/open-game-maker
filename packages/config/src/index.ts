@@ -6,6 +6,7 @@ export type { EnvKind } from './kinds.js';
 export type { EnvName, EnvUnit } from './names.js';
 export { OGM_ENV_NAMES, OGM_ENV_UNITS } from './names.js';
 export { systemdSocketFd } from './systemd.js';
+export { toolchainEnvironment } from './toolchain.js';
 
 export type EnvSpec = Record<
   string,
@@ -108,6 +109,14 @@ export function parseRepositoryName(value: string): { owner: string; name: strin
     throw new Error('expected owner/repository');
   }
   return { owner: match[1], name: match[2] };
+}
+
+// Container hosts (Railway) give the listen port as PORT; when set it replaces the unit's own port name.
+export function withPlatformPort(
+  name: string,
+  source: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return source.PORT ? { ...source, [name]: source.PORT } : source;
 }
 
 export function redact(name: string, source: Record<string, string | undefined> = process.env): '<set>' | '<unset>' {

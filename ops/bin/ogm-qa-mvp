@@ -9,8 +9,8 @@
 #   --attention  the Executor inbox; gets one summary line (default: $OGM_QA_ATTENTION, else the hook's attention-path)
 #
 # Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
-# iPhone WebKit and Android Chromium), chat replies on the Executor, editor and ticket surfaces, dictation and Talk in
-# Chromium and WebKit, two-way voice to the isolated Executor, New Game preflight, and the release checklist cases that
+# iPhone WebKit and Android Chromium), chat replies as the QA maker on the Executor, editor and ticket surfaces, dictation and Talk in
+# Chromium and WebKit, two-way voice to the Executor when available, New Game preflight, and the release checklist cases that
 # have no check yet (create-edit-play, a delayed chat reply, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
 # files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
@@ -122,6 +122,13 @@ unchecked() {
   printf '%s\tunchecked\t%s\n' "$1" "$2" >> "$rows"
 }
 
+# Derive the private chat config from the current QA maker session before any chat check can send a turn.
+check_chat() {
+  local item=$1
+  shift
+  check "$item" plain bash -c '"$1/ogm-qa-chat-session" && shift && exec "$@"' _ "$bin" $gm qa chat-e2e "$@"
+}
+
 if [[ -z $served ]]; then
   printf 'preview\tfail\tthe preview did not serve /ogm-build.json\n' >> "$rows"
 else
@@ -132,13 +139,13 @@ else
   check catalogue plain $gm qa catalogue-check --browse-only
   check blobs health "$bin/ogm-qa-game-health" --repo "$repo" --game blobs
   check goblin-cellar health "$bin/ogm-qa-game-health" --repo "$repo" --game goblin-cellar
-  check chat-executor plain $gm qa chat-e2e executor --sha "$sha" --out "$evidence/chat-executor"
+  check_chat chat-executor executor --sha "$sha" --out "$evidence/chat-executor"
   qa_game=$(value qa OGM_QA_GAME_ID)
   if [[ -n $qa_game ]]; then
-    check chat-editor plain $gm qa chat-e2e editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
+    check_chat chat-editor editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
     chat_ticket=$(value qa-hook OGM_QA_MVP_CHAT_TICKET)
     if [[ -n $chat_ticket ]]; then
-      check chat-ticket plain $gm qa chat-e2e ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
+      check_chat chat-ticket ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
         --out "$evidence/chat-ticket"
     else
       unchecked chat-ticket 'set OGM_QA_MVP_CHAT_TICKET in qa-hook.env to a running QA ticket'
@@ -151,7 +158,7 @@ else
     check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
       --out "$evidence/voice-$browser"
   done
-  # Two-way voice to the isolated Executor is a separate path from build Talk (release checklist, 2026-12-18).
+  # Two-way voice to the Executor is a separate path from build Talk (release checklist, 2026-12-18).
   check voice-executor plain $gm qa voice-e2e --target executor --origin "$origin" --sha "$sha" \
     --out "$evidence/voice-executor"
   check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"

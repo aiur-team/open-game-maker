@@ -34,6 +34,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1/games',
+  '/api/v1/games',
   '/api/v1',
   '/api/v1', // game-creation
   '/api/v1/game-drafts',
@@ -51,6 +52,7 @@ export const shippedPrefixes = [
   '/api/v1/new-game/logos',
   '/',
   '/internal/operator',
+  '/api/v1/games', // play-tokens
   '/api/v1',
   '/internal/operator',
   '/',

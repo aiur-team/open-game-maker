@@ -30,6 +30,12 @@ describe('glass controls', () => {
     expect(button).toHaveClass('ogm-button-catalogue');
     expect(button).not.toHaveAttribute('material');
   });
+  it('offers a solid orb for controls over scrolling content', () => {
+    render(<GlassOrb aria-label="Scroll to latest message" material="solid" />);
+    const button = screen.getByRole('button', { name: 'Scroll to latest message' });
+    expect(button).toHaveClass('ogm-glass-orb', 'ogm-orb-solid');
+    expect(button).not.toHaveAttribute('material');
+  });
   it('keeps embedded buttons native and marks their material variant', () => {
     render(<GlassButton embedded>Attach</GlassButton>);
     expect(screen.getByRole('button', { name: 'Attach' })).toHaveClass('ogm-embedded');

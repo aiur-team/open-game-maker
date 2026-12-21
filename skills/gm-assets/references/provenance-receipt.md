@@ -43,6 +43,9 @@ A recolour of one file inside a pack card, with a style reference:
   `not-applicable`.
 - Inputs: `contributing` when bytes or expressive material went in, `reference` when it only guided. `id` is the card id
   or this game's `t3:` lock id; `pin` is the card file's or lock entry's sha256; `member` names a non-primary card file.
+- Optional `actions` lists each step oldest first, `{ "action": "recolour", "from": "<sha256 it started from>" }`, so
+  a crop of a recolour stays tied to the selection before it. `gm sprite-forge receipt` writes them for Sprite Forge,
+  generate2dsprite and variant outputs.
 - Set `"lineage": "unresolved"` when a material input is unknown; optional `rights_evidence` is an opaque ref, and
   `license` declares a supported licence for an original.
 - Hand-built media, audio (`gm assets audio-receipt`) and runtime-only generators: [hand-built-receipt.md](hand-built-receipt.md).

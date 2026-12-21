@@ -84,6 +84,17 @@ export const provenanceOutputSchema = z
     path: ['blob'],
   });
 
+/**
+ * One transformation on the way to the output (#3217), oldest first: a recolour, a crop, a pixel finish. `from` is the
+ * SHA-256 of the bytes the step started from (the selected take, a source card file, the previous step's output), so a
+ * crop of a recolour stays tied to the selection before it.
+ */
+export const provenanceActionSchema = z.strictObject({
+  action: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'use a lowercase action name such as recolour or crop'),
+  from: sha256Schema.optional(),
+});
+export type ProvenanceAction = z.infer<typeof provenanceActionSchema>;
+
 export const assetProvenanceReceiptSchema = z.strictObject({
   schema: z.literal(ASSET_PROVENANCE_SCHEMA),
   kind: provenanceKindSchema,
@@ -98,6 +109,7 @@ export const assetProvenanceReceiptSchema = z.strictObject({
   prompt: provenancePromptSchema,
   output: provenanceOutputSchema,
   inputs: z.array(provenanceInputSchema).max(200),
+  actions: z.array(provenanceActionSchema).max(64).optional(),
   /** `unresolved` when the producer knows some material input is missing from `inputs`. */
   lineage: z.enum(['complete', 'unresolved']),
   rights_evidence: provenanceRefSchema.optional(),

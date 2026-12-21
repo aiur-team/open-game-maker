@@ -62,6 +62,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('BuildChatDock', () => {
@@ -614,10 +615,15 @@ describe('BuildChatDock', () => {
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('identifies the main version when a finished build chat can start another edit from a copy', async () => {
+  it('keeps a finished task chat on its main version when the creator opens a copy', async () => {
+    vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
     const finished = buildChatJob({ id: 'j_old', gameId: 'g_1', branchId: 'main', state: 'done' });
     jobState.jobs = [finished];
-    api.mockResolvedValue({ jobId: 'j_new', state: 'queued' });
+    const taskPath = '/games/g_1/conversation/messages?branch=main&job=j_old';
+    api.mockImplementation(async (path: string) => {
+      if (path === taskPath) throw new Error('offline');
+      return { messages: [], nextAfter: 0 };
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/g/g_1?mode=edit']}>
@@ -634,34 +640,23 @@ describe('BuildChatDock', () => {
     const title = `Main version · ${finished.plan.title}`;
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
-    await send('Add a second door');
-
-    await waitFor(() => expect(chatListeners.has('j_new')).toBe(true));
-    expect(api).toHaveBeenCalledWith(
-      '/jobs',
-      expect.objectContaining({
-        json: expect.objectContaining({ gameId: finished.gameId, branchId: 'main', kind: 'feature' }),
-      }),
-    );
+    await send('What happened to the first build?');
+    expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+    expect(api).toHaveBeenCalledWith(taskPath, expect.objectContaining({ method: 'POST' }));
+    expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('keeps the finished build settings ahead of the over-balance pills in the dock header', async () => {
+  it('keeps finished build settings without a direct-admission quote in the dock header', async () => {
     const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
     jobState.jobs = [finished];
-    estimateApi.mockResolvedValue(editEstimate([8, 12], 8, true));
     const { container } = renderDock();
 
     act(() => useDock.getState().openChat(finished.id, [finished]));
     const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     enterDraft(composer, draftText);
 
-    const cost = await waitFor(() => {
-      const pill = allowanceChip(composer, '12%');
-      expect(pill).toBeInTheDocument();
-      return pill!;
-    });
-    const settings = screen.getByRole('button', { name: 'Model and effort settings' });
-    expect(settings.compareDocumentPosition(cost)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+    expect(estimateApi).not.toHaveBeenCalled();
   });
 
   it('offers the scope chat over-budget actions and an admin retry for the edit slot', async () => {

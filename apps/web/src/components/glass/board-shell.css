@@ -104,7 +104,7 @@
 }
 
 /* .top: the board header's softened backdrop replaces the studio scroll edge on these steps. */
-.new-game-screen.cat > .top {
+.new-game-screen:is(.cat, .chat) > .top {
   position: relative;
   isolation: isolate;
 }
@@ -120,6 +120,10 @@
   -webkit-mask-image: var(--ogm-pinned-nav-fade);
   mask-image: var(--ogm-pinned-nav-fade);
 }
+/* Talk uses GlassPinnedNav's shared fade, bleeding past the wizard's safe-area gutters. */
+.new-game-screen.chat > .ogm-pinned-nav::before {
+  inset: calc(-1 * var(--safe-t)) calc(-1 * var(--new-right-inset, 14px)) 0 calc(-1 * var(--new-left-inset, 14px));
+}
 /* The board centres Back on its own; spanning both grid rows, the 44px orb would stretch the title and dots apart. */
 .new-game-screen.cat > .top > .new-head-back {
   display: flex;
@@ -127,7 +131,7 @@
   align-self: center;
   height: 0;
 }
-.app-chrome:has(.new-game-screen.cat > .top) > .studio-scroll-edge {
+.app-chrome:has(.new-game-screen:is(.cat, .chat) > .top) > .studio-scroll-edge {
   display: none;
 }
 /* .glows (glass.css 28-33) replace the studio backdrop and sit under the step, as the board's .g paints them first. */

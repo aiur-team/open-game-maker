@@ -301,7 +301,7 @@ assert_eq 1 "$(wc -l < "$scratch/calls")" 'only the candidate was checked'
 grep -qE '^qa play-check g_ok build_candidate .* --release-check --release-rev 17$' "$scratch/calls" || fail 'the exact candidate revision was not passed to scoped play'
 assert_grep 'ok build_candidate: ok' "$scratch/out"
 [[ ! -s $scratch/calls.frames && ! -s $scratch/calls.cards ]] || fail 'candidate checks ran the live frame or card sweep'
-
+source "$test_dir/fixtures/qa-game-play-held-review.sh"
 for test_case in missing_release_proof wrong_release_revision; do
   set +e
   OGM_TEST_REPORT_CASE=$test_case "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out"

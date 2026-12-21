@@ -6,6 +6,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import { attachmentType } from './attachments';
 import { cancelJob, isTerminal } from './jobs';
+import { needsChatConfirmation } from './useChatConfirmation';
 
 /** An image in the thread: the server's blob URL, or the local preview until the message is stored. */
 export type ShownAttachment = ChatAttachment & { url: string };
@@ -31,7 +32,7 @@ export type GameConversationTurn = {
 };
 
 type HistoryPage = { messages: GameConversationTurn[]; nextAfter: number; answering?: string[] };
-type ThreadScope = { gameId: string; branchId?: string; viewerId: string };
+type ThreadScope = { gameId: string; branchId?: string; taskJobId?: string; viewerId: string };
 type ThreadState = {
   turns: GameConversationTurn[];
   after: number;
@@ -45,10 +46,11 @@ const ANSWERING_POLL_MS = 2_000;
 // An unsent echo sorts last until the server returns the stored turn.
 const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
 
-function threadPaths(gameId: string, branchId?: string) {
+function threadPaths(gameId: string, branchId?: string, taskJobId?: string) {
   const messages = `/games/${encodeURIComponent(gameId)}/conversation/messages`;
   const query = new URLSearchParams();
   if (branchId !== undefined) query.set('branch', branchId);
+  if (taskJobId !== undefined) query.set('job', taskJobId);
   const suffix = query.size ? `?${query}` : '';
   return {
     history: (after: number) => {
@@ -181,7 +183,7 @@ async function stopIfRunning(jobId: string, viewerId: string) {
       throw error;
     },
   );
-  if (job && !isTerminal(job.state)) await cancelJob(jobId);
+  if (job && !isTerminal(job.state)) await cancelJob(jobId, { reauthenticate: false, expectedUserId: viewerId });
 }
 
 function attachmentNotFound(error: unknown): boolean {
@@ -277,7 +279,6 @@ type DeliveryContext = {
   reload: () => Promise<void>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
-  reauthenticate: boolean;
 };
 
 function acceptTurn({ store, pending }: DeliveryContext, turn: GameConversationTurn) {
@@ -291,7 +292,7 @@ async function deliverTurn(
   draft: DraftImage[] | undefined,
   firstSend: boolean,
 ) {
-  const { store, pending, reload, paths, viewerId, reauthenticate } = context;
+  const { store, pending, reload, paths, viewerId } = context;
   const { requestId, message } = turn;
   let uploading = Boolean(draft);
   try {
@@ -310,7 +311,6 @@ async function deliverTurn(
       context,
       await api<GameConversationTurn>(paths.send, {
         method: 'POST',
-        reauthenticate,
         expectedUserId: viewerId,
         json: { requestId, message, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
         // Longer than the server's own turn budget (60 s) plus starting the work.
@@ -342,11 +342,10 @@ async function deliverTurn(
 }
 
 function conversationDelivery(context: DeliveryContext) {
-  const { store, pending, paths, reauthenticate, viewerId } = context;
+  const { store, pending, paths, viewerId } = context;
   const upload = (file: File, type: string): Promise<ChatAttachment> =>
     api<ChatAttachment>(paths.upload, {
       method: 'POST',
-      reauthenticate,
       expectedUserId: viewerId,
       headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
       body: file,
@@ -391,11 +390,9 @@ function conversationDelivery(context: DeliveryContext) {
   return { send, sendDraft, dispose: images.dispose };
 }
 
-function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
-  const paths = threadPaths(gameId, branchId);
+function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
+  const paths = threadPaths(gameId, branchId, taskJobId);
   const pending: PendingSends = new Map();
-  // An editor message can start work, so it takes the fresh sign-in the job routes take.
-  const reauthenticate = branchId !== undefined;
   // Stops asked for in this thread, by job: "stop" goes through the job's own stop path once.
   const stops = new Set<string>();
   const store = createStore<ThreadState>()(() => ({
@@ -415,23 +412,28 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
       if (!stopJobId || stops.has(stopJobId)) continue;
       stops.add(stopJobId);
       void stopIfRunning(stopJobId, viewerId).catch((error: unknown) => {
-        if (!(error instanceof ApiError) || error.status >= 500) stops.delete(stopJobId);
+        if (!(error instanceof ApiError) || error.status >= 500 || needsChatConfirmation(error))
+          stops.delete(stopJobId);
       });
     }
   });
 
-  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId, reauthenticate }) };
+  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId }) };
 }
 
 export function useGameConversation({
   gameId,
   branchId,
+  taskJobId,
   viewerId,
   active = true,
 }: ThreadScope & {
   active?: boolean;
 }) {
-  const thread = useMemo(() => gameThread({ gameId, branchId, viewerId }), [gameId, branchId, viewerId]);
+  const thread = useMemo(
+    () => gameThread({ gameId, branchId, taskJobId, viewerId }),
+    [gameId, branchId, taskJobId, viewerId],
+  );
   const { turns, loading, historyError, accessDenied } = useStore(thread.store);
   const answering = turns.some((turn) => (turn.delivery === 'sending' && !turn.uploading) || turn.starting);
   useEffect(() => thread.dispose, [thread]);

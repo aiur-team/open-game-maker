@@ -98,6 +98,17 @@ export const recipeSchema = z
     verdict_quote: nonempty.optional(),
     materials: z.record(z.string(), z.unknown()),
     reference_card_ids: z.array(nonempty),
+    /* The exact revision of each card in derived_from or reference_card_ids (#3217); older recipes have none, so
+       their receipts stay unresolved review evidence. */
+    source_pins: z
+      .array(
+        z.strictObject({
+          id: nonempty,
+          sha256: z.string().regex(/^[a-f0-9]{64}$/),
+          member: relativePath.optional(),
+        }),
+      )
+      .optional(),
     prompt: z.string().nullable(),
   })
   .superRefine((recipe, ctx) => {
