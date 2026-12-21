@@ -14,7 +14,6 @@ const SPEC = {
 
 export type RoomsServiceConfig = {
   port: number;
-  host: string;
   grantSecret: string;
   internalSecret: string;
   apiInternalUrl: string;
@@ -24,7 +23,7 @@ export type RoomsServiceConfig = {
   endedFetch?: typeof fetch;
 };
 
-export function loadRoomsConfig(source?: Record<string, string | undefined>): RoomsServiceConfig {
+export function loadRoomsConfig(source?: Record<string, string | undefined>): RoomsServiceConfig & { host: string } {
   const values = loadEnv('rooms', SPEC, withPlatformPort('OGM_ROOMS_PORT', source));
   if (Buffer.byteLength(values.OGM_WS_TOKEN_SECRET, 'utf8') < 32) {
     throw new Error('OGM_WS_TOKEN_SECRET must be at least 32 bytes');
