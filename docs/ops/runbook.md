@@ -763,6 +763,13 @@ Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`
 (`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
 `ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
 
+Rooms cutover (#3309): set `OGM_ROOMS_PUBLIC_URL` on the Railway api service to the rooms service's public https origin
+(the Railway domain or a `rooms.` hostname, with no `/ws/rooms` suffix: rooms serves at its root). Set it on Railway
+itself, not in the NUC's `api.env`: the studio API keeps creating rooms on the NUC. Grants then send clients there;
+they verify with the shared `OGM_WS_TOKEN_SECRET`, so rooms needs nothing from the NUC. While it is unset, grants keep
+the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`, which stays up as the fallback. The deploy's smoke check fails, and
+rolls back, when the grant's `roomsUrl` is not on `OGM_RAILWAY_ROOMS_ORIGIN`.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.

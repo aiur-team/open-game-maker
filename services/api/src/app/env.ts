@@ -39,6 +39,7 @@ export const apiEnvSpec = {
   OGM_PUBLIC_ORIGIN: { kind: 'url' },
   OGM_APP_ORIGIN: { kind: 'url' },
   OGM_ROOMS_INTERNAL_URL: { kind: 'url' },
+  OGM_ROOMS_PUBLIC_URL: { kind: 'url', required: false },
   OGM_ROOMS_INTERNAL_SECRET: { kind: 'secret' },
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_COMMIT_INTERNAL_URL: { kind: 'url' },

@@ -125,6 +125,7 @@ const deps: AppDeps = {
     appOrigin: env.OGM_APP_ORIGIN,
     publicOrigin: env.OGM_PUBLIC_ORIGIN,
     roomsInternalUrl: env.OGM_ROOMS_INTERNAL_URL,
+    roomsPublicUrl: env.OGM_ROOMS_PUBLIC_URL,
     roomsInternalSecret: env.OGM_ROOMS_INTERNAL_SECRET,
     roomGrantSecret: env.OGM_WS_TOKEN_SECRET,
     gamesOrigin: env.OGM_GAMES_ORIGIN,
