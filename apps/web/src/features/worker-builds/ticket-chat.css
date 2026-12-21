@@ -362,7 +362,7 @@
     border-radius: 0;
     background: var(--ogm-ground-night);
   }
-  .review-ticket-dialog .glows {
+  .review-ticket-dialog.ticket-chat .glows {
     display: block;
   }
   .review-ticket-dialog .ticket-chat-column .history-thread {

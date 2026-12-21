@@ -154,7 +154,7 @@
 .request-screen .task-list {
   scrollbar-width: none;
 }
-.ogm-board .review-request-bar .btn.sm {
+.task-screen .review-request-bar .btn.sm {
   font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
 }
 .request-screen.g:not([data-task-scope='game']) {
