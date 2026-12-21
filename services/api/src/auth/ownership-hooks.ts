@@ -1,5 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth';
-import { APIError, getSessionFromCtx } from 'better-auth/api';
+import { APIError, getSessionFromCtx, type createAuthMiddleware } from 'better-auth/api';
 import { schema, type Db } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
@@ -34,6 +34,7 @@ export function verifiedGoogleProvider(env: AuthEnv): NonNullable<BetterAuthOpti
 }
 
 const inlineProofPath = (path: string) => path === '/sign-in/email-otp' || path === '/passkey/verify-authentication';
+type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
 export function databaseHooks({ db, isAllowed, log }: AuthOwnership): BetterAuthOptions['databaseHooks'] {
   return {
@@ -108,7 +109,7 @@ export async function guardAccountSession(ctx: Parameters<typeof getSessionFromC
 
 // Better Auth has successfully checked the code or passkey and created a session. Preserve the original session so
 // the editor's session-keyed data and pending chat draft remain mounted. Never deliver the temporary credential.
-export function finishInlineConfirmation(db: Db, ctx: Parameters<typeof getSessionFromCtx>[0]) {
+export function finishInlineConfirmation(db: Db, ctx: AuthHookContext) {
   const expected = ctx.headers?.get('x-ogm-expected-user-id');
   if (!expected || !inlineProofPath(ctx.path) || ctx.context.returned instanceof APIError) return;
   const original = ctx.context.session;

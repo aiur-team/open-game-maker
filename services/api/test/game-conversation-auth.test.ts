@@ -12,6 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 it('lets the signed-in owner send editor chat after 24 hours and after session renewal', async () => {
   const deps = makeDeps();
+  deps.config.appOrigin = APP_ORIGIN;
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
   deps.gameConversation = { answer };
   deps.config.gameConversationEnabled = true;
