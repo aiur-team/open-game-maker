@@ -81,6 +81,8 @@ export interface AppDeps {
     analyticsRetentionDays: number;
     // Both unset until the voice host is configured; the token route answers 503 meanwhile.
     voiceTokenSecret?: string;
+    /** HMAC key shared with the games Worker for CDN play tokens (#3324); unset means no tokens. */
+    playTokenSecret?: string;
     voiceWsUrl?: string;
     voiceHostInternalUrl?: string;
     voiceInternalSecret?: string;
@@ -102,6 +104,8 @@ export interface AppDeps {
   blobStore: BlobStore;
   /** Overrides the `OGM_ASSET_CDN_DIR` store that publish uploads to and HEAD-verifies before a build goes live. */
   assetCdn?: CdnTarget;
+  /** Overrides the @gm/host frame runtime bundle that publish uploads as the CDN frame runtime (#3324). */
+  frameRuntimeSource?: string;
   events: AppEvents;
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.

@@ -1,6 +1,4 @@
 import { Id, MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
-import { schema } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -17,6 +15,7 @@ import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
+import type { JobRow } from '../jobs/repo.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope, type TurnImage } from './adapter.js';
@@ -40,6 +39,7 @@ import {
   type Turn,
 } from './store.js';
 import { claimUploads, storeUpload, toAttachment, turnUploads, uploadBytes } from './uploads.js';
+import { canonicalBranch, conversationTask, taskFacts } from './task-context.js';
 
 export const prefix = '/api/v1';
 // The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
@@ -47,7 +47,10 @@ export const setup = (deps: AppDeps) => configureGameConversation(deps);
 
 const path = '/games/:gameId/conversation/messages';
 const uploadsPath = '/games/:gameId/conversation/uploads';
-const scopeQuery = { branch: z.string().min(1).max(128).optional() };
+const scopeQuery = {
+  branch: z.string().min(1).max(128).optional(),
+  job: z.string().min(1).max(128).optional(),
+};
 const readQuery = z.object({ ...scopeQuery, after: z.coerce.number().int().nonnegative().default(0) }).strict();
 const sendQuery = z.object(scopeQuery).strict();
 const messageBody = z
@@ -87,41 +90,41 @@ function limited(store: typeof rateByApp, deps: AppDeps, perMinute: number, user
 const allowTurn = (deps: AppDeps, userId: string) => limited(rateByApp, deps, 60, userId);
 const allowUpload = (deps: AppDeps, userId: string) => limited(uploadRateByApp, deps, 20, userId);
 
-function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
+function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: string | undefined) {
   const deps = c.get('deps');
   c.header('Cache-Control', 'private, no-store');
   const principal = requirePrincipal(c, ['user']);
   const expectedUserId = c.req.header('x-ogm-expected-user-id');
   if (expectedUserId !== undefined && expectedUserId !== principal.userId)
     throw new HttpError(409, 'conversation_account_changed');
+  if (jobId !== undefined && branch === undefined) throw new HttpError(400, 'conversation_job_branch_required');
   const game = authorizedGame(c, branch === undefined ? 'game.play' : 'game.edit');
   // Never fall back to a transport that creates a backing issue.
   const adapter = deps.gameConversation;
   if (!deps.config.gameConversationEnabled || !adapter) throw new HttpError(503, 'conversation_unavailable');
   let scope: GameConversationScope;
+  let task: JobRow | undefined;
   if (branch === undefined) {
     if (!game.publishedReleaseId) throw new HttpError(404, 'conversation_release_not_found');
     scope = { kind: 'play', releaseId: game.publishedReleaseId };
   } else {
     if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
-    let canonical = branch;
-    if (branch !== 'main') {
-      const row = deps.db
-        .select({ name: schema.branches.name })
-        .from(schema.branches)
-        .where(and(eq(schema.branches.gameId, game.id), eq(schema.branches.id, branch)))
-        .get();
-      if (!row) throw new HttpError(404, 'branch_not_found');
-      if (row.name === 'main') canonical = 'main';
+    if (jobId !== undefined) {
+      // A task thread has the finished task's history in its model context, for the owner only.
+      if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+      const selected = conversationTask(deps, game.id, branch, jobId);
+      task = selected.job;
+      scope = { kind: 'edit', branch: selected.branch };
+    } else {
+      scope = { kind: 'edit', branch: canonicalBranch(deps, game.id, branch) };
     }
-    scope = { kind: 'edit', branch: canonical };
   }
   const thread = {
     gameId: game.id,
     userId: principal.userId,
-    scope: scope.kind === 'edit' ? `edit:${scope.branch}` : `play:${scope.releaseId}`,
+    scope: task ? `job:${task.id}` : scope.kind === 'edit' ? `edit:${scope.branch}` : `play:${scope.releaseId}`,
   };
-  return { deps, principal, game, scope, thread, adapter };
+  return { deps, principal, game, scope, thread, adapter, task };
 }
 
 // Only the game's owner gets an agent reply in its editor or play chat (Kevin 12-18 MVP decision): admins and members
@@ -278,8 +281,8 @@ async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promis
 
 export default new Hono<ApiBindings>()
   .get(path, (c) => {
-    const { branch, after } = parseQuery(c, readQuery);
-    const { deps, thread } = threadFor(c, branch);
+    const { branch, job, after } = parseQuery(c, readQuery);
+    const { deps, thread } = threadFor(c, branch, job);
     const { changes, answering } = deps.sqlite.transaction(() => ({
       changes: history(deps.db, thread, after),
       answering: answeringTurnIds(deps.db, thread, ANSWER_LEASE_MS, answeringByApp.get(deps)),
@@ -290,8 +293,8 @@ export default new Hono<ApiBindings>()
     return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after, answering });
   })
   .post(uploadsPath, async (c) => {
-    const { branch } = parseQuery(c, sendQuery);
-    const ctx = threadFor(c, branch);
+    const { branch, job } = parseQuery(c, sendQuery);
+    const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
     const { deps, principal, thread } = ctx;
@@ -310,8 +313,8 @@ export default new Hono<ApiBindings>()
     return c.json(toAttachment(upload), 201);
   })
   .post(path, async (c) => {
-    const { branch } = parseQuery(c, sendQuery);
-    const ctx = threadFor(c, branch);
+    const { branch, job } = parseQuery(c, sendQuery);
+    const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
     const { deps, principal, scope, thread, adapter } = ctx;
@@ -379,6 +382,7 @@ export default new Hono<ApiBindings>()
             message: turn.message,
             sentAt: turn.sentAt,
             recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
+            ...(ctx.task ? { task: taskFacts(deps, ctx.task) } : {}),
             ...(view ? { view } : {}),
             ...(images.length ? { images } : {}),
             ...(running ? { running: running.title } : {}),
@@ -392,11 +396,16 @@ export default new Hono<ApiBindings>()
       }
       // The provider may take time. Check that the caller still has access to this exact thread.
       await refreshPrincipal(c, principal.userId);
-      const current = threadFor(c, branch);
+      const current = threadFor(c, branch, job);
       requireOwner(current);
-      if (current.thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
+      if (
+        current.thread.scope !== thread.scope ||
+        (scope.kind === 'edit' && current.scope.kind === 'edit' && scope.branch !== current.scope.branch)
+      )
+        throw new HttpError(409, 'conversation_scope_changed');
       // A stop answer never also starts work, whether or not anything was running.
-      let saved = saveAnswer(deps.db, thread, turn.id, answer.stop ? { reply: answer.reply } : answer);
+      const canStartWork = current.scope.kind === 'edit' && current.scope.branch === 'main';
+      let saved = saveAnswer(deps.db, thread, turn.id, answer.stop ? { reply: answer.reply } : answer, canStartWork);
       if (answer.stop && running) saved = saveStop(deps.db, thread, turn.id, running.jobId);
       return c.json(present(deps, await settle(c, current, saved, view), origin));
     }

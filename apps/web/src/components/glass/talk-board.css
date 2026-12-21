@@ -1,0 +1,31 @@
+/* NewGameChat.dc.html: `.tag`, `.qr` (lines 15–17, 25–33) and chat.css `.chat .msg`.
+   The Executor's 2026-12-20 decision keeps the board's chat material in Talk only. */
+.ogm-talk-board .ogm-glass-tag {
+  background: var(--ogm-glass-card-fill-hi);
+}
+
+.ogm-talk-board .ogm-message-agent:not(.ogm-message-failed) {
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+}
+
+.ogm-talk-board .ogm-message-self:not(.ogm-message-failed) {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+
+.ogm-talk-board .ogm-glass-button.qr {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ogm-role-create) 60%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ogm-role-create) 12%, transparent);
+  color: var(--ogm-ink-ink);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ogm-talk-board .ogm-glass-button.qr::before,
+.ogm-talk-board .ogm-glass-button.qr::after {
+  content: none;
+}

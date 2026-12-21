@@ -175,6 +175,35 @@ code=$?
 set -e
 assert_eq 1 "$code" '--check should fail if a configured review audit is missing'
 assert_grep 'uncarded review audit is unavailable' "$scratch/uncarded-missing.txt"
+# Once OGM publication is configured, a healthy legacy Artifact audit cannot hide a missing app receipt.
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date().toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+ogm_state=$scratch/ogm-review-state
+mkdir -p "$ogm_state"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({state:process.argv[2]}))' "$HOME/.config/ogm/review-cards.json" "$ogm_state"
+set +e
+"$status" --check > "$scratch/ogm-uncarded-missing.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail if app publication audit is missing'
+assert_grep 'uncarded review audit is unavailable' "$scratch/ogm-uncarded-missing.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"unavailable",checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/ogm-uncarded-unavailable.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when app publication read is unavailable'
+assert_grep 'uncarded review audit is unavailable' "$scratch/ogm-uncarded-unavailable.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"ok",count:1,checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/ogm-uncarded.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when an app review round is missing'
+assert_grep 'uncarded review rounds: 1' "$scratch/ogm-uncarded.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"ok",count:0,checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+"$status" --check > "$scratch/ogm-uncarded-zero.txt" || fail '--check should pass for fresh zero app reviews'
+assert_grep 'uncarded review rounds: 0' "$scratch/ogm-uncarded-zero.txt"
+rm "$HOME/.config/ogm/review-cards.json"
 unset OGM_REVIEW_PAGE_STATE
 
 touch -d '3 days ago' "$OGM_BACKUP_STATE/last-ok"

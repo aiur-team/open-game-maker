@@ -33,6 +33,10 @@ type EditWorkspaceProps = {
   lastReply?: number;
   /** When the creator last sent (epoch ms); a send from the panel editor's composer opens the conversation. */
   lastSent?: number;
+  /** Kevin 2026-12-20 (#3499): no chat drawer until the creator's first message; only the message bar shows. */
+  barUntilSent?: boolean;
+  /** Whether the creator has sent a message in this conversation, now or before. */
+  hasSent?: boolean;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -99,7 +103,10 @@ export function EditWorkspace({
   onPanelMapClose,
   lastReply = 0,
   lastSent = 0,
+  barUntilSent = false,
+  hasSent = false,
 }: EditWorkspaceProps) {
+  const firstMessageBar = barUntilSent && !hasSent;
   const [open, setOpen] = useState(false);
   const chatOpen = open && !chatDisabledReason;
   const toggleChat = () => {
@@ -113,10 +120,10 @@ export function EditWorkspace({
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
   useEffect(() => {
-    if (lastSent && panelChat) setOpen(true);
-  }, [lastSent, panelChat]);
+    if (lastSent && (panelChat || barUntilSent)) setOpen(true);
+  }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
-  const composerOnly = editing && panelChat && !chatOpen && !chatDisabledReason;
+  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && !chatDisabledReason;
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -170,7 +177,7 @@ export function EditWorkspace({
             {chat}
           </GlassSheet>
         )}
-        {editing && !panelChat && !(chatOpen && ticketChat) && (
+        {editing && !panelChat && !firstMessageBar && !(chatOpen && ticketChat) && (
           <GlassOrb
             ref={bubbleRef}
             className="edit-workspace-chat-bubble"
@@ -209,10 +216,12 @@ export function GameEditWorkspace({
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
+  barUntilSent,
 }: {
   game: ReactNode;
   editor?: ReactNode;
   panelChat?: boolean;
+  barUntilSent?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -234,13 +243,19 @@ export function GameEditWorkspace({
     [openedAt],
   );
   const [lastSent, setLastSent] = useState(0);
-  const noteSent = useCallback(() => setLastSent(Date.now()), []);
+  const [hasSent, setHasSent] = useState(false);
+  const noteHistory = useCallback(() => setHasSent(true), []);
+  const noteSent = useCallback(() => {
+    setHasSent(true);
+    setLastSent(Date.now());
+  }, []);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
       const newest = (actor: StreamedChatMessage['actor']) =>
         Math.max(0, ...messages.filter((message) => message.actor === actor).map(({ at }) => Date.parse(at) || 0));
       const reply = newest('agent');
       const sent = newest('creator');
+      if (messages.some((message) => message.actor === 'creator')) setHasSent(true);
       if (reply >= openedAt) setLastReply((last) => Math.max(last, reply));
       if (sent >= openedAt) setLastSent((last) => Math.max(last, sent));
     },
@@ -258,6 +273,8 @@ export function GameEditWorkspace({
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
       lastSent={lastSent}
+      barUntilSent={barUntilSent}
+      hasSent={hasSent}
       chat={
         chatDisabledReason ? null : (
           <EditConversation
@@ -265,6 +282,8 @@ export function GameEditWorkspace({
             onMessages={noteReplies}
             onReply={noteReplyAt}
             onSent={noteSent}
+            onHistory={noteHistory}
+            historyWhileClosed={barUntilSent}
             suspendEditorPortals={suspendEditorPortals}
           />
         )

@@ -61,7 +61,18 @@ describe('ticketless New Game draft turns', () => {
     await sweepExpiredDrafts(deps, new Date(Date.now() + 2 * 24 * 60 * 60 * 1000));
     expect(gameDrafts.get(deps.db, draftId)?.gameId).toBe(game.id);
 
-    await say(jobId, 'One more thing.');
+    expect(await (await app.request(`/api/v1/game-drafts/${draftId}`, { headers })).json()).toMatchObject({
+      status: 'agreed',
+      attached: true,
+      thinking: false,
+      scope: { revision: 1 },
+    });
+    const rejected = await say(jobId, 'One more thing.');
+    expect(rejected.status).toBe(409);
+    expect(await rejected.json()).toMatchObject({ error: 'draft_already_finished' });
+    const history = await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat/messages`, { headers });
+    expect(history.status).toBe(200);
+    expect(listSince(deps.sqlite, jobId, 0).map(({ actor }) => actor)).toEqual(['agent']);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(answer).toHaveBeenCalledTimes(1);
   });
@@ -86,4 +97,30 @@ describe('ticketless New Game draft turns', () => {
     expect(listSince(deps.sqlite, jobId, 0).find((row) => row.id === 'm_lost')?.mirrorState).toBe('sent');
     expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
   });
+});
+
+it('reports an outstanding reply and prevents Finish from attaching the previous plan', async () => {
+  const { deps, app, answer, start, say, agentTexts } = await setup([{ reply: 'The plan is ready.', scope }]);
+  const { draftId, jobId } = await start();
+  await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  answer.mockImplementationOnce(async () => (await held, { reply: 'What should players collect?' }));
+  await say(jobId, 'Actually change the goal.');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+
+  const read = async () => (await app.request(`/api/v1/game-drafts/${draftId}`, { headers })).json();
+  expect(await read()).toMatchObject({ status: 'agreed', thinking: true });
+  const game = createGameRow(deps.db, { ownerId: user.userId, title: 'Bakery', repoVisibility: 'private' });
+  const attach = await app.request(`/api/v1/game-drafts/${draftId}/attach-game`, {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ gameId: game.id }),
+  });
+  expect(attach.status).toBe(409);
+  expect(gameDrafts.get(deps.db, draftId)?.gameId).toBeNull();
+
+  release();
+  await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(2));
+  expect(await read()).toMatchObject({ status: 'open', thinking: false });
 });

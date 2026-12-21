@@ -194,6 +194,18 @@ async function openPlaying(page: Page): Promise<void> {
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0, { timeout: 15_000 }).toBeGreaterThan(10);
   // The shell saw the game's first frame: no stall reload can replace the frame mid-test.
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
+  // The covered studio glows hold still: drifting, they starved background reloads on loaded runners (#3351).
+  expect(await studioGlowsRunning(page)).toBe(0);
+}
+
+async function studioGlowsRunning(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document
+        .querySelector('.studio-backdrop')
+        ?.getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === 'running').length ?? -1,
+  );
 }
 
 async function sdkState(page: Page): Promise<SdkState | undefined> {

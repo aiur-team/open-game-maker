@@ -23,6 +23,7 @@ let titleAgreedInTalk: string | undefined;
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../features/scope-chat', () => ({
+  WizardScopeSession: ({ children }: { children: import('react').ReactNode }) => children,
   ScopeChat: ({
     choices,
     onFinish,

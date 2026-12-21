@@ -180,6 +180,21 @@ describe('resumable game creation', { timeout: 60_000 }, () => {
   });
 });
 
+it('rejects creation from a stale prepared plan revision without writing a game row', async () => {
+  const t = await setup();
+  gameDrafts.reopen(t.deps.db, t.draft.id);
+  gameDrafts.agree(t.deps.db, t.draft.id, { ...agreed, session_id: t.draft.id, revision: 2 });
+  const create = (draftRevision: number) =>
+    t.request('/games', {
+      method: 'POST',
+      body: { title: 'Sky Hop', repoVisibility: 'private', draftId: t.draft.id, draftRevision },
+    });
+  expect((await create(1)).status).toBe(409);
+  expect(t.state().games).toEqual([]);
+  expect((await create(2)).status).toBe(201);
+  expect(t.state().draft).toMatchObject({ revision: 2, gameId: t.state().games[0]!.id });
+});
+
 describe('resumable game creation: retries, operators and old games', { timeout: 60_000 }, () => {
   it('retries a short failure by itself', async () => {
     const provisioner = flaky(2, () => new Error('connection reset'));
