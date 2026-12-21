@@ -46,6 +46,12 @@ set -euo pipefail
 printf 'pin %s\n' "$1" >> "$TEST_CALLS"
 if [[ ${TEST_FAILURE:-} == pin ]]; then
   echo 'private setup details'
+  echo 'private line mentioning ERR_PNPM_FAKE: private setup details'
+  echo ' ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In games/goblin-cellar: "@gm/sdk@workspace:*" is in the dependencies'
+  echo 'Error: Command failed: pnpm install --lockfile-only'
+  for i in {3..11}; do
+    echo "Error: fixture diagnostic $i"
+  done
   exit 7
 fi
 printf '%s\n' "$2" > "games/$1/.fixture-pin"
@@ -136,6 +142,13 @@ for phase in bump pin install; do
   if grep -Fq 'private setup details' "$scratch/output"; then
     echo "unexpected output from failed $phase" >&2
     exit 1
+  fi
+  if [[ $phase == pin ]]; then
+    diff -u <(
+      printf '%s\n' ' ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In games/goblin-cellar: "@gm/sdk@workspace:*" is in the dependencies' \
+        'Error: Command failed: pnpm install --lockfile-only'
+      printf 'Error: fixture diagnostic %s\n' {3..10}
+    ) <(grep -E 'ERR_PNPM_|^Error:' "$scratch/output")
   fi
   case $phase in
     bump) expected_calls=(bump) ;;

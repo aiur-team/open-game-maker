@@ -1,15 +1,24 @@
-/* Round-5 controller design mock (ticket 3402): a phone canvas with a + for sets, and a list of placed controls. */
-.ogm-design-mock {
+/* Controller designer (ticket 3402): a phone canvas with a + for sets, and a list of placed controls. */
+.ogm-designer {
   position: relative;
 }
 
 /* Hide keeps the designer mounted with its work; the editor's flex display would otherwise outrank [hidden]. */
-.ogm-controller-editor.ogm-design-mock[hidden] {
+.ogm-controller-editor.ogm-designer[hidden] {
   display: none;
 }
 
-/* Outranks the editor's `> :last-child` width rule, which the canvas is whenever nothing is selected. */
-.ogm-controller-editor.ogm-design-mock > .ogm-design-canvas {
+/* The canvas and its + below it; outranks the editor's `> :last-child` width rule, which the stage is whenever nothing is selected. */
+.ogm-controller-editor.ogm-designer > .ogm-design-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: var(--ogm-space-2);
+  inline-size: min(100%, calc(56svh * var(--ratio)));
+}
+
+.ogm-design-canvas {
   align-self: center;
   inline-size: min(100%, calc(56svh * var(--ratio)));
 }
@@ -31,8 +40,9 @@
 .ogm-design-control {
   position: absolute;
   display: grid;
-  width: calc(var(--d) * 1cqmin);
-  height: calc(var(--d) * 1cqmin);
+  /* --d is the control's size in screen pixels times 100; the canvas is the screen scaled to its width. */
+  width: calc(var(--d) / var(--frame) * 1cqw);
+  height: calc(var(--d) / var(--frame) * 1cqw);
   padding: 0;
   place-items: center;
   border: 2px solid var(--ogm-ink-ink);
@@ -127,26 +137,17 @@
   transform: rotate(-45deg);
 }
 
-/* The + sits at the canvas's bottom right; its sets open as icons in a column above it. */
+/* The + sits just below the canvas's bottom right, so it never covers a control; its sets open upward over the canvas. */
 .ogm-design-add {
-  position: absolute;
-  inset-block-end: var(--ogm-space-2);
-  inset-inline-end: var(--ogm-space-2);
-  z-index: 2;
-  display: flex;
-  /* The + comes first in tab order and its sets follow it, drawn above it. */
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: var(--ogm-space-2);
-  pointer-events: none;
-}
-
-/* Only the + and its sets take presses; the space around them still reaches controls placed in that corner. */
-.ogm-design-add > * {
-  pointer-events: auto;
+  position: relative;
+  align-self: flex-end;
 }
 
 .ogm-glass-menu.ogm-design-add-menu {
+  position: absolute;
+  inset-block-end: calc(100% + var(--ogm-space-2));
+  inset-inline-end: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: var(--ogm-space-2);

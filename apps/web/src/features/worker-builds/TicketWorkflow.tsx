@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import { GlassButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
+import { TicketModel } from '../energy/TicketModel';
 import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
 
 type Timeline = { at: string; kind: string; label: string | null; quote: string | null }[];
@@ -43,12 +44,14 @@ export function TicketWorkflow({
   creatorId,
   activity = false,
   request,
+  title,
 }: {
   gameId: string;
   ticket: string;
   creatorId?: string;
   activity?: boolean;
   request?: string;
+  title?: string;
 }) {
   const viewId = useId();
   const base = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}`;
@@ -76,6 +79,8 @@ export function TicketWorkflow({
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
+      {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
+      <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
       {!workflow.isFetchedAfterMount && (
         <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…

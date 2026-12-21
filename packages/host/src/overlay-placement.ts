@@ -1,5 +1,8 @@
-import type { ControllerLayout, ControlKey } from '@ogm/contracts/controller';
+import type { ControllerLayout, ControlKey, ControlPlace, ScreenArea } from '@ogm/contracts/controller';
 import type { GameManifest } from '@ogm/contracts/game';
+import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
+
+import { addStickIcon } from './overlay-style.js';
 
 type Inputs = GameManifest['inputs'];
 const PINNED = ['left', 'top', 'right', 'bottom', 'transform', 'translate', 'scale'] as const;
@@ -31,7 +34,7 @@ export function withLayoutSet(inputs: Inputs, layout: ControllerLayout | undefin
  * Pin every placed control at its centre (fractions of the layer) and size, over the host's own placement and its
  * landscape rules; the layer's current shape picks the portrait or landscape places. Unplaced controls keep theirs.
  */
-export function placeControls(layer: HTMLElement, layout: ControllerLayout | undefined): void {
+export function placeControls(layer: HTMLElement, layout: ControllerLayout | undefined, ink: string): void {
   const places = (layer.clientWidth > layer.clientHeight ? layout?.landscape : layout?.portrait) ?? {};
   for (const element of layer.children) {
     const key = element instanceof HTMLElement ? controlKey(element) : undefined;
@@ -47,17 +50,58 @@ export function placeControls(layer: HTMLElement, layout: ControllerLayout | und
       scale: String(place.size ?? 1),
     };
     for (const property of PINNED) (element as HTMLElement).style.setProperty(property, pinned[property], 'important');
+    if (place.icon) drawIcon(element as HTMLElement, place.icon, ink);
+    if (place.zone && key.startsWith('stick:')) pinZone(layer, key.slice('stick:'.length), place.zone);
   }
+}
+
+/** A button's drawing, or the icon on a stick's nub, replaced by the place's; `none` leaves it blank. */
+function drawIcon(element: HTMLElement, icon: NonNullable<ControlPlace['icon']>, ink: string): void {
+  if (element.dataset.dpad !== undefined) return;
+  if (element.dataset.stick !== undefined) {
+    const nub = element.firstElementChild;
+    if (!(nub instanceof HTMLElement) || nub.querySelector(`[data-icon="${icon}"]`)) return;
+    nub.querySelector('[data-icon]')?.remove();
+    if (icon !== 'none') addStickIcon(element.ownerDocument, nub, icon, ink);
+    return;
+  }
+  const holder = element.querySelector<HTMLElement>('[data-icon]');
+  if (!holder || holder.dataset.icon === icon) return;
+  holder.dataset.icon = icon;
+  holder.innerHTML = icon === 'none' ? '' : TOUCH_ICON_SVG[icon];
+}
+
+/** A floating stick's area moved to the place's, anywhere on screen instead of the stick's lower corner. */
+function pinZone(layer: HTMLElement, action: string, zone: ScreenArea): void {
+  const area = [...layer.children].find(
+    (child): child is HTMLElement => child instanceof HTMLElement && child.dataset.ogmStickZone === action,
+  );
+  if (!area) return;
+  const pinned = {
+    left: `${zone.x * 100}%`,
+    top: `${zone.y * 100}%`,
+    width: `${zone.width * 100}%`,
+    height: `${zone.height * 100}%`,
+    right: 'auto',
+    bottom: 'auto',
+  };
+  for (const [property, value] of Object.entries(pinned)) area.style.setProperty(property, value, 'important');
 }
 
 /**
  * Whether a new layout needs the controls drawn again: a changed set, or a control that loses its place (pinning
- * overwrote the host's own, so only a fresh draw restores it). Moving or resizing placed controls only re-pins them.
+ * overwrote the host's own, so only a fresh draw restores it), and so does a changed icon or floating area. Moving or
+ * resizing placed controls only re-pins them.
  */
 export function needsRedraw(previous: ControllerLayout | undefined, next: ControllerLayout | undefined): boolean {
   if (JSON.stringify(previous?.set) !== JSON.stringify(next?.set)) return true;
+  /* An icon or a floating area that changes or goes away also needs the host's own drawn again first. */
+  const drawn = (place: ControlPlace | undefined) => JSON.stringify([place?.icon, place?.zone]);
   return (['portrait', 'landscape'] as const).some((shape) =>
-    Object.keys(previous?.[shape] ?? {}).some((key) => !next?.[shape]?.[key as ControlKey]),
+    Object.entries(previous?.[shape] ?? {}).some(([key, place]) => {
+      const now = next?.[shape]?.[key as ControlKey];
+      return !now || ((place.icon || place.zone) && drawn(place) !== drawn(now));
+    }),
   );
 }
 
@@ -85,6 +129,8 @@ export class ControllerPlacement {
     private game: Inputs,
     /** Draws `game` again, releasing held input first; the overlay passes its own `setInputs`. */
     redraw: (game: Inputs) => void,
+    /** The overlay's dark ink, for an icon drawn on a stick's light nub. */
+    private readonly ink: string,
   ) {
     this.stopShape = watchShape(layer, () => this.layout && redraw(this.game));
   }
@@ -108,7 +154,7 @@ export class ControllerPlacement {
   }
 
   place(): void {
-    placeControls(this.layer, this.layout);
+    placeControls(this.layer, this.layout, this.ink);
   }
 
   dispose(): void {

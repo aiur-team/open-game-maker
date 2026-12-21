@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 # Print the app origin automated QA opens: the tailnet preview, never the public Netlify app (#2999, qa-app-origin.ts).
-# usage: ogm-qa-origin [<explicit origin to check>]; exit 65 when it is missing or public.
+# usage: ogm-qa-origin [<explicit origin to check>|--preview]; exit 65 when it is missing or public.
 set -euo pipefail
 exec node "$(dirname -- "${BASH_SOURCE[0]}")/qa-app-origin.ts" "$@"
