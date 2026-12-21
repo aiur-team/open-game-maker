@@ -308,25 +308,16 @@
   justify-self: center;
 }
 
-@media (max-width: 600px) {
-  /* Tabletop is part of the real wizard. Let its row fit four tiles at phone sizes. */
-  .new-game-screen[data-step='genre'] .new-option-grid:not(:has(.new-other)) {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-
-  .new-game-screen[data-step='genre'] .new-option-grid:not(:has(.new-other)) > * {
-    grid-column: span 4;
-  }
-
-  .new-game-screen[data-step='genre'] .new-option-grid:not(:has(.new-other)) > :nth-child(n + 13) {
-    grid-column: span 3;
-  }
+.new-game-screen[data-step='genre'] .new-option-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 600px);
+  gap: 10px;
 }
 
 @media (orientation: landscape) and (min-width: 780px) and (max-height: 480px) {
   .new-game-screen[data-step='genre'] .new-option-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 10px;
+    width: min(100%, 900px);
   }
 
   .new-genre-foot {

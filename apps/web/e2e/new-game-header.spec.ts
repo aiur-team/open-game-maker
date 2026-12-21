@@ -122,6 +122,31 @@ async function attachState(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 }
 
+test('Genre tiles sit on the NgGenre board grid', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the test sets its viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
+  const tiles = page.locator('.new-option-grid > button');
+  await expect(tiles).toHaveCount(16);
+  const boxes = await tiles.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    }),
+  );
+  // NgGenre.dc.html: left 14, top 104, three 114px columns, 92px rows, 10px gaps.
+  expect(boxes).toEqual(boxes.map((_, index) => [14 + (index % 3) * 124, 104 + Math.floor(index / 3) * 102, 114, 92]));
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  const [last, hint] = await Promise.all([
+    tiles.last().boundingBox(),
+    page.locator('.new-genre-capacity').boundingBox(),
+  ]);
+  expect(last!.y + last!.height).toBeLessThanOrEqual(hint!.y);
+});
+
 test('Genre choices remain reachable above the actions on short screens', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);

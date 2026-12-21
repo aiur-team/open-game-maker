@@ -35,9 +35,13 @@
   grid-template-rows: 84px minmax(0, 1fr) auto;
   padding: 0 0 26px;
 }
+/* NgGenre's grid starts 20px under the 84px header. As in board-shell.css, the scrolling body reaches over the page inset
+   and the gap above the footer so it does not clip the tiles' shadows. */
 .new-game-screen[data-step='genre'] > .new-game-body {
   align-self: stretch;
   min-height: 0;
+  margin: 0 -14px -14px;
+  padding: 20px 14px 14px;
   overflow-y: auto;
 }
 .new-game-screen[data-step='adjust'] {
@@ -120,6 +124,10 @@
   .new-game-screen:is([data-step='genre'], [data-step='adjust']) {
     grid-template-rows: 66px minmax(0, 1fr) auto;
     padding-bottom: 12px;
+  }
+  .new-game-screen[data-step='genre'] > .new-game-body {
+    margin-bottom: -10px;
+    padding-block: 4px;
   }
   .new-game-screen[data-step='adjust'] {
     grid-template-rows: 66px minmax(0, 1fr);

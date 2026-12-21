@@ -196,6 +196,10 @@ test('phone font search, filter and picks keep the preview and next action in vi
   await expect(title.getByRole('button', { name: 'Alder' })).toHaveAttribute('aria-pressed', 'true');
 
   const gameText = page.getByRole('region', { name: 'Game text font' });
+  // The board draws Bold and Italic at full strength even when the picked font lacks them.
+  const bold = gameText.getByRole('button', { name: 'Bold Game text' });
+  await expect(bold).toBeDisabled();
+  await expect(bold).toHaveCSS('opacity', '1');
   const serif = gameText.getByRole('button', { name: 'Serif' });
   await serif.click();
   await expect(serif).toHaveAttribute('aria-pressed', 'true');
