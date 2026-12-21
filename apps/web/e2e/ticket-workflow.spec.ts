@@ -42,6 +42,26 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       },
     }),
   );
+  // #2158: this ticket's own model, class and effort sit above the workflow (SettingsModels2158 page="ticket").
+  const picked: unknown[] = [];
+  let model: unknown = { backend: 'claude', model: 'opus-5-5', effort: 'high' };
+  await page.route(`**/api/v1/games/${gameId}/tickets/12/model*`, async (route) => {
+    if (route.request().method() === 'PUT') picked.push((model = route.request().postDataJSON()));
+    await route.fulfill({
+      json: {
+        value: model,
+        default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
+        options: [
+          {
+            backend: 'claude',
+            models: ['opus-5-5', 'fable', 'sonnet-5'],
+            efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          { backend: 'codex', models: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'] },
+        ],
+      },
+    });
+  });
   // Keep the preview and every fixture local, including redirects and fonts.
   await page.route('**/*', (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -60,6 +80,9 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
+    await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText(
+      'Your Settings default is Codex gpt-6.1-terra · medium.',
+    );
     await expect(dialog.getByText('The first forest still is ready.')).toHaveCount(0);
     await dialog.evaluate(async (element) => {
       await Promise.all(element.getAnimations().map((animation) => animation.finished));
@@ -78,6 +101,14 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     const ticket = dialog.getByLabel('Ticket details');
     expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
+    if (size.width === 390) {
+      await dialog.getByRole('button', { name: 'Codex' }).click();
+      await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText('runs on Codex gpt-6.1-terra · high.');
+      expect(picked).toEqual([{ backend: 'codex', model: 'gpt-6.1-terra', effort: 'high' }]);
+      await dialog.getByRole('button', { name: 'Claude' }).click();
+      await dialog.getByRole('combobox', { name: 'Effort' }).selectOption('max');
+      await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText('runs on Claude opus-5-5 · max.');
+    }
     await dialog.getByRole('button', { name: 'Messages' }).click();
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Back', exact: true }).click();

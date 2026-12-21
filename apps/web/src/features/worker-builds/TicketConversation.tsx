@@ -224,6 +224,7 @@ export function TicketConversation({
               ticket={ticket.ticket}
               creatorId={creatorId}
               activity={showArtifacts}
+              title={ticket.title}
             />
           )}
           {tab === 'chat' && !conversation.isError && sendError && (

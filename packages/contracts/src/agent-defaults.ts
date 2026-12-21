@@ -41,6 +41,31 @@ export const AgentDefaultsView = z
   })
   .strict();
 
+// One ticket's model, class and effort in its chat's Ticket tab (#2158): what its labels say, the reader's Settings
+// default beside it, and what aiur's config offers.
+export const TicketAgentView = z
+  .object({
+    value: AgentDefault.nullable(),
+    default: AgentDefault.nullable(),
+    options: z.array(AgentOption).nullable(),
+    source: z.literal('off').optional(),
+  })
+  .strict();
+
+// Reads a ticket's `model:` labels back against the configured options; a label no option names is not a choice.
+export function agentFromLabels(labels: string[], options: AgentOption[]): AgentDefault | null {
+  const names = labels.flatMap((label) => (label.startsWith('model:') ? [label.slice('model:'.length)] : []));
+  const effort = AgentEffort.options.find((step) => names.includes(step)) ?? null;
+  for (const name of names) {
+    for (const option of options) {
+      if (name === option.backend) return { backend: option.backend, model: null, effort };
+      const model = option.models.find((m) => m === name || `${option.backend}-${m}` === name);
+      if (model) return { backend: option.backend, model, effort };
+    }
+  }
+  return null;
+}
+
 // The labels aiur reads for a default; a class already prefixed with its backend is not prefixed again.
 export function agentDefaultLabels(value: { backend: string; model: string | null; effort: AgentEffort | null }): {
   model: string;
@@ -62,3 +87,4 @@ export type AgentEffort = z.infer<typeof AgentEffort>;
 export type AgentDefault = z.infer<typeof AgentDefault>;
 export type AgentOption = z.infer<typeof AgentOption>;
 export type AgentDefaultsView = z.infer<typeof AgentDefaultsView>;
+export type TicketAgentView = z.infer<typeof TicketAgentView>;
