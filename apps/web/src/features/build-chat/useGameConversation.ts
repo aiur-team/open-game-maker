@@ -32,7 +32,7 @@ export type GameConversationTurn = {
 };
 
 type HistoryPage = { messages: GameConversationTurn[]; nextAfter: number; answering?: string[] };
-type ThreadScope = { gameId: string; branchId?: string; viewerId: string };
+type ThreadScope = { gameId: string; branchId?: string; taskJobId?: string; viewerId: string };
 type ThreadState = {
   turns: GameConversationTurn[];
   after: number;
@@ -46,10 +46,11 @@ const ANSWERING_POLL_MS = 2_000;
 // An unsent echo sorts last until the server returns the stored turn.
 const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
 
-function threadPaths(gameId: string, branchId?: string) {
+function threadPaths(gameId: string, branchId?: string, taskJobId?: string) {
   const messages = `/games/${encodeURIComponent(gameId)}/conversation/messages`;
   const query = new URLSearchParams();
   if (branchId !== undefined) query.set('branch', branchId);
+  if (taskJobId !== undefined) query.set('job', taskJobId);
   const suffix = query.size ? `?${query}` : '';
   return {
     history: (after: number) => {
@@ -389,8 +390,8 @@ function conversationDelivery(context: DeliveryContext) {
   return { send, sendDraft, dispose: images.dispose };
 }
 
-function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
-  const paths = threadPaths(gameId, branchId);
+function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
+  const paths = threadPaths(gameId, branchId, taskJobId);
   const pending: PendingSends = new Map();
   // Stops asked for in this thread, by job: "stop" goes through the job's own stop path once.
   const stops = new Set<string>();
@@ -423,12 +424,16 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
 export function useGameConversation({
   gameId,
   branchId,
+  taskJobId,
   viewerId,
   active = true,
 }: ThreadScope & {
   active?: boolean;
 }) {
-  const thread = useMemo(() => gameThread({ gameId, branchId, viewerId }), [gameId, branchId, viewerId]);
+  const thread = useMemo(
+    () => gameThread({ gameId, branchId, taskJobId, viewerId }),
+    [gameId, branchId, taskJobId, viewerId],
+  );
   const { turns, loading, historyError, accessDenied } = useStore(thread.store);
   const answering = turns.some((turn) => (turn.delivery === 'sending' && !turn.uploading) || turn.starting);
   useEffect(() => thread.dispose, [thread]);

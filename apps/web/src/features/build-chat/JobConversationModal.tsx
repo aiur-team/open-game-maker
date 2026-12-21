@@ -11,7 +11,7 @@ import { Chat } from './Chat';
 import { answerJobCommand } from './commands';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
-import { useMyJobs } from './jobs';
+import { isTerminal, useMyJobs } from './jobs';
 import './conversation-modal.css';
 import { Icon } from '../../components/Icon';
 
@@ -79,6 +79,7 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
           </GlassOrb>
         </div>
         <AiurConversation
+          enabled={!isTerminal(job.state)}
           scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
           title={title}
           onAnswer={answer}
