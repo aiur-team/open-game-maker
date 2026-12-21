@@ -3,6 +3,40 @@ type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPa
 
 const timeout = { timeout: 60_000 };
 
+async function selectGeneratedLogo(page: Page, still: (name: string) => Promise<void>) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page
+    .getByRole('textbox', { name: 'Describe your logo', exact: true })
+    .fill('A little forest lantern, cozy pixel art, warm golden light', timeout);
+  await button('Send').click(timeout);
+  const option = button('Logo 1');
+  await option.or(button('Retry')).first().waitFor({ timeout: 300_000 });
+  if (!(await option.isVisible())) throw new Error('the Logo request did not generate an option');
+  await option.click(timeout);
+  await page.getByRole('button', { name: 'Logo 1', exact: true, pressed: true }).waitFor(timeout);
+  await page.waitForFunction(
+    () => {
+      const logo = document.querySelector<HTMLImageElement>('[data-part="logo-preview"] img');
+      return logo?.complete && logo.naturalWidth > 0;
+    },
+    undefined,
+    timeout,
+  );
+  await still('logo-selected');
+  await button('Next').click(timeout);
+  await page.getByRole('heading', { name: 'Background', exact: true }).waitFor(timeout);
+  await page.waitForFunction(
+    () => {
+      const logo = document.querySelector<HTMLImageElement>('[data-part="background-preview"] .ogm-background-logo');
+      return logo?.complete && logo.naturalWidth > 0;
+    },
+    undefined,
+    timeout,
+  );
+  await still('background');
+  await button('Continue without choosing').click(timeout);
+}
+
 export async function chooseGame(page: Page, origin: string, still: (name: string) => Promise<void>) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const heading = (name: string) => page.getByRole('heading', { name, exact: true });
@@ -60,11 +94,7 @@ export async function chooseGame(page: Page, origin: string, still: (name: strin
   await button('Skip').click(timeout);
   await heading('Logo').waitFor(timeout);
   await still('logo');
-  const continueImage = page.getByRole('button', { name: /^(Next|Continue without choosing)$/u });
-  await continueImage.click(timeout);
-  await heading('Background').waitFor(timeout);
-  await still('background');
-  await continueImage.click(timeout);
+  await selectGeneratedLogo(page, still);
   await heading('Talk it through').waitFor(timeout);
   await still('talk');
 }

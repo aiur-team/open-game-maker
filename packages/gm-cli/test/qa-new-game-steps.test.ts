@@ -1,13 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newGameSteps } from '../src/qa-new-game-steps.js';
+import { dictateNewGameTurn } from '../src/qa-new-game-voice.js';
+
+vi.mock('../src/qa-new-game-voice.js', () => ({
+  prepareNewGameVoice: vi.fn(),
+  dictateNewGameTurn: vi.fn(),
+}));
 
 type Page = Parameters<typeof newGameSteps>[0];
 type Handler = Parameters<Page['route']>[1];
 type Route = Parameters<Handler>[0];
-type ResponseEvent = { url(): string; request(): { method(): string } };
+type ResponseEvent = { url(): string; request(): { method(): string }; ok(): boolean; status(): number };
 const gamePath = '/api/v1/games';
 const jobPath = '/api/v1/jobs';
 const origin = 'http://127.0.0.1';
+const draftChat = '/api/v1/jobs/draft%3Ad_qa/chat';
 
 function submission({ gameStatus = 201, showAgreement = true, delayGreeting = false } = {}) {
   const delivered: Array<{ path: string; status: number }> = [];
@@ -20,10 +27,23 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
     };
   });
   const send = vi.fn(async () => {
+    if (send.mock.calls.length === 1) {
+      onResponse?.({
+        url: () => origin + draftChat,
+        request: () => ({ method: () => 'POST' }),
+        ok: () => true,
+        status: () => 200,
+      });
+    }
     if (send.mock.calls.length === 1 || showAgreement) visibleReplies += 1;
+  });
+  vi.mocked(dictateNewGameTurn).mockImplementation(async () => {
+    visibleReplies += 1;
+    return 'Make the sky blue.';
   });
   let intercept: Handler;
   let onResponse: ((event: ResponseEvent) => void) | undefined;
+  let talking = false;
   const post = async (path: string, status: number, body: object) => {
     const request = () => ({ url: () => origin + path, method: () => 'POST' });
     const response = { status: () => status, ok: () => status < 400, json: async () => body };
@@ -34,7 +54,7 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
       fulfill: async (options: { status?: number; response?: typeof response }) => {
         deliveredStatus = options.status ?? options.response!.status();
         delivered.push({ path, status: deliveredStatus });
-        onResponse?.({ url: request().url, request });
+        onResponse?.({ url: request().url, request, ok: () => status < 400, status: () => status });
       },
     } as unknown as Route);
     return deliveredStatus;
@@ -61,7 +81,13 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
         : { count: () => visibleReplies, first: () => waitForReply(0), nth: waitForReply },
     ),
     getByRole: (_role: string, { name }: { name: string }) => {
-      if (name === 'Send') return { click: send };
+      if (name === 'Talk it through')
+        return {
+          waitFor: () => {
+            talking = true;
+          },
+        };
+      if (name === 'Send' && talking) return { click: send };
       if (name !== 'Make the plan') return locator;
       return {
         click: async () => {
@@ -79,9 +105,9 @@ function submission({ gameStatus = 201, showAgreement = true, delayGreeting = fa
     },
     unroute: vi.fn(),
     waitForResponse: (matches: (event: ResponseEvent) => boolean) =>
-      new Promise<void>((resolve) => {
+      new Promise<ResponseEvent>((resolve) => {
         onResponse = (event) => {
-          if (matches(event)) resolve();
+          if (matches(event)) resolve(event);
         };
       }),
   } as unknown as Page;
@@ -110,19 +136,22 @@ describe('New Game QA receipt recording', () => {
       requestId: 'j_123',
     });
     expect(send).toHaveBeenCalledTimes(2);
+    expect(dictateNewGameTurn).toHaveBeenCalledWith(page, draftChat);
   });
 
   it('captures the sound choice, font, logo and background before Talk', async () => {
     const { page } = submission();
     const still = vi.fn();
     await newGameSteps(page, origin, still, vi.fn());
-    expect(still.mock.calls.map(([name]) => name).slice(-8)).toEqual([
+    expect(still.mock.calls.map(([name]) => name).slice(-10)).toEqual([
       'sound',
       'sound-pick',
       'fonts',
       'logo',
+      'logo-selected',
       'background',
       'talk',
+      'talk-dictation',
       'conversation',
       'library',
     ]);

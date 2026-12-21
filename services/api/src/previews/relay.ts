@@ -28,11 +28,10 @@ import { plannerRequest } from './new-game.js';
 import { newGameContext } from '../new-game/context.js';
 import { gameLogoSelection } from '../new-game/game-logos.js';
 import { readBlob } from '../build-chat/attachments.js';
-import { admitPlannerChild, plannerChildStatus } from './planner-child.js';
+import { admitVerifiedPlannerChild, plannerChildStatus } from './planner-child.js';
 import { HttpError } from '../app/errors.js';
 import { AdmissionRefused } from '../jobs/admission.js';
 import { plannerAnswers } from '../job-commands/planner-answers.js';
-import { plannerCheckpointBranch } from './planner-base.js';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PreviewTicketVerifier } from './ticket.js';
 
@@ -277,23 +276,12 @@ async function processRequest(
         if (data.kind === 'new-game-child' || data.kind === 'new-game-child-status') {
           let childResult;
           if (data.kind === 'new-game-child') {
-            const base = { branch: data.plannerBranch ?? '', sha: data.sha };
-            if (
-              !deps.registry.plannerBaseVerifier ||
-              !(await deps.registry.plannerBaseVerifier(
-                repo,
-                workspace,
-                data.slug,
-                base,
-                typeof data.child === 'object' && data.child !== null && 'decisions' in data.child
-                  ? data.child.decisions
-                  : undefined,
-              ))
-            )
-              throw new HttpError(409, 'invalid_planner_base');
-            childResult = await admitPlannerChild(deps, requestId, data.child, {
-              ...base,
-              branch: plannerCheckpointBranch(base.sha),
+            childResult = await admitVerifiedPlannerChild(deps, requestId, data.child, {
+              repo,
+              workspace,
+              slug: data.slug,
+              base: { branch: data.plannerBranch ?? '', sha: data.sha },
+              testGame: game.test,
             });
           } else childResult = plannerChildStatus(deps, requestId, data.childKey ?? '');
           await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result: childResult })));

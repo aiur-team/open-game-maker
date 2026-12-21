@@ -1,3 +1,4 @@
+import { withJobDispatchLock } from '@ogm/builder';
 import type { WorkFacts, WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
@@ -29,21 +30,45 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
       id: schema.jobs.id,
       gameId: schema.jobs.gameId,
       state: schema.jobs.state,
+      kind: schema.jobs.kind,
+      testGame: schema.games.test,
       repo: schema.jobs.aiurRepo,
       issue: schema.jobs.aiurIssueNumber,
     })
     .from(schema.jobs)
+    .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
     .where(and(inArray(schema.jobs.state, [...LIVE]), isNotNull(schema.jobs.aiurIssueNumber)))
     .all();
   for (const job of jobs) {
     // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
     if (!isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
     try {
-      await pollJob(deps, job);
+      if (job.kind === 'new_game' && job.testGame) await pollQaPlanner(deps, job.id);
+      else await pollJob(deps, job);
     } catch (error) {
       deps.log({ event: 'work_poll_failed', jobId: job.id, error: (error as Error).name });
     }
   }
+}
+
+/** The QA request ends with planning; its parent issue is a record and no build publication is expected. */
+async function pollQaPlanner(deps: WorkPollerDeps, jobId: string): Promise<void> {
+  await withJobDispatchLock(jobId, async () => {
+    const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+    if (!job || !['filed', 'running', 'paused_budget'].includes(job.state)) return;
+    const planner = deps.db
+      .select()
+      .from(schema.jobTickets)
+      .where(and(eq(schema.jobTickets.jobId, jobId), eq(schema.jobTickets.key, 'new-game-plan')))
+      .get();
+    if (!planner || planner.issueNumber !== job.aiurIssueNumber) return;
+    const facts = await deps.runner.read({ repo: planner.repo, issue: planner.issueNumber });
+    if (facts.state === 'in_progress' && job.state === 'filed') deps.markRunning(jobId);
+    if (facts.state !== 'closed') return;
+    const terminal = facts.outcome === 'delivered' ? 'done' : facts.outcome === 'cancelled' ? 'cancelled' : 'failed';
+    if (terminal !== 'failed') recordTerminalSnapshot(deps.db, jobId, planner.issueNumber, terminal);
+    deps.markTerminal(jobId, terminal);
+  });
 }
 
 async function pollJob(

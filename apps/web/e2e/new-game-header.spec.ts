@@ -217,6 +217,7 @@ test('Assets detail remains full width and returns to the browser', async ({ pag
   await installNewRoutes(page);
   await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Pixel art,/ }).click();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
   await page.getByRole('button', { name: 'Details for Knight' }).click();

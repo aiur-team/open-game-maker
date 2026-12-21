@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { AppEvents } from '../app/events.js';
 import { getBudgetSettings, type BudgetDefaults } from '../budget/settings.js';
 import { SLOT_STATES, transition } from './state.js';
-import { creatorHoldsSlot } from './creator-slot.js';
+import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 
 export type SchedulerDeps = {
   db: Db;
@@ -38,10 +38,7 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
         .select()
         .from(schema.jobs)
         .where(
-          and(
-            eq(schema.jobs.state, 'queued'),
-            or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString())),
-          ),
+          and(runnableQueue(deps.db), or(eq(schema.jobs.start, 'now'), lte(schema.jobs.startAt, now.toISOString()))),
         )
         .orderBy(asc(schema.jobs.createdAt), sql`rowid`)
         .all();
