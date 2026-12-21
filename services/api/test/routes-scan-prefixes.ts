@@ -21,6 +21,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/internal',
   '/api/v1',
+  '/api/v1', // creator-promotions
   '/api/v1',
   '/api/v1',
   '/',
@@ -51,6 +52,8 @@ export const shippedPrefixes = [
   '/',
   '/internal/operator',
   '/api/v1',
+  '/internal/operator',
+  '/',
   '/internal/qa',
   '/',
   '/api/v1/reports',

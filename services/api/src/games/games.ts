@@ -15,6 +15,7 @@ import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
 import { gameAccesses } from './access-batch.js';
+import { livePromotion, promotionResponse } from '../promotions/store.js';
 
 export type GameRow = typeof schema.games.$inferSelect;
 
@@ -69,7 +70,14 @@ export function gameResponse(game: GameRow, db: Db) {
     delistedAt: game.delistedAt,
     demo: game.demo,
     creationStatus: creationStatus(game, db),
+    ...liveVersion(db, game.id),
   };
+}
+
+// The version prod serves, once one has been promoted (#3321).
+function liveVersion(db: Db, gameId: string) {
+  const live = livePromotion(db, gameId);
+  return live ? { liveVersion: promotionResponse(live) } : {};
 }
 
 export function findGame(db: Db, id: string): GameRow {
