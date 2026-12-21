@@ -1,0 +1,155 @@
+import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
+import { eq } from 'drizzle-orm';
+import { schema } from '@ogm/db';
+
+import type { AppDeps } from '../app/types.js';
+import type { GameRow } from '../games/games.js';
+import { verifiedManifest } from '../promotion-releases/routes.js';
+import { listReleases } from '../releases/release-response.js';
+import { gmBin } from '../releases/rights.js';
+import { createReviewGitHubRequest } from './github.js';
+import {
+  StepFailure,
+  awaitMerge,
+  fileRepair,
+  recordStage,
+  requestMerge,
+  type GitHubRequest,
+  type GmRun,
+  type PromotionContext,
+} from './promotion-github.js';
+import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
+
+export type { GitHubRequest, GmRun } from './promotion-github.js';
+
+// Runs each queued creator-edit promotion one step per pass (#3326): merge, `gm publish` with the CDN upload (#3307),
+// `gm promote` (#3321). A failure before `gm promote` keeps the previous version live; the card says "not promoted"
+// and one repair ticket per game is filed or updated.
+
+// gm publish gives its review hook up to 150 min; never kill a slow but good publish.
+const PUBLISH_TIMEOUT_MS = 180 * 60_000;
+// gm promote retries each call 3 x 60 s; its prod call is idempotent, so a failed run is retried for a while.
+const PROMOTE_TIMEOUT_MS = 10 * 60_000;
+const PROMOTE_RETRY_MS = 20 * 60_000;
+// Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
+const STUCK_MS = 60 * 60_000;
+
+export const runGm: GmRun = (args, timeoutMs) =>
+  new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [gmBin, ...args],
+      { cwd: homedir(), timeout: timeoutMs, maxBuffer: 8_388_608 },
+      (error, stdout) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout }),
+    );
+  });
+
+function lastJson(stdout: string): Record<string, unknown> | null {
+  const line = stdout
+    .trim()
+    .split('\n')
+    .reverse()
+    .find((text) => text.startsWith('{'));
+  try {
+    return line ? (JSON.parse(line) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A release already published from the merge commit (og-batch publishes after its merge, or a pass that crashed). */
+function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
+  return listReleases(ctx.deps, game.id)
+    .reverse()
+    .find(
+      (release) =>
+        ctx.deps.db.select().from(schema.builds).where(eq(schema.builds.id, release.buildId)).get()?.gitSha === sha &&
+        verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
+    );
+}
+
+async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion>> {
+  const done = existingRelease(ctx, game, row.mergeSha!);
+  if (done) {
+    recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
+    return { step: 'promoting', version: done.version };
+  }
+  const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
+  const out = lastJson(result.stdout);
+  // A skipped or pending release is not a published one.
+  if (result.code !== 0 || out?.state !== 'done' || out.publishResult || typeof out.buildId !== 'string')
+    throw new StepFailure('publish_failed');
+  const release = listReleases(ctx.deps, game.id).find((item) => item.buildId === out.buildId);
+  if (!release || !verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId))
+    throw new StepFailure('cdn_not_verified');
+  recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), release.version);
+  return { step: 'promoting', version: release.version };
+}
+
+async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
+  // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
+  const args = ['promote', game.slug!, '--version', row.version!, '--ticket', row.ticket, '--json'];
+  if ((await ctx.gm(args, PROMOTE_TIMEOUT_MS)).code === 0) return { step: 'live' };
+  if (ctx.now() - Date.parse(row.stepAt) > PROMOTE_RETRY_MS) throw new StepFailure('promote_failed');
+  return null;
+}
+
+function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
+  if (row.step === 'queued') return requestMerge(ctx, row, game, repo);
+  if (row.step === 'merging') return awaitMerge(ctx, row, game, repo);
+  if (row.step === 'publishing') return publish(ctx, row, game);
+  if (row.step === 'promoting') return promote(ctx, row, game);
+  return null;
+}
+
+async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
+  const { db } = ctx.deps;
+  const game = db.select().from(schema.games).where(eq(schema.games.id, row.gameId)).get();
+  if (!game?.slug || !game.githubOwner || !game.githubRepo) return;
+  const repo = `${game.githubOwner}/${game.githubRepo}`;
+  const at = () => new Date(ctx.now()).toISOString();
+  if (row.step === 'failed') {
+    writePromotion(db, { ...row, repairTicket: await fileRepair(ctx, row, game, repo) });
+    return;
+  }
+  try {
+    const next = await advance(ctx, row, game, repo);
+    if (next) writePromotion(db, { ...row, ...next, stepAt: at() });
+  } catch (error) {
+    if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
+    const reason = error instanceof StepFailure ? error.message : `stuck: ${(error as Error).message.slice(0, 120)}`;
+    // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
+    const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
+    writePromotion(db, failed);
+    writePromotion(db, { ...failed, repairTicket: await fileRepair(ctx, failed, game, repo) });
+  }
+}
+
+export const promotionsWithToken = (deps: AppDeps, token: string) =>
+  createPromotions(deps, { github: createReviewGitHubRequest(token, globalThis.fetch) });
+
+export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?: GmRun; now?: () => number }) {
+  const ctx: PromotionContext = { deps, github: io.github, gm: io.gm ?? runGm, now: io.now ?? Date.now };
+  let running = false;
+  return async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      enqueueApproved(deps.db, ctx.now());
+      for (const row of openPromotions(deps.db)) {
+        await step(ctx, row).catch((error: unknown) => {
+          // A transient GitHub error leaves the step to retry on the next pass.
+          deps.log({
+            event: 'promotion_step_error',
+            gameId: row.gameId,
+            ticket: row.ticket,
+            error: (error as Error).message,
+          });
+        });
+      }
+    } finally {
+      running = false;
+    }
+  };
+}

@@ -763,6 +763,13 @@ Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`
 (`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
 `ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
 
+Rooms cutover (#3309): set `OGM_ROOMS_PUBLIC_URL` on the Railway api service to the rooms service's public https origin
+(the Railway domain or a `rooms.` hostname, with no `/ws/rooms` suffix: rooms serves at its root). Set it on Railway
+itself, not in the NUC's `api.env`: the studio API keeps creating rooms on the NUC. Grants then send clients there;
+they verify with the shared `OGM_WS_TOKEN_SECRET`, so rooms needs nothing from the NUC. While it is unset, grants keep
+the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`, which stays up as the fallback. The deploy's smoke check fails, and
+rolls back, when the grant's `roomsUrl` is not on `OGM_RAILWAY_ROOMS_ORIGIN`.
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
@@ -1027,12 +1034,14 @@ read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work 
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
 ```
 
-The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
-in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
+the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
+main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
 issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
 or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.

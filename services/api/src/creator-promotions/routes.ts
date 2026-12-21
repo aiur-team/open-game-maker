@@ -1,0 +1,37 @@
+import { loadEnv } from '@ogm/config';
+import { Hono } from 'hono';
+
+import { HttpError } from '../app/errors.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
+import { authorizedCreatorReviewGame } from '../games/authorize.js';
+import { promotionsWithToken } from '../review-rounds/promotion.js';
+import { promotionStatus, readPromotion } from '../review-rounds/promotion-store.js';
+import { getRound } from '../review-rounds/store.js';
+
+// A thumbs-up on a creator-edit round promotes it (#3326). The studio runs the promotions on its own timer, and the
+// review card reads the step here.
+
+export const prefix = '/api/v1';
+
+const PASS_MS = 15_000;
+const started = new WeakSet<AppDeps>();
+
+export function setup(deps: AppDeps): void {
+  const env = loadEnv('api', { OGM_INTAKE_GITHUB_TOKEN: { kind: 'secret', required: false } });
+  // Without the tracker token there is no merge path to drive (tests, hosts without GitHub).
+  if (!env.OGM_INTAKE_GITHUB_TOKEN || started.has(deps)) return;
+  started.add(deps);
+  const run = promotionsWithToken(deps, env.OGM_INTAKE_GITHUB_TOKEN);
+  const pass = () =>
+    void run().catch((error: unknown) => deps.log({ event: 'promotion_error', error: (error as Error).name }));
+  setInterval(pass, PASS_MS).unref();
+}
+
+export default new Hono<ApiBindings>().get('/games/:gameId/review-rounds/:id/promotion', (c) => {
+  const game = authorizedCreatorReviewGame(c);
+  const deps = c.get('deps');
+  const round = getRound(deps.db, game.id, c.req.param('id'));
+  if (!round) throw new HttpError(404, 'review_round_not_found');
+  const promotion = round.verdict === 'approved' ? readPromotion(deps.db, game.id, round.ticket) : undefined;
+  return c.json({ promotion: promotionStatus(promotion) ?? null });
+});

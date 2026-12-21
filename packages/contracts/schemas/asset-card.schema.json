@@ -212,8 +212,10 @@
             "3d-render",
             "image-gen",
             "2d-edit",
-            "procedural"
-          ]
+            "procedural",
+            "receipt"
+          ],
+          "description": "receipt: promoted from a game's verified asset-provenance record; recipe.path names the record beside the asset."
         },
         "derived_from": {
           "type": "array",
