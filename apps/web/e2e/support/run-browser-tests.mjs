@@ -18,12 +18,6 @@ const quarantine = [
     'flake ticket pending',
   ],
   [
-    'desktop',
-    'new-game-parity.spec.ts',
-    'Summary groups wanted and unwanted choices on the dark canvas',
-    'flake ticket pending',
-  ],
-  [
     'phone',
     'games-background.spec.ts',
     'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',

@@ -5,10 +5,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 
 const dirs: string[] = [];
-const pendingTickets = [
-  'a play-only guest can ready and start a published room from a shell invite',
-  'Summary groups wanted and unwanted choices on the dark canvas',
-];
+const pendingTickets = ['a play-only guest can ready and start a published room from a shell invite'];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 it('runs quarantine separately without masking failures in the blocking suite', () => {
