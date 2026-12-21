@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { createGameRow } from '../src/games/games.js';
 import { X, seededApp } from './admin-fixture.js';
 import { asUser } from './helpers.js';
 
 const sourceRevision = '1'.repeat(40);
+
+afterEach(() => vi.unstubAllGlobals());
 
 it('returns an imported game’s recorded source only to its editors', async () => {
   const { app, deps } = await seededApp();
@@ -63,6 +65,10 @@ it('returns an imported game’s recorded source only to its editors', async () 
     importedRevision: sourceRevision,
     updateStatus: 'unknown',
   });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ status: 'unknown' })),
+  );
   const check = await app.request(`/api/v1/games/${game.id}/upstream-update`, {
     headers: asUser(X.creator.userId),
   });

@@ -116,7 +116,9 @@ export function RoomLayer({
                 Start
               </GlassButton>
             ) : null}
-            <GlassButton onClick={onLeave}>Leave room</GlassButton>
+            <GlassButton tone="danger" size="lg" onClick={onLeave}>
+              Exit
+            </GlassButton>
           </div>
         </GlassPane>
       </section>

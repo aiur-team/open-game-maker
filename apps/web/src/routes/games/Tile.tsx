@@ -5,6 +5,7 @@ import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
+import { useResumeCreation } from './useResumeCreation';
 import './game-imported-pill.css';
 import { gameGenres, genreIcon, isGameSetupIncomplete, tagArtwork, type GameSummary, type JobView } from './types';
 
@@ -16,16 +17,35 @@ type TileProps = {
   /** On the first screen: its art loads first. */
   eager?: boolean;
   canModerate?: boolean;
+  /** The viewer owns the game: a tap on its failed setup continues creating it. */
+  owned?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick(): void;
   onFocus(): void;
 };
 
-export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager, canModerate }: TileProps) {
+export function Tile({
+  game: listed,
+  selected,
+  tabIndex,
+  onClick,
+  onFocus,
+  sharedCover,
+  eager,
+  canModerate,
+  owned,
+}: TileProps) {
+  const { resuming, resume } = useResumeCreation(listed.id);
+  const game: GameSummary = resuming ? { ...listed, creationStatus: 'creating' } : listed;
+  const resumable = Boolean(owned) && game.creationStatus === 'failed';
+  const tap = () => {
+    onClick();
+    if (resumable) resume();
+  };
   const unavailable = !game.delistedAt && isGameSetupIncomplete(game);
   const comingSoon = game.releaseState === 'coming_soon';
-  const disabled = unavailable && !comingSoon && !canModerate;
+  const disabled = unavailable && !comingSoon && !canModerate && !resumable;
   const badge = game.delistedAt ? 'Delisted' : comingSoon ? 'Coming soon' : undefined;
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
   const accessibleName = badge
@@ -46,7 +66,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         aria-pressed={selected}
         disabled={disabled}
         tabIndex={tabIndex}
-        onClick={onClick}
+        onClick={tap}
         onFocus={onFocus}
         {...tiltHandlers}
       >
@@ -117,7 +137,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       aria-pressed={selected}
       disabled={disabled}
       tabIndex={tabIndex}
-      onClick={onClick}
+      onClick={tap}
       onFocus={onFocus}
       {...tiltHandlers}
     >

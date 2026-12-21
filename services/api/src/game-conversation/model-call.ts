@@ -6,15 +6,21 @@ export const estimateMicroUsd = (characters: number) => Math.ceil(characters / 4
 // An attached image counts as about 1,600 tokens of input.
 const IMAGE_CHARACTERS = 6_400;
 
+function reportedMicroUsd(costUsd: number | undefined): number | undefined {
+  const microUsd = (costUsd ?? -1) * 1_000_000;
+  return microUsd >= 0 && Number.isSafeInteger(Math.round(microUsd)) ? microUsd : undefined;
+}
+
 /**
  * The one tool-free model call every ticketless chat shares (the game chats and the Executor thread). Backends are
  * tried in order, so a login at its usage floor hands the call to the next; `charge` gets each attempt's cost.
+ * A failed attempt without a reported cost, or an invalid cost report, carries an unknown flag with the estimate.
  */
 export function createModelCall(options: { transports: Transport[]; log: (line: LogLine) => void }) {
   return async function call(
     prompt: string,
     signal: AbortSignal,
-    charge: (microUsd: number) => void,
+    charge: (microUsd: number, unknown?: true) => void,
     images?: PromptImage[],
   ) {
     let last: unknown = new Error('no_conversation_backend');
@@ -24,11 +30,10 @@ export function createModelCall(options: { transports: Transport[]; log: (line: 
         const { text, costUsd } = await transport.run(prompt, signal, images);
         if (index > 0)
           options.log({ event: 'conversation_backend_answered', backend: transport.name, ms: Date.now() - started });
-        charge(
-          costUsd === undefined
-            ? estimateMicroUsd(prompt.length + text.length + IMAGE_CHARACTERS * (images?.length ?? 0))
-            : costUsd * 1_000_000,
-        );
+        const measured = reportedMicroUsd(costUsd);
+        const estimate = estimateMicroUsd(prompt.length + text.length + IMAGE_CHARACTERS * (images?.length ?? 0));
+        if (costUsd !== undefined && measured === undefined) charge(estimate, true);
+        else charge(measured ?? estimate);
         return text;
       } catch (error) {
         // The message is the transport's own code, a CLI exit code or refusal subtype, or a spawn error: never model text.
@@ -42,11 +47,10 @@ export function createModelCall(options: { transports: Transport[]; log: (line: 
         // Only a certain refusal moves on: after a timeout or crash the call may have spent, so the turn fails instead,
         // charged what the CLI reported or, failing that, the prompt's estimate.
         if (signal.aborted || !(error instanceof BackendRefused)) {
-          charge(
-            error instanceof BackendFailed && error.costUsd !== undefined
-              ? error.costUsd * 1_000_000
-              : estimateMicroUsd(prompt.length + IMAGE_CHARACTERS * (images?.length ?? 0)),
-          );
+          const measured = error instanceof BackendFailed ? reportedMicroUsd(error.costUsd) : undefined;
+          if (measured === undefined)
+            charge(estimateMicroUsd(prompt.length + IMAGE_CHARACTERS * (images?.length ?? 0)), true);
+          else charge(measured);
           throw error;
         }
         last = error;

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { listSince } from '../../src/build-chat/store.js';
 import type { DraftReply } from '../../src/new-game/draft-conversation.js';
-import { DRAFT_LIMIT_TEXT } from '../../src/new-game/draft-turns.js';
+import { DRAFT_LIMIT_TEXT, DRAFT_TURN_MAX_MICRO_USD } from '../../src/new-game/draft-budget.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
 import { agreedBody, choices, headers, setup } from './ticketless-setup.js';
 
@@ -87,6 +87,10 @@ describe('ticketless New Game drafts', () => {
 describe('ticketless New Game draft fences and cleanup', () => {
   it('stops answering once the draft reservation is used up', async () => {
     const { deps, answer, start, say, agentTexts } = await setup();
+    answer.mockImplementationOnce(async ({ charge }) => {
+      charge(10_000);
+      return { reply: 'Tell me more.' };
+    });
     const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
     deps.db.update(schema.draftBudget).set({ capMicroUsd: 150_000 }).run();
@@ -99,12 +103,24 @@ describe('ticketless New Game draft fences and cleanup', () => {
     expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
   });
 
-  it('turns a failed model call into a plain apology instead of a stuck chat', async () => {
-    const { answer, start, agentTexts } = await setup();
-    answer.mockRejectedValueOnce(new Error('backend down'));
-    const { jobId } = await start();
+  it.each([
+    { name: 'no reported cost', costs: [], expected: DRAFT_TURN_MAX_MICRO_USD },
+    {
+      name: 'a measured attempt followed by an unknown retry',
+      costs: [{ microUsd: 10_000 }, { microUsd: 4_000, unknown: true as const }],
+      expected: DRAFT_TURN_MAX_MICRO_USD,
+    },
+    { name: 'a measured cost', costs: [{ microUsd: 10_000 }], expected: 10_000 },
+  ])('charges a failed turn with $name and replies with an apology', async ({ costs, expected }) => {
+    const { deps, answer, start, agentTexts } = await setup();
+    answer.mockImplementationOnce(async ({ charge }) => {
+      for (const { microUsd, unknown } of costs) charge(microUsd, unknown);
+      throw new Error('backend down');
+    });
+    const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
     expect(agentTexts(jobId)[0]).toMatch(/^Sorry/u);
+    expect(deps.db.select().from(schema.draftTurnCharges).all()).toMatchObject([{ draftId, costMicroUsd: expected }]);
   });
 
   it('abandons a ticketless draft without any ticket to close', async () => {

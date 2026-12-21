@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { IsoTime, ScopeChoices } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -15,9 +15,11 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
+import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
+import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { AdmissionRefused } from '../jobs/admission.js';
@@ -25,9 +27,6 @@ import { isEnergyProbe } from '../qa/energy-probe.js';
 import { allowScopeStart } from '../scope/rate-limit.js';
 import { sizeClassRow } from '../budget/estimate.js';
 import { getBudgetSettings } from '../budget/settings.js';
-import { allowanceRemaining, platformRemaining } from '../budget/allowance.js';
-import { energySource } from '../energy/source.js';
-import { energyBlock } from '../energy/view.js';
 
 export const prefix = '/api/v1/game-drafts';
 
@@ -54,9 +53,9 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, createBody);
     const deps = c.get('deps');
     if (!deps.draftConversation) throw new HttpError(503, 'draft_scope_unavailable');
-    let draft: ReturnType<typeof gameDrafts.create>;
+    let opened: { draft: ReturnType<typeof gameDrafts.create>; chargeId: string };
     try {
-      draft = deps.sqlite
+      opened = deps.sqlite
         .transaction(() => {
           const now = new Date();
           const weekly = weeklyJobs(deps.db, principal.userId, now, deps.config.resetZoneDefault);
@@ -78,31 +77,7 @@ const routes = new Hono<ApiBindings>()
           };
           const settings = getBudgetSettings(deps.db, defaults);
           const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
-          const allowance = allowanceRemaining({
-            db: deps.db,
-            userId: principal.userId,
-            now,
-            defaults,
-          });
-          const remaining = Math.min(allowance.remainingMicroUsd, platformRemaining(deps.db, now, defaults));
-          if (!Number.isSafeInteger(cap) || cap <= 0 || cap > remaining) {
-            throw new AdmissionRefused({
-              error: 'allowance_exceeded',
-              remainingMicroUsd: remaining,
-              resetsAt: allowance.resetsAt,
-              offers: ['ask_admin'],
-            });
-          }
-          const block = energyBlock(energySource({ db: deps.db, zone: defaults.resetZone }).snapshot(now), cap);
-          if (block) {
-            throw new AdmissionRefused({
-              error: 'energy_limit_reached',
-              remainingMicroUsd: 0,
-              resetsAt: block.resetsAt,
-              offers: ['ask_admin'],
-              window: block.window,
-            });
-          }
+          requireDraftTurnAllowance(deps, principal.userId, now, cap);
           const created = gameDrafts.create(deps.db, {
             creatorId: principal.userId,
             choices: body.choices,
@@ -114,9 +89,10 @@ const routes = new Hono<ApiBindings>()
               userId: principal.userId,
               capMicroUsd: cap,
               startedAt: now.toISOString(),
+              legacyAccounting: false,
             })
             .run();
-          return created;
+          return { draft: created, chargeId: recordDraftTurn(deps, created.id, now) };
         })
         .immediate();
     } catch (error) {
@@ -124,7 +100,8 @@ const routes = new Hono<ApiBindings>()
       throw error;
     }
     // The talk step is a ticketless conversation (#3435): no aiur, no ticket, no game until Finish.
-    void scheduleDraftTurn(deps, draft.id);
+    const { draft, chargeId } = opened;
+    void scheduleDraftTurn(deps, draft.id, chargeId);
     return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
   })
   .get('/:id', async (c) => {
@@ -208,15 +185,8 @@ const routes = new Hono<ApiBindings>()
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {
       if (draft.gameId !== gameId) throw new HttpError(409, 'draft_not_ready');
     }
-    // A ticketless draft's talk step ends at Finish, so its reservation is released here; an older ticketed draft's
-    // worker runs until expiry, which settles it.
-    if (draft.ticketRepo === null) {
-      deps.db
-        .update(schema.draftBudget)
-        .set({ settledAt: new Date().toISOString() })
-        .where(and(eq(schema.draftBudget.draftId, draft.id), isNull(schema.draftBudget.settledAt)))
-        .run();
-    }
+    // An older ticketed draft's worker runs until expiry, which settles it; a ticketless one settles here.
+    settleDraftReservation(deps.db, draft);
     return c.json({ draftId: draft.id, gameId });
   })
   .post('/:id/complete', async (c) => {

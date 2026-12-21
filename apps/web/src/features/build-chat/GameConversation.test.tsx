@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
@@ -128,31 +128,146 @@ it('stops the started work through the job stop path when the agent took the mes
   );
 });
 
-it('sends an attached image with the message and shows it as a thumbnail', async () => {
+async function sendImageWithReplyPending(retryError?: ApiError) {
   URL.createObjectURL = vi.fn(() => 'blob:local-preview');
-  const image = { id: 'a_1', kind: 'image', name: 'shot.png', mime: 'image/webp', bytes: 10 };
-  let sent: unknown;
+  const file = new File(['png'], 'shot.png', { type: 'image/png' });
+  const original = '  Like this\n  ';
+  const image = { kind: 'image' as const, name: file.name, mime: 'image/webp' as const, bytes: 10 };
+  const uploads: File[] = [];
+  const posts: { requestId: string; message: string; attachments: string[] }[] = [];
+  const replied = (post: (typeof posts)[number]): GameConversationTurn => ({
+    ...answer,
+    ...post,
+    attachments: [{ ...image, id: post.attachments[0]!, url: 'blob:stored-preview' }],
+  });
+  let resolveReply!: (turn: GameConversationTurn) => void;
+  let rejectReply!: (error: ApiError) => void;
+  const reply = new Promise<GameConversationTurn>((resolve, reject) => {
+    resolveReply = resolve;
+    rejectReply = reject;
+  });
   api.mockReset().mockImplementation(async (path, init) => {
     if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [], nextAfter: 0 };
-    if (path === '/games/g_1/conversation/uploads?branch=main') return image;
+    if (path === '/games/g_1/conversation/uploads?branch=main') {
+      uploads.push(init?.body as File);
+      return { ...image, id: `a_${uploads.length}` };
+    }
     if (path === `${messages}?branch=main` && init?.method === 'POST') {
-      sent = init.json;
-      return new Promise(() => undefined);
+      const post = init.json as (typeof posts)[number];
+      posts.push(post);
+      if (posts.length === 2 && retryError) throw retryError;
+      return posts.length === 1 ? reply : replied(post);
     }
     throw new Error(`Unexpected request ${path}`);
   });
   render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
   const composer = document.querySelector<ComposerElement>('aiur-composer')!;
-  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
-  const file = new File(['png'], 'shot.png', { type: 'image/png' });
-  void composer.onSend!('Like this', [{ name: file.name, file }]);
+  const picker = composer.shadowRoot!.querySelector('input[type="file"]')!;
+  const chip = () => composer.shadowRoot!.querySelector('[part="attachment"]');
+  enterComposerText(original);
+  fireEvent.change(picker, { target: { files: [file] } });
+  await waitFor(() => expect(composer.attachments).toHaveLength(1));
+  const attachment = composer.attachments[0];
+  expect(chip()).toHaveTextContent(file.name);
+  let sending!: Promise<boolean>;
+  await act(async () => {
+    sending = composer.send();
+  });
+  expect(await screen.findByText('Like this')).toBeVisible();
   expect(await screen.findByRole('img', { name: 'shot.png' })).toHaveAttribute('src', 'blob:local-preview');
-  expect(sent).toMatchObject({ message: 'Like this', attachments: ['a_1'] });
+  expect(posts).toEqual([{ requestId: expect.any(String), message: original, attachments: ['a_1'] }]);
   expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
   expect(api).toHaveBeenCalledWith(
     '/games/g_1/conversation/uploads?branch=main',
     expect.objectContaining({ method: 'POST', reauthenticate: true, body: file }),
   );
+  // The server is still holding the POST open, but the draft has moved to the thread.
+  expect(composer.value).toBe('');
+  expect(composer.attachments).toEqual([]);
+  expect(chip()).toBeNull();
+
+  const settle = (error?: ApiError) =>
+    act(async () => {
+      if (error) rejectReply(error);
+      else resolveReply(replied(posts[0]!));
+      await sending;
+    });
+  return { composer, chip, original, file, attachment, posts, uploads, sending, settle };
+}
+
+it('clears the sent message and attachment while thinking, before the reply arrives', async () => {
+  const { composer, sending, settle } = await sendImageWithReplyPending();
+  await settle();
+  expect(await sending).toBe(true);
+  expect(await screen.findByText(answer.reply!)).toBeVisible();
+  expect(composer.value).toBe('');
+  expect(composer.attachments).toEqual([]);
+});
+
+it.each([
+  { status: 403, error: 'conversation_owner_only' },
+  { status: 422, error: 'attachment_not_found' },
+])('restores the exact message and file when the delayed send is refused with $error', async ({ status, error }) => {
+  // jsdom has no DataTransfer constructor, which the composer uses to populate the native file picker.
+  vi.stubGlobal(
+    'DataTransfer',
+    class {
+      files: File[] = [];
+      items = { add: (file: File) => this.files.push(file) };
+    },
+  );
+  try {
+    const { composer, chip, original, file, attachment, posts, uploads, sending, settle } =
+      await sendImageWithReplyPending();
+    await settle(new ApiError(status, { error }));
+    expect(await sending).toBe(false);
+    expect(composer.value).toBe(original);
+    await waitFor(() => expect(composer.attachments).toEqual([{ name: file.name, file }]));
+    expect(composer.attachments[0]).toBe(attachment);
+    expect(chip()).toHaveTextContent(file.name);
+    expect(screen.queryByText('Like this')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry message' })).not.toBeInTheDocument();
+
+    await act(async () => expect(await composer.send()).toBe(true));
+    expect(uploads).toEqual(status === 422 ? [file, file] : [file]);
+    expect(posts[1]).toMatchObject({ message: original, attachments: [status === 422 ? 'a_2' : 'a_1'] });
+    expect(await screen.findByText(answer.reply!)).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps a failed in-flight message and attachment in the thread for an idempotent retry', async () => {
+  const { composer, posts, uploads, file, settle } = await sendImageWithReplyPending();
+  await settle(new ApiError(503, { error: 'conversation_unavailable' }));
+  expect(composer.value).toBe('');
+  expect(composer.attachments).toEqual([]);
+  expect(screen.getByText('Like this')).toBeVisible();
+  expect(screen.getByRole('img', { name: file.name })).toHaveAttribute('src', 'blob:local-preview');
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry message' }));
+  expect(await screen.findByText(answer.reply!)).toBeVisible();
+  expect(posts).toEqual([posts[0], posts[0]]);
+  expect(uploads).toEqual([file]);
+});
+
+it.each([
+  { status: 403, error: 'conversation_owner_only' },
+  { status: 409, error: 'conversation_turn_in_progress' },
+])('keeps a failed local message and its attachment when retry receives $error', async ({ status, error }) => {
+  const { composer, posts, uploads, file, settle } = await sendImageWithReplyPending(new ApiError(status, { error }));
+  await settle(new ApiError(503, { error: 'conversation_unavailable' }));
+  const retry = await screen.findByRole('button', { name: 'Retry message' });
+  await act(async () => fireEvent.click(retry));
+
+  expect(posts).toEqual([posts[0], posts[0]]);
+  expect(composer.value).toBe('');
+  expect(composer.attachments).toEqual([]);
+  expect(screen.getByText('Like this')).toBeVisible();
+  expect(screen.getByRole('img', { name: file.name })).toHaveAttribute('src', 'blob:local-preview');
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry message' }));
+  expect(await screen.findByText(answer.reply!)).toBeVisible();
+  expect(posts).toEqual([posts[0], posts[0], posts[0]]);
+  expect(uploads).toEqual([file]);
 });
 
 it("tells a collaborator that only the game's owner can chat, and keeps their draft", async () => {

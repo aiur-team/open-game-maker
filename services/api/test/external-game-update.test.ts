@@ -113,35 +113,6 @@ it('reports checkout failures instead of silently hiding source information', as
   expect(await response.json()).toMatchObject({ error: 'checkout_unavailable' });
 });
 
-it('checks a committed pin after an integration is squash merged', async () => {
-  const { app, game, git, revision, checkout, sourceId, message } = await fixture();
-  git('checkout', '--quiet', '-b', 'upstream-update');
-  writeFileSync(join(checkout, 'upstream-file.txt'), 'updated');
-  git('add', 'upstream-file.txt');
-  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-F', message, '--quiet');
-  const newPin = git('rev-parse', 'HEAD');
-  git('checkout', '--quiet', 'main');
-  git('merge', '--quiet', '--squash', 'upstream-update');
-  writeFileSync(
-    join(checkout, 'ogm.import-recipe.json'),
-    JSON.stringify({ upstream: { repository: 'upstream/example', revision: newPin } }),
-  );
-  git('add', 'ogm.import-recipe.json');
-  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-F', message, '--quiet');
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.endsWith('/repos/upstream/example')) return Response.json({ id: sourceId });
-      if (url.includes(`/compare/${revision}...${newPin}`)) return Response.json({ status: 'ahead', behind_by: 0 });
-      if (url.endsWith('/commits?per_page=1')) return Response.json([{ sha: newPin }]);
-      throw new Error(`unexpected URL ${url}`);
-    }),
-  );
-  const response = await app.request(`/api/v1/games/${game.id}/upstream-update`, { headers: asUser(X.creator.userId) });
-  expect(await response.json()).toEqual({ status: 'upToDate' });
-});
-
 it('recognizes the local record written by the recipe import workflow', async () => {
   const { app, game, git, revision, checkout, message } = await fixture(false);
   git('rm', '--quiet', 'ogm.import-recipe.json');
@@ -158,61 +129,6 @@ it('recognizes the local record written by the recipe import workflow', async ()
   );
   const response = await app.request(`/api/v1/games/${game.id}/external-source`, { headers: asUser(X.creator.userId) });
   expect(await response.json()).toMatchObject({ imported: true, upstream: 'upstream/example', verified: false });
-});
-
-it('retries a failed upstream request without caching the failure', async () => {
-  const { app, game, revision, sourceId } = await fixture();
-  let fail = true;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) => {
-      if (fail) {
-        fail = false;
-        return new Response(null, { status: 503 });
-      }
-      return String(input).endsWith('/repos/upstream/example')
-        ? Response.json({ id: sourceId })
-        : Response.json([{ sha: revision }]);
-    }),
-  );
-  const path = `/api/v1/games/${game.id}/upstream-update`;
-  expect((await app.request(path, { headers: asUser(X.creator.userId) })).status).toBe(503);
-  const retry = await app.request(path, { headers: asUser(X.creator.userId) });
-  expect(await retry.json()).toEqual({ status: 'upToDate' });
-});
-
-it('reports a newer upstream revision only after comparing it with the committed import pin', async () => {
-  const { app, game, revision, sourceId } = await fixture();
-  const newer = 'a'.repeat(40);
-  const fetcher = vi.fn(async (input: string | URL | Request) => {
-    const url = String(input);
-    if (url.endsWith('/repos/upstream/example')) return Response.json({ id: sourceId });
-    if (url.endsWith('/commits?per_page=1')) return Response.json([{ sha: newer }]);
-    if (url.includes(`/compare/${revision}...${newer}`))
-      return Response.json({ status: 'ahead', ahead_by: 2, behind_by: 0 });
-    throw new Error(`unexpected URL ${url}`);
-  });
-  vi.stubGlobal('fetch', fetcher);
-  const path = `/api/v1/games/${game.id}/upstream-update`;
-  const response = await app.request(path, { headers: asUser(X.creator.userId) });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ status: 'available', currentRevision: revision, upstreamRevision: newer });
-  expect(fetcher).toHaveBeenCalledTimes(3);
-  const repeated = await app.request(path, { headers: asUser(X.creator.userId) });
-  expect(await repeated.json()).toEqual({ status: 'available', currentRevision: revision, upstreamRevision: newer });
-  expect(fetcher).toHaveBeenCalledTimes(3);
-  expect((await app.request(path, { headers: asUser(X.player.userId) })).status).toBe(404);
-  expect(fetcher).toHaveBeenCalledTimes(3);
-});
-
-it('does not treat a replacement upstream repository as the imported source', async () => {
-  const { app, game } = await fixture();
-  const fetcher = vi.fn(async () => Response.json({ id: 999 }));
-  vi.stubGlobal('fetch', fetcher);
-  const response = await app.request(`/api/v1/games/${game.id}/upstream-update`, { headers: asUser(X.creator.userId) });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ status: 'unknown' });
-  expect(fetcher).toHaveBeenCalledOnce();
 });
 
 it('recognizes a manually registered import from its committed recipe', async () => {
@@ -232,29 +148,15 @@ it('recognizes a manually registered import from its committed recipe', async ()
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it.each(['upToDate', 'diverged'] as const)('reports %s without inventing an update', async (state) => {
-  const { app, game, revision, sourceId } = await fixture();
-  const head = state === 'upToDate' ? revision : 'b'.repeat(40);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.endsWith('/repos/upstream/example')) return Response.json({ id: sourceId });
-      if (url.endsWith('/commits?per_page=1')) return Response.json([{ sha: head }]);
-      return Response.json({ status: 'diverged', ahead_by: 1, behind_by: 1 });
-    }),
-  );
-  const response = await app.request(`/api/v1/games/${game.id}/upstream-update`, { headers: asUser(X.creator.userId) });
-  expect(await response.json()).toEqual({ status: state === 'upToDate' ? 'upToDate' : 'unknown' });
-});
-
-it('keeps the update unknown when the registered checkout points to another repository', async () => {
-  const { app, game, git } = await fixture();
+it('checks the remote source even when the local checkout points elsewhere', async () => {
+  const { app, game, git, revision } = await fixture();
   git('remote', 'set-url', 'origin', 'https://github.com/someone/else.git');
-  const fetcher = vi.fn();
+  const newer = 'b'.repeat(40);
+  const fetcher = vi.fn(async () =>
+    Response.json({ status: 'available', currentRevision: revision, upstreamRevision: newer }),
+  );
   vi.stubGlobal('fetch', fetcher);
   const response = await app.request(`/api/v1/games/${game.id}/upstream-update`, { headers: asUser(X.creator.userId) });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ status: 'unknown' });
-  expect(fetcher).not.toHaveBeenCalled();
+  expect(await response.json()).toEqual({ status: 'available', currentRevision: revision, upstreamRevision: newer });
+  expect(fetcher).toHaveBeenCalledOnce();
 });

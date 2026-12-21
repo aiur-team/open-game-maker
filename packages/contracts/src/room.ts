@@ -42,6 +42,8 @@ export const LIMITS_V2 = {
   statePerSec: 10,
   checksumBytes: 128,
   checksumPerSec: 4,
+  timingPerSec: 12,
+  timingSeats: 128,
   recoveryRequestBytes: 128,
   recoveryPerSec: 4,
   recoveryBytes: 65_536,

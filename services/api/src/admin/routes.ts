@@ -173,7 +173,7 @@ const routes = new Hono<ApiBindings>()
       games: games
         .filter(({ game }) => listed(game))
         .map(({ game, publishedReleaseId, publishedVersion }) => ({
-          ...gameResponse(game),
+          ...gameResponse(game, c.get('deps').db),
           publishedReleaseId,
           publishedVersion,
         })),
@@ -274,7 +274,7 @@ const routes = new Hono<ApiBindings>()
     // The daemon row is the registration's other half: the operator sees which port and checkout now answer for it.
     return c.json(
       {
-        ...gameResponse(game),
+        ...gameResponse(game, deps.db),
         descriptionCheck: body.description === undefined ? 'unchecked' : 'declared',
         daemon: {
           slug: game.slug,
@@ -297,7 +297,7 @@ const routes = new Hono<ApiBindings>()
         .run();
       if (!game.delistedAt) invalidateArtifactGrants(tx, 'game', game.id);
     });
-    return c.json(gameResponse(findGame(db, game.id)));
+    return c.json(gameResponse(findGame(db, game.id), db));
   })
   .post('/games/:id/relist', (c) => {
     const { db } = c.get('deps');
@@ -310,7 +310,7 @@ const routes = new Hono<ApiBindings>()
           .values({ gameId: game.id, gameSlug: game.slug, createdAt: new Date().toISOString() })
           .run();
     });
-    return c.json(gameResponse(findGame(db, game.id)));
+    return c.json(gameResponse(findGame(db, game.id), db));
   })
   .post('/games/:id/flag-abuse', async (c) => {
     const { db } = c.get('deps');

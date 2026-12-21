@@ -32,7 +32,7 @@ case $* in
 esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
-[[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_QA_INSTANCE_REPO in api.env\n"; exit 1; }
+[[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_INSTANCE_REPO in api.env\n"; exit 1; }
 [[ $* == *catalogue-check* ]] && { printf "qa catalogue-check: deployment identity unavailable\n"; exit 3; }
 exit 0'
 fake "$scratch/gh" '
@@ -52,7 +52,7 @@ if "$mvp" "$sha" --repo "$repo" > "$scratch/run.out"; then fail 'failed and unch
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
 for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
   '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
-  '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_QA_INSTANCE_REPO' '- unchecked create-edit-play' \
+  '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
   '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable'; do
   assert_grep "$line" "$report"
 done

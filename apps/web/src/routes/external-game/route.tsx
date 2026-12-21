@@ -4,6 +4,6 @@ import { ExternalGameScreen } from './ExternalGameScreen';
 export const route: ScreenRoute = {
   path: '/all/game/:gameId/source',
   element: <ExternalGameScreen />,
-  chrome: 'app',
+  chrome: 'bare',
   auth: 'required',
 };

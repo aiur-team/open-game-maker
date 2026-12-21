@@ -19,13 +19,12 @@ export type TicketJob = {
 };
 export type TicketJobResolver = (repo: string, identifier: string) => Promise<TicketJob | null>;
 export type RepoProvisioner = {
-  // A game is a folder in its assigned repository: `path` is `games/<slug>`.
+  // A new game is a folder in the instance repository: `path` is `games/<slug>`.
   provision(game: {
     id: string;
     title: string;
     slug: string;
     visibility: 'public' | 'private';
-    repository?: { owner: string; name: string };
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
 // A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
@@ -96,6 +95,8 @@ export interface Registry {
   principalResolvers: Resolver[];
   gameResolver: GameResolver | null;
   repoProvisioner: RepoProvisioner | null;
+  // Pauses between New Game provisioning retries; tests shorten them.
+  creationRetryDelaysMs: number[] | null;
   draftScopeAssistant: DraftScopeAssistant | null;
   githubInstallations: GitHubInstallationLookup | null;
   mailSender: MailSender | null;
@@ -133,7 +134,7 @@ export interface Registry {
         ticket: string,
         slugs: string[],
         owned: boolean,
-      ) => Promise<{ text: string; at?: string }[]>)
+      ) => Promise<{ id?: string; text: string; at?: string }[]>)
     | null;
   plannerBaseVerifier: import('../previews/planner-base.js').PlannerBaseVerifier | null;
   issueStateWriter: IssueStateWriter | null;
@@ -155,6 +156,7 @@ export function createRegistry(): Registry {
     principalResolvers: [],
     gameResolver: null,
     repoProvisioner: null,
+    creationRetryDelaysMs: null,
     draftScopeAssistant: null,
     githubInstallations: null,
     mailSender: null,

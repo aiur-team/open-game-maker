@@ -46,6 +46,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   forks: studio,
   'game-access': both,
   'game-conversation': studio,
+  'game-creation': studio,
   'game-drafts': studio,
   gameplay: studio,
   games: both,

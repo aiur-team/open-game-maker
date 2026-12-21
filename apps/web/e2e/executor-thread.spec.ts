@@ -205,23 +205,14 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await capture(page, testInfo, 'status');
 
-  // #2197: Reviews is Tasks. The owner's chat sits folded under the list as one bar with the newest message; the bar
-  // opens the thread over the list, and closing the thread returns to the list.
+  // #3365: Tasks no longer carries the Executor chat.
   await page.keyboard.press('Escape');
   await openMenu(page);
   await page.getByRole('button', { name: /^Tasks, \d+ open$/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
-  const bar = tasks.getByRole('button', { name: 'Open the Executor chat' });
-  await expect(bar).toContainText('Versus CPU now ends on a results screen');
+  await expect(tasks.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+  await expect(tasks.getByRole('button', { name: 'Open the Executor chat' })).toHaveCount(0);
   await capture(page, testInfo, 'tasks');
-  await bar.click();
-  await expect(page.getByRole('dialog', { name: 'Executor' })).toBeVisible();
-  await capture(page, testInfo, 'tasks-chat');
-  await page.keyboard.press('Escape');
-  await expect(tasks).toBeVisible();
-  await expect(bar).toBeFocused();
-  await page.setViewportSize({ width: 844, height: 390 });
-  await capture(page, testInfo, 'tasks-landscape');
 });
 
 async function openMenu(page: Page) {

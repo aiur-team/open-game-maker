@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 
 import { NewGameQaApi } from './qa-new-game-api.js';
+import { cleanupTargetFailure } from './qa-new-game-checks.js';
 import { closeQaCreationPull } from './qa-new-game-creation-pull.js';
 import { createQaFolderGit, type GitHubRequest } from './qa-new-game-folder-github.js';
 import { removeQaFolder } from './qa-new-game-folder.js';
@@ -40,6 +41,9 @@ export function hostQaCleanup(
     readyToDelete,
     async checkOwnership(folder, id) {
       const report = await api.report(id);
+      if (report.game.id !== id || report.game.path !== folder) throw new Error('QA ownership target changed');
+      const failure = cleanupTargetFailure(report, repo);
+      if (failure) throw new Error(failure);
       if (report.game.repoUrl === null) {
         if (!terminalCreate) throw new Error('commit audit check is unavailable');
         await verifyUnprovisionedQaGame(repo, folder, id, gitFor(folder), request, terminalCreate);

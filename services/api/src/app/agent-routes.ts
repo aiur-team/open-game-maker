@@ -16,7 +16,8 @@ const AGENT_ROUTES = [
 
 export function isAgentRoute(path: string, method = 'GET'): boolean {
   return (
-    (method === 'POST' && (path === '/api/v1/games' || /^\/api\/v1\/games\/[^/]+\/provision$/u.test(path))) ||
+    (method === 'POST' &&
+      (path === '/api/v1/games' || /^\/api\/v1\/games\/[^/]+\/(?:provision|resume)$/u.test(path))) ||
     AGENT_ROUTES.some((pattern) => pattern.test(path))
   );
 }

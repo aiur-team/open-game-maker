@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 
 import type { ChatAttachment } from '@ogm/contracts';
@@ -11,7 +11,8 @@ import { ChatHead } from './ChatHead';
 import { refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
-import { lostGameConversationAccess, useGameConversation, type ShownAttachment } from './useGameConversation';
+import { restoreComposerDraft } from './composer-attachments';
+import { refusedGameConversationMessage, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;
@@ -47,6 +48,12 @@ export function GameConversation({
 }: GameConversationProps) {
   const conversationId = useId();
   const draftRef = useRef<ComposerElement>(null);
+  const sendingDraft = useRef<{
+    element: ComposerElement;
+    text: string;
+    attachments: ComposerAttachment[];
+    refused?: boolean;
+  }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
   const { turns, loading, historyError, accessDenied, reload, send, upload } = useGameConversation({
     gameId,
@@ -80,13 +87,27 @@ export function GameConversation({
     if (!text.trim() && !attachmentIds.length) return;
     onSent?.();
     const shown = attachmentIds.map((id) => ({ ...uploaded.get(id)!, url: previews.current.get(id) ?? '' }));
-    // Delivery errors leave a retry row. On access errors the composer keeps the unsent draft instead.
+    // Delivery errors leave an idempotent retry row. Refused messages return to the draft.
     await send(text, requestId, shown).catch((error: unknown) => {
       // Only the game's owner gets agent replies (#3488); everyone else keeps the server's refusal.
       if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
         setOwnerOnly(true);
-      if (lostGameConversationAccess(error)) throw error;
+      if (refusedGameConversationMessage(error)) throw error;
     });
+  };
+
+  const postDraft = async (_: string, text: string, attachmentIds?: string[]) => {
+    const draft = sendingDraft.current;
+    const original = draft?.text;
+    // send inserts the user's turn synchronously, then waits for the agent reply.
+    const delivery = sendMessage(original?.trim() === text ? original : text, crypto.randomUUID(), attachmentIds);
+    draft?.element.clear();
+    try {
+      await delivery;
+    } catch (error) {
+      if (draft) draft.refused = true;
+      throw error;
+    }
   };
 
   return (
@@ -103,10 +124,17 @@ export function GameConversation({
           draftRef,
           sendDisabled: accessDenied,
           uploadAttachment: uploadImage,
-          postText: (_, text, attachmentIds) => {
-            // The composer trims its callback value but retains the exact draft until delivery finishes.
-            const original = draftRef.current?.value;
-            return sendMessage(original?.trim() === text ? original : text, crypto.randomUUID(), attachmentIds);
+          postText: postDraft,
+          onSendingChange: (sending) => {
+            if (sending) {
+              const element = draftRef.current;
+              if (element) sendingDraft.current = { element, text: element.value, attachments: element.attachments };
+              return;
+            }
+            const draft = sendingDraft.current;
+            sendingDraft.current = undefined;
+            if (draft?.refused && draft.element === draftRef.current)
+              restoreComposerDraft(draft.element, draft.text, draft.attachments);
           },
         }}
       >

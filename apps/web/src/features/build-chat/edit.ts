@@ -22,8 +22,9 @@ export function editJobRequest(
   text: string,
   start: 'now' | 'at_reset',
   idempotencyKey: string,
+  visibleSummary = text,
 ): CreateJobRequest {
-  const line = text.replace(/\s+/g, ' ').trim();
+  const line = visibleSummary.replace(/\s+/g, ' ').trim();
   return {
     gameId: target.gameId,
     branchId: target.branchId,
@@ -31,7 +32,7 @@ export function editJobRequest(
     complexity: EDIT_JOB_COMPLEXITY,
     plan: {
       title: line.length > 120 ? `${line.slice(0, 119)}…` : line,
-      summary: text.slice(0, 4000),
+      summary: visibleSummary.slice(0, 4000),
       scope: { included: [text], excluded: [] },
       tickets: [{ key: 'edit', skills: [], dependsOn: [], acceptanceCriteria: [text] }],
     },
