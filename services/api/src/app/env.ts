@@ -78,8 +78,6 @@ export const apiEnvSpec = {
   OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
   ...publishingEnvSpec,
   OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
-  OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
-  OGM_ASSET_CDN_ROOT: { kind: 'url', required: false },
 } as const;
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {

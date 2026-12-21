@@ -13,6 +13,8 @@ import { parseBody } from '../app/validate.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { listReleases } from '../releases/release-response.js';
 
+export const prefix = '/internal/operator';
+
 // What `gm promote` (#3321) reads on the studio: each release `gm publish` made, with the CDN manifest its build
 // uploaded and HEAD-verified (#3307), and where it records the `promoted` stage of the edit turnaround clock (#3311).
 
@@ -35,7 +37,7 @@ function verifiedManifest(gamesRoot: string, gameId: string, buildId: string): s
   }
 }
 
-export const operatorPromotionRoutes = new Hono<ApiBindings>()
+export default new Hono<ApiBindings>()
   .get('/games/:ref/promotion-releases', (c) => {
     const row = game(c);
     const deps = c.get('deps');

@@ -157,7 +157,9 @@ describe('game version promotion', () => {
       ],
     });
   });
+});
 
+describe('game version promotion refusals', () => {
   it('refuses a manifest with a missing object with 409 and keeps the old version live', async () => {
     const { promote, history } = await world();
     const v1 = await publishedBuild({ 'index.html': '<p>kept</p>' });

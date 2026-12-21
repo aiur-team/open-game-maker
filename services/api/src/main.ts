@@ -168,8 +168,6 @@ const deps: AppDeps = {
     intakeDir: env.OGM_INTAKE_DIR,
     reportBundleMaxBytes: env.OGM_REPORT_BUNDLE_MAX_BYTES,
     blobPutMaxBytes: env.OGM_BLOB_PUT_MAX_BYTES,
-    promotionToken: env.OGM_PROMOTION_TOKEN,
-    assetCdnRoot: env.OGM_ASSET_CDN_ROOT,
   },
   blobStore: new FsBlobStore({
     root: env.OGM_BLOB_ROOT,

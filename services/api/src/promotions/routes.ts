@@ -1,9 +1,10 @@
+import { loadEnv } from '@ogm/config';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import { bearerToken, sameSecret } from '../app/internal-auth.js';
-import type { ApiBindings } from '../app/types.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
 import { findGame } from '../games/games.js';
@@ -12,6 +13,16 @@ import { NotVerified, verifyManifest } from './verify.js';
 
 // Studio -> prod promotion of an approved game version (#3321), and the manifest devices diff against (#3009).
 export const prefix = '/';
+
+// Read here rather than in apiEnvSpec: set on prod (and the NUC until cutover); tests set deps.config directly.
+export function setup(deps: AppDeps): void {
+  const env = loadEnv('api', {
+    OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
+    OGM_ASSET_CDN_ROOT: { kind: 'url', required: false },
+  });
+  deps.config.promotionToken ??= env.OGM_PROMOTION_TOKEN;
+  deps.config.assetCdnRoot ??= env.OGM_ASSET_CDN_ROOT;
+}
 
 const Sha = z.string().regex(/^[0-9a-f]{64}$/u);
 const PromotionBody = z
