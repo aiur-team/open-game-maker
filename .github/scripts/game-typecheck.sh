@@ -63,8 +63,8 @@ fi
 for game in "${games[@]}"; do
   if ! CI=false bash scripts/core-use.sh "$game" "$sha" > "$logs/pin-$game.log" 2>&1; then
     printf '%s: typecheck setup failed while pinning the candidate core\n' "$game" >&2
-    # Public CI logs receive only the pnpm error codes and thrown errors, not the rest of the private setup log.
-    grep -Eo 'ERR_PNPM_[A-Z0-9_]+.*|^Error: .*' -- "$logs/pin-$game.log" | head -n 10 >&2 || true
+    # pnpm can indent its errors with a thin space (U+2009). Match diagnostic lines at the start.
+    grep -m 10 -E '^[[:space:] ]*ERR_PNPM_[A-Z0-9_]+([[:space:] ]|$)|^Error:' -- "$logs/pin-$game.log" >&2 || true
     exit 1
   fi
 done
