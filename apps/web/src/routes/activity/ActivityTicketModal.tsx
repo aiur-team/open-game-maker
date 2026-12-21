@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { GlassOrb, GlassProgress, GlassWorkCard } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
+import { TicketWorkflow } from '../../features/worker-builds/TicketWorkflow';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityWave, relatedEntries } from './activity-order';
 import { ActivityStatus, statusTone, type ActivityEntry } from './ActivityViews';
@@ -16,7 +17,8 @@ export function ActivityTicketChat({
 }: ComponentProps<typeof TicketConversation> & {
   activity?: { entries: ActivityEntry[]; order?: BuildOrderDocument };
 }) {
-  const modal = activity && activityTicketModal(props.ticket, activity.entries, activity.order, props.onClose);
+  const modal =
+    activity && activityTicketModal(props.ticket, activity.entries, activity.order, props.onClose, props.creatorId);
   return <TicketConversation {...props} showArtifacts modal={modal} />;
 }
 
@@ -30,6 +32,7 @@ export function activityTicketModal(
   entries: ActivityEntry[],
   order: BuildOrderDocument | undefined,
   onClose: () => void,
+  creatorId?: string,
 ): ((titleId: string) => ReactNode) | undefined {
   if ('source' in target) return undefined;
   const entry: ActivityEntry = entries.find(
@@ -42,6 +45,7 @@ export function activityTicketModal(
         entry={entry}
         after={relatedEntries(order, entry, entries, 'after')}
         unblocks={relatedEntries(order, entry, entries, 'unblocks')}
+        workflow={<TicketWorkflow gameId={target.gameId} ticket={target.ticket} creatorId={creatorId} activity />}
       />
     </>
   );
@@ -120,10 +124,13 @@ function ActivityTicketSide({
   entry,
   after,
   unblocks,
+  workflow,
 }: {
   entry: ActivityEntry;
   after: ActivityEntry[];
   unblocks: ActivityEntry[];
+  /** The ticket's own stages and timeline, where the board lists its work phases (line 274). */
+  workflow: ReactNode;
 }) {
   const related = (label: string, items: ActivityEntry[]) =>
     items.length > 0 && (
@@ -144,7 +151,7 @@ function ActivityTicketSide({
       </section>
     );
   return (
-    <aside className="activity-ticket-side" aria-label="Ticket details">
+    <aside className="activity-ticket-side" aria-label="Ticket progress">
       {entry.percent != null && (
         <GlassProgress
           value={entry.percent}
@@ -152,6 +159,7 @@ function ActivityTicketSide({
           tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
         />
       )}
+      {workflow}
       {related('Waits on', after)}
       {related('Unblocks', unblocks)}
     </aside>

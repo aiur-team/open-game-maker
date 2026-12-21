@@ -115,3 +115,10 @@
 .activity-ticket-modal.ticket-chat .ogm-glass-composer {
   margin: 0 16px 16px;
 }
+
+/* The ticket's stages and timeline stand where the board lists its work phases (Activity.dc.html line 274). */
+.activity-ticket-modal .activity-ticket-side > .ticket-workflow {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}

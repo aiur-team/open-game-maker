@@ -5,6 +5,12 @@ import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityTicketModal } from './ActivityTicketModal';
 import type { ActivityEntry } from './ActivityViews';
 
+vi.mock('../../features/worker-builds/TicketWorkflow', () => ({
+  TicketWorkflow: ({ gameId, ticket, creatorId }: { gameId: string; ticket: string; creatorId?: string }) => (
+    <section aria-label="Ticket timeline">{`${gameId}:${ticket}:${creatorId}`}</section>
+  ),
+}));
+
 function roadOrder() {
   const parsed = parseBuildOrder({
     contract: 'aiur.build_order',
@@ -72,6 +78,7 @@ it('shows the ticket header and its build-order neighbours', async () => {
       [road],
       roadOrder(),
       onClose,
+      'owner',
     )!;
     show(modal);
     const dialog = screen.getByRole('dialog', { name: '#41Forest road' });
@@ -90,8 +97,9 @@ it('shows the ticket header and its build-order neighbours', async () => {
     fireEvent.click(within(header).getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledOnce();
 
-    const side = within(dialog).getByRole('complementary', { name: 'Ticket details' });
+    const side = within(dialog).getByRole('complementary', { name: 'Ticket progress' });
     expect(within(side).getByRole('progressbar', { name: 'Forest road progress' })).toBeInTheDocument();
+    expect(within(side).getByRole('region', { name: 'Ticket timeline' })).toHaveTextContent('game:41:owner');
     expect(within(side).getByRole('region', { name: 'Waits on' })).toHaveTextContent('Roadside camp');
     expect(within(side).getByRole('region', { name: 'Unblocks' })).toHaveTextContent('Merchant stall');
   } finally {
