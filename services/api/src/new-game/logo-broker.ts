@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { safeMediaFile } from '../catalog/media.js';
+import { logoProvenance, type LogoProvenance } from './logo-provenance.js';
 
 const inbox = '.gm-mock';
 const output = `${inbox}/new-game-logos`;
@@ -34,7 +35,13 @@ const retryableReadErrors = new Set([
 ]);
 export const logoOptionCount = LOGO_OPTION_COUNT;
 const resultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), model: z.literal('codex-cli'), cost_usd: z.literal(0) }),
+  z.object({
+    ok: z.literal(true),
+    model: z.literal('codex-cli'),
+    cost_usd: z.literal(0),
+    // Core #3218: the broker's provenance receipt for each image it wrote, by file name.
+    receipts: z.record(z.string(), z.unknown()).optional(),
+  }),
   z.object({ ok: z.literal(false), error: z.string().optional() }),
 ]);
 
@@ -51,7 +58,8 @@ export type LogoFailureReason =
   | 'invalid_response'
   | 'generation_failed';
 export type LogoBrokerResult =
-  { state: 'pending' | 'ready'; images: Buffer[]; source: string } | { state: 'failed'; reason: LogoFailureReason };
+  | { state: 'pending' | 'ready'; images: Buffer[]; provenance: LogoProvenance[]; source: string }
+  | { state: 'failed'; reason: LogoFailureReason };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
 type LogoDirection = { look?: string; vibe?: string; messages?: string[]; [choice: string]: unknown };
 
@@ -254,7 +262,9 @@ export async function logoSubmissionExists(workspace: string, id: string): Promi
 export async function readLogoReceipt(
   workspace: string,
   id: string,
-): Promise<{ state: 'pending' } | { state: 'ready' } | { state: 'failed'; reason: LogoFailureReason }> {
+): Promise<
+  { state: 'pending' } | { state: 'ready'; receipts?: unknown } | { state: 'failed'; reason: LogoFailureReason }
+> {
   try {
     const path = join(workspace, inbox, 'done', `${id}.json`);
     const result = resultSchema.safeParse(JSON.parse(await readFile(path, 'utf8')));
@@ -270,7 +280,7 @@ export async function readLogoReceipt(
             : 'generation_failed';
       return { state: 'failed', reason };
     }
-    return { state: 'ready' };
+    return { state: 'ready', receipts: result.data.receipts };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code && retryableReadErrors.has(code)) return { state: 'pending' };
@@ -279,7 +289,7 @@ export async function readLogoReceipt(
 }
 
 // Each option is its own image, `<id>-<index>.png`, published as the broker finishes it (core #3049).
-async function readLogoImage(path: string): Promise<Buffer | null> {
+async function readOptionFile(path: string): Promise<Buffer | null> {
   let info;
   try {
     info = await stat(path);
@@ -288,7 +298,11 @@ async function readLogoImage(path: string): Promise<Buffer | null> {
     throw error;
   }
   if (!info.isFile() || info.size > maxBytes) return null;
-  const image = sharp(await readFile(path), { limitInputPixels: 4_194_304 });
+  return readFile(path);
+}
+
+async function readLogoImage(bytes: Buffer): Promise<Buffer | null> {
+  const image = sharp(bytes, { limitInputPixels: 4_194_304 });
   const { width, height, format, hasAlpha } = await image.metadata();
   if (format !== 'png' || !hasAlpha || width < 128 || height < 128) return null;
   const alpha = (await image.stats()).channels[3];
@@ -309,16 +323,8 @@ async function readLogoImage(path: string): Promise<Buffer | null> {
 }
 
 /** A background plate: an opaque 3:2 image (2:3 for the tall variant) large enough to crop to every viewport around its middle. */
-async function readPlateImage(path: string, portrait = false): Promise<Buffer | null> {
-  let info;
-  try {
-    info = await stat(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-  if (!info.isFile() || info.size > maxBytes) return null;
-  const image = sharp(await readFile(path), { limitInputPixels: 4_194_304 });
+async function readPlateImage(bytes: Buffer, portrait = false): Promise<Buffer | null> {
+  const image = sharp(bytes, { limitInputPixels: 4_194_304 });
   const { width = 0, height = 0, format } = await image.metadata();
   const [long, short, ratio] = portrait ? [height, width, height / width] : [width, height, width / height];
   if (format !== 'png' || long < 1024 || short < 640 || ratio < 1.3 || ratio > 1.7) return null;
@@ -336,19 +342,23 @@ export async function readLogoOptions(
   if (receipt.state === 'failed') return receipt;
   try {
     const images: Buffer[] = [];
+    const provenance: LogoProvenance[] = [];
+    const receipts = receipt.state === 'ready' ? receipt.receipts : undefined;
     for (let index = 0; index < logoOptionCount; index++) {
-      const file = join(workspace, output, `${id}-${index}.png`);
-      const image = await (plate ? readPlateImage(file, plate === 'portrait') : readLogoImage(file)).catch((error) => {
-        if ((error as NodeJS.ErrnoException).code) throw error;
-        return null;
-      });
-      if (image) images.push(image);
+      const name = `${id}-${index}.png`;
+      const generated = await readOptionFile(join(workspace, output, name));
+      const image =
+        generated &&
+        (await (plate ? readPlateImage(generated, plate === 'portrait') : readLogoImage(generated)).catch(() => null));
+      if (!generated || !image) continue;
+      images.push(image);
+      provenance.push(logoProvenance(receipts, name, generated, image, !!plate));
     }
     if (receipt.state === 'ready' && !images.length) return { state: 'failed', reason: 'invalid_image' };
-    return { state: receipt.state, images, source };
+    return { state: receipt.state, images, provenance, source };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code && retryableReadErrors.has(code)) return { state: 'pending', images: [], source };
+    if (code && retryableReadErrors.has(code)) return { state: 'pending', images: [], provenance: [], source };
     return { state: 'failed', reason: code ? 'service_unavailable' : 'invalid_image' };
   }
 }
