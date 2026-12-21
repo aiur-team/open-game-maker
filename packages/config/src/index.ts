@@ -110,6 +110,14 @@ export function parseRepositoryName(value: string): { owner: string; name: strin
   return { owner: match[1], name: match[2] };
 }
 
+// Container hosts (Railway) give the listen port as PORT; when set it replaces the unit's own port name.
+export function withPlatformPort(
+  name: string,
+  source: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return source.PORT ? { ...source, [name]: source.PORT } : source;
+}
+
 export function redact(name: string, source: Record<string, string | undefined> = process.env): '<set>' | '<unset>' {
   return source[name] === undefined ? '<unset>' : '<set>';
 }

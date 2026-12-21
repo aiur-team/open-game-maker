@@ -326,3 +326,16 @@ describe('existing paths and host failures', () => {
     ]);
   });
 });
+
+describe('catalogue reuse (#3220)', () => {
+  it('keeps material that may not be redistributed out of the catalogue, while it still embeds', () => {
+    const LOCKED = 't1:locked-pack/hero@v1';
+    const sources = new Map(library).set(LOCKED, card(LOCKED, { rights: rights({ redistribution: 'none' }) }));
+    const derived = asset('t3:game/art/hero', { kind: 'derivative', inputs: [input(LOCKED)] });
+    const grants = [grant(derived, { operations: ['embed', 'catalogue'] })];
+    expect(check([derived], { sources, grants })).toEqual([]);
+    expect(check([derived], { sources, grants, operation: 'catalogue' })).toEqual([
+      `${derived.id}: ${LOCKED} rights prohibit redistribution, so it cannot be catalogued for reuse`,
+    ]);
+  });
+});

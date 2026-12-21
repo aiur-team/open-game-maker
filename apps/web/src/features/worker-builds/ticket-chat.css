@@ -132,12 +132,13 @@
 }
 
 /* The board's pane has a plain rule edge on wide screens and no edge on phones. */
-.ogm-glass-sheet.ticket-chat::before {
+.ogm-glass-sheet.ticket-chat:not(.activity-ticket-modal)::before {
   display: none;
 }
 
-/* WorkflowProgress.dc.html lines 30 and 82: `.chat-pane` has no shadow and no blur of its own. */
-.ogm-glass-sheet.ticket-chat {
+/* WorkflowProgress.dc.html lines 30 and 82: `.chat-pane` has no shadow and no blur of its own (Activity's desktop
+   ticket modal is a strong glass pane, Activity.dc.html line 259). */
+.ogm-glass-sheet.ticket-chat:not(.activity-ticket-modal) {
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
