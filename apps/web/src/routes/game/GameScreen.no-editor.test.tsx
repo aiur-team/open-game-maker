@@ -42,6 +42,8 @@ describe('GameScreen editor for a game with no editor yet', () => {
       /* The game's own state decides it; no scenery or stage request fails into it. */
       expect(editorApi.getScenerySource).not.toHaveBeenCalled();
       expect(editorApi.getEditorStage).not.toHaveBeenCalled();
+      /* Kevin approved the hammer and anvil (2026-12-20) for a game still being created, not for a failed one. */
+      expect(view.container.querySelector('.game-loading-forge') !== null).toBe(creationStatus === 'creating');
     });
   }
   /* A failed creation may be retried, so it is checked again too. */

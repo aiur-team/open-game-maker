@@ -33,6 +33,7 @@ export function LoadingLayer({
   firstFrame,
   metadataReady = true,
   comingSoon = false,
+  forging = false,
 }: {
   game: LoadingGame;
   gameId?: string;
@@ -42,6 +43,8 @@ export function LoadingLayer({
   metadataReady?: boolean;
   /** The editor view of a game with no editor yet: the coming-soon look, held, with no progress bar. */
   comingSoon?: boolean;
+  /** A game still being created: the hammer and anvil above the badge (Kevin approved the mock, 2026-12-20). */
+  forging?: boolean;
 }) {
   const done = load?.done === true && firstFrame === true;
   const [phase, setPhase] = useState<LayerPhase>('visible');
@@ -120,6 +123,7 @@ export function LoadingLayer({
             <p className="game-loading-coming-soon-title">{game.title}</p>
           </div>
         ) : null}
+        {comingSoon && forging ? <span className="game-loading-forge" aria-hidden="true" /> : null}
         {comingSoon ? (
           <span className="game-new-badge game-loading-coming-soon">Coming soon</span>
         ) : (

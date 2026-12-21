@@ -1,6 +1,14 @@
 import { NO_BUILD_ID } from '../../features/editor/api';
 import type { GameMetadata } from '../../features/editor/api';
 import type { GameSummary } from '../games/types';
+import {
+  adjustStyleChoices,
+  lookThumbnail,
+  styleChoices,
+  useCatalog,
+  type CatalogFamily,
+  type StyleChoice,
+} from '../new/catalog';
 import { LoadingLayer } from './LoadingLayer';
 
 /**
@@ -25,22 +33,45 @@ export function untilFirstBuild(comingSoon: boolean, buildId: string | undefined
   return comingSoon && buildId === NO_BUILD_ID ? 10_000 : false;
 }
 
+/** `creationLook` is the look picked in New Game; the API sends it while the game has no repository. */
+type StageGame = Parameters<typeof LoadingLayer>[0]['game'] & { creationLook?: string } & Pick<
+    GameSummary,
+    'creationStatus'
+  >;
+
 /**
  * Kevin 2026-12-20 (#3499): the coming-soon page shows the logo over the game's blurred thumbnail. A game still being
- * created has its wizard logo before any thumbnail, so the logo itself becomes the blurred backdrop.
+ * created has no art of its own yet, so its thumbnail is the still of the look picked in New Game, the one the wizard
+ * showed behind it. Without a known look it keeps the plain backdrop.
  */
-export function withLogoBackdrop<T extends Parameters<typeof LoadingLayer>[0]['game']>(game: T): T {
-  if (game.coverUrl || game.coverImage || !game.logoUrl || game.logoInArt) return game;
-  return { ...game, coverUrl: game.logoUrl, coverImage: game.logoImage };
+export function withLookBackdrop<T extends StageGame>(game: T, families: CatalogFamily[] | undefined): T {
+  if (!needsLookBackdrop(game) || !families) return game;
+  const byId = (choices: StyleChoice[]) => choices.find(({ id }) => id === game.creationLook);
+  const look = byId(styleChoices(families)) ?? byId(adjustStyleChoices(families));
+  const url = look && lookThumbnail([look]);
+  return url ? { ...game, coverUrl: url, coverImage: null } : game;
+}
+
+function needsLookBackdrop(game: StageGame): boolean {
+  return !game.coverUrl && !game.coverImage && !game.logoInArt && Boolean(game.creationLook);
 }
 
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
-export function NoEditorStage({ game, gameId }: { game: Parameters<typeof LoadingLayer>[0]['game']; gameId: string }) {
+export function NoEditorStage({ game, gameId }: { game: StageGame; gameId: string }) {
   return (
     <div className="game-stage-area" data-edit-frame="">
       <div className="game-stage">
-        <LoadingLayer comingSoon game={withLogoBackdrop(game)} gameId={gameId} />
+        {needsLookBackdrop(game) ? <LookLayer game={game} gameId={gameId} /> : <Layer game={game} gameId={gameId} />}
       </div>
     </div>
   );
+}
+
+function LookLayer({ game, gameId }: { game: StageGame; gameId: string }) {
+  const catalog = useCatalog();
+  return <Layer game={withLookBackdrop(game, catalog.data)} gameId={gameId} />;
+}
+
+function Layer({ game, gameId }: { game: StageGame; gameId: string }) {
+  return <LoadingLayer comingSoon forging={game.creationStatus === 'creating'} game={game} gameId={gameId} />;
 }
