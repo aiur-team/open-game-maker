@@ -23,6 +23,7 @@ let titleAgreedInTalk: string | undefined;
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../features/scope-chat', () => ({
+  WizardScopeSession: ({ children }: { children: import('react').ReactNode }) => children,
   ScopeChat: ({
     choices,
     onFinish,
@@ -69,11 +70,7 @@ function batch(id: string, status: 'pending' | 'ready') {
     status,
     options:
       status === 'ready'
-        ? [0, 1].map((index) => ({
-            index,
-            url: `/logos/${id}/${index}.png`,
-            meta: { aiGenerated: true, source: 'test-broker' },
-          }))
+        ? [{ index: 0, url: `/logos/${id}/0.png`, meta: { aiGenerated: true, source: 'test-broker' } }]
         : [],
   };
 }
@@ -125,8 +122,11 @@ function visitLogo(
   return requests;
 }
 
-async function describeLogo(text: string) {
-  const composer = document.querySelector<AiurComposer>('aiur-composer')!;
+const composers = () => [...document.querySelectorAll<AiurComposer>('aiur-composer')];
+const logoRequests = (requests: { path: string; body?: Record<string, unknown> }[]) =>
+  requests.filter(({ path, body }) => path === '/api/v1/new-game/logos' && body);
+
+async function sendMessage(text: string, composer = composers()[0]!) {
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
   await act(async () => {
     composer.value = text;
@@ -134,108 +134,273 @@ async function describeLogo(text: string) {
   });
 }
 
-it('sends logo descriptions and catalogue font feedback in their own chat and saves the selected generated image', async () => {
-  const requests = visitLogo(
-    (_path, request) => Response.json(batch(request?.messages ? 'described' : 'initial', 'ready')),
-    '/new?step=sound',
-  );
+async function attach(text: string, file: File, composer = composers()[0]!) {
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  await act(async () => {
+    await composer.onSend!(text, [{ name: file.name, file }]);
+  });
+}
+
+const sketch = () => new File([new Uint8Array([137, 80, 78, 71])], 'sketch.png', { type: 'image/png' });
+
+// Kevin, 2026-12-20: a chat, then a Background tab. "the user could go back and tell it to make some changes".
+it('makes and edits the logo by chat, then a background under it, and saves both as separate layers', async () => {
+  const requests = visitLogo((_path, body) => {
+    if (body?.kind === 'background') return Response.json(batch('bg-1', 'ready'));
+    return Response.json(batch(`logo-${(body?.messages as string[]).length}`, 'ready'));
+  }, '/new?step=sound');
   fireEvent.click(button('Skip'));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
-  const baseline = await screen.findByRole('group', { name: 'Generated logos' });
-  expect(within(baseline).getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
+  // Before the first message: an empty card with the game's title as text, and nothing made yet.
+  expect(document.querySelector('[data-part="logo-preview"]')).toHaveTextContent('New game');
+  expect(logoRequests(requests)).toHaveLength(0);
+  // Kevin, 2026-12-20: "remove the concept of choosing a font for the title".
+  expect(screen.queryByRole('button', { name: 'Fonts from the catalogue' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull();
 
-  const fontButton = button('Fonts from the catalogue');
-  fontButton.focus();
-  fireEvent.click(fontButton);
-  const chooser = screen.getByRole('dialog', { name: 'Fonts from the catalogue' });
-  await within(within(chooser).getByRole('combobox', { name: 'Like' })).findByRole('option', { name: 'Lilita One' });
-  fireEvent.change(within(chooser).getByRole('combobox', { name: 'Like' }), { target: { value: 'fonts:lilita' } });
-  expect(
-    within(within(chooser).getByRole('combobox', { name: 'Dislike' })).getByRole('option', { name: 'Lilita One' }),
-  ).toBeDisabled();
-  fireEvent.change(within(chooser).getByRole('combobox', { name: 'Dislike' }), { target: { value: 'fonts:cinzel' } });
-  fireEvent.click(within(chooser).getByRole('button', { name: 'Add to chat' }));
-  expect(fontButton).toHaveFocus();
+  await sendMessage('Chunky storybook letters, warm orange and gold');
+  const chat = screen.getByRole('log', { name: 'Logo chat' });
+  expect(within(chat).getByText('Chunky storybook letters, warm orange and gold')).toBeVisible();
+  expect(await within(chat).findByRole('button', { name: 'Logo 1' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
+  await sendMessage('Rounder letters');
+  expect(await within(chat).findByRole('button', { name: 'Logo 2' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-2/0.png');
+  // The next message edits the logo on screen.
+  expect(logoRequests(requests)[1]?.body).toMatchObject({
+    messages: ['Chunky storybook letters, warm orange and gold', 'Rounder letters'],
+    base: { requestId: 'logo-1', index: 0 },
+  });
+  // Tapping an older thumbnail shows that version.
+  fireEvent.click(within(chat).getByRole('button', { name: 'Logo 1' }));
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
 
-  await describeLogo('Chunky storybook letters, warm orange and gold');
-  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Generated logos' })).toHaveLength(2));
-  const history = screen.getByRole('log', { name: 'Logo chat' });
-  expect(within(history).getByText('Chunky storybook letters, warm orange and gold')).toBeVisible();
-  expect(within(history).getByText('Lilita One')).toBeVisible();
-  expect(within(history).getByText('Cinzel Decorative')).toBeVisible();
-  const reply = within(history).getAllByRole('group', { name: 'Generated logos' })[1]!;
-  const choice = within(reply).getByRole('button', { name: 'Logo option 2' });
-  fireEvent.click(choice);
-  expect(choice).toHaveAttribute('aria-pressed', 'true');
-  expect(choice).not.toHaveAccessibleDescription();
-  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/described/1.png');
+  // Next on Logo moves to the Background tab, where the current logo sits on top.
   fireEvent.click(button('Next'));
-  expect(screen.queryByRole('log', { name: 'Logo chat' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true');
+  // The title follows the open tab.
+  expect(screen.getByRole('heading', { name: 'Background' })).toBeVisible();
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
+  await sendMessage('A harbour at dusk', composers()[1]);
+  expect(await screen.findByRole('button', { name: 'Background 1' })).toBeVisible();
+  // A background is opaque: its thumbnail has no checkerboard (logos keep theirs).
+  expect(button('Background 1')).toHaveClass('ogm-logo-option-background');
+  expect(screen.getAllByRole('button', { name: /^Logo \d$/, hidden: true })[0]).not.toHaveClass(
+    'ogm-logo-option-background',
+  );
+  // Kevin, 12-01: "those gone too": no AI-generated badge or label on the images (preference ai-asset-markers).
+  expect(screen.queryByLabelText('AI-generated')).toBeNull();
+  expect(screen.getByRole('img', { name: 'New game background' })).toHaveAttribute('src', '/logos/bg-1/0.png');
+  expect(logoRequests(requests).at(-1)?.body).toMatchObject({
+    kind: 'background',
+    messages: ['A harbour at dusk'],
+    logo: { requestId: 'logo-1', index: 0 },
+  });
+  // Kevin, 2026-12-20: "a small translucent eye icon" shows or hides the logo; its words are for screen readers.
+  fireEvent.click(button('Hide logo'));
+  expect(screen.queryByRole('img', { name: 'New game logo' })).toBeNull();
+  fireEvent.click(button('Show logo'));
+  expect(screen.getByRole('img', { name: 'New game logo' })).toBeVisible();
+
+  fireEvent.click(button('Next'));
   expect(screen.getByLabelText('Scope choices')).toHaveTextContent('"title":"New game"');
   fireEvent.click(button('Back'));
-  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/described/1.png');
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
+  fireEvent.click(button('Next'));
   fireEvent.click(button('Next'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
-  expect(requests.find(({ body }) => body?.messages)?.body).toMatchObject({
-    title: 'New game',
-    messages: ['Chunky storybook letters, warm orange and gold'],
-    fonts: { like: 'fonts:lilita', dislike: 'fonts:cinzel' },
-  });
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'New game',
-    logo: { requestId: 'described', index: 1 },
+    logo: { requestId: 'logo-1', index: 0, background: 'bg-1' },
   });
 });
 
-it('lets Skip continue immediately and keeps a pending logo request for the first generated option', async () => {
+it('confirms the logo on screen when the Background tab is opened from the tabs, not Next', async () => {
+  const requests = visitLogo((_path, body) =>
+    Response.json(batch(`logo-${(body?.messages as string[]).length}`, 'ready')),
+  );
+  await sendMessage('A lantern');
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
+  await sendMessage('Rounder letters');
+  expect(await screen.findByRole('button', { name: 'Logo 2' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Background' }));
+  fireEvent.click(button('Skip'));
+  fireEvent.click(button('Finish'));
+  expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+  expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'logo-2', index: 0 });
+  expect(logoRequests(requests)).toHaveLength(2);
+});
+
+it('keeps the confirmed logo when an older request finishes afterwards', async () => {
+  let finish: () => void = () => undefined;
+  const second = new Promise<void>((resolve) => (finish = resolve));
+  const requests = visitLogo(async (path, body) => {
+    if (path.endsWith('/logos/logo-2')) {
+      await second;
+      return Response.json(batch('logo-2', 'ready'));
+    }
+    const round = (body?.messages as string[]).length;
+    return Response.json(batch(`logo-${round}`, round === 1 ? 'ready' : 'pending'));
+  });
+  await sendMessage('A lantern');
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
+  await sendMessage('Rounder letters');
+  await waitFor(() => expect(requests.some(({ path }) => path.endsWith('/logos/logo-2'))).toBe(true));
+  fireEvent.click(button('Logo 1'));
+  fireEvent.click(button('Next'));
+  act(() => finish());
+  expect(await screen.findByRole('button', { name: 'Logo 2', hidden: true })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
+  fireEvent.click(button('Skip'));
+  fireEvent.click(button('Finish'));
+  expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+  expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'logo-1', index: 0 });
+});
+
+it('lets Skip continue immediately and keeps a pending logo request for Finish', async () => {
   const requests = visitLogo(() => Response.json(batch('pending-logo', 'pending')));
+  await sendMessage('A lantern');
   await waitFor(() => expect(requests.some(({ path }) => path.endsWith('/logos/pending-logo'))).toBe(true));
-  expect(screen.getByText('Generating logos…')).toBeVisible();
-  expect(screen.queryByRole('group', { name: 'Generated logos' })).toBeNull();
+  // Kevin, 2026-12-20: "shouldn't take 20 minutes just show. loading animation in it": the agent answers with a
+  // working animation and the image area shows its own progress, with no wait time in words.
+  expect(screen.getByRole('status', { name: 'Making the logo' })).toBeVisible();
+  expect(document.querySelector('[data-part="logo-preview"]')).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByText(/minutes/i)).toBeNull();
+  fireEvent.click(button('Skip'));
   fireEvent.click(button('Skip'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'pending-logo' });
 });
 
-it('generates the agreed Talk title using the confirmed art direction', async () => {
+it('holds Send until the image service has taken the last message, so taps cannot spend the hourly limit', async () => {
+  let answer: (response: Response) => void = () => undefined;
+  const requests = visitLogo(() => new Promise<Response>((resolve) => (answer = resolve)));
+  await sendMessage('A lantern');
+  await waitFor(() => expect(logoRequests(requests)).toHaveLength(1));
+  await act(async () => {
+    composers()[0]!.value = 'Another lantern';
+    expect(await composers()[0]!.send()).toBe(false);
+  });
+  expect(logoRequests(requests)).toHaveLength(1);
+  act(() => answer(Response.json(batch('queued-logo', 'pending'))));
+  await waitFor(() => expect(screen.getByRole('status', { name: 'Making the logo' })).toBeVisible());
+  await sendMessage('Another lantern');
+  await waitFor(() => expect(logoRequests(requests)).toHaveLength(2));
+});
+
+it('shows the logo as soon as it is ready, before its request reports done', async () => {
+  const ready = batch('early-logo', 'ready');
+  visitLogo((path) =>
+    path.endsWith('/logos')
+      ? Response.json(batch('early-logo', 'pending'))
+      : Response.json({ ...ready, status: 'pending' }),
+  );
+  await sendMessage('A lantern');
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
+  expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/early-logo/0.png');
+  expect(screen.queryByRole('status', { name: 'Making the logo' })).toBeNull();
+});
+
+// Kevin, 2026-12-20: "A failure gives one plain line plus a retry, keeping the text and attachment."
+it.each([
+  ['not_configured', /logo images are not set up on this server/i],
+  ['service_unavailable', /image service is unavailable/i],
+  ['hourly_limit', /hourly image limit/i],
+  ['daily_limit', /daily image limit/i],
+  ['timed_out', /logo took too long/i],
+  ['invalid_image', /logo came back unusable/i],
+])('explains the %s failure in one line with Retry, keeping the message', async (reason, message) => {
+  visitLogo(() => Response.json({ id: 'failed-logo', status: 'failed', reason, options: [] }));
+  await attach('A lantern', sketch());
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.getByText('A lantern')).toBeVisible();
+  expect(screen.getByRole('img', { name: 'Attached image' })).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it('explains when the account lacks permission to make a logo', async () => {
+  visitLogo(() => Response.json({ error: 'qa_read_only' }, { status: 403 }));
+  await sendMessage('A lantern');
+  expect(await screen.findByText(/your account cannot make images/i)).toBeVisible();
+  expect(button('Skip')).toBeEnabled();
+});
+
+it('explains a broker refusal after the request was pending', async () => {
+  visitLogo((path) =>
+    path.endsWith('/logos')
+      ? Response.json(batch('pending-logo', 'pending'))
+      : Response.json({ id: 'pending-logo', status: 'failed', reason: 'daily_limit', options: [] }),
+  );
+  await sendMessage('A lantern');
+  expect(await screen.findByText(/daily image limit/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+});
+
+it.each([
+  ['HTML', () => new Response('<html>proxy fallback</html>', { headers: { 'content-type': 'text/html' } })],
+  ['empty', () => new Response(null, { status: 204 })],
+  ['malformed JSON', () => new Response('{', { headers: { 'content-type': 'application/json' } })],
+])('explains a successful %s response that is not a logo batch', async (_name, response) => {
+  visitLogo(response);
+  await sendMessage('A lantern');
+  expect(await screen.findByText(/image service sent an invalid reply/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+});
+
+it('explains a malformed progress response after the logo was queued', async () => {
+  visitLogo((path) => (path.endsWith('/logos') ? Response.json(batch('pending-logo', 'pending')) : Response.json({})));
+  await sendMessage('A lantern');
+  expect(await screen.findByText(/image service sent an invalid reply/i)).toBeVisible();
+  expect(button('Retry')).toBeEnabled();
+});
+
+it('makes the agreed Talk title from the confirmed logo conversation and its image', async () => {
   titleAgreedInTalk = 'Lantern Hollow';
   const requests = visitLogo((_path, body) =>
-    Response.json(
-      body?.title === 'Lantern Hollow'
-        ? batch('retitled', 'pending')
-        : batch(body?.messages ? 'described' : 'initial', 'ready'),
-    ),
+    Response.json(body?.title === 'Lantern Hollow' ? batch('retitled', 'pending') : batch('described', 'ready')),
   );
-  await screen.findByRole('group', { name: 'Generated logos' });
-  await describeLogo('Use copper letters');
-  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Generated logos' })).toHaveLength(2));
+  await attach('Use copper letters', sketch());
+  expect(await screen.findByRole('button', { name: 'Logo 1' })).toBeVisible();
   fireEvent.click(button('Next'));
+  fireEvent.click(button('Skip'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
-  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body?.messages).toEqual([
-    'Use copper letters',
-  ]);
+  // The new title is drawn from the confirmed message, so its image goes with it.
+  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body).toMatchObject({
+    messages: ['Use copper letters'],
+    image: { mime: 'image/png', data: 'iVBORw==' },
+  });
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'Lantern Hollow',
     logo: { requestId: 'retitled' },
   });
 });
 
-it('can send catalogue font feedback without a description', async () => {
-  const requests = visitLogo((_path, body) => Response.json(batch(body?.fonts ? 'with-fonts' : 'initial', 'ready')));
-  await screen.findByRole('group', { name: 'Generated logos' });
-  fireEvent.click(button('Fonts from the catalogue'));
-  const like = screen.getByRole('combobox', { name: 'Like' });
-  await within(like).findByRole('option', { name: 'Lilita One' });
-  fireEvent.change(like, { target: { value: 'fonts:lilita' } });
-  fireEvent.click(button('Add to chat'));
-  fireEvent.click(button('Send fonts'));
+// Kevin, 2026-12-20: "An attached sketch/image is an idea to work from": it goes with its own message only.
+it('sends an attached image with its own message only and shows it in the chat', async () => {
+  const requests = visitLogo((_path, body) =>
+    Response.json(batch(body?.image ? 'with-image' : 'without-image', 'ready')),
+  );
+  await attach('Like this sketch', sketch());
   await waitFor(() =>
-    expect(requests.find(({ body }) => body?.fonts)?.body).toMatchObject({
-      fonts: { like: 'fonts:lilita' },
+    expect(logoRequests(requests)[0]?.body).toMatchObject({
+      messages: ['Like this sketch'],
+      image: { mime: 'image/png', data: 'iVBORw==' },
     }),
   );
-  expect(within(screen.getByRole('log', { name: 'Logo chat' })).getByText('Lilita One')).toBeVisible();
+  expect(screen.getByRole('img', { name: 'Attached image' })).toHaveAttribute('src', 'data:image/png;base64,iVBORw==');
+  const svg = new File(['<svg/>'], 'mark.svg', { type: 'image/svg+xml' });
+  await act(async () => {
+    await expect(composers()[0]!.onSend!('', [{ name: svg.name, file: svg }])).rejects.toThrow(
+      /PNG, JPEG, WebP or GIF/,
+    );
+  });
+  expect(logoRequests(requests)).toHaveLength(1);
+  await sendMessage('Copper letters');
+  await waitFor(() => expect(logoRequests(requests)).toHaveLength(2));
+  expect(logoRequests(requests)[1]?.body).toMatchObject({ messages: ['Like this sketch', 'Copper letters'] });
+  expect(logoRequests(requests)[1]?.body).not.toHaveProperty('image');
 });

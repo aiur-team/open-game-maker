@@ -221,7 +221,7 @@ export function GlassStepDots({
 }) {
   return (
     <div
-      className="new-dots"
+      className="new-dots dots"
       data-tone={tone}
       data-appearance={appearance}
       role="img"

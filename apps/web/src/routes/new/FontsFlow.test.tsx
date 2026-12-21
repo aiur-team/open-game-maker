@@ -15,6 +15,7 @@ vi.mock('./catalog', async (importOriginal) => ({
 }));
 vi.mock('./useFontPreview', () => ({ useFontPreview: () => undefined }));
 vi.mock('../../features/scope-chat', () => ({
+  WizardScopeSession: ({ children }: { children: import('react').ReactNode }) => children,
   ScopeChat: ({ choices }: { choices: ScopeChoices }) => <output data-testid="scope">{JSON.stringify(choices)}</output>,
 }));
 afterEach(() => vi.unstubAllGlobals());
@@ -55,6 +56,8 @@ it('retains both font choices when moving back and sends them into the scope dra
   expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // Skip on the Logo tab moves to the Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toEqual({
     title: { assetId: 'a', bold: false, italic: false },

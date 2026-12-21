@@ -17,6 +17,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from preview_paths import safe_preview  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -46,7 +47,7 @@ def sha256(path: Path) -> str:
 
 # ---------------------------------------------------------------- names
 
-ZIP_RE = re.compile(r"^(?P<map>.+?)\s*\[(?P<w>\d+)x(?P<h>\d+)\]\s*\((?P<grid>Gridded|Gridless)\)$", re.I)
+ZIP_RE = re.compile(r"^(?P<map>.+?)\s*\[(?:(?P<w>\d+)x(?P<h>\d+)|varies)\]\s*\((?P<grid>Gridded|Gridless)\)$", re.I)
 VTT_RE = re.compile(r"^(?P<map>.+)\s+-\s+(?P<variant>.+?)\s*\[(?P<platform>[^\]]+)\]$")
 MEMBER_RE = re.compile(r"^(?P<prefix>G|GL)_(?P<camel>[A-Za-z0-9]+)_(?P<variant>.+)$")
 
@@ -56,7 +57,8 @@ def parse_zip_name(stem: str):
     m = ZIP_RE.match(stem)
     if not m:
         return None
-    return {"map": m["map"].strip(), "cells": [int(m["w"]), int(m["h"])], "gridded": m["grid"].lower() == "gridded"}
+    return {"map": m["map"].strip(), "cells": [int(m["w"]), int(m["h"])] if m["w"] else None,
+            "gridded": m["grid"].lower() == "gridded"}
 
 
 def parse_vtt_name(stem: str):
@@ -228,7 +230,16 @@ def write_collection_card():
                             "counts": {"inspiration/map": len(list((COLL / "records").glob("*.map.json")))}},
         "provenance": {"*": {"by": "code", "tool": "vtt_maps@0.1", "at": now()}},
     }
-    (COLL.parent / "collection.card.json").write_text(json.dumps(card, indent=1))
+    write_json(COLL.parent / "collection.card.json", card)
+
+
+def write_json(path, payload):
+    temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temp.write_text(json.dumps(payload, indent=1))
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- records
@@ -237,6 +248,7 @@ def records():
     """One record per place: every image variation (zip members and VTT-embedded images) plus every VTT's fields."""
     extracted = COLL / "extracted"
     maps = {}
+    previous = load_records()
 
     def rec(title):
         key = slug(title)
@@ -254,27 +266,35 @@ def records():
                 continue
             area, look = areas[m["variant"]]
             r = rec(z["map"] if not area else f"{z['map']} - {area}")
-            r["cells"] = z["cells"]
+            r["cells"] = z["cells"] or r["cells"]
             r.setdefault("site", slug(z["map"]))
             r["variations"].append({"id": slug(f"{look} {'gridded' if z['gridded'] else 'gridless'}"), "look": look,
                                     "gridded": z["gridded"], "file": p.relative_to(COLL).as_posix(),
                                     "bytes": p.stat().st_size, "from": "zip"})
     for p in sorted(extracted.rglob("*")):
+        if p.suffix.lower() in IMAGE_EXT and p.is_file() and not parse_zip_name(p.parent.name):
+            # A loose file is its own map even if another folder uses the same filename.
+            title = p.stem
+            if slug(title) in maps:
+                title = f"{p.parent.relative_to(extracted).as_posix()} - {title}"
+            r = rec(title)
+            r.setdefault("site", r["id"])
+            r["variations"].append({"id": "original-gridless", "look": "Original", "gridded": False,
+                                    "file": p.relative_to(COLL).as_posix(), "bytes": p.stat().st_size, "from": "image"})
         if p.suffix.lower() not in VTT_EXT:
             continue
-        n = parse_vtt_name(p.stem)
-        if not n:
-            continue
+        n = parse_vtt_name(p.stem) or {"map": p.stem, "variant": "Original", "platform": "unknown"}
         data = json.loads(p.read_text())
         r = rec(n["map"])
         r.setdefault("site", slug(n["map"]))
         fields = parse_vtt(data)
-        r["cells"] = r["cells"] or [fields["grid"]["cols"], fields["grid"]["rows"]]
+        cells = [fields["grid"]["cols"], fields["grid"]["rows"]]
+        r["cells"] = r["cells"] or (cells if all(n and n > 0 for n in cells) else None)
         r["vtt"].append({"file": p.relative_to(COLL).as_posix(), "variant": n["variant"], "platform": n["platform"], **fields})
         img = vtt_image(data)
         if img:
             out = COLL / "derived" / "vtt-images" / (slug(p.stem) + img[1])
-            if not out.exists():
+            if not out.exists() or sha256(out) != hashlib.sha256(img[0]).hexdigest():
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_bytes(img[0])
             vid = slug(f"{n['variant']} gridless")
@@ -284,13 +304,35 @@ def records():
     out_dir = COLL / "records"
     out_dir.mkdir(exist_ok=True)
     for r in maps.values():
+        keep_preview_fields(r, previous.get(r["id"], {}))
         r["variations"].sort(key=lambda v: (v["look"] != "Original Day", v["look"], v["gridded"]))
-        (out_dir / f"{r['id']}.map.json").write_text(json.dumps(r, indent=1))
+        write_json(out_dir / f"{r['id']}.map.json", r)
     print(json.dumps({r["id"]: {"variations": len(r["variations"]), "vtt": len(r["vtt"])} for r in maps.values()}, indent=1))
 
 
 def load_records():
     return {p.name.removesuffix(".map.json"): json.loads(p.read_text()) for p in sorted((COLL / "records").glob("*.map.json"))}
+
+
+def keep_preview_fields(r, previous):
+    """Deduplicate renamed/moved exports and only reuse preview metadata for unchanged image bytes."""
+    unique = {}
+    for v in r["variations"]:
+        old = unique.get(v["id"])
+        if old is None or (COLL / v["file"]).stat().st_mtime_ns > (COLL / old["file"]).stat().st_mtime_ns:
+            unique[v["id"]] = v
+    r["variations"] = list(unique.values())
+    old_by_id = {v["id"]: v for v in previous.get("variations", [])}
+    for v in r["variations"]:
+        old = old_by_id.get(v["id"], {})
+        src = COLL / v["file"]
+        version = [src.stat().st_size, src.stat().st_mtime_ns]
+        digest = old.get("sha256") if old.get("file") == v["file"] and old.get("file_version") == version else sha256(src)
+        v.update(sha256=digest, file_version=version)
+        if old.get("sha256") == digest:
+            for k in ("width_px", "height_px", "preview", "opaque_share", "palette"):
+                if k in old:
+                    v[k] = old[k]
 
 
 # ---------------------------------------------------------------- previews
@@ -334,70 +376,30 @@ def previews(only=None):
         for v in r["variations"]:
             if only and key not in only and f"{key}:{v['id']}" not in only:
                 continue
+            if all(k in v for k in ("width_px", "height_px", "preview", "opaque_share", "palette", "sha256")) and safe_preview(ASSETS, v["preview"]).is_file():
+                continue
             src = COLL / v["file"]
-            im = Image.open(src)
-            if im.format == "JPEG":
-                im.draft("RGB", (PREVIEW_PX, PREVIEW_PX))
-            v["width_px"], v["height_px"] = Image.open(src).size
-            im.thumbnail((PREVIEW_PX, PREVIEW_PX), Image.LANCZOS)
-            im, mask = flatten(im)
+            with Image.open(src) as original:
+                v["width_px"], v["height_px"] = original.size
+                if original.format == "JPEG":
+                    original.draft("RGB", (PREVIEW_PX, PREVIEW_PX))
+                original.thumbnail((PREVIEW_PX, PREVIEW_PX), Image.LANCZOS)
+                im, mask = flatten(original)
             h = v.get("sha256") or sha256(src)
             v["sha256"] = h
             k = f"private/previews/{h[:2]}/{h[:16]}-{PREVIEW_PX}.jpg"
             dest = safe_preview(ASSETS, k, create=True)
-            im.save(dest, "JPEG", quality=88)
+            temp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+            try:
+                im.save(temp, "JPEG", quality=88)
+                temp.replace(dest)
+            finally:
+                temp.unlink(missing_ok=True)
             v["preview"] = k
             v["opaque_share"] = round(float((np.asarray(mask) > 127).mean()), 3) if mask else 1.0
             v["palette"] = palette(im, mask)
-        (COLL / "records" / f"{key}.map.json").write_text(json.dumps(r, indent=1))
+        write_json(COLL / "records" / f"{key}.map.json", r)
         print(key, len(r["variations"]))
-
-
-# ---------------------------------------------------------------- cards
-
-def card_for(r: dict, tags: dict, arm: str, model: str) -> dict:
-    """A C3 inspiration-map card: code fields from the record, judged fields from the chosen arm's tags of the first
-    tagged variation. Variation-level looks (time of day, weather) go to keywords so a filter can still find them."""
-    tagged = [tags[(r["id"], v["id"])] for v in r["variations"] if (r["id"], v["id"]) in tags]
-    if not tagged:
-        return None
-    t = tagged[0]
-    looks = sorted({w for v in r["variations"] for w in slug(v["look"]).split("-") if len(w) > 2})
-    vtt = r["vtt"][0] if r["vtt"] else None
-    grid = {"type": "square", "cols": r["cells"][0], "rows": r["cells"][1]} if r.get("cells") else None
-    if vtt and vtt["grid"].get("cell_px"):
-        grid["cell_px"] = vtt["grid"]["cell_px"]
-    feats = sorted({f for x in tagged for f in x.get("features", []) if f in MAP_FEATURES}
-                   | ({"door"} if vtt and vtt["doors"]["count"] else set())
-                   | ({"light-source"} if vtt and vtt["lights"]["count"] else set()))
-    envs = list(dict.fromkeys(e for x in tagged for e in x.get("environments", [])))
-    primary = next(v for v in r["variations"] if (r["id"], v["id"]) in tags)
-    card = {
-        "schema": "ogm.asset-card/1.0", "vocab": "2026-10-27", "id": f"t1:{COLL_SLUG}/{r['id']}@{VERSION}",
-        "card_type": "asset", "status": "tagged", "title": r["title"], "kind": "inspiration", "subkind": "map",
-        "collection": COLL_ID,
-        "source": {"files": [{"path": v["file"], "sha256": f"sha256:{v['sha256']}", "bytes": v["bytes"],
-                              "format": Path(v["file"]).suffix.lstrip(".").replace("jpeg", "jpg"),
-                              "role": "primary" if v is primary else "companion"} for v in r["variations"] if v.get("sha256")],
-                   "content_hash": f"sha256:{primary['sha256']}"},
-        "previews": {"thumb": primary["preview"]},
-        "image": {"width_px": primary["width_px"], "height_px": primary["height_px"],
-                  "has_alpha": primary.get("opaque_share", 1.0) < 1.0},
-        "describe": {"description": t["description"][:300], "environments": envs[:4],
-                     "settings": t.get("settings", [])[:3], "moods": t.get("moods", [])[:3],
-                     "materials": t.get("materials", []), "roles": ["layout-reference"],
-                     "objects": [o for o in t.get("structures", []) if re.fullmatch(r"[a-z][a-z0-9-]*", o)][:12],
-                     "keywords": looks[:12]},
-        "map": {"map_type": t.get("map_type") or "battlemap", "is_map": True, "usable": "yes", "view": "topdown",
-                "scale": t.get("scale") or "battlemap", "site": r.get("site") or r["id"],
-                "layout_spec": {"status": "pending"},
-                "layout": {k: v for k, v in {"biome": envs[0] if envs else None, "features": feats, "grid": grid,
-                                             "levels": t.get("levels")}.items() if v}},
-        "provenance": {"*": {"by": "code", "tool": "vtt_maps@0.1", "at": now(), "input": "VTT JSON, zip and member names, pixels"},
-                       "describe": {"by": "model", "tool": f"vtt_tag_arms@0.1:{arm}", "model": model[:80], "at": now(),
-                                    "confidence": 0.5, "input": "1568 px preview; uncalibrated, bake-off core #3493"}},
-    }
-    return card
 
 
 MAP_FEATURES = ("pillar", "water", "pit", "chasm", "lava", "altar", "statue", "throne", "tomb", "sarcophagus", "trap",
@@ -406,22 +408,14 @@ MAP_FEATURES = ("pillar", "water", "pit", "chasm", "lava", "altar", "statue", "t
                 "spawn-hint", "exit-hint")
 
 
+def card_for(r: dict, tags: dict, arm: str, model: str) -> dict:
+    from vtt_bakeoff_cards import card_for as build_card
+    return build_card(r, tags, arm, model)
+
+
 def cards(tag_dir: Path, out_dir: Path):
-    meta = json.loads((tag_dir / "arm.json").read_text())
-    arm, model = meta["arm"], meta["model"]
-    tags = {}
-    for p in tag_dir.glob("*.tags.json"):
-        t = json.loads(p.read_text())
-        tags[(t["map"], t["variation"])] = t["tags"]
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written = []
-    for key, r in load_records().items():
-        c = card_for(r, tags, arm, model)
-        if c:
-            dest = out_dir / f"{key}.card.json"
-            dest.write_text(json.dumps(c, indent=1))
-            written.append(str(dest))
-    print(json.dumps({"cards": written}))
+    from vtt_bakeoff_cards import cards as build_cards
+    build_cards(tag_dir, out_dir)
 
 
 def main():

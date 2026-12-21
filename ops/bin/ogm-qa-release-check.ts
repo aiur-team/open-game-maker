@@ -46,6 +46,7 @@ async function main(): Promise<number> {
     return result.ready ? 0 : 1;
   }
   if (args.rehearse) return rehearse(host, args.game);
+  if (args['review-sweep'] && !args.locked) return host.runReviewSweep(import.meta.filename);
   const inventory = await host.inventory(args.build);
   if (args.inventory) {
     output(inventory);
@@ -83,9 +84,8 @@ async function main(): Promise<number> {
       }
     }
     // Reviews can stay held after the release check or an inconclusive play. Recheck settled builds each sweep.
-    const { live, skipped } = inventory.candidates.length ? await host.inventory() : inventory;
-    await host.retryHeldReview([...live, ...(skipped ?? [])]);
-    return pending ? 75 : 0;
+    const review = host.runReviewSweep(import.meta.filename);
+    return pending || review !== 0 ? 75 : 0;
   }
 
   if (!args.game || !args.build || !validId(args.game) || !validId(args.build))

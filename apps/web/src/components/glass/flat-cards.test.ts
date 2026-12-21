@@ -9,6 +9,12 @@ import { describe, expect, it } from 'vitest';
 const cardSelector =
   /\.(ogm-glass-row|ogm-glass-menu-item|ogm-menu-list|ogm-message-(agent|self)|ogm-glass-card|ogm-work-card|ogm-work-table-group|asset-browser-album|ogm-save-history-list|ogm-option-glossy|fd-summary|fd-state|ft-link|wk|build-chat-row)(?![\w-])/;
 
+// #3517, Executor 2026-12-20: only the Talk board's two actual conversation bubble styles use its original gloss.
+const talkBoardBubbles = new Set([
+  '.ogm-talk-board .ogm-message-agent:not(.ogm-message-failed)',
+  '.ogm-talk-board .ogm-message-self:not(.ogm-message-failed)',
+]);
+
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -29,6 +35,7 @@ describe('card backgrounds', () => {
         const selector = rule.slice(0, open).split('{').pop()!;
         const body = rule.slice(open + 1);
         if (!cardSelector.test(selector)) continue;
+        if (file.endsWith(join('glass', 'talk-board.css')) && talkBoardBubbles.has(selector.trim())) continue;
         for (const declaration of body.split(';')) {
           if (/^\s*background(-image)?\s*:[^;]*gloss/.test(declaration)) {
             findings.push(`${file}: ${selector.trim()} -> ${declaration.trim()}`);

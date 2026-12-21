@@ -99,8 +99,11 @@ export const command: GmCommand = {
     );
     const shown = matched.slice(0, ctx.limit);
     for (const { row } of shown) {
-      if (ctx.json) printJson(ctx, row);
-      else ctx.out(layoutLine(row));
+      if (ctx.json) {
+        const result = { ...row };
+        delete result.search_text;
+        printJson(ctx, result);
+      } else ctx.out(layoutLine(row));
     }
     if (shown.length === 0 && !ctx.json) ctx.err('no matches');
     if (!ctx.json)

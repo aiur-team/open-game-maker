@@ -10,7 +10,7 @@ import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { authorizedChatJob } from './authorization.js';
+import { authorizedChatJob, requireDraftChatOpen } from './authorization.js';
 import { createMirror, type Mirror } from './aiur-mirror.js';
 import {
   attachmentLimit,
@@ -288,6 +288,7 @@ export default new Hono<ApiBindings>()
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
 
     const { row, attachments } = deps.sqlite.transaction(() => {
+      requireDraftChatOpen(deps.db, job.jobId);
       guardExternalChat(deps.db, job.jobId);
       const id = newMessageId();
       const attached =

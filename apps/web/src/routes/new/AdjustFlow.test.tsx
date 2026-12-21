@@ -11,7 +11,10 @@ const calls = vi.hoisted(() => ({
   stage: vi.fn(),
   dislikes: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('./sound-review', () => ({ saveSoundDislikes: calls.dislikes }));
+vi.mock('./sound-review', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./sound-review')>()),
+  saveSoundDislikes: calls.dislikes,
+}));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({}), ApiError: class extends Error {} }));
 vi.mock('./useCreateGame', () => ({ useCreateGame: () => async () => 'game' }));
@@ -95,6 +98,7 @@ vi.mock('./catalog', async (importOriginal) => ({
   ],
 }));
 vi.mock('../../features/scope-chat', () => ({
+  WizardScopeSession: ({ children }: { children: import('react').ReactNode }) => children,
   ScopeChat: ({ onFinish }: { onFinish(input: unknown): Promise<unknown> }) => (
     <button
       onClick={() =>
@@ -124,6 +128,8 @@ it('carries checked browser assets to the allowlist before admitting the game', 
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   // Adjust's wants are not sound picks: with nothing liked on Sound, it still offers Skip.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // The logo step's Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.save).toHaveBeenCalled());
@@ -216,6 +222,8 @@ it('records sound dislikes after creating the game and retries them from the rev
   fireEvent.click(screen.getByRole('button', { name: 'Dislike hum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // The logo step's Background tab.
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.dislikes).toHaveBeenCalledTimes(1));
   const [gameId, held] = calls.dislikes.mock.calls[0]!;
@@ -231,6 +239,8 @@ it('records sound dislikes after creating the game and retries them from the rev
   expect(screen.getByRole('status', { name: 'Sound reviews locked' })).toHaveTextContent('true');
   fireEvent.click(screen.getByRole('button', { name: 'Like hum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // The logo step's Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.admit).toHaveBeenCalledTimes(1));

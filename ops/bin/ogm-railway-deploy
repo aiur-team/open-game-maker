@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+# Railway prod deploy (#3323): ships one main SHA that passed staging to the Railway services api and rooms.
+#
+# usage: ogm-railway-deploy <sha> [--dry-run]
+#        ogm-railway-deploy usage
+#
+#   1. refuse unless <sha> is on origin/main and the preview's MVP check (ops/bin/ogm-qa-mvp) passed for it;
+#   2. a clean detached checkout of <sha>;
+#   3. a DB snapshot on the api volume when the diff since the last prod SHA adds a migration (#3319);
+#   4. `railway up` for api, then rooms, after noting each service's current deployment;
+#   5. a prod smoke check: both /healthz, the QA session, the games list and a room grant that names the rooms origin;
+#   6. a red smoke check rolls each deployed service back to the deployment noted in step 4.
+# --dry-run runs the read-only checks and prints the rest. `usage` prints this month's Railway usage and the prod SHA.
+#
+# Config, never printed: $OGM_ENV_DIR/railway.env holds OGM_RAILWAY_API_ORIGIN and OGM_RAILWAY_ROOMS_ORIGIN (public
+# https origins), OGM_RAILWAY_SMOKE_ROOM_ID (a room the QA account owns) and optional OGM_RAILWAY_API_SERVICE /
+# OGM_RAILWAY_ROOMS_SERVICE (default api / rooms); $OGM_ENV_DIR/railway-qa.env holds the QA account's prod session,
+# OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE. The project token is ~/.config/ogm/railway.token
+# (OGM_RAILWAY_TOKEN_FILE). State: ~/.local/state/ogm/railway (OGM_RAILWAY_STATE).
+# A SHA that failed is recorded in $state/failed and never retried on its own.
+# exit 0 deployed, already live, or dry run; 1 failed and rolled back (or nothing changed); 2 rollback failed or
+# impossible; 3 refused (not on main, staging not passed); 64 bad usage; 65 missing config or token.
+# The last line is always `exit=<n> railway-deploy`.
+
+set -uo pipefail
+
+bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=${OGM_REPO:-$(cd -- "$bin_dir/../.." && pwd)}
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+state=${OGM_RAILWAY_STATE:-$HOME/.local/state/ogm/railway}
+token_file=${OGM_RAILWAY_TOKEN_FILE:-$HOME/.config/ogm/railway.token}
+railway_bin=${OGM_RAILWAY_BIN:-railway}
+smoke_wait=${OGM_RAILWAY_SMOKE_WAIT_SEC:-180}
+# MVP items that have no automated check yet (ogm-qa-mvp `unchecked`); any other unchecked item blocks the deploy.
+manual_items=' create-edit-play chat-delayed-reply blobs-online first-playable '
+
+finish() {
+  printf 'exit=%s railway-deploy\n' "$1"
+  exit "$1"
+}
+say() { printf 'railway-deploy: %s\n' "$*"; }
+usage() {
+  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  finish 64
+}
+
+# value <file> <name>: one value from a KEY=VALUE file, without sourcing it.
+value() {
+  [[ -f $1 ]] || return 0
+  sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+token=
+load_token() {
+  [[ -r $token_file ]] && token=$(tr -d '[:space:]' < "$token_file")
+  [[ -n $token ]] || { say "no Railway token in $token_file"; finish 65; }
+}
+rw() { RAILWAY_TOKEN=$token "$railway_bin" "$@"; }
+
+# last_success <service>: id of the newest SUCCESS deployment, the rollback target.
+last_success() {
+  # ponytail: assumes `deployment list --json` is an array (or {deployments: [...]}) of {id, status}; the first real
+  # deploy and rollback drill (Executor host step) confirms the shape.
+  rw deployment list --service "$1" --json --limit 20 2> /dev/null | node -e '
+    let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => {
+      try { const j = JSON.parse(text); const list = Array.isArray(j) ? j : j.deployments ?? [];
+        const hit = list.find((d) => String(d.status).toUpperCase() === "SUCCESS");
+        if (hit?.id) process.stdout.write(String(hit.id)); } catch {}
+    });'
+}
+
+rollback() {
+  local service id bad=0
+  for service in "${deployed[@]}"; do
+    id=${previous[$service]:-}
+    if [[ -z $id ]]; then
+      say "rollback: $service has no earlier deployment to go back to"
+      bad=1
+      continue
+    fi
+    # `railway redeploy` only redeploys the latest deployment, so the previous one goes through the public API.
+    if rw api 'mutation($id: String!) { deploymentRollback(id: $id) }' --raw-var "id=$id" > /dev/null 2>&1; then
+      say "rollback: $service back to deployment $id"
+    else
+      say "rollback: $service FAILED to go back to deployment $id"
+      bad=1
+    fi
+  done
+  return "$bad"
+}
+
+# http <name> <url> [cookie]: prints the body of a 2xx answer; anything else fails without printing the body.
+# The cookie goes through a 0600 header file, never argv.
+http() {
+  local body=$work/http-$1 code args=(--silent --max-time 15 --output "$work/http-$1" --write-out '%{http_code}')
+  if [[ -n ${3:-} ]]; then
+    (umask 077; printf 'cookie: %s\n' "$3" > "$work/cookie-header")
+    args+=(--header "@$work/cookie-header")
+  fi
+  code=$(curl "${args[@]}" "$2" 2> /dev/null) || code=000
+  [[ $code == 2?? ]] && cat -- "$body"
+}
+
+smoke() {
+  local api_origin rooms_origin room cookie_name cookie start ok uptime grant rooms_url
+  api_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_API_ORIGIN)
+  rooms_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_ORIGIN)
+  room=$(value "$env_dir/railway.env" OGM_RAILWAY_SMOKE_ROOM_ID)
+  cookie_name=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE_NAME)
+  cookie=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE)
+  # Railway keeps the old deployment serving until the new one is healthy, so only an instance that started after
+  # `railway up` began counts (its /healthz uptimeSec is below the time since then).
+  for origin in "$api_origin" "$rooms_origin"; do
+    start=$SECONDS ok=0
+    while ((SECONDS - start < smoke_wait)); do
+      uptime=$(http healthz "${origin%/}/healthz" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end",
+        () => { try { const u = JSON.parse(t).uptimeSec; if (Number.isInteger(u)) process.stdout.write(String(u)); } catch {} });')
+      [[ -n $uptime ]] && ((uptime <= SECONDS - up_started)) && { ok=1; break; }
+      sleep "${OGM_RAILWAY_SMOKE_POLL_SEC:-5}"
+    done
+    ((ok)) || { say "smoke: FAIL healthz $origin"; return 1; }
+    say "smoke: PASS healthz $origin"
+  done
+  http session "${api_origin%/}/auth/get-session" "$cookie_name=$cookie" | grep -q '"user":{' ||
+    { say 'smoke: FAIL QA sign-in'; return 1; }
+  say 'smoke: PASS QA sign-in'
+  http games "${api_origin%/}/api/v1/games" "$cookie_name=$cookie" > /dev/null || { say 'smoke: FAIL games list'; return 1; }
+  say 'smoke: PASS games list'
+  grant=$(http grant "${api_origin%/}/api/v1/rooms/$room/grant" "$cookie_name=$cookie")
+  grep -q '"grant":"' <<< "$grant" || { say 'smoke: FAIL room grant'; return 1; }
+  say 'smoke: PASS room grant'
+  # Clients must reach the Railway rooms service, not the NUC's Funnel /ws/rooms route (#3309).
+  rooms_url=$(sed -n 's/.*"roomsUrl":"\([^"]*\)".*/\1/p' <<< "$grant")
+  [[ $rooms_url == "${rooms_origin%/}" || $rooms_url == "${rooms_origin%/}"/* ]] ||
+    { say 'smoke: FAIL grant roomsUrl is not the Railway rooms origin (set OGM_ROOMS_PUBLIC_URL on api)'; return 1; }
+  say 'smoke: PASS grant roomsUrl'
+}
+
+# staged <sha>: the preview's MVP report for this SHA has no failure and no unchecked item that has a check.
+staged() {
+  local report=$qa_root/mvp/${1:0:12}/report.md result item passes=0
+  [[ -s $report ]] || { say "no MVP preview report for ${1:0:12} ($report)"; return 1; }
+  # ogm-qa-mvp holds this lock while it runs and writes the report; never read a half-written one.
+  if [[ -e $qa_root/mvp/.lock ]]; then
+    exec 8< "$qa_root/mvp/.lock"
+    flock -s -n 8 || { say 'an MVP check is running; retry later'; return 1; }
+  fi
+  grep -Fq -- "Preview \`$1\`" "$report" || { say "the MVP report at $report is for another SHA"; return 1; }
+  while read -r _ result item _; do
+    item=${item%:}
+    case $result in
+      pass) passes=$((passes + 1)) ;;
+      unchecked) [[ $manual_items == *" $item "* ]] || { say "MVP item $item is unchecked"; return 1; } ;;
+      *) say "MVP item $item: $result"; return 1 ;;
+    esac
+  done < <(grep -E '^- ' "$report")
+  ((passes > 0)) || { say 'the MVP report has no passing item'; return 1; }
+  say "staging passed for ${1:0:12} ($passes MVP items)"
+}
+
+# The snapshot runs inside the api container with node:sqlite (Node 24), next to the database on the volume.
+snapshot_script='import { mkdirSync } from "node:fs"; import { backup, DatabaseSync } from "node:sqlite";
+const dir = process.env.OGM_DATA_DIR; const out = `${dir}/snapshots/pre-deploy-${process.argv[2]}.sqlite3`;
+mkdirSync(`${dir}/snapshots`, { recursive: true, mode: 0o700 });
+const db = new DatabaseSync(`${dir}/ogm.sqlite3`, { readOnly: true }); await backup(db, out); db.close();
+const check = new DatabaseSync(out, { readOnly: true }).prepare("PRAGMA integrity_check").get();
+if (check.integrity_check !== "ok") { console.error("snapshot failed integrity_check"); process.exit(1); }
+console.log(out);'
+
+report_usage() {
+  load_token
+  local month
+  month=$(rw usage --json 2> /dev/null | node -e '
+    let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => {
+      // ponytail: the JSON shape is unverified; the first number under a cost-like key wins.
+      const find = (v) => { if (!v || typeof v !== "object") return undefined;
+        for (const [k, x] of Object.entries(v)) if (/cost|total|usage/i.test(k) && typeof x === "number") return x;
+        for (const x of Object.values(v)) { const r = find(x); if (r !== undefined) return r; } };
+      try { const n = find(JSON.parse(text)); if (n !== undefined) process.stdout.write(`$${n.toFixed(2)}`); } catch {}
+    });')
+  printf 'railway usage this month: %s\n' "${month:-unavailable}"
+  printf 'railway prod: %s\n' "$(cat "$state/deployed" 2> /dev/null || echo 'never deployed')"
+  finish 0
+}
+
+[[ $# -ge 1 ]] || usage
+[[ $1 == usage && $# -eq 1 ]] && report_usage
+sha=$1
+dry_run=0
+[[ $# -eq 2 && $2 == --dry-run ]] && dry_run=1
+[[ $# -eq 1 || $dry_run == 1 ]] || usage
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+
+mkdir -p "$state" || finish 65
+exec 9> "$state/.lock"
+flock -n 9 || { say 'another deploy is running'; finish 3; }
+((dry_run)) || load_token
+for name in OGM_RAILWAY_API_ORIGIN OGM_RAILWAY_ROOMS_ORIGIN OGM_RAILWAY_SMOKE_ROOM_ID; do
+  [[ -n $(value "$env_dir/railway.env" "$name") ]] || { say "set $name in $env_dir/railway.env"; finish 65; }
+done
+api=$(value "$env_dir/railway.env" OGM_RAILWAY_API_SERVICE)
+rooms=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_SERVICE)
+services=("${api:-api}" "${rooms:-rooms}")
+last=$(cat "$state/deployed" 2> /dev/null || true)
+if [[ $last == "$sha" ]]; then
+  say "${sha:0:12} is already live on Railway"
+  finish 0
+fi
+if grep -Fxq -- "$sha" "$state/failed" 2> /dev/null; then
+  say "${sha:0:12} failed on Railway before; delete its line in $state/failed to retry"
+  finish 3
+fi
+
+git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
+git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "${sha:0:12} is not on origin/main"; finish 3; }
+# Prod only moves forward on its own: an older SHA would run old code past its migrations. Code rollback is step 6.
+if [[ -n $last && -z ${OGM_RAILWAY_ALLOW_OLDER:-} ]] && git -C "$repo" merge-base --is-ancestor "$sha" "$last" 2> /dev/null; then
+  say "${sha:0:12} is older than the live ${last:0:12}; set OGM_RAILWAY_ALLOW_OLDER=1 to deploy it by hand"
+  finish 3
+fi
+staged "$sha" || finish 3
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-railway-deploy.XXXXXX") || finish 1
+trap 'git -C "$repo" worktree remove --force "$work/src" > /dev/null 2>&1; rm -rf -- "$work"' EXIT
+git -C "$repo" worktree add --quiet --detach "$work/src" "$sha" || { say 'could not check out the SHA'; finish 1; }
+
+# No earlier prod SHA (the first deploy, or lost state) counts as carrying a migration.
+migrations='(no earlier prod SHA)'
+if [[ -n $last ]]; then
+  migrations=$(git -C "$work/src" diff --name-only --diff-filter=A "$last" "$sha" -- packages/db/migrations) ||
+    migrations='(diff against the last prod SHA failed)'
+fi
+migrations=${migrations//$'\n'/ }
+if ((dry_run)); then
+  [[ -n $migrations ]] && say "[dry-run] would snapshot the api database: $migrations"
+  for service in "${services[@]}"; do say "[dry-run] would note the current $service deployment, then: railway up --service $service --ci"; done
+  say '[dry-run] would smoke-check prod and roll back on a red check'
+  finish 0
+fi
+
+if [[ -n $migrations ]]; then
+  say "migrations: $migrations"
+  encoded=$(printf '%s' "$snapshot_script" | base64 -w0)
+  if ! snapshot=$(rw ssh --service "${services[0]}" -- sh -c "echo $encoded | base64 -d > /tmp/ogm-snapshot.mjs && node /tmp/ogm-snapshot.mjs ${sha:0:12}" 2>&1); then
+    say "snapshot failed; nothing deployed: ${snapshot##*$'\n'}"
+    finish 1
+  fi
+  snapshot=${snapshot##*$'\n'}
+  [[ $snapshot == */snapshots/pre-deploy-${sha:0:12}.sqlite3 ]] ||
+    { say "snapshot did not report its file; nothing deployed: $snapshot"; finish 1; }
+  say "snapshot: $snapshot (restore it with ogm-db restore if a rollback needs the old schema)"
+fi
+
+declare -A previous=()
+deployed=()
+for service in "${services[@]}"; do
+  previous[$service]=$(last_success "$service")
+  say "$service: current deployment ${previous[$service]:-none}"
+  # Only the very first deploy may go out with nothing to roll back to.
+  if [[ -z ${previous[$service]} && -n $last ]]; then
+    say "$service: no earlier deployment found to roll back to; nothing deployed"
+    finish 2
+  fi
+done
+up_started=$SECONDS
+for service in "${services[@]}"; do
+  deployed+=("$service")
+  if ! (cd -- "$work/src" && RAILWAY_TOKEN=$token timeout "${OGM_RAILWAY_UP_TIMEOUT_SEC:-1800}" "$railway_bin" up --service "$service" --ci --message "main ${sha:0:12}"); then
+    say "$service: railway up failed"
+    printf '%s\n' "$sha" >> "$state/failed"
+    rollback && finish 1
+    finish 2
+  fi
+  say "$service: deployed ${sha:0:12}"
+done
+
+if ! smoke; then
+  printf '%s\n' "$sha" >> "$state/failed"
+  rollback && finish 1
+  finish 2
+fi
+printf '%s\n' "$sha" > "$state/deployed"
+printf '%s %s\n' "$(date -u +%FT%TZ)" "$sha" >> "$state/history"
+say "${sha:0:12} is live on Railway"
+finish 0

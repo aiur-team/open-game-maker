@@ -666,6 +666,20 @@
       "when": 1797791269848,
       "tag": "20261220182749_draft_turn_charges",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "6",
+      "when": 1797819079151,
+      "tag": "20261221021119_new_game_backgrounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1797828867428,
+      "tag": "20261221045427_game_promotions",
+      "breakpoints": true
     }
   ]
 }

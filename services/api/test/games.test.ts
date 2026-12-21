@@ -80,7 +80,6 @@ describe('games routes', () => {
     seedUsers(deps);
     deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
     const requestId = '47500000-0000-4000-8000-000000000010';
-    const first = await deps.blobStore.put(Buffer.from('first logo'), 'image/png');
     const second = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
     deps.db
       .insert(schema.newGameLogoRequests)
@@ -135,13 +134,13 @@ describe('games routes', () => {
     expect(await (await get('/api/v1/games')).json()).toMatchObject({ games: [pendingMedia] });
     deps.db
       .update(schema.newGameLogoRequests)
-      .set({ status: 'ready', generated: { hashes: [first.hash, second.hash], source: 'mock-broker/codex-cli' } })
+      .set({ status: 'ready', generated: { hashes: [second.hash], source: 'mock-broker/codex-cli' } })
       .where(eq(schema.newGameLogoRequests.id, requestId))
       .run();
     const chosen = await app.request(detail, {
       method: 'PATCH',
       headers: { ...asUser(creator.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ logo: { requestId, index: 1 } }),
+      body: JSON.stringify({ logo: { requestId, index: 0 } }),
     });
     expect(chosen.status).toBe(200);
     const baked = await (await get(detail)).json();
@@ -1159,7 +1158,7 @@ describe('games routes', () => {
       deps.registry.creationRetryDelaysMs = [0, 0];
       const { app } = await makeApp(deps);
       const response = await createGame(app);
-      expect(timeout).toHaveBeenCalledWith(20_000);
+      expect(timeout).toHaveBeenCalledWith(180_000);
       expect(response.status).toBe(502);
       expect(await response.json()).toEqual({
         error: 'repo_provisioning_failed',

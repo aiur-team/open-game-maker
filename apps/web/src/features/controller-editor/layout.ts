@@ -1,21 +1,18 @@
+import { controlKey } from '@gm/host';
+import type { ControllerLayout, ControlKey, ControlPlace } from '@ogm/contracts/browser';
+
 /** A control on the stage: `stick:<action>` for a stick or D-pad, `button:<action>` for a button. */
-export type ControlId = `stick:${string}` | `button:${string}`;
-export type Offset = { x: number; y: number };
-/** How the editor changes a control's look: its size in percent and its move from the host's place, in CSS px. */
-export type Adjust = { size: number; offset: Offset };
-export const DEFAULT_ADJUST: Adjust = { size: 100, offset: { x: 0, y: 0 } };
+export type ControlId = ControlKey;
+export type Shape = 'portrait' | 'landscape';
 
-export function controlId(element: HTMLElement): ControlId | undefined {
-  if (element.dataset.stick) return `stick:${element.dataset.stick}`;
-  if (element.dataset.action) return `button:${element.dataset.action}`;
-  return undefined;
-}
+export const shapeOf = (frame: { width: number; height: number }): Shape =>
+  frame.width > frame.height ? 'landscape' : 'portrait';
 
-/** The host overlay's controls, keyed by id, as it drew them in `layer`. */
+/** The host overlay's controls, keyed by id (the host's own key, so places match), as it drew them in `layer`. */
 export function controlElements(layer: HTMLElement): Map<ControlId, HTMLElement> {
   const found = new Map<ControlId, HTMLElement>();
   for (const element of layer.querySelectorAll<HTMLElement>('[data-stick], [data-action]')) {
-    const id = controlId(element);
+    const id = controlKey(element);
     if (id && !found.has(id)) found.set(id, element);
   }
   return found;
@@ -31,9 +28,29 @@ export function controlAt(controls: Map<ControlId, HTMLElement>, x: number, y: n
   return hit;
 }
 
-/** Apply the editor's size and move on top of the host's own placement. */
-export function applyAdjust(element: HTMLElement, adjust: Adjust): void {
-  element.style.scale = adjust.size === 100 ? '' : String(adjust.size / 100);
-  element.style.translate =
-    adjust.offset.x || adjust.offset.y ? `${Math.round(adjust.offset.x)}px ${Math.round(adjust.offset.y)}px` : '';
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Where a control's centre sits now, as fractions of the layer, which is how a layout places it. */
+export function centreOf(layer: HTMLElement, element: HTMLElement): { x: number; y: number } {
+  const frame = layer.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  return {
+    x: clamp((box.left + box.width / 2 - frame.left) / frame.width),
+    y: clamp((box.top + box.height / 2 - frame.top) / frame.height),
+  };
+}
+
+/** The point moved by a client-pixel step, kept on the screen. */
+export function moveBy(from: { x: number; y: number }, dx: number, dy: number, layer: DOMRect) {
+  return { x: clamp(from.x + dx / layer.width), y: clamp(from.y + dy / layer.height) };
+}
+
+/** The layout with one control placed in one orientation; the other orientation keeps its own places. */
+export function placeIn(
+  layout: ControllerLayout | undefined,
+  shape: Shape,
+  id: ControlId,
+  place: ControlPlace,
+): ControllerLayout {
+  return { ...layout, version: 1, [shape]: { ...layout?.[shape], [id]: place } };
 }

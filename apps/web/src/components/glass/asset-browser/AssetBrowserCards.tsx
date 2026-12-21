@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform, LicenceBadge } from '../Catalogue';
+import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
@@ -242,7 +242,6 @@ export function BrowserAssetCard({
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} />
-            {item.license && item.license !== 'In-game' && <LicenceBadge kind={item.license} />}
             {item.ours && <span className="asset-browser-ours">Ours</span>}
             {!review && <BrowserMarker item={item} selected={selected} />}
           </>

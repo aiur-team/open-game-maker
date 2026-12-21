@@ -13,13 +13,6 @@ const quarantine = [
   ],
   [
     'desktop',
-    'app-switch-pause.spec.ts',
-    'a tab reloaded in the background comes back paused where the player left it',
-    3351,
-  ],
-  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3352],
-  [
-    'desktop',
     'room-play-system.spec.ts',
     'a play-only guest can ready and start a published room from a shell invite',
     'flake ticket pending',

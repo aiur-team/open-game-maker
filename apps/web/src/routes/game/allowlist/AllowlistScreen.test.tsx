@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -94,7 +94,11 @@ it('opens Add links in All assets and stages IDs on the canonical main branch be
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
   visit();
   fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  const vote = screen.getByRole('dialog', { name: '1 selected' });
+  fireEvent.click(within(vote).getByRole('button', { name: 'Thumbs down' }));
+  fireEvent.click(within(vote).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const persisted = [
     '/api/v1/games/game/assets/allowlist/dislikes',
     expect.objectContaining({

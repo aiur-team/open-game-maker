@@ -2,8 +2,8 @@
   --logo-top: max(16px, var(--safe-t));
   --logo-bottom: max(26px, var(--safe-b));
   display: grid;
-  grid-template-rows: 68px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-rows: 68px auto minmax(0, 1fr);
+  gap: 12px;
   height: calc(100svh - var(--logo-top) - var(--logo-bottom));
   min-height: 420px;
   margin-inline: clamp(-2px, calc(var(--safe-l) - 16px), 0px) clamp(-2px, calc(var(--safe-r) - 16px), 0px);
@@ -25,6 +25,50 @@
 .new-logo-heading h1 {
   margin: 0;
   font: 700 calc(24px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-display);
+  /* NgLogo's .h1 (ux-canvas glass.css). */
+  letter-spacing: 0.005em;
+}
+
+/* NgLogo's .glows (ux-canvas glass.css .glows, .wide .glows): the board's own glow strengths, behind the step. */
+.new-logo-step {
+  isolation: isolate;
+  /* NgLogo's .rim --rim-grad (ux-canvas glass.css), the ring on its panes, orbs and buttons. */
+  --ogm-component-rim: var(--board-rim);
+}
+
+/* NgLogo's .top::before (ux-canvas glass.css): the softened scrim behind the top bar, edge to edge. */
+.new-logo-head {
+  position: relative;
+  isolation: isolate;
+}
+
+.new-logo-head.ogm-pinned-nav::before {
+  inset: 0 calc(-1 * max(14px, var(--safe-r))) 0 calc(-1 * max(14px, var(--safe-l)));
+}
+
+/* The board's top bar has no title shadow. */
+.new-logo-head.ogm-pinned-nav h1 {
+  text-shadow: none;
+}
+
+.new-logo-step > .canvas-glow-backdrop {
+  z-index: -1;
+}
+
+.new-logo-step > .canvas-glow-backdrop span:nth-child(1) {
+  background: var(--access-art-43);
+}
+
+.new-logo-step > .canvas-glow-backdrop span:nth-child(2) {
+  background: var(--access-art-44);
+}
+
+.new-logo-step > .canvas-glow-backdrop span:nth-child(3) {
+  background: var(--access-art-45);
+}
+
+.new-logo-step > .canvas-glow-backdrop span:nth-child(4) {
+  background: var(--access-art-46);
 }
 
 .new-logo-back {
@@ -56,20 +100,55 @@
   gap: 12px;
 }
 
+/* Kevin, 2026-12-20: Logo, then Background, each its own conversation. */
+.new-logo-tabs {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Header, tabs, then the open tab's image and chat; nothing else in the step takes a row. */
+.new-logo-step > .new-logo-head {
+  grid-row: 1;
+}
+
+.new-logo-step > .new-logo-layout {
+  grid-row: 3;
+}
+
+.new-logo-layout[hidden] {
+  display: none;
+}
+
+/* NgLogo's .lg-history and .lg-thread: the conversation, newest at the bottom. */
 .new-logo-history {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  margin-bottom: 10px;
+  justify-content: safe flex-end;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .new-logo-thread {
   display: flex;
   flex-direction: column;
-  margin-top: auto;
   gap: 10px;
+}
+
+.new-logo-attachment {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* NgLogo's .lg-a: the agent's answer is the new image as a small thumbnail. */
+.new-logo-response {
+  width: min(84%, 220px);
+  padding: 8px;
 }
 
 .new-logo-message {
@@ -77,59 +156,60 @@
   flex-direction: column;
   gap: 8px;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .new-logo-message > button {
   align-self: start;
 }
 
-.new-logo-font-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.new-logo-draft-fonts {
-  grid-column: 2;
-  display: flex;
-  align-items: start;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.new-logo-response {
-  width: 84%;
-  padding: 8px;
-}
-
-.new-logo-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.new-logo-compose {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: 8px;
-}
-
-.new-logo-fonts {
-  grid-column: 1;
-  width: 52px;
-  height: 52px;
+.new-logo-actions {
+  margin-top: 2px;
 }
 
 .new-logo-composer {
-  grid-column: 2;
   min-width: 0;
 }
 
-.new-logo-actions,
-.new-logo-font-actions {
+/* NgLogo's composer card is a .cbox.pane: the plain glass fill, no gloss. */
+.new-logo-composer aiur-composer {
+  --aiur-composer-bg: var(--ogm-glass-fill);
+}
+
+/* Kevin, 2026-12-20: the standard chat composer: text, attach image, mic and the up-arrow send (no two-way voice). */
+.new-logo-composer aiur-composer::part(voice),
+.new-logo-composer [slot='asset-send'] {
+  display: none;
+}
+
+/* NgLogo's composer buttons are the board's .rim .orb.sm: gloss over the orb fill, a rim ring and the orb shadow. */
+.new-logo-composer aiur-composer::part(attach),
+.new-logo-composer aiur-composer::part(mic) {
+  position: relative;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
+  border-color: transparent;
+}
+
+.new-logo-composer aiur-composer::part(attach)::after,
+.new-logo-composer aiur-composer::part(mic)::after {
+  position: absolute;
+  inset: -1px;
+  padding: var(--ogm-component-rim-width);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  mask-composite: exclude;
+}
+
+.new-logo-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -143,26 +223,16 @@
   flex: 1;
 }
 
-.new-logo-font-dialog.ogm-glass-sheet {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: min(calc(100% - 32px), 360px);
-  max-height: calc(100% - 32px);
-  padding: 20px;
-  gap: 12px;
-}
-
-.new-logo-font-dialog form {
-  display: grid;
-  gap: 12px;
+/* NgLogo's Next is .cat .gb.acc: a flat accent fill (its background shorthand drops the rim gloss). */
+.new-logo-actions > .ogm-logo-advance {
+  color: var(--catalogue-on-blue);
+  background: var(--ogm-action-color);
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
   .new-logo-step {
     --logo-bottom: max(14px, var(--safe-b));
-    grid-template-rows: 50px minmax(0, 1fr);
+    grid-template-rows: 50px auto minmax(0, 1fr);
     gap: 10px;
     min-height: 260px;
     margin-top: 2px;
@@ -180,32 +250,37 @@
   }
 
   .new-logo-controls {
-    grid-template-columns: minmax(0, 1fr) 64px;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 8px;
   }
 
   .new-logo-history {
     grid-column: 1 / -1;
-    margin-bottom: 0;
   }
 
   .new-logo-actions {
     align-self: end;
+    margin-top: 0;
+  }
+
+  .new-logo-step > .canvas-glow-backdrop span {
+    width: 330px;
   }
 
   .new-logo-actions > * {
     height: 52px;
   }
 
-  .new-logo-actions > .ogm-logo-skip {
-    display: none;
+  /* Skip stays beside the arrow, as in portrait (Executor 2026-12-20). */
+  .new-logo-actions > .ogm-logo-advance {
+    flex: none;
+    width: 64px;
   }
 }
 
 @media (min-width: 960px) and (min-height: 541px) {
   .new-logo-step {
-    grid-template-rows: 80px minmax(0, 700px);
     gap: 24px;
   }
 
@@ -225,10 +300,6 @@
 
   .new-logo-controls {
     gap: 14px;
-  }
-
-  .new-logo-history {
-    margin-bottom: 0;
   }
 
   .new-logo-actions {

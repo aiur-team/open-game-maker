@@ -1,20 +1,24 @@
 /** Runs one at a time; a call made meanwhile runs it once more afterwards, so the last word is never missed. */
 export function latestWins(run: () => Promise<void>): () => Promise<void> {
-  let running = false;
+  let running: Promise<void> | undefined;
   let again = false;
-  return async () => {
+  return () => {
     if (running) {
       again = true;
-      return;
+      return running;
     }
-    running = true;
-    try {
+    running = (async () => {
       do {
         again = false;
-        await run();
+        try {
+          await run();
+        } catch (error) {
+          if (!again) throw error;
+        }
       } while (again);
-    } finally {
-      running = false;
-    }
+    })().finally(() => {
+      running = undefined;
+    });
+    return running;
   };
 }

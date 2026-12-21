@@ -2,7 +2,7 @@ import { stageTextPaths, type MediaStager } from './media.ts';
 
 /** Stage allowed local evidence and preserve links to remotely hosted media. */
 export function textMedia(
-  stager: MediaStager,
+  stager: Pick<MediaStager, 'stage'>,
   invalidAudio: string[],
 ): (text: string) => ReturnType<typeof stageTextPaths> {
   return (text) => {

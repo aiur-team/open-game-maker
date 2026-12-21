@@ -99,6 +99,8 @@ source card through intake before extracting from the new bytes. Retagging prese
 
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 
+Drive Maps images are indexed per variation, including gridded and gridless versions. A local Qwen3-VL-2B pass tags each distinct look once, validates every field, retries incomplete or repeated answers, and records why any field is empty. CLIP is an explicitly labelled fallback when Qwen cannot complete a look. The checkpoint retains the exact source and preview hashes, model, tags and retry evidence for resuming the run. Search terms include the measured and judged map features, descriptions and look tags.
+
 Rows are gated on rights at build time: a map needs `vision-input` or `derive-layout`, and a tileset needs `in-game`. Joining or retrieving a graph still requires `derive-layout`. A map without a graph shows `-` for unknown counts. Specs whose `tags.computed` disagree with their graph are reported and left out.
 
 The file is derived data: delete it and `gm maps index` rebuilds it from the cards. `gm packs index` refreshes it too. **Rights are checked when the index is built**, so re-run one of those commands after confirming a licence or changing a card's rights; until then the old rows stay served.
@@ -319,6 +321,8 @@ sublicensing and AI training on the fonts or graphics containing them. Consult t
 Every archive is checked for absolute and `..` paths before it is extracted. KayKit glTF/GLB cards and previews can be generated with `preprocess_kaykit.py`, and every 3D pack (including FBX-only Synty packs) is carded by `preprocess_3d.py`; the general importer below handles other supported library formats.
 
 `@ogm/intake` polls the queue every 30 seconds. It records failed integrity checks as `blocked`, skips duplicate drop-id/MD5 sets, and runs the safe importer for valid drops. A Kenney drop is auto-confirmed only when its normalized `License.txt` exactly matches the SHA-256 whitelist in the licence table; vendor or CC0 keywords do not grant rights. Unknown licences remain `awaiting-license` and invisible to game search until a named human confirms them. The service status is `~/.local/state/ogm/intake/status.json`; it never moves or deletes quarantine or Drive files.
+
+The `Maps` folder is handled by a separate intake loop so long model jobs do not delay ordinary pack intake. It keeps map originals and previews private, stores the collection under `inspiration/vtt-maps/`, verifies downloaded bytes, and runs the local tagger followed by `gm maps index`. A tagged map remains `awaiting-license` with `vision-input` permission only. Completed tag checkpoints are reused on later Drive revisions. Check the map loop's `maps-status.json` beside the ordinary status file and its `maps-tagged.json` receipt in the quarantine folder for progress.
 
 Import a local directory or archive directly:
 

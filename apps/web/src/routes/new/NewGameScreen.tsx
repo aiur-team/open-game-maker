@@ -12,12 +12,11 @@ import {
   GlassBoardButton,
   GlassButton,
   GlassPickCapacity,
-  GlassTag,
   type AssetBrowserItem,
 } from '../../components/glass';
 import type { AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import { newGameAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
-import { ScopeChat } from '../../features/scope-chat';
+import { WizardScopeSession } from '../../features/scope-chat';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
 import { AdjustSummary } from './AdjustSummary';
 import { emptyAdjustSelection } from './adjust-selection';
@@ -27,12 +26,13 @@ import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
 import { adjustStyleChoices, initialVisualPath, lookThumbnail, styleChoices, useCatalog } from './catalog';
 import { NewGameActions, NewGameFrame } from './NewGameFrame';
-import { useNewGameLogo } from './new-game-logo';
+import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
-import { saveSoundDislikes } from './sound-review';
+import { saveSoundDislikes, soundReviewNotes, updatedSoundRatings } from './sound-review';
 import { StyleStep } from './StyleStep';
 import { GenreFooter } from './GenreFooter';
+import { TalkStep, talkScopeChoices } from './TalkStep';
 import {
   STEP_ORDER,
   STATIC_STEPS,
@@ -120,13 +120,9 @@ export function NewGameScreen({
       ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
       : undefined;
   const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
-  const vibe = choiceLabels('vibe', choices.vibe)[0] ?? choices.vibe?.other;
-  const logoLook = {
-    lookId: choices.family?.picks[0],
-    vibe: [choices.family?.other, vibe].filter(Boolean).join(', ').slice(0, 200) || undefined,
-  };
   const titleSuggestion = suggestedGameTitle(choices);
-  const logo = useNewGameLogo(step === 'logo' && visible, titleSuggestion, logoLook);
+  const logoLook = newGameLogoLook(choices, assetPicks);
+  const logo = useNewGameImages(step === 'logo' && visible, titleSuggestion, logoLook);
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
   const suggestedBy = STATIC_STEPS.genre.options.find(
@@ -166,10 +162,10 @@ export function NewGameScreen({
   }) => {
     retainDraft();
     let gameId: string;
-    const title = scope.title;
+    const { title, revision: draftRevision } = scope;
     const logoSelection = await logo.finishSelection(title);
     try {
-      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId });
+      gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId, draftRevision });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {
@@ -268,16 +264,21 @@ export function NewGameScreen({
     else go(STEP_ORDER[stepIndex - 1]!);
   };
 
+  const soundNotes = soundReviewNotes(soundRatings);
+  const activeScopeChoices =
+    step === 'talk' ? talkScopeChoices(choices, camera, fonts, logo.confirmed?.title, soundNotes) : undefined;
+
   if (step === 'logo') {
     return (
-      <LogoStep
-        model={logo}
-        visible={visible}
-        step={stepIndex + 1}
-        total={STEP_ORDER.length}
-        onBack={back}
-        onContinue={() => go('talk')}
-      />
+      <WizardScopeSession>
+        <LogoStep
+          model={logo}
+          step={stepIndex + 1}
+          total={STEP_ORDER.length}
+          onBack={back}
+          onContinue={() => go('talk')}
+        />
+      </WizardScopeSession>
     );
   }
 
@@ -289,18 +290,10 @@ export function NewGameScreen({
   const count = selected ? selected.picks.length + (selected.other ? 1 : 0) : 0;
   const genre = step === 'genre';
   const genreFull = genre && count >= STATIC_STEPS.genre.max;
-  const soundNotes = soundReviewNotes(soundRatings);
   const otherMaxLength = current ? customScopeAnswerLimit(choices, current.key, soundNotes) : undefined;
   const rateSound = (items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string) => {
     if (soundReviewSnapshot.current) return false;
-    const updated = { ...soundRatings };
-    const at = new Date().toISOString();
-    for (const { id, name, image } of items) {
-      const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
-      const text = note === undefined ? updated[id]?.note : note;
-      if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
-      else delete updated[id];
-    }
+    const updated = updatedSoundRatings(soundRatings, items, vote, note);
     if ([scopeChoicesFrom(choices).other, ...soundReviewNotes(updated)].filter(Boolean).join('\n').length > 2000)
       return false;
     for (const { id, packId } of items) if (packId) soundPacks.current.set(id, packId);
@@ -325,14 +318,16 @@ export function NewGameScreen({
   if (step === 'fonts') {
     const subtitle = [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ');
     return (
-      <FontsStep
-        {...{ step: stepIndex + 1, total: 11, onBack: back, onSkip: skip, onNext: next }}
-        title={titleSuggestion}
-        subtitle={subtitle || 'Your game'}
-        background={lookThumbnail([selectedFamily, ...families])}
-        value={fonts}
-        onChange={setFonts}
-      />
+      <WizardScopeSession>
+        <FontsStep
+          {...{ step: stepIndex + 1, total: 11, onBack: back, onSkip: skip, onNext: next }}
+          title={titleSuggestion}
+          subtitle={subtitle || 'Your game'}
+          background={lookThumbnail([selectedFamily, ...families])}
+          value={fonts}
+          onChange={setFonts}
+        />
+      </WizardScopeSession>
     );
   }
   const title =
@@ -345,7 +340,7 @@ export function NewGameScreen({
     current?.title ??
     '';
 
-  return (
+  const frame = (
     <NewGameFrame
       step={step}
       index={stepIndex}
@@ -394,12 +389,9 @@ export function NewGameScreen({
         {step === 'talk' ? (
           <TalkStep
             choices={choices}
-            fonts={fonts}
+            scopeChoices={activeScopeChoices}
             lookLabel={lookLabel}
-            camera={camera}
             canAnswerCommands={canAnswerCommands}
-            title={logo.confirmed?.title}
-            soundNotes={soundNotes}
             onFinish={finish}
             onSession={(sessionId) => {
               testState.sessionId = sessionId;
@@ -546,17 +538,7 @@ export function NewGameScreen({
       </div>
     </NewGameFrame>
   );
-}
-
-function soundReviewNotes(ratings: SoundRatings): string[] {
-  const tracksByNote = new Map<string, string[]>();
-  for (const { id, name, note } of Object.values(ratings)) {
-    if (!note) continue;
-    const names = tracksByNote.get(note) ?? [];
-    names.push(`${name} [${id}]`);
-    tracksByNote.set(note, names);
-  }
-  return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
+  return <WizardScopeSession choices={activeScopeChoices}>{frame}</WizardScopeSession>;
 }
 
 function validStep(value: string | null): StepKey {
@@ -574,61 +556,4 @@ function stepDefinition(step: keyof typeof STATIC_STEPS | 'family'): StepDefinit
     };
   }
   return STATIC_STEPS[step];
-}
-
-function TalkStep({
-  choices,
-  fonts,
-  lookLabel,
-  camera,
-  canAnswerCommands,
-  title,
-  soundNotes,
-  onFinish,
-  onSession,
-}: {
-  choices: NewGameChoices;
-  fonts: NonNullable<ScopeChoices['fonts']>;
-  lookLabel?: string;
-  camera?: string;
-  canAnswerCommands: boolean;
-  title?: string;
-  soundNotes: readonly string[];
-  onFinish(input: {
-    gameId: string;
-    sessionId: string;
-    scope: AgreedScope;
-    attempt: number;
-    start: 'now' | 'at_reset';
-    retainDraft(): void;
-  }): Promise<AdmissionResult>;
-  onSession(sessionId: string): void;
-}) {
-  const rows = (Object.keys(choices) as ChoiceKey[]).flatMap((key) => {
-    const choice = choices[key];
-    const labels = key === 'family' && lookLabel ? [lookLabel] : choiceLabels(key, choice);
-    if (choice?.other) labels.push(`“${choice.other}”`);
-    return labels.length > 0 ? [{ key, labels }] : [];
-  });
-  const scopeChoices = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined, title);
-  const context = [scopeChoices.other, ...soundNotes].filter(Boolean).join('\n');
-  if (context.length > 2000) {
-    return <p role="alert">Go back and shorten your custom answers to fit everything in the brief.</p>;
-  }
-  return (
-    <>
-      {rows.length > 0 ? (
-        <div className="talk-picks" role="group" aria-label="Your picks">
-          {rows.flatMap((row) => row.labels.map((label) => <GlassTag key={`${row.key}-${label}`}>{label}</GlassTag>))}
-        </div>
-      ) : null}
-      <ScopeChat
-        gameId="new-draft"
-        choices={{ ...scopeChoices, ...(context && { other: context }) }}
-        canAnswerCommands={canAnswerCommands}
-        onFinish={onFinish}
-        onSession={onSession}
-      />
-    </>
-  );
 }

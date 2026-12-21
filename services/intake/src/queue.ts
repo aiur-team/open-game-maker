@@ -18,7 +18,7 @@ export type DriveManifest = {
   revision?: number;
   downloaded_at?: string;
   files_root?: string;
-  files: Array<{ path: string; md5?: string; previous_quarantine?: string; downloaded?: boolean }>;
+  files: Array<{ path: string; drive_id?: string; md5?: string; previous_quarantine?: string; downloaded?: boolean }>;
   license_files?: string[];
   integrity_ok: boolean;
   problems?: string[];
@@ -31,7 +31,20 @@ export type OpenEntry = {
   manifestPath: string;
   intakePath: string;
   fingerprint: string;
+  maps: boolean;
 };
+
+export type IntakeMode = 'all' | 'packs' | 'maps';
+
+export function coveredBy(entry: OpenEntry, later: OpenEntry): boolean {
+  if (!entry.maps || !later.maps || entry.entry.drop_id !== later.entry.drop_id || !later.manifest.integrity_ok)
+    return false;
+  if ((later.manifest.revision ?? 0) <= (entry.manifest.revision ?? 0)) return false;
+  // A newer verified revision also supersedes earlier bytes of the same Drive file.
+  const identity = ({ drive_id, path, md5 }: DriveManifest['files'][number]) => drive_id ?? `${path}:${md5 ?? ''}`;
+  const downloaded = new Set(later.manifest.files.filter((file) => file.md5).map(identity));
+  return entry.manifest.files.every((file) => file.md5 && downloaded.has(identity(file)));
+}
 
 function inside(root: string, path: string): boolean {
   const fromRoot = relative(root, path);
@@ -47,8 +60,8 @@ export function resolveInboxPath(inbox: string, value: string): string {
   return path;
 }
 
-function fingerprint(manifest: DriveManifest): string {
-  const md5s = manifest.files.map(({ md5 }) => md5 ?? '').sort();
+function fingerprint(manifest: DriveManifest, maps: boolean): string {
+  const md5s = manifest.files.map(({ md5, path }) => (maps ? `${path}:${md5 ?? ''}` : (md5 ?? ''))).sort();
   return createHash('sha256')
     .update(`${manifest.drop_id}\n${md5s.join('\n')}`)
     .digest('hex');
@@ -64,7 +77,10 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-export async function openQueue(assetsRoot: string): Promise<{ open: OpenEntry[]; problems: string[] }> {
+export async function openQueue(
+  assetsRoot: string,
+  mode: IntakeMode = 'all',
+): Promise<{ open: OpenEntry[]; problems: string[] }> {
   const inbox = join(resolve(assetsRoot), 'inbox');
   const queuePath = join(inbox, 'queue.jsonl');
   let contents: string;
@@ -83,13 +99,17 @@ export async function openQueue(assetsRoot: string): Promise<{ open: OpenEntry[]
     if (!line) continue;
     try {
       const entry = JSON.parse(line) as QueueEntry;
+      const maps = entry.name === 'Maps';
+      if ((mode === 'packs' && maps) || (mode === 'maps' && !maps)) continue;
       const manifestPath = resolveInboxPath(inbox, entry.manifest);
-      const intakePath = join(dirname(manifestPath), 'intake.json');
+      // Legacy Maps receipts predate automatic tagging. A separate receipt lets
+      // those revisions be picked up once while preserving their intake history.
+      const intakePath = join(dirname(manifestPath), maps ? 'maps-tagged.json' : 'intake.json');
       if (await exists(intakePath)) continue;
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as DriveManifest;
       if (manifest.drop_id !== entry.drop_id)
         throw new Error(`manifest drop id does not match queue entry ${entry.drop_id}`);
-      open.push({ entry, manifest, manifestPath, intakePath, fingerprint: fingerprint(manifest) });
+      open.push({ entry, manifest, manifestPath, intakePath, fingerprint: fingerprint(manifest, maps), maps });
     } catch (error) {
       problems.push(`queue line ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
     }

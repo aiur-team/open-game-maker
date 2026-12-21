@@ -107,6 +107,7 @@ export function matchRow(row: LayoutRow, q: RowQuery): { hard: boolean; score: n
     row.title,
     row.source_file,
     row.source_folder,
+    ...(row.search_text ?? []),
   ].filter((value): value is string => typeof value === 'string');
   let score = [q.rooms, q.loops, q.secrets, q.levels, q.size].filter((term) => term !== undefined).length;
   score += q.places.length + q.scales.length + q.grids.length + q.flows.length + q.features.length;
@@ -141,6 +142,7 @@ export function layoutLine(row: LayoutRow): string {
     ...(row.resource === 'map' && (row.thumbnail || row.source_folder || row.source_file)
       ? [row.thumbnail ?? '-', row.source_folder ?? '-', row.source_file ?? '-']
       : []),
+    ...(row.tagger ? [row.tagger] : []),
   ]
     .map((value) =>
       Array.from(value, (character) => {

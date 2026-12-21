@@ -4,28 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { blenderWithNumpy } from './blender-opt-in.js';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
-const probe = spawnSync(
-  'blender',
-  [
-    '--background',
-    '--factory-startup',
-    '--python-use-system-env',
-    '--python-exit-code',
-    '1',
-    '--python-expr',
-    'import numpy',
-  ],
-  { encoding: 'utf8', timeout: 180_000 },
-);
-const unavailable =
-  (probe.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' ||
-  /No module named ['"]numpy['"]/.test(probe.stderr ?? '');
-if (probe.status !== 0 && !unavailable)
-  throw new Error(`Blender probe failed: ${probe.error?.message ?? probe.stderr}`);
+const available = blenderWithNumpy();
 
-it.skipIf(unavailable)(
+it.skipIf(!available)(
   'bakes two distinct UV layers into the correct mesh coordinates (requires Blender and NumPy)',
   () => {
     const root = mkdtempSync(join(tmpdir(), 'gm-unity-bake-'));

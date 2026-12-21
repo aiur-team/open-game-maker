@@ -155,3 +155,78 @@ so it is not a complete count of uncarded review rounds.
 
 Run focused checks with `pnpm --filter @ogm/review-page test` and
 `pnpm --filter @ogm/review-page typecheck`.
+
+## Host review discovery for OGM
+
+`ogm-review-cards.timer` runs `ogm-host.ts` every minute, independently of the review-page session. The host setup
+installs the timer alongside the existing publish and held-review timers. The service starts when
+`~/.config/ogm/review-cards.json` exists. It uses GitHub's `agent:human-review` labels, trusted recent PR evidence and
+existing relay folders. It refreshes labels every tick and reuses successful details for unchanged issues for up to four minutes. It writes a complete `card.json` plus its media into the configured cards directory in one
+rename. A repeated scan preserves the card's content ID, including after an answer. A new review-label entry is a
+new round. QA-only and Executor rounds are excluded.
+
+Create the private config with mode `0600`. Use absolute host paths and the same `cardsDir` as `OGM_REVIEW_CARDS_DIR`
+in `api.env` once the OGM relay card source is deployed (#3441). The signed-in GitHub CLI must be able to read all
+configured repositories. Example:
+
+```json
+{
+  "sources": [
+    {
+      "key": "games",
+      "repository": "<owner>/<games-repo>",
+      "checkout": "<absolute-games-checkout>",
+      "trustedAuthors": ["<trusted-worker-login>"]
+    },
+    {
+      "key": "core",
+      "repository": "<owner>/<core-repo>",
+      "checkout": "<absolute-core-checkout>",
+      "trustedAuthors": ["<trusted-worker-login>"]
+    }
+  ],
+  "cardsDir": "<assets-local>/review/pr-looks",
+  "mediaRoots": ["<assets-local>/review"],
+  "attention": "<absolute-attention-log>",
+  "playGate": {
+    "command": "<absolute-gm-path>",
+    "origins": ["https://<app-host>"],
+    "storageState": "<private-qa-storage-state>",
+    "liveStorageState": "<private-authorized-live-storage-state>"
+  },
+  "playLinks": {
+    "ticket-games-123": { "round": "456", "url": "https://<app-host>/g/<gameId>/play?scenario=<name>" }
+  },
+  "publication": {
+    "origin": "https://<app-api-host>",
+    "sessionFile": "<private-owner-storage-state>",
+    "database": "<absolute-OGM-database-file>"
+  }
+}
+```
+
+The fallback uses the latest trusted PR's prototype review text when present and its images when available. Existing
+worker cards are preserved. Live Play checks use the configured phone gate, with two bounded workers and a per-tick
+budget, and pin the reviewed generation. A Play link for a merged PR requires a current-release/scenario receipt, supplied in `playLinks` with the
+GitHub review-label event ID (`gh api repos/<owner>/<repo>/issues/<ticket>/events`). Update the map after confirming
+that the PR's change and scenario are in the current release and the exact URL passes the iPhone check. A missing
+proof keeps gameplay rounds pending; a visual round with available media can be reviewed. An absent or unreadable
+card keeps its round in the audit and the next scan retries discovery.
+
+Until #3472 and #3247 are deployed, omit `publication` to stage cards without claiming app publication. Once deployed,
+provide an authorized instance owner's private Playwright storage state (mode `0600`) and the API database path.
+The audit uses the same authenticated GET as the app's Reviews list, verifies expected fallback media and Play links, and reads the durable answer keys from the
+local database in read-only mode. It reports unavailable if that listing is incomplete or the session expires.
+The app's recent-card cap and expiry apply to actual visibility, so an eligible round hidden by them counts as missing.
+
+By default the service writes `~/.local/state/ogm/review-cards/ogm-uncarded-reviews.json`. Set `state` to override
+this directory. `ogm-status --check` reports app-visible uncarded rounds, or an unavailable/stale audit. A count of
+zero has a `zeroSince` timestamp which resets after a missing round, a failed observation or a gap over ten minutes.
+
+On the review host after deployment, run `ops/bin/ogm-host-setup.sh`, then check
+`systemctl --user status ogm-review-cards.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer` and
+`journalctl --user -u ogm-review-cards.service`. A one-shot manual check is `systemctl --user start ogm-review-cards.service`.
+Confirm a new eligible ticket lacking a worker card appears in the owner's Reviews and ticket conversation within ten
+minutes, test the Play link and media, and verify the same card stays handled after answering. After at least 24 hours
+of uninterrupted zero missing rounds, post the current audit timestamp, count and `zeroSince` on #2880. If the audit
+reports unavailable, repair the session or app configuration before starting the evidence window again.

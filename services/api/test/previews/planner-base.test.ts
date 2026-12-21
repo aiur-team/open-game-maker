@@ -40,9 +40,11 @@ it('accepts only the clean pushed planner checkpoint containing a valid inventor
       return new Response(JSON.stringify(body), { status: 200 });
     });
     const verify = plannerBaseVerifier('fixture-token', fetcher as typeof fetch);
+    expect(await verify('owner/game', dir, 'castle', { branch: 'aiur/42', sha }, [], false)).toBe(true);
+    expect(retained).toBe(false);
     expect(await verify('owner/game', dir, 'castle', { branch: 'aiur/42', sha }, [])).toBe(true);
     expect(retained).toBe(true);
-    expect(await verify('owner/game', dir, 'castle', { branch: 'aiur/42', sha }, ['missing'])).toBe(false);
+    expect(await verify('owner/game', dir, 'castle', { branch: 'aiur/42', sha }, ['missing'], false)).toBe(false);
     const question = {
       id: 'D-01',
       area: 'World',

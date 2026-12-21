@@ -133,9 +133,11 @@ function Page() {
           </div>
         )),
       )}
-      {/* The verdict row inside the review screen's own structure, whose rules reach its buttons. */}
+      {/* The verdict row inside the review screen's own structure, whose rules reach its buttons. Its padded body is
+          taller than a plain cell, so the cell is tall: a button hanging out of its cell is measured with its
+          neighbour's drawing (#3049: four more catalogue icons put the cast button's sparkle under the thumb). */}
       {['review-deck-undo', 'review-deck-thumb'].map((className) => (
-        <div className="cell review-screen" key={className}>
+        <div className="cell tall review-screen" key={className}>
           <div className="review-screen-body">
             <div className="review-deck">
               <div className="review-deck-actions">

@@ -179,6 +179,7 @@ export default new Hono<ApiBindings>()
     return c.json({
       games: listNewQaGames(deps.db, deps.config),
       instanceRepo: `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
+      plannerChildrenParked: true,
     });
   })
   .get('/new-games/:id', (c) => {

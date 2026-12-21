@@ -1,7 +1,13 @@
-import { GlassAssetChip, GlassChatMessage, GlassComposerCost } from '../../../../components/glass';
+import {
+  GlassAssetChip,
+  GlassButton,
+  GlassChatMessage,
+  GlassComposerCost,
+  GlassTag,
+} from '../../../../components/glass';
 import { CHAT_STEP_ENTRY } from '../canvas-catalogue';
 import { VOICE_LIVE_ENTRY } from '../voice-catalogue';
-import { lib, type Collection } from './shared';
+import { lib, Row, type Collection } from './shared';
 
 export const CHAT_COLLECTION: Collection = {
   id: 'chat',
@@ -24,6 +30,33 @@ export const CHAT_COLLECTION: Collection = {
           <GlassChatMessage tone="self" failed>
             Add a second door
           </GlassChatMessage>
+        </div>
+      ),
+    },
+    {
+      id: 'glass-talk-board',
+      name: 'New Game Talk',
+      status: 'use',
+      rule: 'The New Game interview uses the approved board’s glossy bubbles, dark choice tags and gold short replies in an ogm-talk-board container.',
+      importLine: lib('GlassChatMessage', 'GlassTag', 'GlassButton'),
+      exports: [],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-chat ogm-talk-board">
+          <Row>
+            <GlassTag>Adventure</GlassTag>
+            <GlassTag>Cozy</GlassTag>
+          </Row>
+          <GlassChatMessage tone="self">A forest bakery with night-time battles.</GlassChatMessage>
+          <GlassChatMessage tone="agent">Is the fighting real-time or turn-based?</GlassChatMessage>
+          <Row>
+            <GlassButton className="qr" tone="glassy" accent="create" size="sm">
+              Real-time
+            </GlassButton>
+            <GlassButton className="qr" tone="glassy" accent="create" size="sm">
+              Turn-based
+            </GlassButton>
+          </Row>
         </div>
       ),
     },
@@ -57,11 +90,17 @@ export const CHAT_COLLECTION: Collection = {
       id: 'glass-asset-chip',
       name: 'GlassAssetChip',
       status: 'use',
-      rule: 'A removable asset tag in a chat draft. The thumbnail stays local to the composer.',
+      rule: 'A removable asset tag in a chat draft, with its thumb and note when reviewed. The thumbnail stays local to the composer.',
       importLine: lib('GlassAssetChip'),
       exports: ['GlassAssetChip'],
       material: 'glass',
-      demo: () => <GlassAssetChip label="Pine tree" onRemove={() => undefined} />,
+      demo: () => (
+        <>
+          <GlassAssetChip label="Pine tree" onRemove={() => undefined} />
+          <GlassAssetChip label="Oak" review="want" onRemove={() => undefined} />
+          <GlassAssetChip label="Birch" review="avoid" note="Too pale" onRemove={() => undefined} />
+        </>
+      ),
     },
   ],
 };

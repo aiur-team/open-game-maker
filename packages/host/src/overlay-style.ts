@@ -49,6 +49,29 @@ export function styleHostButton(button: HTMLButtonElement, label: string, surfac
   });
 }
 
+/** The count drawn on a button's corner (potions left); the caller sets its text. */
+export function createBadge(document: Document, rim: string, ink: string): HTMLElement {
+  const badge = document.createElement('span');
+  badge.setAttribute('aria-hidden', 'true');
+  badge.dataset.badge = '';
+  Object.assign(badge.style, {
+    position: 'absolute',
+    top: '-4px',
+    right: '-4px',
+    boxSizing: 'border-box',
+    minWidth: '20px',
+    height: '20px',
+    padding: '0 5px',
+    borderRadius: '10px',
+    background: rim,
+    color: ink,
+    font: '600 12px/20px system-ui, sans-serif',
+    textAlign: 'center',
+    pointerEvents: 'none',
+  });
+  return badge;
+}
+
 export function applyLayout(controls: HTMLElement[], layout: string): void {
   for (const control of controls) control.style.visibility = layout === 'menu' ? 'hidden' : '';
 }

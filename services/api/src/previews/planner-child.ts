@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
-import type { PlannerBase } from './planner-base.js';
+import { plannerCheckpointBranch, type PlannerBase } from './planner-base.js';
 import { HttpError } from '../app/errors.js';
 import { admit } from '../jobs/admission.js';
 import { accountRoleForUser } from '../accounts/actor.js';
@@ -20,6 +20,26 @@ const Child = z
     plan: JobPlan,
   })
   .strict();
+
+/** Verify the pushed inventory before admitting a child; QA needs no retained ref because it never builds. */
+export async function admitVerifiedPlannerChild(
+  deps: AppDeps,
+  parentId: string,
+  raw: unknown,
+  checkpoint: { repo: string; workspace: string; slug: string; base: PlannerBase; testGame: boolean },
+) {
+  const { repo, workspace, slug, base, testGame } = checkpoint;
+  const decisions = typeof raw === 'object' && raw !== null && 'decisions' in raw ? raw.decisions : undefined;
+  if (
+    !deps.registry.plannerBaseVerifier ||
+    !(await deps.registry.plannerBaseVerifier(repo, workspace, slug, base, decisions, !testGame))
+  )
+    throw new HttpError(409, 'invalid_planner_base');
+  return admitPlannerChild(deps, parentId, raw, {
+    ...base,
+    branch: testGame ? base.branch : plannerCheckpointBranch(base.sha),
+  });
+}
 
 /** Submit one child through normal job admission and budget accounting, with an atomic per-game limit. */
 export async function admitPlannerChild(deps: AppDeps, parentId: string, raw: unknown, base: PlannerBase) {
@@ -99,9 +119,15 @@ export function plannerChildStatus(deps: AppDeps, parentId: string, key: string)
     .get();
   if (!child) throw new HttpError(404, 'planner_child_not_found');
   const ticket = deps.db
-    .select({ todoAt: schema.jobTickets.todoAt })
+    .select({ todoAt: schema.jobTickets.todoAt, filedAt: schema.jobTickets.filedAt })
     .from(schema.jobTickets)
     .where(eq(schema.jobTickets.jobId, child.id))
     .get();
-  return { jobId: child.id, state: child.state, issueNumber: child.aiurIssueNumber, todoAt: ticket?.todoAt ?? null };
+  return {
+    jobId: child.id,
+    state: child.state,
+    issueNumber: child.aiurIssueNumber,
+    todoAt: ticket?.todoAt ?? null,
+    filedAt: ticket?.filedAt ?? null,
+  };
 }
