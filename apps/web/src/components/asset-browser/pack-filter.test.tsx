@@ -147,3 +147,15 @@ it('keeps the view choice in the rail below the pixel level, and off the phone r
   fireEvent.click(within(views[0]!).getByRole('button', { name: 'Side' }));
   await waitFor(() => expect(requests).toContainEqual(expect.objectContaining({ path: ssi, view: 'side' })));
 });
+
+it('still lists every pack, and the way back, once tabletop assets narrow the view to one', async () => {
+  serve([asset('sir', 'knights'), asset('sand', 'tiles')], { tabletop: true });
+  browse(ssi);
+  await screen.findByRole('button', { name: 'sir' });
+  const rail = within(screen.getByRole('complementary', { name: 'Asset filters' }));
+  fireEvent.click(rail.getByRole('checkbox', { name: 'Tabletop assets' }));
+  expect(await screen.findByText('1 asset')).toBeVisible();
+  expect(await rail.findByRole('checkbox', { name: 'SSI Knights' })).toBeVisible();
+  fireEvent.click(rail.getByRole('checkbox', { name: 'Tabletop assets' }));
+  expect(await screen.findByRole('button', { name: 'sir' })).toBeVisible();
+});

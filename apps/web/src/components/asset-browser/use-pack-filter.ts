@@ -39,11 +39,13 @@ export function usePackFilter({
   packTitle,
 }: Context): AssetBrowserPackFilter | undefined {
   const client = useQueryClient();
-  const unfiltered = { ...browse, packs: undefined };
+  const tagged = tag === tabletop;
+  // The choices themselves must not shrink as they are picked, or a pick could not be undone.
+  const unfiltered = { ...browse, packs: undefined, tag: tagged ? undefined : browse.tag };
   const available = useQuery({
     queryKey: ['asset-browser-packs', user, gameId, unfiltered],
     queryFn: ({ signal }) => browserPage({ ...unfiltered, facetsOnly: true }, undefined, signal),
-    enabled: enabled && packs.length > 0,
+    enabled: enabled && (tagged || packs.length > 0),
     staleTime: 30_000,
     retry: false,
   });
@@ -76,9 +78,8 @@ export function usePackFilter({
   const title = (id: string) => packTitle(id) ?? id;
   const ids = Object.keys(counts).sort((a, b) => title(a).localeCompare(title(b)));
   for (const id of packs) if (!ids.includes(id)) ids.push(id);
-  if (!browse.path.length || !ids.length) return undefined;
-  const tagged = tag === tabletop;
-  const withTag = ids.length > 1 && (tagged || !!first?.tags?.[tabletop]);
+  if (!browse.path.length || !(tagged || ids.length)) return undefined;
+  const withTag = tagged || (ids.length > 1 && !!first?.tags?.[tabletop]);
   const shorten = browse.path.includes('smallscaleint');
   const total = first?.categories.length
     ? first.categories.reduce((sum, { count }) => sum + count, 0)
