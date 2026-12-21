@@ -207,14 +207,17 @@ export function ControllerDesignMock({ inputs }: { inputs: GameManifest['inputs'
         role="application"
         aria-label="Controller preview: drop presets here, tap a control to edit it, drag to move it"
       >
-        {design.controls.length === 0 && <p className="ogm-design-empty">Drag a control here</p>}
         {design.controls.map(
           (item) =>
             item.float &&
             item.zone && (
-              <span key={`zone-${item.id}`} className="ogm-design-zone" style={zoneStyle(item.zone)}>
-                Floats here
-              </span>
+              <span
+                key={`zone-${item.id}`}
+                role="img"
+                aria-label="Floating area"
+                className="ogm-design-zone"
+                style={zoneStyle(item.zone)}
+              />
             ),
         )}
         {draft && <span className="ogm-design-zone" data-draft style={zoneStyle(draft)} />}

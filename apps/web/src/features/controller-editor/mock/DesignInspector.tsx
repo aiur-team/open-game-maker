@@ -95,8 +95,13 @@ export function DesignInspector({
       {stick && control.float && (
         <GlassRow className="ogm-controller-row">
           <span>Area</span>
-          <GlassButton size="sm" pressed={marking} onClick={onMarkArea}>
-            {marking ? 'Drag on the preview' : control.zone ? 'Mark again' : 'Mark area'}
+          <GlassButton
+            size="sm"
+            pressed={marking}
+            aria-label={marking ? 'Marking: drag out the area on the preview' : undefined}
+            onClick={onMarkArea}
+          >
+            {marking ? 'Marking' : control.zone ? 'Mark again' : 'Mark area'}
           </GlassButton>
         </GlassRow>
       )}

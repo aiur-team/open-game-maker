@@ -55,17 +55,6 @@
   cursor: crosshair;
 }
 
-.ogm-design-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  margin: 0;
-  place-items: center;
-  color: var(--ogm-ink-muted);
-  font-family: var(--ogm-font-display);
-  pointer-events: none;
-}
-
 .ogm-design-control {
   position: absolute;
   display: grid;
@@ -151,14 +140,8 @@
 
 .ogm-design-zone {
   position: absolute;
-  display: grid;
-  padding-block-start: var(--ogm-space-1);
-  place-items: start center;
-  font-size: calc(13px * var(--ogm-text-scale, 1));
   border: 2px dashed var(--ogm-role-focus);
   border-radius: var(--ogm-radius-md);
-  color: var(--ogm-role-focus);
-  font-family: var(--ogm-font-display);
   pointer-events: none;
 }
 
