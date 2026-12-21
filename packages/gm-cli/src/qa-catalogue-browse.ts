@@ -114,6 +114,8 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
           return (
             input?.cursor === cursor &&
             !input?.facetsOnly &&
+            // The filter's own pack pictures ask for the same path and pack.
+            !(input && 'includeWaveforms' in input) &&
             JSON.stringify(input?.path) === JSON.stringify(path) &&
             (!packs || JSON.stringify(input?.packs) === JSON.stringify(packs))
           );
@@ -153,13 +155,11 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   const before = await cards.evaluateAll(visibleAssetCount);
   const filter = page.getByRole('button', { name: /^Filter by pack/ });
   await filter.tap({ timeout });
-  const packs = page.getByRole('group', { name: 'Packs', exact: true });
-  const filtered = await browse(
-    lowPolyPath,
-    () => packs.getByRole('button', { name: goblin, pressed: false }).tap({ timeout }),
-    { packs: [goblinId] },
-  );
-  await packs.getByRole('button', { name: goblin, pressed: true }).waitFor({ timeout });
+  const sheet = page.getByRole('dialog', { name: 'Filter by pack' });
+  await sheet.getByRole('checkbox', { name: goblin }).check({ timeout });
+  const apply = sheet.getByRole('button', { name: 'Apply filters' });
+  const filtered = await browse(lowPolyPath, () => apply.tap({ timeout }), { packs: [goblinId] });
+  await sheet.waitFor({ state: 'hidden', timeout });
   const [goblinCategory] = filtered.categories;
   if (
     filtered.categories.length !== 1 ||

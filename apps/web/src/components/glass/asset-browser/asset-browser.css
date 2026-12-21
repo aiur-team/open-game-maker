@@ -652,7 +652,7 @@
 @container (min-width: 650px) {
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 234px minmax(0, 1fr);
     grid-template-rows: 44px minmax(0, 1fr);
   }
   .asset-browser-results:has(.asset-browser-audio-rail) > .asset-browser-column {
@@ -672,40 +672,35 @@
     grid-column: 1;
     grid-row: 2;
     gap: 14px;
-    width: 220px;
+    width: 234px;
     padding: 2px 0 72px 14px;
     flex: none;
     overflow-y: auto;
     scrollbar-width: none;
   }
+  .asset-browser-audio-rail .ogm-glass-segmented {
+    gap: 2px;
+    padding: 2px;
+  }
+  .asset-browser-audio-rail .ogm-glass-segmented > button {
+    height: 38px;
+    font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  }
   .asset-browser-audio-rail .ogm-glass-segmented > button[aria-pressed='true'] {
     color: var(--ogm-ink-dark);
     background: var(--ogm-role-working);
   }
-  .asset-browser-audio-packs {
-    display: flex;
-    flex-direction: column;
-  }
-  .asset-browser-audio-packs .ogm-glass-checkbox > span {
-    flex: 1;
-    min-width: 0;
-  }
-  .asset-browser-audio-pack-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .asset-browser-audio-pack-label > span:first-child {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
   .asset-browser-audio-rail .asset-browser-facets {
     display: flex;
     flex-wrap: wrap;
+    gap: 6px;
     padding: 0;
+  }
+  .asset-browser-audio-rail .asset-browser-facets > svg {
+    display: none;
+  }
+  .asset-browser-audio-rail .asset-browser-facets .ogm-glass-button {
+    min-height: 34px;
   }
   .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-tools,
   .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-column > .asset-browser-facets {

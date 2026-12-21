@@ -24,6 +24,7 @@ import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type 
 import { useLocalReviews } from './local-reviews';
 import { browserCategory, startingAssets } from './browser-categories';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
+import { usePackFilter } from './use-pack-filter';
 
 export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId' | 'categoryPath'> & {
   kind?: AssetBrowserVote;
@@ -240,13 +241,6 @@ export function AssetBrowser({
     staleTime: 300_000,
     retry: false,
   });
-  const availablePacks = useQuery({
-    queryKey: ['asset-browser-packs', user, game?.id, { ...browseInput, packs: undefined }],
-    queryFn: ({ signal }) => browserPage({ ...browseInput, packs: undefined, facetsOnly: true }, undefined, signal),
-    enabled: enabled && packs.length > 0,
-    staleTime: 30_000,
-    retry: false,
-  });
   const parentPath = path.slice(0, -1);
   const parentInput = { path: parentPath, kinds, use: browseInput.use, allowed: browseInput.allowed };
   const siblings = useQuery({
@@ -360,6 +354,18 @@ export function AssetBrowser({
   const first = result.data?.pages[0];
   const packMetadata = new Map(packList.data?.packs.map((pack) => [pack.id, pack]));
   const packTitle = (id: string) => packMetadata.get(id)?.title;
+  const packFilter = usePackFilter({
+    user,
+    gameId: game?.id,
+    browse: browseInput,
+    first,
+    enabled,
+    packs,
+    onPacksChange: setPacks,
+    tag,
+    onTagChange: setTag,
+    packTitle,
+  });
   const applyDraftReview = (items: readonly AssetBrowserItem[], kind?: AssetBrowserVote | null, note?: string) => {
     if (onSoundRate?.(items, kind, note) === false) return false;
     const rated = new Set(items.map(({ id }) => id));
@@ -575,46 +581,12 @@ export function AssetBrowser({
       setSelectingAlbum(undefined);
     }
   }
-  const packCounts = availablePacks.data?.packs ?? first?.packs ?? {};
-  const packOptions = Object.keys(packCounts).sort((a, b) => (packTitle(a) ?? a).localeCompare(packTitle(b) ?? b));
-  for (const id of packs) if (!packOptions.includes(id)) packOptions.push(id);
-  const packFacet: AssetBrowserFacet | undefined =
-    path.length && packOptions.length
-      ? {
-          label: 'Packs',
-          options: [
-            ...packOptions.map((id) => ({
-              id,
-              label: packTitle(id) ?? id,
-              count: packCounts[id],
-              selected: packs.includes(id),
-              onClick: () =>
-                setPacks((current) =>
-                  current.includes(id)
-                    ? current.filter((pack) => pack !== id)
-                    : current.length < 50
-                      ? [...current, id]
-                      : current,
-                ),
-            })),
-            ...(packOptions.length > 1 && (first?.tags?.['use:tabletop'] || tag === 'use:tabletop')
-              ? [
-                  {
-                    id: 'use:tabletop',
-                    label: 'Tabletop assets',
-                    selected: tag === 'use:tabletop',
-                    onClick: () => setTag((current) => (current === 'use:tabletop' ? undefined : 'use:tabletop')),
-                  },
-                ]
-              : []),
-          ],
-        }
-      : undefined;
   const viewFacet: AssetBrowserFacet | undefined =
-    path[0] === 'visual' && path[1] === 'pixel' && path.length === 2
+    path[0] === 'visual' && path[1] === 'pixel'
       ? {
           label: 'View',
           icon: 'view',
+          railOnly: path.length > 2,
           options: views.map(([id, label]) => ({
             id,
             label,
@@ -729,7 +701,9 @@ export function AssetBrowser({
         </p>
       )}
       {rating.isError && <p role="alert">Could not update the game assets. Try again.</p>}
-      {result.isSuccess && !categories.length && !assets.size && <p>No assets found.</p>}
+      {result.isSuccess && !categories.length && !assets.size && packFilter?.resultCount !== 0 && (
+        <p>No assets found.</p>
+      )}
     </>
   );
   return (
@@ -808,7 +782,7 @@ export function AssetBrowser({
           ? { label: labels.get(parentPath.at(-1) ?? '') ?? 'Categories', options: siblingOptions }
           : undefined
       }
-      packs={packFacet}
+      packs={packFilter}
       facet={viewFacet}
       sort={path.length ? { value: sort, onCycle: () => setSort(sorts[sort]), onChange: setSort } : undefined}
       selected={selected}
