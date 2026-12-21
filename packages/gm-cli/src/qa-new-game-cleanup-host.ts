@@ -8,8 +8,15 @@ import { closeQaCreationPull } from './qa-new-game-creation-pull.js';
 import { createQaFolderGit, type GitHubRequest } from './qa-new-game-folder-github.js';
 import { removeQaFolder } from './qa-new-game-folder.js';
 import { closeQaParent } from './qa-new-game-github.js';
-import { assertNoQaIssues, assertQaJobTickets, closeQaScopeIssue, qaScopePaths } from './qa-new-game-issues.js';
+import {
+  assertNoQaIssues,
+  assertQaJobTickets,
+  closeQaScopeIssue,
+  closeQaPlanIssue,
+  qaScopePaths,
+} from './qa-new-game-issues.js';
 import { closeQaScopePulls } from './qa-new-game-open-pulls.js';
+import { closeQaPlannerBranches } from './qa-new-game-planner-branches.js';
 import { assertQaFolderOwnership } from './qa-new-game-ownership.js';
 import { verifyUnprovisionedQaGame } from './qa-new-game-unprovisioned.js';
 import type { QaCleanupServices } from './qa-new-game-cleanup.js';
@@ -67,12 +74,13 @@ export function hostQaCleanup(
     },
     closeParent: (job, game, issue) => closeQaParent(repo, job, game, issue, request),
     closeScopeIssue: (job, issue) => closeQaScopeIssue(repo, job, issue, request),
+    closePlanIssue: (slug, parent, ticket, planner) => closeQaPlanIssue(repo, slug, parent, ticket, planner, request),
     async closeCreationPull(folder) {
       const id = unprovisioned.get(folder);
       if (id) await verifyUnprovisionedQaGame(repo, folder, id, gitFor(folder), request, terminalCreate!);
       else await closeQaCreationPull(repo, folder, request);
     },
-    async closeScopePulls(folder, issues) {
+    async closeScopePulls(folder, issues, planners) {
       scopePaths = await qaScopePaths(repo, issues, request);
       const recovered = unprovisioned.has(folder) ? null : await gitFor(folder).recover?.();
       await closeQaScopePulls(
@@ -81,8 +89,10 @@ export function hostQaCleanup(
         issues,
         request,
         recovered && !recovered.merged ? { number: recovered.pull, head: recovered.head } : undefined,
+        planners,
       );
     },
+    closePlannerBranches: (folder, planners, bases) => closeQaPlannerBranches(repo, folder, planners, bases, request),
     noOpenIssues: (slug) => assertNoQaIssues(repo, slug, request),
     async removeFolder(folder) {
       await removeQaFolder(folder, gitFor(folder), unprovisioned.has(folder), scopePaths);

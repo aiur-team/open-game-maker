@@ -6,31 +6,6 @@ import { readQaManifest, saveQaManifest } from '../src/qa-new-game-manifest.js';
 import { runNewGameQa } from '../src/qa-new-game-run.js';
 
 describe('New Game QA recovery', () => {
-  it('runs both captures even when an old QA row needs reconciliation', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'new-game-qa-'));
-    try {
-      const capture = vi.fn(async () => [
-        { viewport: '390x844', ok: true, failures: [], stills: [], mp4: null },
-        { viewport: '844x390', ok: true, failures: [], stills: [], mp4: null },
-      ]);
-      const result = await runNewGameQa(
-        { out: dir, repo: 'example/games', run: 'run-1', legacyIds: ['g_old'] },
-        {
-          inventory: async () => ['g_old'],
-          cleanup: async () => {
-            throw new Error('needs reconciliation');
-          },
-          capture,
-        },
-      );
-      expect(capture).toHaveBeenCalledOnce();
-      expect(result.failures.join(' ')).toContain('needs reconciliation');
-      expect(result.ok).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it('resumes when row deletion succeeded after the external cleanup checkpoint', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'new-game-qa-'));
     try {
@@ -98,7 +73,7 @@ describe('New Game QA recovery', () => {
     }
   });
 
-  it('reconciles explicitly identified legacy games from an interrupted run', async () => {
+  it('refuses to clean an unidentified game from an interrupted run', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'new-game-qa-'));
     try {
       await saveQaManifest(join(dir, 'state.json'), {
@@ -109,20 +84,19 @@ describe('New Game QA recovery', () => {
         games: [],
         complete: false,
       });
-      let games = ['g_old'];
-      const cleanup = vi.fn(async () => {
-        games = [];
-      });
+      const cleanup = vi.fn();
+      const capture = vi.fn();
       const result = await runNewGameQa(
-        { out: dir, repo: 'example/games', run: 'run-2', legacyIds: ['g_old'] },
+        { out: dir, repo: 'example/games', run: 'run-2' },
         {
-          inventory: async () => games,
+          inventory: async () => ['g_old'],
           cleanup,
-          capture: async () => [],
+          capture,
         },
       );
-      expect(cleanup).toHaveBeenCalledWith('g_old', 'legacy-g_old', expect.any(Function));
-      expect(result.failures).not.toContain(expect.stringContaining('unidentified'));
+      expect(result.failures.join(' ')).toContain('unidentified QA games');
+      expect(cleanup).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

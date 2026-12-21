@@ -20,7 +20,7 @@ function validateRepo(repo: string) {
 export async function assertQaJobTickets(
   repo: string,
   jobId: string,
-  expected: { key: string; issue: number }[],
+  expected: { key: string; issue: number; sig?: string }[],
   request: GitHubRequest,
 ) {
   validateRepo(repo);
@@ -28,7 +28,10 @@ export async function assertQaJobTickets(
     !/^j_[A-Za-z0-9_-]+$/u.test(jobId) ||
     expected.some(
       (ticket) =>
-        !['scope', 'new-game'].includes(ticket.key) || !Number.isSafeInteger(ticket.issue) || ticket.issue < 1,
+        !/^[A-Za-z0-9_-]{1,60}$/u.test(ticket.key) ||
+        !Number.isSafeInteger(ticket.issue) ||
+        ticket.issue < 1 ||
+        (ticket.sig !== undefined && !/^[a-f0-9]{64}$/u.test(ticket.sig)),
     )
   )
     throw new Error('invalid QA job checkpoint');
@@ -46,12 +49,71 @@ export async function assertQaJobTickets(
     )
       throw new Error('invalid QA job issue');
     const ticket = expected.find((item) => item.issue === issue.number);
-    if (!ticket || !issue.body.includes(`<!-- gm-job:${jobId} gm-ticket:${ticket.key} gm-sig:`))
+    if (!ticket) throw new Error('QA job issue does not match its checkpoint');
+    const marker = `<!-- gm-job:${jobId} gm-ticket:${ticket.key} gm-sig:${ticket.sig ?? ''}`;
+    if (
+      ticket.sig
+        ? !issue.body.includes(`${marker} -->`) && !issue.body.includes(`${marker} gm-scope:`)
+        : !issue.body.includes(marker)
+    )
       throw new Error('QA job issue does not match its checkpoint');
     return issue.number;
   });
   if (found.length !== expected.length || new Set(found).size !== found.length)
     throw new Error('QA job issue checkpoint does not match GitHub');
+}
+
+export type QaPlanTicket = { jobId: string; key: string; issue: number; sig?: string };
+
+/** Only the checkpointed plan issue or its exact parked child may be closed. */
+export async function closeQaPlanIssue(
+  repo: string,
+  slug: string,
+  parent: number,
+  ticket: QaPlanTicket,
+  planner: boolean,
+  request: GitHubRequest,
+) {
+  validateRepo(repo);
+  const { jobId, key, issue: number, sig } = ticket;
+  if (
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug) ||
+    !Number.isSafeInteger(parent) ||
+    parent < 1 ||
+    !/^j_[A-Za-z0-9_-]+$/u.test(jobId) ||
+    !/^[A-Za-z0-9_-]{1,60}$/u.test(key) ||
+    (planner && key !== 'new-game-plan') ||
+    !Number.isSafeInteger(number) ||
+    number < 1 ||
+    !/^[a-f0-9]{64}$/u.test(sig ?? '')
+  )
+    throw new Error('invalid QA plan ticket');
+  const path = `/repos/${repo}/issues/${number}`;
+  const issue = object(await request('GET', path));
+  const names = labels(issue.labels);
+  const lines = typeof issue.body === 'string' ? issue.body.split('\n').map((line) => line.trim()) : [];
+  const expected = planner
+    ? names.includes('role:game-design') &&
+      lines.includes(`Game: ${slug}`) &&
+      lines.includes(`Private context reference: ${jobId}`) &&
+      lines.includes(`Plan the New Game request in #${parent} using gm-new-game in automated tester planning mode.`)
+    : names.includes('ogm:planner-child') &&
+      names.includes('agent:parked') &&
+      !names.some((name) => /:(todo|queued|in-progress|ci-wait|human-review|merging|rework)$/u.test(name)) &&
+      lines.includes(`Refs #${parent}`);
+  if (
+    issue.number !== number ||
+    'pull_request' in issue ||
+    !['open', 'closed'].includes(String(issue.state)) ||
+    !names.includes(`feature:gm-${jobId}`) ||
+    !names.includes(`game:${slug}`) ||
+    !expected ||
+    !lines.includes(`<!-- gm-job:${jobId} gm-ticket:${key} gm-sig:${sig} -->`)
+  )
+    throw new Error('plan issue does not match the QA job');
+  if (issue.state === 'open') await request('PATCH', path, { state: 'closed' });
+  const check = object(await request('GET', path));
+  if (check.number !== number || check.state !== 'closed') throw new Error('QA plan issue closure was not verified');
 }
 
 /** Close only the one scope issue identified by the QA job, after the caller has stopped that job. */
