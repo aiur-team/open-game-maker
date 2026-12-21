@@ -28,6 +28,7 @@ export {
 } from './GlassChrome';
 export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
+export { GlassChatSheet } from './GlassChatSheet';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
 export { GlassComposerCost } from './GlassComposerCost';

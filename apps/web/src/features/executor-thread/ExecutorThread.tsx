@@ -4,11 +4,12 @@ import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorComma
 
 import {
   GlassChatMessage,
-  GlassDialog,
+  GlassChoice,
+  GlassChatSheet,
   GlassOrb,
   GlassPane,
   GlassPictureChoice,
-  GlassPinnedNav,
+  GlassStatus,
 } from '../../components/glass';
 import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { Conversation } from '../build-chat/Conversation';
@@ -31,7 +32,6 @@ import {
   type ThreadMessage,
 } from './thread';
 import '../build-chat/command-card.css';
-import '../build-chat/conversation-modal.css';
 import './executor-thread.css';
 import { Icon } from '../../components/Icon';
 
@@ -44,12 +44,14 @@ export function ExecutorThread({
   context,
   commands,
   onOpenCommand,
+  onOpenActivity,
 }: {
   creatorId: string;
   title: string;
   context: ThreadContext;
   commands: readonly CreatorCommand[];
   onOpenCommand(command: CreatorCommand): void;
+  onOpenActivity?(): void;
 }) {
   const open = useThreadStore((state) => state.open);
   const journal = useThreadStore((state) => state.journal);
@@ -173,23 +175,35 @@ export function ExecutorThread({
     consumePoint(pointed);
   };
 
+  const waiting = messages.some((message) => message.local === 'sending' || message.delivery === 'queued');
   return (
-    <GlassDialog
-      backdropClassName="job-conversation-backdrop executor-thread-backdrop"
+    <GlassChatSheet
+      backdropClassName="executor-thread-backdrop"
       title={title}
-      className="conversation-dialog executor-thread"
+      className="executor-thread"
       onClose={closeThread}
-      renderHeading={(heading, id) => (
-        <GlassPinnedNav className="conversation-dialog-head">
-          <h2 id={id}>{heading}</h2>
-        </GlassPinnedNav>
-      )}
+      onOpenActivity={onOpenActivity}
+      meta={
+        (commands.length > 0 || waiting || context.game_id) && (
+          <>
+            {commands.length > 0 ? (
+              <GlassStatus className="pill" tone="you">
+                Needs you
+              </GlassStatus>
+            ) : waiting ? (
+              <GlassStatus className="pill" tone="wait">
+                Queued
+              </GlassStatus>
+            ) : null}
+            {context.game_id && <span className="sub">Executor</span>}
+          </>
+        )
+      }
     >
-      <GlassOrb className="conversation-dialog-close" size="sm" aria-label="Close" onClick={closeThread}>
-        <Icon name="close" />
-      </GlassOrb>
       <section className="build-chat-chat" aria-label="Executor">
         <Conversation
+          logClassName="build-chat-messages thread chat-thread"
+          footerClassName="chat-foot"
           beforeComposer={
             pointed ? (
               <GlassPane className="executor-thread-pointed">
@@ -214,6 +228,7 @@ export function ExecutorThread({
           }
           composer={{
             jobId: 'executor-thread',
+            placeholder: 'Ask for a change',
             assetDraftKey: executorAssetDraftKey,
             assetGame: context.game_id ? { id: context.game_id, name: title } : undefined,
             taggedMessageLimit: MAX_THREAD_TEXT,
@@ -233,7 +248,7 @@ export function ExecutorThread({
           ))}
         </Conversation>
       </section>
-    </GlassDialog>
+    </GlassChatSheet>
   );
 }
 
@@ -312,32 +327,52 @@ function Picture({ media }: { media: ThreadMedia }) {
 function CommandCard({ command, onOpen }: { command: CreatorCommand; onOpen(): void }) {
   const titleId = `executor-thread-command-${command.decision_id}`;
   return (
-    <article className="build-chat-row command command-open" aria-labelledby={titleId}>
-      <strong id={titleId}>{command.summary ?? command.title}</strong>
-      <div className="build-chat-options">
-        {command.options.map((option) => (
-          <GlassPictureChoice
-            key={option.id}
-            label={option.label}
-            onClick={onOpen}
-            media={
-              option.media && option.media.kind !== 'audio' ? (
-                option.media.kind === 'video' ? (
-                  <video
-                    muted
-                    playsInline
-                    preload="metadata"
-                    poster={apiResourceUrl(option.media.poster)}
-                    {...apiMediaProps(option.media.url)}
-                  />
-                ) : (
-                  <img alt="" {...apiMediaProps(option.media.url)} />
-                )
-              ) : undefined
-            }
-          />
-        ))}
+    <GlassChatMessage
+      tone="agent"
+      className="build-chat-row chat-pick-card msg a"
+      role="article"
+      aria-labelledby={titleId}
+    >
+      <div id={titleId}>{command.summary ?? command.title}</div>
+      <div className="build-chat-options chat-picks">
+        {command.options.map((option) => {
+          const media =
+            option.media && option.media.kind !== 'audio' ? (
+              option.media.kind === 'video' ? (
+                <video
+                  muted
+                  playsInline
+                  preload="metadata"
+                  poster={apiResourceUrl(option.media.poster)}
+                  {...apiMediaProps(option.media.url)}
+                />
+              ) : (
+                <img alt="" {...apiMediaProps(option.media.url)} />
+              )
+            ) : undefined;
+          return media && /^[A-Z]$/i.test(option.label) ? (
+            <GlassChoice
+              key={option.id}
+              className="pick"
+              aria-label={option.label}
+              aria-description={option.id === command.recommend ? 'Builder’s pick' : undefined}
+              letter={option.label}
+              data-recommended={option.id === command.recommend || undefined}
+              onClick={onOpen}
+            >
+              {media}
+            </GlassChoice>
+          ) : (
+            <GlassPictureChoice
+              key={option.id}
+              label={option.label}
+              onClick={onOpen}
+              media={media}
+              detail={option.id === command.recommend ? <>Builder&apos;s pick</> : undefined}
+            />
+          );
+        })}
       </div>
-    </article>
+    </GlassChatMessage>
   );
 }

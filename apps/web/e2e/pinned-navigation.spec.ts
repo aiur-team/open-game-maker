@@ -305,7 +305,7 @@ test('tasks keep their back control and title over a scrolling list', async ({ p
   await expect(tasks).toHaveCount(0);
 });
 
-test('the executor chat header floats over messages and keeps Close usable', async ({ page }) => {
+test('the executor chat header stays above scrolling messages and keeps Minimise usable', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   const messages = Array.from({ length: 18 }, (_, index) => ({
@@ -325,9 +325,14 @@ test('the executor chat header floats over messages and keeps Close usable', asy
   await page.goto('/all?test');
   await page.getByRole('button', { name: 'Open the Executor chat' }).first().click();
   const dialog = page.locator('.executor-thread');
-  const header = dialog.locator('.conversation-dialog-head');
+  const header = dialog.locator('.chat-head');
   await expect(dialog.getByText('Conversation message 17')).toBeVisible();
-  await dialog.locator('.build-chat-messages').evaluate((el) => (el.scrollTop = 100));
+  const log = dialog.locator('.build-chat-messages');
+  const initialHeader = await header.boundingBox();
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  await log.evaluate((el) => (el.scrollTop = 100));
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBe(100);
+  expect(await header.boundingBox()).toEqual(initialHeader);
   await expectClearNav(header);
   const title = header.locator('h2');
   await expect(title).toHaveText('Executor');
@@ -336,7 +341,7 @@ test('the executor chat header floats over messages and keeps Close usable', asy
   });
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   expect((await title.boundingBox())!.height).toBeLessThan(62);
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Minimise', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
 

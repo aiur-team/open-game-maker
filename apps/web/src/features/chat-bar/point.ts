@@ -68,6 +68,7 @@ const clean = (text: string, max: number) =>
 
 function glassName(element: Element): string | undefined {
   const classes = [...element.classList];
+  if (classes.includes('ogm-glass-chat-sheet')) return 'GlassChatSheet';
   for (const name of classes) {
     const component = NAMED.get(name);
     if (component) return component;

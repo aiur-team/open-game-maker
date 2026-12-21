@@ -1,7 +1,36 @@
-import { GlassAssetChip, GlassChatMessage, GlassComposerCost } from '../../../../components/glass';
+import { useState } from 'react';
+import {
+  GlassAssetChip,
+  GlassButton,
+  GlassChatMessage,
+  GlassChatSheet,
+  GlassComposerCost,
+  GlassStatus,
+} from '../../../../components/glass';
 import { CHAT_STEP_ENTRY } from '../canvas-catalogue';
 import { VOICE_LIVE_ENTRY } from '../voice-catalogue';
 import { lib, type Collection } from './shared';
+
+function ChatSheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <GlassButton onClick={() => setOpen(true)}>Open chat sheet</GlassButton>
+      {open && (
+        <GlassChatSheet
+          title="Warmer torches"
+          meta={<GlassStatus tone="work">Working</GlassStatus>}
+          onClose={() => setOpen(false)}
+        >
+          <div className="ui-demo-chat chat-thread">
+            <GlassChatMessage tone="self">Make the torches warmer.</GlassChatMessage>
+            <GlassChatMessage tone="agent">The new look is ready.</GlassChatMessage>
+          </div>
+        </GlassChatSheet>
+      )}
+    </>
+  );
+}
 
 export const CHAT_COLLECTION: Collection = {
   id: 'chat',
@@ -28,6 +57,16 @@ export const CHAT_COLLECTION: Collection = {
       ),
     },
     CHAT_STEP_ENTRY,
+    {
+      id: 'glass-chat-sheet',
+      name: 'GlassChatSheet',
+      status: 'preferred',
+      rule: 'Use the AgentChat bottom sheet above the current screen, with pinned heading, optional status and activity, and the shared Conversation composer.',
+      importLine: lib('GlassChatSheet'),
+      exports: ['GlassChatSheet'],
+      material: 'glass',
+      demo: () => <ChatSheetDemo />,
+    },
     {
       id: 'glass-composer',
       name: 'GlassComposerChrome',

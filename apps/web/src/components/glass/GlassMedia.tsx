@@ -121,7 +121,8 @@ export function GlassCover({
 type ChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label' | 'aria-pressed'> & {
   'aria-label': string;
   letter: string;
-  selected: boolean;
+  /** Omit for a card that opens a review instead of selecting an answer. */
+  selected?: boolean;
   presentation?: 'review';
   children: ReactNode;
 };

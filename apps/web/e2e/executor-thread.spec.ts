@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
 import { resolve } from 'node:path';
-
+import { expectSquareMediaChoice } from './support/executor-thread-routes';
 import { installAuthRoutes } from './fixtures/auth-routes';
 
 // #854: the instance owner talks to the Executor inside the app. aiur's thread (aiur-team/aiur#8034) is mocked behind
@@ -98,7 +98,7 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
             job_id: null,
             ticket: '645',
             title: 'Which menu?',
-            summary: 'Which menu?',
+            recommend: 'b',
             command_id: 'd_menu',
             decision_id: 'd_menu',
             version: 1,
@@ -165,7 +165,7 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   const thread = page.getByRole('dialog', { name: 'Executor' });
   await expect(thread.getByText('Live: Endless at Normal speed.')).toBeVisible();
   // Review: the Command waiting on the creator sits in the thread.
-  await expect(thread.getByRole('button', { name: 'B' })).toBeVisible();
+  await expectSquareMediaChoice(thread.getByRole('button', { name: 'B' }));
   await thread.getByRole('textbox').fill('Make Endless the big button, and put Mossbeard in front');
   await capture(page, testInfo, 'ask');
   await thread.getByRole('button', { name: 'Send' }).click();

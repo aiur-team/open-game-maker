@@ -1052,11 +1052,9 @@ export function StudioMenu() {
         <ExecutorThread
           creatorId={creatorId}
           title={(gameId && gameTitles.get(gameId)) || 'Executor'}
-          context={{
-            ...(gameId ? { game_id: gameId } : {}),
-            screen: location.pathname.slice(0, 300),
-          }}
+          context={{ game_id: gameId, screen: location.pathname.slice(0, 300) }}
           commands={threadCommands}
+          onOpenActivity={() => void navigate('/all/activity')}
           onOpenCommand={(command) => {
             closeThread();
             setDeck({ creatorId, sessionId: session?.session?.id, command });

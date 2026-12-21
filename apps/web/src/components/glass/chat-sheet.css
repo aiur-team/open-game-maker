@@ -1,0 +1,135 @@
+/* AgentChat.dc.html lines 23–45, chat.css lines 6–14. The current screen stays visible behind the sheet. */
+.ogm-glass-scrim.ogm-chat-sheet-scrim {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: hidden;
+}
+
+.ogm-glass-sheet.chat-sheet {
+  inset: auto 0 0;
+  width: min(100%, 560px);
+  height: 70.38dvh;
+  max-height: calc(100dvh - max(20px, var(--safe-t, 0px)));
+  margin-inline: auto;
+  border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-sheet .chat-grab {
+  align-self: center;
+  flex: none;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 35%, transparent);
+  margin-top: 8px;
+}
+
+.chat-sheet .chat-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px max(12px, var(--safe-r, 0px)) 8px max(18px, var(--safe-l, 0px));
+}
+
+.chat-sheet .chat-head .tt {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-sheet .chat-head .h3 {
+  margin: 0;
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-sheet .chat-head .meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.chat-sheet .chat-head .sub {
+  font: 600 calc(13px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  color: var(--ogm-ink-muted);
+}
+
+.chat-sheet .chat-activity-icon {
+  color: var(--ogm-role-chat);
+}
+
+.chat-sheet .chat-thread {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 4px max(14px, var(--safe-r, 0px)) 10px max(14px, var(--safe-l, 0px));
+}
+
+/* Anchor a short thread at the bottom while letting long histories scroll to the first line. */
+.chat-sheet .chat-thread > :first-child {
+  margin-block-start: auto;
+}
+
+.chat-sheet .chat-foot {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: grid;
+  gap: 8px;
+  padding: 0 max(10px, var(--safe-r, 0px)) max(12px, var(--safe-b, 0px)) max(10px, var(--safe-l, 0px));
+}
+
+/* Keep the caption, attachments and send controls reachable when the viewport is short. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-glass-sheet.chat-sheet {
+    height: calc(100dvh - max(20px, var(--safe-t, 0px)));
+  }
+}
+
+.chat-sheet .chat-pick-card {
+  width: 100%;
+  max-width: 100%;
+}
+
+.chat-sheet .chat-picks {
+  margin: 10px 0 0;
+  gap: 8px;
+}
+
+/* The board's A/B image pair stays side by side, even on the narrow phone sheet. */
+.chat-sheet .chat-picks:has(> .pick:first-child + .pick:last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chat-sheet .pick {
+  aspect-ratio: 1;
+  --ogm-component-choice-ring: 2px;
+  --ogm-component-choice-badge-size: 28px;
+  --ogm-component-choice-badge-font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  border-radius: 14px;
+}
+
+.chat-sheet .pick > :is(img, video) {
+  height: 100%;
+}
+
+.chat-sheet .pick .ogm-choice-letter {
+  top: 6px;
+  left: 6px;
+  background: var(--card-gloss, var(--ogm-glass-card-gloss)), var(--ogm-role-needs-you);
+}
+
+.chat-sheet .pick[data-recommended] {
+  border-color: var(--ogm-role-needs-you);
+}

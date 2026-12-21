@@ -1,35 +1,12 @@
-/* The Executor thread: the job conversation's dialog, filling the phone like the approved mock. */
+/* The Executor thread uses the shared AgentChat bottom sheet. */
 .ogm-glass-scrim.executor-thread-backdrop {
   z-index: calc(var(--ogm-component-overlay-z) + 1);
 }
 
-.ogm-glass-sheet.conversation-dialog.executor-thread {
-  width: min(560px, calc(100% - 2 * max(16px, var(--safe-l), var(--safe-r))));
-  height: 100%;
-}
-
 .executor-thread .build-chat-chat {
-  grid-row: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
-}
-
-.executor-thread .conversation-dialog-head {
-  position: absolute;
-  inset: 16px 16px auto;
-  min-height: 54px;
-}
-
-.executor-thread .conversation-dialog-head > h2 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.executor-thread .conversation-dialog-close {
-  z-index: 2;
 }
 
 .executor-thread-pointed {
@@ -68,7 +45,6 @@
 
 .executor-thread .build-chat-messages {
   min-height: 0;
-  padding-top: 62px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

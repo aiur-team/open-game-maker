@@ -12,6 +12,7 @@ export function Conversation({
   composerVisible,
   composerLocked,
   logClassName = 'build-chat-messages',
+  footerClassName,
   firstKey,
   onNearTop,
 }: {
@@ -21,6 +22,7 @@ export function Conversation({
   composerVisible?: boolean;
   composerLocked?: boolean;
   logClassName?: string;
+  footerClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
   /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
@@ -50,6 +52,20 @@ export function Conversation({
     resize.observe(list);
     return () => resize.disconnect();
   }, []);
+
+  const footer = (
+    <>
+      {beforeComposer}
+      {composer &&
+        (composerVisible === undefined && composerLocked === undefined ? (
+          <AiurComposer {...composer} />
+        ) : (
+          <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
+            <AiurComposer {...composer} isVisible={composerVisible} />
+          </div>
+        ))}
+    </>
+  );
 
   return (
     <>
@@ -82,15 +98,7 @@ export function Conversation({
           </GlassOrb>
         )}
       </div>
-      {beforeComposer}
-      {composer &&
-        (composerVisible === undefined && composerLocked === undefined ? (
-          <AiurComposer {...composer} />
-        ) : (
-          <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
-            <AiurComposer {...composer} isVisible={composerVisible} />
-          </div>
-        ))}
+      {footerClassName ? <div className={footerClassName}>{footer}</div> : footer}
     </>
   );
 }

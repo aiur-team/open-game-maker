@@ -307,7 +307,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-choice',
       name: 'GlassChoice',
       status: 'use',
-      rule: 'A pick among pictures, lettered A/B/C (review and mock picks).',
+      rule: 'Lettered picture picks. Omit selected for a card that opens a review without choosing an answer.',
       importLine: "import { GlassChoice } from '../components/glass';",
       exports: ['GlassChoice'],
       material: 'glass',
