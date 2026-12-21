@@ -151,6 +151,8 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
   await expect(page.getByRole('button', { name: 'Pixel art', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=logo'));
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   const nav = page.locator('.new-game-screen > header');
   const title = nav.getByRole('heading', { name: 'Talk it through' });
   const back = nav.getByRole('button', { name: 'Back', exact: true });
@@ -200,6 +202,8 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
   await expect(log.locator('.talk-message')).toHaveText(conversation.text);
   await back.click();
   await expect(page.getByRole('heading', { name: 'Logo', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(log.locator('.talk-message')).toHaveText(conversation.text);
   await expect(picks.getByText('Pixel art', { exact: true })).toBeVisible();

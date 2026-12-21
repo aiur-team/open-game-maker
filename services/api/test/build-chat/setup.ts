@@ -3,6 +3,7 @@ import type { Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 
 import type { ChatJob } from '../../src/app/registry.js';
+import { DRAFT_TTL_MS } from '../../src/new-game/drafts.js';
 import { makeApp, makeDeps } from '../helpers.js';
 
 export const FIXTURES = new URL('./fixtures/', import.meta.url);
@@ -62,6 +63,34 @@ export function jobTable(...jobs: ChatJob[]) {
 
 export type FakeAiur = Pick<AiurClient, 'message' | 'progress' | 'decisions' | 'decision' | 'decide'>;
 
+function seedScopeDraft(deps: ReturnType<typeof makeDeps>, job: ChatJob): void {
+  if (job.kind !== 'scope' || !job.jobId.startsWith('draft:')) return;
+  const now = new Date();
+  const { owner, name } = deps.config.instanceRepo;
+  // The production directory resolves a draft job only while its backing draft exists.
+  deps.db
+    .insert(schema.gameDrafts)
+    .values({
+      id: job.jobId.slice('draft:'.length),
+      creatorId: job.ownerId,
+      choices: JSON.stringify({
+        genre: 'Adventure',
+        vibe: 'Cozy',
+        family: 'pixel',
+        world: 'Forest',
+        players: 'single',
+        pov: 'iso',
+      }),
+      ticketRepo: job.aiur ? `${owner}/${name}` : null,
+      ticketNumber: job.aiur ? Number(job.aiur.ticket) : null,
+      status: 'open',
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + DRAFT_TTL_MS).toISOString(),
+    })
+    .run();
+}
+
 export function makeChatDeps(jobs = jobTable(chatJob()), client?: FakeAiur, seedGame = true) {
   const deps = makeDeps();
   deps.config.instanceOwnerId = users.owner.userId;
@@ -79,6 +108,7 @@ export function makeChatDeps(jobs = jobTable(chatJob()), client?: FakeAiur, seed
       })
       .run();
   }
+  for (const job of jobs.byId.values()) seedScopeDraft(deps, job);
   deps.registry.chatJobs = jobs.directory;
   if (client) deps.registry.aiurClientFor = () => client;
   return deps;
