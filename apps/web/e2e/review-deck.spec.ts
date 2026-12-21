@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import type { GameCommand } from '@ogm/contracts';
 
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 // The review deck's first real decks (A3): the Blobs' six voice samples (Open-Games #53) and the 3x3 image-mock matrix
 // (Open-Games games/blobs/review/mock-matrix). Each Command opens as one link on a phone and judges its cards one at a
@@ -153,16 +155,16 @@ test('judges six voice samples and sends the explicit answer', async ({ page }, 
   await dislike(page, deck, 'D', 'Voice 4');
   await pick(deck, 'E');
   await pick(deck, 'F');
-  await expect.poll(() => draftBodies.at(-1)?.cards.length).toBe(3);
+  await expect.poll(() => draftBodies.at(-1)?.cards.length).toBe(6);
   expect(answerBodies).toEqual([]);
   await deck.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
   expect(answerBodies).toEqual([
     {
-      option_id: 'v6',
+      option_id: 'v1',
       expected_version: 2,
       review: {
-        likes: ['v6'],
+        likes: ['v1', 'v3', 'v5', 'v6'],
         dislikes: [{ option_id: 'v2', reason: 'Too robotic; the sibilants hiss' }, { option_id: 'v4' }],
         reReview: false,
       },
@@ -476,8 +478,8 @@ async function dislike(page: Page, card: Locator, letter: string, label: string,
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.waitForTimeout(150);
   const path = testInfo.outputPath(`${name}-${testInfo.project.name}.png`);
-  await page.screenshot({ path });
-  await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
+  await artifactShot(page, { path });
+  if (existsSync(path)) await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {

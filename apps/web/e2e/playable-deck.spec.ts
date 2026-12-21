@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import { expect, test, type Frame, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import type { GameCommand } from '@ogm/contracts';
 
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 // Playable options (#608): a gameplay-feel question is answered by playing each option in the card, not by following a
 // link. The shared review viewer plays a falling-blocks slice from the games host at each fall speed, pauses it for a
@@ -126,7 +128,6 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
 
   // The last vote answers through the job's Command route with the whole map.
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await capture(page, testInfo, 'playable-sent');
   expect(answerBodies).toEqual([
     {
       option_id: 'slow',
@@ -134,6 +135,7 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
       review: { likes: ['slow', 'fast'], dislikes: [{ option_id: 'medium' }], reReview: false },
     },
   ]);
+  await capture(page, testInfo, 'playable-sent');
 });
 
 declare global {
@@ -231,8 +233,8 @@ async function installApi(page: Page) {
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const path = testInfo.outputPath(`${name}-${testInfo.project.name}.png`);
-  await page.screenshot({ path });
-  await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
+  await artifactShot(page, { path });
+  if (existsSync(path)) await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {
