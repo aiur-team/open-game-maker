@@ -299,7 +299,7 @@ const PROMOTION_STEPS = {
   publishing: 'Uploading to the CDN',
   promoting: 'Promoting',
   live: 'Live',
-  failed: 'Not promoted: the previous version stays live',
+  failed: 'Not promoted',
 } as const;
 
 function inAppPath(url: string): string {

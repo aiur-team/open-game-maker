@@ -24,11 +24,16 @@ import { openPromotions, writePromotion, type Promotion } from './promotion-stor
 export type { GitHubRequest, GmRun } from './promotion-github.js';
 
 // Runs each queued creator-edit promotion one step per pass (#3326): merge, `gm publish` with the CDN upload (#3307),
-// `gm promote` (#3321). Every failure is before `gm promote` flipped prod, or is prod refusing, so the previous version
-// stays live; the card says "not promoted" and one repair ticket per game is filed or updated.
+// `gm promote` (#3321). A failure before `gm promote` keeps the previous version live; the card says "not promoted"
+// and one repair ticket per game is filed or updated.
 
-const PUBLISH_TIMEOUT_MS = 30 * 60_000;
-const PROMOTE_TIMEOUT_MS = 5 * 60_000;
+// gm publish gives its review hook up to 150 min; never kill a slow but good publish.
+const PUBLISH_TIMEOUT_MS = 180 * 60_000;
+// gm promote retries each call 3 x 60 s; its prod call is idempotent, so a failed run is retried for a while.
+const PROMOTE_TIMEOUT_MS = 10 * 60_000;
+const PROMOTE_RETRY_MS = 20 * 60_000;
+// Errors that are not a known step failure (GitHub refusing a call, say) retry; past this they fail the promotion.
+const STUCK_MS = 60 * 60_000;
 
 export const runGm: GmRun = (args, timeoutMs) =>
   new Promise((resolve) => {
@@ -53,7 +58,23 @@ function lastJson(stdout: string): Record<string, unknown> | null {
   }
 }
 
+/** A release already published from the merge commit (og-batch publishes after its merge, or a pass that crashed). */
+function existingRelease(ctx: PromotionContext, game: GameRow, sha: string) {
+  return listReleases(ctx.deps, game.id)
+    .reverse()
+    .find(
+      (release) =>
+        ctx.deps.db.select().from(schema.builds).where(eq(schema.builds.id, release.buildId)).get()?.gitSha === sha &&
+        verifiedManifest(ctx.deps.config.gamesRoot, game.id, release.buildId),
+    );
+}
+
 async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion>> {
+  const done = existingRelease(ctx, game, row.mergeSha!);
+  if (done) {
+    recordStage(ctx, game, row.ticket, 'cdn_verified', new Date(ctx.now()).toISOString(), done.version);
+    return { step: 'promoting', version: done.version };
+  }
   const result = await ctx.gm(['publish', game.slug!, '--sha', row.mergeSha!, '--json'], PUBLISH_TIMEOUT_MS);
   const out = lastJson(result.stdout);
   // A skipped or pending release is not a published one.
@@ -66,11 +87,12 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
   return { step: 'promoting', version: release.version };
 }
 
-async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion>> {
+async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
   // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
   const args = ['promote', game.slug!, '--version', row.version!, '--ticket', row.ticket, '--json'];
-  if ((await ctx.gm(args, PROMOTE_TIMEOUT_MS)).code !== 0) throw new StepFailure('promote_failed');
-  return { step: 'live' };
+  if ((await ctx.gm(args, PROMOTE_TIMEOUT_MS)).code === 0) return { step: 'live' };
+  if (ctx.now() - Date.parse(row.stepAt) > PROMOTE_RETRY_MS) throw new StepFailure('promote_failed');
+  return null;
 }
 
 function advance(ctx: PromotionContext, row: Promotion, game: GameRow, repo: string) {
@@ -95,9 +117,10 @@ async function step(ctx: PromotionContext, row: Promotion): Promise<void> {
     const next = await advance(ctx, row, game, repo);
     if (next) writePromotion(db, { ...row, ...next, stepAt: at() });
   } catch (error) {
-    if (!(error instanceof StepFailure)) throw error;
+    if (!(error instanceof StepFailure) && ctx.now() - Date.parse(row.stepAt) <= STUCK_MS) throw error;
+    const reason = error instanceof StepFailure ? error.message : `stuck: ${(error as Error).message.slice(0, 120)}`;
     // Record the failure first: a repair ticket the tracker refuses now is filed on a later pass.
-    const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: error.message, stepAt: at() };
+    const failed: Promotion = { ...row, step: 'failed', failedStep: row.step, error: reason, stepAt: at() };
     writePromotion(db, failed);
     writePromotion(db, { ...failed, repairTicket: await fileRepair(ctx, failed, game, repo) });
   }

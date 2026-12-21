@@ -266,3 +266,62 @@ it('queues nothing for a round that is not an approved creator edit', async () =
   expect(enqueuePromotion(deps.db, { ...round, track: 'art' }, now)).toBe(false);
   expect(readPromotion(deps.db, gameId, '12')).toBeUndefined();
 });
+
+it('retries a failing gm promote, since prod may have flipped, and fails it only after the retry window', async () => {
+  const { deps } = setup();
+  seedRelease(deps, 'build_1', true);
+  const { github, issues } = fakeGitHub();
+  const gm = vi.fn<GmRun>(async (args) =>
+    args[0] === 'publish'
+      ? { code: 0, stdout: `${JSON.stringify({ state: 'done', buildId: 'build_1' })}\n` }
+      : { code: 1, stdout: '' },
+  );
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { github, gm, now: () => clock });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 5; pass++) await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'promoting' });
+  expect(issues).toHaveLength(0);
+  clock += 21 * 60_000;
+  await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'failed', failedStep: 'promoting' });
+  expect(issues[0]!.body).toContain('prod may or may not serve it');
+});
+
+it('promotes a release already published from the merge commit without publishing again', async () => {
+  const { deps } = setup();
+  seedRelease(deps, 'build_1', true);
+  deps.db
+    .update(schema.builds)
+    .set({ gitSha: 'c'.repeat(40) })
+    .run();
+  const { github } = fakeGitHub();
+  const gm = fakeGm({ code: 1, buildId: 'none' });
+  const run = createPromotions(deps, { github, gm, now: () => Date.parse(now) });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  for (let pass = 0; pass < 4; pass++) await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'live', version: '1.1.0' });
+  expect(gm.mock.calls.map(([args]) => args[0])).toEqual(['promote']);
+});
+
+it('fails a promotion stuck on a GitHub error after an hour and files the repair ticket', async () => {
+  const { deps } = setup();
+  const { github: base, issues } = fakeGitHub();
+  const github = vi.fn<GitHubRequest>(async (method, path, body) => {
+    if (path === '/graphql') throw new Error('github_review_http_403');
+    return base(method, path, body);
+  });
+  let clock = Date.parse(now);
+  const run = createPromotions(deps, { github, gm: fakeGm({ code: 0, buildId: 'x' }), now: () => clock });
+  enqueuePromotion(deps.db, approvedRound(deps, '12'), now);
+  await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'queued' });
+  clock += 61 * 60_000;
+  await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({
+    step: 'failed',
+    error: 'stuck: github_review_http_403',
+    repairTicket: 901,
+  });
+  expect(issues).toHaveLength(1);
+});

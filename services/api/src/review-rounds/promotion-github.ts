@@ -43,7 +43,11 @@ async function findPull(ctx: PromotionContext, repo: string, owner: string, tick
 /** Whether the PR head carries the commit the creator approved. */
 async function contains(ctx: PromotionContext, repo: string, sha: string, head: string): Promise<boolean> {
   if (!/^[a-f0-9]{40}$/u.test(sha) || sha === head) return true;
-  const value = (await ctx.github('GET', `${reviewRepoPath(repo)}/compare/${sha}...${head}`)) as { status?: string };
+  // GitHub answers 404 for a commit the branch never received.
+  const value = (await ctx.github('GET', `${reviewRepoPath(repo)}/compare/${sha}...${head}`).catch((error: Error) => {
+    if (error.message === 'github_review_http_404') return {};
+    throw error;
+  })) as { status?: string };
   return value.status === 'ahead' || value.status === 'identical';
 }
 
@@ -82,13 +86,17 @@ export async function fileRepair(ctx: PromotionContext, row: Promotion, game: Ga
   const known = ctx.deps.db.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
   const text = [
     `The promotion of ticket #${row.ticket} (review round ${row.roundId}) failed at **${row.failedStep}**: \`${row.error}\`.`,
-    'Prod still serves the previous version.',
+    row.failedStep === 'promoting'
+      ? `gm promote kept failing for version ${row.version}; prod may or may not serve it: check prod \`GET /internal/promotions\`.`
+      : 'Prod still serves the previous version.',
     ...(row.pr ? [`PR: #${row.pr}`] : []),
     ...(row.mergeSha ? [`Merge: ${row.mergeSha}`] : []),
     ...(row.version ? [`Version: ${row.version}`] : []),
   ].join('\n\n');
   if (known) {
-    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${known.value}`)) as { state?: string };
+    const issue = (await ctx.github('GET', `${reviewRepoPath(repo)}/issues/${known.value}`).catch(() => ({}))) as {
+      state?: string;
+    };
     if (issue.state === 'open') {
       await ctx.github('POST', `${reviewRepoPath(repo)}/issues/${known.value}/comments`, { body: text });
       return Number(known.value);
