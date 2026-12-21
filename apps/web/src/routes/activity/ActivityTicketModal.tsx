@@ -1,0 +1,159 @@
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { GlassOrb, GlassProgress, GlassWorkCard } from '../../components/glass';
+import { Icon } from '../../components/Icon';
+import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
+import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
+import { activityWave, relatedEntries } from './activity-order';
+import { ActivityStatus, statusTone, type ActivityEntry } from './ActivityViews';
+import './activity-ticket-modal.css';
+
+export type { ConversationTarget };
+
+/** Activity's ticket conversation, with its artifacts; on desktop it opens as the ticket modal. */
+export function ActivityTicketChat({
+  activity,
+  ...props
+}: ComponentProps<typeof TicketConversation> & {
+  activity?: { entries: ActivityEntry[]; order?: BuildOrderDocument };
+}) {
+  const modal = activity && activityTicketModal(props.ticket, activity.entries, activity.order, props.onClose);
+  return <TicketConversation {...props} showArtifacts modal={modal} />;
+}
+
+/**
+ * The desktop Activity ticket modal (Activity.dc.html lines 151-179 and 258-290, approved as
+ * w2-20b2-activity-desktop-ticket-after): a header with the ticket's still, number, title, state, progress, wave and
+ * estimate and its icon actions, then a side column with progress and what it waits on and unblocks, beside the chat.
+ */
+export function activityTicketModal(
+  target: ConversationTarget,
+  entries: ActivityEntry[],
+  order: BuildOrderDocument | undefined,
+  onClose: () => void,
+): ((titleId: string) => ReactNode) | undefined {
+  if ('source' in target) return undefined;
+  const entry: ActivityEntry = entries.find(
+    (item) => item.gameId === target.gameId && item.ticket === target.ticket,
+  ) ?? { key: `${target.gameId}:${target.ticket}`, ...target, bucket: 'next', status: '', open() {} };
+  return (titleId) => (
+    <>
+      <ActivityTicketHeader entry={entry} wave={activityWave(order, entry)} titleId={titleId} onClose={onClose} />
+      <ActivityTicketSide
+        entry={entry}
+        after={relatedEntries(order, entry, entries, 'after')}
+        unblocks={relatedEntries(order, entry, entries, 'unblocks')}
+      />
+    </>
+  );
+}
+
+function ActivityTicketHeader({
+  entry,
+  wave,
+  titleId,
+  onClose,
+}: {
+  entry: ActivityEntry;
+  wave?: number;
+  titleId: string;
+  onClose(): void;
+}) {
+  const [copied, setCopied] = useState('');
+  const issueUrl = entry.issueUrl && /^https?:\/\//iu.test(entry.issueUrl) ? entry.issueUrl : undefined;
+  const copyLink = () => {
+    const link = `${window.location.origin}/all/activity?ticket=${encodeURIComponent(`${entry.gameId}#${entry.ticket}`)}`;
+    void navigator.clipboard?.writeText(link).then(
+      () => setCopied('Link copied'),
+      () => setCopied('Copy failed'),
+    );
+  };
+  return (
+    <header className="activity-ticket-head">
+      <GlassWorkCard
+        title={entry.title}
+        variant="thumbnail"
+        image={entry.image}
+        fallbackKey={entry.ticket ?? entry.key}
+        className="activity-ticket-thumb"
+      />
+      <div className="activity-ticket-title">
+        <h2 id={titleId}>
+          {entry.ticket && <span>#{entry.ticket}</span>}
+          {entry.title}
+        </h2>
+        {entry.status && (
+          <div className="activity-ticket-meta">
+            <ActivityStatus entry={entry} />
+            {entry.percent != null && (
+              <span className="activity-number" data-tone={statusTone(entry)}>
+                {Math.round(entry.percent)}%
+              </span>
+            )}
+            {wave != null && <span>Wave {wave}</span>}
+            {entry.estimate != null && <span>~{entry.estimate} h</span>}
+          </div>
+        )}
+      </div>
+      <div className="activity-ticket-actions">
+        {issueUrl && (
+          <a className="ogm-glass-orb ogm-tone-glass ogm-size-md" href={issueUrl} aria-label="Open the issue">
+            <Icon name="activityExternal" />
+          </a>
+        )}
+        {entry.ticket && (
+          <GlassOrb aria-label="Copy link" onClick={copyLink}>
+            <Icon name="link" />
+          </GlassOrb>
+        )}
+        <GlassOrb aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
+        <span className="activity-ticket-announce" role="status">
+          {copied}
+        </span>
+      </div>
+    </header>
+  );
+}
+
+function ActivityTicketSide({
+  entry,
+  after,
+  unblocks,
+}: {
+  entry: ActivityEntry;
+  after: ActivityEntry[];
+  unblocks: ActivityEntry[];
+}) {
+  const related = (label: string, items: ActivityEntry[]) =>
+    items.length > 0 && (
+      <section className="activity-group" aria-label={label}>
+        <h3 className="activity-caption">{label}</h3>
+        {items.map((item) => (
+          <GlassWorkCard
+            key={item.key}
+            compact
+            title={item.title}
+            image={item.image}
+            fallbackKey={item.ticket ?? item.key}
+            variant="activity"
+            status={<ActivityStatus entry={item} />}
+            onSelect={item.open}
+          />
+        ))}
+      </section>
+    );
+  return (
+    <aside className="activity-ticket-side" aria-label="Ticket details">
+      {entry.percent != null && (
+        <GlassProgress
+          value={entry.percent}
+          label={`${entry.title} progress`}
+          tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
+        />
+      )}
+      {related('Waits on', after)}
+      {related('Unblocks', unblocks)}
+    </aside>
+  );
+}
