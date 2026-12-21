@@ -319,6 +319,3 @@
 .task-screen .top :is(a, button) {
   pointer-events: auto;
 }
-.task-screen[data-executor] .task-list {
-  padding-bottom: 100px;
-}
