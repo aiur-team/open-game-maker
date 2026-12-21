@@ -10,6 +10,7 @@ import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { editorBuildUrl, sliceUrl } from '../games/editor-url.js';
+import { promotionStatus, readPromotion } from './promotion-store.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
@@ -318,6 +319,9 @@ export default new Hono<ApiBindings>()
               : 'pending',
       ...(nextPhase ? { nextPhase: { phase: nextPhase.phase, ticket: nextPhase.ticket } } : {}),
       ...(latest && latest.id !== round.id && latest.verdict === null ? { newRound: true } : {}),
+      ...(round.verdict === 'approved'
+        ? { promotion: promotionStatus(readPromotion(deps.db, game.id, round.ticket)) }
+        : {}),
     });
   })
   .post('/games/:gameId/review-rounds/:id/answer', async (c) => {

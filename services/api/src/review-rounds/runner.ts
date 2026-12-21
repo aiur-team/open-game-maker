@@ -25,6 +25,7 @@ import { grantedLiveWorkspace } from '../previews/live-workspace.js';
 import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { type ReviewRound } from './store.js';
 import { createPendingDeliveries } from './pending-deliveries.js';
+import { enqueuePromotion } from './promotion-store.js';
 
 export function createReviewSync(deps: {
   db: Db;
@@ -40,9 +41,12 @@ export function createReviewSync(deps: {
   mayDeliver?: (source: string, ticket: string) => Promise<boolean>;
   mayRemind?: (source: string, ticket: string) => Promise<boolean>;
   sourceMatches?: (source: string, repo: string, daemon: string) => boolean | Promise<boolean>;
+  // Runs creator-edit promotions (#3326) in the background, so a long publish never holds up the sync.
+  promotions?: () => Promise<void>;
 }) {
   const now = deps.now ?? Date.now;
   let delivering: Promise<void> | undefined;
+  let promoting: Promise<void> | undefined;
   const inspectOwners = periodicOwnerInspection(now);
   const verdictReads = createVerdictReads(deps.clientForGame, now);
   const deliver = createPendingDeliveries(deps, now);
@@ -119,6 +123,7 @@ export function createReviewSync(deps: {
     for (const round of rounds) {
       try {
         if (deps.mayDeliver && !(await deps.mayDeliver(`game:${round.gameId}`, round.ticket))) continue;
+        enqueuePromotion(deps.db, round, new Date(now()).toISOString());
         const client = await deps.clientForGame(round.gameId);
         if (round.track === 'prototype-publish') {
           await dispatchPublishedPrototypeVerdict(
@@ -282,6 +287,13 @@ export function createReviewSync(deps: {
     } catch (error) {
       deps.log({ event: 'preview_change_sync_error', error: (error as Error).name });
     }
+    if (deps.promotions && !promoting)
+      promoting = deps
+        .promotions()
+        .catch((error: unknown) => deps.log({ event: 'promotion_error', error: (error as Error).name }))
+        .finally(() => {
+          promoting = undefined;
+        });
     await inspectOwners({
       db: deps.db,
       clientForGame: deps.clientForGame,

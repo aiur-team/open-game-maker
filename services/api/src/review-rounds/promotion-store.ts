@@ -1,0 +1,88 @@
+import { eq, like } from 'drizzle-orm';
+import { schema, type Db } from '@ogm/db';
+import type { ReviewRound } from './store.js';
+
+// A thumbs-up on a creator-edit round promotes it (#3326): merge, CDN publish (#3307), prod promotion (#3321). One
+// record per game ticket in app_meta, so a second approval or a replayed sync finds the first and starts nothing.
+
+export type PromotionStep = 'queued' | 'merging' | 'publishing' | 'promoting' | 'live' | 'failed';
+export type Promotion = {
+  roundId: string;
+  gameId: string;
+  ticket: string;
+  sha: string;
+  step: PromotionStep;
+  createdAt: string;
+  stepAt: string;
+  pr?: number;
+  mergeSha?: string;
+  version?: string;
+  failedStep?: PromotionStep;
+  error?: string;
+  repairTicket?: number;
+};
+
+const PREFIX = 'creator-promotion:';
+const key = (gameId: string, ticket: string) => `${PREFIX}${gameId}:${ticket}`;
+
+export const isCreatorEditRound = (round: Pick<ReviewRound, 'track' | 'ticket'>) =>
+  round.track === `creator-edit-${round.ticket}`;
+
+/** Queue the promotion of an approved creator-edit round; true only for the call that queued it. */
+export function enqueuePromotion(db: Db, round: ReviewRound, at: string): boolean {
+  if (round.verdict !== 'approved' || !isCreatorEditRound(round)) return false;
+  const value: Promotion = {
+    roundId: round.id,
+    gameId: round.gameId,
+    ticket: round.ticket,
+    sha: round.sha,
+    step: 'queued',
+    createdAt: at,
+    stepAt: at,
+  };
+  return (
+    db
+      .insert(schema.appMeta)
+      .values({ key: key(round.gameId, round.ticket), value: JSON.stringify(value) })
+      .onConflictDoNothing()
+      .run().changes === 1
+  );
+}
+
+export function readPromotion(db: Db, gameId: string, ticket: string): Promotion | undefined {
+  const row = db
+    .select()
+    .from(schema.appMeta)
+    .where(eq(schema.appMeta.key, key(gameId, ticket)))
+    .get();
+  return row ? (JSON.parse(row.value) as Promotion) : undefined;
+}
+
+export function writePromotion(db: Db, promotion: Promotion): void {
+  db.update(schema.appMeta)
+    .set({ value: JSON.stringify(promotion) })
+    .where(eq(schema.appMeta.key, key(promotion.gameId, promotion.ticket)))
+    .run();
+}
+
+/** Promotions still moving, and failed ones whose repair ticket is not filed yet. */
+export function openPromotions(db: Db): Promotion[] {
+  return db
+    .select()
+    .from(schema.appMeta)
+    .where(like(schema.appMeta.key, `${PREFIX}%`))
+    .all()
+    .map((row) => JSON.parse(row.value) as Promotion)
+    .filter((row) => row.step !== 'live' && !(row.step === 'failed' && row.repairTicket));
+}
+
+/** What the review card shows. */
+export function promotionStatus(promotion: Promotion | undefined) {
+  return promotion
+    ? {
+        step: promotion.step,
+        ...(promotion.version ? { version: promotion.version } : {}),
+        ...(promotion.failedStep ? { failedStep: promotion.failedStep } : {}),
+      }
+    : undefined;
+}

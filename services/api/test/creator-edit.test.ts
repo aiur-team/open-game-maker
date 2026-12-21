@@ -10,6 +10,7 @@ import type { GameConversationAdapter } from '../src/game-conversation/adapter.j
 import { createCreatorEditRounds } from '../src/game-conversation/live-rounds.js';
 import { createReadyReviewNotifier } from '../src/review-rounds/ready-notifications.js';
 import { createReviewSync } from '../src/review-rounds/runner.js';
+import { readPromotion } from '../src/review-rounds/promotion-store.js';
 import { latestRoundForTicket } from '../src/review-rounds/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
@@ -377,4 +378,44 @@ it('runs another notifier pass as soon as the scan beside it posts a round', asy
   await createReadyReviewNotifier(deps, { deliver: vi.fn(), commands, raiseRounds })();
   // The pass the scan's new round triggers, beyond the interval's own pass.
   await vi.waitFor(() => expect(commands).toHaveBeenCalledTimes(2));
+});
+
+it('queues one promotion when the creator approves the edit, however often the sync sees it (#3326)', async () => {
+  const { app, post, deps, generate, notify } = await setup();
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await generate('11111111-1111-4111-8111-111111111111');
+  await notify();
+  const round = latestRoundForTicket(deps.db, gameId, '12')!;
+  for (let attempt = 0; attempt < 2; attempt++)
+    await app.request(`${rounds}/${round.id}/answer`, {
+      method: 'POST',
+      headers: { ...asUser(owner), 'content-type': 'application/json' },
+      body: JSON.stringify({ verdict: 'approved' }),
+    });
+  const promotions = vi.fn(async () => undefined);
+  const sync = createReviewSync({
+    db: deps.db,
+    issues: {
+      held: vi.fn().mockResolvedValue(false),
+      legacyStarted: vi.fn(),
+      integrated: vi.fn(),
+      setFidelity: vi.fn(),
+      close: vi.fn(),
+      cancel: vi.fn(),
+    },
+    clientForGame: async () => ({}) as unknown as AiurClient,
+    promotions,
+    log: () => {},
+  });
+  await sync();
+  await sync();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ roundId: round.id, step: 'queued', sha: round.sha });
+  expect(
+    deps.db
+      .select()
+      .from(schema.appMeta)
+      .all()
+      .filter((row) => row.key.startsWith('creator-promotion:')),
+  ).toHaveLength(1);
+  expect(promotions).toHaveBeenCalled();
 });
