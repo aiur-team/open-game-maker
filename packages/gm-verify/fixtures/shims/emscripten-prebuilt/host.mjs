@@ -220,7 +220,6 @@ globalThis.ogmEmscriptenFixtureHost = {
     await flush();
   },
   externalRequests: () => incoming.filter((value) => value.t.startsWith('host.external.')),
-  controlLayouts: () => incoming.filter((value) => value.t === 'host.controls').map((value) => value.payload.layout),
   async advance(count, disposed = false) {
     if (!disposed) await flush();
     if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));
@@ -305,6 +304,7 @@ globalThis.ogmEmscriptenFixtureHost = {
   pauseCount: () => incoming.filter((event) => event.t === 'host.pause').length,
   saveCount: () => writes().length,
   physicalKeys: () => signals.filter((event) => event.kind === 'physical-key').length,
+  controlLayouts: () => incoming.filter((value) => value.t === 'host.controls').map((value) => value.payload.layout),
   flush,
   violations: () => signals.filter((event) => event.kind === 'csp'),
 };
