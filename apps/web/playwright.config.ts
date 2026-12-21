@@ -32,8 +32,10 @@ export default defineConfig({
   testMatch: shardMatches ?? '**/*.spec.ts',
   fullyParallel: true,
   reporter: [['list'], ['./e2e/support/setup-reporter.ts']],
-  // Context setup shares the test timeout and can be slow on CI runners.
-  timeout: 60_000,
+  // Context setup shares the test timeout and can be slow on CI runners; it must also leave room for slow expects.
+  timeout: 120_000,
+  // Covers expect(...) and expect.poll. CI runners can stall a page past Playwright's default 5 s (#3532).
+  expect: { timeout: 20_000 },
   use: {
     baseURL: previewOrigin,
     launchOptions: { args: launchArgs() },

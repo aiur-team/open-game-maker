@@ -49,7 +49,6 @@ import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
-  useNewestThreadText,
   useThreadAccess,
   useThreadPolling,
   useUnreadReplies,
@@ -243,7 +242,6 @@ export function StudioMenu() {
   const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
-  const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
   const menuBadge = gameId
     ? taskFeed.tasks.filter(({ identity }) => identity.source === 'game' && identity.game_id === gameId).length
     : taskFeed.tasks.length;
@@ -702,14 +700,6 @@ export function StudioMenu() {
       menuBadge={badge}
       directCommands={taskFeedRows(taskFeed.tasks).decisions}
       readOnlyReviewGames={readOnlyReviewGames}
-      executor={
-        canCreate && threadAccess && creatorId
-          ? {
-              ...(newestThreadText ? { last: newestThreadText } : {}),
-              onOpen: openThread,
-            }
-          : undefined
-      }
       onDecision={(command, scopedKeys) => {
         closeTaskMenuOnPhone(trigger, close);
         if (creatorId) setDeck(taskDecisionDeck(creatorId, session?.session?.id, command, gameId, scopedKeys));

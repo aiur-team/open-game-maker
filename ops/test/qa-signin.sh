@@ -58,7 +58,7 @@ if "$signin" --role admin > "$scratch/out" 2>&1; then fail 'a refusal was accept
 [[ ! -e $state ]] || fail 'a refused run wrote a storage state'
 
 "$signin" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'ogm-qa-signin failed against the fake API'; }
-assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test"}' "$scratch/requests"
+assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test","provisionReviewGame":true}' "$scratch/requests"
 "$signin" --role player --out "$scratch/player.json" > "$scratch/out" 2>&1 || fail 'the player sign-in failed'
 assert_grep 'POST /internal/qa/health-session internal-secret {"email":"qa-health-player@app.example.test","role":"player"}' "$scratch/requests"
 assert_eq 600 "$(stat -c %a "$state")" 'storage state is mode 600'

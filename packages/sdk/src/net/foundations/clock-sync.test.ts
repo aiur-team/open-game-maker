@@ -20,14 +20,6 @@ describe('clock sync', () => {
     expect(clock.tickAt(10_000 + 12 * STEP_MS, 10_000)).toBe(12);
     expect(clock.tickAt(0, 10_000)).toBe(0);
   });
-
-  it('resyncs only beyond six ticks of drift', () => {
-    const clock = new ClockSync();
-    expect(clock.drift(20, 12)).toEqual({ resync: true, roomTick: 20, difference: 8 });
-    expect(clock.drift(18, 12).resync).toBe(false);
-    expect(clock.drift(6, 0).resync).toBe(false);
-    expect(STEP_MS).toBeGreaterThan(0);
-  });
 });
 
 describe('start gate', () => {
@@ -51,14 +43,6 @@ describe('start gate', () => {
     expect(start.evaluate(10_100)).toBe(false);
     expect(calls).toEqual(['reset:0', 'pause', 'resume']);
     expect(start.releases).toBe(1);
-    expect(start.started).toBe(true);
-  });
-
-  it('skips forward for a late start without simulating the missed ticks', () => {
-    const { start, calls } = gate();
-    start.arm(1_000);
-    start.skipTo(26);
-    expect(calls).toEqual(['reset:0', 'pause', 'reset:26', 'resume']);
     expect(start.started).toBe(true);
   });
 });

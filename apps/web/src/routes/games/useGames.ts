@@ -14,7 +14,8 @@ export function useGames(role: 'creator' | 'player' | undefined) {
   return useQuery({
     queryKey: ['games', userId, role],
     enabled: role !== undefined,
-    refetchInterval: ({ state }) => (state.data?.some((game) => game.logoStatus === 'pending') ? 5000 : false),
+    refetchInterval: ({ state }) =>
+      state.data?.some((game) => game.logoStatus === 'pending' || game.creationStatus === 'creating') ? 5000 : false,
     // A denied snapshot must be revalidated even if React Query still considers its old data fresh.
     ...(gamesDenied(userId, role) ? { staleTime: 0 } : {}),
     initialData: () => (role === 'creator' && !gamesDenied(userId) ? readGames(userId) : undefined),

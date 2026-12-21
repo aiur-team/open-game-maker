@@ -135,5 +135,5 @@ export function assertGameListable(
 
 /** A game as the library list shows it: its usual response plus whether it was imported (the card's Imported tag). */
 export function listedGameResponse(db: Db, game: GameRow) {
-  return { ...gameResponse(game), imported: isImportedGame(db, game) };
+  return { ...gameResponse(game, db), imported: isImportedGame(db, game) };
 }

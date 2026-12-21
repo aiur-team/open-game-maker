@@ -36,7 +36,7 @@ type RepositoryRow = {
 
 // The registry stores an assigned repository when present; older rows fall back to the instance repository.
 function registeredRepository(
-  row: RepositoryRow | undefined,
+  row: (RepositoryRow & { test: boolean; repoUrl: string | null }) | undefined,
   instanceRepo: { owner: string; name: string },
 ): {
   gameId: string;
@@ -49,10 +49,12 @@ function registeredRepository(
   if (row === undefined) throw new HttpError(404, 'game_not_found');
   const slug = row.slug;
   if (slug === null) throw new HttpError(404, 'game_repository_not_registered');
+  // Test games are provisioned in the instance, including unfinished creates with a previously assigned repository.
+  const unprovisionedTest = row.test && row.repoUrl === null;
   return {
     gameId: row.gameId,
-    owner: row.owner ?? instanceRepo.owner,
-    name: row.name ?? instanceRepo.name,
+    owner: unprovisionedTest ? instanceRepo.owner : (row.owner ?? instanceRepo.owner),
+    name: unprovisionedTest ? instanceRepo.name : (row.name ?? instanceRepo.name),
     visibility: row.visibility,
     path: row.path ?? gameFolder(slug),
     slug,
@@ -79,7 +81,7 @@ const routes = new Hono<ApiBindings>()
     requireCommitService(c);
     const row = c
       .get('deps')
-      .db.select(repositoryColumns)
+      .db.select({ ...repositoryColumns, test: schema.games.test, repoUrl: schema.games.repoUrl })
       .from(schema.games)
       .where(eq(schema.games.id, c.req.param('id')))
       .get();

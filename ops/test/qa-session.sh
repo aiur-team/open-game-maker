@@ -117,7 +117,7 @@ wait "$server_pid" 2> /dev/null || true
 # A fresh stalled server confirms the default deadline is used for a real request.
 start_server stall
 set +e
-env -u OGM_QA_SESSION_TIMEOUT_MS OGM_TEST_EXPECTED_TIMEOUT=30000 OGM_TEST_NODE="$(command -v node)" \
+env -u OGM_QA_SESSION_TIMEOUT_MS OGM_TEST_EXPECTED_TIMEOUT=75000 OGM_TEST_NODE="$(command -v node)" \
   OGM_TEST_TIMEOUT_PRELOAD="$scratch/short timeout.cjs" OGM_TEST_REQUESTS="$scratch/requests" \
   PATH="$scratch:$PATH" timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
 rc=$?
@@ -131,7 +131,7 @@ assert_grep 'POST /internal/qa/session' "$scratch/requests"
 # Saved: the fixed maker address comes from the app's host, the env file is 600, and the cookie is never printed.
 start_server ok
 "$session" > "$scratch/out" 2> "$scratch/err"
-assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test"}' "$scratch/requests"
+assert_grep 'POST /internal/qa/session internal-secret {"email":"qa-health-maker@app.example.test","provisionReviewGame":true}' "$scratch/requests"
 assert_eq 600 "$(stat -c %a "$OGM_ENV_DIR/qa.env")" 'qa.env is 600'
 assert_grep 'OGM_QA_SESSION_COOKIE=FRESH-COOKIE' "$OGM_ENV_DIR/qa.env"
 assert_grep 'OGM_QA_GAME_ID=g_qa' "$OGM_ENV_DIR/qa.env"

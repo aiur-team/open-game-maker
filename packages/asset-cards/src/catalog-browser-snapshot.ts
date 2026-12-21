@@ -125,13 +125,7 @@ export function browserPathsMeta(db: DatabaseSync, assets: readonly CatalogAsset
 /** Only queries whose filters are represented by the saved summary may skip the row scan. */
 function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQuery): SavedPath | undefined {
   const { browse, use, kinds, ...filters } = query;
-  if (
-    !paths ||
-    !browse ||
-    browse.mode !== 'categories' ||
-    browse.path.length > Number(BROWSER_PATH_DEPTH) ||
-    browse.view
-  )
+  if (!paths || !browse || browse.mode === 'results' || browse.path.length > Number(BROWSER_PATH_DEPTH) || browse.view)
     return;
   if (use !== undefined && use !== 'in-game') return;
   if (Object.values(filters).some((value) => value !== undefined)) return;
@@ -159,8 +153,35 @@ export function savedBrowserPage(
   return searchCatalogPageAsync(source, query, limit, undefined, true, [], true, saved.stats, undefined, browser);
 }
 
-/** Narrow game allowlists in SQLite before hydrating rows; the shared filter still checks exclusions. */
-export function restrictAllowedRows(query: CatalogQuery, conditions: string[], parameters: string[]): void {
+/**
+ * The packs that can hold rows below the saved levels (`visual/lowpoly/<pack>`), from the parent's saved summary, so
+ * opening a pack reads its own rows and not the whole library. Undefined when the summaries cannot tell.
+ */
+function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQuery): string[] | undefined {
+  const path = query.browse?.path ?? [];
+  if (!paths || path.length < 2) return;
+  const depth = Math.min(path.length - 1, Number(BROWSER_PATH_DEPTH));
+  const parent = path.slice(0, depth).join('/');
+  const saved = Object.prototype.hasOwnProperty.call(paths.all, parent) ? paths.all[parent] : undefined;
+  if (!saved) return;
+  const id = path[depth]!;
+  const category = saved.browser.categories.find((item) => item.id === id);
+  // A pack that curation moved into a set keeps its old path (`browserPathForQuery`), which no summary lists.
+  return [...new Set([...(category?.packIds ?? []), id])];
+}
+
+/** Narrow an opened pack and game allowlists in SQLite before hydrating rows; the shared filter still checks them. */
+export function restrictRows(
+  query: CatalogQuery,
+  paths: SavedBrowserPaths | undefined,
+  conditions: string[],
+  parameters: string[],
+): void {
+  const opened = browsePathPacks(paths, query);
+  if (opened) {
+    conditions.push(`rows.pack IN (${opened.map(() => '?').join(', ')})`);
+    parameters.push(...opened);
+  }
   if (query.allowedIds === undefined && query.allowedPacks === undefined) return;
   const ids = query.allowedIds ?? [];
   const packs = query.allowedPacks ?? [];

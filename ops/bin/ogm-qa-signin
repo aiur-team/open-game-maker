@@ -53,9 +53,9 @@ const email = `qa-health-${role}@${new URL(app).hostname}`;
 const path = role === 'maker' ? 'session' : 'health-session';
 const response = await fetch(`http://127.0.0.1:${port}/internal/qa/${path}`, {
   method: 'POST',
-  signal: AbortSignal.timeout(30_000),
+  signal: AbortSignal.timeout(role === 'maker' ? 75_000 : 30_000),
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
-  body: JSON.stringify(role === 'maker' ? { email } : { email, role }),
+  body: JSON.stringify(role === 'maker' ? { email, provisionReviewGame: true } : { email, role }),
 }).catch(() => stop('the API did not answer'));
 if (!response.ok) stop(`the API refused (${response.status})`);
 const { cookie, expiresAt } = await response.json();

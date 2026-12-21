@@ -7,8 +7,7 @@ import { STEP_MS } from '../../core/clock.js';
  *
  * At 30 Hz each packet carries the sender's frames for the last three ticks, so two consecutive lost packets do not
  * leave a gap. Received frames go into a per-seat ring keyed by tick; the first write wins because a retransmission is
- * identical by construction. A frame that arrives after its tick was already simulated is stored (the owner's next
- * published state supersedes the reconstruction anyway) and counted, never re-simulated.
+ * identical by construction. A tick waits for every connected seat's frame, so only a seat that left is ever repeated.
  */
 
 export const INPUT_REDUNDANCY = 3;
@@ -110,6 +109,14 @@ export class InputRings {
   frameFor(seat: number, tick: number): StampedFrame | undefined {
     if (tick < 0) return undefined;
     return this.rings.get(seat)?.get(tick);
+  }
+
+  /** Every seat's frames later than `tick`, oldest first. */
+  after(tick: number): StampedFrame[] {
+    return [...this.rings.values()]
+      .flatMap((ring) => [...ring.values()])
+      .filter((frame) => frame.tick > tick)
+      .sort((left, right) => left.tick - right.tick || left.seat - right.seat);
   }
 
   /** The newest frame at or before `tick`, which is what a gap repeats. */

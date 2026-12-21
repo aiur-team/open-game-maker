@@ -172,7 +172,7 @@ const routes = new Hono<ApiBindings>()
     requireOperator(c);
     const result = registerOperatorGame(c.get('deps'), await parseBody(c, OperatorRegisterBody));
     return c.json(
-      { ...gameResponse(result.game), descriptionCheck: result.descriptionCheck },
+      { ...gameResponse(result.game, c.get('deps').db), descriptionCheck: result.descriptionCheck },
       result.created ? 201 : 200,
     );
   })

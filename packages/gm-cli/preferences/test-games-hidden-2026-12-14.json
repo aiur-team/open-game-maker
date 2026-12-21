@@ -1,0 +1,16 @@
+{
+  "id": "test-games-hidden-2026-12-14",
+  "date": "2026-12-14",
+  "quote": "Once again, I see a QA review card in my list. Let's make it so that anytime an agent needs to create a test game for QA review, that it never ends up in another person's list.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2950",
+  "scope": "all",
+  "topic": "test-game-visibility",
+  "value": "owner-and-qa-only",
+  "owner_ticket": 2950,
+  "check": {
+    "kind": "review-only",
+    "reason": "Tests cover the lists; review: agents make test games only through the QA account."
+  },
+  "status": "superseded",
+  "superseded_by": "test-games-hidden"
+}

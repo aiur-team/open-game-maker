@@ -6,7 +6,7 @@ export const PINNED_NAV_ENTRY: Entry = {
   id: 'pinned-navigation',
   name: 'GlassPinnedNav',
   status: 'preferred',
-  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps.',
+  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window.',
   importLine: "import { GlassPinnedNav, GlassOrb } from '../components/glass';",
   exports: ['GlassPinnedNav'],
   material: 'glass',

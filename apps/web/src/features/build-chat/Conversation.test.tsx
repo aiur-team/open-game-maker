@@ -11,6 +11,13 @@ function scrollable(log: HTMLElement, scrollTop: number) {
   });
 }
 
+it('reserves manual anchoring for conversations that track the first message', () => {
+  const { rerender } = render(<Conversation>Message</Conversation>);
+  expect(screen.getByRole('log').classList.contains('conversation-log')).toBe(false);
+  rerender(<Conversation firstKey="first">Message</Conversation>);
+  expect(screen.getByRole('log').classList.contains('conversation-log')).toBe(true);
+});
+
 // Kevin (#2954 r3): scrolled above the latest message, a bottom-centred down arrow scrolls back to it.
 it('offers a scroll-to-latest arrow only while the latest message is out of view', () => {
   render(
@@ -31,4 +38,37 @@ it('offers a scroll-to-latest arrow only while the latest message is out of view
   scrollable(log, 600);
   fireEvent.scroll(log);
   expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+});
+
+it('keeps the latest reply visible through a resize unless the reader scrolled away', () => {
+  let resize: () => void = () => {};
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+  const { unmount } = render(<Conversation>Message</Conversation>);
+  try {
+    const log = screen.getByRole('log');
+    scrollable(log, 600);
+    fireEvent.scroll(log);
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+    resize();
+    expect(log.scrollTop).toBe(1000);
+
+    scrollable(log, 100);
+    fireEvent.scroll(log);
+    resize();
+    expect(log.scrollTop).toBe(100);
+    unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

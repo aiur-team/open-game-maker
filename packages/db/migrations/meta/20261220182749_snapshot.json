@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3a8f8fc4-24ae-4d13-9ac1-a2c52d48e8bc",
+  "id": "b49f5646-c2f2-4b9b-a79b-6b00838eff1c",
   "prevId": "9c764f0d-40c1-4b10-8403-2b575cdce1bf",
   "tables": {
     "app_meta": {
@@ -720,22 +720,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'logo'"
-        },
-        "attempt": {
-          "name": "attempt",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -7966,6 +7950,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "legacy_accounting": {
+          "name": "legacy_accounting",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
         }
       },
       "indexes": {
@@ -7982,6 +7974,70 @@
         "draft_budget_cap": {
           "name": "draft_budget_cap",
           "value": "\"draft_budget\".\"cap_micro_usd\" > 0"
+        }
+      }
+    },
+    "draft_turn_charges": {
+      "name": "draft_turn_charges",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "draft_id": {
+          "name": "draft_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cost_micro_usd": {
+          "name": "cost_micro_usd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "draft_turn_charges_draft": {
+          "name": "draft_turn_charges_draft",
+          "columns": ["draft_id"],
+          "isUnique": false
+        },
+        "draft_turn_charges_started": {
+          "name": "draft_turn_charges_started",
+          "columns": ["started_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "draft_turn_charges_draft_id_draft_budget_draft_id_fk": {
+          "name": "draft_turn_charges_draft_id_draft_budget_draft_id_fk",
+          "tableFrom": "draft_turn_charges",
+          "tableTo": "draft_budget",
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["draft_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "draft_turn_charges_cost": {
+          "name": "draft_turn_charges_cost",
+          "value": "\"draft_turn_charges\".\"cost_micro_usd\" >= 0"
         }
       }
     },

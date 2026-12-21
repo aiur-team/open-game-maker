@@ -109,6 +109,23 @@ export const netChecksumPayloadSchema = z.strictObject({
 });
 export type NetChecksumPayload = z.infer<typeof netChecksumPayloadSchema>;
 
+/** One round trip to the room, for the game's estimate of the room's clock. */
+export const netClockPayloadSchema = z.looseObject({
+  clientMs: z.number(),
+  serverMs: z.number(),
+  rttMs: z.number().nonnegative(),
+});
+
+/** A seat's input delay, how far it runs behind the room's tick, and the delay each other seat's input needed here. */
+export const netTimingPayloadSchema = z.strictObject({
+  epoch: epochId,
+  seat: seatIndex,
+  delay: tick,
+  lag: tick.optional(),
+  needs: z.array(z.strictObject({ seat: seatIndex, ticks: tick })).max(LIMITS_V2.timingSeats),
+});
+export type NetTimingPayload = z.infer<typeof netTimingPayloadSchema>;
+
 export const netRecoveryRequestPayloadSchema = z.strictObject({
   epoch: epochId,
   scope: RecoveryScopeSchema,
@@ -187,6 +204,7 @@ export const NetClientMessageSchema = z.discriminatedUnion('t', [
   netStatePayloadSchema.extend({ t: z.literal('net.state') }),
   netEventPayloadSchema.extend({ t: z.literal('net.event') }),
   netChecksumPayloadSchema.extend({ t: z.literal('net.checksum') }),
+  netTimingPayloadSchema.extend({ t: z.literal('net.timing') }),
   netRecoveryRequestPayloadSchema.extend({ t: z.literal('net.recovery.request') }),
   netRecoveryPayloadSchema.extend({ t: z.literal('net.recovery') }),
   netSignalPayloadSchema.extend({ t: z.literal('net.signal') }),
@@ -239,6 +257,7 @@ export const NetServerMessageSchema = z.discriminatedUnion('t', [
   netStatePayloadSchema.extend({ t: z.literal('net.state') }),
   netEventPayloadSchema.extend({ t: z.literal('net.event') }),
   netChecksumPayloadSchema.extend({ t: z.literal('net.checksum') }),
+  netTimingPayloadSchema.extend({ t: z.literal('net.timing') }),
   netRecoveryRequestPayloadSchema.extend({ t: z.literal('net.recovery.request') }),
   netSignalPayloadSchema.extend({ t: z.literal('net.signal') }),
   netRecoveryPayloadSchema.extend({ t: z.literal('net.recovery') }),

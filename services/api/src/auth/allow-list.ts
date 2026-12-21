@@ -53,9 +53,11 @@ export function signInRoleForEmail(db: Db, email: string, nowMs = Date.now()): A
   const open = db
     .select({ id: schema.invitations.id })
     .from(schema.invitations)
+    .innerJoin(schema.games, eq(schema.games.id, schema.invitations.gameId))
     .where(
       and(
         sql`lower(${schema.invitations.email}) = ${address}`,
+        eq(schema.games.test, false),
         isNull(schema.invitations.acceptedAt),
         isNull(schema.invitations.revokedAt),
         gt(schema.invitations.expiresAt, new Date(nowMs).toISOString()),

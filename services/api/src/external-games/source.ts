@@ -25,6 +25,7 @@ export function recordedSource(db: Db, game: GameRow) {
     upstream: run.source.repository,
     importedRevision: run.source.revision!,
     sourceId: run.source.id,
+    targetId: run.target.id,
     verified: true,
     updateStatus: 'unknown' as const,
   };
@@ -33,7 +34,7 @@ export function recordedSource(db: Db, game: GameRow) {
 export async function externalSource(db: Db, game: GameRow) {
   const recorded = recordedSource(db, game);
   if (recorded) return recorded;
-  const committed = await committedImportSource(db, game, true);
+  const committed = await committedImportSource(db, game);
   if (!committed || !game.githubOwner || !game.githubRepo) return undefined;
   return {
     imported: true as const,
@@ -42,6 +43,7 @@ export async function externalSource(db: Db, game: GameRow) {
     upstream: committed.upstream,
     importedRevision: committed.revision,
     sourceId: undefined,
+    targetId: undefined,
     verified: false,
     updateStatus: 'unknown' as const,
   };

@@ -28,7 +28,8 @@ export interface DraftConversation {
     /** The plan is already agreed: answer questions, but no new scope is taken from this turn. */
     agreed?: boolean;
     signal: AbortSignal;
-    charge: (microUsd: number) => void;
+    /** Each call's cost, flagged when a failure or invalid cost report left its actual spend unknown. */
+    charge: (microUsd: number, unknown?: true) => void;
   }): Promise<DraftReply>;
 }
 

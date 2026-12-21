@@ -2,7 +2,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { createGameRow, findVisibleGame } from '../src/games/games.js';
+import { createGameRow, findVisibleGame, requireGameVisibility } from '../src/games/games.js';
 import { asUser, installUsers, seedAccounts, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const user = (name: string, platformRole: TestUser['platformRole']): TestUser => ({
@@ -81,6 +81,26 @@ describe('test games', () => {
     const { titles } = await setup();
     expect(await titles(qa, '/games')).toEqual(['Marked', 'QA Review', 'Real']);
     expect(await titles(qaCreator, '/games')).toEqual(['QA Review']);
+  });
+
+  it('refuses direct id and play links for non-admins even with a grant or a listed test game', async () => {
+    const { app, deps, games } = await setup();
+    deps.db.insert(schema.gameEarlyAccess).values({ gameId: games.review.id, userId: person.userId }).run();
+    const actor = { userId: person.userId, platformRole: 'none', capability: 'creator' } as const;
+    expect(() => findVisibleGame(deps.db, games.review.id, actor)).toThrow('game_not_found');
+    deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.gameId, games.review.id)).run();
+    deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, games.review.id)).run();
+    const game = { ...games.review, visibility: 'listed' } as const;
+    expect(() => findVisibleGame(deps.db, game.id, actor)).toThrow('game_not_found');
+    expect(() => requireGameVisibility(game, actor)).toThrow('game_not_found');
+    const headers = asUser(person.userId);
+    for (const path of [`/games/${game.id}`, `/games/resolve/${game.id}`, `/games/resolve/${game.slug}`]) {
+      const response = await app.request(`/api/v1${path}`, { headers });
+      expect(response.status).toBe(404);
+    }
+    expect((await app.request(`/api/v1/games/${game.id}/play`, { method: 'POST', headers })).status).toBe(404);
+    deps.db.update(schema.games).set({ releaseState: 'coming_soon' }).where(eq(schema.games.id, game.id)).run();
+    expect((await app.request(`/api/v1/games/resolve/${game.slug}`)).status).toBe(404);
   });
 
   it('still opens one by id for an admin debugging it', async () => {

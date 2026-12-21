@@ -23,10 +23,10 @@ export class RepoResolver {
     this.fetchImpl = fetchWithTimeout(fetchImpl, timeoutMs);
   }
 
-  async resolve(gameId: string): Promise<GameRepository> {
+  async resolve(gameId: string, signal?: AbortSignal): Promise<GameRepository> {
     const response = await this.fetchImpl(
       `${this.internalUrl.replace(/\/$/u, '')}/internal/games/${encodeURIComponent(gameId)}/repo`,
-      { headers: apiHeaders(this.serviceToken) },
+      { headers: apiHeaders(this.serviceToken), signal },
     );
     if (!response.ok) throw new Error(`repository lookup failed (${response.status})`);
 

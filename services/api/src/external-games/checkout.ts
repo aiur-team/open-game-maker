@@ -69,7 +69,6 @@ async function localRecord(base: string, repository: string): Promise<unknown> {
 export async function committedImportSource(
   db: Db,
   game: GameRow,
-  allowLocalRecord = false,
 ): Promise<{ upstream: string; revision: string } | undefined> {
   const checkout = sceneCheckout(db, game);
   if (!checkout || !game.githubOwner || !game.githubRepo) return undefined;
@@ -81,13 +80,6 @@ export async function committedImportSource(
       const origin = remoteRepository(await git(base, 'remote', 'get-url', 'origin'));
       const repository = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
       if (origin !== repository) return undefined;
-      if (!allowLocalRecord) {
-        const branch = await git(root, 'symbolic-ref', '--quiet', '--short', 'HEAD').catch((error: unknown) => {
-          if (exitCode(error, 1)) return '';
-          throw error;
-        });
-        if (branch !== 'main') return undefined;
-      }
       const head = await git(root, 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}');
       if (!shaPattern.test(head)) return undefined;
       const prefix = await git(root, 'rev-parse', '--show-prefix');
@@ -95,9 +87,7 @@ export async function committedImportSource(
       const present = await git(base, 'ls-tree', '--name-only', '--full-tree', head, '--', recipePath);
       const recipe: unknown = present
         ? JSON.parse(await git(root, 'show', `${head}:${recipePath}`))
-        : allowLocalRecord
-          ? await localRecord(base, repository)
-          : undefined;
+        : await localRecord(base, repository);
       if (!recipe || typeof recipe !== 'object' || !('upstream' in recipe)) return undefined;
       const source = recipe.upstream;
       if (!source || typeof source !== 'object' || !('repository' in source) || !('revision' in source))
@@ -115,15 +105,13 @@ export async function committedImportSource(
         return undefined;
       }
       const upstream = new URL(url).pathname.split('/').slice(1, 3).join('/');
-      if (allowLocalRecord) {
-        const ancestor = await git(root, 'merge-base', '--is-ancestor', source.revision, head)
-          .then(() => true)
-          .catch((error: unknown) => {
-            if (exitCode(error, 1)) return false;
-            throw error;
-          });
-        if (!ancestor) return undefined;
-      }
+      const ancestor = await git(root, 'merge-base', '--is-ancestor', source.revision, head)
+        .then(() => true)
+        .catch((error: unknown) => {
+          if (exitCode(error, 1)) return false;
+          throw error;
+        });
+      if (!ancestor) return undefined;
       return { upstream, revision: source.revision };
     } catch (error) {
       if (error instanceof SyntaxError) return undefined;
