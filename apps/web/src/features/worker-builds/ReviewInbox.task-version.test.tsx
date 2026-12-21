@@ -10,6 +10,7 @@ vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api,
 }));
+vi.mock('./TicketConversation', () => ({ TicketConversation: () => null }));
 afterEach(() => {
   cleanup();
   queryClient.clear();
@@ -58,7 +59,8 @@ it.each([
     </QueryClientProvider>,
   );
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });

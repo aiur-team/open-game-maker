@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GlassButton } from '../../components/glass';
 import { api, ApiError } from '../../lib/api/client';
+import { missingReviewPaths } from './task-media-path';
+import type { WorkerReview } from './useWorkerReviews';
+import type { ReviewCommand, ReviewTarget } from './review-command';
 
 type Status = 'sending' | 'asked' | 'error' | 'changed';
 
@@ -73,4 +76,26 @@ export function MissingMediaStatus({ status, onRetry }: { status?: Status; onRet
 export function MissingMedia({ path }: { path: string }) {
   const { statuses, retry } = useMissingMedia([path]);
   return <MissingMediaStatus status={statuses[path]} onRetry={() => retry(path)} />;
+}
+
+type MissingReviewEntry =
+  | { kind: 'review'; item: WorkerReview }
+  | { kind: 'command'; item: ReviewCommand }
+  | { kind: 'target'; item: ReviewTarget };
+
+export function useMissingReviewMedia(queue: readonly MissingReviewEntry[], readOnlyGames: readonly string[]) {
+  const { statuses, retry } = useMissingMedia(
+    missingReviewPaths(
+      queue.flatMap((entry) => (entry.kind === 'review' ? [entry.item] : [])),
+      queue.flatMap((entry) => (entry.kind === 'command' ? [entry.item] : [])),
+      queue.flatMap((entry) => (entry.kind === 'target' ? [entry.item] : [])),
+      readOnlyGames,
+    ),
+  );
+  return (path: string, actions?: ReactNode) => (
+    <>
+      {actions && <div className="rv-acts">{actions}</div>}
+      <MissingMediaStatus status={statuses[path]} onRetry={() => retry(path)} />
+    </>
+  );
 }

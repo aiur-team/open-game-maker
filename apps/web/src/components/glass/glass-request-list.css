@@ -8,16 +8,12 @@
   background: var(--card-fill);
   box-shadow: none;
 }
-:is(.task-screen .task-list, .task-screen.task-list) .request-card::before,
 :is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
   content: '';
-}
-:is(.task-screen .task-list, .task-screen.task-list) .request-card::before {
-  background: var(--ogm-glass-card-gloss);
 }
 :is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
   padding: 1px;
@@ -112,7 +108,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 700 13px/1 var(--display);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--dark);
   background: var(--gloss), var(--ink);
 }

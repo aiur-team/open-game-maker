@@ -3,7 +3,7 @@ import type { CommandAdvance, FidelityPhase } from '@ogm/contracts';
 import { GlassRow } from '../../components/glass/Glass';
 import { GlassMenuItem } from '../../components/glass/GlassChrome';
 import { GlassReviewOutcome, GlassReviewOrb, ReviewGlyph } from '../../components/glass/GlassReviewCard';
-import { withoutLinks, letterOf } from '../commands-inbox/review';
+import { withoutLinks, letterOf, isReviewDeck } from '../commands-inbox/review';
 import { CheckedPlayLink } from '../commands-inbox/review-play-gate';
 import { ReviewCard, type ReviewCardDraft } from './ReviewCard';
 import { commandCardDraft, commandCardItems } from './command-card-adapter';
@@ -54,6 +54,7 @@ export function ReviewCommandCard({
   const dictationTarget = useReviewDictationTarget(command, callbacks.creatorId);
   const result = answer ?? sending.answer;
   const advance = command.phase ? nextRung(command.phase) : undefined;
+  // A media review carries a shortlist of likes even when its Command takes one primary pick.
   return (
     <ReviewCard
       key={JSON.stringify([callbacks.creatorId, commandSource(command), ...decisionIdentity(command).slice(0, -1)])}
@@ -64,7 +65,7 @@ export function ReviewCommandCard({
         'Decision'
       }
       round={round ?? command.review_number}
-      pick={command.pick ?? 'one'}
+      pick={isReviewDeck(command) ? 'many' : (command.pick ?? 'one')}
       version={command.version}
       items={commandCardItems(command)}
       answer={result ? commandCardDraft(result) : undefined}

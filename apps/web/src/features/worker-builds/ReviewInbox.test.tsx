@@ -80,7 +80,7 @@ it('shows another creator’s round without verdict controls or missing-media re
   );
   expect(screen.getByText('A view')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Needs changes' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Looks right' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
   expect(api.mock.calls.some(([path]) => String(path).includes('missing-media'))).toBe(false);
 });
 it('lets an administrator inspect another creator’s text Command without answering it', () => {
@@ -109,8 +109,8 @@ it('lets an administrator inspect another creator’s text Command without answe
     </QueryClientProvider>,
   );
   expect(screen.getByText('Which color?')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
-  expect(screen.queryByRole('button', { name: /Pick A/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
   expect(api.mock.calls.some(([path]) => String(path).includes('missing-media'))).toBe(false);
 });
 it('answers a ledger round with a note and advances to the next review', async () => {
@@ -148,10 +148,9 @@ it('answers a ledger round with a note and advances to the next review', async (
   expect(screen.getByText('2 left')).toBeVisible();
   expect(screen.getAllByText('First?').length).toBeGreaterThan(0);
   expect(screen.queryByText('Second?')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'More contrast' } });
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'More contrast' } });
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Send changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   vi.useRealTimers();
   await waitFor(
@@ -208,10 +207,10 @@ it('restores a saved Command answer and resends its still-live Command', async (
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: /Blue.*Disliked Red: Too dark.*Keep the trim/ }));
-  expect(screen.getByRole('button', { name: 'Pick A: Red' })).toBeVisible();
-  expect(screen.getByLabelText('Note (optional)')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: Red' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
+  expect(screen.getByLabelText('Review note')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith('/games/g/commands/d/answer', expect.objectContaining({ method: 'POST' })),
   );
@@ -239,8 +238,8 @@ it('keeps a core Command answer when the deck closes and reopens in the same ses
       <ReviewInbox reviews={[]} commands={[command]} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: Red' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith('/core/commands/core-d/answer', expect.objectContaining({ method: 'POST' })),
   );
@@ -299,16 +298,16 @@ it('keeps an open review while an incomplete poll replaces the list', () => {
       <ReviewInbox commands={[]} onClose={() => {}} reviews={[first, second]} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep this' } });
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this' } });
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox commands={[]} onClose={() => {}} reviews={[second]} incomplete />
     </QueryClientProvider>,
   );
   expect(screen.getByText('First?')).toBeVisible();
-  expect(screen.getByLabelText('Note (optional)')).toHaveValue('Keep this');
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByLabelText('Review note')).toHaveValue('Keep this');
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox commands={[]} onClose={() => {}} reviews={[second]} />
@@ -360,7 +359,7 @@ it('refreshes media on the open round when polling supplies it', async () => {
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('button', { name: 'Looks good' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'A, thumbs up' })).toBeVisible();
 });
 
 it('allows playing clips attached to a playable review', () => {
@@ -381,9 +380,9 @@ it('allows playing clips attached to a playable review', () => {
       />
     </QueryClientProvider>,
   );
-  const video = document.querySelector('video');
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Option A' }));
+  const video = within(screen.getByRole('dialog', { name: 'Option A' })).getByLabelText('Option A');
   expect(video).toHaveAttribute('controls');
-  expect(video).toHaveStyle({ pointerEvents: 'auto' });
 });
 
 it('places a concept target beside a playable preview', () => {
@@ -410,9 +409,11 @@ it('places a concept target beside a playable preview', () => {
       />
     </QueryClientProvider>,
   );
-  const compare = screen.getByLabelText('Concept target and review');
-  expect(compare.querySelector('img[alt="Concept target"]')).toHaveAttribute('src', '/target.png');
-  expect(compare.querySelector('.review-deck-playable-frame')).not.toBeNull();
+  const compare = screen.getByRole('region', { name: 'Original and candidate' });
+  expect(within(compare).getByRole('img', { name: 'Concept target' })).toHaveAttribute('src', '/target.png');
+  expect(within(compare).getByRole('button', { name: 'Open B: Playable build' })).toBeVisible();
+  fireEvent.click(within(compare).getByRole('button', { name: 'B, thumbs up' }));
+  expect(screen.getByRole('button', { name: 'Send review' })).toBeEnabled();
 });
 
 it('recovers an unavailable playable when its preview arrives', async () => {
@@ -463,62 +464,29 @@ it('asks for a missing playable even if another query is unavailable', async () 
     expect(api).toHaveBeenCalledWith('/games/g/review-rounds/a/missing-media?kind=build', expect.anything()),
   );
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Looks good' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeDisabled();
 });
 
 it('asks the worker and does not offer a verdict for a round without media', async () => {
   api.mockResolvedValue({ status: 'asked' });
+  const onClose = vi.fn();
+  const round = {
+    id: 'a',
+    ticket: '12',
+    question: 'Review?',
+    media: [{ kind: 'still' as const, role: 'target' as const, url: '/target.png' }],
+  };
   render(
     <QueryClientProvider client={queryClient}>
-      <ReviewInbox
-        commands={[]}
-        onClose={() => {}}
-        reviews={[
-          {
-            kind: 'round',
-            gameId: 'g',
-            round: {
-              id: 'a',
-              ticket: '12',
-              question: 'Review?',
-              media: [{ kind: 'still', role: 'target', url: '/target.png' }],
-            },
-          },
-        ]}
-      />
+      <ReviewInbox commands={[]} onClose={onClose} inline reviews={[{ kind: 'round', gameId: 'g', round }]} />
     </QueryClientProvider>,
   );
   await waitFor(() => expect(api).toHaveBeenCalledWith('/games/g/review-rounds/a/missing-media', { method: 'POST' }));
   expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Looks good' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Needs changes' })).toBeNull();
-});
-
-it('asks for missing media on later cards without waiting for the creator to open them', async () => {
-  api.mockResolvedValue({ status: 'asked' });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <ReviewInbox
-        commands={[]}
-        onClose={() => {}}
-        reviews={[
-          {
-            kind: 'round',
-            gameId: 'g',
-            round: { id: 'a', ticket: '12', question: 'First?', media: [{ kind: 'still', url: '/a.png' }] },
-          },
-          { kind: 'round', gameId: 'g', round: { id: 'b', ticket: '13', question: 'Second?', media: [] } },
-        ]}
-      />
-    </QueryClientProvider>,
-  );
-  expect(screen.getByText('First?')).toBeVisible();
-  await waitFor(() => expect(api).toHaveBeenCalledWith('/games/g/review-rounds/b/missing-media', { method: 'POST' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(await screen.findByText('Asked the agent for media in the next round.')).toBeVisible();
-  expect(api.mock.calls.filter(([path]) => typeof path === 'string' && path.endsWith('/missing-media'))).toHaveLength(
-    1,
-  );
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 it('lists a review-stage ticket without an artifact and asks its worker for media', async () => {
@@ -561,7 +529,7 @@ it('lists core Commands alongside game reviews', () => {
       <ReviewInbox commands={[core]} reviews={[]} onClose={close} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('button', { name: 'Like' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(close).toHaveBeenCalledOnce();
 });
@@ -585,7 +553,7 @@ it('refreshes the version and options of the open command', () => {
       <ReviewInbox commands={[command]} reviews={[]} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Keep my note' } });
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep my note' } });
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox
@@ -597,8 +565,8 @@ it('refreshes the version and options of the open command', () => {
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('button', { name: 'Like' })).toBeVisible();
-  expect(screen.getByLabelText('Note (optional)')).toHaveValue('Keep my note');
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeVisible();
+  expect(screen.getByLabelText('Review note')).toHaveValue('Keep my note');
 });
 
 it('keeps a superseding Command active for the same ticket and marks it new', () => {
@@ -706,9 +674,9 @@ it('keeps a command open while an answer is sending', async () => {
       <ReviewInbox commands={[command]} reviews={[]} onClose={close} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  fireEvent.click(screen.getByText('Send', { selector: 'button' }));
-  expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
   fireEvent.keyDown(screen.getByRole('dialog', { name: 'Needs Review' }), { key: 'Escape' });
   expect(close).not.toHaveBeenCalled();
@@ -729,7 +697,8 @@ it('does not report a just-answered ticket as missing while its state catches up
     </QueryClientProvider>,
   );
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   vi.useRealTimers();
   await screen.findByRole('dialog', { name: 'Ticket 12' }, { timeout: 7000 });

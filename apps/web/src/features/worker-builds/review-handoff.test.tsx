@@ -1,6 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { ReviewInbox } from './ReviewInbox';
@@ -63,22 +62,14 @@ it('sends the selected option and note together and opens its ticket conversatio
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: Blue' }));
-  const composer = document.querySelector('aiur-composer') as ComposerElement;
-  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
-  const input = composer.shadowRoot!.querySelector('textarea')!;
-  input.value = 'First line';
-  input.setSelectionRange(input.value.length, input.value.length);
-  fireEvent.keyDown(input, { key: 'Enter', composed: true });
-  expect(input.value).toBe('First line\n');
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  const input = screen.getByRole('textbox', { name: 'Review note' });
+  fireEvent.change(input, { target: { value: 'First line' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
   expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(false);
-  composer.value = '';
-  input.readOnly = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(false);
-  input.readOnly = false;
-  composer.value = 'More contrast';
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.change(input, { target: { value: 'More contrast' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(
       '/games/g/commands/d/answer',

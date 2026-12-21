@@ -4,9 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketConversation } from './TicketConversation';
 
-vi.mock('./ReviewCommandCard', () => ({
-  ReviewCommandCard: ({ command }: { command: { decision_id: string } }) => <p>Review {command.decision_id}</p>,
-}));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -17,6 +14,16 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
+      if (path.includes('/auth/get-session')) {
+        return Response.json({
+          user: { id: 'owner', name: 'Creator', email: 'creator@example.com' },
+          session: { id: 'session', userId: 'owner', expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
+        });
+      }
+      if (path.endsWith('/api/v1/games'))
+        return Response.json({ games: [{ id: 'game', ownerId: 'owner', title: 'Forest' }] });
+      if (path.endsWith('/api/v1/me/tasks'))
+        return Response.json({ tasks: [], incomplete: false }, { headers: { 'x-ogm-user-id': 'owner' } });
       const body = path.includes('/conversation')
         ? { messages: [{ text: 'A chat message' }] }
         : path.includes('/workflow')
@@ -44,16 +51,22 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
                   commands: [
                     {
                       ticket: '12',
+                      command_id: 'cmd_match',
                       decision_id: 'dec_match',
+                      version: 1,
                       question: 'Which bend?',
-                      options: [],
+                      options: [
+                        { id: 'wide', label: 'Wide bend', media: { url: '/bend.png', width: 480, height: 270 } },
+                      ],
                       opened_at: '2026-01-01T00:00:00Z',
                     },
                     {
                       ticket: '12',
+                      command_id: 'cmd_other',
                       decision_id: 'dec_other',
+                      version: 1,
                       question: 'Which tree?',
-                      options: [],
+                      options: [{ id: 'oak', label: 'Oak', media: { url: '/oak.png', width: 480, height: 270 } }],
                       opened_at: '2026-01-02T00:00:00Z',
                     },
                   ],
@@ -72,8 +85,11 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
     </QueryClientProvider>,
   );
   expect(await screen.findByText('A chat message')).toBeVisible();
+  expect(await screen.findByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/all?menu=reviews');
   const navigation = screen.getByRole('group', { name: 'Conversation' });
   fireEvent.click(within(navigation).getByRole('button', { name: 'Ticket' }));
+  expect(await screen.findByRole('button', { name: 'Open request: Which bend?' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Open request: Which tree?' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Forest road/ }));
   // The board bolds the stage name: <b>Build</b> started.
   expect(
@@ -83,8 +99,8 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
   expect(screen.queryByRole('button', { name: 'Review Build' })).toBeNull();
   // Kevin (#2954 r3): "remove reviews"; the board's Ticket tab has no Reviews control.
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
-  // TicketChat.dc.html line 25: the header's game conversation orb.
-  expect(screen.getByRole('link', { name: 'Open game conversation' })).toHaveAttribute('href', '/g/game?mode=edit');
+  // The shared review screen has the game title as its header and routes the menu orb to all requests.
+  expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('href', '/all?menu=reviews');
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('A chat message')).toBeVisible();
 });

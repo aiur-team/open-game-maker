@@ -90,7 +90,7 @@ export function ReviewCardViewer({
               <ReviewGlyph name="back" size={22} />
             </GlassReviewOrb>
           )}
-          {(item.playUrl || item.onPlay || item.playable) && (
+          {(item.playUrl || item.onPlay || (item.playable && !playing)) && (
             <GlassReviewPlay url={item.playUrl} onPlay={item.playable ? () => setPlaying(true) : item.onPlay} />
           )}
           {items.length > 1 && (

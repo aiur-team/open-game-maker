@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -167,6 +167,13 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await expect(list.getByText(question, { exact: true })).toBeVisible();
 });
 
+async function openReviewThumbnail(thumbnail: Locator) {
+  await thumbnail.scrollIntoViewIfNeeded();
+  const box = (await thumbnail.boundingBox())!;
+  // The letter's separate vote target sits over the top-left of the picture.
+  await thumbnail.click({ position: { x: box.width * 0.75, y: box.height * 0.75 } });
+}
+
 test('reviews an inline queue with source media, notes and an option pick', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true });
@@ -205,14 +212,14 @@ test('reviews an inline queue with source media, notes and an option pick', asyn
     { width: 1180, height: 820 },
   ]) {
     await page.setViewportSize(viewport);
-    await round.getByRole('button', { name: 'Open B: Option B' }).click();
+    await openReviewThumbnail(round.getByRole('button', { name: 'Open B: Option B' }));
     const viewer = page.getByRole('dialog', { name: /Option B/ });
     await expect(viewer.getByRole('button', { name: 'B, thumbs up' })).toBeInViewport();
     await expect(viewer.getByRole('button', { name: 'Needs changes' })).toBeInViewport();
     await viewer.getByRole('button', { name: 'Close' }).click();
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await round.getByRole('button', { name: 'Open C: Option C' }).click();
+  await openReviewThumbnail(round.getByRole('button', { name: 'Open C: Option C' }));
   let viewer = page.getByRole('dialog', { name: /Option C/ });
   await expect.poll(() => viewer.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
   await viewer.getByRole('button', { name: 'Next' }).click();
@@ -232,11 +239,11 @@ test('reviews an inline queue with source media, notes and an option pick', asyn
   await list.getByRole('button', { name: /^Missing\?/ }).click();
   await expect(list.getByText('Asked the agent for media in the next round.')).toBeVisible();
   await expect.poll(() => asked).toBe(1);
-  await list.getByRole('button', { name: 'Close', exact: true }).click();
+  await list.getByRole('button', { name: 'Collapse', exact: true }).click();
   await list.getByRole('button', { name: /^Which\?/ }).click();
   const options = list.getByRole('article', { name: 'Which?' });
   await expect(options.locator('.rv-ab .cell')).toHaveCount(3);
-  await options.getByRole('button', { name: 'Open B: B' }).click();
+  await openReviewThumbnail(options.getByRole('button', { name: 'Open B: B' }));
   const choice = page.getByRole('dialog', { name: /B/ });
   await expect.poll(() => choice.locator('video').evaluate((video) => video.readyState)).toBeGreaterThanOrEqual(2);
   await choice.getByRole('button', { name: 'B, thumbs up' }).click();

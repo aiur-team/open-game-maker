@@ -116,7 +116,7 @@ test('matrix cards: original first, pipeline in order, vote and note in place or
   });
 });
 
-test('clips loop inline and sound waits for a tap (item 3)', async ({ page }, testInfo) => {
+test('clips loop in the picture viewer and sound waits for a tap (item 3)', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await install(page);
   const card = await openRequest(page, 'Which walk loop and footstep?');
@@ -126,7 +126,9 @@ test('clips loop inline and sound waits for a tap (item 3)', async ({ page }, te
   await expect(video).toHaveJSProperty('loop', true);
   await expect(video).toHaveAttribute('playsinline', '');
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
-  await expect(card.locator('.media-meta')).toHaveText('in-game capture · free · gm-image-mock · route_media · 09:15');
+  await expect(viewer.locator('.media-meta')).toHaveText(
+    'in-game capture · free · gm-image-mock · route_media · 09:15',
+  );
   await capture(page, testInfo, 'parity-clip');
 
   await viewer.getByRole('button', { name: 'Next' }).click();

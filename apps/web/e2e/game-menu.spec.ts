@@ -97,12 +97,12 @@ for (const viewport of viewports) {
     await installFrameAssetApi(page);
     await openGame(page, 'mode=edit&test', reviewGameId);
 
-    const menu = page.getByRole('button', { name: 'Menu' });
-    await expect(menu.locator('.studio-menu-badge')).toBeVisible();
-    await menu.click();
+    await page.getByRole('button', { name: 'Menu' }).click();
     const dialog = page.getByRole('dialog', { name: 'Menu' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Requests, 1 open' })).toBeVisible();
+    // The editor menu badge only counts requests outside the current game.
+    await expect(page.locator('.studio-menu-button .studio-menu-badge')).toHaveCount(0);
     await page.waitForTimeout(800);
     await artifactShot(page, { path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Requests, 1 open' }).click();

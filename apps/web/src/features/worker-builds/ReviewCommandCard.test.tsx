@@ -139,8 +139,19 @@ it('sends needs changes explicitly with its per-option note', async () => {
   expect(onAnswered).toHaveBeenCalledWith(expect.objectContaining({ votes: { b: 'changes' } }));
 });
 
-it('selects only one thumbs-up for a single-pick request', async () => {
-  render(card());
+it('selects only one thumbs-up for a text-only single-pick request', async () => {
+  render(
+    card({
+      command: {
+        ...command,
+        text_only: true,
+        options: [
+          { id: 'a', label: 'First' },
+          { id: 'b', label: 'Second' },
+        ],
+      },
+    }),
+  );
   vote('A');
   vote('B');
   expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveAttribute('aria-pressed', 'false');
@@ -149,8 +160,8 @@ it('selects only one thumbs-up for a single-pick request', async () => {
   await answer({ option_id: 'b', version: 2, review: { likes: ['b'], dislikes: [] } });
 });
 
-it('likes multiple options and carries per-option like notes for a many-choice request', async () => {
-  render(card({ command: { ...command, pick: 'many' } }));
+it.each(['one', 'many'] as const)('keeps a media shortlist and per-option notes for a %s-pick review', async (pick) => {
+  render(card({ command: { ...command, pick } }));
   vote('A');
   const dialog = open('A', 'First');
   fireEvent.change(within(dialog).getByLabelText('Note on A'), { target: { value: 'Keep blue' } });

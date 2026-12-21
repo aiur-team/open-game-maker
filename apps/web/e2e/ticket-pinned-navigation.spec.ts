@@ -52,9 +52,10 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await log.evaluate((el) => (el.scrollTop = 180));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   if (info.project.name === 'desktop') {
-    // Desktop opens the Activity ticket modal (Activity.dc.html lines 258-290): the thread sits under its header, and
-    // the ticket's own details stand in the side column instead of behind a Messages/Ticket switch.
-    await expectBelow(log, dialog.locator('.activity-ticket-head'));
+    // The shared review window keeps the thread below its glass header, with the single task and requests beside it.
+    await expectBelow(log, header);
+    await expect(dialog.getByLabel('Ticket details')).toHaveCount(0);
+    await dialog.getByRole('button', { name: /^Forest task/ }).click();
     await expect(dialog.getByLabel('Ticket details')).toBeVisible();
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -65,6 +66,8 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   if (!desktop) {
     await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
     await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
+    await expect(dialog.getByLabel('Ticket details')).toHaveCount(0);
+    await dialog.getByRole('button', { name: /^Forest task/ }).click();
     await expect(dialog.getByLabel('Ticket details')).toBeVisible();
   }
   await expect(dialog.getByRole('button', { name: 'Reviews', exact: true })).toHaveCount(0);

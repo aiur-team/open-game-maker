@@ -114,9 +114,4 @@ function ReviewDeckCard({
   );
 }
 
-/** Media-bearing Commands use the review path, even when options mix text and pictures. */
-export function isReviewDeck(command: GameCommand): boolean {
-  return command.options.some(
-    ({ media, playable, audio, audioClips }) => !!(media || playable || audio || audioClips?.length),
-  );
-}
+export { isReviewDeck } from './review';

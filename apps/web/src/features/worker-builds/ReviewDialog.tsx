@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
-import { GlassDialog } from '../../components/glass';
+import { GlassDialog, GlassOrb } from '../../components/glass';
 import { GlassReviewDetail } from '../../components/glass/GlassReviewDetail';
+import { Icon } from '../../components/Icon';
 
 export function ReviewDialog({
   embedded,
@@ -23,5 +24,16 @@ export function ReviewDialog({
     >
       {props.children}
     </GlassReviewDetail>
+  );
+}
+
+export function ReportUnavailable({ onClose }: { onClose(): void }) {
+  return (
+    <>
+      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+        <Icon name="close" />
+      </GlassOrb>
+      <p role="alert">This report could not be loaded.</p>
+    </>
   );
 }

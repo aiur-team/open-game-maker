@@ -11,7 +11,7 @@ import {
 } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { InboxCommand } from './InboxCommand';
-import { ReviewDialog } from './ReviewDialog';
+import { ReportUnavailable, ReviewDialog } from './ReviewDialog';
 import { requestRowActions } from './request-row-actions';
 import type { ReviewCommandCard } from './ReviewCommandCard';
 import { sameDecisionLineage } from './useHistorySending';
@@ -27,8 +27,8 @@ import {
   commandLineageKey,
   sentSummary,
 } from './ReviewInboxAnswers';
-import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
-import { commandMediaPath, roundMediaPath, missingReviewPaths } from './task-media-path';
+import { useMissingReviewMedia } from './MissingMedia';
+import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
 import { linkedReviewProps, type WorkerReview } from './useWorkerReviews';
@@ -131,11 +131,6 @@ export function ReviewInbox({
     })),
   ];
   const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
-  const missingPaths = missingReviewPaths(pendingReviews, pendingCommands, pendingTargets, readOnlyReviewGames);
-  const missing = useMissingMedia(missingPaths);
-  const missingStatus = (path: string) => (
-    <MissingMediaStatus status={missing.statuses[path]} onRetry={() => missing.retry(path)} />
-  );
   const activeKey = current
     ? keyOf(current)
     : command
@@ -143,6 +138,11 @@ export function ReviewInbox({
       : target
         ? `target:${targetSource(target)}:${target.ticket}`
         : undefined;
+  // Inline cards mount independently; the modal queue requests all missing media once.
+  const missingStatus = useMissingReviewMedia(
+    inline ? queue.filter((entry) => entry.key === activeKey) : queue,
+    readOnlyReviewGames,
+  );
   const show = (entry: (typeof queue)[number] | (typeof answerRows)[number] | undefined) => {
     onCurrentChange?.(
       entry?.kind === 'review' ? entry.item : undefined,
@@ -480,7 +480,7 @@ export function ReviewInbox({
         !readOnlyReviewGames.includes(current.gameId) &&
         !current.round.media.some((item) => item.role !== 'target') &&
         !current.round.buildId ? (
-          missingStatus(roundMediaPath(current))
+          missingStatus(roundMediaPath(current), actions)
         ) : current.kind === 'round' ? (
           <div key={keyOf(current)}>
             <RoundCard
@@ -530,14 +530,3 @@ const hiddenReportHeading: NonNullable<ComponentProps<typeof GlassDialog>['rende
     {title}
   </span>
 );
-
-function ReportUnavailable({ onClose }: { onClose(): void }) {
-  return (
-    <>
-      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
-        <Icon name="close" />
-      </GlassOrb>
-      <p role="alert">This report could not be loaded.</p>
-    </>
-  );
-}

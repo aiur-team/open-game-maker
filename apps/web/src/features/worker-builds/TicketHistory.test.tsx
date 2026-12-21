@@ -4,8 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TicketConversation } from './TicketConversation';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
-vi.mock('./ReviewCommandCard', () => ({ ReviewCommandCard: () => null }));
-
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -22,13 +20,14 @@ const line = (n: number, kind?: 'step') => ({
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 
 it('shows steps as done steps and loads earlier lines when the reader scrolls to the top', async () => {
-  const fetcher = vi.fn(async (url: RequestInfo | URL) =>
-    json(
+  const fetcher = vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url).includes('/auth/get-session')) return json(null);
+    return json(
       String(url).includes('before=page-1')
         ? { messages: [line(1, 'step'), line(2)], workerUnavailable: false }
         : { messages: [line(3, 'step'), line(4)], older: 'page-1', workerUnavailable: false },
-    ),
-  );
+    );
+  });
   vi.stubGlobal('fetch', fetcher);
   render(
     <QueryClientProvider client={new QueryClient()}>

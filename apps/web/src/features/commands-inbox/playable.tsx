@@ -15,8 +15,8 @@ type Option = GameCommand['options'][number];
 // A playable card (#608): a gameplay-feel question is judged by playing it, so the card runs a short slice of the game
 // itself. The game's build plays in the card's own sandboxed frame from the games host (its CSP and frame-ancestors
 // still apply) with the option's scenario, and the host's touch buttons, keys and gamepad drive it. After the option's
-// seconds the game pauses and the deck's like and dislike take over; judging moves to the next card, whose slice starts
-// on its own. Once paused, the card offers the slice again and, when more than one option is playable, a compare run
+// seconds the game pauses so the creator can judge the option. The viewer has explicit Previous, Next and Play
+// controls. Once paused, the card offers the slice again and, when more than one option is playable, a compare run
 // that plays every option in turn.
 export function PlayableCard({ gameId, card, options }: { gameId: string; card: Option; options: Option[] }) {
   // The option on screen: the card's own, or the one a compare run is playing.
@@ -115,17 +115,17 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
         onState: (next) => {
           setState(next.bridgeState);
           if (next.bridgeState !== 'ready' || timer !== undefined) return;
-          // The keys go to the game while it plays, then back to the deck's arrows once it pauses. Focus moves only when
-          // the creator is in this deck (or nowhere), and never scrolls: an inbox with several decks keeps its place.
-          const deck = element.closest<HTMLElement>('.review-deck');
+          // The keys go to the game while it plays, then back to the viewer once it pauses. Focus moves only when
+          // the creator is in this viewer (or nowhere), and never scrolls.
+          const viewer = element.closest<HTMLElement>('.review-viewer-root');
           const ours = () =>
             document.activeElement === null ||
             document.activeElement === document.body ||
-            deck?.contains(document.activeElement) === true;
+            viewer?.contains(document.activeElement) === true;
           if (ours()) element.querySelector('iframe')?.focus({ preventScroll: true });
           timer = setTimeout(() => {
             controller?.pause();
-            if (ours()) deck?.focus({ preventScroll: true });
+            if (ours()) viewer?.focus({ preventScroll: true });
             ended.current();
           }, seconds * 1000);
         },

@@ -234,13 +234,14 @@ export function PreviewCard({
     </div>
   );
   const items = roundCardItems(media);
-  if (!items.length) items.push({ id: 'preview', label: 'Playable build' });
+  if (!items.some((item) => !item.original))
+    items.push({ id: 'preview', label: 'Playable build', group: items[0]?.group });
   const pendingDraft: ReviewCardDraft | undefined = pending
     ? {
         note: actualNote,
         again: actualReReview,
         notes: {},
-        votes: { [items[0]!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
+        votes: { [items.find((item) => !item.original)!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
       }
     : undefined;
   const submit = async (draft: ReviewCardDraft) => {
