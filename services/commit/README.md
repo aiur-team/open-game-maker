@@ -18,6 +18,12 @@ the base, verifies that the importer matches the manifest, and rejects unrelated
 New integrity values are checked against the public npm registry; if the registry is unavailable or a value cannot be
 verified, the boundary refuses the lockfile. Existing games' resolved peer contexts must remain unchanged.
 
+New Game prepares the instance package manifest from `vendor/core.json`, removes core-monorepo TypeScript references,
+and commits the new root lockfile importer with the game. When the instance has no matching importer, the service
+verifies the vendored archives against their inventory and runs the instance's pinned pnpm in an isolated temporary
+workspace with scripts disabled. It adds the core set's version-keyed overrides to `pnpm-workspace.yaml` if needed.
+The generated lockfile must preserve every existing game's dependency graph.
+
 A game's folder stays fixed for the life of the game, so renaming a game never moves its history; release tags are
 namespaced by the game's slug (`<slug>/v<version>`) so two games can each have v1.0.0. No production instance has per-game
 `gm-<gameId>` repositories to migrate: the instance monorepo was the first layout that shipped, so there is nothing to
@@ -25,10 +31,10 @@ read read-only and no migration step. A fork still copies a folder from another 
 monorepo.
 
 `set_visibility` no longer patches a repository: the instance repository's visibility belongs to the operator, so the
-operation only runs the boundary checks and the API records the game's own setting. A game's create merges its folder
-through a pull request as the bot and runs the same boundary rules inline before merging; the create's pull request is
-not itself polled for an `ogm/boundary` check, so an instance repository that requires status checks for everyone would
-block that merge — the operator's ruleset should exempt the App's game-folder merges.
+operation only runs the boundary checks and the API records the game's own setting. A game's create opens a pull request as the bot and runs the same boundary rules inline.
+A template create that updates the shared lockfile fast-forwards `main` to the gated commit, retrying on a changed base;
+this keeps the lockfile and game folder atomic. Other creates use the pull request merge. The create's pull request is
+not itself polled for an `ogm/boundary` check, so the operator's ruleset should exempt the App's game-folder writes.
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
 blocklist rules in `src/boundary/`), and the same checks gate any change to public visibility
