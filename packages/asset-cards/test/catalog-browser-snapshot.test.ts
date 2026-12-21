@@ -79,8 +79,15 @@ it('keeps an old browser projection readable but marks it for a host rebuild', a
   expect(isCatalogSnapshotPublished(root)).toBe(true);
   // A summary written before second-level paths were saved (#3437) must be rebuilt as well.
   const shallow = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
-  shallow.prepare("DELETE FROM meta WHERE key = 'browserPathDepth'").run();
+  shallow.prepare("UPDATE meta SET value = '2' WHERE key = 'browserPathDepth'").run();
   shallow.close();
+  expect(openPublishedCatalog(root)).toBeDefined();
+  expect(isCatalogSnapshotPublished(root)).toBe(false);
+  await refreshCatalogSnapshot(root, 0);
+  expect(isCatalogSnapshotPublished(root)).toBe(true);
+  const older = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  older.prepare("DELETE FROM meta WHERE key = 'browserPathDepth'").run();
+  older.close();
   expect(isCatalogSnapshotPublished(root)).toBe(false);
   await refreshCatalogSnapshot(root, 0);
   expect(isCatalogSnapshotPublished(root)).toBe(true);
@@ -169,6 +176,96 @@ it('opens a pack by reading that pack, not the whole library', async () => {
     expect(JSON.parse(JSON.stringify(await opened.search(query, 48))), JSON.stringify(query)).toEqual(
       JSON.parse(JSON.stringify(expected[i])),
     );
+});
+
+it('opens a large visual set from saved counts and samples without reading its other assets', async () => {
+  const { root, cards, catalogue, model } = await fixture();
+  const packIds = ['smallscaleint-2d-character-pack-1', 'smallscaleint-2d-character-pack-2'];
+  for (const [index, id] of packIds.entries()) {
+    const pack = { ...model.pack, id, title: `Pack ${index + 1}` };
+    catalogue.packs.push({ ...catalogue.packs.find((item) => item.id === model.pack.id)!, ...pack });
+    const seed = {
+      ...model,
+      pack,
+      kind: 'sprite' as const,
+      style: 'isometric-2d',
+      type: 'character',
+      rights: { ...model.rights, uses: ['in-game'] },
+    };
+    catalogue.assets.push({ ...seed, id: `set-preview-${index}`, previews: { thumb: `preview-${index}` } });
+    for (let i = 0; i < 64; i++) {
+      catalogue.assets.push({ ...seed, id: `set-scan-only-${index}-${i}`, previews: {} });
+    }
+    catalogue.assets.push({
+      ...seed,
+      id: `set-reference-${index}`,
+      type: 'environment',
+      previews: { thumb: `reference-${index}` },
+      rights: { ...seed.rights, uses: ['style-reference'] },
+    });
+  }
+  // A mixed-look pack also has a legacy HD link for its low-poly models. A canonical HD summary
+  // must include those models when the same pack contains genuinely HD cards.
+  const mixedPack = { ...model.pack, id: 'mixed-look-pack', title: 'Mixed look' };
+  catalogue.packs.push({ ...catalogue.packs.find((item) => item.id === model.pack.id)!, ...mixedPack });
+  catalogue.assets.push(
+    { ...model, pack: mixedPack, id: 'mixed-hd', style: 'photoreal', type: 'item' },
+    { ...model, pack: mixedPack, id: 'mixed-lowpoly', style: 'chunky-low-poly', type: 'character' },
+  );
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const fast = openPublishedCatalog(root)!.snapshot;
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  const legacy = openPublishedCatalog(root)!.snapshot;
+  const path = ['visual', 'pixel', 'smallscaleint'];
+  const queries: CatalogQuery[] = [
+    { browse: { path, mode: 'categories' } },
+    { browse: { path, mode: 'categories' }, use: 'in-game' },
+    { browse: { path, mode: 'categories', sort: 'az' } },
+    { browse: { path, mode: 'facets' }, use: 'in-game' },
+  ];
+  const expected = await Promise.all(queries.map((query) => legacy.search(query, 48)));
+  expect(expected[0]!.facets.pack).toEqual({ [packIds[0]!]: 66, [packIds[1]!]: 66 });
+  expect(expected[1]!.facets.pack).toEqual({ [packIds[0]!]: 65, [packIds[1]!]: 65 });
+  expect(
+    expected[0]!.browser!.categories.map(({ id, count, packs, samples }) => ({
+      id,
+      count,
+      packs,
+      samples: samples.length,
+    })),
+  ).toEqual([
+    { id: 'characters', count: 130, packs: 2, samples: 2 },
+    { id: 'environment', count: 2, packs: 2, samples: 2 },
+  ]);
+  expect(expected[0]!.browser!.views).toContain('iso');
+
+  // Compare result pages, narrower filters and legacy pack links against the full scan too.
+  const fallbackQueries: CatalogQuery[] = [
+    { browse: { path } },
+    { browse: { path, mode: 'results', sort: 'za' } },
+    { browse: { path: [...path, 'characters'], mode: 'categories' } },
+    { browse: { path, mode: 'categories' }, packs: [packIds[0]!] },
+    { browse: { path, mode: 'categories', view: 'iso' } },
+    { browse: { path, mode: 'categories' }, use: 'style-reference' },
+    { browse: { path: ['visual', 'pixel', packIds[0]!], mode: 'categories' } },
+    { browse: { path: ['visual', 'hd', mixedPack.id], mode: 'categories' } },
+    { browse: { path: ['visual', 'hd'], mode: 'categories' } },
+  ];
+  for (const query of fallbackQueries) {
+    expect(JSON.parse(JSON.stringify(await fast.search(query, 48))), JSON.stringify(query)).toEqual(
+      JSON.parse(JSON.stringify(await legacy.search(query, 48))),
+    );
+  }
+
+  // Only saved preview positions may be hydrated now; an eager scan of this set will throw.
+  db.prepare("UPDATE rows SET lean = 'invalid' WHERE id LIKE 'set-scan-only-%'").run();
+  db.close();
+  for (const [i, query] of queries.entries()) {
+    expect(JSON.parse(JSON.stringify(await fast.search(query, 48))), JSON.stringify(query)).toEqual(
+      JSON.parse(JSON.stringify(expected[i])),
+    );
+  }
 });
 
 it('matches legacy browser scans for both rights scopes and preserves their fallback', async () => {
