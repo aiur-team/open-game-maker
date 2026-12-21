@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
+import { editorCategoriesSchema } from './editor-categories.js';
+import { gamePaletteSchema } from './game-editor.js';
 import {
   gameMenusSchema,
   gameModesSchema,
@@ -17,13 +18,12 @@ import { importedSaveManifestFields } from './imported-saves.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
+export * from './editor-categories.js';
 export {
-  arenaEnemySchema,
   arenaPlacementSchema,
   CONTROL_ID_PATTERN,
   controlDeclSchema,
   editorActionSchema,
-  editorPanelSchema,
   selectorSchema,
   widgetSchema,
   type ArenaPlacement,
@@ -78,8 +78,8 @@ const title = z.string().min(1).max(80);
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
   wasmRuntime: wasmRuntimeSchema.optional(),
-  /** Optional game-declared developer panels; unsupported panels stay hidden. */
-  editorPanels: z.array(editorPanelSchema).max(6).optional(),
+  /** What the editor offers for this game. */
+  editorCategories: editorCategoriesSchema.optional(),
   id: z.string().min(1).max(64),
   /** Semver range of the SDK the game targets. */
   sdk: z.string().min(1).max(64),
@@ -203,6 +203,8 @@ export function compatibleManifestField<T extends z.ZodType>(schema: T) {
 
 /** Compiled manifests may have been emitted before these source fields were typed. */
 export const builtGameManifestSchema = gameManifestSchema.extend({
+  /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
+  editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),

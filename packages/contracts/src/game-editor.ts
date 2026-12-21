@@ -19,28 +19,39 @@ export type Widget =
   | { kind: 'color'; palette?: string[] }
   | { kind: 'count'; min: number; max: number; semantics: 'param' | 'instances'; prefab?: string }
   | { kind: 'text'; maxLength: number }
-  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string }
+  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string; list?: boolean }
   | { kind: 'place'; prefab: string }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }
   | { kind: 'custom'; renderer: 'game-overlay'; id: string };
 
+export const sliderWidgetSchema = z.looseObject({
+  kind: z.literal('slider'),
+  min: z.number(),
+  max: z.number(),
+  step: z.number().positive().optional(),
+  unit: z.string().max(16).optional(),
+});
+export const toggleWidgetSchema = z.looseObject({ kind: z.literal('toggle') });
+export const choiceWidgetSchema = z.looseObject({
+  kind: z.literal('choice'),
+  options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
+});
+export const assetWidgetSchema = z.looseObject({
+  kind: z.literal('asset'),
+  assetKind: z.enum(['animation', 'music', 'sfx']),
+  rigId: z.string().min(1).max(200).optional(),
+  /** The value is a list of picks, such as the songs a floor shuffles, instead of one. */
+  list: z.boolean().optional(),
+});
+
 /** A4 §6 widget vocabulary plus B7 §3 `count.semantics`. */
 export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
   z.discriminatedUnion('kind', [
-    z.looseObject({
-      kind: z.literal('slider'),
-      min: z.number(),
-      max: z.number(),
-      step: z.number().positive().optional(),
-      unit: z.string().max(16).optional(),
-    }),
-    z.looseObject({ kind: z.literal('toggle') }),
-    z.looseObject({
-      kind: z.literal('choice'),
-      options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
-    }),
+    sliderWidgetSchema,
+    toggleWidgetSchema,
+    choiceWidgetSchema,
     z.looseObject({ kind: z.literal('color'), palette: z.array(z.string()).optional() }),
     z.looseObject({
       kind: z.literal('count'),
@@ -50,11 +61,7 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
       prefab: z.string().min(1).max(200).optional(),
     }),
     z.looseObject({ kind: z.literal('text'), maxLength: z.number().int().positive() }),
-    z.looseObject({
-      kind: z.literal('asset'),
-      assetKind: z.enum(['animation', 'music', 'sfx']),
-      rigId: z.string().min(1).max(200).optional(),
-    }),
+    assetWidgetSchema,
     z.looseObject({ kind: z.literal('place'), prefab: z.string().min(1) }),
     z.looseObject({ kind: z.literal('path') }),
     z.looseObject({ kind: z.literal('tilemap'), tileset: z.string().min(1) }),
@@ -94,12 +101,7 @@ export const editorActionSchema = z.looseObject({
 });
 export type EditorAction = z.infer<typeof editorActionSchema>;
 
-/** A transient arena layout. `data` belongs to the game and is never interpreted by the host. */
-export const arenaEnemySchema = z.looseObject({
-  id: z.string().min(1).max(64),
-  label,
-  data: z.unknown().optional(),
-});
+/** A transient arena layout. `enemy` is a declared item's id; the host never interprets the game's `data`. */
 export const arenaPlacementSchema = z.looseObject({
   id: z.string().min(1).max(64),
   enemy: z.string().min(1).max(64),
@@ -108,24 +110,6 @@ export const arenaPlacementSchema = z.looseObject({
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
 export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
-
-export const editorPanelSchema = z.looseObject({
-  id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),
-  controls: z.array(z.string().regex(CONTROL_ID_PATTERN)).max(100),
-  arena: z
-    .object({
-      enemies: z
-        .array(arenaEnemySchema)
-        .min(1)
-        .max(100)
-        .refine(
-          (enemies) => new Set(enemies.map((enemy) => enemy.id)).size === enemies.length,
-          'Enemy IDs must be unique',
-        ),
-    })
-    .optional(),
-  actions: z.array(editorActionSchema).max(100).optional(),
-});
 
 export const gamePaletteSchema = z.looseObject({
   categories: z.array(z.looseObject({ id: z.string().min(1), label, kind: z.enum(['items', 'tools', 'panel']) })),
