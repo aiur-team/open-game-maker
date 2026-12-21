@@ -27,6 +27,7 @@ export type EnvName = {
   readonly kind: EnvKind;
   readonly doc: string;
   readonly initial?: string;
+  // Pushed to Railway by ops/bin/ogm-railway-env. Not set on ports, paths or NUC URLs: the container sets those.
   readonly prod?: true;
 };
 
