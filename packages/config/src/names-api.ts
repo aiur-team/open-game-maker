@@ -50,4 +50,16 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: "the worker launcher's per-ticket run log folder, read for task chat history (unset: none)",
   },
+  {
+    name: 'OGM_PROD_API_URL',
+    unit: 'api',
+    kind: 'url',
+    doc: 'prod API base URL the studio dials out to (unset: no sync)',
+  },
+  {
+    name: 'OGM_IDENTITY_SOURCE',
+    unit: 'api',
+    kind: 'string',
+    doc: 'prod: the studio pulls accounts and grants from prod and refuses local writes to them (unset: local)',
+  },
 ];
