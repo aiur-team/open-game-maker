@@ -1,6 +1,7 @@
 import { publicApiNames } from './public-api-names.js';
 import { OGM_API_ENV_NAMES } from './names-api.js';
 import { OGM_AIUR_ENV_NAMES } from './names-aiur.js';
+import { OGM_AUTH_ENV_NAMES } from './names-auth.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
@@ -268,71 +269,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'App OAuth client secret; proves which account controls an installation',
   },
   { name: 'OGM_BACKUP_TARGET', unit: 'backup', kind: 'string', doc: 'ssh:<host>:<path> or local:<path>' },
-  {
-    name: 'OGM_INTERNAL_TOKEN',
-    unit: 'shared',
-    kind: 'secret',
-    prod: true,
-    doc: 'service -> API bearer (X-Ogm-Service names the caller)',
-  },
-  {
-    name: 'OGM_ARTIFACT_PROOF_SECRET',
-    unit: 'api',
-    kind: 'secret',
-    prod: true,
-    doc: 'shared API and games-host key for authenticated asset requests',
-  },
-  { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
-  { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', prod: true, doc: 'HMAC key for gmj1 job tokens' },
-  {
-    name: 'OGM_ALLOWED_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'first-start seed of the allow list; makers (optional)',
-  },
-  {
-    name: 'OGM_MAINTAINER_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'first-start seed of the allow list as admins, and the break-glass role (optional)',
-  },
-  {
-    name: 'GOOGLE_CLIENT_ID',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'Google OAuth client id (optional; Google off when unset)',
-  },
-  {
-    name: 'GOOGLE_CLIENT_SECRET',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'Google OAuth client secret (optional)',
-  },
-  {
-    name: 'SMTP_URL',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'smtp(s)://user:pass@host:port (optional; admin inbox when unset)',
-  },
-  { name: 'SMTP_FROM', unit: 'api', kind: 'string', prod: true, doc: 'From address for SMTP mail (optional)' },
-  {
-    name: 'OGM_QA_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    prod: true,
-    doc: 'Addresses whose mail stays in the admin inbox and whose wins never unblock tickets (optional)',
-  },
-  {
-    name: 'OGM_PREVIEW_ORIGINS',
-    unit: 'api',
-    kind: 'string',
-    doc: 'internal app preview origins (space-separated) that may sign in (optional)',
-  },
+  ...OGM_AUTH_ENV_NAMES,
   ...OGM_ASSET_ENV_NAMES,
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
