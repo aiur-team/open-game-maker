@@ -1,0 +1,16 @@
+{
+  "aiGenerated": false,
+  "source": "Impact Sounds (1.0) by Kenney",
+  "license": "CC0-1.0",
+  "sourceAssets": ["t1:kenney-impact-sounds/audio/impact-metal-light-000@1.0"],
+  "sourcePath": "Audio/impactMetal_light_000.ogg",
+  "sourceSha256": "3fd6289d5b23077db8607811f9f80c3a8b113434de08260d0366b24729f5b530",
+  "sha256": "40bfc51e8fc92d6bcc3c5471f661e5f9e54252abd727911265c03c1d7d028a9d",
+  "method": "Downmix and resample the original light metal impact to mono, attenuate and fade the tail, then encode locally to MP3.",
+  "codec": "mp3",
+  "sampleRateHz": 32000,
+  "channels": 1,
+  "bitRateKbps": 48,
+  "durationMs": 373,
+  "bytes": 2852
+}

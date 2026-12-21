@@ -99,7 +99,7 @@ export function BuildChatDock() {
   const title = selected
     ? buildChatTitle(selected.branchId, selected.plan.title)
     : draft && buildChatTitle(draft.branchId, draft.title);
-  const enableEmbed = Boolean(selected && chatJobId && !draft);
+  const enableEmbed = Boolean(selected && chatJobId && !draft && !isTerminal(selected.state));
   const nativeChat = enableEmbed && aiurElementRegistered(AIUR_CONVERSATION_TAG);
   const chat = (
     <Chat

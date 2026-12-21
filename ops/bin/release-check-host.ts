@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -214,9 +214,36 @@ export class ReleaseCheckHost {
     return result.error || result.status === null ? 75 : result.status;
   }
 
+  runReviewSweep(cli: string): number {
+    mkdirSync(this.state, { recursive: true, mode: 0o700 });
+    // Both the release sweep and the dedicated review timer share the same bounded worker pool.
+    const run = spawnSync(
+      'flock',
+      [
+        '-n',
+        '-F',
+        '-E',
+        '76',
+        join(this.state, 'review-sweep.lock'),
+        process.execPath,
+        cli,
+        '--repo',
+        this.repo,
+        '--api',
+        this.api.toString(),
+        '--review-sweep',
+        '--locked',
+      ],
+      { stdio: 'inherit', timeout: 3_900_000 },
+    );
+    if (run.status === 76) return 0;
+    return run.error || run.status === null ? 75 : run.status;
+  }
+
   async retryHeldReview(builds: ReviewBuild[]): Promise<void> {
     const dir = join(this.state, 'review-play');
-    const next = builds
+    const started = Date.now();
+    const due = builds
       .filter(
         (build) =>
           (build.reviewNeedsPlay || build.reviewNeedsPost) &&
@@ -226,48 +253,78 @@ export class ReleaseCheckHost {
         const marker = join(dir, build.gameId);
         return { build, marker, lastAttempt: statSync(marker, { throwIfNoEntry: false })?.mtimeMs ?? 0 };
       })
-      .sort((a, b) => a.lastAttempt - b.lastAttempt)[0];
-    // The publish hook waits five minutes before retrying a host-inconclusive play.
-    if (!next || Date.now() - next.lastAttempt < 300_000) return;
+      .filter(({ lastAttempt }) => started - lastAttempt >= 300_000)
+      .sort((a, b) => a.lastAttempt - b.lastAttempt);
+    if (!due.length) return;
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const { gameId, slug, buildId } = next.build;
+    const plays = due.filter(({ build }) => !build.reviewNeedsPost);
+    const posts = due.filter(({ build }) => build.reviewNeedsPost);
+    const failures: string[] = [];
+    // Finish running checks, but stop admitting work after three minutes so the next tick can refresh inventory.
+    // The longest check has a one-hour timeout, inside the service's 65-minute deadline.
+    const deadline = started + 180_000;
+    const drain = async (queue: typeof due) => {
+      while (queue.length && Date.now() < deadline) {
+        const next = queue.shift()!;
+        try {
+          await this.retryHeldRound(next.build, next.marker);
+        } catch (error) {
+          const { gameId, buildId } = next.build;
+          failures.push(
+            `${gameId} build ${buildId}: ${error instanceof Error ? error.message : 'held review retry did not finish'}`,
+          );
+        }
+      }
+    };
+    // Independent lanes: stored phone proof can be posted while both bounded browser workers are busy.
+    await Promise.all([drain(plays), drain(plays), drain(posts), drain(posts)]);
+    if (failures.length) throw new Error(failures.join('\n'));
+  }
+
+  private async retryHeldRound(build: ReviewBuild, marker: string): Promise<void> {
+    const { gameId, slug, buildId } = build;
     let attempted = true;
     try {
-      if (next.build.reviewNeedsPost) {
+      if (build.reviewNeedsPost) {
         await this.request(`games/${gameId}/builds/${buildId}/prototype-review/retry`, {});
       } else {
         const script = process.env.OGM_QA_GAME_PLAY || join(this.repo, 'ops/bin/ogm-qa-game-play');
         const locks = join(dirname(this.state), 'review-play-locks');
         mkdirSync(locks, { recursive: true, mode: 0o700 });
-        const run = spawnSync(
-          'flock',
-          [
-            '-n',
-            '-E',
-            '76',
-            join(locks, `${slug || gameId}-${buildId}.lock`),
-            script,
-            '--game',
-            slug || gameId,
-            '--build',
-            buildId,
-            '--repo',
-            this.repo,
-          ],
-          {
-            timeout: 3_600_000,
-            stdio: ['ignore', 2, 2],
-          },
-        );
-        if (run.status === 76) {
+        const status = await new Promise<number | null>((resolve) => {
+          // Use a process-group timeout so the play's browser children cannot outlive the slot and build lock.
+          const run = spawn(
+            'timeout',
+            [
+              '--kill-after=30s',
+              '3600s',
+              'flock',
+              '-n',
+              '-E',
+              '76',
+              join(locks, `${slug || gameId}-${buildId}.lock`),
+              script,
+              '--game',
+              slug || gameId,
+              '--build',
+              buildId,
+              '--repo',
+              this.repo,
+              '--held-review',
+            ],
+            { stdio: ['ignore', 2, 2] },
+          );
+          run.once('error', () => resolve(null));
+          run.once('close', resolve);
+        });
+        if (status === 76) {
           attempted = false;
           return;
         }
-        if (run.error || run.status !== 0)
-          throw new Error(`held review play incomplete for ${gameId} build ${buildId}`);
+        if (status !== 0) throw new Error('held review play incomplete');
       }
     } finally {
-      if (attempted) writeFileSync(next.marker, '', { mode: 0o600 });
+      if (attempted) writeFileSync(marker, '', { mode: 0o600 });
     }
   }
 

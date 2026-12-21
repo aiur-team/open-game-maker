@@ -107,10 +107,10 @@ describe('ScopeChat offers', () => {
       scope,
       turns: [],
       status: 'agreed',
-      error: '',
       send: vi.fn(),
       addMessage: vi.fn(),
       retain,
+      refresh: vi.fn().mockResolvedValue(undefined),
     });
     const onFinish = vi.fn(({ retainDraft }: { retainDraft(): void }) => {
       retainDraft();
@@ -157,10 +157,10 @@ describe('ScopeChat offers', () => {
       scope,
       turns: [],
       status: 'agreed',
-      error: '',
       send: vi.fn(),
       addMessage: vi.fn(),
       retain,
+      refresh: vi.fn().mockResolvedValue(undefined),
     });
     const onFinish = vi.fn().mockRejectedValue(new Error('game provisioning failed'));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

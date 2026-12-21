@@ -4,6 +4,50 @@ import type { ChatCommand } from '@ogm/contracts';
 import { GlassButton, GlassChatMessage } from '../../components/glass';
 import { answerJobCommand } from '../build-chat/commands';
 
+export function ScopeSuggestions({
+  suggestions,
+  onChoose,
+  disabled,
+}: {
+  suggestions: readonly string[];
+  onChoose(text: string): Promise<void>;
+  disabled: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const choose = async (text: string) => {
+    setFailed(false);
+    try {
+      await onChoose(text);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <>
+      <div className="talk-replies" role="group" aria-label="Suggested replies">
+        {suggestions.map((text) => (
+          <GlassButton
+            key={text}
+            className="qr"
+            tone="glassy"
+            accent="create"
+            size="sm"
+            disabled={disabled}
+            onClick={() => void choose(text)}
+          >
+            {text}
+          </GlassButton>
+        ))}
+      </div>
+      {failed && (
+        <GlassChatMessage tone="system" role="alert">
+          Your answer could not be sent. Try again.
+        </GlassChatMessage>
+      )}
+    </>
+  );
+}
+
 export function ScopeQuickReply({
   id,
   jobId,
@@ -42,7 +86,7 @@ export function ScopeQuickReply({
 
   return (
     <>
-      <GlassChatMessage className="talk-message" tone="agent" id={label}>
+      <GlassChatMessage className="talk-message msg a" tone="agent" id={label}>
         {command.question}
       </GlassChatMessage>
       {canAnswer && command.status === 'open' && command.decision_id ? (
@@ -50,6 +94,7 @@ export function ScopeQuickReply({
           {command.options.map((option) => (
             <GlassButton
               key={option.id}
+              className="qr"
               tone="glassy"
               accent="create"
               size="sm"
@@ -67,7 +112,7 @@ export function ScopeQuickReply({
         </GlassChatMessage>
       )}
       {selectedLabel && (
-        <GlassChatMessage className="talk-message" tone="self">
+        <GlassChatMessage className="talk-message msg me" tone="self">
           {selectedLabel}
         </GlassChatMessage>
       )}

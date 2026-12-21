@@ -40,3 +40,15 @@ export function editJobRequest(
     idempotencyKey,
   };
 }
+
+/**
+ * A request refused at zero Minerals is kept for this conversation: the sheet shows it until the reset, and the
+ * composer offers it again after (#2255).
+ */
+export function savedRequestScope(
+  edit: { gameId: string; branchId: string } | undefined,
+  scopeKey: string | undefined,
+  jobId: string | undefined,
+): string {
+  return edit ? `edit-${edit.gameId}-${edit.branchId}${scopeKey ? `-${scopeKey}` : ''}` : `job-${jobId ?? ''}`;
+}

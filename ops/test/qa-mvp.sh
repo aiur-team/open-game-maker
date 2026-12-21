@@ -11,8 +11,14 @@ source "$test_dir/lib.sh"
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-sha=$(printf 'a%.0s' {1..40})
-export OGM_QA_ROOT=$scratch/state OGM_ENV_DIR=$scratch/env OGM_QA_MVP_BIN=$scratch/bin OGM_TEST_CALLS=$scratch/calls
+checkout=$scratch/checkout
+git init -q "$checkout"
+mkdir -p "$checkout/services/api/src/review-rounds"
+printf 'initial\n' > "$checkout/services/api/src/review-rounds/route.ts"
+git -C "$checkout" add .
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm first
+sha=$(git -C "$checkout" rev-parse HEAD)
+export OGM_QA_ROOT=$scratch/state OGM_ENV_DIR=$scratch/env OGM_QA_MVP_BIN=$scratch/bin OGM_TEST_CALLS=$scratch/calls OGM_PREVIEW_ONLY=1
 export OGM_TEST_SERVED=$sha OGM_QA_ATTENTION=$scratch/inbox
 mkdir -p "$OGM_QA_MVP_BIN" "$OGM_ENV_DIR" "$scratch/path"
 printf 'OGM_QA_GAME_ID=g_qa\nOGM_QA_SESSION_COOKIE=secret\n' > "$OGM_ENV_DIR/qa.env"
@@ -21,8 +27,12 @@ fake() {
   printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"
   chmod +x "$1"
 }
-fake "$OGM_QA_MVP_BIN/ogm-qa-origin" 'printf "https://host.tailnet.test:8444\n"'
+fake "$OGM_QA_MVP_BIN/ogm-qa-origin" '[[ $1 == --preview && -z ${OGM_QA_ALLOW_PUBLIC:-} ]] || exit 64; printf "https://host.tailnet.test:8444\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-session" 'printf "session %s\n" "$*" >> "$OGM_TEST_CALLS"'
+fake "$OGM_QA_MVP_BIN/ogm-qa-chat-session" '
+printf "chat-session %s\n" "$*" >> "$OGM_TEST_CALLS"
+[[ -z ${OGM_TEST_CHAT_SETUP_DOWN:-} ]] || { printf "cannot refresh chat session\n"; exit 1; }
+touch "$OGM_ENV_DIR/qa-chat.env"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-health-sessions" 'printf "health-sessions %s\n" "$*" >> "$OGM_TEST_CALLS"; printf "renewed qa-maker@example.test\n"'
 fake "$OGM_QA_MVP_BIN/ogm-qa-game-health" '
 printf "health %s\n" "$*" >> "$OGM_TEST_CALLS"
@@ -32,39 +42,75 @@ case $* in
 esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
+[[ -z ${OGM_QA_ALLOW_PUBLIC:-} && -z ${OGM_APP_ORIGIN:-} && $OGM_QA_APP_ORIGIN == https://host.tailnet.test:8444 ]] || exit 64
+if [[ $* == *chat-e2e* ]]; then
+  [[ -f $OGM_ENV_DIR/qa-chat.env ]] || exit 1
+  if [[ $* == *"chat-e2e editor"* && -n ${OGM_TEST_CHAT_DISABLED:-} ]]; then
+    printf "qa chat-e2e: unchecked: conversation unavailable\n"; exit 3
+  fi
+fi
+if [[ $* == *new-game-e2e* && -n ${OGM_TEST_CHANGE_DURING_MVP:-} ]]; then
+  printf "%s\n" "$OGM_TEST_CHANGE_DURING_MVP" > "$OGM_TEST_SERVED_FILE"
+fi
 [[ $* == *new-game-e2e* ]] && { printf "qa new-game-e2e: set OGM_INSTANCE_REPO in api.env\n"; exit 1; }
 [[ $* == *catalogue-check* ]] && { printf "qa catalogue-check: deployment identity unavailable\n"; exit 3; }
 exit 0'
+fake "$OGM_QA_MVP_BIN/ogm-qa-review-hook" '
+printf "hook %s\n" "$*" >> "$OGM_TEST_CALLS"
+[[ $3 == --preview && $4 == --repo && -z ${OGM_QA_ALLOW_PUBLIC:-} && $OGM_QA_APP_ORIGIN == https://host.tailnet.test:8444 ]] || exit 64
+printf "exit=0 qa-phone-performance\nexit=1 qa-paid-apis\nexit=0 qa-app-routes\nexit=0 qa-test-games\n"
+if git -C "$5" diff --name-only "$1" "$2" -- services/api/src/review-rounds | grep -q .; then
+    printf "exit=0 qa-review-creator-e2e\n"
+else
+    printf "skip qa-review-creator-e2e: no matching changes\n"
+fi
+[[ -z ${OGM_TEST_OMIT_RECEIPT:-} ]] || exit 0
+printf "complete qa-preview-hook\n"
+if [[ -n ${OGM_TEST_CHANGE_DURING_HOOK:-} ]]; then
+    printf "%s\n" "$OGM_TEST_CHANGE_DURING_HOOK" > "$OGM_TEST_SERVED_FILE"
+fi
+exit 1'
 fake "$scratch/gh" '
 printf "gh %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ "$1 $2" == "issue list" && $* == *new-game* ]] && printf "77\n"
 [[ "$1 $2" == "issue list" && -n ${OGM_TEST_GH_DOWN:-} ]] && exit 1
 exit 0'
-fake "$scratch/path/curl" 'printf "{\"sha\":\"%s\"}\n" "$OGM_TEST_SERVED"'
-export PATH=$scratch/path:$PATH OGM_QA_GM=$scratch/gm OGM_QA_GH=$scratch/gh
+fake "$scratch/path/curl" '
+served=$OGM_TEST_SERVED
+[[ -z ${OGM_TEST_SERVED_FILE:-} || ! -f $OGM_TEST_SERVED_FILE ]] || IFS= read -r served < "$OGM_TEST_SERVED_FILE"
+printf "{\"sha\":\"%s\"}\n" "$served"'
+export PATH=$scratch/path:$PATH OGM_QA_GM=$scratch/gm OGM_QA_GH=$scratch/gh OGM_QA_ALLOW_PUBLIC=1 OGM_APP_ORIGIN=https://public.example.test
 
 mvp=$repo/ops/bin/ogm-qa-mvp
-OGM_TEST_SERVED=$(printf 'b%.0s' {1..40}) "$mvp" "$sha" --repo "$repo" > "$scratch/superseded.out"
+OGM_TEST_SERVED=$(printf 'b%.0s' {1..40}) "$mvp" "$sha" --repo "$checkout" > "$scratch/superseded.out"
 assert_grep 'superseded' "$scratch/superseded.out"
+assert_grep 'superseded' "$OGM_QA_ROOT/mvp/${sha:0:12}/skipped.log"
+assert_grep 'skip qa-phone-performance: preview superseded' "$OGM_QA_ROOT/mvp/${sha:0:12}/skipped.log"
 [[ ! -e $OGM_TEST_CALLS ]] || fail 'a run for a SHA the preview no longer serves should check nothing'
 
-if "$mvp" "$sha" --repo "$repo" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
+if "$mvp" "$sha" --repo "$checkout" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
 for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
   '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
-  '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable'; do
+  '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable' \
+  '- fail post-deploy' 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' \
+  'exit=0 qa-test-games' 'exit=0 qa-review-creator-e2e'; do
   assert_grep "$line" "$report"
 done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
+assert_grep 'chat-session ' "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa voice-e2e --target executor --origin https://host.tailnet.test:8444 --sha $sha" "$OGM_TEST_CALLS"
 assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
 assert_grep '- pass session: renewed <account>' "$report"
-assert_grep 'health --repo '"$repo"' --game goblin-cellar' "$OGM_TEST_CALLS"
+assert_grep 'health --repo '"$checkout"' --game goblin-cellar' "$OGM_TEST_CALLS"
+assert_grep "hook $(git hash-object -t tree /dev/null) $sha --preview --repo $checkout" "$OGM_TEST_CALLS"
 assert_eq 1 "$(wc -l < "$OGM_QA_ATTENTION" | tr -d ' ')" 'one inbox line per deploy'
 assert_grep "MVP preview ${sha:0:12}: session pass, catalogue unchecked, blobs unchecked, goblin-cellar fail" "$OGM_QA_ATTENTION"
+assert_grep 'post-deploy fail' "$OGM_QA_ATTENTION"
+assert_grep 'hook ' <(grep -E '^(gm |health |hook )' "$OGM_TEST_CALLS" | tail -n 1)
 
 # Failures file or update their issue; passes and unchecked items do not.
 assert_grep 'gh issue create --title MVP preview check fails: goblin-cellar --label needs-triage --label agent:parked' \
@@ -76,21 +122,97 @@ if grep '^gh issue' "$OGM_TEST_CALLS" | grep -q 'host.tailnet.test'; then fail '
 assert_grep '<preview>/api/v1/me;  frame wss://<host>:8443/x;  dns <host>' "$report"
 
 calls=$(wc -l < "$OGM_TEST_CALLS")
-"$mvp" "$sha" --repo "$repo" > "$scratch/again.out"
+"$mvp" "$sha" --repo "$checkout" > "$scratch/again.out"
 assert_grep 'already reported' "$scratch/again.out"
 assert_eq "$calls" "$(wc -l < "$OGM_TEST_CALLS")" 'one report per SHA'
+
+# A consecutive preview uses the completed hook's SHA. Every-deploy checks are repeated; unchanged paths are skipped.
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm second --allow-empty
+second=$(git -C "$checkout" rev-parse HEAD)
+OGM_TEST_SERVED=$second "$mvp" "$second" --repo "$checkout" --have "$sha" > /dev/null || :
+assert_grep "hook $sha $second --preview --repo $checkout" "$OGM_TEST_CALLS"
+second_report=$OGM_QA_ROOT/mvp/${second:0:12}/report.md
+for line in 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' 'exit=0 qa-test-games' \
+  'skip qa-review-creator-e2e'; do
+  assert_grep "$line" "$second_report"
+done
+
+# A skipped deploy's path changes are checked on the next served SHA, even if that deployment did not change them.
+printf 'changed\n' >> "$checkout/services/api/src/review-rounds/route.ts"
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qam third
+skipped=$(git -C "$checkout" rev-parse HEAD)
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fourth --allow-empty
+fourth=$(git -C "$checkout" rev-parse HEAD)
+OGM_TEST_SERVED=$fourth "$mvp" "$skipped" --repo "$checkout" --have "$second" > /dev/null
+assert_grep 'superseded' "$OGM_QA_ROOT/mvp/${skipped:0:12}/skipped.log"
+OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" --have "$skipped" > /dev/null || :
+assert_grep "hook $second $fourth --preview --repo $checkout" "$OGM_TEST_CALLS"
+assert_grep 'exit=0 qa-review-creator-e2e' "$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md"
+
+# A replacement during the hook invalidates the receipt. The existing MVP checks have already run.
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm fifth --allow-empty
+fifth=$(git -C "$checkout" rev-parse HEAD)
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm sixth --allow-empty
+sixth=$(git -C "$checkout" rev-parse HEAD)
+OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURING_HOOK=$sixth \
+  "$mvp" "$fifth" --repo "$checkout" --have "$fourth" > /dev/null || :
+assert_grep '- unchecked post-deploy: preview changed during the deployment hook' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
+assert_grep '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
+assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'a replacement cannot advance the checked range'
+
+# A replacement before the hook still records named skips, even when an earlier receipt exists on disk.
+fifth_report=$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md
+rm -- "$fifth_report" "$scratch/served"
+OGM_TEST_SERVED=$fifth OGM_TEST_SERVED_FILE=$scratch/served OGM_TEST_CHANGE_DURING_MVP=$sixth \
+  "$mvp" "$fifth" --repo "$checkout" --have "$fourth" > /dev/null || :
+assert_grep 'skip qa-test-games: preview changed before the deployment hook' "$fifth_report"
+assert_not_grep 'complete qa-preview-hook' "$fifth_report"
+
+# A zero exit without the completion receipt must not advance the checked range.
+OGM_TEST_SERVED=$sixth OGM_TEST_OMIT_RECEIPT=1 "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
+sixth_report=$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md
+assert_grep '- fail post-deploy: deployment hook exit 0' "$sixth_report"
+assert_grep 'skip qa-rooms-e2e: deployment hook did not report a result' "$sixth_report"
+assert_eq "$fourth" "$(cat "$OGM_QA_ROOT/mvp/last-hook-sha")" 'missing completion receipt cannot advance the range'
+
+# With normal service deployments enabled, the service hook is the owner and the preview reports the deliberate skip.
+# Manual replay of a previously checked SHA must not display its previous hook receipt.
+rm -- "$sixth_report"
+hook_calls=$(grep -c '^hook ' "$OGM_TEST_CALLS")
+OGM_PREVIEW_ONLY=0 OGM_TEST_SERVED=$sixth "$mvp" "$sixth" --repo "$checkout" --have "$fifth" > /dev/null || :
+assert_eq "$hook_calls" "$(grep -c '^hook ' "$OGM_TEST_CALLS")" 'normal deploys must not repeat the service hook'
+assert_grep '- skipped post-deploy: service deployment hook owns these checks' "$OGM_QA_ROOT/mvp/${sixth:0:12}/report.md"
+assert_grep 'skip qa-phone-performance: service deployment hook owns these checks' "$sixth_report"
+assert_not_grep 'exit=0 qa-phone-performance' "$sixth_report"
+[[ ! -e $OGM_QA_ROOT/mvp/last-hook-sha ]] || fail 'normal mode must clear the preview-only hook baseline'
 # A preview that serves nothing is a failed deploy, reported and filed, not a superseded one.
 other=$(printf 'c%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
-if OGM_TEST_SERVED= "$mvp" "$other" --repo "$repo" > "$scratch/down.out"; then fail 'an unreachable preview must fail'; fi
+if OGM_TEST_SERVED= "$mvp" "$other" --repo "$checkout" > "$scratch/down.out"; then fail 'an unreachable preview must fail'; fi
 assert_grep '- fail preview: the preview did not serve /ogm-build.json' "$OGM_QA_ROOT/mvp/${other:0:12}/report.md"
+assert_grep 'skip qa-test-games: preview unavailable' "$OGM_QA_ROOT/mvp/${other:0:12}/report.md"
 assert_grep 'gh issue create --title MVP preview check fails: preview' "$OGM_TEST_CALLS"
 assert_not_grep 'session' "$OGM_TEST_CALLS"
 
 # A failed issue lookup files nothing rather than a duplicate.
 third=$(printf 'd%.0s' {1..40})
 : > "$OGM_TEST_CALLS"
-OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$repo" > /dev/null 2> "$scratch/gh-down.err" || :
+OGM_PREVIEW_ONLY=0 OGM_TEST_GH_DOWN=1 OGM_TEST_SERVED=$third "$mvp" "$third" --repo "$checkout" > /dev/null 2> "$scratch/gh-down.err" || :
 assert_not_grep 'gh issue create' "$OGM_TEST_CALLS"
 assert_grep 'could not look up the issue for goblin-cellar' "$scratch/gh-down.err"
+
+# A disabled answerer must be reported as unchecked without filing a reply failure.
+fourth=$(printf 'e%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+rm -f "$OGM_ENV_DIR/qa-chat.env"
+OGM_PREVIEW_ONLY=0 OGM_TEST_CHAT_DISABLED=1 OGM_TEST_SERVED=$fourth "$mvp" "$fourth" --repo "$checkout" > /dev/null || :
+assert_grep '- unchecked chat-editor: qa chat-e2e: unchecked: conversation unavailable' "$OGM_QA_ROOT/mvp/${fourth:0:12}/report.md"
+assert_not_grep 'MVP preview check fails: chat-editor' "$OGM_TEST_CALLS"
+
+# A retained private config cannot authorize a chat send if session refresh fails.
+fifth=$(printf 'f%.0s' {1..40})
+: > "$OGM_TEST_CALLS"
+OGM_PREVIEW_ONLY=0 OGM_TEST_CHAT_SETUP_DOWN=1 OGM_TEST_SERVED=$fifth "$mvp" "$fifth" --repo "$checkout" > /dev/null || :
+assert_grep '- fail chat-editor: cannot refresh chat session' "$OGM_QA_ROOT/mvp/${fifth:0:12}/report.md"
+assert_not_grep 'gm qa chat-e2e' "$OGM_TEST_CALLS"
 printf 'qa-mvp: ok\n'

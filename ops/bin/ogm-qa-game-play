@@ -1,39 +1,27 @@
 #!/usr/bin/env python3
-"""OGM game play check (#1272): play each game's live build in the production app shell.
+"""OGM game play check (#1272): play each game's live build in the QA app shell.
 
-ogm-qa-game-boot only proves a game's files return 200; on 2026-11-22 every game still showed "Try again" for a day
-(#1252, #1266, #1267). For each released game with a tested build, private games included (the QA account has
-play invites; 2026-11-28 the check skipped Blobs and Dusk Helm), QA games excluded, this runs `gm qa play-check`: the
-production shell at 390x844 and 844x390 with the QA session, the bridge handshake and first frame, the game's first tap path, and
-one input that must change the frame. One game at a time; each orientation has a load-adjusted wall-time budget capped at 340 s. A game that
-fails is played once more and fails only if both plays fail: a loaded host can miss one boot, a broken game misses both.
+`gm qa play-check` covers tested released builds, including invited private games but excluding QA games (#1252, #1266, #1267).
+It checks the bridge, first frame, tap path and input at 390x844 and 844x390 with a load-adjusted 340 s cap and one retry.
 
-First, the QA app origin (ogm-qa-origin: the tailnet preview, never the public Netlify domains, #2999) frames the first
-game's build in WebKit (`gm qa frame-check`, #1297): a domain the games host's frame-ancestors does not allow showed Try
-again in every game on an iPhone, and an alias must redirect to the app origin. A failing frame check is run once more,
-like a play; a missing web.env origin or OGM_GAMES_ORIGIN fails it, and only an instance with no tested build skips it.
-Then the games list shows every game's card on the app origin in WebKit (`gm qa cards-check`, #1312): each thumbnail and
-logo must load and stay visible for 5 s. It also runs with --frames-only; a failure is checked once more.
+WebKit frames the first tested build on the QA origin (tailnet preview, #2999) and checks cards (logo and thumbnail visible for 5 s, #1312).
+Missing config fails; no tested build skips frame checks. Both global checks run with --frames-only and retry failures once.
 
 usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--repo <checkout>] [--attention <file>]
-                        [--frames-only | --release-check --release-rev <rev>]
+                        [--exclude-game <slug> ... | --frames-only | --held-review | --release-check --release-rev <rev>]
   --game         play only this game (the publish hook passes the game it published)
+  --exclude-game  skip this game in a full sweep when the caller covers it separately; repeat for multiple games
   --build        play this build of that game instead of its live build
+  --held-review  retry one exact build's phone play without repeating global frame and card checks
   --release-check  verify one exact build in the signed-in QA app; requires --game and --build
   --release-rev    main design revision to verify with --release-check
   --attention    append one line per failing game: its failures, bridge trace, play-check.json and stills
   --frames-only  run only the frame check (web deploys)
-Stills and play-check.json land in <repo>/assets-local/review/app/play-check/<build>/. Prints one line per game, a `frames` line, and
-`exit=<n> qa-game-play`. exit 0 every game played; 1 a game or the frame check failed (its attention line is written);
-64 bad usage; 70 the check itself crashed (no per-game line); 75 a host/check problem, never a game failure. This includes
-an unavailable API, failed browser setup, or missing, invalid, mismatched, or incomplete play evidence. Repeated
-inconclusive plays raise one attention line; the review hook plays them again later.
+Stills and play-check.json: <repo>/assets-local/review/app/play-check/<build>/. Prints game, frame and exit results.
+Exit: 0 pass; 1 game/frame failure; 64 bad usage; 70 crash; 75 host/check problem (API, browser or invalid play evidence).
 
-A play with a host exit or an `inconclusive-host` report (a starved renderer, a capture slot it never got)
-is played once more when the load allows: the 1-minute load per CPU falls to OGM_QA_LOAD_MAX (default 1.0) within
-OGM_QA_LOAD_WAIT_SEC (default 600 s). It never counts as a pass or a failure. Inconclusive plays of one build are counted
-in <OGM_QA_ROOT>/play-inconclusive.json; the second one writes a single `qa-game-play inconclusive-host` attention line
-for that build, and no more after it (#2150).
+Host exits or `inconclusive-host` reports retry when load per CPU falls to OGM_QA_LOAD_MAX (1.0) within OGM_QA_LOAD_WAIT_SEC (600 s).
+They never count as pass/fail; <OGM_QA_ROOT>/play-inconclusive.json triggers a single attention on the second such play (#2150).
 """
 
 import fcntl
@@ -475,15 +463,24 @@ def select_play_builds(conn, args, release_check, release_gate):
 
 
 def main(argv):
-    options = {'--frames-only', '--release-check'}
-    frames_only, release_check = ('--frames-only' in argv, '--release-check' in argv)
+    options = {'--frames-only', '--release-check', '--held-review'}
+    frames_only, release_check, held_review = (flag in argv for flag in ('--frames-only', '--release-check', '--held-review'))
     argv = [arg for arg in argv if arg not in options]
-    args = dict(zip(argv[::2], argv[1::2]))
+    pairs = list(zip(argv[::2], argv[1::2]))
+    args = {key: value for key, value in pairs if key != '--exclude-game'}
+    excluded = {value for key, value in pairs if key == '--exclude-game'}
     if len(argv) % 2 or set(args) - {'--db', '--game', '--build', '--repo', '--attention', '--release-rev'}:
-        print(__doc__.split('\n\n')[1], file=sys.stderr)
+        print(__doc__.split('\n\n')[3], file=sys.stderr)
+        return 64
+    if excluded and (frames_only or release_check or '--game' in args or
+                     any(not re.fullmatch(r'[A-Za-z0-9_-]+', slug) for slug in excluded)):
+        print('ogm-qa-game-play: --exclude-game needs a full sweep and a valid game slug', file=sys.stderr)
         return 64
     if '--build' in args and ('--game' not in args or not args['--build']):
         print('ogm-qa-game-play: --build needs a build id and --game', file=sys.stderr)
+        return 64
+    if held_review and (frames_only or release_check or not args.get('--game') or not args.get('--build')):
+        print('ogm-qa-game-play: --held-review needs --game and --build', file=sys.stderr)
         return 64
     rev = args.get('--release-rev')
     if release_check and (frames_only or not args.get('--game') or not args.get('--build') or
@@ -510,16 +507,16 @@ def main(argv):
         return code
     failed = 0
     host = 0
-    framed = next((row for row in rows if row[2]), None) if not release_check else None
-    apps = app_origins(env_dir) if not release_check else []
+    global_checks = not (release_check or held_review)
+    framed = next((row for row in rows if row[2]), None) if global_checks else None
+    apps = app_origins(env_dir) if global_checks else []
     games = api.get('OGM_GAMES_ORIGIN', '').rstrip('/')
     stamp = lambda: datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     if not wait_for_api(api):
         print(f"api: /healthz did not answer within {os.environ.get('OGM_QA_HEALTH_WAIT_SEC', '600')} s: check/host problem, not a game failure")
         print(f'exit={HOST_PROBLEM} qa-game-play')
         return HOST_PROBLEM
-    # Frame domain and card checks are global and cannot prove a candidate failed.
-    if not release_check and not framed:
+    if global_checks and not framed:
         print('frames: not checked (no tested build yet)')
     elif framed and not (apps and games):
         host = HOST_PROBLEM
@@ -590,6 +587,9 @@ def main(argv):
     if frames_only:
         rows = []
     for game_id, slug, build_id in rows:
+        if slug in excluded:
+            print(f'{slug}: play check skipped (covered by caller)')
+            continue
         if not build_id:
             print(f'{slug}: no tested build, not played')
             continue
