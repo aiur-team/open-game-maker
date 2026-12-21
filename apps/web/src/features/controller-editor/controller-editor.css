@@ -64,6 +64,28 @@
   align-self: center;
 }
 
+/* Each layout button keeps its 40px look but takes taps over at least 44 x 44px: a 6px gap split between neighbours
+   gives 46px across, and the switch's padding gives 44px down, so hit areas meet without overlapping. */
+.ogm-controller-presets .ogm-segment-icons {
+  gap: 6px;
+}
+
+.ogm-controller-presets .ogm-segment-icons > button {
+  position: relative;
+}
+
+.ogm-controller-presets .ogm-segment-icons > button::before {
+  content: '';
+  position: absolute;
+  inset: -2px -3px;
+}
+
+/* Layout diagrams are landscape phones: wider than the library's square glyph, inside the same round segment. */
+.ogm-controller-presets .ogm-segment-icons > button svg.ogm-controller-preset-icon {
+  width: 30px;
+  height: 19px;
+}
+
 /* Rows keep a phone column on wide screens instead of stretching under a landscape stage. */
 .ogm-controller-editor > .ogm-controller-rows,
 .ogm-controller-editor > :last-child {
@@ -86,4 +108,24 @@
 .ogm-controller-row > :last-child {
   flex: 1;
   min-inline-size: 0;
+}
+
+.ogm-controller-icon-row {
+  align-items: flex-start;
+}
+
+.ogm-controller-icon-row > :first-child {
+  padding-block-start: var(--ogm-space-2);
+}
+
+.ogm-controller-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ogm-space-1);
+}
+
+.ogm-controller-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
 }

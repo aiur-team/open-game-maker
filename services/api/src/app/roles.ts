@@ -52,6 +52,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   games: both,
   github: studio,
   health: both,
+  'identity-sync': both,
   internal: studio,
   invites: both,
   'job-commands': studio,
@@ -85,6 +86,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
 // Contexts prod mounts read-only: their GET and HEAD routes plus these player writes (`METHOD /path` in the context).
 export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
   games: ['POST /games/:id/play'],
+  'identity-sync': [],
   releases: [],
 };
 
@@ -110,3 +112,23 @@ export const byteRoutes: readonly string[] = [
 ];
 
 export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);
+
+// With OGM_IDENTITY_SOURCE=prod the studio holds a copy of prod's accounts, allow list and grants (#3322), so the
+// routes that write them refuse here; the copy changes only through the sync.
+export const identityWriteRoutes: readonly (readonly [method: string, path: string])[] = [
+  ['PATCH', '/api/v1/me/name'],
+  ['POST', '/api/v1/admin/users'],
+  ['PATCH', '/api/v1/admin/users/:email'],
+  ['DELETE', '/api/v1/admin/users/:email'],
+  ['POST', '/api/v1/admin/users/:email/invite'],
+  ['PUT', '/api/v1/games/:gameId/access/:email'],
+  ['POST', '/api/v1/invites'],
+  ['POST', '/api/v1/invites/:token/accept'],
+  ['DELETE', '/api/v1/invites/:id'],
+  ['DELETE', '/api/v1/admin/invites/:id'],
+  ['POST', '/api/v1/admin/games/:id/early-access'],
+  ['PUT', '/api/v1/admin/games/:id/early-access/:userId'],
+  ['DELETE', '/api/v1/admin/games/:id/early-access/:userId'],
+];
+
+export const identityFromProd = (c: Context<ApiBindings>) => c.json({ error: 'identity_from_prod' }, 409);

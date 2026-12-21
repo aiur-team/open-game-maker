@@ -1,5 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newGameSteps, type CreatedGame } from '../src/qa-new-game-steps.js';
+
+vi.mock('../src/qa-new-game-voice.js', () => ({
+  prepareNewGameVoice: vi.fn(),
+  dictateNewGameTurn: async (page: Parameters<typeof newGameSteps>[0], path: string) => {
+    if (path !== '/api/v1/jobs/draft%3Ad_qa/chat') throw new Error('Voice did not target the actual draft');
+    const message = 'Make the sky blue.';
+    await page.getByRole('textbox', { name: 'Type or talk' }).fill(message);
+    await page.getByRole('button', { name: 'Send' }).click();
+    return message;
+  },
+}));
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 let browser: Browser;
@@ -33,19 +44,41 @@ function talk() {
   });
   finish.disabled = true;
   let recommended = false;
-  button('Send', () => {
+  button('Send', async () => {
     if (!text.value) return;
     const value = text.value;
     text.value = '';
+    await fetch('/api/v1/jobs/draft%3Ad_qa/chat', { method: 'POST', body: JSON.stringify({text: value}) });
     count++;
     if (count === 1 && /recommend/i.test(value)) {
       reply('I recommend a small forest game.');
       recommended = true;
     }
-    if (count === 2 && recommended && /agree/i.test(value)) finish.disabled = false;
+    if (count === 2 && /sky blue/i.test(value)) reply('Yes, the sky will be blue.');
+    if (count === 3 && recommended && /agree/i.test(value)) finish.disabled = false;
   });
 }
-function logo() { screen('Logo'); button('Skip', talk).className = 'skip-compact'; button('Continue without choosing', talk); }
+const image = 'data:image/gif;base64,R0lGODlhAQABAIABAAAAAP///yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function background() {
+  screen('Background');
+  const preview = document.createElement('div'); preview.dataset.part = 'background-preview';
+  preview.innerHTML = '<img class="ogm-background-logo" src="' + image + '">'; root.append(preview);
+  button('Continue without choosing', talk);
+}
+function logo() {
+  screen('Logo');
+  const input = document.createElement('textarea'); input.placeholder = 'Describe your logo'; root.append(input);
+  button('Send', () => {
+    if (!input.value) return;
+    const option = button('Logo 1', () => {
+      option.setAttribute('aria-pressed', 'true');
+      const preview = document.createElement('div'); preview.dataset.part = 'logo-preview';
+      preview.innerHTML = '<img src="' + image + '">'; root.append(preview);
+      button('Next', background);
+    });
+    option.setAttribute('aria-pressed', 'false');
+  });
+}
 function sound() {
   screen('Sound');
   button('Music, 2 assets', () => {
@@ -106,6 +139,9 @@ async function journey(status: number, viewport = { width: 390, height: 844 }) {
     } else if (path === '/api/v1/jobs') {
       response.writeHead(201, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ jobId: 'j_123' }));
+    } else if (path === '/api/v1/jobs/draft%3Ad_qa/chat') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('{}');
     } else {
       response.writeHead(200, { 'content-type': 'text/html' });
       response.end(html);
@@ -147,21 +183,25 @@ describe('New Game browser steps', () => {
   it('finishes after a recommendation and scope agreement and records the choice screens', async () => {
     const result = await journey(201);
     expect(result.result).toMatchObject({ value: { gameId: 'g_123', requestId: 'j_123' } });
+    expect('value' in result.result ? result.result.value.turns[1] : undefined).toBe('Make the sky blue.');
     expect('value' in result.result ? result.result.value.finishedAt : undefined).toEqual(expect.any(Number));
     expect(result.created).toEqual([{ id: 'g_123', status: 201, ok: true }]);
-    expect(result.stills.slice(-9)).toEqual([
+    expect(result.stills.slice(-12)).toEqual([
       'adjust',
       'summary',
       'fonts',
       'sound',
       'sound-pick',
       'logo',
+      'logo-selected',
+      'background',
       'talk',
+      'talk-dictation',
       'conversation',
       'library',
     ]);
     expect(result.stills).toContain('library');
-    expect(result.posts).toEqual(['/api/v1/games', '/api/v1/jobs']);
+    expect(result.posts).toEqual([...Array(3).fill('/api/v1/jobs/draft%3Ad_qa/chat'), '/api/v1/games', '/api/v1/jobs']);
   });
   it('closes an open spotlight and continues through Fonts, Sound and Logo in landscape', async () => {
     const result = await journey(201, { width: 844, height: 390 });
@@ -171,7 +211,7 @@ describe('New Game browser steps', () => {
     const result = await journey(502);
     expect(result.result).toEqual({ error: 'game creation returned 502' });
     expect(result.created).toEqual([{ id: 'g_123', status: 502, ok: false }]);
-    expect(result.posts).toEqual(['/api/v1/games']);
+    expect(result.posts).toEqual([...Array(3).fill('/api/v1/jobs/draft%3Ad_qa/chat'), '/api/v1/games']);
   });
 });
 import { createServer } from 'node:http';

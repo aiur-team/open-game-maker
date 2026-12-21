@@ -125,3 +125,5 @@ export async function checkLocalBoundary(options: {
     };
   }
 }
+
+export { scopedLockfile } from './lockfile-scope.js';

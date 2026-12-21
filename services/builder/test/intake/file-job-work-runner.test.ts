@@ -113,3 +113,42 @@ it('links a dependent ticket to its blocker before queueing it', async () => {
   intake.stop();
   sqlite.close();
 });
+
+it('files even a lost-ack QA planner child as parked without queueing a build', async () => {
+  const { sqlite, db, github, intake } = seeded([{ ...T1, skills: ['gm-core', 'role:gameplay'] }]);
+  const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  db.insert(schema.jobs)
+    .values({ ...child, id: 'j_parent', kind: 'new_game', state: 'running', slot: 'new_game' })
+    .run();
+  db.insert(schema.jobTickets)
+    .values({ jobId: 'j_parent', key: 'new-game', issueNumber: 42, repo: 'owner/game', sig: 'parent' })
+    .run();
+  db.update(schema.jobs)
+    .set({ state: 'queued', idempotencyKey: 'planner:j_parent:starter' })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  github.loseCreateAcks(1);
+
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.size).toBe(1);
+  const issue = github.issues.get(1)!;
+  expect(issue.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  expect(issue.labels).toEqual(expect.arrayContaining(['game:qa-game', 'role:gameplay', 'ogm:planner-child']));
+  expect(issue.labels).not.toContain('source:app');
+  expect(issue.body).toContain('Refs #42');
+  expect(db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, 'j_1')).get()).toMatchObject({
+    filedAt: NOW,
+    todoAt: null,
+  });
+  expect(db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()).toMatchObject({
+    state: 'queued',
+    aiurIssueNumber: 1,
+  });
+
+  db.update(schema.jobs).set({ state: 'done', releasedAt: NOW }).where(eq(schema.jobs.id, 'j_parent')).run();
+  expect(await intake.fileJob('j_1')).toEqual({ skipped: 'staged' });
+  expect(issue.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  intake.stop();
+  sqlite.close();
+});

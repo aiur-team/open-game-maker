@@ -48,3 +48,4 @@ A recolour of one file inside a pack card, with a style reference:
   generate2dsprite and variant outputs.
 - Set `"lineage": "unresolved"` when a material input is unknown; optional `rights_evidence` is an opaque ref, and
   `license` declares a supported licence for an original.
+- Hand-built media, audio (`gm assets audio-receipt`) and runtime-only generators: [hand-built-receipt.md](hand-built-receipt.md).

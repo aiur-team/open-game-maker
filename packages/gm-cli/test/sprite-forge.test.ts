@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 
 import { assembleSheet, recipeSchema, variation } from '../src/sprite-forge.js';
-import { gm, library, tempDir } from './helpers.js';
+import { blenderOptIn, gm, library, tempDir } from './helpers.js';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const rig = join(repo, 'skills/gm-sprite-forge/scripts/blender_iso_rig.py');
@@ -468,14 +468,14 @@ describe('sprite forge', () => {
   }, 30000);
 });
 
-const blender = spawnSync('blender', ['--version'], { encoding: 'utf8', timeout: 15000 });
-it.skipIf(blender.status !== 0)(
+const blender = blenderOptIn ? spawnSync('blender', ['--version'], { encoding: 'utf8', timeout: 15000 }) : undefined;
+it.skipIf(blender?.status !== 0)(
   'rerenders identical pixels with the same seed and creates an unapproved sibling',
   async () => {
     const root = tempDir();
     const original = join(root, 'original');
     mkdirSync(original);
-    const recipe = { ...makeRecipe(), blender_version: blender.stdout.split('\n')[0]!.trim() };
+    const recipe = { ...makeRecipe(), blender_version: blender!.stdout.split('\n')[0]!.trim() };
     execFileSync(
       'blender',
       [
