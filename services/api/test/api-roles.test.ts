@@ -78,6 +78,7 @@ describe('API roles', () => {
       'identity-sync',
       'invites',
       'notify',
+      'promotions',
       'releases',
       'rooms',
       'saves',
