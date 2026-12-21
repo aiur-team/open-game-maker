@@ -27,22 +27,55 @@ review_alert=$HOME/.local/state/ogm/review-watchdog.json
 if [[ -f $review_alert ]] && node -e 'try { process.exit(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).stale === true ? 0 : 1) } catch { process.exit(0) }' "$review_alert"; then
   problems+=('review reconciler stale or API unavailable')
 fi
-review_audit=${OGM_REVIEW_PAGE_STATE:-$HOME/.local/state/ogm/review-page}/uncarded-reviews.json
+# The OGM-owned review service supersedes the legacy Artifact audit once configured. A missing or
+# unavailable app receipt is unhealthy even if the old page still reports zero.
+review_config=$HOME/.config/ogm/review-cards.json
+review_state=${OGM_REVIEW_CARD_STATE:-}
+review_default=$HOME/.local/state/ogm/review-cards
+review_config_error=0
+if [[ -z $review_state && -f $review_config ]]; then
+  if ! review_state=$(node -e 'const {state}=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
+    if(state!==undefined&&(typeof state!=="string"||!require("path").isAbsolute(state))) process.exit(1);
+    process.stdout.write(state??process.argv[2])' "$review_config" "$review_default" 2>/dev/null); then
+    review_config_error=1
+  fi
+fi
+if [[ -n $review_state ]]; then
+  review_audit=$review_state/ogm-uncarded-reviews.json
+  audit_label='uncarded review rounds'
+  require_audit=1
+  ogm_audit=1
+else
+  review_audit=${OGM_REVIEW_PAGE_STATE:-$HOME/.local/state/ogm/review-page}/uncarded-reviews.json
+  audit_label='uncarded ticket fallbacks'
+  require_audit=0
+  [[ -n ${OGM_REVIEW_PAGE_STATE:-} ]] && require_audit=1
+  ogm_audit=0
+fi
 out[review]='uncarded audit not configured'
-if [[ -f $review_audit ]]; then
+if (( review_config_error )); then
+  out[review]='uncarded audit configuration unreadable'
+  problems+=('uncarded review audit configuration is unreadable')
+elif [[ -f $review_audit ]]; then
   if audit=$(node -e 'const x=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
-    const checked=Date.parse(x.checkedAt); if(!Number.isSafeInteger(x.count)||x.count<0||!Number.isFinite(checked)) process.exit(1);
-    process.stdout.write(`${x.count} ${Math.floor(checked/1000)} ${x.zeroSince || "-"}`)' "$review_audit" 2>/dev/null); then
-    read -r count checked zero_since <<< "$audit"
-    out[review]="uncarded ticket fallbacks: $count; zero since: $zero_since"
-    (( count > 0 )) && problems+=("uncarded ticket fallbacks: $count")
-    age=$(( $(date +%s) - checked ))
-    (( age > 600 || age < -60 )) && problems+=('uncarded review audit is stale')
+    if(process.argv[2]==="1"&&x.status==="unavailable") { process.stdout.write("unavailable"); process.exit(0); }
+    const checked=Date.parse(x.checkedAt); if(!Number.isSafeInteger(x.count)||x.count<0||!Number.isFinite(checked)||(process.argv[2]==="1"&&x.status!=="ok")) process.exit(1);
+    process.stdout.write(`${x.count} ${Math.floor(checked/1000)} ${x.zeroSince || "-"}`)' "$review_audit" "$ogm_audit" 2>/dev/null); then
+    if [[ $audit == unavailable ]]; then
+      out[review]='uncarded audit unavailable'
+      problems+=('uncarded review audit is unavailable')
+    else
+      read -r count checked zero_since <<< "$audit"
+      out[review]="$audit_label: $count; zero since: $zero_since"
+      (( count > 0 )) && problems+=("$audit_label: $count")
+      age=$(( $(date +%s) - checked ))
+      (( age > 600 || age < -60 )) && problems+=('uncarded review audit is stale')
+    fi
   else
     out[review]='uncarded audit unreadable'
     problems+=('uncarded review audit is unreadable')
   fi
-elif [[ -n ${OGM_REVIEW_PAGE_STATE:-} ]]; then
+elif (( require_audit )); then
   out[review]='uncarded audit unavailable'
   problems+=('uncarded review audit is unavailable')
 fi
