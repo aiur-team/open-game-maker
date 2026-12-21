@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { ChatAttachment } from '@ogm/contracts';
 import type { z } from 'zod';
 
@@ -94,6 +94,34 @@ export function claimedSince(db: Db, userId: string, since: string, exceptId: st
 /** This API process; a claim from another generation belongs to a process that has since restarted. */
 export const GENERATION = randomUUID();
 
+function foreignClaimIsFresh(claim: string | null, staleMs: number, now: number): boolean {
+  const [owner, at] = claim?.split(' ') ?? [];
+  return Boolean(owner && owner !== GENERATION && now - Date.parse(at ?? '') < staleMs);
+}
+
+/** Answers and unresolved proposals still in progress, even when the history cursor has no row changes. */
+export function answeringTurnIds(
+  db: Db,
+  thread: Thread,
+  staleMs: number,
+  local: ReadonlyMap<string, unknown> | undefined,
+): string[] {
+  const now = Date.now();
+  return db
+    .select({ id: turns.id, claim: turns.answerClaim })
+    .from(turns)
+    .where(
+      and(
+        inThread(thread),
+        isNotNull(turns.answerClaim),
+        or(isNull(turns.reply), and(isNotNull(turns.proposalJson), isNull(turns.jobId), isNull(turns.admissionError))),
+      ),
+    )
+    .all()
+    .filter(({ id, claim }) => local?.has(id) || foreignClaimIsFresh(claim, staleMs, now))
+    .map(({ id }) => id);
+}
+
 /**
  * Reserves the turn's answer for this process before any model call. A fresh claim held by another generation refuses
  * (its answer may still be spending); this process's own claim passes, since its in-memory adapter shares one answer
@@ -102,8 +130,7 @@ export const GENERATION = randomUUID();
 export function claimAnswer(db: Db, thread: Thread, id: string, staleMs: number, now = new Date()): boolean {
   const turn = readTurn(db, thread, id);
   if (!turn || turn.reply !== null) return false;
-  const [owner, at] = turn.answerClaim?.split(' ') ?? [];
-  if (owner && owner !== GENERATION && now.getTime() - Date.parse(at ?? '') < staleMs) return false;
+  if (foreignClaimIsFresh(turn.answerClaim, staleMs, now.getTime())) return false;
   return (
     db
       .update(turns)
@@ -135,7 +162,7 @@ export function saveJob(db: Db, thread: Thread, id: string, jobId: string): Turn
   return readTurn(db, thread, id)!;
 }
 
-export function saveAdmissionError(db: Db, thread: Thread, id: string, admissionError: string) {
+export function saveAdmissionError(db: Db, thread: Thread, id: string, admissionError: string | null) {
   db.update(turns)
     .set({ admissionError })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.jobId)))

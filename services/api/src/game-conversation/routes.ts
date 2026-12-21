@@ -23,6 +23,7 @@ import { ConversationAnswer, WorkProposal, type GameConversationScope, type Turn
 import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
 import {
+  answeringTurnIds,
   beginTurn,
   claimAnswer,
   claimedSince,
@@ -61,6 +62,7 @@ const messageBody = z
   .refine((body) => new Set(body.attachments ?? []).size === (body.attachments?.length ?? 0));
 // Per-turn deadline (#3429): the backends' fallback and the parse retry all fit inside it.
 const TURN_TIMEOUT_MS = 60_000;
+const ANSWER_LEASE_MS = 2 * TURN_TIMEOUT_MS + 15_000;
 const RECENT_TURNS = 10;
 const DAY_MS = 24 * 60 * 60_000;
 // Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
@@ -233,11 +235,23 @@ async function fileOwnerEdit(
     return turn;
   const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
   await fileCreatorEdit(deps, game, turn, proposal.plan.title, view, resourceOrigin(deps.config, c.req.raw));
+  // Ticket filing lives outside the turn table. Publish its receipt on the history cursor so a reloaded chat
+  // observes settlement. A failed filing stays retryable with the original request ID.
+  const ticket = creatorEditStatus(deps.db, turn.id);
+  if (ticket && ticket.number !== null) saveAdmissionError(deps.db, ctx.thread, turn.id, null);
   return turn;
 }
 
 // A host with chat filing on files a ticket; every other host starts the job itself.
 async function settle(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn, view?: EditorView) {
+  const { deps, game, scope, thread } = ctx;
+  if (turn.admissionError || turn.jobId || creatorEditStatus(deps.db, turn.id)?.number) return turn;
+  if (turn.proposalJson && !turn.jobId && scope.kind === 'edit' && scope.branch === 'main') {
+    if (!game.githubOwner || !game.githubRepo || !game.slug) {
+      saveAdmissionError(deps.db, thread, turn.id, 'game_not_ready');
+      return readTurn(deps.db, thread, turn.id)!;
+    }
+  }
   if (ctx.deps.config.chatFilesEdits) return fileOwnerEdit(c, ctx, turn, view);
   return startWork(c, ctx, turn);
 }
@@ -266,11 +280,14 @@ export default new Hono<ApiBindings>()
   .get(path, (c) => {
     const { branch, after } = parseQuery(c, readQuery);
     const { deps, thread } = threadFor(c, branch);
-    const changes = history(deps.db, thread, after);
+    const { changes, answering } = deps.sqlite.transaction(() => ({
+      changes: history(deps.db, thread, after),
+      answering: answeringTurnIds(deps.db, thread, ANSWER_LEASE_MS, answeringByApp.get(deps)),
+    }))();
     const origin = resourceOrigin(deps.config, c.req.raw);
     // Upsert by turn id; its original seq remains the display order.
     const messages = changes.map(({ turn }) => present(deps, turn, origin));
-    return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after });
+    return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after, answering });
   })
   .post(uploadsPath, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
@@ -325,7 +342,7 @@ export default new Hono<ApiBindings>()
       throw new HttpError(429, 'conversation_daily_limit');
     // Reserved before any model call: an answer another API process started may still be spending.
     // The lease covers waiting for the thread's previous turn as well as this turn's own answer.
-    if (!claimAnswer(deps.db, thread, turn.id, 2 * TURN_TIMEOUT_MS + 15_000))
+    if (!claimAnswer(deps.db, thread, turn.id, ANSWER_LEASE_MS))
       throw new HttpError(409, 'conversation_turn_in_progress');
     let release!: () => void;
     const done = new Promise<void>((resolve) => (release = resolve));

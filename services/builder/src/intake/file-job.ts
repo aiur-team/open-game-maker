@@ -10,6 +10,7 @@ import { scopeTicketForJob } from '../scope/file.js';
 import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } from './parent.js';
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, plannerIssue } from './planner-issue.js';
+import { recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
@@ -834,29 +835,7 @@ export function createIntake(deps: IntakeDeps) {
   }
 
   async function failPreflight(job: typeof schema.jobs.$inferSelect, reasons: string[]): Promise<FileResult> {
-    const result = deps.db.transaction(
-      (tx): FileResult => {
-        const current = tx
-          .select({ state: schema.jobs.state })
-          .from(schema.jobs)
-          .where(eq(schema.jobs.id, job.id))
-          .get();
-        if (current?.state !== 'admitted') return { skipped: `state:${current?.state ?? 'missing'}` };
-        const ticket = tx
-          .select({ key: schema.jobTickets.key })
-          .from(schema.jobTickets)
-          .where(eq(schema.jobTickets.jobId, job.id))
-          .get();
-        if (ticket) return { deferred: 'aiur' };
-        deps.failJob(job.id);
-        return { failed: 'preflight', reasons };
-      },
-      { behavior: 'immediate' },
-    );
-    if ((job.idempotencyKey ?? '').startsWith('planner:')) return { deferred: 'aiur' };
-    if ('skipped' in result) return result;
-    await notify({ code: 'preflight_failed', jobId: job.id, reasons });
-    return result;
+    return recordPreflightFailure(deps, job, reasons);
   }
 
   async function sweep(): Promise<void> {
