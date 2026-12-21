@@ -386,7 +386,7 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
   display: none;
 }
 
-/* Kevin 2026-12-20 (#3499): the open chat keeps the message bar's margins, and its status lines sit inside them too. */
+/* Kevin 2026-12-20 (issue 3499): the open chat keeps the message bar's margins, and its status lines sit inside them too. */
 .edit-workspace-chat:not(.library-composer, .ticket-chat) aiur-composer {
   margin: 0 12px calc(var(--safe-b) + 14px);
 }
