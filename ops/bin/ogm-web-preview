@@ -115,7 +115,7 @@ case "$1" in
       # A transient unit leaves the updater's lock and service rollout free while the host's build gate waits.
       exec systemd-run --user --quiet --collect --unit="$unit" \
         --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
-        --setenv="OGM_WEB_PREVIEW_DIR=$state" \
+        --setenv="OGM_WEB_PREVIEW_DIR=$state" --setenv="OGM_PREVIEW_ONLY=${OGM_PREVIEW_ONLY:-0}" \
         "$HOME/.local/state/ogm/scratch/heavy-run.sh" "$(realpath "${BASH_SOURCE[0]}")" ensure "$checkout" "$sha"
     fi
 
@@ -124,6 +124,11 @@ case "$1" in
     exec {build_lock}> "$state/.publish.lock"
     flock -w 3600 "$build_lock"
     if [[ $1 == ensure ]] && has_build "$sha"; then exit 0; fi
+    have=
+    if [[ -f $state/current/ogm-build.json ]]; then
+      previous=$(< "$state/current/ogm-build.json")
+      [[ ! $previous =~ ^\{\"sha\":\"([0-9a-f]{40})\"\}$ ]] || have=${BASH_REMATCH[1]}
+    fi
     find "$state" -mindepth 1 -maxdepth 1 -type d -name '.pending.*' -exec rm -rf -- {} +
     if [[ $1 == ensure ]]; then
       live=$checkout
@@ -156,12 +161,18 @@ case "$1" in
       while IFS= read -r old; do rm -rf -- "$state/$old"; done
     printf 'preview: current is %s\n' "$sha"
     # Every automatic preview deploy gets the MVP check (#3430), capped at 4 GB beside the games.
-    if [[ $1 == ensure && -x $live/ops/bin/ogm-qa-mvp ]]; then
-      systemd-run --user --quiet --collect --unit="ogm-qa-mvp-${sha:0:12}" --slice=ogm-games.slice \
-        -p MemoryHigh=3G -p MemoryMax=4G -p MemorySwapMax=512M -p CPUWeight=20 \
-        --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
-        "$live/ops/bin/ogm-qa-mvp" "$sha" --repo "$live" ||
-        printf 'ogm-web-preview: could not queue the MVP check for %s\n' "$sha" >&2
+    if [[ $1 == ensure ]]; then
+      if [[ -x $live/ops/bin/ogm-qa-mvp ]]; then
+        qa_args=("$sha" --repo "$live")
+        [[ -z $have ]] || qa_args+=(--have "$have")
+        systemd-run --user --quiet --collect --unit="ogm-qa-mvp-${sha:0:12}" --slice=ogm-games.slice \
+          -p MemoryHigh=3G -p MemoryMax=4G -p MemorySwapMax=512M -p CPUWeight=20 \
+          --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" --setenv="OGM_PREVIEW_ONLY=${OGM_PREVIEW_ONLY:-0}" \
+          "$live/ops/bin/ogm-qa-mvp" "${qa_args[@]}" ||
+          printf 'ogm-web-preview: could not queue the MVP check for %s\n' "$sha" >&2
+      else
+        printf 'ogm-web-preview: skipped MVP check for %s: runner unavailable\n' "$sha" >&2
+      fi
     fi
     ;;
   serve)

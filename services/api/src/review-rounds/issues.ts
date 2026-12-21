@@ -1,11 +1,13 @@
-import { createIssuesClient } from '@ogm/builder';
 import type { Registry } from '../app/registry.js';
+import { createIssueLabelWriter } from './issue-labels.js';
 import { createReviewGitHubRequest, createReviewProofReader, reviewRepoPath as repoPath } from './github.js';
 
 export type ReviewIssues = {
   held(repo: string, ticket: string): Promise<boolean>;
   labels?(repo: string, ticket: string): Promise<string[]>;
   setFidelity(repo: string, ticket: string, phase: string, effort: string): Promise<void>;
+  // A ticket's own model, class and effort (#2158): every `model:` label is replaced by the given ones.
+  setModel(repo: string, ticket: string, labels: string[]): Promise<void>;
   legacyStarted(repo: string, ticket: string): Promise<boolean>;
   integrated(repo: string, sha: string, pr: number | null): Promise<boolean>;
   close(repo: string, ticket: string): Promise<void>;
@@ -13,7 +15,6 @@ export type ReviewIssues = {
 };
 
 export function createReviewIssues(token: string, fetchImpl: typeof fetch = globalThis.fetch): ReviewIssues {
-  const labels = createIssuesClient({ token });
   const request = createReviewGitHubRequest(token, fetchImpl);
   async function readLabels(repo: string, ticket: string): Promise<string[]> {
     if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new Error('invalid_ticket');
@@ -31,6 +32,7 @@ export function createReviewIssues(token: string, fetchImpl: typeof fetch = glob
     return value.labels.map((label: { name: string }) => label.name);
   }
   return {
+    ...createIssueLabelWriter(token, fetchImpl),
     labels: readLabels,
     async held(repo, ticket) {
       return (await readLabels(repo, ticket)).some((label) => label === 'agent:paused' || label.startsWith('hold:'));
@@ -94,30 +96,6 @@ export function createReviewIssues(token: string, fetchImpl: typeof fetch = glob
         throw new Error('github_review_invalid_response');
       return value.status === 'identical' || value.status === 'ahead';
     },
-    async setFidelity(repo, ticket, phase, effort) {
-      if (
-        !/^[1-9]\d{0,15}$/u.test(ticket) ||
-        !['mock', 'prototype', 'build', 'polish'].includes(phase) ||
-        !['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)
-      )
-        throw new Error('invalid_fidelity_labels');
-      const path = `${repoPath(repo)}/issues/${ticket}/labels`;
-      const desired = [`phase:${phase}`, `model:${effort}`];
-      const existing: string[] = [];
-      for (let page = 1; ; page += 1) {
-        const items = await request('GET', `${path}?per_page=100&page=${page}`);
-        if (!Array.isArray(items) || items.some((item) => !item || typeof item.name !== 'string'))
-          throw new Error('github_review_invalid_response');
-        existing.push(...items.map((item) => item.name as string));
-        if (items.length < 100) break;
-      }
-      const controlled = /^(?:phase:.+|model:(?:low|medium|high|xhigh|max))$/u;
-      for (const label of existing.filter((name) => controlled.test(name) && !desired.includes(name)))
-        await request('DELETE', `${path}/${encodeURIComponent(label)}`);
-      const missing = desired.filter((name) => !existing.includes(name));
-      for (const label of missing) await labels.ensureLabel(repo, label);
-      if (missing.length) await request('POST', path, { labels: missing });
-    },
     async close(repo, ticket) {
       if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new Error('invalid_ticket');
       await request('PATCH', `${repoPath(repo)}/issues/${ticket}`, { state: 'closed', state_reason: 'completed' });
@@ -132,6 +110,7 @@ export function createReviewIssues(token: string, fetchImpl: typeof fetch = glob
 export function registerReviewIssues(registry: Registry, token: string): ReviewIssues {
   const issues = createReviewIssues(token);
   registry.fidelityWriter = issues;
+  registry.ticketModelWriter = issues.setModel;
   registry.reviewHold = issues.held;
   registry.reviewLabels = issues.labels!;
   registry.reviewProofRequired = createReviewProofReader(token);
