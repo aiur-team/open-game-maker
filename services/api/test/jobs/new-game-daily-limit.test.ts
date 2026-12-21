@@ -23,6 +23,48 @@ function seedOther(deps: ReturnType<typeof worked>) {
     .run();
 }
 
+describe('test games and the new-game daily limit', () => {
+  it('excludes test games and their scheduled New Game jobs from daily usage', async () => {
+    const deps = worked();
+    seedOther(deps);
+    deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, ids.game)).run();
+    insertJob(deps, { id: 'j_test', kind: 'new_game', start: 'at_reset', startAt: NOW.toISOString() });
+    expect(newGameDailyUsage(deps.db, ids.creator, NOW, ZONE)).toMatchObject({ count: 0, gameIds: [] });
+    const admission = {
+      db: deps.db,
+      sqlite: deps.sqlite,
+      events: deps.events,
+      defaults: { dailyAllowanceMicroUsd: 20_000_000, resetZone: ZONE },
+      newGameDailyLimit: 1,
+      now: () => NOW,
+    };
+    await expect(admit(admission, { ...request, gameId: otherGame }, actor)).resolves.toMatchObject({
+      jobId: expect.any(String),
+    });
+    expect(newGameDailyUsage(deps.db, ids.creator, NOW, ZONE)).toMatchObject({ count: 1, gameIds: [otherGame] });
+    deps.sqlite.close();
+  });
+
+  it('admits a test game even when a real game has consumed the daily slot', async () => {
+    const deps = worked();
+    seedOther(deps);
+    deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, otherGame)).run();
+    const admission = {
+      db: deps.db,
+      sqlite: deps.sqlite,
+      events: deps.events,
+      defaults: { dailyAllowanceMicroUsd: 20_000_000, resetZone: ZONE },
+      newGameDailyLimit: 1,
+      now: () => NOW,
+    };
+    await expect(admit(admission, { ...request, gameId: otherGame }, actor)).resolves.toMatchObject({
+      jobId: expect.any(String),
+    });
+    expect(newGameDailyUsage(deps.db, ids.creator, NOW, ZONE)).toMatchObject({ count: 1, gameIds: [ids.game] });
+    deps.sqlite.close();
+  });
+});
+
 describe('new-game daily limit', () => {
   it('admits only one concurrent request at the daily limit', async () => {
     const deps = worked();

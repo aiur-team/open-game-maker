@@ -134,6 +134,7 @@ to 1; set it to 0 to disable the limit. Queued jobs start when the creator has r
 `OGM_TESTER_NEW_GAMES_PER_DAY` limits each non-admin creator's game creations and New Game requests per day in the instance's
 reset zone; it defaults to 1. A provisioning retry uses its existing game record and does not consume another slot.
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
+Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
