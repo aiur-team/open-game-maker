@@ -1,0 +1,54 @@
+/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a flat glossy pill as wide as its words, with the
+   game's cover and a chevron, and no glass rim. */
+.ogm-glass-select[data-appearance='scope'] {
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
+}
+.ogm-glass-select[data-appearance='scope']::after {
+  display: none;
+}
+.ogm-glass-select[data-appearance='scope'] > select {
+  field-sizing: content;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--ogm-orb-md);
+  padding-inline: 14px 38px;
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  text-overflow: ellipsis;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image {
+  position: absolute;
+  inset: 4px auto auto 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ogm-radius-pill);
+  object-fit: cover;
+  pointer-events: none;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
+  padding-inline-start: 52px;
+}
+.ogm-glass-select[data-appearance='scope']::before {
+  right: 17px;
+  width: 7px;
+  height: 7px;
+  border-color: var(--ogm-ink-muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-85%) rotate(45deg);
+}
+@media (min-width: 1000px) {
+  .ogm-glass-select[data-appearance='scope'] > select {
+    padding-inline-end: 42px;
+    font-size: calc(15px * var(--ogm-text-scale, 1));
+  }
+  .ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
+    padding-inline-start: 54px;
+  }
+  .ogm-glass-select[data-appearance='scope']::before {
+    right: 19px;
+  }
+}

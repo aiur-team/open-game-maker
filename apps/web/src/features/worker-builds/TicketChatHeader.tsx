@@ -36,7 +36,7 @@ export function TicketChatHeader({
       style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
     >
       <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={onBack}>
-        <Icon name="caretLeft" />
+        <Icon name="back" />
       </GlassOrb>
       <div className="ticket-chat-title ticket-title request-card">
         <div className="wk-t">

@@ -1,0 +1,40 @@
+@import '../../glass-board-tokens.css';
+
+/* The approved placeholder gradients for a ticket with no still (docs/design/ux-canvas/project/workcard.css lines 39-50,
+   `.wk-ph.g0` to `.g11`). GlassWorkCard picks one from the ticket id. */
+.ogm-work-card-media[data-fallback='0'] {
+  background: var(--ogm-work-card-gradient-0);
+}
+.ogm-work-card-media[data-fallback='1'] {
+  background: var(--ogm-work-card-gradient-1);
+}
+.ogm-work-card-media[data-fallback='2'] {
+  background: var(--ogm-work-card-gradient-2);
+}
+.ogm-work-card-media[data-fallback='3'] {
+  background: var(--ogm-work-card-gradient-3);
+}
+.ogm-work-card-media[data-fallback='4'] {
+  background: var(--ogm-work-card-gradient-4);
+}
+.ogm-work-card-media[data-fallback='5'] {
+  background: var(--ogm-work-card-gradient-5);
+}
+.ogm-work-card-media[data-fallback='6'] {
+  background: var(--ogm-work-card-gradient-6);
+}
+.ogm-work-card-media[data-fallback='7'] {
+  background: var(--ogm-work-card-gradient-7);
+}
+.ogm-work-card-media[data-fallback='8'] {
+  background: var(--ogm-work-card-gradient-8);
+}
+.ogm-work-card-media[data-fallback='9'] {
+  background: var(--ogm-work-card-gradient-9);
+}
+.ogm-work-card-media[data-fallback='10'] {
+  background: var(--ogm-work-card-gradient-10);
+}
+.ogm-work-card-media[data-fallback='11'] {
+  background: var(--ogm-work-card-gradient-11);
+}

@@ -68,8 +68,9 @@ export function ActivityScreen() {
   const scopedGames = effectiveScope === 'all' ? games : games.filter((game) => game.id === effectiveScope);
   const scopedGameId = scopedGames.length === 1 ? scopedGames[0]?.id : undefined;
   const desktop = useActivityDesktop();
-  const [selection, setSelection] = useState<string>();
-  const build = useBuildOrder(view === 'list' || view === 'kanban' ? scopedGameId : undefined, creatorId, undefined);
+  const build = useBuildOrder(scopedGameId, creatorId, undefined);
+  // Timeline and Build order report their own plan's loading and errors.
+  const ownPlan = view === 'gantt' || view === 'build';
   const workers = useWorkers(scopedGames, undefined, creatorId, true);
   const past = usePastTickets(scopedGames, creatorId);
   const [artifactPages, setArtifactPages] = useState(1);
@@ -288,6 +289,7 @@ export function ActivityScreen() {
     }
   }
   const order = build.document;
+  // The ticket modal needs the plan in every view; the Timeline schedules the plain work itself.
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
   const presentEntry = (entry: ActivityEntry) => ({
     ...entry,
@@ -304,7 +306,8 @@ export function ActivityScreen() {
           )
       : [];
   const scopedGame = games.find((game) => game.id === requestedGame);
-  const loading = jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || build.loading;
+  const loading =
+    jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || (!ownPlan && build.loading);
   const failedGames = scopedGames.filter((game) => workers.failed?.includes(game.id));
   const otherError =
     past.error ||
@@ -313,7 +316,7 @@ export function ActivityScreen() {
     adminJobs.isError ||
     jobs.isError ||
     allGames.isError ||
-    build.error;
+    (!ownPlan && build.error);
   const retry = () => void queryClient.refetchQueries({ type: 'active' });
   const moreArtifacts =
     visibleTickets.length < uniqueTickets.length ||
@@ -329,7 +332,7 @@ export function ActivityScreen() {
           /* Activity opens from the menu orb or the Games tracker, not Settings (#3359 hierarchy). */
           onClick={() => navigate(location.state?.fromAdmin === true ? '/admin' : '/all')}
         >
-          <Icon name="caretLeft" />
+          <Icon name="back" />
         </GlassOrb>
         <h1>Activity</h1>
         {creatorId && (
@@ -376,12 +379,9 @@ export function ActivityScreen() {
               key={effectiveScope}
               games={scopedGames}
               creatorId={creatorId}
-              entries={[...entries, ...timelineHistory]}
+              entries={[...work.map(presentEntry), ...timelineHistory]}
               media={cardMedia}
               openTicket={openTicket}
-              desktop={desktop}
-              selection={selection}
-              onSelection={setSelection}
             />
           ) : view === 'build' ? (
             scopedGameId ? (

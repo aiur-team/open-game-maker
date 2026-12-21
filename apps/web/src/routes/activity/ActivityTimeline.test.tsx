@@ -56,20 +56,13 @@ it('uses the scheduled task alias for the timeline row, dependencies and convers
       entries={[]}
       media={new Map()}
       openTicket={openTicket}
-      desktop
-      selection="game:42"
-      onSelection={vi.fn()}
     />,
   );
   const phase = within(screen.getByRole('region', { name: 'Phase 1' }));
   expect(phase.getAllByRole('button')).toHaveLength(2);
-  expect(phase.getByRole('button', { name: /Pave road.*waits on Lay foundation/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  const details = within(screen.getByRole('complementary', { name: 'Ticket details' }));
-  expect(details.getByRole('region', { name: 'After' })).toHaveTextContent('#41 Lay foundation');
-  fireEvent.click(details.getByRole('button', { name: 'Open chat' }));
+  /* BuildOrderDesktop.dc.html has no side panel: a row opens its ticket, which lists its neighbours. */
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  fireEvent.click(phase.getByRole('button', { name: /Pave road.*waits on Lay foundation/ }));
   expect(openTicket).toHaveBeenCalledWith('game', '42', 'Pave road');
 });
 
@@ -92,9 +85,6 @@ it('shows the current run in its planned phase and preserves Play for a previous
         entries={[current, { ...current, key: 'game:42:completed', bucket: 'closed', status: 'Done', canPlay: true }]}
         media={new Map()}
         openTicket={vi.fn()}
-        desktop={false}
-        selection={undefined}
-        onSelection={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -130,9 +120,6 @@ it.each(['List', 'Timeline'])('falls back to live rows when the %s working count
         entries={entries}
         media={new Map()}
         openTicket={vi.fn()}
-        desktop={false}
-        selection={undefined}
-        onSelection={vi.fn()}
       />,
     );
     const summary = screen.getByText('Working', { selector: '.activity-caption' });
