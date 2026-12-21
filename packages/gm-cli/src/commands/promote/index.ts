@@ -1,0 +1,141 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { printJson } from '../../context.js';
+import { readEnvFile } from '../publish/index.js';
+
+// Studio -> prod promotion of an approved game version (#3321). The studio API lists the releases `gm publish` made
+// with the CDN manifest each build uploaded and HEAD-verified (#3307); prod re-checks the manifest and flips its live
+// version. The key `<game>:<version>:<manifestSha>` makes a retry a no-op.
+
+type Release = { version: string; buildId: string; notes: string; manifestSha: string | null };
+type Promotion = { version: string; manifestSha: string; manifestUrl: string; notes: string };
+type Target = { version: string; manifestSha: string; notes: string };
+
+const ATTEMPTS = 3;
+
+async function call(url: string, init: RequestInit, what: string): Promise<unknown> {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    // Retry only what may be transient; the request is idempotent, so a lost answer is safe to send again.
+    if ((!response || response.status >= 500) && attempt < ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
+      continue;
+    }
+    if (!response) throw new CommandError(`${what}: no answer`);
+    const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+    if (!response.ok)
+      throw new CommandError(`${what}: ${response.status} ${[body.error, body.message].filter(Boolean).join(': ')}`);
+    return body;
+  }
+}
+
+function settings(ctx: GmContext, flags: Record<string, unknown>) {
+  const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
+  const file = readEnvFile(join(envDir, 'api.env'));
+  const value = (name: string) => ctx.env?.[name] || file[name] || '';
+  const studio =
+    (flags.api as string | undefined) || (value('OGM_API_PORT') && `http://127.0.0.1:${value('OGM_API_PORT')}`);
+  const missing = ['OGM_INTERNAL_TOKEN', 'OGM_PROD_API_URL', 'OGM_PROMOTION_TOKEN', 'OGM_ASSET_CDN_ROOT'].filter(
+    (name) => !value(name),
+  );
+  if (!studio) missing.unshift('OGM_API_PORT');
+  if (missing.length) throw new UsageError(`missing ${missing.join(', ')}`, `set them in ${join(envDir, 'api.env')}`);
+  const root = value('OGM_ASSET_CDN_ROOT');
+  return {
+    studio: studio.replace(/\/+$/u, ''),
+    internalToken: value('OGM_INTERNAL_TOKEN'),
+    prod: value('OGM_PROD_API_URL').replace(/\/+$/u, ''),
+    promotionToken: value('OGM_PROMOTION_TOKEN'),
+    cdnRoot: root.endsWith('/') ? root : `${root}/`,
+  };
+}
+
+/** Which version to promote: `--rollback` the newest promotion before the live one, else `--version` or the newest release. */
+export function pickTarget(
+  releases: readonly Release[],
+  history: readonly Promotion[],
+  options: { version?: string; rollback?: boolean },
+): Target {
+  if (options.rollback) {
+    const live = history[0];
+    const previous = live && history.find((row) => row.manifestSha !== live.manifestSha);
+    if (!previous) throw new CommandError('nothing to roll back to: prod has no earlier promotion');
+    return previous;
+  }
+  const release = options.version ? releases.find((row) => row.version === options.version) : releases[0];
+  if (!release) throw new CommandError(options.version ? `no release ${options.version}` : 'no published release');
+  if (!release.manifestSha)
+    throw new CommandError(
+      `release ${release.version} is not verified on the CDN; publish it with the CDN configured (gm publish)`,
+    );
+  return { version: release.version, manifestSha: release.manifestSha, notes: release.notes };
+}
+
+export const command: GmCommand = {
+  name: 'promote',
+  summary: 'make prod serve a published game version once its CDN upload is verified; --rollback restores the last one',
+  usage: '<slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]',
+  example: 'promote blobs --version 1.4.0',
+  flags: {
+    version: { type: 'string', help: 'release to promote (default the newest)' },
+    rollback: { type: 'boolean', default: false, help: 'promote the version prod served before the live one' },
+    ticket: { type: 'number', help: "the creator-edit ticket, to record the stage clock's promoted time" },
+    api: { type: 'string', help: 'studio API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
+  },
+  async run(ctx, args, flags) {
+    if (args.length !== 1) throw new UsageError('gm promote takes one game slug', 'gm promote <slug>');
+    if (flags.rollback && flags.version) throw new UsageError('--rollback picks its own version', 'drop --version');
+    const ticket = flags.ticket as number | undefined;
+    if (ticket !== undefined && !(Number.isSafeInteger(ticket) && ticket > 0))
+      throw new UsageError('--ticket takes an issue number', 'gm promote <slug> --ticket 12');
+    const env = settings(ctx, flags);
+    const internal = { 'x-ogm-internal': env.internalToken };
+    const prodAuth = { authorization: `Bearer ${env.promotionToken}` };
+    const game = `${env.studio}/internal/operator/games/${encodeURIComponent(args[0]!)}`;
+
+    const { gameId, releases } = (await call(`${game}/promotion-releases`, { headers: internal }, 'studio')) as {
+      gameId: string;
+      releases: Release[];
+    };
+    const { history } = (await call(
+      `${env.prod}/internal/promotions?gameId=${encodeURIComponent(gameId)}`,
+      { headers: prodAuth },
+      'prod',
+    )) as { history: Promotion[] };
+    const target = pickTarget(releases, history, {
+      version: flags.version as string | undefined,
+      rollback: flags.rollback === true,
+    });
+    const result = (await call(
+      `${env.prod}/internal/promotions`,
+      {
+        method: 'POST',
+        headers: { ...prodAuth, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          gameId,
+          version: target.version,
+          manifestSha: target.manifestSha,
+          manifestUrl: `${env.cdnRoot}${target.manifestSha}.json`,
+          notes: target.notes,
+          idempotencyKey: `${gameId}:${target.version}:${target.manifestSha}`,
+        }),
+      },
+      'prod',
+    )) as { changed: boolean; liveVersion: Promotion };
+    if (ticket !== undefined)
+      await call(
+        `${game}/promotions/promoted`,
+        {
+          method: 'POST',
+          headers: { ...internal, 'content-type': 'application/json' },
+          body: JSON.stringify({ ticket, version: target.version }),
+        },
+        'studio stage clock',
+      );
+    if (ctx.json) printJson(ctx, { gameId, ...result });
+    else ctx.out(`${args[0]}: prod ${result.changed ? 'now serves' : 'already served'} ${result.liveVersion.version}`);
+    return EXIT.ok;
+  },
+};
