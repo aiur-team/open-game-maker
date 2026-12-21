@@ -197,7 +197,7 @@ it('promotes an approved creator edit through merge, CDN publish and prod, and t
     { kind: 'user', userId: owner, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
   ]);
   const { app } = await makeApp(deps);
-  const status = await app.request(`/api/v1/games/${gameId}/review-rounds/${round.id}/status`, {
+  const status = await app.request(`/api/v1/games/${gameId}/review-rounds/${round.id}/promotion`, {
     headers: asUser(owner),
   });
   expect(await status.json()).toMatchObject({ promotion: { step: 'live', version: '1.1.0' } });
@@ -324,4 +324,14 @@ it('fails a promotion stuck on a GitHub error after an hour and files the repair
     repairTicket: 901,
   });
   expect(issues).toHaveLength(1);
+});
+
+it('queues recent approvals by itself, never ones from before the window', async () => {
+  const { deps } = setup();
+  approvedRound(deps, '12');
+  const github = vi.fn<GitHubRequest>(async () => []);
+  await createPromotions(deps, { github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 3 * 60 * 60_000 })();
+  expect(readPromotion(deps.db, gameId, '12')).toBeUndefined();
+  await createPromotions(deps, { github, gm: vi.fn<GmRun>(), now: () => Date.parse(now) + 60_000 })();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ step: 'queued' });
 });

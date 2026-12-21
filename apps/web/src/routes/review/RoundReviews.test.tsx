@@ -257,7 +257,11 @@ it('reports that the agent was sent the verdict only after the reconciler confir
 // #3326: a thumbs-up on a creator edit promotes it; the card follows the promotion to Live.
 it('shows the promotion an approval started', async () => {
   send.mockImplementation(async (path: string) =>
-    path.endsWith('/status') ? { status: 'sent', promotion: { step: 'live' } } : { status: 'answered' },
+    path.endsWith('/promotion')
+      ? { promotion: { step: 'live' } }
+      : path.endsWith('/status')
+        ? { status: 'sent' }
+        : { status: 'answered' },
   );
   render(
     <QueryClientProvider client={queryClient}>

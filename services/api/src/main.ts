@@ -65,7 +65,6 @@ import { getNotifyRuntime } from './notify/routes.js';
 import { queueEnergyReminders } from './energy/reminders.js';
 import { executorNotifyTick } from './executor-thread/notify-loop.js';
 import { registerReviewIssues } from './review-rounds/issues.js';
-import { promotionsWithToken } from './review-rounds/promotion.js';
 import { createWaitTickets } from './decision-waits/tickets.js';
 import { createTicketTitleReader, createWorkpadReader } from './worker-progress/workpad.js';
 import { createTrackerReader } from './worker-progress/tracker.js';
@@ -307,7 +306,6 @@ const syncReviewRounds = createReviewSync({
   backgroundDeliveries: true,
   ...reviewDeliveryGuards(deps),
   issues: reviewIssues,
-  promotions: promotionsWithToken(deps, env.OGM_INTAKE_GITHUB_TOKEN),
   log,
 });
 const decisionWaits = createDecisionWaitPoller({

@@ -19,7 +19,7 @@ import {
   type GmRun,
   type PromotionContext,
 } from './promotion-github.js';
-import { openPromotions, writePromotion, type Promotion } from './promotion-store.js';
+import { enqueueApproved, openPromotions, writePromotion, type Promotion } from './promotion-store.js';
 
 export type { GitHubRequest, GmRun } from './promotion-github.js';
 
@@ -136,6 +136,7 @@ export function createPromotions(deps: AppDeps, io: { github: GitHubRequest; gm?
     if (running) return;
     running = true;
     try {
+      enqueueApproved(deps.db, ctx.now());
       for (const row of openPromotions(deps.db)) {
         await step(ctx, row).catch((error: unknown) => {
           // A transient GitHub error leaves the step to retry on the next pass.

@@ -1,4 +1,4 @@
-import { eq, like } from 'drizzle-orm';
+import { and, eq, gte, like, sql } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 import type { ReviewRound } from './store.js';
 
@@ -47,6 +47,26 @@ export function enqueuePromotion(db: Db, round: ReviewRound, at: string): boolea
       .onConflictDoNothing()
       .run().changes === 1
   );
+}
+
+// Approvals older than this are never queued: the first run on a host must not promote every edit approved before it.
+const APPROVAL_WINDOW_MS = 2 * 60 * 60_000;
+
+/** Queue every recently approved creator-edit round that has no promotion yet. */
+export function enqueueApproved(db: Db, now: number): void {
+  const since = new Date(now - APPROVAL_WINDOW_MS).toISOString();
+  const rounds = db
+    .select()
+    .from(schema.reviewRounds)
+    .where(
+      and(
+        eq(schema.reviewRounds.verdict, 'approved'),
+        sql`${schema.reviewRounds.track} = 'creator-edit-' || ${schema.reviewRounds.ticket}`,
+        gte(schema.reviewRounds.verdictAt, since),
+      ),
+    )
+    .all();
+  for (const round of rounds) enqueuePromotion(db, round, new Date(now).toISOString());
 }
 
 export function readPromotion(db: Db, gameId: string, ticket: string): Promotion | undefined {
