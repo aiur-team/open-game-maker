@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { AssetCard } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { gm, library, tempDir } from './helpers.js';
@@ -33,10 +34,18 @@ const rows = (out: string[]) => out.map((line) => line.split('  ')[0]);
 function addCollection(root: string, pack: string): void {
   const collection = JSON.parse(
     readFileSync(join(root, 'packs', 'kenney-mini-dungeon', 'collection.card.json'), 'utf8'),
-  ) as Record<string, unknown>;
+  ) as AssetCard;
   const directory = join(root, 'packs', pack);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'collection.card.json'), JSON.stringify({ ...collection, id: `t1:${pack}@1.0` }));
+  writeFileSync(
+    join(directory, 'collection.card.json'),
+    JSON.stringify({
+      ...collection,
+      id: `t1:${pack}@1.0`,
+      title: pack,
+      describe: { ...collection.describe, description: `Synthetic ${pack} collection` },
+    }),
+  );
 }
 
 function addSmallScaleCard(root: string, pack: string, title: string, action?: string): string {
