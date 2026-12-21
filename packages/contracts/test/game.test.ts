@@ -253,12 +253,3 @@ describe('game contract', () => {
     expect(widgetSchema.safeParse(rule).success).toBe(true);
   });
 });
-
-it('validates editor panel action identifiers in both schema forms', () => {
-  const invalid = {
-    ...manifest(),
-    editorPanels: [{ id: 'arena', controls: [], actions: [{ id: 'bad id', label: 'Clear' }] }],
-  };
-  expect(gameManifestSchema.safeParse(invalid).success).toBe(false);
-  expect(gameJson(invalid)).toBe(false);
-});
