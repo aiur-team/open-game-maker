@@ -68,4 +68,11 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'prod: the studio pulls accounts and grants from prod and refuses local writes to them (unset: local)',
   },
+  {
+    name: 'OGM_PLAY_TOKEN_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'HMAC key (32+ bytes) for CDN play tokens; the games Worker holds the same value as PLAY_TOKEN_SECRET',
+  },
 ];
