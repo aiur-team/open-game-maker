@@ -55,7 +55,10 @@ function fixtureHtml(
   voiceProbe: boolean | 'call' = false,
 ) {
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; } [hidden] { display: none !important; }</style>
+    <style>
+      textarea, button { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; }
+      [hidden], .library-composer [role=log] { display: none !important; }
+    </style>
     ${surface.button}
     <div id="chat-dock-slot"><section ${surface.chat}>
       <div role="log" style="min-height: 40px"></div>
@@ -71,7 +74,10 @@ function fixtureHtml(
           if (${switchToEdit}) window.history.replaceState(null, '', '?mode=edit');
           section.hidden = false;
         };
-      } else if (open) open.onclick = () => { section.hidden = false; };
+      } else if (open) open.onclick = () => {
+        section.hidden = false;
+        section.classList.remove('library-composer');
+      };
       function render(turn) {
         if (!turn) return;
         const prompt = document.createElement('p');
@@ -245,6 +251,14 @@ async function runFixture(
   }
 }
 
+// Panel editors render the composer immediately, with their transcript hidden until Chat is opened.
+const panelEditor = {
+  ...surfaces[0]!,
+  button: '<nav aria-label="Editor panels"><button>Chat</button></nav>',
+  chat: 'id="edit-chat" class="library-composer"',
+};
+const replySurfaces = [...surfaces, panelEditor];
+
 describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for MP4 evidence)', () => {
   let browser: Awaited<ReturnType<typeof launchWebkit>>;
   beforeAll(async () => {
@@ -254,7 +268,7 @@ describe.skipIf(!hasFfmpeg())('preview chat WebKit checks (ffmpeg required for M
     await browser?.close();
   });
 
-  it.each(surfaces)('sends once and reloads persisted history from $target.surface chat', async (surface) => {
+  it.each(replySurfaces)('sends once and reloads persisted history from $target.surface chat', async (surface) => {
     const { result, writes, documents, savedHistoryReads, out } = await runFixture(browser, surface);
     expect(result).toMatchObject({
       ok: true,

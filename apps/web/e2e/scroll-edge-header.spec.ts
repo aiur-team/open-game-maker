@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -127,6 +128,193 @@ async function expectExternalHeaderSafe(page: Page, title: Locator, back: Locato
   // The board has no studio logo or scroll overlay; on a phone they covered the header (#3274).
   await expect(page.locator('.studio-logo')).toBeHidden();
   await expect(page.locator('.studio-scroll-edge')).toBeHidden();
+}
+
+test('Talk keeps its pinned headings clear on opening, scrolling and returning', async ({ page }, testInfo) => {
+  testInfo.setTimeout(360_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  const routes = await installNewRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: { source: 'off' } }));
+  const conversation = await installTalkHeaderConversation(page);
+  await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
+  const adventure = page.getByRole('button', { name: 'Adventure', exact: true });
+  await expect(adventure).toBeVisible();
+  await adventure.dispatchEvent('click');
+  await expect(adventure).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=family'));
+  for (const name of ['Pixel art', 'Pixel Town', 'Select Pixel Town']) {
+    const option = page.getByRole('button', { name, exact: true });
+    await expect(option).toBeVisible();
+    await option.dispatchEvent('click');
+  }
+  await expect(page.getByRole('button', { name: 'Pixel art', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=logo'));
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  const nav = page.locator('.new-game-screen > header');
+  const title = nav.getByRole('heading', { name: 'Talk it through' });
+  const back = nav.getByRole('button', { name: 'Back', exact: true });
+  const log = page.getByRole('region', { name: 'Scope conversation' }).getByRole('log');
+  const picks = page.getByRole('group', { name: 'Your picks' });
+  const checkHeader = async (state: string) => {
+    await expect(title).toBeInViewport();
+    await expect(nav).toHaveClass(/ogm-pinned-nav/);
+    await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+    const headings = await nav.getByRole('heading').all();
+    for (const heading of headings) await expectAboveStudioEdge(page, heading);
+    await expectAboveStudioEdge(page, back);
+    // Talk's board owns its header and keeps the studio-wide edge out of its stacking context.
+    await expect(page.locator('.studio-scroll-edge')).toHaveCSS('display', 'none');
+    await expectSharpTitle(page, title);
+    const path = testInfo.outputPath(`talk-${state}.png`);
+    await page.screenshot({ path, animations: 'disabled' });
+    await testInfo.attach(state, { path, contentType: 'image/png' });
+  };
+  await expect(log.getByText(conversation.opening)).toBeVisible();
+  await expect(picks.getByText('Pixel art', { exact: true })).toBeVisible();
+  expect(routes.scopeRequests).toHaveLength(1);
+  expect(routes.scopeRequests.at(-1)).toMatchObject({ choices: { family: 'pixel-town' } });
+  await checkHeader('opening');
+  conversation.replay();
+  await expect(log.getByText(conversation.last)).toBeVisible();
+  const headerY = (await nav.boundingBox())!.y;
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(150);
+  await expect(log).toHaveCSS('mask-image', /linear-gradient/);
+  await log.evaluate((el) => (el.scrollTop = 0));
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect
+    .poll(() =>
+      log.evaluate((el) => {
+        const first = el.firstElementChild!.getBoundingClientRect();
+        return first.top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop);
+      }),
+    )
+    .toBeGreaterThanOrEqual(-1);
+  await log.evaluate((el) => (el.scrollTop = Math.max(150, el.scrollHeight - el.clientHeight - 120)));
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  expect((await nav.boundingBox())!.y).toBeCloseTo(headerY, 0);
+  const latest = log.getByRole('button', { name: 'Scroll to latest message' });
+  await expect(latest).toBeVisible();
+  await expect(latest).toHaveCSS('background-color', /^rgb\(/);
+  await checkHeader('scrolled');
+  await expect(log.locator('.talk-message')).toHaveText(conversation.text);
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Logo', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(log.locator('.talk-message')).toHaveText(conversation.text);
+  await expect(picks.getByText('Pixel art', { exact: true })).toBeVisible();
+  expect(routes.scopeRequests).toHaveLength(1);
+  expect(conversation.abandons()).toBe(0);
+  // Show the returned conversation's most recent context in the review still.
+  await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(log.getByText(conversation.last)).toBeInViewport();
+  await checkHeader('returned');
+  await expectTalkHeadingAlignment(page, title);
+});
+
+async function expectTalkHeadingAlignment(page: Page, title: Locator) {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 820, height: 1180 },
+    { width: 1180, height: 820 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const box = (await title.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-l', '48px');
+    document.documentElement.style.setProperty('--safe-r', '16px');
+  });
+  const box = (await title.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 422)).toBeLessThanOrEqual(1);
+}
+
+async function installTalkHeaderConversation(page: Page) {
+  const text = [
+    'You picked a pixel art adventure. What will players explore or accomplish in the first few minutes?',
+    'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
+    'I like the contrast between baking in daylight and defending the village at night. Should the fights be real-time or turn-based?',
+    'Real-time. Players can swing a wooden spoon or throw a stale bread roll.',
+    'That fits the cozy tone. Do both friends play at the same time?',
+    'Yes, local co-op on one screen. One can deal with goblins while the other guards the bakery.',
+    'When the goblins reach the bakery, what should happen to the players?',
+    'They steal flour from the pantry. If the pantry empties, you have to start that night again.',
+    'So surviving the night protects the ingredients. What do players do with those ingredients in daylight?',
+    'Gather berries, mill flour, make bread and sell it to the villagers. Spend the earnings on recipes.',
+    'For the first playable version, we can keep the village small and give each recipe one clear ingredient goal.',
+    'Good. Let players unlock cinnamon rolls after their first successful night.',
+    'We have the core loop: bake during the day, protect the pantry at night, then unlock a new recipe. Shall goblins get stronger each night?',
+    'Yes, but give players a short break between waves to repair the bakery door.',
+    'That sounds like a good first plan. We can build one village, two recipes, and three waves of goblins.',
+  ];
+  let turns = text.slice(0, 1);
+  let abandons = 0;
+  await page.route('**/api/v1/game-drafts/*/abandon', (route) => {
+    abandons += 1;
+    return route.fallback();
+  });
+  await page.route('**/api/v1/jobs/*/chat?*', (route) => {
+    const since = Number(new URL(route.request().url()).searchParams.get('since') ?? 0);
+    const messages = turns.map((message, index) => ({
+      id: `m_talk_${index}`,
+      job_id: 'draft:s_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
+      at: new Date(Date.UTC(2026, 11, 1, 9, index)).toISOString(),
+      actor: index % 2 ? 'creator' : 'agent',
+      kind: 'text',
+      text: message,
+    }));
+    const body = messages
+      .map((message, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`)
+      .slice(since)
+      .join('');
+    return route.fulfill({ contentType: 'text/event-stream', body: body || ': connected\n\n' });
+  });
+  return {
+    opening: text[0]!,
+    last: text.at(-1)!,
+    text,
+    replay: () => (turns = text),
+    abandons: () => abandons,
+  };
+}
+
+async function expectSharpTitle(page: Page, title: Locator) {
+  // A backdrop-filter can paint over glyphs in WebKit even when the DOM stacking
+  // checks look right. Compare the opaque text pixels with the edge layers off.
+  const color = await title.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = getComputedStyle(element).color;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  });
+  const clip = (await title.boundingBox())!;
+  const actual = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+  const clear = await page.screenshot({
+    clip,
+    animations: 'disabled',
+    scale: 'css',
+    style: '.studio-scroll-edge, .new-game-screen > header::before { display: none !important; }',
+  });
+  const countTextPixels = async (shot: Buffer) => {
+    const pixels = await sharp(shot).removeAlpha().raw().toBuffer();
+    let count = 0;
+    for (let offset = 0; offset < pixels.length; offset += 3) {
+      if (color.every((value, channel) => Math.abs(value - pixels[offset + channel]!) <= 12)) count++;
+    }
+    return count;
+  };
+  const reference = await countTextPixels(clear);
+  expect(reference, 'The unblurred title contains solid text pixels').toBeGreaterThan(100);
+  expect(await countTextPixels(actual), 'Header blur must not soften the title glyphs').toBeGreaterThanOrEqual(
+    reference * 0.95,
+  );
 }
 
 test('keeps a scrolled title clear after navigation without ResizeObserver', async ({ page }) => {
@@ -269,6 +457,19 @@ async function expectGamesSpotlightEdge(page: Page) {
 }
 
 async function expectAboveStudioEdge(page: Page, target: Locator) {
+  await expect
+    .poll(
+      () =>
+        target.evaluate((element) => {
+          for (let node: Element | null = element; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.filter.includes('blur(')) return `${node.tagName}: ${style.filter}`;
+          }
+          return null;
+        }),
+      { message: 'Pinned text and its ancestors must not have a blur filter' },
+    )
+    .toBeNull();
   const covered = () =>
     target.evaluate((element) => {
       const edge = document.querySelector<HTMLElement>('.studio-scroll-edge');

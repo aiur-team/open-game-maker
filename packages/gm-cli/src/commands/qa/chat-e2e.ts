@@ -5,9 +5,11 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { requireCatalogueDeployment } from '../../qa-catalogue-check.js';
-import { chatWorkSnapshot } from '../../qa-chat-audit.js';
+import { requireChatAvailable, requireQaChatIdentity } from '../../qa-chat-access.js';
+import { chatWorkSnapshot, qaChatGameOwner, withChatAuditLocks } from '../../qa-chat-audit.js';
 import { chatE2e } from '../../qa-chat-e2e.js';
 import type { ChatTarget } from '../../qa-chat-surfaces.js';
+import { CheckUnavailable } from '../../qa-executor-access.js';
 import { isPublicAppOrigin, publicQaOrigins } from '../../qa-origin.js';
 import { withWebkit } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
@@ -33,7 +35,7 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget 
 
 export const command: GmCommand = {
   name: 'qa chat-e2e',
-  summary: 'check a real preview chat reply, reload and absence of new work on an isolated QA instance',
+  summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
   usage: 'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
@@ -50,14 +52,31 @@ export const command: GmCommand = {
 
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const qa = readEnvFile(join(envDir, 'qa-chat.env'));
+    const session = readEnvFile(join(envDir, 'qa.env'));
     const done = (code: number) => {
       ctx.out(`exit=${code} qa-chat-e2e-${target.surface}`);
       return code;
     };
     const { OGM_QA_CHAT_ORIGIN: configuredOrigin, OGM_QA_CHAT_DB: db, OGM_QA_CHAT_REPOS: tracker } = qa;
     const { OGM_QA_SESSION_COOKIE_NAME: name, OGM_QA_SESSION_COOKIE: value } = qa;
-    if (!configuredOrigin || !db || !tracker || !name || !value) {
-      ctx.err('qa chat-e2e: configure the isolated preview, database, trackers and session in qa-chat.env');
+    const gameId = qa.OGM_QA_GAME_ID;
+    if (!configuredOrigin || !db || !tracker || !name || !value || !gameId) {
+      ctx.err('qa chat-e2e: run ops/bin/ogm-qa-session and ops/bin/ogm-qa-chat-session');
+      return done(EXIT.failed);
+    }
+    const sessionKeys = [
+      'OGM_QA_EMAIL',
+      'OGM_QA_GAME_ID',
+      'OGM_QA_SESSION_COOKIE_NAME',
+      'OGM_QA_SESSION_COOKIE',
+      'OGM_QA_SESSION_EXPIRES',
+    ];
+    if (sessionKeys.some((key) => !qa[key] || qa[key] !== session[key])) {
+      ctx.err('qa chat-e2e: refresh qa-chat.env from the current QA session');
+      return done(EXIT.failed);
+    }
+    if (target.surface !== 'executor' && target.gameId !== gameId) {
+      ctx.err('qa chat-e2e: only the dedicated QA game is allowed');
       return done(EXIT.failed);
     }
     if (!isAbsolute(db)) {
@@ -65,7 +84,7 @@ export const command: GmCommand = {
       return done(EXIT.failed);
     }
     if (qa.OGM_QA_SESSION_EXPIRES && !(Date.parse(qa.OGM_QA_SESSION_EXPIRES) > Date.now())) {
-      ctx.err('qa chat-e2e: the isolated QA session has expired');
+      ctx.err('qa chat-e2e: the QA session has expired');
       return done(EXIT.failed);
     }
     const repos = tracker.trim().split(/\s+/u);
@@ -87,21 +106,26 @@ export const command: GmCommand = {
       const origin = qaAppOrigin(env, configuredOrigin);
       const request: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'error' });
       await requireCatalogueDeployment(origin, sha, request);
+      await requireQaChatIdentity(origin, qaChatGameOwner(db, gameId), qa, request);
+      await requireChatAvailable(origin, target, qa, request);
       const { encodeMp4, hasFfmpeg } = await import('@ogm/gm-verify');
       if (!hasFfmpeg()) throw new Error('ffmpeg is required to record the chat check');
-      const result = await withWebkit(ctx, (browser) =>
-        chatE2e(browser, {
-          origin,
-          sha,
-          target,
-          cookie: { name, value },
-          out,
-          publicOrigins,
-          snapshot: () => chatWorkSnapshot(db, repos),
-          checkDeployment: () => requireCatalogueDeployment(origin, sha, request),
-          encode: encodeMp4,
-        }),
-      );
+      const result = await withChatAuditLocks(envDir, Number(ctx.env?.OGM_QA_LOCK_WAIT_MS) || 10 * 60_000, async () => {
+        await requireCatalogueDeployment(origin, sha, request);
+        return withWebkit(ctx, (browser) =>
+          chatE2e(browser, {
+            origin,
+            sha,
+            target,
+            cookie: { name, value },
+            out,
+            publicOrigins,
+            snapshot: () => chatWorkSnapshot(db, repos, target.surface === 'executor' ? undefined : gameId),
+            checkDeployment: () => requireCatalogueDeployment(origin, sha, request),
+            encode: encodeMp4,
+          }),
+        );
+      });
       if (ctx.json) printJson(ctx, result);
       else {
         for (const failure of result.failures) ctx.err(`qa chat-e2e: ${failure}`);
@@ -112,7 +136,7 @@ export const command: GmCommand = {
     } catch (error) {
       const message = error instanceof Error ? error.message.split('\n')[0]! : 'chat check failed';
       ctx.err(`qa chat-e2e: ${message.replaceAll(value, '<redacted>')}`);
-      return done(EXIT.failed);
+      return done(error instanceof CheckUnavailable ? EXIT.timeout : EXIT.failed);
     }
   },
 };

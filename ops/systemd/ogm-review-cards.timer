@@ -1,0 +1,10 @@
+[Unit]
+Description=Discover and audit creator review rounds every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

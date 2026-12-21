@@ -353,7 +353,7 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
-gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
@@ -387,7 +387,10 @@ changes and body edits; existing game repositories need their CI template update
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
-open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` alongside `agent:todo` and excluding any
+other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
+`--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
+`--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
 it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.

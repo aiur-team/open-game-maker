@@ -87,6 +87,7 @@ export function Conversation({
         {away && (
           <GlassOrb
             size="sm"
+            material="solid"
             className="build-chat-latest"
             aria-label="Scroll to latest message"
             onClick={() => {

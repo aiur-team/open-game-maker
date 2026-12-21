@@ -8,8 +8,9 @@ import { energySource } from '../../src/energy/source.js';
 import { writeLimits } from '../../src/energy/store.js';
 import { startDraftCleanup } from '../../src/game-drafts/cleanup.js';
 import { DRAFT_ALLOWANCE_TEXT, DRAFT_TURN_MAX_MICRO_USD } from '../../src/new-game/draft-budget.js';
+import type { DraftReply } from '../../src/new-game/draft-conversation.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
-import { headers, setup, user } from './ticketless-setup.js';
+import { agreedBody, headers, setup, user } from './ticketless-setup.js';
 
 const TODAY = new Date('2026-12-16T07:59:00.000Z'); // Tuesday 23:59 in Los Angeles.
 const TOMORROW = new Date('2026-12-16T08:01:00.000Z');
@@ -81,17 +82,22 @@ describe('ticketless draft daily allowance', () => {
       charge(DRAFT_TURN_MAX_MICRO_USD);
       return { reply: 'Tell me more.' };
     });
+    answer.mockImplementationOnce(async ({ charge }) => {
+      charge(DRAFT_TURN_MAX_MICRO_USD);
+      return { reply: 'The plan is ready.', scope: agreedBody as DraftReply['scope'] };
+    });
     const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
     expectSpend(deps, DRAFT_TURN_MAX_MICRO_USD);
+    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('agreed');
 
     const refused = await requestStart();
     expect(refused.status).toBe(402);
     expect(await refused.json()).toMatchObject({ error: 'allowance_exceeded' });
     expect((await say(jobId, 'A bakery with dragons.')).status).toBe(201);
-    await vi.waitFor(() => expect(agentTexts(jobId)).toEqual(['Tell me more.', DRAFT_ALLOWANCE_TEXT]));
+    await vi.waitFor(() => expect(agentTexts(jobId)).toEqual(['The plan is ready.', DRAFT_ALLOWANCE_TEXT]));
     expect(answer).toHaveBeenCalledTimes(1);
-    expect(gameDrafts.get(deps.db, draftId)?.status).toBe('open');
+    expect(gameDrafts.get(deps.db, draftId)).toMatchObject({ status: 'open', scope: null });
     expect(deps.db.select().from(schema.draftTurnCharges).all()).toHaveLength(1);
 
     vi.setSystemTime(TOMORROW);
@@ -217,13 +223,13 @@ describe('ticketless draft restart recovery', () => {
 describe('ticketless draft long chat recovery', () => {
   it('answers the newest message after more than one page of allowance refusals', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: TODAY });
-    const { deps, answer, start, say, agentTexts } = await setup();
+    const { deps, app, answer, start, say, agentTexts } = await setup();
     deps.config.defaultDailyAllowanceMicroUsd = DRAFT_TURN_MAX_MICRO_USD;
     answer.mockImplementation(async ({ charge }) => {
       charge(DRAFT_TURN_MAX_MICRO_USD);
       return { reply: 'Tell me more.' };
     });
-    const { jobId } = await start();
+    const { draftId, jobId } = await start();
     await vi.waitFor(() => expect(agentTexts(jobId)).toHaveLength(1));
 
     let lastSeq = 0;
@@ -250,6 +256,9 @@ describe('ticketless draft long chat recovery', () => {
     );
     expect(answer).toHaveBeenCalledTimes(2);
     expect(answer.mock.calls[1]![0].turns.at(-1)).toEqual({ who: 'creator', text: 'Let us continue after reset.' });
+    expect(await (await app.request(`/api/v1/game-drafts/${draftId}`, { headers })).json()).toMatchObject({
+      thinking: false,
+    });
     expectSpend(deps, DRAFT_TURN_MAX_MICRO_USD);
   }, 120_000);
 });
