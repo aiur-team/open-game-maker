@@ -183,7 +183,6 @@ them; the file list below is where to look for them.
 | `routes/new/FamilyStep.tsx` | GlassOption | – |
 | `routes/new/FontsStep.tsx` | GlassFontPreview, GlassButton, GlassSegmented, GlassFontTile | – |
 | `routes/new/GenreFooter.tsx` | GlassSelectionDots, GlassButton | – |
-| `routes/new/LogoFontsDialog.tsx` | GlassDialog, GlassButton, GlassField, GlassSelect | – |
 | `routes/new/LogoStep.tsx` | GlassOrb, GlassStepDots, GlassButton, GlassComposerChrome, GlassChatMessage | – |
 | `routes/new/NewGameFrame.tsx` | GlassStepDots, GlassOrb | – |
 | `routes/new/NewGameScreen.tsx` | GlassButton, GlassOrb, GlassTag | – |

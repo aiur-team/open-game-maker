@@ -78,8 +78,12 @@ which request ids exist.
 
 ## Logo generation
 
-The Logo chat starts a default generation for the game title and selected look. A creator can describe a new direction
-and optionally attach fonts they like and dislike from the catalogue. Each round offers two transparent generated PNGs.
+The Logo step starts a default generation for the game title and selected look. A creator can describe a new direction
+by typing or dictating in its one field, optionally attach one image, and Generate; an empty Generate asks for two more
+options from the same direction. The request takes no font choice. An attached image goes with that round only: the API
+re-encodes it as a PNG of at most 1024 pixels a side without metadata, and the image broker uses it as a reference beside
+the look's rights-checked pack art, then deletes it. Each round offers two transparent generated PNGs; each shows,
+and can be picked, as soon as the broker finishes it, while the other is still rendering.
 Skip chooses the first option and lets creation continue while it is generating. A cover without ready artwork keeps
 the game's title in its accessible name.
 
@@ -90,7 +94,9 @@ the updated environments.
 On a host that still runs the Executor's separate broker, complete the cutover to the repository unit before enabling
 this queue. See the [Executor broker runbook](../../ops/patches/ogm-mock-broker-scope.md) for the single-broker requirement.
 
-The broker uses its signed-in Codex image generator. The API records the AI-generated flag and the generator source
+The broker uses its signed-in Codex image generator. One session draws each option as its own image, and the broker
+publishes it as `<id>-<index>.png` once the file is whole. A request may name its reasoning `effort`; without one it
+uses the host's `image-model.json`. The API records the AI-generated flag and the generator source
 for each logo. The Games cover, detail view and loading screen use the selected PNG with title-free artwork.
 
 ## Automatic planning

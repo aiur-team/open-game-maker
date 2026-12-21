@@ -165,11 +165,33 @@ export function GlassComposerChrome({ className, ...props }: HTMLAttributes<HTML
   return <div {...props} className={classes('ogm-glass-composer', className)} />;
 }
 
-export function GlassAssetChip({ label, image, onRemove }: { label: string; image?: string; onRemove(): void }) {
+export function GlassAssetChip({
+  label,
+  image,
+  review,
+  note,
+  onRemove,
+}: {
+  label: string;
+  image?: string;
+  review?: 'want' | 'avoid';
+  note?: string;
+  onRemove(): void;
+}) {
   return (
-    <GlassPane className="ogm-glass-asset-chip">
+    <GlassPane className="ogm-glass-asset-chip" data-vote={review}>
       {image && <img src={image} alt="" width={24} height={24} />}
+      {review && (
+        <span
+          className="ogm-glass-asset-chip-vote"
+          role="img"
+          aria-label={review === 'want' ? 'Thumbs up' : 'Thumbs down'}
+        >
+          <Icon name={review === 'want' ? 'thumbsUp' : 'thumbsDown'} />
+        </span>
+      )}
       <span>{label}</span>
+      {note && <small className="ogm-glass-asset-chip-note">{note}</small>}
       <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
         <Icon name="close" />
       </GlassOrb>

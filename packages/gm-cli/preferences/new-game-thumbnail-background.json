@@ -1,0 +1,15 @@
+{
+  "id": "new-game-thumbnail-background",
+  "date": "2026-12-20",
+  "quote": "the thumbnail should always leave room where nothing particularly interesting is happening in the center of the thumbnail background. That way, whether they have a logo already or whether it gets added later, it can sit on top of the thumbnail.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049",
+  "scope": "role:ui",
+  "topic": "new-game-thumbnail",
+  "value": "New Game has Logo then Background tabs in one step near the end; the background is generated from every choice so far with a calm middle for the logo, the logo layered on top, never drawn in",
+  "owner_ticket": 3049,
+  "check": {
+    "kind": "review-only",
+    "reason": "The background request test checks the prompt asks for a calm middle and the result check measures detail in the logo's area against the edges, retrying once; the look needs a creator review."
+  },
+  "status": "active"
+}

@@ -88,7 +88,7 @@ export function GlassAssetBrowser({
   const focusBreadcrumb = useRef(false);
   const pathKey = breadcrumbs.map(({ id }) => id).join('/');
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
-  const attachPrimary = surface === 'drawer' || !onAllow;
+  const attachPrimary = surface === 'drawer' || !onAllow || !!onSelectionNote;
   useLayoutEffect(() => {
     const nav = crumbRef.current;
     if (nav) {
@@ -300,7 +300,7 @@ export function GlassAssetBrowser({
                 <GlassOrb className="asset-browser-clear" aria-label="Clear the selection" onClick={onClear}>
                   <CatalogueIcon name="close" size={20} />
                 </GlassOrb>
-                {onDislike && (
+                {onDislike && !onSelectionNote && (
                   <GlassOrb
                     className="asset-browser-action-dislike"
                     aria-label="Dislike the selection"
@@ -309,7 +309,7 @@ export function GlassAssetBrowser({
                     <CatalogueIcon name="dislike" size={20} />
                   </GlassOrb>
                 )}
-                {onAllow && (
+                {onAllow && !onSelectionNote && (
                   <GlassOrb
                     tone={attachPrimary ? 'glass' : 'go'}
                     className="asset-browser-action-allow"

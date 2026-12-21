@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildChatJob } from './test-fixtures';
 import { useGameConversation, type GameConversationTurn } from './useGameConversation';
 
 const scope = { gameId: 'game', branchId: 'main', viewerId: 'creator' };
@@ -39,7 +40,59 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it.each(['reply', 'failure'] as const)('restores an in-flight turn on reload and polls for its %s', async (outcome) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const pending = turn({ reply: null, repliedAt: null });
+  const answered = turn();
+  const finished = outcome === 'reply';
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response({ messages: [pending], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(response({ messages: [], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(
+      response({ messages: finished ? [answered] : [], nextAfter: finished ? 43 : 42, answering: [] }),
+    )
+    .mockImplementation(async () => response({ messages: [], nextAfter: finished ? 43 : 42, answering: [] }));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await act(async () => {});
+  expect(result.current.turns).toEqual([{ ...pending, delivery: 'sending' }]);
+
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current.turns).toEqual([finished ? answered : { ...pending, delivery: 'failed' }]);
+  const reads = fetchChat.mock.calls.length;
+  expect(String(fetchChat.mock.calls[2]?.[0])).toMatch(/after=42$/u);
+  expect(fetchChat.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+
+  // Once the reply arrives or fails, leave the idle conversation on the ordinary history cadence.
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(fetchChat).toHaveBeenCalledTimes(reads);
+});
+
+it('polls a saved proposal only while the server is starting its work', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const pending = turn({ proposal: { kind: 'feature', complexity: 2, plan: buildChatJob().plan } });
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response({ messages: [pending], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(response({ messages: [], nextAfter: 42, answering: [pending.id] }))
+    .mockImplementation(async () => response({ messages: [], nextAfter: 42, answering: [] }));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await act(async () => {});
+  expect(result.current.turns).toEqual([{ ...pending, starting: true }]);
+
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current.turns).toEqual([pending]);
+  expect(fetchChat).toHaveBeenCalledTimes(3);
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(fetchChat).toHaveBeenCalledTimes(3);
+});
 
 it('echoes a message immediately and retries the original bytes and request id through conversation alone', async () => {
   const firstSend = deferred<Response>();

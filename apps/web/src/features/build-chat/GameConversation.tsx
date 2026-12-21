@@ -8,11 +8,16 @@ import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
-import { refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
+import { preflightFailureLine, refusalLine, resultLine, useChatWork, workingLine } from './chat-work';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
-import { refusedGameConversationMessage, useGameConversation, type ShownAttachment } from './useGameConversation';
+import {
+  awaitingWork,
+  refusedGameConversationMessage,
+  useGameConversation,
+  type ShownAttachment,
+} from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;
@@ -151,22 +156,28 @@ export function GameConversation({
         )}
         {turns.map((turn) => {
           const title = turn.proposal?.plan.title ?? '';
-          const result = turn.jobId ? resultLine(work.get(turn.jobId), title) : undefined;
+          const job = turn.jobId ? work.get(turn.jobId) : null;
+          const result = resultLine(job, title);
+          // An admitted request may still fail its start checks. Wait for dispatch before promising work.
+          const starting = turn.jobId && (!job || job.state === 'queued' || job.state === 'admitted');
+          const unsettled = awaitingWork(turn);
+          const retryStart = unsettled && !turn.starting;
+          const showReply = turn.reply && !turn.admissionError && !unsettled && !starting && !preflightFailureLine(job);
           return (
             <Fragment key={turn.requestId}>
               <GlassChatMessage tone="self" className="build-chat-row text creator">
                 {turn.message.trim() && <p>{turn.message}</p>}
                 {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
               </GlassChatMessage>
-              {turn.delivery === 'failed' && (
+              {(turn.delivery === 'failed' || retryStart) && (
                 <GlassChatMessage tone="agent" role="alert">
-                  No reply yet.{' '}
+                  {retryStart ? "I couldn't confirm that change started." : 'No reply yet.'}{' '}
                   <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
                     Retry message
                   </GlassButton>
                 </GlassChatMessage>
               )}
-              {turn.reply && (
+              {showReply && (
                 <GlassChatMessage tone="agent" className="build-chat-row text agent">
                   <p>{turn.reply}</p>
                 </GlassChatMessage>

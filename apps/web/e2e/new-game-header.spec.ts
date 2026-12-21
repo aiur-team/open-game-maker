@@ -155,7 +155,9 @@ test('New Game actions remain clickable above the Executor chat', async ({ page 
   );
   for (const step of ['genre', 'adjust', 'sound', 'logo']) {
     await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.executor-chat-bar')).toBeVisible();
+    /* NgLogo has its own composer and no Executor bar (#3049). */
+    if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+    else await expect(page.locator('.executor-chat-bar')).toBeVisible();
     const controls = page.locator(
       '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
     );

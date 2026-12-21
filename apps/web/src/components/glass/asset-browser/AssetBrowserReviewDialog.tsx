@@ -4,6 +4,8 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { GlassNoteField } from '../GlassForms';
+import { BrowserImage } from './AssetBrowserCards';
+import './asset-browser-review-previews.css';
 import type { AssetBrowserReview, AssetBrowserVote } from './types';
 
 export function AssetBrowserReviewDialog({
@@ -100,6 +102,23 @@ export function AssetBrowserReviewDialog({
           }
         }}
       >
+        {!!review.previews?.length && (
+          <div className="asset-browser-review-previews" data-count={review.previews.length > 1 ? 'many' : 'one'}>
+            {review.previews.map(({ id, image, icon }) => (
+              <span key={id}>
+                <BrowserImage
+                  image={
+                    image && {
+                      ...image,
+                      mode: review.previews?.length === 1 && image.mode !== 'pixel' ? 'contain' : image.mode,
+                    }
+                  }
+                  icon={icon}
+                />
+              </span>
+            ))}
+          </div>
+        )}
         <div className="asset-browser-review-actions">
           <GlassOrb
             type="button"

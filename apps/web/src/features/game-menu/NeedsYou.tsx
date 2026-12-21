@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import {
   GlassMenuItem,
+  GlassPinnedNav,
   GlassStatus,
   GlassTaskBack,
   GlassTaskLoading,
@@ -53,7 +54,6 @@ export function NeedsYou({
   gameTitles,
   gameCovers = new Map(),
   creatorId,
-  executor,
   initialOpen = false,
   initialCard,
   onOpenChange,
@@ -88,8 +88,6 @@ export function NeedsYou({
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers?: ReadonlyMap<string, string | null | undefined>;
   creatorId?: string;
-  /** The instance owner's Executor chat, folded to one bar under the list (core #2197); absent for everyone else. */
-  executor?: { last?: string; onOpen(): void };
   onDecision(command: CreatorCommand, scopedKeys?: readonly string[]): void;
   onQuestions(session: QuestionSession): void;
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
@@ -455,7 +453,6 @@ export function NeedsYou({
             role="dialog"
             aria-modal="true"
             aria-label="Tasks"
-            data-executor={executor && listKind === 'tasks' ? '' : undefined}
             data-task-scope={scope}
             data-studio-menu-boundary
             data-gm-overlay-allowed
@@ -490,7 +487,7 @@ export function NeedsYou({
               <i />
               <i />
             </div>
-            <header className="top">
+            <GlassPinnedNav className="top ogm-pinned-nav-column">
               <GlassTaskBack
                 ref={back}
                 aria-label="Back to menu"
@@ -519,7 +516,7 @@ export function NeedsYou({
                   entry.current?.focus();
                 }}
               />
-            </header>
+            </GlassPinnedNav>
             <main className="task-content">
               <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
                 {error ? (
@@ -608,23 +605,6 @@ export function NeedsYou({
                 )}
               </div>
             </main>
-            {executor && !selected && listKind === 'tasks' ? (
-              <button
-                type="button"
-                className="ogm-glass-pane ogm-strong studio-tasks-executor"
-                aria-label="Open the Executor chat"
-                onClick={executor.onOpen}
-              >
-                <span className="studio-tasks-executor-orb">
-                  <Icon name="chat" />
-                </span>
-                <span className="studio-tasks-executor-text">
-                  <strong>Executor</strong>
-                  {executor.last ? <span>{executor.last}</span> : null}
-                </span>
-                <Icon name="caretUp" />
-              </button>
-            ) : null}
             {dismissal.toast && (
               <GlassTaskToast
                 ref={undoButton}

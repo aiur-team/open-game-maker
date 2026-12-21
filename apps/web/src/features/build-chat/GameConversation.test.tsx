@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -108,7 +108,102 @@ it('says a refused start in the chat', async () => {
   api.mockReset().mockResolvedValue({ messages: [refused], nextAfter: 1 });
   render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
   expect(await screen.findByText("I couldn't start that: today's allowance is used up.")).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
   expect(screen.queryByRole('status', { name: /…/u })).toBeNull();
+});
+
+it('says why an unprovisioned game cannot take work, without promising to start', async () => {
+  const refused = { ...started, jobId: null, admissionError: 'game_not_ready' };
+  api.mockReset().mockResolvedValue({ messages: [refused], nextAfter: 1 });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(
+    await screen.findByText(
+      "I couldn't start that change because this game isn't ready for editing yet. Try again once it's ready.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+});
+
+it('explains a failed start check without exposing internal details or promising to start', async () => {
+  let state = job('admitted');
+  api.mockReset().mockImplementation(async (path) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+    if (path === '/jobs/j_1') return state;
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: /Starting/u })).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  state = { ...job('failed'), failureReasons: ['preflight_studio_not_ready', '/private/internal/config'] };
+  await queryClient.invalidateQueries({ queryKey: chatWorkQueryKey('j_1') });
+  expect(
+    await screen.findByText(
+      "I couldn't start that change because the studio couldn't get a worker ready. Try again later.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  expect(screen.queryByText(/private\/internal/u)).toBeNull();
+});
+
+it('waits for a saved proposal to settle, then retries the same request if the start is unconfirmed', async () => {
+  const proposal = { ...started, jobId: null };
+  let active = true;
+  let finish!: (value: GameConversationTurn) => void;
+  api.mockReset().mockImplementation(async (path, init) => {
+    if (init?.method === 'POST') return new Promise((resolve) => (finish = resolve));
+    return {
+      messages: path.endsWith('after=0') ? [proposal] : [],
+      nextAfter: 1,
+      answering: active ? [proposal.id] : [],
+    };
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: 'Starting…' })).toBeVisible();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  active = false;
+  fireEvent(window, new Event('online'));
+  expect(await screen.findByText("I couldn't confirm that change started.")).toBeVisible();
+  expect(screen.queryByRole('status', { name: 'Starting…' })).toBeNull();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry message' }));
+  expect(await screen.findByRole('status', { name: 'Starting…' })).toBeVisible();
+  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([
+    [
+      `${messages}?branch=main`,
+      expect.objectContaining({ json: { requestId: proposal.requestId, message: proposal.message } }),
+    ],
+  ]);
+  finish({ ...proposal, ticket: { state: 'working', number: 12, url: null } });
+  expect(await screen.findByText(started.reply!)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
+});
+
+it('keeps checking after a transient job read failure without promising work', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  focusManager.setFocused(true);
+  let reads = 0;
+  try {
+    api.mockReset().mockImplementation(async (path) => {
+      if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+      if (path === '/jobs/j_1') {
+        if (++reads === 1) throw new ApiError(503, { error: 'unavailable' });
+        return { ...job('failed'), failureReasons: ['preflight_game_not_ready'] };
+      }
+      throw new Error(`Unexpected request ${path}`);
+    });
+    render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(queryClient.getQueryState(chatWorkQueryKey('j_1'))?.status).toBe('error');
+    expect(screen.getByRole('status', { name: /Starting/u })).toBeVisible();
+    expect(screen.queryByText(started.reply!)).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(5_100));
+    expect(screen.getByText(/this game isn't ready for editing yet/u)).toBeVisible();
+    expect(screen.queryByText(started.reply!)).toBeNull();
+    expect(reads).toBe(2);
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
 });
 
 it('stops the started work through the job stop path when the agent took the message as "stop"', async () => {
@@ -303,4 +398,21 @@ it('keeps a stored turn visible when its retry is refused after the server saved
   // The server holds this message; dropping it would hide it until a reload and invite a duplicate send.
   expect(await screen.findByText('Hello')).toBeVisible();
   expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+});
+
+it('shows Thinking for a stored unanswered turn, then Retry if the server stops answering', async () => {
+  const stored = { ...answer, reply: null, repliedAt: null };
+  let answering = true;
+  api.mockReset().mockImplementation(async (path) => ({
+    messages: path.endsWith('after=0') ? [stored] : [],
+    nextAfter: 1,
+    answering: answering ? [stored.id] : [],
+  }));
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
+  answering = false;
+  fireEvent(window, new Event('online'));
+  expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+  expect(screen.queryByRole('status', { name: 'Thinking…' })).toBeNull();
 });

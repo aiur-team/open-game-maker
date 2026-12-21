@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { createGameRow, findVisibleGame, requireGameVisibility } from '../src/games/games.js';
+import { NullRepoProvisioner } from '../src/games/repo-provisioner.js';
 import { asUser, installUsers, seedAccounts, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const user = (name: string, platformRole: TestUser['platformRole']): TestUser => ({
@@ -47,6 +48,29 @@ describe('test games', () => {
   it('flags a game a QA account creates, and no one else’s', async () => {
     const { games } = await setup();
     expect([games.qa.test, games.review.test, games.real.test]).toEqual([true, true, false]);
+  });
+
+  it('lets the QA maker create both viewport games despite a daily cap of one', async () => {
+    const { app, deps } = await setup();
+    deps.config.testerNewGamesPerDay = 1;
+    const provisioner = new NullRepoProvisioner();
+    deps.registry.repoProvisioner = provisioner;
+    const create = (owner: TestUser, title: string) =>
+      app.request('/api/v1/games', {
+        method: 'POST',
+        headers: { ...asUser(owner.userId), 'content-type': 'application/json' },
+        body: JSON.stringify({ title, repoVisibility: 'private' }),
+      });
+    try {
+      expect((await create(qaCreator, 'Portrait')).status).toBe(201);
+      expect((await create(qaCreator, 'Landscape')).status).toBe(201);
+      expect((await create(person, 'Second real game')).status).toBe(402);
+      const games = deps.db.select().from(schema.games).where(eq(schema.games.ownerId, qaCreator.userId)).all();
+      expect(games.map((game) => game.test)).toEqual([true, true, true]);
+      expect(provisioner.calls).toHaveLength(2);
+    } finally {
+      deps.sqlite.close();
+    }
   });
 
   it('keeps them out of every list an admin or maintainer reads', async () => {

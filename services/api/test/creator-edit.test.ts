@@ -285,6 +285,26 @@ it('files the ticket on a retry after the tracker refused it', async () => {
   expect(create).toHaveBeenCalledTimes(2);
 });
 
+it('publishes a ticket receipt to history that was read while filing', async () => {
+  const { app, post, create } = await setup();
+  let finish!: (ticket: { number: number; url: string }) => void;
+  create.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  const pending = post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  const history = await (await app.request(conversation, { headers: asUser(owner) })).json();
+  expect(history.messages).toMatchObject([{ reply: 'On it.', ticket: { state: 'filing', number: null } }]);
+  expect(history.answering).toEqual([history.messages[0].id]);
+  finish({ number: 12, url: 'https://github.com/example/games/issues/12' });
+  expect((await (await pending).json()).ticket).toMatchObject({ state: 'working', number: 12 });
+  const after = await (
+    await app.request(`${conversation}&after=${history.nextAfter}`, {
+      headers: asUser(owner),
+    })
+  ).json();
+  expect(after.messages).toMatchObject([{ id: history.messages[0].id, ticket: { state: 'working', number: 12 } }]);
+  expect(after.answering).toEqual([]);
+});
+
 // With aiur off, a filed change request must also be queued, or no worker ever picks it up (#3428).
 it('files through the work runner and queues the ticket, keeping the one ticket when queueing fails', async () => {
   const { deps, post, create } = await setup();
